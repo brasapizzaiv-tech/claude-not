@@ -6,6 +6,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { estadoDelivery, lerConfigHorarios } from "@/lib/delivery-horarios";
 import { lerMetaTv, metaDoDia } from "@/lib/meta-tv";
+import { metaDoSalao, type LinhaMeta } from "@/lib/metas-salao";
 
 export type PedidoTv = { numero: number | null; nome: string; itens: string; min: number; hora?: string; retirada?: boolean };
 export type DeliveryTv = {
@@ -20,6 +21,8 @@ export type DeliveryTv = {
   meta: number | null;
   /** Quando o contador passou da meta (null = ainda não). */
   metaBatidaEm?: string | null;
+  /** Metas do turno: salão (buffet/rodízio) e delivery, com a hora em que bateu. */
+  metas?: LinhaMeta[];
   /** Vídeo da comemoração da empresa (config.videoMeta), roda antes da animação. */
   videoMeta?: string | null;
   entrega: number;
@@ -142,7 +145,14 @@ export async function deliveryTv(empresaId?: string | null, agora = Date.now()):
 
   const naCozinha = peds.some((p) => ["aceito", "em_preparo", "pronto"].includes(p.status));
   const modo: DeliveryTv["modo"] = peds.length === 0 ? "nao" : estado.livre ? "fixo" : estado.agendamentoAberto || naCozinha ? "alterna" : "nao";
+  // Metas do turno (salão + delivery): o mural mostra e a TV comemora cada uma.
+  const salao = await metaDoSalao(admin, empresaId ?? null, (cfg as { config?: unknown } | null)?.config, agora).catch(() => null);
+  const metas: LinhaMeta[] = [
+    ...(salao ? [salao] : []),
+    { chave: turno, rotulo: turno === "almoco" ? "marmitas no delivery" : "pizzas no delivery", contador, meta: metaOk, batidaEm: metaBatidaEm },
+  ];
   return {
+    metas,
     ativo: peds.length > 0,
     modo,
     turno,
