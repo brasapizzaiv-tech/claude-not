@@ -71,24 +71,36 @@ export async function deliveryTv(empresaId?: string | null, agora = Date.now()):
 
   // Itens (pra contar e pra mostrar no atrasado).
   const comandas = peds.map((p) => p.comanda_id).filter(Boolean) as string[];
-  const itensDe = new Map<string, { nome: string; qtd: number; pizza: boolean }[]>();
+  const itensDe = new Map<string, { nome: string; qtd: number; pizza: boolean; itemId: string | null }[]>();
   if (comandas.length) {
     const { data: its } = await admin.from("pdv_comanda_itens").select("comanda_id, descricao, qtd, item_id").in("comanda_id", comandas).limit(2000);
     for (const i of (its as { comanda_id: string; descricao: string; qtd: number; item_id: string | null }[] | null) ?? []) {
       const l = itensDe.get(i.comanda_id) ?? [];
-      l.push({ nome: String(i.descricao || "").split("\n")[0].trim(), qtd: Number(i.qtd) || 0, pizza: i.item_id === null });
+      l.push({ nome: String(i.descricao || "").split("\n")[0].trim(), qtd: Number(i.qtd) || 0, pizza: i.item_id === null, itemId: i.item_id });
       itensDe.set(i.comanda_id, l);
     }
   }
+  // Pizzas dentro dos combos (pedido do Rafael, 28/11/2026: conta o que a
+  // cozinha montou): cada etapa de pizza do combo vale 1 se é uma pizza com
+  // vários sabores (média) ou a quantidade fixa de pizzas (ex.: 5 minis).
+  const pizzasNoCombo = new Map<string, number>();
+  const idsItens = [...new Set([...itensDe.values()].flat().map((i) => i.itemId).filter(Boolean))] as string[];
+  if (turno === "noite" && idsItens.length) {
+    const { data: gs } = await admin.from("pdv_item_grupos").select("item_id, min, max, media, tamanho_id").in("item_id", idsItens).not("tamanho_id", "is", null);
+    for (const g of (gs as { item_id: string; min: number; max: number; media: boolean }[] | null) ?? []) {
+      pizzasNoCombo.set(g.item_id, (pizzasNoCombo.get(g.item_id) ?? 0) + (g.media ? 1 : Math.max(1, Number(g.min) || Number(g.max) || 1)));
+    }
+  }
+  const pizzasDo = (i: { pizza: boolean; itemId: string | null }) => (i.pizza ? 1 : pizzasNoCombo.get(i.itemId ?? "") ?? 0);
   let contador = 0;
   for (const p of peds) {
     for (const i of itensDe.get(p.comanda_id ?? "") ?? []) {
-      contador += turno === "almoco" ? contarMarmitas(i.nome) * i.qtd : i.pizza ? i.qtd : 0;
+      contador += turno === "almoco" ? contarMarmitas(i.nome) * i.qtd : pizzasDo(i) * i.qtd;
     }
   }
   const resumoItens = (p: Ped) => {
     const l = itensDe.get(p.comanda_id ?? "") ?? [];
-    const principais = l.filter((i) => (turno === "almoco" ? contarMarmitas(i.nome) > 0 : i.pizza));
+    const principais = l.filter((i) => (turno === "almoco" ? contarMarmitas(i.nome) > 0 : pizzasDo(i) > 0));
     return (principais.length ? principais : l).map((i) => `${Number.isInteger(i.qtd) && i.qtd > 1 ? `${i.qtd}× ` : ""}${i.nome}`).join(", ");
   };
   const minDesde = (iso: string) => Math.max(0, Math.floor((agora - Date.parse(iso)) / 60000));
