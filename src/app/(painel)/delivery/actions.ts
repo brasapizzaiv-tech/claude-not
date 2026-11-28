@@ -14,7 +14,8 @@ import { geocodificar } from "@/lib/geo";
 import { criarPedidoDeliveryCore, imprimirComandaDoPedido, calcularTaxaEntrega, resolverLinhas, type DadosPedidoDelivery, type LinhaPedido } from "@/lib/delivery-core";
 import { camposTefDoMov, registrarTefDaVenda, type TefDaVenda } from "@/lib/tef-venda-server";
 import { FORMA_DIVIDIDA, contaDoMotoboy, formasDoMotoboy, pedidosComMotoboy } from "@/lib/caixa-motoboy";
-import { FORMA_PIX_APP } from "@/lib/delivery-pix";
+import { FORMA_PIX_APP, confirmarPixApp } from "@/lib/delivery-pix";
+import { cancelarCobrancaPix } from "@/lib/pix";
 import { foneDigitos } from "@/lib/telefone";
 import { perfilDaSessao } from "@/lib/sessao";
 import { lerTempos } from "@/lib/delivery-tempos";
@@ -201,7 +202,28 @@ export async function definirStatusDelivery(id: string, status: string, extra?: 
     };
   }
 
+  // "Aceitar sem o Pix" (pedido do app esperando o Pix): o cliente vai pagar de
+  // outro jeito. Antes de aceitar confere no banco — se o Pix já caiu, segue
+  // como pago; senão CANCELA o QR no banco (não dá mais pra pagar) e o pedido
+  // fica sem forma, pra escolher na hora de receber (28/11/2026).
+  let semPix = false;
+  if (status === "aceito" && ped?.status === "pendente" && ped?.forma_pagamento === FORMA_PIX_APP && !ped?.pago) {
+    const { data: px } = await supabase.from("delivery_pedidos").select("pix_txid, pix_status").eq("id", id).maybeSingle();
+    const txid = (px as { pix_txid?: string | null } | null)?.pix_txid ?? null;
+    if (txid && (px as { pix_status?: string | null }).pix_status === "aguardando") {
+      const conf = await confirmarPixApp(createAdminClient(), id).catch(() => null);
+      if (conf?.pago) {
+        revalidatePath("/delivery");
+        return { ok: true as const, aviso: "O Pix já tinha caído: o pedido entrou pago." };
+      }
+      let noBanco = "cancelado no banco (aceito sem o Pix)";
+      try { await cancelarCobrancaPix(txid); } catch (e) { noBanco = `não consegui cancelar no banco (${(e instanceof Error ? e.message : String(e)).slice(0, 60)})`; }
+      await createAdminClient().from("pix_cobrancas").update({ status: "cancelado", status_banco: noBanco }).eq("txid", txid).eq("status", "aguardando");
+      semPix = true;
+    }
+  }
   const patch: Record<string, unknown> = { status };
+  if (semPix) Object.assign(patch, { pix_status: "cancelado", forma_pagamento: null });
   if (status in CARIMBO) patch[CARIMBO[status]] = new Date().toISOString();
   if (status === "aceito" && extra?.tempoMin && extra.tempoMin > 0 && !ped?.agendado_para) {
     patch.previsao_em = new Date(Date.now() + Math.round(extra.tempoMin) * 60000).toISOString();
