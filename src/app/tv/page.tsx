@@ -12,6 +12,7 @@ import { cameraNoAr, cameraPausada, destinoCamera } from "@/lib/tv-camera";
 import { TvClient } from "./tv-client";
 import { deliveryTv, type DeliveryTv } from "@/lib/delivery-tv";
 import { TvPaginaDelivery } from "@/components/tv-delivery";
+import { TvComemoracao } from "@/components/tv-comemoracao";
 import { empresaAtualId } from "@/lib/empresa";
 
 // TV da cozinha: tela cheia, sem menu. A chave da URL é conferida no servidor
@@ -32,8 +33,8 @@ export const dynamic = "force-dynamic";
 const SIMPLES_INTERVALO_SEG = 5;
 const FALLBACK_MS = 8000;
 
-export default async function TvPage({ searchParams }: { searchParams: Promise<{ chave?: string; modo?: string; semcamera?: string }> }) {
-  const { chave = "", modo = "", semcamera = "" } = await searchParams;
+export default async function TvPage({ searchParams }: { searchParams: Promise<{ chave?: string; modo?: string; semcamera?: string; festa?: string }> }) {
+  const { chave = "", modo = "", semcamera = "", festa = "" } = await searchParams;
   const { configurada, ok } = chaveTvOk(chave);
 
   if (!ok) {
@@ -81,7 +82,7 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<{
   const agora = agoraMs();
   const delivery = await deliveryTv(await empresaAtualId().catch(() => null)).catch(() => null);
 
-  if (modo === "simples") return <TvSimples delivery={delivery} pedidos={inicial} agora={agora} semRede={falhou} recados={recados} temperatura={temperatura} aniversariantes={aniversariantes} cardapio={cardapio} ultimaAtividade={ultimaAtividade} apontamentos={apontamentos} feriados={feriados} eventos={eventos} />;
+  if (modo === "simples") return <TvSimples festa={festa === "1"} delivery={delivery} pedidos={inicial} agora={agora} semRede={falhou} recados={recados} temperatura={temperatura} aniversariantes={aniversariantes} cardapio={cardapio} ultimaAtividade={ultimaAtividade} apontamentos={apontamentos} feriados={feriados} eventos={eventos} />;
 
   // Script em JavaScript "antigo" de propósito (sem let/const/arrow): precisa
   // rodar justamente no navegador que NÃO consegue rodar o resto.
@@ -92,14 +93,14 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: fallback }} />
-      <TvClient chave={chave} inicial={inicial} agoraInicial={agora} recadosInicial={recados} temperaturaInicial={temperatura} aniversariantesInicial={aniversariantes} cardapioInicial={cardapio} ultimaAtividadeInicial={ultimaAtividade} apontamentosInicial={apontamentos} feriadosInicial={feriados} eventosInicial={eventos} deliveryInicial={delivery} />
+      <TvClient chave={chave} inicial={inicial} agoraInicial={agora} recadosInicial={recados} temperaturaInicial={temperatura} aniversariantesInicial={aniversariantes} cardapioInicial={cardapio} ultimaAtividadeInicial={ultimaAtividade} apontamentosInicial={apontamentos} feriadosInicial={feriados} eventosInicial={eventos} deliveryInicial={delivery} testarFesta={festa === "1"} />
     </>
   );
 }
 
 // Modo simples: a mesma tela, sem JavaScript. O tempo de espera e o relógio
 // são calculados no servidor a cada recarga.
-function TvSimples({ delivery, pedidos, agora, semRede, recados, temperatura, aniversariantes, cardapio, ultimaAtividade, apontamentos, feriados, eventos }: { pedidos: PedidoRodizio[]; agora: number; semRede: boolean; recados: RecadoTv[]; temperatura: number | null; aniversariantes: AniversarianteTv[]; cardapio: CardapioTv; ultimaAtividade: string | null; apontamentos: ApontamentoTv[]; feriados: Feriado[]; eventos: Evento[]; delivery: DeliveryTv | null }) {
+function TvSimples({ festa = false, delivery, pedidos, agora, semRede, recados, temperatura, aniversariantes, cardapio, ultimaAtividade, apontamentos, feriados, eventos }: { pedidos: PedidoRodizio[]; agora: number; semRede: boolean; recados: RecadoTv[]; temperatura: number | null; aniversariantes: AniversarianteTv[]; cardapio: CardapioTv; ultimaAtividade: string | null; apontamentos: ApontamentoTv[]; feriados: Feriado[]; eventos: Evento[]; delivery: DeliveryTv | null; festa?: boolean }) {
   const fila = filaVisivel(pedidos, agora);
   const ultimaMs = ultimaAtividade ? Date.parse(ultimaAtividade) : 0;
   const mostrarFila = fila.length > 0 || (ultimaMs > 0 && agora - ultimaMs < TV_SEM_PEDIDO_MIN * 60000);
@@ -117,6 +118,8 @@ function TvSimples({ delivery, pedidos, agora, semRede, recados, temperatura, an
 
   return (
     <div style={{ height: "100vh", background: TV.fundo, color: TV.texto, fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      {/* Meta batida: a página recarrega a cada 5 s, então a festa fica na tela enquanto for recente (45 s). */}
+      {(festa || (delivery?.metaBatidaEm && agora - Date.parse(delivery.metaBatidaEm) < 45000)) && <TvComemoracao contador={delivery?.contador ?? 0} meta={delivery?.meta ?? delivery?.contador ?? 0} rotulo={delivery?.rotulo ?? "pizzas"} turno={delivery?.turno ?? "noite"} />}
       <meta httpEquiv="refresh" content={String(SIMPLES_INTERVALO_SEG)} />
       {!mostrarFila && mostraDelivery && delivery ? (
         <TvPaginaDelivery d={delivery} agora={agora} />

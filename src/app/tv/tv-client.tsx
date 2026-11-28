@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { QuadroRodizio } from "@/components/tv-rodizio";
 import { TV } from "@/lib/tv-cores";
+import { TvComemoracao } from "@/components/tv-comemoracao";
 import { TvPaginaCardapio, TvPontos, totalPaginasTv, type AniversarianteTv, type CardapioTv, type RecadoTv } from "@/components/tv-cardapio";
 import { paginaDaRotacao, TV_SEM_PEDIDO_MIN } from "@/lib/dia-cardapio";
 import type { ApontamentoTv } from "@/lib/checklists-core";
@@ -25,7 +26,7 @@ const COMPLETO_MS = 300_000; // cardápio, recados, feriados, temperatura...
 
 declare global { interface Window { __tvOk?: boolean } }
 
-export function TvClient({ chave, inicial, agoraInicial, recadosInicial, temperaturaInicial, aniversariantesInicial, cardapioInicial, ultimaAtividadeInicial, apontamentosInicial = [], feriadosInicial = [], eventosInicial = [], deliveryInicial = null }: { deliveryInicial?: DeliveryTv | null; chave: string; inicial: PedidoRodizio[]; agoraInicial: number; recadosInicial: RecadoTv[]; temperaturaInicial: number | null; aniversariantesInicial: AniversarianteTv[]; cardapioInicial: CardapioTv; ultimaAtividadeInicial: string | null; apontamentosInicial?: ApontamentoTv[]; feriadosInicial?: Feriado[]; eventosInicial?: Evento[] }) {
+export function TvClient({ chave, inicial, agoraInicial, recadosInicial, temperaturaInicial, aniversariantesInicial, cardapioInicial, ultimaAtividadeInicial, apontamentosInicial = [], feriadosInicial = [], eventosInicial = [], deliveryInicial = null, testarFesta = false }: { testarFesta?: boolean; deliveryInicial?: DeliveryTv | null; chave: string; inicial: PedidoRodizio[]; agoraInicial: number; recadosInicial: RecadoTv[]; temperaturaInicial: number | null; aniversariantesInicial: AniversarianteTv[]; cardapioInicial: CardapioTv; ultimaAtividadeInicial: string | null; apontamentosInicial?: ApontamentoTv[]; feriadosInicial?: Feriado[]; eventosInicial?: Evento[] }) {
   const [aniversariantes, setAniversariantes] = useState<AniversarianteTv[]>(aniversariantesInicial);
   const [cardapio, setCardapio] = useState<CardapioTv>(cardapioInicial);
   const [ultimaAtividade, setUltimaAtividade] = useState<string | null>(ultimaAtividadeInicial);
@@ -36,6 +37,19 @@ export function TvClient({ chave, inicial, agoraInicial, recadosInicial, tempera
   const [eventos, setEventos] = useState<Evento[]>(eventosInicial);
   const [temperatura, setTemperatura] = useState<number | null>(temperaturaInicial);
   const [delivery, setDelivery] = useState<DeliveryTv | null>(deliveryInicial);
+  // Comemoração de META BATIDA: tela cheia por ~22 s, uma vez por meta (o
+  // aparelho lembra). ?festa=1 na TV mostra na hora, pra testar.
+  const [festaAte, setFestaAte] = useState(0);
+  useEffect(() => {
+    const em = delivery?.metaBatidaEm;
+    if (!testarFesta) {
+      if (!em || Date.now() - Date.parse(em) > 20 * 60000) return;
+      const chaveF = `tv_meta_${em}`;
+      try { if (localStorage.getItem(chaveF)) return; localStorage.setItem(chaveF, "1"); } catch { /* sem armazenamento: comemora assim mesmo */ }
+    }
+    const t = setTimeout(() => setFestaAte(Date.now() + 22000), 0);
+    return () => clearTimeout(t);
+  }, [delivery?.metaBatidaEm, testarFesta]);
   const [agora, setAgora] = useState(agoraInicial);
   const [conectado, setConectado] = useState(true);
   const [ultimaOk, setUltimaOk] = useState<number>(0);
@@ -176,6 +190,7 @@ export function TvClient({ chave, inicial, agoraInicial, recadosInicial, tempera
 
   return (
     <div style={{ height: "100vh", background: TV.fundo, color: TV.texto, fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      {agora < festaAte && <TvComemoracao contador={delivery?.contador ?? 0} meta={delivery?.meta ?? delivery?.contador ?? 0} rotulo={delivery?.rotulo ?? "pizzas"} turno={delivery?.turno ?? "noite"} />}
       {!mostrarFila && mostraDelivery && delivery ? (
         <TvPaginaDelivery d={delivery} agora={agora} />
       ) : !mostrarFila ? (

@@ -18,6 +18,8 @@ export type DeliveryTv = {
   rotulo: string;           // "marmitas" | "pizzas"
   contador: number;
   meta: number | null;
+  /** Quando o contador passou da meta (null = ainda não). */
+  metaBatidaEm?: string | null;
   entrega: number;
   retirada: number;
   emProducao: number;
@@ -40,7 +42,7 @@ const PREPARO_AGENDADO_MIN = 45;
 type Ped = {
   id: string; numero_turno: number | null; nome: string; tipo: string; status: string;
   agendado_para: string | null; previsao_em: string | null; preparo_em: string | null; pronto_em: string | null;
-  entregador_id: string | null; comanda_id: string | null;
+  entregador_id: string | null; comanda_id: string | null; criado_em: string;
 };
 
 const contarMarmitas = (nome: string) => (/duas\s+marmitas/i.test(nome) ? 2 : (nome.match(/marmita/gi) ?? []).length);
@@ -60,7 +62,7 @@ export async function deliveryTv(empresaId?: string | null, agora = Date.now()):
 
   let q = admin
     .from("delivery_pedidos")
-    .select("id, numero_turno, nome, tipo, status, agendado_para, previsao_em, preparo_em, pronto_em, entregador_id, comanda_id")
+    .select("id, numero_turno, nome, tipo, status, agendado_para, previsao_em, preparo_em, pronto_em, entregador_id, comanda_id, criado_em")
     .eq("turno_data", hoje)
     .ilike("turno", turno === "almoco" ? "almo%" : "noite%")
     .neq("status", "cancelado")
@@ -94,10 +96,15 @@ export async function deliveryTv(empresaId?: string | null, agora = Date.now()):
   }
   const pizzasDo = (i: { pizza: boolean; itemId: string | null }) => (i.pizza ? 1 : pizzasNoCombo.get(i.itemId ?? "") ?? 0);
   let contador = 0;
-  for (const p of peds) {
+  // Hora em que a meta foi batida: o pedido que fez a conta passar da meta
+  // (a TV comemora em tela cheia logo depois — 28/11/2026).
+  const metaOk = Number.isFinite(metaN) && metaN > 0 ? Math.round(metaN) : null;
+  let metaBatidaEm: string | null = null;
+  for (const p of [...peds].sort((a, b) => a.criado_em.localeCompare(b.criado_em))) {
     for (const i of itensDe.get(p.comanda_id ?? "") ?? []) {
       contador += turno === "almoco" ? contarMarmitas(i.nome) * i.qtd : pizzasDo(i) * i.qtd;
     }
+    if (metaOk && !metaBatidaEm && contador >= metaOk) metaBatidaEm = p.criado_em;
   }
   const resumoItens = (p: Ped) => {
     const l = itensDe.get(p.comanda_id ?? "") ?? [];
@@ -139,7 +146,8 @@ export async function deliveryTv(empresaId?: string | null, agora = Date.now()):
     turno,
     rotulo: turno === "almoco" ? "marmitas" : "pizzas",
     contador,
-    meta: Number.isFinite(metaN) && metaN > 0 ? Math.round(metaN) : null,
+    meta: metaOk,
+    metaBatidaEm,
     entrega: peds.filter((p) => p.tipo === "entrega").length,
     retirada: peds.filter((p) => p.tipo === "retirada").length,
     emProducao: emPreparo.length,
