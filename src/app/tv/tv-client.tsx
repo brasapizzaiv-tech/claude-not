@@ -185,13 +185,18 @@ export function TvClient({ chave, inicial, agoraInicial, recadosInicial, tempera
   const horaSP = Number(new Date(agora).toLocaleTimeString("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }).slice(0, 2));
   const noite = horaSP >= 16 || horaSP < 6;
   const mostraDelivery = noite ? !!delivery : comDelivery && (delivery?.modo === "fixo" || slot % 2 === 1);
+  // À noite com rodízio aberto a TV também mostra o delivery (pedido do Rafael,
+  // 28/11/2026): ciclo de 60 s — 40 s no quadro do rodízio, 20 s no delivery.
+  // Pizza nova do rodízio (mexida há menos de 30 s) puxa de volta pro quadro.
+  const recemMexeu = ultimaMs > 0 && agora - ultimaMs < 30000;
+  const vezDoDelivery = noite && !!delivery && mostrarFila && !recemMexeu && Math.floor(agora / 1000) % 60 >= 40;
   const pagina = comDelivery ? Math.floor(slot / 2) : slot;
   const semRede = !conectado || (ultimaOk > 0 && agora - ultimaOk > 20000);
 
   return (
     <div style={{ height: "100vh", background: TV.fundo, color: TV.texto, fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif", display: "flex", flexDirection: "column", overflow: "hidden" }}>
       {agora < festaAte && <TvComemoracao contador={delivery?.contador ?? 0} meta={delivery?.meta ?? delivery?.contador ?? 0} rotulo={delivery?.rotulo ?? "pizzas"} turno={delivery?.turno ?? "noite"} video={delivery?.videoMeta ?? null} />}
-      {!mostrarFila && mostraDelivery && delivery ? (
+      {((!mostrarFila && mostraDelivery) || vezDoDelivery) && delivery ? (
         <TvPaginaDelivery d={delivery} agora={agora} />
       ) : !mostrarFila ? (
         // Fora do rodízio: tela única — cardápio do dia + hora + saladas + marmitas + aniversários/recados.

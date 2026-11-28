@@ -113,6 +113,11 @@ function TvSimples({ festa = false, delivery, pedidos, agora, semRede, recados, 
   const horaSP = Number(new Date(agora).toLocaleTimeString("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }).slice(0, 2));
   const noite = horaSP >= 16 || horaSP < 6;
   const mostraDelivery = noite ? !!delivery : comDelivery && (delivery?.modo === "fixo" || slot % 2 === 1);
+  // À noite com rodízio aberto a TV também mostra o delivery (pedido do Rafael,
+  // 28/11/2026): ciclo de 60 s — 40 s no quadro do rodízio, 20 s no delivery.
+  // Pizza nova do rodízio (mexida há menos de 30 s) puxa de volta pro quadro.
+  const recemMexeu = ultimaMs > 0 && agora - ultimaMs < 30000;
+  const vezDoDelivery = noite && !!delivery && mostrarFila && !recemMexeu && Math.floor(agora / 1000) % 60 >= 40;
   const pagina = comDelivery ? Math.floor(slot / 2) : slot;
   const hora = new Date(agora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
@@ -121,7 +126,7 @@ function TvSimples({ festa = false, delivery, pedidos, agora, semRede, recados, 
       {/* Meta batida: a página recarrega a cada 5 s, então a festa fica na tela enquanto for recente (45 s). */}
       {(festa || (delivery?.metaBatidaEm && agora - Date.parse(delivery.metaBatidaEm) < 45000)) && <TvComemoracao contador={delivery?.contador ?? 0} meta={delivery?.meta ?? delivery?.contador ?? 0} rotulo={delivery?.rotulo ?? "pizzas"} turno={delivery?.turno ?? "noite"} />}
       <meta httpEquiv="refresh" content={String(SIMPLES_INTERVALO_SEG)} />
-      {!mostrarFila && mostraDelivery && delivery ? (
+      {((!mostrarFila && mostraDelivery) || vezDoDelivery) && delivery ? (
         <TvPaginaDelivery d={delivery} agora={agora} />
       ) : !mostrarFila ? (
         <TvPaginaCardapio cardapio={cardapio} agora={agora} recados={recados} temperatura={temperatura} aniversariantes={aniversariantes} piscar={false} apontamentos={apontamentos} pagina={pagina} feriados={feriados} eventos={eventos} />
