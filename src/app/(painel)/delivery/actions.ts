@@ -914,13 +914,17 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
   const supabase = await createClient();
   // Pagamento dividido (dinheiro + cartão...): um movimento no caixa por parte.
   const partes = lerPartes(dados.partes);
+  let tiposPartes: Awaited<ReturnType<typeof formasParaTipo>> = [];
   if (partes) {
     if (dados.tef) return { ok: false as const, mensagem: "Pagamento dividido não passa no pinpad: use a maquininha avulsa." };
     const tiposF = await formasParaTipo();
+    tiposPartes = tiposF;
     for (const pt of partes) {
       const f = tiposF.find((x) => x.nome === pt.forma);
       if (!f) return { ok: false as const, mensagem: `Forma "${pt.forma}" não encontrada.` };
-      if (["saldo", "equipe"].includes(f.tipo) || f.pedeCodigo) return { ok: false as const, mensagem: `"${pt.forma}" não entra em pagamento dividido. Receba inteiro nessa forma.` };
+      if (["saldo", "equipe"].includes(f.tipo)) return { ok: false as const, mensagem: `"${pt.forma}" não entra em pagamento dividido. Receba inteiro nessa forma.` };
+      // Forma com código (ex.: Juntos Sicredi): entra, mas o código é obrigatório.
+      if (f.pedeCodigo && !(dados.codigo ?? "").trim()) return { ok: false as const, mensagem: `Preencha o ${f.pedeCodigo.toLowerCase()} do ${pt.forma}.` };
     }
   }
   const forma = partes ? nomesPartes(partes) : (dados.forma || "").trim();
@@ -984,6 +988,7 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
     // Dividido: um movimento por forma, todos juntos (ou nenhum).
     const { data: movs, error: erroMovs } = await supabase.from("pdv_caixa_mov").insert(partes.map((pt) => ({
       caixa_id: cx.id, tipo: "venda", descricao: `Delivery #${numero ?? "?"} · ${p.nome}`, forma_pagamento: pt.forma, valor: pt.valor, comanda_id: p.comanda_id,
+      ...(codigoDaForma(pt.forma, tiposPartes) && codigo ? { observacao: `${codigoDaForma(pt.forma, tiposPartes)}: ${codigo}` } : {}),
     }))).select("id");
     if (erroMovs || !movs?.length) return { ok: false as const, mensagem: "Não consegui lançar no caixa. Confira a internet e tente de novo." };
   } else {

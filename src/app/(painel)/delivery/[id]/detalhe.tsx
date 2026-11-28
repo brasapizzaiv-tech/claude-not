@@ -68,7 +68,8 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
   const tipoSel = tipoDe(formaSel, formas);
   const pedeCodigo = codigoDaForma(formaSel, formas);
   // Pagamento dividido (28/11/2026): parte numa forma, o resto noutra.
-  const formasDividir = formas.filter((f) => !["saldo", "equipe"].includes(f.tipo) && !f.pedeCodigo);
+  // Forma com código (Juntos) entra no dividido; o código é pedido embaixo.
+  const formasDividir = formas.filter((f) => !["saldo", "equipe"].includes(f.tipo));
   const [dividirOn, setDividirOn] = useState(() => !!p.pagamentos);
   const [forma2, setForma2] = useState(() => p.pagamentos?.[1]?.forma ?? formasDividir.find((f) => f.nome !== formaSel)?.nome ?? "");
   const [valor1, setValor1] = useState(() => (p.pagamentos?.[0]?.valor ? String(p.pagamentos[0].valor).replace(".", ",") : ""));
@@ -311,7 +312,10 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
                           {formasDividir.filter((f) => f.nome !== formaSel).map((f) => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
                         </select>
                       </div>
-                      <button onClick={() => act(() => receberDelivery(p.id, { forma: formaSel, partes }))} disabled={proc || !partes} className="btn-principal w-full text-sm">
+                      {!pedeCodigo && codigoDaForma(forma2, formas) && (
+                        <input value={codigo} onChange={(e) => setCodigo(e.target.value.slice(0, 120))} placeholder={`${codigoDaForma(forma2, formas)} (obrigatório)`} aria-label={codigoDaForma(forma2, formas) ?? "Código"} className="campo w-full" />
+                      )}
+                      <button onClick={() => act(() => receberDelivery(p.id, { forma: formaSel, partes, codigo: codigo || null }))} disabled={proc || !partes || ((!!pedeCodigo || !!codigoDaForma(forma2, formas)) && !codigo.trim())} className="btn-principal w-full text-sm">
                         {proc ? "Recebendo..." : partes ? `Receber ${brl(partes[0].valor)} + ${brl(partes[1].valor)}` : "Preencha o valor da 1ª forma"}
                       </button>
                     </div>

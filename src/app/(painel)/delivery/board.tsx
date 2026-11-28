@@ -201,6 +201,8 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
             // o "Aceitar" aqui fazia a equipe achar que tinha que aceitar na mão).
             <>
               <span role="status" className="pilula flex min-h-11 flex-1 items-center justify-center gap-1.5 px-2 text-xs font-bold"><Icone nome="ampulheta" tamanho={14} /> Esperando o Pix · entra sozinho</span>
+              {/* Cliente vai pagar de outro jeito (ex.: parte no Juntos): aceita sem esperar. */}
+              <button onClick={async () => { if (await confirmar("Aceitar sem esperar o Pix?", { detalhe: "Use quando o cliente vai pagar de outro jeito (ex.: parte no Juntos e o resto no Pix). O pedido vai pra cozinha; na hora de receber, escolha as formas no pedido.", okTexto: "Aceitar sem o Pix" })) avancar(p, { tempoMin: p.agendado_para ? undefined : tempo }); }} disabled={proc} className="btn-secundario min-h-11 shrink-0 px-2 text-xs">Aceitar sem o Pix</button>
               <button onClick={recusar} disabled={proc} title="Recusar com motivo" aria-label="Recusar com motivo" className="btn-secundario flex min-h-11 shrink-0 items-center px-2.5 text-erro"><Icone nome="fechar" tamanho={14} titulo="Recusar" /></button>
             </>
           ) : p.status === "pendente" ? (
