@@ -3,6 +3,7 @@ import type { Feriado } from "@/lib/feriados";
 import { agendaDaTv, type Evento } from "@/lib/eventos";
 import type { AniversarioMural, EntregaMural, FolgaMural, PedidoCompraMural } from "@/app/(painel)/mural/mural";
 import { TV } from "@/lib/tv-cores";
+import type { MetasTurno } from "@/lib/metas-dia";
 
 // O MURAL PARA O NAVEGADOR DE UMA TV
 //
@@ -63,6 +64,7 @@ export function MuralTv({
   hoje,
   ajuste = 1,
   empresaNome = "",
+  metas = null,
 }: {
   folgas: FolgaMural[];
   solicitacoes: PedidoCompraMural[];
@@ -75,6 +77,8 @@ export function MuralTv({
   ajuste?: number;
   /** Nome curto da empresa dona da chave ("Brasa", "Beeis"). */
   empresaNome?: string;
+  /** Metas do turno de agora (buffet/rodízio + delivery). */
+  metas?: MetasTurno | null;
 }) {
   // Tudo que mede letra passa por aqui, pra o ?tamanho= do endereço valer na
   // tela inteira de uma vez.
@@ -151,6 +155,35 @@ export function MuralTv({
         </div>
         <div style={{ fontSize: t(1.2), color: FRACO }}>atualiza sozinho · {hora}</div>
       </div>
+
+      {/* ---------- Metas de hoje (28/11/2026) ---------- */}
+      {/* Turno de agora: almoço = buffet + marmitas; noite = rodízio + pizzas.
+          Barra em div com largura em %, sem gap (a TV antiga não entende). */}
+      {metas && metas.linhas.some((l) => l.meta != null || l.contador > 0) ? (
+        <div style={{ display: "flex", marginBottom: "1.4vw" }}>
+          {metas.linhas.map((l, i) => {
+            const pct = l.meta ? Math.min(100, Math.round((l.contador / l.meta) * 100)) : 0;
+            const bateu = l.meta != null && l.contador >= l.meta;
+            const cor = bateu ? TV.ok : LARANJA;
+            return (
+              <div key={l.chave} style={{ flex: 1, boxSizing: "border-box", marginLeft: i > 0 ? "1.4vw" : 0, background: CARTAO, border: `0.15vw solid ${bateu ? TV.ok : BORDA}`, borderRadius: "1vw", padding: "1.1vw 1.4vw" }}>
+                <div style={{ fontSize: t(1.15), color: FRACO }}>{metas.turno === "almoco" ? "Almoço" : "Noite"} · {l.rotulo}</div>
+                <div style={{ display: "flex", alignItems: "baseline" }}>
+                  <span style={{ fontSize: t(4.2), fontWeight: 700, lineHeight: 1.05, color: cor }}>{l.contador}</span>
+                  <span style={{ fontSize: t(1.6), color: bateu ? TV.ok : TEXTO, marginLeft: "1vw", fontWeight: 700 }}>
+                    {l.meta == null ? "sem meta" : bateu ? `META BATIDA! (${l.meta})` : `meta ${l.meta} · faltam ${l.meta - l.contador}`}
+                  </span>
+                </div>
+                {l.meta != null ? (
+                  <div style={{ marginTop: "0.6vw", height: "1vw", background: FUNDO, borderRadius: "1vw", overflow: "hidden" }}>
+                    <div style={{ width: `${pct}%`, height: "100%", background: cor }} />
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
 
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         {/* ---------- Coluna da esquerda: o que espera, e as datas ---------- */}

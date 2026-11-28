@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { dadosDoMural, empresaDaChaveMural } from "@/lib/mural-server";
 import { MuralTv } from "./mural-tv";
+import { metasDoTurno } from "@/lib/metas-dia";
 import { TV } from "@/lib/tv-cores";
 import { nomeCurtoDaEmpresa } from "@/lib/marca";
 
@@ -64,11 +65,13 @@ export default async function MuralTvPage({
   }
 
   const { folgas, solicitacoes, feriados, eventos, aniversarios, entregas, hoje } = await dadosDoMural(createAdminClient(), empresaId);
+  // Metas do turno de agora (buffet/rodízio + delivery). Falhou = mural sem a faixa.
+  const metas = await metasDoTurno(createAdminClient(), empresaId).catch(() => null);
 
   // O tamanho da letra já sai proporcional à TV (é tudo em "por cento da
   // largura"). O ?tamanho= continua valendo como empurrãozinho, caso a TV do
   // Rafael fique num canto mais longe do que a gente supôs.
   const ajuste = Math.min(Math.max(Number(tamanho) || 1, 0.5), 2);
 
-  return <MuralTv folgas={folgas} solicitacoes={solicitacoes} feriados={feriados} eventos={eventos} aniversarios={aniversarios} entregas={entregas} hoje={hoje} ajuste={ajuste} empresaNome={await nomeCurtoDaEmpresa(empresaId)} />;
+  return <MuralTv folgas={folgas} solicitacoes={solicitacoes} feriados={feriados} eventos={eventos} aniversarios={aniversarios} entregas={entregas} hoje={hoje} ajuste={ajuste} empresaNome={await nomeCurtoDaEmpresa(empresaId)} metas={metas} />;
 }

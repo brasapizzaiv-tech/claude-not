@@ -21,6 +21,7 @@ import { perfilDaSessao } from "@/lib/sessao";
 import { lerTempos } from "@/lib/delivery-tempos";
 import { fimDoTurno } from "@/lib/delivery-so-retirada";
 import { fimDaFalta } from "@/lib/sabor-em-falta";
+import { COLUNAS_META } from "@/lib/meta-tv";
 import { dividir, lerPartes, nomesPartes, somaPartes, type Parte } from "@/lib/pagamento-dividido";
 
 export type { LinhaPedido, DadosPedidoDelivery } from "@/lib/delivery-core";
@@ -532,11 +533,10 @@ export async function salvarConfigDelivery(formData: FormData) {
     config: {
       ...configAtual, horarios, aceitarAuto: formData.get("aceitar_auto") === "on",
       // Meta do painel do delivery na TV da cozinha (marmitas no almoço, pizzas à noite).
+      // Metas do dia (TV da cozinha e mural): padrão + por dia da semana (0 = domingo).
       metaTv: {
-        almoco: Math.max(0, Math.round(num("meta_almoco"))) || null,
-        noite: Math.max(0, Math.round(num("meta_noite"))) || null,
-        // Por dia da semana (0 = domingo); vazio = o padrão acima.
-        dias: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [String(d), { almoco: Math.max(0, Math.round(num(`meta_almoco_${d}`))) || null, noite: Math.max(0, Math.round(num(`meta_noite_${d}`))) || null }])),
+        ...Object.fromEntries(COLUNAS_META.map(([k]) => [k, Math.max(0, Math.round(num(`meta_${k}`))) || null])),
+        dias: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [String(d), Object.fromEntries(COLUNAS_META.map(([k]) => [k, Math.max(0, Math.round(num(`meta_${k}_${d}`))) || null]))])),
       },
       // O "tempo de preparo" da Config é o de ENTREGA; a retirada segue a do topo do Delivery.
       tempos: { ...lerTempos({ tempo_preparo_min: Math.round(num("tempo_preparo_min")) || 40, config: configAtual }), entrega: Math.round(num("tempo_preparo_min")) || 40 },

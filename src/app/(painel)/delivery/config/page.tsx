@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DIAS_SEMANA, lerMetaTv } from "@/lib/meta-tv";
+import { COLUNAS_META, DIAS_SEMANA, lerMetaTv } from "@/lib/meta-tv";
 import { Enviar } from "@/components/enviar";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
@@ -117,38 +117,42 @@ export default async function DeliveryConfigPage() {
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="text-sm font-semibold" htmlFor="meta_almoco">Meta na TV da cozinha · almoço (marmitas)</label>
-            <input id="meta_almoco" name="meta_almoco" defaultValue={(c.config as { metaTv?: { almoco?: number } } | null)?.metaTv?.almoco ?? ""} inputMode="numeric" placeholder="Ex.: 60" className="campo mt-1 w-full" />
-          </div>
-          <div>
-            <label className="text-sm font-semibold" htmlFor="meta_noite">Meta na TV da cozinha · noite (pizzas)</label>
-            <input id="meta_noite" name="meta_noite" defaultValue={(c.config as { metaTv?: { noite?: number } } | null)?.metaTv?.noite ?? ""} inputMode="numeric" placeholder="Ex.: 40" className="campo mt-1 w-full" />
-          </div>
-          <p className="text-xs text-texto-suave sm:col-span-2">Padrão: vale pro dia da semana que ficar vazio na tabela abaixo. Vazio nos dois = sem meta.</p>
-        </div>
-        {/* Meta por dia da semana (28/11/2026): por cima do padrão. */}
+        {/* Metas do dia: TV da cozinha (delivery) e mural do escritório (todas).
+            Linha "Padrão" + uma por dia da semana; dia vazio usa o padrão. */}
         <div className="overflow-x-auto">
-          <table className="w-full max-w-md text-sm">
+          <div className="text-sm font-semibold">Metas do dia (TV da cozinha e mural do escritório)</div>
+          <table className="mt-1 text-sm">
             <thead>
-              <tr className="rotulo"><th className="py-1 text-left">Dia</th><th className="py-1 text-left">Almoço (marmitas)</th><th className="py-1 text-left">Noite (pizzas)</th></tr>
+              <tr className="rotulo"><th className="py-1 pr-2 text-left">Dia</th>{COLUNAS_META.map(([k, rot]) => <th key={k} className="py-1 pr-2 text-left">{rot}</th>)}</tr>
             </thead>
             <tbody>
-              {DIAS_SEMANA.map(([d, nome]) => {
-                const m = lerMetaTv(c.config).dias?.[String(d)] ?? {};
+              {(() => {
                 const padrao = lerMetaTv(c.config);
                 return (
-                  <tr key={d}>
-                    <td className="py-1 pr-2 font-semibold text-texto">{nome}</td>
-                    <td className="py-1 pr-2"><input aria-label={`Meta do almoço de ${nome}`} name={`meta_almoco_${d}`} defaultValue={m.almoco ?? ""} inputMode="numeric" placeholder={padrao.almoco ? String(padrao.almoco) : "—"} className="campo w-24" /></td>
-                    <td className="py-1"><input aria-label={`Meta da noite de ${nome}`} name={`meta_noite_${d}`} defaultValue={m.noite ?? ""} inputMode="numeric" placeholder={padrao.noite ? String(padrao.noite) : "—"} className="campo w-24" /></td>
-                  </tr>
+                  <>
+                    <tr className="bg-superficie-suave">
+                      <td className="py-1 pr-2 font-bold text-texto">Padrão</td>
+                      {COLUNAS_META.map(([k, rot]) => (
+                        <td key={k} className="py-1 pr-2"><input aria-label={`Meta padrão: ${rot}`} name={`meta_${k}`} defaultValue={padrao[k] ?? ""} inputMode="numeric" placeholder="—" className="campo w-24" /></td>
+                      ))}
+                    </tr>
+                    {DIAS_SEMANA.map(([d, nome]) => {
+                      const m = padrao.dias?.[String(d)] ?? {};
+                      return (
+                        <tr key={d}>
+                          <td className="py-1 pr-2 font-semibold text-texto">{nome}</td>
+                          {COLUNAS_META.map(([k, rot]) => (
+                            <td key={k} className="py-1 pr-2"><input aria-label={`Meta de ${nome}: ${rot}`} name={`meta_${k}_${d}`} defaultValue={m[k] ?? ""} inputMode="numeric" placeholder={padrao[k] ? String(padrao[k]) : "—"} className="campo w-24" /></td>
+                          ))}
+                        </tr>
+                      );
+                    })}
+                  </>
                 );
-              })}
+              })()}
             </tbody>
           </table>
-          <p className="mt-1 text-xs text-texto-suave">Em cinza: o padrão, que vale se o dia ficar vazio.</p>
+          <p className="mt-1 text-xs text-texto-suave">Buffet = pessoas no buffet do almoço; Rodízio = pessoas no rodízio da noite (kids contam). Em cinza: o padrão, que vale se o dia ficar vazio. Vazio no padrão = sem meta.</p>
         </div>
 
         <div>
