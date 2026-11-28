@@ -56,12 +56,29 @@ export async function pedidosComMotoboy(supabase: Supa, entregadorId?: string): 
   });
 }
 
-/** Forma sugerida pro caixa: a que o boy marcou ("Pix" na porta = máquina). */
-export function formaSugerida(p: PedidoComBoy, formas: string[]) {
-  const tem = (n: string) => formas.find((f) => f.toLowerCase() === n.toLowerCase());
-  const boy = p.formaBoy === "Já pago" ? null : p.formaBoy;
-  if (boy === "Pix") return tem("Pix na máquina") ?? tem("Pix") ?? formas[0];
-  return (boy && tem(boy)) || (p.formaPedido && tem(p.formaPedido)) || tem("Dinheiro") || formas[0];
+/** Forma sugerida pro caixa: SEMPRE a que o boy marcou no app ("Pix" na porta
+ *  = máquina; "Cartão" = o cartão que o cliente disse, senão crédito). Só sem
+ *  marcação do boy vale o que o cliente disse (28/11/2026: o "Cartão" do boy
+ *  não casava com nenhum nome e a tela caía no que o cliente tinha dito). */
+export function formaSugerida(p: PedidoComBoy, formas: { nome: string; tipo: string }[]) {
+  const nomes = formas.map((f) => f.nome);
+  const tem = (n: string) => nomes.find((f) => f.toLowerCase() === n.toLowerCase());
+  const doTipo = (...tipos: string[]) => formas.find((f) => tipos.includes(f.tipo))?.nome;
+  const tipoPedido = formas.find((f) => f.nome === p.formaPedido)?.tipo ?? null;
+  const boy = p.formaBoy === "Já pago" ? null : (p.formaBoy ?? "").trim() || null;
+  if (boy) {
+    const b = boy.toLowerCase();
+    if (b === "pix") return tem("Pix na máquina") ?? doTipo("pix_maquina", "pix") ?? nomes[0];
+    if (b.startsWith("cart")) {
+      if (tipoPedido && ["credito", "debito", "cartao"].includes(tipoPedido)) return p.formaPedido as string;
+      if (b.includes("déb") || b.includes("deb")) return doTipo("debito") ?? doTipo("credito", "cartao") ?? nomes[0];
+      return doTipo("credito", "cartao") ?? doTipo("debito") ?? nomes[0];
+    }
+    if (b === "dinheiro") return doTipo("dinheiro") ?? nomes[0];
+    const igual = tem(boy);
+    if (igual) return igual;
+  }
+  return (p.formaPedido && tem(p.formaPedido)) || doTipo("dinheiro") || nomes[0];
 }
 
 /** A conta da conferência. ehDinheiro diz se a forma é dinheiro. */

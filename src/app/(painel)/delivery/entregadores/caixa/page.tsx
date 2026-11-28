@@ -33,7 +33,6 @@ export default async function CaixaMotoboysPage() {
       .gte("criado_em", `${hoje}T00:00:00-03:00`).order("criado_em", { ascending: false }),
   ]);
   const lista = (boys as { id: string; nome: string; troco_inicial: number | null }[] | null) ?? [];
-  const nomes = formas.map((f) => f.nome);
   const comBoy = lista.map((b) => ({ b, peds: pedidos.filter((p) => p.entregadorId === b.id) })).filter((x) => x.peds.length > 0);
   type Fech = { id: string; entregador_id: string; criado_em: string; troco: number; esperado_dinheiro: number; contado_dinheiro: number; esperado_maquina: number; conferido_maquina: number; pedidos: string[]; fechado_por: string | null; obs: string | null };
   const fechados = (fechs as Fech[] | null) ?? [];
@@ -52,7 +51,7 @@ export default async function CaixaMotoboysPage() {
             key={b.id}
             boy={{ id: b.id, nome: b.nome, troco: Number(b.troco_inicial ?? 63) }}
             formas={formas.map((f) => ({ nome: f.nome, dinheiro: f.tipo === "dinheiro" }))}
-            pedidos={peds.map((p) => { const dv = divididoDo(p, formas); return { id: p.id, numero: p.numero, nome: p.nome, total: p.total, formaBoy: p.formaBoy, valorBoy: p.valorBoy, sugerida: dv ? FORMA_DIVIDIDA : formaSugerida(p, nomes), dividido: dv }; })}
+            pedidos={peds.map((p) => { const dv = divididoDo(p, formas); return { id: p.id, numero: p.numero, nome: p.nome, total: p.total, formaBoy: p.formaBoy, valorBoy: p.valorBoy, sugerida: dv ? FORMA_DIVIDIDA : formaSugerida(p, formas), dividido: dv }; })}
           />
         ))}
       </div>
