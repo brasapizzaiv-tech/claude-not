@@ -21,6 +21,30 @@ export type DestaqueForm = {
   precoDe: string; precoPor: string; inicio: string; fim: string; ativo: boolean;
 };
 
+// Foto do destaque: sobe do computador/celular (28/11/2026 — antes pedia um
+// link). Reduz pra 1200 px em JPEG pro app não ficar pesado; devolve o link.
+export async function subirFotoDestaque(formData: FormData) {
+  await exigirAcesso("/delivery");
+  const file = formData.get("foto") as File | null;
+  if (!file || file.size === 0) return erro("Escolha uma foto.");
+  if (!file.type.startsWith("image/")) return erro("O arquivo precisa ser uma imagem.");
+  if (file.size > 12 * 1024 * 1024) return erro("Foto muito grande (máx. 12 MB).");
+  let bytes: Buffer = Buffer.from(await file.arrayBuffer());
+  let tipo = file.type;
+  try {
+    const sharp = (await import("sharp")).default;
+    bytes = await sharp(bytes).rotate().resize({ width: 1200, withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+    tipo = "image/jpeg";
+  } catch { /* sem sharp: sobe a original */ }
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { empresaAtualId } = await import("@/lib/empresa");
+  const admin = createAdminClient();
+  const caminho = `destaque/${(await empresaAtualId()) ?? "x"}/${crypto.randomUUID()}.${tipo === "image/jpeg" ? "jpg" : tipo.split("/")[1] || "jpg"}`;
+  const { error } = await admin.storage.from("cardapio").upload(caminho, bytes, { contentType: tipo, upsert: false });
+  if (error) return erro("Não consegui subir a foto. Confira a internet e tente de novo.");
+  return { ok: true as const, url: admin.storage.from("cardapio").getPublicUrl(caminho).data.publicUrl };
+}
+
 export async function salvarDestaque(d: DestaqueForm) {
   await exigirAcesso("/delivery");
   const titulo = (d.titulo || "").trim();

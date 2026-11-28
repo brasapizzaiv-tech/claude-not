@@ -74,6 +74,8 @@ export function PedirClient({
 }) {
   const [proc, start] = useTransition();
   const [fase, setFase] = useState<"menu" | "checkout" | "historico">("menu");
+  // Etapa do finalizar: 1 pedido, 2 seus dados, 3 entrega/retirada, 4 pagamento.
+  const [etapa, setEtapa] = useState(1);
   // Abre na aba das pizzas quando existem (é uma pizzaria); senão na 1ª categoria.
   const [aba, setAba] = useState(pizza.tamanhos.length > 0 ? "__pizzas__" : (categorias[0] ?? ""));
   const [busca, setBusca] = useState("");
@@ -337,7 +339,7 @@ export function PedirClient({
     setCupomMsg(`Cupom ${g.cupom.codigo} aplicado: ${textoCupom(g.cupom)}${g.cupom.minimo != null ? ` em pedidos acima de ${brl(g.cupom.minimo)}` : ""}.`);
     setCupomAte(g.ate);
     setGatilho(null);
-    if (g.tipo === "abandonado") setFase("checkout");
+    if (g.tipo === "abandonado") { setEtapa(1); setFase("checkout"); }
   }
   function setQtd(uid: string, q: number) { setCart((c) => c.map((l) => (l.uid === uid ? { ...l, qtd: q } : l)).filter((l) => l.qtd > 0)); }
   function setObsLinha(uid: string, v: string) {
@@ -559,153 +561,234 @@ export function PedirClient({
   if (fase === "checkout") {
     const naoNoCarrinho = new Set(cart.map((x) => ("itemId" in x.payload ? x.payload.itemId : "")));
     const chaveDeOuro = vitrine.sugestoesCarrinho.map((id) => itemDe.get(id)).filter((i): i is Item => !!i && !naoNoCarrinho.has(i.id)).slice(0, 6);
+    // Finalizar em ETAPAS (pedido do Rafael, 28/11/2026): pedido → seus dados →
+    // entrega ou retirada → pagamento. Cada "Continuar" confere a etapa antes
+    // de passar; o "Enviar" ainda confere tudo de novo.
+    const ETAPAS: [number, string][] = [[1, "Pedido"], [2, "Seus dados"], [3, tipo === "retirada" ? "Retirada" : "Entrega"], [4, "Pagamento"]];
+    const problemaDa = (n: number): string | null => {
+      if (n === 1) {
+        if (cart.length === 0) return "Seu carrinho está vazio.";
+        if (horario.pedidoMinimo > 0 && subtotal < horario.pedidoMinimo) return `Pedido mínimo é ${brl(horario.pedidoMinimo)} (sem contar a entrega).`;
+      }
+      if (n === 2) {
+        if (!nome.trim()) return "Informe seu nome.";
+        if (telefone.replace(/\D/g, "").length < 10) return "Informe seu telefone com DDD.";
+      }
+      if (n === 3) {
+        if (quando === "agendar" && !slot) return "Escolha o horário do agendamento.";
+        if (quando === "agora" && !aberto) return "Estamos fechados agora — agende um horário.";
+        if (tipo === "entrega" && !end.logradouro.trim()) return "Informe o endereço de entrega.";
+        if (tipo === "entrega" && taxa == null) return "Toque em \"Calcular entrega\" pra confirmar a taxa.";
+      }
+      return null;
+    };
+    const continuar = () => {
+      const p = problemaDa(etapa);
+      if (p) { setErro(p); return; }
+      setErro(null);
+      setEtapa(etapa + 1);
+      window.scrollTo({ top: 0 });
+    };
+    const voltar = () => { setErro(null); if (etapa === 1) setFase("menu"); else setEtapa(etapa - 1); window.scrollTo({ top: 0 }); };
+    const titulo = "mb-3 font-numero text-2xl font-bold tracking-apertada text-texto";
+    const campo = "w-full min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco";
     return (
       <Casca onMeusPedidos={() => setFase("historico")}>
-        <div className="p-4 pb-44">
-          <button onClick={() => setFase("menu")} className="mb-3 min-h-11 text-sm font-semibold text-texto-marca">← Voltar pro cardápio</button>
-          <h1 className="mb-3 font-numero text-2xl font-bold tracking-apertada text-texto">Seu pedido</h1>
+        <div className="p-4 pb-48">
+          <button onClick={voltar} className="mb-2 min-h-11 text-sm font-semibold text-texto-marca">← {etapa === 1 ? "Voltar pro cardápio" : "Voltar"}</button>
 
-          <div className="mb-4 space-y-1.5">
-            {cart.map((l) => (
-              <div key={l.uid} className="cartao p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="whitespace-pre-line text-sm font-medium leading-tight">{l.descricao}</div>
-                    <div className="font-numero text-xs font-semibold text-texto-suave">{brl(l.preco * l.qtd)}</div>
+          {/* Onde o cliente está: 1 Pedido · 2 Seus dados · 3 Entrega · 4 Pagamento */}
+          <ol className="mb-4 grid grid-cols-4 gap-1.5" aria-label="Etapas do pedido">
+            {ETAPAS.map(([n, rot]) => {
+              const feita = n < etapa;
+              const atual = n === etapa;
+              return (
+                <li key={n}>
+                  <button
+                    onClick={() => { if (feita) { setErro(null); setEtapa(n); } }}
+                    disabled={!feita}
+                    aria-current={atual ? "step" : undefined}
+                    className="flex w-full flex-col items-center gap-1 disabled:cursor-default"
+                  >
+                    <span className={`h-1.5 w-full rounded-full ${feita || atual ? "bg-primaria" : "bg-superficie-suave"}`} />
+                    <span className={`text-mini font-semibold ${atual ? "text-texto" : feita ? "text-texto-marca" : "text-texto-fraco"}`}>{n}. {rot}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+
+          {etapa === 1 && (
+            <>
+              <h1 className={titulo}>Seu pedido</h1>
+              <div className="mb-4 space-y-1.5">
+                {cart.map((l) => (
+                  <div key={l.uid} className="cartao p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="whitespace-pre-line text-sm font-medium leading-tight">{l.descricao}</div>
+                        <div className="font-numero text-xs font-semibold text-texto-suave">{brl(l.preco * l.qtd)}</div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button onClick={() => setQtd(l.uid, l.qtd - 1)} aria-label="Um a menos" className="flex h-9 w-9 items-center justify-center rounded-mesa bg-superficie-suave text-texto-suave">{l.qtd === 1 ? <Icone nome="lixeira" tamanho={14} titulo="Tirar do pedido" /> : "−"}</button>
+                        <span className="w-5 text-center font-bold">{l.qtd}</span>
+                        <button onClick={() => setQtd(l.uid, l.qtd + 1)} aria-label="Mais um" className="h-9 w-9 rounded-mesa bg-destaque font-bold text-texto-marca-pilula">+</button>
+                      </div>
+                    </div>
+                    <input aria-label="Observação deste item (ex.: sem cebola)"
+                      value={l.payload.obs ?? ""}
+                      onChange={(e) => setObsLinha(l.uid, e.target.value)}
+                      maxLength={200}
+                      placeholder="Observação deste item (ex.: sem cebola)"
+                      className="mt-2 min-h-10 w-full rounded-mesa bg-painel-fundo px-3 text-xs text-texto placeholder:text-texto-fraco"
+                    />
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <button onClick={() => setQtd(l.uid, l.qtd - 1)} aria-label="Um a menos" className="flex h-9 w-9 items-center justify-center rounded-mesa bg-superficie-suave text-texto-suave">{l.qtd === 1 ? <Icone nome="lixeira" tamanho={14} titulo="Tirar do pedido" /> : "−"}</button>
-                    <span className="w-5 text-center font-bold">{l.qtd}</span>
-                    <button onClick={() => setQtd(l.uid, l.qtd + 1)} aria-label="Mais um" className="h-9 w-9 rounded-mesa bg-destaque font-bold text-texto-marca-pilula">+</button>
-                  </div>
-                </div>
-                <input aria-label="Observação deste item (ex.: sem cebola)"
-                  value={l.payload.obs ?? ""}
-                  onChange={(e) => setObsLinha(l.uid, e.target.value)}
-                  maxLength={200}
-                  placeholder="Observação deste item (ex.: sem cebola)"
-                  className="mt-2 min-h-10 w-full rounded-mesa bg-painel-fundo px-3 text-xs text-texto placeholder:text-texto-fraco"
-                />
-              </div>
-            ))}
-            {cart.length === 0 && <p className="py-6 text-center text-sm text-texto-fraco">Carrinho vazio — volte pro cardápio.</p>}
-          </div>
-
-          <ChaveDeOuro itens={chaveDeOuro} onAdd={addSugerido} />
-
-          <h2 className="mb-2 font-numero text-base font-bold text-texto">Seus dados</h2>
-          <div className="mb-4 space-y-2">
-            <input aria-label="Seu nome" autoComplete="name" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Seu nome" className="w-full min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco " />
-            <input aria-label="Telefone com DDD (51 99999-9999)" autoComplete="tel-national" type="tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} inputMode="tel" placeholder="Telefone com DDD (51 99999-9999)" className="w-full min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco " />
-            <label className="cartao flex cursor-pointer items-start gap-3 p-4 text-sm">
-              <input type="checkbox" checked={aceitaPromo} onChange={(e) => { setAceitaPromo(e.target.checked); setPromoMexeu(true); }} className="mt-0.5 h-5 w-5" style={{ accentColor: "var(--marca-primaria)" }} />
-              <span><span className="font-semibold">Quero receber promoções pelo WhatsApp</span><span className="block text-xs text-texto-suave">Pode parar quando quiser respondendo SAIR.</span></span>
-            </label>
-            {aceitaPromo && !temAniversario && (
-              <label className="block text-sm">
-                <span className="text-xs text-texto-suave">Seu aniversário (opcional): no seu dia você ganha uma promoção</span>
-                <input type="date" autoComplete="bday" value={nascimento} onChange={(e) => setNascimento(e.target.value)} className="mt-1 w-full min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco" />
-              </label>
-            )}
-          </div>
-
-          <h2 className="mb-2 font-numero text-base font-bold text-texto">Pra quando?</h2>
-          <div className="mb-2 grid grid-cols-2 gap-2">
-            <button onClick={() => setQuando("agora")} disabled={!aberto} className={`min-h-11 rounded-controle py-2.5 font-semibold disabled:opacity-40 ${quando === "agora" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><Icone nome="rapido" tamanho={14} className="mr-1" /> Agora{aberto && horario.fechaEm ? <span className="block text-mini font-normal opacity-80">até {horario.fechaEm}</span> : !aberto ? <span className="block text-mini font-normal opacity-80">fechado</span> : null}</button>
-            <button onClick={() => setQuando("agendar")} disabled={!horario.podeAgendar} className={`min-h-11 rounded-controle py-2.5 font-semibold disabled:opacity-40 ${quando === "agendar" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><Icone nome="agenda" tamanho={14} className="mr-1" /> Agendar{!horario.podeAgendar ? <span className="block text-mini font-normal opacity-80">indisponível</span> : null}</button>
-          </div>
-          {quando === "agendar" && horario.podeAgendar && (
-            <div className="mb-4">
-              <select value={slot} onChange={(e) => setSlot(e.target.value)} className="w-full min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco dark:bg-zinc-950">
-                <option value="">Escolha o horário…</option>
-                {horario.slots.map((s) => (
-                  <option key={s.iso} value={s.iso} disabled={s.lotado}>{s.turno} · {s.label}{s.lotado ? " — lotado" : ""}</option>
                 ))}
-              </select>
-              <p className="mt-1 text-xs text-texto-suave">Horário em que o pedido {tipo === "entrega" ? "sai pra entrega" : "fica pronto pra retirar"}.</p>
-            </div>
-          )}
-          {!aberto && !horario.podeAgendar && (
-            <p className="mb-4 rounded-cartao bg-rose-500/10 px-3 py-2 text-sm text-rose-600">Estamos fechados{horario.proximaAbertura ? ` — abrimos ${horario.proximaAbertura}` : ""}.</p>
-          )}
-
-          <h2 className="mb-2 font-numero text-base font-bold text-texto">Como você quer receber?</h2>
-          <div className="mb-3 grid grid-cols-2 gap-2">
-            <button onClick={() => setTipo("entrega")} disabled={!!soRetiradaAte} className={`min-h-11 rounded-controle py-2.5 font-semibold disabled:opacity-50 ${tipo === "entrega" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="entrega" tamanho={15} /> Entrega</span><span className="block text-xs font-medium">{soRetiradaAte ? "sem entrega agora" : `~${tempos.entrega} min`}</span></button>
-            <button onClick={() => setTipo("retirada")} className={`min-h-11 rounded-controle py-2.5 font-semibold ${tipo === "retirada" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="loja" tamanho={15} /> Retirar no balcão</span><span className="block text-xs font-medium">pronto em ~{tempos.retirada} min</span></button>
-          </div>
-
-          {tipo === "entrega" && (
-            <div className="mb-4 space-y-2">
-              {lembrado && <p className="text-xs text-ok-texto">{lembrado}</p>}
-              <div className="grid grid-cols-3 gap-2">
-                <input aria-label="Rua" autoComplete="address-line1" value={end.logradouro} onChange={(e) => { setEnd({ ...end, logradouro: e.target.value }); setTaxa(null); setCalcMsg(null); }} placeholder="Rua" className="col-span-2 min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco " />
-                <input aria-label="Nº" inputMode="numeric" autoComplete="off" value={end.numero} onChange={(e) => { setEnd({ ...end, numero: e.target.value }); setTaxa(null); setCalcMsg(null); }} placeholder="Nº" className="min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco " />
+                {cart.length === 0 && <p className="py-6 text-center text-sm text-texto-fraco">Carrinho vazio — volte pro cardápio.</p>}
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <input aria-label="Bairro" autoComplete="address-level3" value={end.bairro} onChange={(e) => { setEnd({ ...end, bairro: e.target.value }); setTaxa(null); setCalcMsg(null); }} placeholder="Bairro" className="min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco " />
-                <input aria-label="Cidade" autoComplete="address-level2" value={end.cidade} onChange={(e) => { setEnd({ ...end, cidade: e.target.value }); setTaxa(null); setCalcMsg(null); }} placeholder="Cidade" className="min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco " />
-              </div>
-              <input aria-label="Complemento (apto, casa...)" autoComplete="address-line2" value={end.complemento} onChange={(e) => setEnd({ ...end, complemento: e.target.value })} placeholder="Complemento (apto, casa...)" className="w-full min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco " />
-              <input aria-label="Ponto de referência (opcional)" value={end.referencia} onChange={(e) => setEnd({ ...end, referencia: e.target.value })} placeholder="Ponto de referência (opcional)" className="w-full min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco " />
-              <button onClick={calcularTaxa} disabled={calculando} className="btn-secundario w-full text-sm">
-                {calculando ? "Calculando..." : <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="local" tamanho={14} /> Calcular entrega</span>}
-              </button>
-              {calcMsg && <p className="text-sm text-texto-suave">{calcMsg}</p>}
-              {promoDica && (
-              <p className="flex items-center gap-1.5 text-sm font-semibold text-ok-texto">
-                <Icone nome="etiqueta" tamanho={14} /> {promoDica}
-              </p>
-            )}
-            </div>
+              <ChaveDeOuro itens={chaveDeOuro} onAdd={addSugerido} />
+              <textarea aria-label="Alguma observação geral? (opcional)" value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Alguma observação geral? (opcional)" rows={2} className={campo} />
+            </>
           )}
 
-          <h2 className="mb-2 font-numero text-base font-bold text-texto">Pagamento (na {tipo === "entrega" ? "entrega" : "retirada"})</h2>
-          <div className="mb-3 grid grid-cols-3 gap-2">
-            {FORMAS.map((f) => (
-              <button key={f.id} onClick={() => setForma(f.id)} className={`min-h-11 rounded-controle px-1 py-2.5 text-xs font-semibold ${forma === f.id ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}>
-                <span className="inline-flex items-center justify-center gap-1"><Icone nome={f.icone} tamanho={13} /> {f.label}</span>
-              </button>
-            ))}
-          </div>
-          {tipoDe(forma, formas) === "dinheiro" && (
-            <input aria-label="Troco para quanto? (opcional)" value={trocoPara} onChange={(e) => setTrocoPara(e.target.value)} inputMode="decimal" placeholder="Troco para quanto? (opcional)" className="mb-3 w-full min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco " />
+          {etapa === 2 && (
+            <>
+              <h1 className={titulo}>Seus dados</h1>
+              <div className="mb-4 space-y-2">
+                <input aria-label="Seu nome" autoComplete="name" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Seu nome" className={campo} />
+                <input aria-label="Telefone com DDD (51 99999-9999)" autoComplete="tel-national" type="tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} inputMode="tel" placeholder="Telefone com DDD (51 99999-9999)" className={campo} />
+              </div>
+              {/* Promoções pelo WhatsApp em destaque (antes ficava escondido no fim). */}
+              <label className={`mb-3 flex cursor-pointer items-start gap-3 rounded-cartao p-4 ${aceitaPromo ? "bg-destaque shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-destaque"}`}>
+                <input type="checkbox" checked={aceitaPromo} onChange={(e) => { setAceitaPromo(e.target.checked); setPromoMexeu(true); }} className="mt-1 h-6 w-6 shrink-0" style={{ accentColor: "var(--marca-primaria)" }} />
+                <span>
+                  <span className="flex items-center gap-1.5 text-base font-bold text-texto"><Icone nome="presente" tamanho={18} className="text-texto-marca" /> Quero receber promoções e cupons</span>
+                  <span className="mt-0.5 block text-sm text-texto-suave">Ofertas da semana e cupons de desconto direto no seu WhatsApp. Pode parar quando quiser respondendo SAIR.</span>
+                </span>
+              </label>
+              {aceitaPromo && !temAniversario && (
+                <label className="block text-sm">
+                  <span className="text-xs text-texto-suave">Seu aniversário (opcional): no seu dia você ganha uma promoção</span>
+                  <input type="date" autoComplete="bday" value={nascimento} onChange={(e) => setNascimento(e.target.value)} className={`mt-1 ${campo}`} />
+                </label>
+              )}
+            </>
           )}
-          <div className="mb-3 flex gap-2">
-            <input aria-label="Cupom de desconto" autoComplete="off" autoCapitalize="characters" value={cupomCodigo} onChange={(e) => { setCupomCodigo(e.target.value.toUpperCase()); }} placeholder="Cupom de desconto" className="flex-1 min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco uppercase " />
-            <button onClick={aplicarCupom} disabled={cupomProc || !cupomCodigo.trim()} className="btn-secundario text-sm">{cupomProc ? "..." : "Aplicar"}</button>
-          </div>
-          {cupomMsg && <p className="mb-3 text-sm text-texto-suave">{cupomMsg}</p>}
-          {cashback && cashback.saldo > 0 && (
-            <label className="mb-3 flex cursor-pointer items-start gap-3 rounded-controle bg-destaque p-4">
-              <input type="checkbox" checked={usarCashback} onChange={(e) => setUsarCashback(e.target.checked)} className="mt-1 h-5 w-5" style={{ accentColor: "var(--marca-primaria)" }} />
-              <span className="text-sm">
-                <span className="font-bold">Usar meu cashback</span> — você tem {brl(cashback.saldo)}
-                {cashback.maxResgate != null && cashback.saldo > cashback.maxResgate ? ` (até ${brl(cashback.maxResgate)} por pedido)` : ""}.
-                {cashback.venceEm && cashback.venceValor > 0 ? <span className="block text-xs text-texto-suave">{brl(cashback.venceValor)} vencem em {new Date(cashback.venceEm).toLocaleDateString("pt-BR")}.</span> : null}
-              </span>
-            </label>
+
+          {etapa === 3 && (
+            <>
+              <h1 className={titulo}>Como você quer receber?</h1>
+              <div className="mb-4 grid grid-cols-2 gap-2">
+                <button onClick={() => setTipo("entrega")} disabled={!!soRetiradaAte} className={`min-h-11 rounded-controle py-2.5 font-semibold disabled:opacity-50 ${tipo === "entrega" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="entrega" tamanho={15} /> Entrega</span><span className="block text-xs font-medium">{soRetiradaAte ? "sem entrega agora" : `~${tempos.entrega} min`}</span></button>
+                <button onClick={() => setTipo("retirada")} className={`min-h-11 rounded-controle py-2.5 font-semibold ${tipo === "retirada" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="loja" tamanho={15} /> Retirar no balcão</span><span className="block text-xs font-medium">pronto em ~{tempos.retirada} min</span></button>
+              </div>
+
+              {tipo === "entrega" && (
+                <div className="mb-4 space-y-2">
+                  {lembrado && <p className="text-xs text-ok-texto">{lembrado}</p>}
+                  <div className="grid grid-cols-3 gap-2">
+                    <input aria-label="Rua" autoComplete="address-line1" value={end.logradouro} onChange={(e) => { setEnd({ ...end, logradouro: e.target.value }); setTaxa(null); setCalcMsg(null); }} placeholder="Rua" className={`col-span-2 ${campo}`} />
+                    <input aria-label="Nº" inputMode="numeric" autoComplete="off" value={end.numero} onChange={(e) => { setEnd({ ...end, numero: e.target.value }); setTaxa(null); setCalcMsg(null); }} placeholder="Nº" className={campo} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input aria-label="Bairro" autoComplete="address-level3" value={end.bairro} onChange={(e) => { setEnd({ ...end, bairro: e.target.value }); setTaxa(null); setCalcMsg(null); }} placeholder="Bairro" className={campo} />
+                    <input aria-label="Cidade" autoComplete="address-level2" value={end.cidade} onChange={(e) => { setEnd({ ...end, cidade: e.target.value }); setTaxa(null); setCalcMsg(null); }} placeholder="Cidade" className={campo} />
+                  </div>
+                  <input aria-label="Complemento (apto, casa...)" autoComplete="address-line2" value={end.complemento} onChange={(e) => setEnd({ ...end, complemento: e.target.value })} placeholder="Complemento (apto, casa...)" className={campo} />
+                  <input aria-label="Ponto de referência (opcional)" value={end.referencia} onChange={(e) => setEnd({ ...end, referencia: e.target.value })} placeholder="Ponto de referência (opcional)" className={campo} />
+                  <button onClick={calcularTaxa} disabled={calculando} className="btn-secundario w-full text-sm">
+                    {calculando ? "Calculando..." : <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="local" tamanho={14} /> Calcular entrega</span>}
+                  </button>
+                  {calcMsg && <p className="text-sm text-texto-suave">{calcMsg}</p>}
+                  {promoDica && (
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-ok-texto">
+                      <Icone nome="etiqueta" tamanho={14} /> {promoDica}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <h2 className="mb-2 font-numero text-base font-bold text-texto">Pra quando?</h2>
+              <div className="mb-2 grid grid-cols-2 gap-2">
+                <button onClick={() => setQuando("agora")} disabled={!aberto} className={`min-h-11 rounded-controle py-2.5 font-semibold disabled:opacity-40 ${quando === "agora" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><Icone nome="rapido" tamanho={14} className="mr-1" /> Agora{aberto && horario.fechaEm ? <span className="block text-mini font-normal opacity-80">até {horario.fechaEm}</span> : !aberto ? <span className="block text-mini font-normal opacity-80">fechado</span> : null}</button>
+                <button onClick={() => setQuando("agendar")} disabled={!horario.podeAgendar} className={`min-h-11 rounded-controle py-2.5 font-semibold disabled:opacity-40 ${quando === "agendar" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><Icone nome="agenda" tamanho={14} className="mr-1" /> Agendar{!horario.podeAgendar ? <span className="block text-mini font-normal opacity-80">indisponível</span> : null}</button>
+              </div>
+              {quando === "agendar" && horario.podeAgendar && (
+                <div className="mb-4">
+                  <select value={slot} onChange={(e) => setSlot(e.target.value)} className={campo}>
+                    <option value="">Escolha o horário…</option>
+                    {horario.slots.map((s) => (
+                      <option key={s.iso} value={s.iso} disabled={s.lotado}>{s.turno} · {s.label}{s.lotado ? " — lotado" : ""}</option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-texto-suave">Horário em que o pedido {tipo === "entrega" ? "sai pra entrega" : "fica pronto pra retirar"}.</p>
+                </div>
+              )}
+              {!aberto && !horario.podeAgendar && (
+                <p className="mb-4 rounded-cartao bg-rose-500/10 px-3 py-2 text-sm text-rose-600">Estamos fechados{horario.proximaAbertura ? ` — abrimos ${horario.proximaAbertura}` : ""}.</p>
+              )}
+            </>
           )}
-          {cashback && cashback.saldo <= 0 && (
-            <p className="mb-3 flex items-center gap-1.5 text-xs text-texto-suave"><Icone nome="presente" tamanho={14} /> Este pedido te dá {String(cashback.percentual).replace(".", ",")}% de volta em cashback quando for entregue.</p>
+
+          {etapa === 4 && (
+            <>
+              <h1 className={titulo}>Pagamento</h1>
+              <p className="mb-2 text-sm text-texto-suave">{tipo === "entrega" ? "Pague agora pelo Pix ou na entrega." : "Pague agora pelo Pix ou na retirada."}</p>
+              <div className="mb-3 grid grid-cols-3 gap-2">
+                {FORMAS.map((f) => (
+                  <button key={f.id} onClick={() => setForma(f.id)} className={`min-h-11 rounded-controle px-1 py-2.5 text-xs font-semibold ${forma === f.id ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}>
+                    <span className="inline-flex items-center justify-center gap-1"><Icone nome={f.icone} tamanho={13} /> {f.label}</span>
+                  </button>
+                ))}
+              </div>
+              {tipoDe(forma, formas) === "dinheiro" && (
+                <input aria-label="Troco para quanto? (opcional)" value={trocoPara} onChange={(e) => setTrocoPara(e.target.value)} inputMode="decimal" placeholder="Troco para quanto? (opcional)" className={`mb-3 ${campo}`} />
+              )}
+              <div className="mb-3 flex gap-2">
+                <input aria-label="Cupom de desconto" autoComplete="off" autoCapitalize="characters" value={cupomCodigo} onChange={(e) => { setCupomCodigo(e.target.value.toUpperCase()); }} placeholder="Cupom de desconto" className={`flex-1 uppercase ${campo}`} />
+                <button onClick={aplicarCupom} disabled={cupomProc || !cupomCodigo.trim()} className="btn-secundario text-sm">{cupomProc ? "..." : "Aplicar"}</button>
+              </div>
+              {cupomMsg && <p className="mb-3 text-sm text-texto-suave">{cupomMsg}</p>}
+              {cashback && cashback.saldo > 0 && (
+                <label className="mb-3 flex cursor-pointer items-start gap-3 rounded-controle bg-destaque p-4">
+                  <input type="checkbox" checked={usarCashback} onChange={(e) => setUsarCashback(e.target.checked)} className="mt-1 h-5 w-5" style={{ accentColor: "var(--marca-primaria)" }} />
+                  <span className="text-sm">
+                    <span className="font-bold">Usar meu cashback</span> — você tem {brl(cashback.saldo)}
+                    {cashback.maxResgate != null && cashback.saldo > cashback.maxResgate ? ` (até ${brl(cashback.maxResgate)} por pedido)` : ""}.
+                    {cashback.venceEm && cashback.venceValor > 0 ? <span className="block text-xs text-texto-suave">{brl(cashback.venceValor)} vencem em {new Date(cashback.venceEm).toLocaleDateString("pt-BR")}.</span> : null}
+                  </span>
+                </label>
+              )}
+              {cashback && cashback.saldo <= 0 && (
+                <p className="mb-3 flex items-center gap-1.5 text-xs text-texto-suave"><Icone nome="presente" tamanho={14} /> Este pedido te dá {String(cashback.percentual).replace(".", ",")}% de volta em cashback quando for entregue.</p>
+              )}
+              {/* Resumo do que foi escolhido nas etapas de antes (toca pra mudar). */}
+              <div className="cartao mb-3 space-y-1 p-3 text-sm">
+                <button onClick={() => setEtapa(2)} className="flex w-full justify-between text-left"><span className="text-texto-suave">Nome</span><span className="font-semibold text-texto">{nome} · {telefone}</span></button>
+                <button onClick={() => setEtapa(3)} className="flex w-full justify-between gap-3 text-left"><span className="text-texto-suave">{tipo === "entrega" ? "Entrega" : "Retirada"}</span><span className="text-right font-semibold text-texto">{tipo === "entrega" ? [end.logradouro, end.numero].filter(Boolean).join(", ") : "no balcão"}{quando === "agendar" && slot ? ` · ${horario.slots.find((s) => s.iso === slot)?.label ?? ""}` : ""}</span></button>
+              </div>
+            </>
           )}
-          <textarea aria-label="Alguma observação geral? (opcional)" value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Alguma observação geral? (opcional)" rows={2} className="w-full min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco " />
         </div>
 
         <div className="fixed inset-x-0 bottom-0 rounded-t-[24px] bg-painel-cartao p-4 shadow-cartao">
           <div className="mx-auto max-w-lg">
             <div className="mb-1 flex justify-between text-sm text-texto-suave"><span>Subtotal</span><span>{brl(subtotal)}</span></div>
-            {tipo === "entrega" && <div className="mb-1 flex justify-between text-sm text-texto-suave"><span>Entrega</span><span>{taxa == null ? "—" : taxaN < taxaCheia ? <>{taxaCheia > 0 && <span className="mr-1.5 text-texto-fraco line-through">{brl(taxaCheia)}</span>}<span className="font-semibold text-ok-texto">{taxaN === 0 ? "Grátis" : brl(taxaN)}</span></> : brl(taxaN)}</span></div>}
+            {etapa >= 3 && tipo === "entrega" && <div className="mb-1 flex justify-between text-sm text-texto-suave"><span>Entrega</span><span>{taxa == null ? "—" : taxaN < taxaCheia ? <>{taxaCheia > 0 && <span className="mr-1.5 text-texto-fraco line-through">{brl(taxaCheia)}</span>}<span className="font-semibold text-ok-texto">{taxaN === 0 ? "Grátis" : brl(taxaN)}</span></> : brl(taxaN)}</span></div>}
             {descontoCupom > 0 && <div className="mb-1 flex justify-between text-sm font-semibold text-ok-texto"><span>Cupom {cupom?.codigo}</span><span>− {brl(descontoCupom)}</span></div>}
             {cashbackUsado > 0 && <div className="mb-1 flex justify-between text-sm font-semibold text-ok-texto"><span>Cashback</span><span>− {brl(cashbackUsado)}</span></div>}
-            <div className="mb-2 flex items-baseline justify-between"><span className="font-semibold text-texto">Total</span><span className="numero-grande text-[24px] text-texto">{brl(total)}</span></div>
+            <div className="mb-2 flex items-baseline justify-between"><span className="font-semibold text-texto">Total</span><span className="numero-grande text-[24px] text-texto">{brl(etapa >= 3 ? total : subtotal - descontoCupom - cashbackUsado)}</span></div>
             {erro && <p role="alert" className="mb-2 text-sm text-urgente-texto">{erro}</p>}
-            {horario.pedidoMinimo > 0 && subtotal < horario.pedidoMinimo && cart.length > 0 && (
+            {etapa === 1 && horario.pedidoMinimo > 0 && subtotal < horario.pedidoMinimo && cart.length > 0 && (
               <p className="mb-2 text-xs text-aviso-texto">Pedido mínimo {brl(horario.pedidoMinimo)} — faltam {brl(horario.pedidoMinimo - subtotal)}.</p>
             )}
-            <button onClick={enviar} disabled={proc || (!aberto && !horario.podeAgendar)} className="btn-principal w-full text-base">
-              {proc ? "Enviando..." : !aberto && !horario.podeAgendar ? "Delivery fechado agora" : quando === "agendar" ? <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="agenda" tamanho={17} /> Agendar pedido</span> : <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="certo" tamanho={17} /> Enviar pedido</span>}
-            </button>
+            {etapa < 4 ? (
+              <button onClick={continuar} disabled={cart.length === 0} className="btn-principal w-full text-base">Continuar →</button>
+            ) : (
+              <button onClick={enviar} disabled={proc || (!aberto && !horario.podeAgendar)} className="btn-principal w-full text-base">
+                {proc ? "Enviando..." : !aberto && !horario.podeAgendar ? "Delivery fechado agora" : quando === "agendar" ? <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="agenda" tamanho={17} /> Agendar pedido</span> : <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="certo" tamanho={17} /> Enviar pedido</span>}
+              </button>
+            )}
           </div>
         </div>
       </Casca>
@@ -850,7 +933,7 @@ export function PedirClient({
       {qtdItens > 0 && (
         <div className="fixed inset-x-0 bottom-0 p-4">
           <div className="mx-auto max-w-lg">
-            <button onClick={() => setFase("checkout")} className="btn-principal w-full justify-between text-base">
+            <button onClick={() => { setEtapa(1); setErro(null); setFase("checkout"); }} className="btn-principal w-full justify-between text-base">
               <span className="inline-flex items-center gap-1.5"><Icone nome="compras" tamanho={17} /> Ver pedido ({qtdItens})</span>
               <span className="font-numero">{brl(subtotal)}</span>
             </button>

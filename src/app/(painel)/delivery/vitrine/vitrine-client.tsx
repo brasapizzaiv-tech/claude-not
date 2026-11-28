@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { Icone } from "@/components/icone";
 import { BotaoAcao } from "@/components/enviar";
 import { avisar, confirmar } from "@/components/dialogo";
-import { adicionarSugestao, removerDestaque, removerSugestao, salvarDestaque, salvarGatilho, type DestaqueForm } from "./actions";
+import { adicionarSugestao, removerDestaque, removerSugestao, salvarDestaque, salvarGatilho, subirFotoDestaque, type DestaqueForm } from "./actions";
 import { Janela } from "@/components/janela";
+import { comprimirFoto } from "@/lib/comprimir-foto";
 
 // Vitrine do app — layout novo (out/2026). Aqui o Rafael troca o banner,
 // a promoção, a vitrine de sugestões e os gatilhos de cupom sem chamar
@@ -354,9 +355,7 @@ function FormDestaque({ inicial, itens, pizzaTamanhos, pizzaSabores, onFechar, o
             <input value={f.selo} onChange={(e) => set("selo", e.target.value)} placeholder="Só hoje" className={`${campo} mt-1`} />
           </label>
           <p className="-mt-1 text-xs text-texto-fraco">O preço do banner é o do produto no cardápio (com a promoção dele, se tiver) — o mesmo que o carrinho cobra.</p>
-          <label className="text-xs text-texto-suave">Foto (link da imagem, opcional — sem foto usa a do produto)
-            <input value={f.fotoUrl} onChange={(e) => set("fotoUrl", e.target.value)} placeholder="https://…" className={`${campo} mt-1`} />
-          </label>
+          <FotoDestaque url={f.fotoUrl} aoMudar={(u) => set("fotoUrl", u)} />
           <div className="grid grid-cols-2 gap-2">
             <label className="text-xs text-texto-suave">Começa (vazio = já)
               <input type="datetime-local" value={f.inicio} onChange={(e) => set("inicio", e.target.value)} className={`${campo} mt-1`} />
@@ -375,5 +374,43 @@ function FormDestaque({ inicial, itens, pizzaTamanhos, pizzaSabores, onFechar, o
         </div>
       </div>
     </Janela>
+  );
+}
+
+// Foto do destaque: sobe do aparelho (antes pedia um link). Sem foto, o app
+// usa a do produto.
+function FotoDestaque({ url, aoMudar }: { url: string; aoMudar: (u: string) => void }) {
+  const [subindo, setSubindo] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setSubindo(true); setMsg(null);
+    const fd = new FormData();
+    // Reduz no próprio aparelho (o envio pro servidor aceita até ~1 MB).
+    fd.append("foto", await comprimirFoto(file, 1200, 0.85));
+    const r = await subirFotoDestaque(fd);
+    setSubindo(false);
+    if (r.ok && "url" in r) aoMudar(r.url); else setMsg(("mensagem" in r && r.mensagem) || "Não consegui subir a foto.");
+  }
+  return (
+    <div className="text-xs text-texto-suave">
+      <span>Foto (opcional — sem foto usa a do produto)</span>
+      <div className="mt-1 flex items-center gap-3">
+        {url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt="Foto do destaque" className="h-16 w-24 rounded-controle object-cover" />
+        ) : (
+          <span className="flex h-16 w-24 items-center justify-center rounded-controle bg-superficie-suave text-texto-fraco"><Icone nome="camera" tamanho={20} /></span>
+        )}
+        <label className="btn-secundario min-h-11 cursor-pointer px-3 text-sm">
+          {subindo ? "Subindo…" : url ? "Trocar foto" : "Escolher foto"}
+          <input type="file" accept="image/*" onChange={escolher} disabled={subindo} className="sr-only" />
+        </label>
+        {url && !subindo && <button type="button" onClick={() => aoMudar("")} className="min-h-11 text-sm text-texto-fraco hover:text-urgente-texto">Tirar</button>}
+      </div>
+      {msg && <p role="alert" className="mt-1 text-urgente-texto">{msg}</p>}
+    </div>
   );
 }
