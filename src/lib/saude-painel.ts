@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { emServico } from "@/lib/horario-servico";
+import { emServico, emServicoAlmoco } from "@/lib/horario-servico";
 import { modulosDaEmpresa } from "@/lib/modulos-empresa";
 import { empresaTem, type ModuloKey, type ModulosEmpresa } from "@/lib/permissoes";
 
@@ -181,6 +181,8 @@ export async function lerSaude(empresaId: string, opts?: { comErros?: boolean })
     if (b && balanca) {
       const semSinal = b.visto_em ? agora - new Date(b.visto_em).getTime() : Infinity;
       const fora = semSinal > 3 * MIN;
+      // Balança só trabalha no almoço: à noite desligada é normal.
+      const servico = emServicoAlmoco(agoraD);
       let estado: Estado = "ok";
       const partes: string[] = [];
       if (fora) { estado = servico ? "parado" : "neutro"; partes.push(servico ? `sem sinal ${haQuanto(b.visto_em, agora)}` : `desligada (último sinal ${haQuanto(b.visto_em, agora)})`); }
