@@ -7,7 +7,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { alterarTelefonePedido, definirStatusDelivery, definirEntregador, definirPagoDelivery, enviarStatusWhatsapp, receberDelivery, reimprimirDelivery } from "../actions";
-import { dividir, type Parte } from "@/lib/pagamento-dividido";
+import { dividir, textoPartes, type Parte } from "@/lib/pagamento-dividido";
 import { codigoDaForma, formaPelaBandeira, tefDoTipo, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 import { CobrarPinpad, useAgenteTef } from "@/components/cobrar-pinpad";
 import { emitirNfceComanda } from "../../salao/fiscal-actions";
@@ -267,7 +267,14 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             {p.pago ? (
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-sm font-semibold">{p.formaPagamento ?? "—"}</div>
+                  {/* Pago dividido: cada forma com o seu valor. */}
+                  {p.pagamentos?.length ? (
+                    p.pagamentos.map((pt) => (
+                      <div key={pt.forma} className="flex gap-3 text-sm font-semibold"><span>{pt.forma}</span><span className="font-numero">{brl(pt.valor)}</span></div>
+                    ))
+                  ) : (
+                    <div className="text-sm font-semibold">{p.formaPagamento ?? "—"}</div>
+                  )}
                   <div className="text-xs text-ok-texto">✓ Pago</div>
                 </div>
                 <button onClick={() => act(() => definirPagoDelivery(p.id, false))} disabled={proc} className="text-xs text-texto-fraco hover:text-texto" title="Só desmarca a etiqueta; o que já entrou no caixa continua lá.">desmarcar</button>
@@ -276,7 +283,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
               <div className="text-sm text-texto-suave">Pedido cancelado.</div>
             ) : (
               <div className="space-y-2">
-                <div className="text-xs text-texto-suave">Cliente disse: <b>{p.formaPagamento ?? "não informado"}</b>{tipoDe(p.formaPagamento, formas) === "dinheiro" && p.trocoPara ? ` · troco para ${brl(p.trocoPara)}` : ""}</div>
+                <div className="text-xs text-texto-suave">Cliente disse: <b>{p.pagamentos?.length ? textoPartes(p.pagamentos) : p.formaPagamento ?? "não informado"}</b>{tipoDe(p.formaPagamento, formas) === "dinheiro" && p.trocoPara ? ` · troco para ${brl(p.trocoPara)}` : ""}</div>
                 <select value={formaSel} onChange={(e) => { setFormaSel(e.target.value); setColabId(""); }} className="campo w-full">
                   {formas.map((f) => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
                 </select>
