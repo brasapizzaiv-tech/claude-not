@@ -47,9 +47,9 @@ export function TvClient({ chave, inicial, agoraInicial, recadosInicial, tempera
       const chaveF = `tv_meta_${em}`;
       try { if (localStorage.getItem(chaveF)) return; localStorage.setItem(chaveF, "1"); } catch { /* sem armazenamento: comemora assim mesmo */ }
     }
-    const t = setTimeout(() => setFestaAte(Date.now() + 22000), 0);
+    const t = setTimeout(() => setFestaAte(Date.now() + (delivery?.videoMeta ? 10500 : 22000)), 0);
     return () => clearTimeout(t);
-  }, [delivery?.metaBatidaEm, testarFesta]);
+  }, [delivery?.metaBatidaEm, delivery?.videoMeta, testarFesta]);
   const [agora, setAgora] = useState(agoraInicial);
   const [conectado, setConectado] = useState(true);
   const [ultimaOk, setUltimaOk] = useState<number>(0);
@@ -190,7 +190,7 @@ export function TvClient({ chave, inicial, agoraInicial, recadosInicial, tempera
 
   return (
     <div style={{ height: "100vh", background: TV.fundo, color: TV.texto, fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-      {agora < festaAte && <TvComemoracao contador={delivery?.contador ?? 0} meta={delivery?.meta ?? delivery?.contador ?? 0} rotulo={delivery?.rotulo ?? "pizzas"} turno={delivery?.turno ?? "noite"} />}
+      {agora < festaAte && <TvComemoracao contador={delivery?.contador ?? 0} meta={delivery?.meta ?? delivery?.contador ?? 0} rotulo={delivery?.rotulo ?? "pizzas"} turno={delivery?.turno ?? "noite"} video={delivery?.videoMeta ?? null} />}
       {!mostrarFila && mostraDelivery && delivery ? (
         <TvPaginaDelivery d={delivery} agora={agora} />
       ) : !mostrarFila ? (

@@ -20,6 +20,8 @@ export type DeliveryTv = {
   meta: number | null;
   /** Quando o contador passou da meta (null = ainda não). */
   metaBatidaEm?: string | null;
+  /** Vídeo da comemoração da empresa (config.videoMeta), roda antes da animação. */
+  videoMeta?: string | null;
   entrega: number;
   retirada: number;
   emProducao: number;
@@ -148,6 +150,7 @@ export async function deliveryTv(empresaId?: string | null, agora = Date.now()):
     contador,
     meta: metaOk,
     metaBatidaEm,
+    videoMeta: (() => { const v = ((cfg as { config?: { videoMeta?: unknown } } | null)?.config?.videoMeta); return typeof v === "string" && /^https:\/\//.test(v) ? v : null; })(),
     entrega: peds.filter((p) => p.tipo === "entrega").length,
     retirada: peds.filter((p) => p.tipo === "retirada").length,
     emProducao: emPreparo.length,

@@ -1,8 +1,11 @@
+"use client";
+
 // Comemoração de META BATIDA na TV da cozinha (pedido do Rafael, 28/11/2026):
 // tela cheia por uns 20 s, confete caindo e um bonequinho dançando — fatia de
 // pizza à noite, marmita no almoço. Tudo em SVG + CSS (o navegador da TV é
 // antigo: nada de biblioteca, só @keyframes com o prefixo -webkit- junto).
 // Medido em vh como as outras telas de TV (projeto de 1080p).
+import { useEffect, useState } from "react";
 import { TV } from "@/lib/tv-cores";
 
 const vh = (n: number) => `${(n / 10.8).toFixed(2)}vh`;
@@ -113,7 +116,23 @@ function Marmita() {
   );
 }
 
-export function TvComemoracao({ contador, meta, rotulo, turno }: { contador: number; meta: number; rotulo: string; turno: "almoco" | "noite" }) {
+export function TvComemoracao({ contador, meta, rotulo, turno, video = null }: { contador: number; meta: number; rotulo: string; turno: "almoco" | "noite"; video?: string | null }) {
+  // Com vídeo da empresa: SÓ o vídeo (pedido do Rafael, 28/11/2026); quem fecha
+  // é a TV, quando ele acaba. Se o vídeo não tocar (TV não deixa, sem rede),
+  // cai na animação com o bonequinho.
+  const [fase, setFase] = useState<"video" | "anim">(video ? "video" : "anim");
+  useEffect(() => {
+    if (fase !== "video") return;
+    const t = setTimeout(() => setFase("anim"), 15000); // reserva, se o vídeo travar
+    return () => clearTimeout(t);
+  }, [fase]);
+  if (fase === "video" && video) {
+    return (
+      <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, background: "#000" }}>
+        <video src={video} autoPlay muted playsInline onError={() => setFase("anim")} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      </div>
+    );
+  }
   return (
     <div role="status" aria-live="polite" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, background: TV.fundo, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", gap: vh(40) }}>
       <style>{CSS}</style>
