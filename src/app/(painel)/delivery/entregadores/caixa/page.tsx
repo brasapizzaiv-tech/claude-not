@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
-import { formaSugerida, formasDoMotoboy, pedidosComMotoboy } from "@/lib/caixa-motoboy";
+import { FORMA_DIVIDIDA, formaSugerida, formasDoMotoboy, pedidosComMotoboy, type PedidoComBoy } from "@/lib/caixa-motoboy";
 import { FechamentoMotoboy } from "./fechamento";
 
 export const metadata = { title: "Caixa dos motoboys · Delivery" };
@@ -9,6 +9,14 @@ export const dynamic = "force-dynamic";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const hojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+// Dividido combinado no pedido (dinheiro + outra): já abre assim na conferência.
+function divididoDo(p: PedidoComBoy, formas: { nome: string; tipo: string }[]) {
+  const pts = p.partesPedido;
+  if (!pts) return null;
+  const din = pts.find((x) => formas.find((f) => f.nome === x.forma)?.tipo === "dinheiro");
+  const outra = pts.find((x) => x !== din && formas.some((f) => f.nome === x.forma && f.tipo !== "dinheiro"));
+  return din && outra ? { dinheiro: din.valor, outra: outra.forma } : null;
+}
 const horaFmt = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 
 // Caixa dos motoboys (migration 0262): o que está com cada boy (entregue e
@@ -44,7 +52,7 @@ export default async function CaixaMotoboysPage() {
             key={b.id}
             boy={{ id: b.id, nome: b.nome, troco: Number(b.troco_inicial ?? 63) }}
             formas={formas.map((f) => ({ nome: f.nome, dinheiro: f.tipo === "dinheiro" }))}
-            pedidos={peds.map((p) => ({ id: p.id, numero: p.numero, nome: p.nome, total: p.total, formaBoy: p.formaBoy, valorBoy: p.valorBoy, sugerida: formaSugerida(p, nomes) }))}
+            pedidos={peds.map((p) => { const dv = divididoDo(p, formas); return { id: p.id, numero: p.numero, nome: p.nome, total: p.total, formaBoy: p.formaBoy, valorBoy: p.valorBoy, sugerida: dv ? FORMA_DIVIDIDA : formaSugerida(p, nomes), dividido: dv }; })}
           />
         ))}
       </div>

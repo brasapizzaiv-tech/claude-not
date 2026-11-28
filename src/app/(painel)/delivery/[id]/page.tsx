@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Detalhe, type PedidoDetalhe } from "./detalhe";
 import { listarFormas } from "@/lib/formas-pagamento-server";
 import { FORMAS_FIXAS_VENDA } from "@/lib/formas-pagamento";
+import { lerPartes } from "@/lib/pagamento-dividido";
 
 export const metadata = { title: "Pedido · Delivery" };
 
@@ -57,6 +58,7 @@ export default async function DeliveryDetalhePage({ params }: { params: Promise<
     status: (p.status as string) ?? "pendente",
     origem: (p.origem as string) ?? "balcao",
     formaPagamento: (p.forma_pagamento as string) ?? null,
+    pagamentos: lerPartes(p.pagamentos),
     trocoPara: (p.troco_para as number) ?? null,
     pago: !!p.pago,
     taxaEntrega: Number(p.taxa_entrega ?? 0),

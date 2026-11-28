@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { alterarTelefonePedido, definirStatusDelivery, definirEntregador, definirPagoDelivery, enviarStatusWhatsapp, receberDelivery, reimprimirDelivery } from "../actions";
+import { dividir, type Parte } from "@/lib/pagamento-dividido";
 import { codigoDaForma, formaPelaBandeira, tefDoTipo, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 import { CobrarPinpad, useAgenteTef } from "@/components/cobrar-pinpad";
 import { emitirNfceComanda } from "../../salao/fiscal-actions";
@@ -23,6 +24,8 @@ export type PedidoDetalhe = {
   status: string;
   origem: string;
   formaPagamento: string | null;
+  /** Pagamento dividido (combinado ou recebido): [{forma, valor}]. */
+  pagamentos?: Parte[] | null;
   trocoPara: number | null;
   pago: boolean;
   taxaEntrega: number;
@@ -64,6 +67,11 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
   const [codigo, setCodigo] = useState("");
   const tipoSel = tipoDe(formaSel, formas);
   const pedeCodigo = codigoDaForma(formaSel, formas);
+  // Pagamento dividido (28/11/2026): parte numa forma, o resto noutra.
+  const formasDividir = formas.filter((f) => !["saldo", "equipe"].includes(f.tipo) && !f.pedeCodigo);
+  const [dividirOn, setDividirOn] = useState(() => !!p.pagamentos);
+  const [forma2, setForma2] = useState(() => p.pagamentos?.[1]?.forma ?? formasDividir.find((f) => f.nome !== formaSel)?.nome ?? "");
+  const [valor1, setValor1] = useState(() => (p.pagamentos?.[0]?.valor ? String(p.pagamentos[0].valor).replace(".", ",") : ""));
   const faltaQuem = (tipoSel === "equipe" && !colabId) || (tipoSel === "saldo" && !p.clienteId) || (!!pedeCodigo && !codigo.trim());
   const router = useRouter();
   const [proc, start] = useTransition();
@@ -283,7 +291,33 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
                 {tipoSel === "saldo" && !p.clienteId && (
                   <p className="text-xs text-aviso-texto">Este pedido não está ligado a um cliente cadastrado. Receba no caixa do salão, vinculando o cliente.</p>
                 )}
-                {tefSel && agenteTef ? (
+                {formasDividir.length > 1 && (
+                  <label className="flex min-h-11 items-center gap-2 text-sm text-texto">
+                    <input type="checkbox" checked={dividirOn} onChange={(e) => setDividirOn(e.target.checked)} className="h-5 w-5 accent-orange-600" />
+                    Dividir em duas formas (ex.: parte em dinheiro, parte no cartão)
+                  </label>
+                )}
+                {dividirOn && (() => {
+                  const v1 = Number(valor1.replace(/\./g, "").replace(",", ".")) || 0;
+                  const partes = dividir(total, formaSel, v1, forma2);
+                  return (
+                    <div className="space-y-2 rounded-controle bg-superficie-suave p-2">
+                      <label className="flex items-center gap-2 text-sm text-texto-suave">Em {formaSel}: R$
+                        <input aria-label={`Valor em ${formaSel}`} value={valor1} onChange={(e) => setValor1(e.target.value)} inputMode="decimal" placeholder="0,00" className="campo w-28 font-numero" />
+                      </label>
+                      <div className="flex flex-wrap items-center gap-2 text-sm text-texto-suave">
+                        Resto <b className="font-numero text-texto">{brl(Math.max(0, Math.round((total - v1) * 100) / 100))}</b> em
+                        <select aria-label="Forma do resto" value={forma2} onChange={(e) => setForma2(e.target.value)} className="campo w-auto">
+                          {formasDividir.filter((f) => f.nome !== formaSel).map((f) => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
+                        </select>
+                      </div>
+                      <button onClick={() => act(() => receberDelivery(p.id, { forma: formaSel, partes }))} disabled={proc || !partes} className="btn-principal w-full text-sm">
+                        {proc ? "Recebendo..." : partes ? `Receber ${brl(partes[0].valor)} + ${brl(partes[1].valor)}` : "Preencha o valor da 1ª forma"}
+                      </button>
+                    </div>
+                  );
+                })()}
+                {dividirOn ? null : tefSel && agenteTef ? (
                   <CobrarPinpad
                     tipo={tefSel}
                     valor={total}

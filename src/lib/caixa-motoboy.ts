@@ -7,6 +7,8 @@
 import type { createClient } from "@/lib/supabase/server";
 import { formasParaTipo, listarFormas } from "@/lib/formas-pagamento-server";
 import { tipoDe } from "@/lib/formas-pagamento";
+import { lerPartes, type Parte } from "@/lib/pagamento-dividido";
+export { FORMA_DIVIDIDA } from "@/lib/pagamento-dividido";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -15,6 +17,7 @@ export type PedidoComBoy = {
   formaBoy: string | null; // o que ele marcou no "Entreguei"
   valorBoy: number | null;
   formaPedido: string | null; // o que o cliente disse
+  partesPedido: Parte[] | null; // dividido combinado no pedido (dinheiro + cartão...)
   entregueEm: string | null;
 };
 
@@ -28,12 +31,12 @@ export async function formasDoMotoboy() {
 
 export async function pedidosComMotoboy(supabase: Supa, entregadorId?: string): Promise<PedidoComBoy[]> {
   let q = supabase.from("delivery_pedidos")
-    .select("id, entregador_id, comanda_id, nome, taxa_entrega, desconto, forma_pagamento, recebido_forma, recebido_valor, entregue_em, numero_turno, pdv_comandas(numero)")
+    .select("id, entregador_id, comanda_id, nome, taxa_entrega, desconto, forma_pagamento, pagamentos, recebido_forma, recebido_valor, entregue_em, numero_turno, pdv_comandas(numero)")
     .eq("tipo", "entrega").eq("status", "entregue").eq("pago", false).not("entregador_id", "is", null)
     .order("entregue_em").limit(500);
   if (entregadorId) q = q.eq("entregador_id", entregadorId);
   const { data } = await q;
-  type Row = { id: string; entregador_id: string; comanda_id: string | null; nome: string; taxa_entrega: number | null; desconto: number | null; forma_pagamento: string | null; recebido_forma: string | null; recebido_valor: number | null; entregue_em: string | null; numero_turno: number | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
+  type Row = { id: string; entregador_id: string; comanda_id: string | null; nome: string; taxa_entrega: number | null; desconto: number | null; forma_pagamento: string | null; pagamentos: unknown; recebido_forma: string | null; recebido_valor: number | null; entregue_em: string | null; numero_turno: number | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
   const tipos = await formasParaTipo();
   const rows = ((data as Row[] | null) ?? []).filter((r) => !["saldo", "equipe"].includes(tipoDe(r.forma_pagamento, tipos)));
   const ids = [...new Set(rows.map((r) => r.comanda_id).filter(Boolean))] as string[];
@@ -48,7 +51,7 @@ export async function pedidosComMotoboy(supabase: Supa, entregadorId?: string): 
       id: r.id, entregadorId: r.entregador_id, numero: r.numero_turno ?? c?.numero ?? null, nome: r.nome,
       total: r2((soma.get(r.comanda_id ?? "") ?? 0) + Number(r.taxa_entrega ?? 0) - Number(r.desconto ?? 0)),
       formaBoy: r.recebido_forma, valorBoy: r.recebido_valor != null ? Number(r.recebido_valor) : null,
-      formaPedido: r.forma_pagamento, entregueEm: r.entregue_em,
+      formaPedido: r.forma_pagamento, partesPedido: lerPartes(r.pagamentos), entregueEm: r.entregue_em,
     };
   });
 }

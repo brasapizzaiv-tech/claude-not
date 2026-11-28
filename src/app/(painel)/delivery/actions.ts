@@ -13,12 +13,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { geocodificar } from "@/lib/geo";
 import { criarPedidoDeliveryCore, imprimirComandaDoPedido, calcularTaxaEntrega, resolverLinhas, type DadosPedidoDelivery, type LinhaPedido } from "@/lib/delivery-core";
 import { camposTefDoMov, registrarTefDaVenda, type TefDaVenda } from "@/lib/tef-venda-server";
-import { contaDoMotoboy, formasDoMotoboy, pedidosComMotoboy } from "@/lib/caixa-motoboy";
+import { FORMA_DIVIDIDA, contaDoMotoboy, formasDoMotoboy, pedidosComMotoboy } from "@/lib/caixa-motoboy";
 import { FORMA_PIX_APP } from "@/lib/delivery-pix";
 import { foneDigitos } from "@/lib/telefone";
 import { perfilDaSessao } from "@/lib/sessao";
 import { lerTempos } from "@/lib/delivery-tempos";
 import { fimDoTurno } from "@/lib/delivery-so-retirada";
+import { dividir, lerPartes, nomesPartes, somaPartes, type Parte } from "@/lib/pagamento-dividido";
 
 export type { LinhaPedido, DadosPedidoDelivery } from "@/lib/delivery-core";
 
@@ -56,6 +57,7 @@ export async function editarPedidoDelivery(id: string, d: {
   formaPagamento: string;
   trocoPara: number | null;
   observacao: string;
+  divisao?: { forma2: string; valor1: number } | null;
   existentes: { id: string; qtd: number }[];
   novos: LinhaPedido[];
 }): Promise<{ ok: true } | { ok: false; mensagem: string }> {
@@ -142,6 +144,8 @@ export async function editarPedidoDelivery(id: string, d: {
     forma_pagamento: d.formaPagamento || ped.forma_pagamento,
     troco_para: d.trocoPara && d.trocoPara > 0 ? r2(d.trocoPara) : null,
     observacao: obsNova || null,
+    // Dividido combinado: recalculado com o total novo (pago fica como estava).
+    ...(ped.pago ? {} : { pagamentos: d.divisao ? dividir(totalDepois, d.formaPagamento || ped.forma_pagamento || "", d.divisao.valor1, d.divisao.forma2) : null }),
   };
   if (d.geo) Object.assign(patch, { distancia_km: d.geo.distanciaKm, lat: d.geo.lat, lng: d.geo.lng, area_id: d.geo.areaId, area_nome: d.geo.areaNome });
   const mudouOutra = ["tipo", "logradouro", "numero", "complemento", "bairro", "cidade", "referencia", "forma_pagamento", "troco_para"]
@@ -888,10 +892,21 @@ export async function modelosWhatsappDelivery() {
 // funcionário pede com "Pix" e o operador recebe como "Compra da equipe"
 // (vai pra Compras internas); "Saldo cliente" usa o cliente ligado ao pedido.
 // Comanda que o caixa do salão já recebeu só ganha a marca de pago.
-export async function receberDelivery(id: string, dados: { forma: string; colaboradorId?: string | null; tef?: TefDaVenda | null; valorTef?: number; codigo?: string | null }) {
+export async function receberDelivery(id: string, dados: { forma: string; colaboradorId?: string | null; tef?: TefDaVenda | null; valorTef?: number; codigo?: string | null; partes?: Parte[] | null }) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
-  const forma = (dados.forma || "").trim();
+  // Pagamento dividido (dinheiro + cartão...): um movimento no caixa por parte.
+  const partes = lerPartes(dados.partes);
+  if (partes) {
+    if (dados.tef) return { ok: false as const, mensagem: "Pagamento dividido não passa no pinpad: use a maquininha avulsa." };
+    const tiposF = await formasParaTipo();
+    for (const pt of partes) {
+      const f = tiposF.find((x) => x.nome === pt.forma);
+      if (!f) return { ok: false as const, mensagem: `Forma "${pt.forma}" não encontrada.` };
+      if (["saldo", "equipe"].includes(f.tipo) || f.pedeCodigo) return { ok: false as const, mensagem: `"${pt.forma}" não entra em pagamento dividido. Receba inteiro nessa forma.` };
+    }
+  }
+  const forma = partes ? nomesPartes(partes) : (dados.forma || "").trim();
   if (!forma) return { ok: false as const, mensagem: "Escolha a forma de pagamento." };
   // Forma que exige código (ex.: cupom do Juntos Sicredi).
   const pedeCodigo = codigoDaForma(forma, await formasParaTipo());
@@ -918,6 +933,9 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
   const taxa = p.tipo === "retirada" ? 0 : Number(p.taxa_entrega ?? 0);
   const total = r2(subtotal + taxa - Number(p.desconto ?? 0));
 
+  if (partes && Math.abs(somaPartes(partes) - total) > 0.009) {
+    return { ok: false as const, mensagem: `As partes somam ${somaPartes(partes).toFixed(2).replace(".", ",")}, mas o pedido é ${total.toFixed(2).replace(".", ",")}. Confira os valores.` };
+  }
   // Cobrado no pinpad (Pix na maquininha / cartão): tem que ser o total exato.
   const tef = dados.tef ?? null;
   if (tef && Math.abs(r2(Number(dados.valorTef ?? 0)) - total) > 0.009) {
@@ -928,7 +946,7 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
   const jaRecebida = itens.length > 0 && itens.every((i) => i.pago);
   if (jaRecebida) {
     if (tef) return { ok: false as const, mensagem: "Este pedido já foi recebido no caixa do salão." };
-    await supabase.from("delivery_pedidos").update({ pago: true, forma_pagamento: forma }).eq("id", id);
+    await supabase.from("delivery_pedidos").update({ pago: true, forma_pagamento: forma, ...(partes ? { pagamentos: partes } : {}) }).eq("id", id);
     revalidatePath("/delivery");
     revalidatePath(`/delivery/${id}`);
     return { ok: true as const };
@@ -944,6 +962,14 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
   if (!cx?.id) return { ok: false as const, mensagem: "O caixa está fechado. Abra o caixa antes de receber." };
 
   const tipo = tipoDe(forma, await formasParaTipo());
+  let movId: string | null = null;
+  if (partes) {
+    // Dividido: um movimento por forma, todos juntos (ou nenhum).
+    const { data: movs, error: erroMovs } = await supabase.from("pdv_caixa_mov").insert(partes.map((pt) => ({
+      caixa_id: cx.id, tipo: "venda", descricao: `Delivery #${numero ?? "?"} · ${p.nome}`, forma_pagamento: pt.forma, valor: pt.valor, comanda_id: p.comanda_id,
+    }))).select("id");
+    if (erroMovs || !movs?.length) return { ok: false as const, mensagem: "Não consegui lançar no caixa. Confira a internet e tente de novo." };
+  } else {
   // DEL-08: o movimento do caixa vem PRIMEIRO; se não gravar, nada é marcado
   // como pago (antes os itens e a comanda fechavam como pagos sem a venda no caixa).
   // O fiado / compra da equipe vem DEPOIS dele: se o caixa falhar, tentar de
@@ -974,12 +1000,14 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
       return { ok: false as const, mensagem: esp.mensagem };
     }
   }
+  movId = (mov as { id?: string } | null)?.id ?? null;
+  }
   for (const i of itens) {
     if (i.pago) continue;
     await supabase.from("pdv_comanda_itens").update({ valor_pago: r2(Number(i.qtd) * Number(i.preco_unit || 0)), base_pago: r2(Number(i.qtd) * Number(i.preco_unit || 0)), pago: true }).eq("id", i.id);
   }
   const tefTransacaoId = tef
-    ? await registrarTefDaVenda(supabase, { caixaId: cx.id, movId: (mov as { id?: string } | null)?.id ?? null, comandaIds: p.comanda_id ? [p.comanda_id] : [], valor: total, tef })
+    ? await registrarTefDaVenda(supabase, { caixaId: cx.id, movId, comandaIds: p.comanda_id ? [p.comanda_id] : [], valor: total, tef })
     : null;
   if (p.comanda_id) {
     await supabase
@@ -993,7 +1021,7 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
       })
       .eq("id", p.comanda_id);
   }
-  await supabase.from("delivery_pedidos").update({ pago: true, forma_pagamento: forma }).eq("id", id);
+  await supabase.from("delivery_pedidos").update({ pago: true, forma_pagamento: forma, ...(partes ? { pagamentos: partes } : {}) }).eq("id", id);
 
   revalidatePath("/delivery");
   revalidatePath(`/delivery/${id}`);
@@ -1035,7 +1063,7 @@ export async function salvarCashback(formData: FormData) {
 // ele devolveu (troco + teles em dinheiro) e os comprovantes da maquininha;
 // cada pedido que estava com ele entra no caixa aberto pela forma conferida
 // (receberDelivery) e a conferência fica gravada com as diferenças.
-export async function fecharCaixaMotoboy(dados: { entregadorId: string; troco: number; contado: number; maquina: number; obs?: string; formas: Record<string, string> }) {
+export async function fecharCaixaMotoboy(dados: { entregadorId: string; troco: number; contado: number; maquina: number; obs?: string; formas: Record<string, string>; divisoes?: Record<string, { dinheiro: number; outra: string }> }) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
   const { data: cx } = await supabase.from("pdv_caixas").select("id").eq("status", "aberto").order("aberto_em", { ascending: false }).limit(1).maybeSingle();
@@ -1046,15 +1074,25 @@ export async function fecharCaixaMotoboy(dados: { entregadorId: string; troco: n
   if (escolhidos.length < pendentes.length) return { ok: false as const, mensagem: "Chegou entrega nova desse motoboy. Atualize a tela e confira de novo." };
   const formas = await formasDoMotoboy();
   const nomes = new Set(formas.map((f) => f.nome));
-  if (escolhidos.some((p) => !nomes.has(dados.formas[p.id]))) return { ok: false as const, mensagem: "Forma de pagamento inválida." };
   const ehDinheiro = (n: string) => formas.find((f) => f.nome === n)?.tipo === "dinheiro";
+  // Dividido (parte em dinheiro + o resto noutra forma): vira duas partes.
+  const dinheiroNome = formas.find((f) => f.tipo === "dinheiro")?.nome ?? "Dinheiro";
+  const partesDe = new Map<string, Parte[]>();
+  for (const p of escolhidos) {
+    if (dados.formas[p.id] !== FORMA_DIVIDIDA) continue;
+    const dv = dados.divisoes?.[p.id];
+    const partes = dv && nomes.has(dv.outra) && !ehDinheiro(dv.outra) ? dividir(p.total, dinheiroNome, dv.dinheiro, dv.outra) : null;
+    if (!partes) return { ok: false as const, mensagem: `Pedido #${p.numero ?? "?"}: confira o valor em dinheiro do pagamento dividido (maior que zero e menor que o total).` };
+    partesDe.set(p.id, partes);
+  }
+  if (escolhidos.some((p) => !partesDe.has(p.id) && !nomes.has(dados.formas[p.id]))) return { ok: false as const, mensagem: "Forma de pagamento inválida." };
   const num = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.round(v * 100) / 100) : 0);
   const troco = num(dados.troco), contado = num(dados.contado), maquina = num(dados.maquina);
-  const conta = contaDoMotoboy(troco, escolhidos.map((p) => ({ total: p.total, forma: dados.formas[p.id] })), ehDinheiro, contado, maquina);
+  const conta = contaDoMotoboy(troco, escolhidos.flatMap((p) => partesDe.get(p.id)?.map((pt) => ({ total: pt.valor, forma: pt.forma })) ?? [{ total: p.total, forma: dados.formas[p.id] }]), ehDinheiro, contado, maquina);
 
   const falhas: string[] = [];
   for (const p of escolhidos) {
-    const r = await receberDelivery(p.id, { forma: dados.formas[p.id] });
+    const r = await receberDelivery(p.id, partesDe.has(p.id) ? { forma: dinheiroNome, partes: partesDe.get(p.id) } : { forma: dados.formas[p.id] });
     if (!r.ok) falhas.push(`#${p.numero ?? "?"} ${p.nome}: ${r.mensagem}`);
   }
   const { data: authU } = await supabase.auth.getUser();

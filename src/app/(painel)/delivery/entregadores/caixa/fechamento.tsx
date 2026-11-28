@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
 import { fecharCaixaMotoboy } from "../../actions";
 import { confirmar } from "@/components/dialogo";
+import { FORMA_DIVIDIDA } from "@/lib/pagamento-dividido";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -18,7 +19,7 @@ function Dif({ v }: { v: number | null }) {
     : <span className="pilula pilula-urgente">{v > 0 ? "sobrando" : "faltando"} {brl(Math.abs(v))}</span>;
 }
 
-type Ped = { id: string; numero: number | null; nome: string; total: number; formaBoy: string | null; valorBoy: number | null; sugerida: string };
+type Ped = { id: string; numero: number | null; nome: string; total: number; formaBoy: string | null; valorBoy: number | null; sugerida: string; dividido?: { dinheiro: number; outra: string } | null };
 
 // Conferência do caixa de um motoboy: forma de cada pedido (vem a que ele
 // marcou no app), dinheiro devolvido e comprovantes da maquininha, com a
@@ -26,6 +27,14 @@ type Ped = { id: string; numero: number | null; nome: string; total: number; for
 export function FechamentoMotoboy({ boy, formas, pedidos }: { boy: { id: string; nome: string; troco: number }; formas: { nome: string; dinheiro: boolean }[]; pedidos: Ped[] }) {
   const router = useRouter();
   const [forma, setForma] = useState<Record<string, string>>(() => Object.fromEntries(pedidos.map((p) => [p.id, p.sugerida])));
+  // Pagamento dividido: quanto foi em dinheiro e em que forma foi o resto.
+  const outras = formas.filter((f) => !f.dinheiro).map((f) => f.nome);
+  const [div, setDiv] = useState<Record<string, { dinheiro: string; outra: string }>>(() => Object.fromEntries(pedidos.map((p) => [p.id, { dinheiro: p.dividido ? String(p.dividido.dinheiro).replace(".", ",") : "", outra: p.dividido?.outra ?? outras[0] ?? "" }])));
+  const partesDe = (p: Ped) => {
+    if (forma[p.id] !== FORMA_DIVIDIDA) return [{ valor: p.total, dinheiro: ehDinheiro(forma[p.id]) }];
+    const d = Math.min(p.total, Math.max(0, lerValor(div[p.id]?.dinheiro ?? "")));
+    return [{ valor: d, dinheiro: true }, { valor: r2(p.total - d), dinheiro: false }];
+  };
   const [troco, setTroco] = useState(String(boy.troco).replace(".", ","));
   const [contado, setContado] = useState("");
   const [maquina, setMaquina] = useState("");
@@ -33,8 +42,8 @@ export function FechamentoMotoboy({ boy, formas, pedidos }: { boy: { id: string;
   const [msg, setMsg] = useState<string | null>(null);
 
   const ehDinheiro = (n: string) => formas.find((f) => f.nome === n)?.dinheiro ?? false;
-  const emDinheiro = r2(pedidos.filter((p) => ehDinheiro(forma[p.id])).reduce((s, p) => s + p.total, 0));
-  const naMaquina = r2(pedidos.filter((p) => !ehDinheiro(forma[p.id])).reduce((s, p) => s + p.total, 0));
+  const emDinheiro = r2(pedidos.flatMap(partesDe).filter((x) => x.dinheiro).reduce((s, x) => s + x.valor, 0));
+  const naMaquina = r2(pedidos.flatMap(partesDe).filter((x) => !x.dinheiro).reduce((s, x) => s + x.valor, 0));
   const esperadoDinheiro = r2(lerValor(troco) + emDinheiro);
   const difD = contado.trim() ? r2(lerValor(contado) - esperadoDinheiro) : null;
   const difM = maquina.trim() || naMaquina === 0 ? r2(lerValor(maquina) - naMaquina) : null;
@@ -45,7 +54,10 @@ export function FechamentoMotoboy({ boy, formas, pedidos }: { boy: { id: string;
     if (naMaquina > 0 && !maquina.trim()) { setMsg("Some os comprovantes da maquininha e preencha."); return; }
     const avisos = [difD ? `dinheiro ${difD > 0 ? "sobrando" : "faltando"} ${brl(Math.abs(difD))}` : "", difM ? `máquina ${difM > 0 ? "sobrando" : "faltando"} ${brl(Math.abs(difM))}` : ""].filter(Boolean);
     if (avisos.length && !(await confirmar(`O caixa do ${boy.nome} não bateu: ${avisos.join(" e ")}. Fechar mesmo assim?`, { detalhe: "A diferença fica registrada.", okTexto: "Fechar mesmo assim" }))) return;
-    const r = await fecharCaixaMotoboy({ entregadorId: boy.id, troco: lerValor(troco), contado: lerValor(contado), maquina: lerValor(maquina), obs, formas: forma });
+    const ruim = pedidos.find((p) => forma[p.id] === FORMA_DIVIDIDA && !(lerValor(div[p.id]?.dinheiro ?? "") > 0 && lerValor(div[p.id]?.dinheiro ?? "") < p.total));
+    if (ruim) { setMsg(`Pedido #${ruim.numero ?? "—"}: preencha quanto foi em dinheiro (menos que o total).`); return; }
+    const divisoes = Object.fromEntries(pedidos.filter((p) => forma[p.id] === FORMA_DIVIDIDA).map((p) => [p.id, { dinheiro: lerValor(div[p.id].dinheiro), outra: div[p.id].outra }]));
+    const r = await fecharCaixaMotoboy({ entregadorId: boy.id, troco: lerValor(troco), contado: lerValor(contado), maquina: lerValor(maquina), obs, formas: forma, divisoes });
     if (!r.ok) { setMsg(r.mensagem); router.refresh(); return; }
     router.refresh();
   }
@@ -70,8 +82,20 @@ export function FechamentoMotoboy({ boy, formas, pedidos }: { boy: { id: string;
               </div>
               <select aria-label={`Forma do pedido ${p.numero ?? ""}`} value={forma[p.id]} onChange={(e) => setForma({ ...forma, [p.id]: e.target.value })} className="min-h-11 rounded-controle border border-borda-forte bg-transparent px-2 text-sm">
                 {formas.map((f) => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
+                {outras.length > 0 && <option value={FORMA_DIVIDIDA}>Dividido (dinheiro + outra)</option>}
               </select>
               <div className="w-24 text-right font-numero font-bold text-texto">{brl(p.total)}</div>
+              {forma[p.id] === FORMA_DIVIDIDA && (
+                <div className="flex w-full flex-wrap items-center gap-2 rounded-controle bg-superficie-suave p-2 text-sm">
+                  <label className="flex items-center gap-1.5 text-texto-suave">Dinheiro R$
+                    <input aria-label={`Valor em dinheiro do pedido ${p.numero ?? ""}`} value={div[p.id]?.dinheiro ?? ""} onChange={(e) => setDiv({ ...div, [p.id]: { ...div[p.id], dinheiro: e.target.value } })} inputMode="decimal" placeholder="0,00" className="campo w-28 font-numero" />
+                  </label>
+                  <span className="text-texto-suave">+ resto <b className="font-numero text-texto">{brl(r2(p.total - Math.min(p.total, lerValor(div[p.id]?.dinheiro ?? ""))))}</b> em</span>
+                  <select aria-label={`Forma do resto do pedido ${p.numero ?? ""}`} value={div[p.id]?.outra ?? ""} onChange={(e) => setDiv({ ...div, [p.id]: { ...div[p.id], outra: e.target.value } })} className="min-h-11 rounded-controle border border-borda-forte bg-transparent px-2 text-sm">
+                    {outras.map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </div>
+              )}
             </li>
           );
         })}

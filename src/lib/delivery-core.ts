@@ -2,6 +2,7 @@
 // app público do cliente (/pedir, via admin client). Todo preço é resolvido
 // AQUI no servidor; o navegador só manda ids.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dividir } from "@/lib/pagamento-dividido";
 import { geocodificarDetalhado, distanciaKm, temChaveMapa } from "@/lib/geo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { areaDoPonto, aplicarPromoTele, promosPossiveisHoje, type AreaEntrega, type PromoTele } from "@/lib/delivery-areas";
@@ -44,6 +45,8 @@ export type DadosPedidoDelivery = {
   agendadoPara?: string | null; // ISO — pedido pra um horário marcado (senão é pra agora)
   areaId?: string | null;       // área de entrega em que o endereço caiu
   areaNome?: string | null;
+  /** Pagamento dividido combinado (painel): o valor na forma principal e a 2ª forma (fica com o resto). */
+  divisao?: { forma2: string; valor1: number } | null;
 };
 
 // combo/promo: pro cashback poder deixar de fora combos e itens em promoção.
@@ -472,6 +475,7 @@ export async function criarPedidoDeliveryCore(
       desconto_motivo: descontoMotivo,
       cashback_base: cashbackBase,
       forma_pagamento: d.formaPagamento || null,
+      pagamentos: d.divisao ? dividir(r2(subtotalItens + taxaEntrega - desconto), d.formaPagamento, d.divisao.valor1, d.divisao.forma2) : null,
       troco_para: d.trocoPara ?? null,
       origem: d.origem,
       status: opts.status,

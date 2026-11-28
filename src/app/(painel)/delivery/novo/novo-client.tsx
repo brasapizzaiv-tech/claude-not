@@ -34,6 +34,8 @@ export type EditarPedido = {
   pago: boolean;
   /** Itens que já estão no pedido: dá pra mudar a quantidade ou tirar. */
   existentes: { id: string; descricao: string; qtd: number; preco: number }[];
+  /** Pagamento dividido já combinado. */
+  pagamentos?: { forma: string; valor: number }[] | null;
 };
 
 export function NovoPedido({
@@ -74,6 +76,10 @@ export function NovoPedido({
   const [agendar, setAgendar] = useState(""); // "YYYY-MM-DDTHH:MM" (horário de SP) ou vazio
   const [origem, setOrigem] = useState<string>("whatsapp");
   const [obs, setObs] = useState(editar?.obs ?? "");
+  // Cliente vai pagar em duas formas (ex.: parte em dinheiro, o resto no cartão).
+  const [dividirOn, setDividirOn] = useState(() => !!editar?.pagamentos);
+  const [valor1, setValor1] = useState(() => (editar?.pagamentos?.[0]?.valor ? numTxt(editar.pagamentos[0].valor) : ""));
+  const [forma2, setForma2] = useState(() => editar?.pagamentos?.[1]?.forma ?? "");
   const [erro, setErro] = useState<string | null>(null);
   // Forma do pedido que não está na lista (ex.: "Pix online"): continua escolhível.
   const formasLista = editar?.forma && !formas.some((f) => f.nome === editar.forma) ? [...formas, { nome: editar.forma } as FormaOpcao] : formas;
@@ -94,6 +100,9 @@ export function NovoPedido({
   const descN = Number(desconto.replace(",", ".")) || 0;
   const total = Math.round((subtotal + taxaN - descN) * 100) / 100;
   const trocoN = tipoDe(forma, formas) === "dinheiro" ? Number(trocoPara.replace(",", ".")) || 0 : 0;
+  const valor1N = Number(valor1.replace(",", ".")) || 0;
+  const forma2Ok = forma2 && forma2 !== forma ? forma2 : (formasLista.find((f) => f.nome !== forma && !["saldo", "equipe"].includes(f.tipo))?.nome ?? "");
+  const divisaoEnvio = dividirOn && forma2Ok && valor1N > 0 && valor1N < total ? { forma2: forma2Ok, valor1: valor1N } : null;
 
   // ---- modais ----
   const [pzOpen, setPzOpen] = useState(false);
@@ -138,6 +147,7 @@ export function NovoPedido({
 
   function finalizar() {
     if (!temItens) { setErro("Adicione itens ao pedido."); return; }
+    if (dividirOn && !divisaoEnvio) { setErro(`Pagamento dividido: preencha quanto vai em ${forma} (menos que o total) e escolha a outra forma.`); return; }
     if (!nome.trim()) { setErro("Informe o nome do cliente."); return; }
     setErro(null);
     if (editar) {
@@ -149,6 +159,7 @@ export function NovoPedido({
           taxaEntrega: taxaN, desconto: descN, descontoMotivo: descMotivo,
           formaPagamento: forma, trocoPara: trocoN || null,
           observacao: obs,
+          divisao: divisaoEnvio,
           existentes: existentes.map((l) => ({ id: l.id, qtd: l.qtd })),
           novos: cart.map((l) => ({ ...l.payload, qtd: l.qtd })),
         });
@@ -168,6 +179,7 @@ export function NovoPedido({
         agendadoPara: agendar ? new Date(agendar + ":00-03:00").toISOString() : null,
         origem: origem as "app" | "whatsapp" | "instagram" | "telefone" | "balcao",
         observacao: obs,
+        divisao: divisaoEnvio,
         itens: cart.map((l) => ({ ...l.payload, qtd: l.qtd })),
       });
       if (r.ok) router.push("/delivery");
@@ -337,6 +349,23 @@ export function NovoPedido({
             )}
           </div>
           {editar?.pago && <p className="rounded-controle bg-destaque px-2 py-1.5 text-xs text-texto">Pedido já pago: dá pra trocar itens e endereço, mas o total não pode mudar.</p>}
+          <label className="flex min-h-11 items-center gap-2 text-xs font-semibold text-texto-suave">
+            <input type="checkbox" checked={dividirOn} onChange={(e) => setDividirOn(e.target.checked)} className="h-5 w-5 accent-orange-600" />
+            Cliente vai pagar em duas formas
+          </label>
+          {dividirOn && (
+            <div className="space-y-2 rounded-controle bg-superficie-suave p-2 text-sm">
+              <label className="flex items-center gap-2 text-texto-suave">Em {forma}: R$
+                <input aria-label={`Valor em ${forma}`} value={valor1} onChange={(e) => setValor1(e.target.value)} inputMode="decimal" placeholder="0,00" className="campo w-28 font-numero" />
+              </label>
+              <div className="flex flex-wrap items-center gap-2 text-texto-suave">
+                Resto <b className="font-numero text-texto">{brl(Math.max(0, Math.round((total - valor1N) * 100) / 100))}</b> em
+                <select aria-label="Forma do resto" value={forma2Ok} onChange={(e) => setForma2(e.target.value)} className="campo w-auto px-2">
+                  {formasLista.filter((f) => f.nome !== forma && !["saldo", "equipe"].includes(f.tipo)).map((f) => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
+                </select>
+              </div>
+            </div>
+          )}
           {forma === "Dinheiro" && (
             <input aria-label="Troco para quanto? (opcional)" value={trocoPara} onChange={(e) => setTrocoPara(e.target.value)} inputMode="decimal" placeholder="Troco para quanto? (opcional)" className="campo w-full" />
           )}

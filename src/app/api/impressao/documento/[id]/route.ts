@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { gerarViaEntregaPdf } from "@/lib/entrega-via-pdf";
+import { lerPartes } from "@/lib/pagamento-dividido";
 import { empresaDoAgente } from "@/lib/impressao-agente";
 import { gerarEtiquetaPdf, type EtiquetaConfig } from "@/lib/etiqueta-pdf";
 import { gerarComandaPdf, type ComandaConfig } from "@/lib/comanda-pdf";
@@ -280,7 +281,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if ((imp as { recebe_nfce?: boolean | null } | null)?.recebe_nfce) {
       const { data: ped } = await admin
         .from("delivery_pedidos")
-        .select("id, tipo, numero_turno, agendado_para, criado_em, origem, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, desconto, desconto_motivo, forma_pagamento, troco_para, pago, observacao, alterado_em")
+        .select("id, tipo, numero_turno, agendado_para, criado_em, origem, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, desconto, desconto_motivo, forma_pagamento, troco_para, pago, observacao, alterado_em, pagamentos")
         .eq("comanda_id", itens[0].comanda_id)
         .maybeSingle();
       if (!ped) return new Response("sem pedido de delivery", { status: 404 });
@@ -295,6 +296,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         tipo: pd.tipo === "retirada" ? "retirada" : "entrega",
         agendadoPara: pd.agendado_para ? hhmm(pd.agendado_para as string) : null,
         alterado: pd.alterado_em ? hhmm(pd.alterado_em as string) : null,
+        partes: lerPartes(pd.pagamentos),
         pedidoEm: dd(pd.criado_em as string),
         origem: ORIG[pd.origem as string] ?? String(pd.origem ?? ""),
         nome: String(pd.nome ?? ""),
