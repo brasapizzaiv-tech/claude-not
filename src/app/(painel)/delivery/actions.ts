@@ -510,7 +510,12 @@ export async function salvarConfigDelivery(formData: FormData) {
     config: {
       ...configAtual, horarios, aceitarAuto: formData.get("aceitar_auto") === "on",
       // Meta do painel do delivery na TV da cozinha (marmitas no almoço, pizzas à noite).
-      metaTv: { almoco: Math.max(0, Math.round(num("meta_almoco"))) || null, noite: Math.max(0, Math.round(num("meta_noite"))) || null },
+      metaTv: {
+        almoco: Math.max(0, Math.round(num("meta_almoco"))) || null,
+        noite: Math.max(0, Math.round(num("meta_noite"))) || null,
+        // Por dia da semana (0 = domingo); vazio = o padrão acima.
+        dias: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [String(d), { almoco: Math.max(0, Math.round(num(`meta_almoco_${d}`))) || null, noite: Math.max(0, Math.round(num(`meta_noite_${d}`))) || null }])),
+      },
       // O "tempo de preparo" da Config é o de ENTREGA; a retirada segue a do topo do Delivery.
       tempos: { ...lerTempos({ tempo_preparo_min: Math.round(num("tempo_preparo_min")) || 40, config: configAtual }), entrega: Math.round(num("tempo_preparo_min")) || 40 },
     },

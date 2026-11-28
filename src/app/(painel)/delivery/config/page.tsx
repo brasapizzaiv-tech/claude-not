@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DIAS_SEMANA, lerMetaTv } from "@/lib/meta-tv";
 import { Enviar } from "@/components/enviar";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
@@ -125,7 +126,29 @@ export default async function DeliveryConfigPage() {
             <label className="text-sm font-semibold" htmlFor="meta_noite">Meta na TV da cozinha · noite (pizzas)</label>
             <input id="meta_noite" name="meta_noite" defaultValue={(c.config as { metaTv?: { noite?: number } } | null)?.metaTv?.noite ?? ""} inputMode="numeric" placeholder="Ex.: 40" className="campo mt-1 w-full" />
           </div>
-          <p className="text-xs text-texto-suave sm:col-span-2">Aparece no painel do delivery que alterna com o cardápio na TV da cozinha. Vazio = sem meta.</p>
+          <p className="text-xs text-texto-suave sm:col-span-2">Padrão: vale pro dia da semana que ficar vazio na tabela abaixo. Vazio nos dois = sem meta.</p>
+        </div>
+        {/* Meta por dia da semana (28/11/2026): por cima do padrão. */}
+        <div className="overflow-x-auto">
+          <table className="w-full max-w-md text-sm">
+            <thead>
+              <tr className="rotulo"><th className="py-1 text-left">Dia</th><th className="py-1 text-left">Almoço (marmitas)</th><th className="py-1 text-left">Noite (pizzas)</th></tr>
+            </thead>
+            <tbody>
+              {DIAS_SEMANA.map(([d, nome]) => {
+                const m = lerMetaTv(c.config).dias?.[String(d)] ?? {};
+                const padrao = lerMetaTv(c.config);
+                return (
+                  <tr key={d}>
+                    <td className="py-1 pr-2 font-semibold text-texto">{nome}</td>
+                    <td className="py-1 pr-2"><input aria-label={`Meta do almoço de ${nome}`} name={`meta_almoco_${d}`} defaultValue={m.almoco ?? ""} inputMode="numeric" placeholder={padrao.almoco ? String(padrao.almoco) : "—"} className="campo w-24" /></td>
+                    <td className="py-1"><input aria-label={`Meta da noite de ${nome}`} name={`meta_noite_${d}`} defaultValue={m.noite ?? ""} inputMode="numeric" placeholder={padrao.noite ? String(padrao.noite) : "—"} className="campo w-24" /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="mt-1 text-xs text-texto-suave">Em cinza: o padrão, que vale se o dia ficar vazio.</p>
         </div>
 
         <div>
