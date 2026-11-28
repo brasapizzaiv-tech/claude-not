@@ -37,7 +37,7 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
   const W = larguraMm * MM;
   const pad = 10; // margem maior: o caixa cortava a última letra da direita
   const cw = W - pad * 2;
-  let h = 330 + (d.qr ? 110 : 0) + (d.alterado ? 40 : 0);
+  let h = 330 + (d.qr ? 110 : 0) + (d.alterado ? 40 : 0) + (!d.pago && d.forma ? 18 : 0);
   for (const it of d.itens) h += 24 + (linhasComSabores(it.descricao).length - 1) * 15;
   if (d.observacao) h += 30;
   const doc = new PDFDocument({ size: [W, Math.max(h, W + 20)], margin: 0 });
@@ -128,7 +128,9 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
   if (d.forma) par(d.forma, brl(total));
   if (d.trocoPara && d.trocoPara > total) par(`Troco pra ${brl(d.trocoPara)}`, `levar ${brl(d.trocoPara - total)}`, true);
   y += 2;
-  faixa(d.pago ? "PEDIDO PAGO" : "A RECEBER NA ENTREGA", 12);
+  // A receber: diz onde (entrega ou retirada) e COMO cobrar (28/11/2026 — o
+  // "Pix" na entrega confundia com o Pix já pago pelo app).
+  faixa(d.pago ? "PEDIDO PAGO" : `A RECEBER NA ${d.tipo === "retirada" ? "RETIRADA" : "ENTREGA"}${d.forma ? `\nCOBRAR: ${d.forma.toUpperCase()}` : ""}`, 12);
   if (d.observacao) { doc.font("Helvetica-Bold").fontSize(11).text(`Obs.: ${d.observacao}`, pad, y, { width: cw }); y = doc.y + 4; }
 
   if (d.qr) {
