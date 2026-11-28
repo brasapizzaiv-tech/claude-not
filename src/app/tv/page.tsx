@@ -108,7 +108,10 @@ function TvSimples({ delivery, pedidos, agora, semRede, recados, temperatura, an
   // Fixo na janela de pedidos; alternando antes dela (ou com pedido sobrando).
   const comDelivery = !!delivery?.ativo && delivery.modo !== "nao";
   const slot = paginaDaRotacao(agora, comDelivery ? totalPaginas * 2 : totalPaginas);
-  const mostraDelivery = comDelivery && (delivery?.modo === "fixo" || slot % 2 === 1);
+  // À noite, fora do rodízio, só a tela do delivery (metas) — sem o cardápio do dia (28/11/2026).
+  const horaSP = Number(new Date(agora).toLocaleTimeString("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }).slice(0, 2));
+  const noite = horaSP >= 16 || horaSP < 6;
+  const mostraDelivery = noite ? !!delivery : comDelivery && (delivery?.modo === "fixo" || slot % 2 === 1);
   const pagina = comDelivery ? Math.floor(slot / 2) : slot;
   const hora = new Date(agora).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
