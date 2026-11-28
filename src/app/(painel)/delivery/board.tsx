@@ -135,7 +135,7 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
 }) {
   const st = ST[p.status] ?? ST.pendente;
   const cor = COR_ETAPA[p.status] ?? COR_ETAPA.pendente;
-  const etapaTxt = p.status === "pronto" && p.tipo === "retirada" ? "Pronto pra retirar" : p.status === "entregue" && p.tipo === "retirada" ? "Retirado" : ROTULO_ETAPA[p.status] ?? st.label;
+  const etapaTxt = p.status === "pendente" && p.forma_pagamento === "Pix online" && !p.pago ? "Esperando o Pix" : p.status === "pronto" && p.tipo === "retirada" ? "Pronto pra retirar" : p.status === "entregue" && p.tipo === "retirada" ? "Retirado" : ROTULO_ETAPA[p.status] ?? st.label;
   // Começa no tempo do topo do Delivery (retirada ou entrega).
   const [tempo, setTempo] = useState(p.tempoPadrao ?? 40);
   async function recusar() {
@@ -196,7 +196,14 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
           coluna estreita) e etapa/motoboy/imprimir embaixo (27/11/2026). */}
       <div className="mt-2 space-y-1.5 border-t border-borda pt-2">
         <div className="flex items-center gap-1.5">
-          {p.status === "pendente" ? (
+          {p.status === "pendente" && p.forma_pagamento === "Pix online" && !p.pago ? (
+            // Pix do app ainda não caiu: o sistema aceita sozinho quando cair (28/11/2026 —
+            // o "Aceitar" aqui fazia a equipe achar que tinha que aceitar na mão).
+            <>
+              <span role="status" className="pilula flex min-h-11 flex-1 items-center justify-center gap-1.5 px-2 text-xs font-bold"><Icone nome="ampulheta" tamanho={14} /> Esperando o Pix · entra sozinho</span>
+              <button onClick={recusar} disabled={proc} title="Recusar com motivo" aria-label="Recusar com motivo" className="btn-secundario flex min-h-11 shrink-0 items-center px-2.5 text-erro"><Icone nome="fechar" tamanho={14} titulo="Recusar" /></button>
+            </>
+          ) : p.status === "pendente" ? (
             <>
               {!p.agendado_para && (
                 <select value={tempo} onChange={(e) => setTempo(Number(e.target.value))} title="Tempo prometido" aria-label="Tempo prometido" className="min-h-11 shrink-0 rounded-controle border border-borda-forte bg-painel-cartao px-1.5 text-xs text-texto">
