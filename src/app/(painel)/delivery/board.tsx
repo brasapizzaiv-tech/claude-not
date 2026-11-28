@@ -199,12 +199,15 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
           {p.status === "pendente" && p.forma_pagamento === "Pix online" && !p.pago ? (
             // Pix do app ainda não caiu: o sistema aceita sozinho quando cair (28/11/2026 —
             // o "Aceitar" aqui fazia a equipe achar que tinha que aceitar na mão).
-            <>
-              <span role="status" className="pilula flex min-h-11 flex-1 items-center justify-center gap-1.5 px-2 text-xs font-bold"><Icone nome="ampulheta" tamanho={14} /> Esperando o Pix · entra sozinho</span>
-              {/* Cliente vai pagar de outro jeito (ex.: parte no Juntos): aceita sem esperar. */}
-              <button onClick={async () => { if (await confirmar("Aceitar sem esperar o Pix?", { detalhe: "Use quando o cliente vai pagar de outro jeito (ex.: parte no Juntos e o resto no Pix). O QR do Pix é cancelado no banco (o cliente não consegue mais pagar por ele) e o pedido vai pra cozinha; na hora de receber, escolha as formas no pedido.", okTexto: "Aceitar sem o Pix" })) avancar(p, { tempoMin: p.agendado_para ? undefined : tempo }); }} disabled={proc} className="btn-secundario min-h-11 shrink-0 px-2 text-xs">Aceitar sem o Pix</button>
-              <button onClick={recusar} disabled={proc} title="Recusar com motivo" aria-label="Recusar com motivo" className="btn-secundario flex min-h-11 shrink-0 items-center px-2.5 text-erro"><Icone nome="fechar" tamanho={14} titulo="Recusar" /></button>
-            </>
+            // Aviso numa linha e os botões embaixo: no cartão estreito o botão era cortado.
+            <div className="flex w-full flex-col gap-1.5">
+              <span role="status" className="pilula flex min-h-11 items-center justify-center gap-1.5 px-2 text-xs font-bold"><Icone nome="ampulheta" tamanho={14} /> Esperando o Pix · entra sozinho</span>
+              <div className="flex items-center gap-1.5">
+                {/* Cliente vai pagar de outro jeito (ex.: parte no Juntos): aceita sem esperar. */}
+                <button onClick={async () => { if (await confirmar("Aceitar sem esperar o Pix?", { detalhe: "Use quando o cliente vai pagar de outro jeito (ex.: parte no Juntos e o resto no Pix). O QR do Pix é cancelado no banco (o cliente não consegue mais pagar por ele) e o pedido vai pra cozinha; na hora de receber, escolha as formas no pedido.", okTexto: "Aceitar sem o Pix" })) avancar(p, { tempoMin: p.agendado_para ? undefined : tempo }); }} disabled={proc} className="btn-secundario min-h-11 min-w-0 flex-1 px-2 text-xs">Aceitar sem o Pix</button>
+                <button onClick={recusar} disabled={proc} title="Recusar com motivo" aria-label="Recusar com motivo" className="btn-secundario flex min-h-11 shrink-0 items-center px-2.5 text-erro"><Icone nome="fechar" tamanho={14} titulo="Recusar" /></button>
+              </div>
+            </div>
           ) : p.status === "pendente" ? (
             <>
               {!p.agendado_para && (
