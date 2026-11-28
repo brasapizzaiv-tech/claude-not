@@ -64,7 +64,12 @@ export async function gerarComandaPdf(d: ComandaPdfDados, cfg?: ComandaConfig | 
   // Sempre mais alta que larga — página "deitada" faz a impressora girar a comanda.
   h = Math.max(h, W + 20);
 
-  const doc = new PDFDocument({ size: [W, h], margin: 0 });
+  // Desenha duas vezes: a 1ª numa folha bem comprida só pra medir onde o texto
+  // termina; a 2ª com a altura exata. A conta "de cabeça" ficava curta em
+  // pedido grande e o fim do papel era cortado (pedido nº 8 de 28/11/2026: a
+  // 7ª marmita saiu sem a carne).
+  const desenhar = async (alt: number) => {
+  const doc = new PDFDocument({ size: [W, alt], margin: 0 });
   const chunks: Buffer[] = [];
   doc.on("data", (x: Buffer) => chunks.push(x));
   const fim = new Promise<Buffer>((res) => doc.on("end", () => res(Buffer.concat(chunks))));
@@ -187,7 +192,10 @@ export async function gerarComandaPdf(d: ComandaPdfDados, cfg?: ComandaConfig | 
     } catch { /* sem QR */ }
   }
   doc.font("Helvetica").fontSize(8).fillColor("#444").text("Brasa · impresso automaticamente", pad, y, { width: contentW, align: "center" });
-
+  const yFim = doc.y;
   doc.end();
-  return fim;
+  return { pdf: await fim, yFim };
+  };
+  const prova = await desenhar(Math.max(h * 3, 4000));
+  return (await desenhar(Math.max(Math.ceil(prova.yFim) + 16, W + 20))).pdf;
 }

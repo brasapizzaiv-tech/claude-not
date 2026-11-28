@@ -42,7 +42,10 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
   let h = 330 + (d.qr ? 110 : 0) + (d.alterado ? 40 : 0) + (!d.pago && d.forma ? 18 : 0) + (d.partes?.length ? 34 : 0);
   for (const it of d.itens) h += 24 + (linhasComSabores(it.descricao).length - 1) * 15;
   if (d.observacao) h += 30;
-  const doc = new PDFDocument({ size: [W, Math.max(h, W + 20)], margin: 0 });
+  // Duas passadas: mede numa folha comprida e gera com a altura exata (a conta
+  // estimada podia cortar o fim em pedido grande — 28/11/2026).
+  const desenhar = async (alt: number) => {
+  const doc = new PDFDocument({ size: [W, alt], margin: 0 });
   const chunks: Buffer[] = [];
   doc.on("data", (x: Buffer) => chunks.push(x));
   const fim = new Promise<Buffer>((res) => doc.on("end", () => res(Buffer.concat(chunks))));
@@ -151,6 +154,10 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
     } catch { /* sem QR */ }
   }
   doc.font("Helvetica-Bold").fontSize(8).fillColor("#000").text("Brasa · via de entrega", pad, y, { width: cw, align: "center" });
+  const yFim = doc.y;
   doc.end();
-  return fim;
+  return { pdf: await fim, yFim };
+  };
+  const prova = await desenhar(Math.max(h * 3, 4000));
+  return (await desenhar(Math.max(Math.ceil(prova.yFim) + 16, W + 20))).pdf;
 }

@@ -91,7 +91,7 @@ async function resolverPizza(db: Db, tamanhoId: string, saborIds: string[], bord
 // etapa de pizza cobra a média dos sabores. Confere mínimo/máximo/repetição.
 // No combo a cozinha recebe uma linha por etapa ("Grande: Calabresa / Brasa");
 // nos complementos, uma linha por opção, como sempre foi.
-export async function resolverCombo(db: Db, itemId: string, opcaoIds: string[]): Promise<Linha | null> {
+export async function resolverCombo(db: Db, itemId: string, opcaoIds: string[], faltou?: string[]): Promise<Linha | null> {
   const { data: item } = await db.from("pdv_itens").select("nome, preco, promo_preco, combo").eq("id", itemId).single();
   if (!item) return null;
   const ehCombo = !!(item as { combo?: boolean }).combo;
@@ -102,6 +102,18 @@ export async function resolverCombo(db: Db, itemId: string, opcaoIds: string[]):
     ? (((await db.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").in("id", [...new Set(opcaoIds)]).in("grupo_id", grupos.map((g) => g.id)).eq("ativo", true)).data) as { id: string; grupo_id: string; nome: string; preco: number }[] | null) ?? []
     : [];
   const opDe = new Map(ops.map((o) => [o.id, o]));
+  // Escolha que saiu do cardápio depois que o cliente abriu o app (as opções da
+  // marmita seguem o cardápio do dia): antes sumia calada e a marmita ia pra
+  // cozinha faltando prato (pedido nº 8 de 28/11/2026). Quem pede `faltou`
+  // (delivery) recebe os nomes e o pedido volta pro cliente escolher de novo.
+  if (faltou) {
+    const sumiram = [...new Set(opcaoIds)].filter((id) => !opDe.has(id));
+    if (sumiram.length) {
+      const { data: nomes } = await db.from("pdv_item_opcoes").select("nome").in("id", sumiram);
+      faltou.push(...(((nomes as { nome: string }[] | null) ?? []).map((n) => n.nome)), ...(nomes?.length ? [] : ["uma opção"]));
+      return null;
+    }
+  }
   const porGrupo: Record<string, string[]> = {};
   for (const id of opcaoIds) { const o = opDe.get(id); if (o) (porGrupo[o.grupo_id] ??= []).push(id); }
   if (problemaDasEscolhas(grupos, porGrupo)) return null;
@@ -313,8 +325,13 @@ export async function resolverLinhas(db: Db, itens: LinhaPedido[], falhas?: stri
       if (!l || l.saborSemPreco) falhas?.push(l ? `a pizza "${l.descricao}" (um sabor não tem preço nesse tamanho)` : "uma pizza (tamanho ou sabores mudaram)");
       if (l) { const { saborSemPreco: _s, ...semMarca } = l; void _s; linhas.push(comObs({ ...semMarca, qtd: q })); }
     } else {
-      const l = await resolverCombo(db, it.itemId, it.opcaoIds);
-      if (!l) falhas?.push("um combo (as escolhas mudaram ou não fecham)");
+      // Delivery (falhas) não aceita escolha que saiu do cardápio: avisa qual.
+      const faltou: string[] | undefined = falhas ? [] : undefined;
+      const l = await resolverCombo(db, it.itemId, it.opcaoIds, faltou);
+      if (!l && faltou?.length) {
+        const { data: prod } = await db.from("pdv_itens").select("nome").eq("id", it.itemId).maybeSingle();
+        falhas?.push(`"${(prod as { nome?: string } | null)?.nome ?? "item"}" (${faltou.join(", ")} acabou agora)`);
+      } else if (!l) falhas?.push("um combo (as escolhas mudaram ou não fecham)");
       if (l) linhas.push(comObs({ ...l, qtd: q }));
     }
   }
