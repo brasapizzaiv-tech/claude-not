@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { lerTempos } from "@/lib/delivery-tempos";
 import { soRetiradaAte } from "@/lib/delivery-so-retirada";
+import { emFalta } from "@/lib/sabor-em-falta";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { empresaAtualId } from "@/lib/empresa";
 import { disponivelAgora, type Horarios } from "@/lib/disponibilidade";
@@ -48,13 +49,13 @@ export default async function PedirPage() {
     admin.from("pdv_categorias").select("nome, ordem, horarios, canal_app, disponivel").order("ordem").eq("empresa_id", empresaId),
     admin.from("pdv_item_grupos").select("item_id").eq("empresa_id", empresaId),
     admin.from("pdv_pizza_tamanhos").select("id, nome, max_sabores, fatias, ordem").order("ordem").eq("empresa_id", empresaId),
-    admin.from("pdv_pizza_sabores").select("id, nome, foto_url, foto_mini_url, descricao, novo").eq("ativo", true).order("ordem").eq("empresa_id", empresaId),
+    admin.from("pdv_pizza_sabores").select("id, nome, foto_url, foto_mini_url, descricao, novo, em_falta_ate").eq("ativo", true).order("ordem").eq("empresa_id", empresaId),
     admin.from("pdv_pizza_sabor_precos").select("sabor_id, tamanho_id, preco").eq("empresa_id", empresaId),
     admin.from("pdv_pizza_bordas").select("id, nome").eq("ativo", true).order("ordem").eq("empresa_id", empresaId),
     admin.from("pdv_pizza_borda_precos").select("borda_id, tamanho_id, preco").eq("empresa_id", empresaId),
     admin.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem").order("ordem").eq("empresa_id", empresaId),
     // Em blocos: com os combos as opções passam de 1000 (o PostgREST corta).
-    buscarTodas((de, ate) => admin.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").eq("ativo", true).order("ordem").order("id").eq("empresa_id", empresaId).range(de, ate)).then((data) => ({ data })),
+    buscarTodas((de, ate) => admin.from("pdv_item_opcoes").select("id, grupo_id, nome, preco, sabor_id").eq("ativo", true).order("ordem").order("id").eq("empresa_id", empresaId).range(de, ate)).then((data) => ({ data })),
     admin.from("delivery_config").select("aberto, tempo_preparo_min, aviso, config, taxa_base").eq("empresa_id", empresaId).maybeSingle(),
     admin.from("pdv_comanda_itens").select("item_id").not("item_id", "is", null).gte("criado_em", desde).order("criado_em", { ascending: false }).limit(1000).eq("empresa_id", empresaId),
   ]);
@@ -88,9 +89,12 @@ export default async function PedirPage() {
   const { data: cfgPizzas } = await admin.from("pdv_config").select("chave, valor").eq("empresa_id", empresaId).like("chave", "pizzas_%");
   const temPizzas = pizzasAgora(lerConfigPizzas(Object.fromEntries(((cfgPizzas as { chave: string; valor: string }[] | null) ?? []).map((r) => [r.chave, r.valor]))), agora);
   const pizzaTam = temPizzas ? ((tamanhos as { id: string; nome: string; max_sabores: number; fatias: number | null }[]) ?? []) : [];
+  // Sabor "em falta hoje" some do montador e dos combos (28/11/2026).
+  const emFaltaIds = new Set(((sabores as { id: string; em_falta_ate: string | null }[]) ?? []).filter((s) => emFalta(s.em_falta_ate, agora)).map((s) => s.id));
   const pizzaSab = temPizzas
-    ? ((sabores as { id: string; nome: string; foto_url: string | null; foto_mini_url: string | null; descricao: string | null; novo: boolean | null }[]) ?? [])
-      .map(({ foto_mini_url, ...s }) => ({ ...s, foto_url: foto_mini_url ?? s.foto_url }))
+    ? ((sabores as { id: string; nome: string; foto_url: string | null; foto_mini_url: string | null; descricao: string | null; novo: boolean | null; em_falta_ate: string | null }[]) ?? [])
+      .filter((s) => !emFaltaIds.has(s.id))
+      .map(({ foto_mini_url, em_falta_ate: _f, ...s }) => { void _f; return { ...s, foto_url: foto_mini_url ?? s.foto_url }; })
     : [];
 
   // Horários: aberto pra agora? dá pra agendar? quais horários (e quais lotaram)?
@@ -155,7 +159,7 @@ export default async function PedirPage() {
       }}
       complementos={{
         grupos: ((grupos as { id: string; item_id: string; nome: string; min: number; max: number; permite_repetir: boolean }[]) ?? []),
-        opcoes: ((opcoes as { id: string; grupo_id: string; nome: string; preco: number }[]) ?? []).map((o) => ({ ...o, preco: Number(o.preco) })),
+        opcoes: ((opcoes as { id: string; grupo_id: string; nome: string; preco: number; sabor_id: string | null }[]) ?? []).filter((o) => !o.sabor_id || !emFaltaIds.has(o.sabor_id)).map(({ sabor_id: _s, ...o }) => { void _s; return { ...o, preco: Number(o.preco) }; }),
       }}
       aberto={horario.livre}
       horario={horario}

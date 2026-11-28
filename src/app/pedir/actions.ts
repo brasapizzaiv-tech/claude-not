@@ -249,6 +249,21 @@ export async function enviarPedidoPublico(d: {
     if (!pizzasAgora(cfgP, d.agendadoPara ? new Date(d.agendadoPara).getTime() : new Date().getTime())) return { ok: false as const, mensagem: "As pizzas não estão disponíveis agora — tire do carrinho e tente de novo." };
   }
 
+  // Sabor "em falta hoje" (pizza montada ou dentro do combo) não entra.
+  {
+    const saborIds = d.itens.flatMap((i) => (i.kind === "pizza" ? i.saborIds : []));
+    const opcIds = d.itens.flatMap((i) => (i.kind === "combo" ? i.opcaoIds : []));
+    if (opcIds.length) {
+      const { data: ops } = await admin.from("pdv_item_opcoes").select("sabor_id").in("id", [...new Set(opcIds)]).not("sabor_id", "is", null);
+      for (const o of (ops as { sabor_id: string }[] | null) ?? []) saborIds.push(o.sabor_id);
+    }
+    if (saborIds.length) {
+      const { data: falta } = await admin.from("pdv_pizza_sabores").select("nome").in("id", [...new Set(saborIds)]).gt("em_falta_ate", new Date().toISOString());
+      const nomes = ((falta as { nome: string }[] | null) ?? []).map((s) => s.nome);
+      if (nomes.length) return { ok: false as const, mensagem: `${nomes.join(", ")} ${nomes.length > 1 ? "estão" : "está"} em falta hoje. Tire do carrinho e escolha outro sabor.` };
+    }
+  }
+
   // Confere se todos os itens ainda estão à venda no app (canal, esgotado, horário).
   const idsPedidos = [...new Set(d.itens.flatMap((i) => ("itemId" in i && i.itemId ? [i.itemId] : [])))];
   if (idsPedidos.length) {

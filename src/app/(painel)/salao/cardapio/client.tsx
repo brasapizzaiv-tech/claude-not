@@ -22,7 +22,8 @@ import {
   moverItem,
   excluirCategoria,
 } from "../actions";
-import { salvarFotoCardapio, removerFotoCardapio, salvarDetalheCardapio, salvarFatias, adicionarSabor, desativarSabor } from "../../delivery/actions";
+import { salvarFotoCardapio, removerFotoCardapio, salvarDetalheCardapio, salvarFatias, adicionarSabor, desativarSabor, definirSaborEmFalta } from "../../delivery/actions";
+import { emFalta } from "@/lib/sabor-em-falta";
 import { resumoHorarios, disponivelAgora, type Horarios } from "@/lib/disponibilidade";
 import { comprimirFoto } from "@/lib/comprimir-foto";
 import { lerConfigPizzas, pizzasAgora } from "@/lib/pizzas-horario";
@@ -73,7 +74,7 @@ function PrecosPorTamanho({ tamanhos, valorDe }: { tamanhos: Tam[]; valorDe?: (t
     </div>
   );
 }
-type Sabor = { id: string; nome: string; foto_url: string | null; descricao: string | null; tipo?: "salgada" | "doce" | null; rodizio?: boolean | null };
+type Sabor = { id: string; nome: string; foto_url: string | null; descricao: string | null; tipo?: "salgada" | "doce" | null; rodizio?: boolean | null; em_falta_ate?: string | null };
 
 // ---------- foto ----------
 export function Foto({ url, tam = "h-12 w-12" }: { url: string | null; tam?: string }) {
@@ -385,6 +386,7 @@ export function CardapioClient({
                         <Foto url={s.foto_url} />
                         <div className="min-w-48 flex-1 text-base font-semibold leading-snug text-texto">
                           {s.nome}
+                          {emFalta(s.em_falta_ate) && <span className="pilula-urgente ml-2 px-2 py-0.5 text-xs font-bold">EM FALTA no app hoje</span>}
                         </div>
                         {/* Quadro do rodízio: salgada ou doce (coluna na TV) e se o sabor entra no rodízio */}
                         <select
@@ -421,7 +423,14 @@ export function CardapioClient({
                     </form>
                     {/* Fora do form de cima: é um clique, não um envio. Tirar do
                         cardápio só desativa — as vendas antigas continuam. */}
-                    <div className="mt-2 text-right">
+                    <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
+                      {/* Em falta hoje: some só do app do delivery e volta sozinho amanhã. */}
+                      <BotaoAcao
+                        className={emFalta(s.em_falta_ate) ? "btn-principal min-h-11 px-3 text-xs" : "btn-secundario min-h-11 px-3 text-xs"}
+                        aoClicar={async () => { await definirSaborEmFalta(s.id, !emFalta(s.em_falta_ate)); }}
+                      >
+                        {emFalta(s.em_falta_ate) ? "Voltar a vender no app" : "Em falta hoje (app)"}
+                      </BotaoAcao>
                       <BotaoAcao
                         className="text-xs text-texto-fraco hover:text-urgente-texto"
                         aoClicar={async () => {

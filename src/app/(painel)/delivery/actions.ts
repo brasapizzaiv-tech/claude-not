@@ -19,6 +19,7 @@ import { foneDigitos } from "@/lib/telefone";
 import { perfilDaSessao } from "@/lib/sessao";
 import { lerTempos } from "@/lib/delivery-tempos";
 import { fimDoTurno } from "@/lib/delivery-so-retirada";
+import { fimDaFalta } from "@/lib/sabor-em-falta";
 import { dividir, lerPartes, nomesPartes, somaPartes, type Parte } from "@/lib/pagamento-dividido";
 
 export type { LinhaPedido, DadosPedidoDelivery } from "@/lib/delivery-core";
@@ -691,6 +692,17 @@ export async function adicionarSabor(formData: FormData) {
 }
 
 // Tira o sabor do cardápio sem apagar: as pizzas já vendidas apontam pra ele.
+// "Em falta hoje": o sabor some do app do delivery até amanhã 06:00 (28/11/2026).
+export async function definirSaborEmFalta(id: string, falta: boolean) {
+  await exigirAcesso("/salao");
+  const supabase = await createClient();
+  if (!id) return { ok: false as const };
+  const { error } = await supabase.from("pdv_pizza_sabores").update({ em_falta_ate: falta ? fimDaFalta() : null }).eq("id", id);
+  revalidatePath("/salao/cardapio");
+  revalidatePath("/pedir");
+  return error ? { ok: false as const } : { ok: true as const };
+}
+
 export async function desativarSabor(id: string) {
   await exigirAcesso("/salao");
   const supabase = await createClient();
