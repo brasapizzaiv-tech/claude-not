@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buscarTodas } from "@/lib/supabase/todas";
 import { Enviar } from "@/components/enviar";
 import { FormConfirmado } from "@/components/form-confirmado";
 import { notFound } from "next/navigation";
@@ -71,12 +72,17 @@ export default async function ComandaPage({
       permite_repetir: boolean;
     }[]) ?? [];
     if (grupos.length) {
-      const { data: opcoesRows } = await supabase
-        .from("pdv_item_opcoes")
-        .select("id, grupo_id, nome, preco, ordem")
-        .in("grupo_id", grupos.map((g) => g.id))
-        .eq("ativo", true)
-        .order("ordem");
+      // Em páginas: as opções dos adicionais já passam de 500 e o banco corta em 1000.
+      const opcoesRows = await buscarTodas((de, ate) =>
+        supabase
+          .from("pdv_item_opcoes")
+          .select("id, grupo_id, nome, preco, ordem")
+          .in("grupo_id", grupos.map((g) => g.id))
+          .eq("ativo", true)
+          .order("ordem")
+          .order("id")
+          .range(de, ate),
+      );
       const porGrupo = new Map<string, { id: string; nome: string; preco: number }[]>();
       for (const o of (opcoesRows as {
         id: string;

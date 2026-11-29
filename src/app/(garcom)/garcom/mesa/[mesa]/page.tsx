@@ -1,6 +1,7 @@
 import { sessaoGarcom, destinoSemSessaoGarcom } from "@/lib/garcom-auth";
 import { redirect } from "next/navigation";
 import { GarcomPedido, type ItemMenu } from "./garcom-pedido";
+import { buscarTodas } from "@/lib/supabase/todas";
 
 // (fora do componente por causa da regra de pureza do React)
 const trintaDiasAtras = () => new Date(Date.now() - 30 * 86400000).toISOString();
@@ -24,7 +25,8 @@ export default async function GarcomMesaPage({
     { data: gruposItem }, { data: tamanhos }, { data: sabores }, { data: saborPrecos },
     { data: bordas }, { data: bordaPrecos }, { data: grupos }, { data: opcoes },
   ] = await Promise.all([
-    supabase.from("pdv_itens").select("id, nome, categoria, preco, promo_preco, por_kg").eq("ativo", true).eq("canal_garcom", true).eq("disponivel", true).order("ordem", { nullsFirst: false }).order("nome"),
+    // Combo é só do delivery e do app (o garçom não monta etapas).
+    supabase.from("pdv_itens").select("id, nome, categoria, preco, promo_preco, por_kg").eq("ativo", true).eq("canal_garcom", true).eq("disponivel", true).eq("combo", false).order("ordem", { nullsFirst: false }).order("nome"),
     supabase.from("pdv_categorias").select("nome, ordem, disponivel, canal_garcom").eq("disponivel", true).order("ordem"),
     supabase.from("pdv_comandas").select("id, numero, valor_buffet").eq("mesa", mesa).eq("status", "aberta").order("numero"),
     supabase.from("pdv_config").select("chave, valor").eq("chave", "qtd_mesas"),
@@ -34,8 +36,9 @@ export default async function GarcomMesaPage({
     supabase.from("pdv_pizza_sabor_precos").select("sabor_id, tamanho_id, preco"),
     supabase.from("pdv_pizza_bordas").select("id, nome").eq("ativo", true).order("ordem"),
     supabase.from("pdv_pizza_borda_precos").select("borda_id, tamanho_id, preco"),
-    supabase.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem").order("ordem"),
-    supabase.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").eq("ativo", true).order("ordem"),
+    // Em páginas: as opções dos adicionais já passam de 500 e o banco corta em 1000.
+    buscarTodas((de, ate) => supabase.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem").order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
+    buscarTodas((de, ate) => supabase.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").eq("ativo", true).order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
   ]);
   const comRaw = (comRows as { id: string; numero: number; valor_buffet: number | null }[]) ?? [];
 

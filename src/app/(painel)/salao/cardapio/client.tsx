@@ -642,8 +642,15 @@ function LinhaItem({
       <td className="py-1">
         <div className="flex flex-nowrap">
           <Chave ligado={i.delivery} rotulo="App" titulo="Aparece no app do cliente" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "app", ligado: novo ? "1" : "0" }))} />
-          <Chave ligado={i.canal_garcom} rotulo="Garçom" titulo="Aparece no celular do garçom" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "garcom", ligado: novo ? "1" : "0" }))} />
-          <Chave ligado={i.canal_pdv} rotulo="PDV" titulo="Aparece no PDV do balcão" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "pdv", ligado: novo ? "1" : "0" }))} />
+          {i.combo ? (
+            // Combo é só do delivery e do app: garçom e PDV não montam etapas.
+            <span className="inline-flex min-h-11 items-center px-1.5 text-xs text-texto-suave">combo: só delivery e app</span>
+          ) : (
+            <>
+              <Chave ligado={i.canal_garcom} rotulo="Garçom" titulo="Aparece no celular do garçom" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "garcom", ligado: novo ? "1" : "0" }))} />
+              <Chave ligado={i.canal_pdv} rotulo="PDV" titulo="Aparece no PDV do balcão" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "pdv", ligado: novo ? "1" : "0" }))} />
+            </>
+          )}
         </div>
       </td>
       <td className="py-1">
@@ -730,8 +737,14 @@ function PainelEditar({ item, categorias, temAdicionais, onFechar }: { item: Ite
             <legend className="rotulo px-1">Onde aparece</legend>
             <div className="flex flex-wrap gap-x-5">
               <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_app" defaultChecked={item.delivery} className="size-5" /> App do cliente</label>
-              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_garcom" defaultChecked={item.canal_garcom} className="size-5" /> Garçom</label>
-              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_pdv" defaultChecked={item.canal_pdv} className="size-5" /> PDV</label>
+              {item.combo ? (
+                <span className="flex min-h-11 items-center text-sm text-texto-suave">Combo é só do delivery e do app.</span>
+              ) : (
+                <>
+                  <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_garcom" defaultChecked={item.canal_garcom} className="size-5" /> Garçom</label>
+                  <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_pdv" defaultChecked={item.canal_pdv} className="size-5" /> PDV</label>
+                </>
+              )}
             </div>
             <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="disponivel" defaultChecked={item.disponivel} className="size-5" /> Disponível (desmarque se esgotou)</label>
             <label className="flex min-h-11 items-center gap-2 text-sm" title="O preço é do kg; ao escolher no garçom, no PDV ou na comanda, pede o peso.">
