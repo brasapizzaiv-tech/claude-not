@@ -4,6 +4,8 @@ import { pixConfigurado } from "@/lib/pix";
 import { listarFormas } from "@/lib/formas-pagamento-server";
 import { FORMAS_FIXAS_VENDA } from "@/lib/formas-pagamento";
 import { lerNfceAuto } from "../salao/fiscal-actions";
+import { buscarTodas, buscarPorLotes } from "@/lib/supabase/todas";
+import type { Grupo, Opcao } from "@/components/delivery-pedido-ui";
 
 export const metadata = { title: "PDV" };
 
@@ -29,6 +31,19 @@ export default async function PdvPage() {
       porKg: !!i.por_kg,
     }));
 
+  // Adicionais (29/11/2026): produto com grupos abre a mesma janela de escolha
+  // do garçom (sabor da caipira, escolhas da marmita). Em páginas: são centenas.
+  const ids = itens.map((i) => i.id);
+  const grupos = ids.length
+    ? await buscarPorLotes<Grupo>(ids, (lote) => supabase.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem").in("item_id", lote).order("ordem"))
+    : [];
+  grupos.sort((a, b) => ((a as Grupo & { ordem?: number }).ordem ?? 0) - ((b as Grupo & { ordem?: number }).ordem ?? 0));
+  const opcoes = grupos.length
+    ? (await buscarPorLotes<Opcao & { ordem?: number }>(grupos.map((g) => g.id), (lote) =>
+        buscarTodas((de, ate) => supabase.from("pdv_item_opcoes").select("id, grupo_id, nome, preco, ordem").in("grupo_id", lote).eq("ativo", true).order("ordem").order("id").range(de, ate)).then((data) => ({ data, error: null })),
+      )).sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)).map((o) => ({ id: o.id, grupo_id: o.grupo_id, nome: o.nome, preco: Number(o.preco) }))
+    : [];
+
   const comItens = new Set(itens.map((i) => i.categoria));
   const ordenadas = ((catRows as { nome: string }[]) ?? []).map((c) => c.nome).filter((c) => comItens.has(c));
   const categorias = [...ordenadas, ...[...comItens].filter((c) => !ordenadas.includes(c)).sort()];
@@ -37,5 +52,5 @@ export default async function PdvPage() {
   // Funcionários pro "Compra da equipe"; Saldo cliente e Compra da equipe são fixos.
   const { data: colabRows } = await supabase.from("colaboradores").select("id, nome").eq("ativo", true).order("nome");
   const formas = [...(await listarFormas("pdv")), ...FORMAS_FIXAS_VENDA];
-  return <PdvClient itens={itens} categorias={categorias} pixAtivo={pixConfigurado()} nfce={nfce} formas={formas} colaboradores={((colabRows ?? []) as { id: string; nome: string }[])} />;
+  return <PdvClient complementos={{ grupos, opcoes }} itens={itens} categorias={categorias} pixAtivo={pixConfigurado()} nfce={nfce} formas={formas} colaboradores={((colabRows ?? []) as { id: string; nome: string }[])} />;
 }

@@ -150,7 +150,7 @@ Lista as sangrias e se viraram despesa no financeiro. Para classificar as antiga
 **Para que serve:** o atendente lança o pedido de balcão, cobra na hora e manda para a cozinha.
 
 **Como fazer**
-1. Toque nos produtos (abas de categoria ou "Buscar produto…"). Ajuste a quantidade com "+" e "−".
+1. Toque nos produtos (abas de categoria ou "Buscar produto…"). Ajuste a quantidade com "+" e "−". Produto com adicionais (sabor da caipira, escolhas da marmita) abre a janela de escolha, igual à do garçom; cada escolha vira uma linha no pedido. Combo não aparece no PDV (é só do delivery e do app).
 2. Escolha "Comer aqui" ou "Viagem" e, se quiser, "Nome do cliente / obs (opcional)".
 3. Para cobrar: "Cobrar e finalizar". Para só mandar para a cozinha e receber depois no caixa: "Só enviar pra cozinha (pago no caixa)".
 4. Na cobrança: desconto em R$ ou %, ou o botão "Funcionário" (desconto da forma em um item, escolhido na tela); escolha a forma de pagamento.

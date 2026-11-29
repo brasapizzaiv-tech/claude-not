@@ -1,7 +1,8 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { lancarPedidoGarcom } from "@/app/(garcom)/garcom/actions";
+import { lancarPedidoGarcomLinhas } from "@/app/(garcom)/garcom/actions";
+import type { LinhaPedido } from "@/lib/delivery-core";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { codigoDaForma, naoEntraNoCaixa, tipoDe, tipoDoMovimento } from "@/lib/formas-pagamento";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
@@ -11,7 +12,10 @@ import { debitarVale, ligarBaixaAoMov, obsDaBaixa } from "@/lib/vale-presente-se
 import { normalizarCodigo } from "@/lib/vale-presente";
 import { descontoValido } from "@/lib/desconto-pdv";
 
-type ItemVenda = { itemId: string; nome: string; preco: number; qtd: number; obs?: string };
+// Linha do balcão: item simples ou item com adicionais (kind "combo" com as
+// opções escolhidas, o mesmo do garçom). "preco" é a estimativa da tela, só pra
+// conferir o desconto antes de mandar pra cozinha; o preço que vale é o do servidor.
+type ItemVenda = (Extract<LinhaPedido, { kind: "item" }> | Extract<LinhaPedido, { kind: "combo" }>) & { preco: number };
 
 // Finaliza uma venda de balcão: cria a comanda "Balcão" + itens + manda pra
 // cozinha (reaproveita o garçom) e, se veio pagamento, cobra o valor cheio
@@ -56,7 +60,16 @@ export async function finalizarVendaPdv(
       return { ok: false as const, mensagem: `O vale tem ${saldoVale.toFixed(2).replace(".", ",")} de saldo e a venda dá ${aPagar.toFixed(2).replace(".", ",")}. Pra usar o vale e pagar o resto de outro jeito, lance pelo caixa do salão.` };
     }
   }
-  const r = await lancarPedidoGarcom(mesa, itens, obs);
+  const linhas: LinhaPedido[] = itens
+    .filter((i) => i.qtd > 0 && i.itemId)
+    .map((i) => {
+      const obsItem = (i.obs || "").trim().slice(0, 200) || undefined;
+      return i.kind === "combo"
+        ? { kind: "combo" as const, itemId: i.itemId, opcaoIds: Array.isArray(i.opcaoIds) ? i.opcaoIds.map(String) : [], qtd: i.qtd, obs: obsItem }
+        : { kind: "item" as const, itemId: i.itemId, qtd: i.qtd, obs: obsItem };
+    });
+  if (linhas.length === 0) return { ok: false as const, mensagem: "Carrinho vazio." };
+  const r = await lancarPedidoGarcomLinhas(mesa, linhas, obs);
   if (!r.ok || !r.comandaId) return r;
 
   if (!pagamento) {

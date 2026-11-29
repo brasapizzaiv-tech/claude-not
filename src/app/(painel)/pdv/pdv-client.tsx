@@ -16,18 +16,26 @@ import type { TefDados } from "@/lib/tef-client";
 import { CampoVale } from "@/components/campo-vale";
 import type { ValeConsulta } from "../salao/caixa/vales/actions";
 import { descontoFuncionario, descontoValido, percentualFuncionario, valorDoDesconto } from "@/lib/desconto-pdv";
+import { ComboModal, type CartLine, type Grupo, type Opcao } from "@/components/delivery-pedido-ui";
 
 export type ItemMenu = { id: string; nome: string; categoria: string; preco: number; porKg?: boolean };
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 type Feito = { numero: number; comandaId?: string; pago: boolean; forma?: string; troco?: number; semCaixa?: boolean; viagem?: boolean; cliente?: string; cashbackUsado?: number; cashbackGanho?: number; desconto?: number };
 
-export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado: false, producao: false }, formas = FORMAS_PADRAO.pdv, colaboradores = [] }: { itens: ItemMenu[]; categorias: string[]; pixAtivo?: boolean; nfce?: { ligado: boolean; producao: boolean }; formas?: FormaOpcao[]; colaboradores?: { id: string; nome: string }[] }) {
+// Linha do pedido: item simples (o carrinho conta por produto) ou item com
+// adicionais escolhidos (cada escolha é uma linha, como no garçom).
+type LinhaCart = { key: string; item: ItemMenu; qtd: number; preco: number; descricao: string; opcaoIds?: string[]; obsEscolha?: string };
+
+export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado: false, producao: false }, formas = FORMAS_PADRAO.pdv, colaboradores = [], complementos = { grupos: [], opcoes: [] } }: { itens: ItemMenu[]; categorias: string[]; pixAtivo?: boolean; nfce?: { ligado: boolean; producao: boolean }; formas?: FormaOpcao[]; colaboradores?: { id: string; nome: string }[]; complementos?: { grupos: Grupo[]; opcoes: Opcao[] } }) {
   const FORMAS = formas.map((f) => ({ id: f.nome, label: f.nome, icone: iconeDoTipo(f.tipo) }));
   const [proc, start] = useTransition();
   const [aba, setAba] = useState<string>("Todos");
   const [busca, setBusca] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
+  // Itens com adicionais (sabor da caipira, escolhas da marmita): uma linha por escolha.
+  const [linhas, setLinhas] = useState<CartLine[]>([]);
+  const [comboItem, setComboItem] = useState<ItemMenu | null>(null);
   const [obs, setObs] = useState("");
   // Observação por item (ex.: sem cebola): sai embaixo do item na cozinha.
   const [obsItem, setObsItem] = useState<Record<string, string>>({});
@@ -78,13 +86,31 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
   }, [itens, aba, busca]);
 
   const itemDe = useMemo(() => new Map(itens.map((i) => [i.id, i])), [itens]);
-  const cartLista = Object.entries(cart).filter(([, q]) => q > 0).map(([id, q]) => ({ item: itemDe.get(id)!, qtd: q })).filter((x) => x.item);
-  const total = Math.round(cartLista.reduce((s, x) => s + x.item.preco * x.qtd, 0) * 100) / 100;
+  const gruposDe = (itemId: string) => complementos.grupos.filter((g) => g.item_id === itemId);
+  const opcoesDe = (grupoId: string) => complementos.opcoes.filter((o) => o.grupo_id === grupoId);
+  const cartLista: LinhaCart[] = [
+    ...Object.entries(cart)
+      .filter(([, q]) => q > 0)
+      .map(([id, q]) => ({ key: id, item: itemDe.get(id)!, qtd: q, preco: itemDe.get(id)?.preco ?? 0, descricao: itemDe.get(id)?.nome ?? "" }))
+      .filter((x) => x.item),
+    ...linhas
+      .filter((l) => l.qtd > 0 && "itemId" in l.payload && itemDe.has(l.payload.itemId))
+      .map((l) => ({
+        key: l.uid,
+        item: itemDe.get((l.payload as { itemId: string }).itemId)!,
+        qtd: l.qtd,
+        preco: l.preco,
+        descricao: l.descricao,
+        opcaoIds: l.payload.kind === "combo" ? l.payload.opcaoIds : [],
+        obsEscolha: l.payload.obs,
+      })),
+  ];
+  const total = Math.round(cartLista.reduce((s, x) => s + x.preco * x.qtd, 0) * 100) / 100;
   const cartCount = cartLista.reduce((s, x) => s + (x.item.porKg ? 1 : x.qtd), 0);
   // Preço de "um" do item: no vendido por kg, é a pesagem inteira.
-  const precoDeUm = (x: (typeof cartLista)[number]) => (x.item.porKg ? Math.round(x.item.preco * x.qtd * 100) / 100 : x.item.preco);
+  const precoDeUm = (x: LinhaCart) => (x.item.porKg ? Math.round(x.preco * x.qtd * 100) / 100 : x.preco);
   // Começa no mais caro; quem está no caixa pode trocar.
-  const itemFunc = cartLista.find((x) => x.item.id === itemFuncId) ?? cartLista.reduce<(typeof cartLista)[number] | null>((m, x) => (!m || precoDeUm(x) > precoDeUm(m) ? x : m), null);
+  const itemFunc = cartLista.find((x) => x.key === itemFuncId) ?? cartLista.reduce<LinhaCart | null>((m, x) => (!m || precoDeUm(x) > precoDeUm(m) ? x : m), null);
   const pctFunc = percentualFuncionario(tipoForma);
   const desconto = funcionario ? (itemFunc ? descontoFuncionario(precoDeUm(itemFunc), tipoForma) : 0) : valorDoDesconto(total, descontoTxt, descontoPct);
   const descontoOk = descontoValido(total, desconto);
@@ -98,10 +124,18 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
   const recebidoNum = Number(recebido.replace(",", ".")) || 0;
   const troco = tipoDe(forma, formas) === "dinheiro" && recebidoNum > cobrar ? Math.round((recebidoNum - cobrar) * 100) / 100 : 0;
 
-  const setQtd = (id: string, q: number) => setCart((c) => { const n = { ...c }; if (q <= 0) delete n[id]; else n[id] = q; return n; });
+  const setQtd = (key: string, q: number) => {
+    if (linhas.some((l) => l.uid === key)) {
+      setLinhas((ls) => ls.map((l) => (l.uid === key ? { ...l, qtd: q } : l)).filter((l) => l.qtd > 0));
+      return;
+    }
+    setCart((c) => { const n = { ...c }; if (q <= 0) delete n[key]; else n[key] = q; return n; });
+  };
   const add = async (id: string) => {
     // Vendido por kg (migration 0259): pede o peso; pesar de novo soma.
     const it = itemDe.get(id);
+    // Com adicionais: abre a janela de escolha (a mesma do garçom).
+    if (it && !it.porKg && gruposDe(id).length) { setComboItem(it); return; }
     if (it?.porKg) {
       const txt = await perguntar(`Peso — ${it.nome}`, "", { detalhe: "Em kg (ex.: 0,452) ou em gramas (452).", obrigatorio: true });
       if (txt == null) return;
@@ -113,7 +147,13 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
     setCart((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
   };
 
-  const itensParaEnviar = () => cartLista.map((x) => ({ itemId: x.item.id, nome: x.item.nome, preco: x.item.preco, qtd: x.qtd, obs: obsItem[x.item.id]?.trim() || undefined }));
+  const itensParaEnviar = () =>
+    cartLista.map((x) => {
+      const obsJunta = [x.obsEscolha?.trim(), obsItem[x.key]?.trim()].filter(Boolean).join(" · ") || undefined;
+      return x.opcaoIds
+        ? { kind: "combo" as const, itemId: x.item.id, opcaoIds: x.opcaoIds, qtd: x.qtd, obs: obsJunta, preco: x.preco }
+        : { kind: "item" as const, itemId: x.item.id, qtd: x.qtd, obs: obsJunta, preco: x.preco };
+    });
 
   type Pagto = { forma: string; colaboradorId?: string | null; clienteId?: string | null; usarCashback?: boolean };
   // Venda gravada: mostra a tela de concluído e limpa o pedido.
@@ -128,7 +168,7 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
             desconto: "desconto" in r ? r.desconto : 0,
           });
           setDescontoTxt(""); setDescontoPct(false); setFuncionario(false); setItemFuncId(null);
-          setCart({}); setObs(""); setObsItem({}); setFase("menu"); setRecebido(""); setForma(formas[0]?.nome ?? "Dinheiro"); setLocal("aqui"); setColabId(""); escolherCliente(null); setBuscaCli("");
+          setCart({}); setLinhas([]); setObs(""); setObsItem({}); setFase("menu"); setRecebido(""); setForma(formas[0]?.nome ?? "Dinheiro"); setLocal("aqui"); setColabId(""); escolherCliente(null); setBuscaCli("");
   }
 
   // Pinpad: a cobrança já foi aprovada; grava a venda levando o TEF. Quem
@@ -232,7 +272,7 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
         </div>
         <div className="grid flex-1 grid-cols-2 content-start gap-2 overflow-y-auto p-3 sm:grid-cols-3 lg:grid-cols-4">
           {visiveis.map((i) => {
-            const q = cart[i.id] || 0;
+            const q = (cart[i.id] || 0) + linhas.filter((l) => "itemId" in l.payload && l.payload.itemId === i.id).reduce((s, l) => s + l.qtd, 0);
             return (
               <button key={i.id} onClick={() => add(i.id)} className={`flex min-h-[76px] flex-col justify-between rounded-controle p-3 text-left transition ${q > 0 ? "bg-destaque shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-fundo hover:bg-superficie-suave"}`}>
                 <span className="text-sm font-medium leading-tight">{i.nome}{q > 0 ? ` (${i.porKg ? fmtKg(q) : q})` : ""}</span>
@@ -258,14 +298,15 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
               ) : (
                 <div className="space-y-1.5">
                   {cartLista.map((x) => (
-                    <div key={x.item.id} className="flex items-center justify-between gap-2 rounded-controle border border-borda p-2">
+                    <div key={x.key} className="flex items-center justify-between gap-2 rounded-controle border border-borda p-2">
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium">{x.item.nome}{x.item.porKg ? ` · ${fmtKg(x.qtd)}` : ""}</div>
-                        <div className="font-numero text-xs font-semibold text-texto-suave">{brl(x.item.preco * x.qtd)}</div>
+                        <div className={`text-sm font-medium ${x.opcaoIds ? "" : "truncate"}`}>{x.descricao}{x.item.porKg ? ` · ${fmtKg(x.qtd)}` : ""}</div>
+                        {x.obsEscolha && <div className="text-xs text-texto-suave">Obs: {x.obsEscolha}</div>}
+                        <div className="font-numero text-xs font-semibold text-texto-suave">{brl(x.preco * x.qtd)}</div>
                         <input
                           aria-label={`Observação de ${x.item.nome}`}
-                          value={obsItem[x.item.id] ?? ""}
-                          onChange={(e) => setObsItem((o) => ({ ...o, [x.item.id]: e.target.value }))}
+                          value={obsItem[x.key] ?? ""}
+                          onChange={(e) => setObsItem((o) => ({ ...o, [x.key]: e.target.value }))}
                           maxLength={200}
                           placeholder="Observação (ex.: sem cebola)"
                           className="campo mt-1.5 w-full text-xs"
@@ -273,11 +314,11 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
                       </div>
                       <div className="flex items-center gap-2">
                         {x.item.porKg ? (
-                          <button onClick={() => setQtd(x.item.id, 0)} className="flex h-9 w-9 items-center justify-center rounded border border-borda-forte" aria-label="Tirar do pedido"><Icone nome="lixeira" tamanho={14} titulo="Tirar do pedido" /></button>
+                          <button onClick={() => setQtd(x.key, 0)} className="flex h-9 w-9 items-center justify-center rounded border border-borda-forte" aria-label="Tirar do pedido"><Icone nome="lixeira" tamanho={14} titulo="Tirar do pedido" /></button>
                         ) : (<>
-                        <button onClick={() => setQtd(x.item.id, x.qtd - 1)} className="h-7 w-7 rounded border border-borda-forte">{x.qtd === 1 ? <Icone nome="lixeira" tamanho={14} titulo="Tirar do pedido" /> : "−"}</button>
+                        <button onClick={() => setQtd(x.key, x.qtd - 1)} className="h-7 w-7 rounded border border-borda-forte">{x.qtd === 1 ? <Icone nome="lixeira" tamanho={14} titulo="Tirar do pedido" /> : "−"}</button>
                         <span className="w-5 text-center font-bold">{x.qtd}</span>
-                        <button onClick={() => setQtd(x.item.id, x.qtd + 1)} className="h-9 w-9 rounded-mesa bg-destaque font-bold text-texto-marca-pilula" aria-label="Mais um">+</button>
+                        <button onClick={() => setQtd(x.key, x.qtd + 1)} className="h-9 w-9 rounded-mesa bg-destaque font-bold text-texto-marca-pilula" aria-label="Mais um">+</button>
                         </>)}
                       </div>
                     </div>
@@ -316,8 +357,8 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
                   {pctFunc > 0 && (
                     <div role="radiogroup" aria-label="Item que ganha o desconto" className="mt-1 max-h-40 space-y-1 overflow-y-auto">
                       {cartLista.map((x) => (
-                        <button key={x.item.id} type="button" role="radio" aria-checked={itemFunc?.item.id === x.item.id} onClick={() => setItemFuncId(x.item.id)} className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-controle px-3 py-1.5 text-left text-sm ${itemFunc?.item.id === x.item.id ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-fundo text-texto"}`}>
-                          <span className="min-w-0 truncate font-medium">{x.item.nome}</span>
+                        <button key={x.key} type="button" role="radio" aria-checked={itemFunc?.key === x.key} onClick={() => setItemFuncId(x.key)} className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-controle px-3 py-1.5 text-left text-sm ${itemFunc?.key === x.key ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-fundo text-texto"}`}>
+                          <span className="min-w-0 truncate font-medium">{x.descricao}</span>
                           <span className="shrink-0 font-numero font-semibold">{brl(precoDeUm(x))}</span>
                         </button>
                       ))}
@@ -450,6 +491,16 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
           </div>
         )}
       </div>
+      {comboItem && (
+        <ComboModal
+          comObs
+          item={{ id: comboItem.id, nome: comboItem.nome, categoria: comboItem.categoria, preco: comboItem.preco }}
+          grupos={gruposDe(comboItem.id)}
+          opcoesDe={opcoesDe}
+          onClose={() => setComboItem(null)}
+          onAdd={(l) => { setLinhas((c) => [...c, l]); setComboItem(null); }}
+        />
+      )}
     </div>
   );
 }
