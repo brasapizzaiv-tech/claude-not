@@ -292,6 +292,26 @@ Casar cada movimento do extrato com um lançamento do financeiro.
 
 ---
 
+## Maquininhas (/financeiro/maquininhas)
+
+### Para que serve
+Conferir as máquinas de cartão sem a Sifra: o que passou na máquina contra o que caiu na conta, e a taxa que cada uma cobrou. Fica em Financeiro → Conferir o dinheiro → Maquininhas.
+
+### Como fazer
+1. Suba os extratos OFX dos bancos (Sicredi, Sicoob, Banrisul) em Conciliação bancária. Sem extrato, os dias aparecem como "Falta o extrato".
+2. Escolha o mês. O quadro "Por máquina" mostra, pra cada máquina (Sicredi débito e crédito, Vero, Banricard, Lecard, Alelo, VR, Pluxee, Ticket), quanto passou, a taxa combinada, quanto caiu e a taxa cobrada.
+3. Abra "Dia a dia" do débito ou do crédito: cada depósito com os dias de venda que ele paga. "Certo" bateu; "Caiu a menos" e "Não caiu" pedem atenção; "Caiu a mais" é depósito sem venda no sistema.
+4. Embaixo, o "Relatório" no formato do da Sifra (vendas por bandeira, despesas adicionais, taxa média por produto e dos vales).
+5. Negociou taxa nova? Abra "Taxas combinadas e aluguel das máquinas", troque e clique em "Salvar taxas".
+
+### Regras e avisos
+- O débito cai no dia útil seguinte; o crédito do Sicredi é antecipado e cai na segunda-feira. Os vales pagam cada um no seu ciclo (só o total do mês).
+- Cartão lançado no caixa sem o pinpad conta como Sicredi.
+- Até 26/11/2026 o delivery rodava no Suitable com as mesmas máquinas: nesses meses os depósitos aparecem "a mais".
+- A taxa do mês vai pro DRE como "Tarifas de cartão" quando o mês não tem a taxa real lançada.
+
+---
+
 ## Fatura do cartão (/financeiro/fatura)
 
 ### Para que serve
@@ -320,7 +340,7 @@ Almoço, pelas pesagens da balança: quanto o livre rende, quanto as mesmas pess
 
 ## DRE (/financeiro/dre)
 
-O resultado do mês, da Receita Bruta até o resultado, cada linha com o % da receita. Troque o mês nas setas; "Mostrar todas" inclui as categorias sem valor. A receita vem da planilha nos dias importados e do caixa do sistema nos outros (hoje só o almoço). As despesas entram pelo mês da competência.
+O resultado do mês, da Receita Bruta até o resultado, cada linha com o % da receita. Troque o mês nas setas; "Mostrar todas" inclui as categorias sem valor. A receita vem da planilha nos dias importados e do caixa do sistema nos outros (hoje só o almoço). As despesas entram pelo mês da competência. As tarifas de cartão vêm do que foi lançado nas categorias "Cartão de Crédito e Débito" e "Tickets" (de jan a out/2026, o relatório da Sifra); sem lançamento, o DRE calcula pela tela Maquininhas e avisa.
 
 ---
 

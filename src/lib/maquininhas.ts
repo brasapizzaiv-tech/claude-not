@@ -426,3 +426,88 @@ export function fimDoMes(mes: string): string {
   const prox = m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, "0")}-01`;
   return somarDiasISO(prox, -1);
 }
+
+// ── Relatório do mês, no formato do da Sifra ────────────────────────────────
+export type LinhaRelatorio = { maquina: string; bandeira: string; produto: string; bruto: number; taxa: number; desconto: number; liquido: number };
+export type Relatorio = {
+  vendas: LinhaRelatorio[];
+  adicionais: { nome: string; valor: number }[];
+  porProduto: { produto: string; bruto: number; parteBruto: number; despesas: number; parteDespesas: number }[];
+  vales: { maquina: string; bruto: number; despesas: number; taxa: number }[];
+  bruto: number;
+  despesas: number;
+  taxaMedia: number;
+  liquido: number;
+};
+
+const NOME_PRODUTO: Record<Tipo, string> = { credito: "Crédito", debito: "Débito", voucher: "Vale" };
+
+/** Monta o relatório do mês: vendas por máquina/bandeira com a taxa da bandeira
+ *  (sem a antecipação), as despesas adicionais (antecipação + aluguel e
+ *  conectividade), a taxa média por produto e a dos vales. O total de despesas
+ *  bate com taxaDoMes (é o que vai pro DRE). */
+export function relatorioDoMes(grupos: ResumoGrupo[], taxas: Taxas, fixos: Fixo[]): Relatorio {
+  const vendas: LinhaRelatorio[] = [];
+  let antecipacao = 0;
+  for (const g of grupos)
+    for (const b of g.bandeiras) {
+      const ant = g.grupo.chave === "Sicredi|credito" ? taxas.antecipacao : 0;
+      const taxa = b.taxa - ant;
+      const desconto = r2((b.bruto * taxa) / 100);
+      antecipacao += (b.bruto * ant) / 100;
+      vendas.push({ maquina: g.grupo.maquina, bandeira: b.bandeira, produto: NOME_PRODUTO[g.grupo.tipo], bruto: b.bruto, taxa, desconto, liquido: r2(b.bruto - desconto) });
+    }
+  vendas.sort((a, b) => a.maquina.localeCompare(b.maquina) || a.produto.localeCompare(b.produto) || b.bruto - a.bruto);
+  const bruto = r2(vendas.reduce((s, v) => s + v.bruto, 0));
+  const fixosMes = bruto > 0 ? fixos : [];
+  const adicionais = [
+    ...(antecipacao > 0 ? [{ nome: `Antecipação do crédito Sicredi (${String(taxas.antecipacao).replace(".", ",")}%)`, valor: r2(antecipacao) }] : []),
+    ...fixosMes.map((f) => ({ nome: f.nome, valor: f.valor })),
+  ];
+  const despesas = r2(vendas.reduce((s, v) => s + v.desconto, 0) + adicionais.reduce((s, a) => s + a.valor, 0));
+
+  // Por produto: como a Sifra, a antecipação e os fixos das máquinas ficam no
+  // crédito; os fixos de vale (conectividade da Lecard etc.) ficam no vale.
+  const porProdutoMap = new Map<string, { bruto: number; despesas: number }>();
+  for (const p of ["Crédito", "Débito", "Vale"]) porProdutoMap.set(p, { bruto: 0, despesas: 0 });
+  for (const v of vendas) {
+    const p = porProdutoMap.get(v.produto)!;
+    p.bruto += v.bruto;
+    p.despesas += v.desconto;
+  }
+  porProdutoMap.get("Crédito")!.despesas += antecipacao;
+  for (const f of fixosMes) porProdutoMap.get(f.vale ? "Vale" : "Crédito")!.despesas += f.valor;
+  const porProduto = [...porProdutoMap]
+    .filter(([, p]) => p.bruto > 0 || p.despesas > 0)
+    .map(([produto, p]) => ({
+      produto,
+      bruto: r2(p.bruto),
+      parteBruto: bruto ? (p.bruto / bruto) * 100 : 0,
+      despesas: r2(p.despesas),
+      parteDespesas: despesas ? (p.despesas / despesas) * 100 : 0,
+    }));
+
+  // Vales por empresa, com o fixo que leva o nome dela (ex.: "Conectividade Lecard").
+  const valesMap = new Map<string, { bruto: number; despesas: number }>();
+  for (const v of vendas.filter((x) => x.produto === "Vale")) {
+    const nome = v.maquina === "Sicredi" ? "Sicredi (outras bandeiras)" : v.maquina === "Vero" ? "Banricard" : v.maquina;
+    const a = valesMap.get(nome) ?? { bruto: 0, despesas: 0 };
+    a.bruto += v.bruto;
+    a.despesas += v.desconto;
+    valesMap.set(nome, a);
+  }
+  for (const f of fixosMes.filter((x) => x.vale))
+    for (const [nome, a] of valesMap) if (f.nome.toLowerCase().includes(nome.toLowerCase().split(" ")[0])) a.despesas += f.valor;
+  const vales = [...valesMap]
+    .map(([maquina, a]) => ({ maquina, bruto: r2(a.bruto), despesas: r2(a.despesas), taxa: a.bruto ? (a.despesas / a.bruto) * 100 : 0 }))
+    .sort((a, b) => b.bruto - a.bruto);
+
+  return { vendas, adicionais, porProduto, vales, bruto, despesas, taxaMedia: bruto ? (despesas / bruto) * 100 : 0, liquido: r2(bruto - despesas) };
+}
+
+/** Rótulo de uma chave de taxa ("Sicredi|credito|Elo" → "Sicredi · crédito · Elo"). */
+export function rotuloTaxa(chave: string): string {
+  const [maq, tipo, band] = chave.split("|");
+  const t = tipo === "credito" ? "crédito" : tipo === "debito" ? "débito" : "vale";
+  return `${maq} · ${t}${band === "*" ? "" : ` · ${band}`}`;
+}

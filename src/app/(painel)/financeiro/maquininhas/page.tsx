@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
-import { fimDoMes, somarDiasISO, taxaDoMes, type LinhaPagamento, type ResumoGrupo } from "@/lib/maquininhas";
+import { fimDoMes, relatorioDoMes, somarDiasISO, taxaDoMes, type LinhaPagamento, type ResumoGrupo } from "@/lib/maquininhas";
+import { EditorTaxas, RelatorioMes } from "./relatorio";
 import { buscarConferencia } from "@/lib/maquininhas-busca";
 
 export const metadata = { title: "Maquininhas · Financeiro" };
@@ -21,7 +22,7 @@ const mesSeguinte = (m: string) => {
   return n === 12 ? `${a + 1}-01` : `${a}-${String(n + 1).padStart(2, "0")}`;
 };
 
-export default async function MaquininhasPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+export default async function MaquininhasPage({ searchParams }: { searchParams: Promise<{ mes?: string; salvo?: string; erro?: string }> }) {
   const sp = await searchParams;
   const hoje = hojeSP();
   const mesAtual = hoje.slice(0, 7);
@@ -39,6 +40,7 @@ export default async function MaquininhasPage({ searchParams }: { searchParams: 
   const caiu = grupos.reduce((s, g) => s + g.recebido, 0);
   const aReceber = grupos.reduce((s, g) => s + g.aReceber, 0);
   const comDiferenca = grupos.reduce((s, g) => s + g.divergencias, 0);
+  const relatorio = relatorioDoMes(grupos, taxas, fixos);
   const comDia = grupos.filter((g) => g.grupo.regra !== "livre" && g.linhas.length);
 
   // Banco cujo extrato não chega até o fim do mês (ou até hoje, no mês corrente).
@@ -161,6 +163,10 @@ export default async function MaquininhasPage({ searchParams }: { searchParams: 
           </div>
         </details>
       ))}
+
+      <RelatorioMes r={relatorio} mes={nomeMes(mes)} />
+
+      <EditorTaxas taxas={taxas} fixos={fixos} mes={mes} salvo={sp.salvo === "1"} erro={sp.erro} />
     </div>
   );
 }
