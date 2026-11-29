@@ -217,7 +217,7 @@ export function TvClient({ chave, inicial, agoraInicial, recadosInicial, tempera
 
       {/* rodapé: relógio + conexão */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 24px 14px", fontSize: "1.9vh", color: TV.fraco }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 16 }}>Brasa · Rodízio{(() => { const s = (delivery?.metas ?? []).find((m) => m.chave === "rodizio"); return s ? <span style={{ color: s.meta != null && s.contador >= s.meta ? TV.ok : TV.laranja, fontWeight: 800 }}>hoje {s.contador}{s.meta != null ? ` / meta ${s.meta}` : " pessoas"}</span> : null; })()} {!mostrarFila && <TvPontos pagina={pagina} total={totalPaginas} />}</span>
+        <span style={{ display: "flex", alignItems: "center", gap: 16 }}>Brasa · Rodízio{(() => { const s = (delivery?.metas ?? []).find((m) => m.chave === "rodizio" || m.chave === "buffet"); return s ? <span style={{ color: s.meta != null && s.contador >= s.meta ? TV.ok : TV.laranja, fontWeight: 800 }}>{s.chave === "buffet" ? "buffet" : "rodízio"} hoje {s.contador}{s.meta != null ? ` / meta ${s.meta}` : " pessoas"}</span> : null; })()} {!mostrarFila && <TvPontos pagina={pagina} total={totalPaginas} />}</span>
         <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span
             title={semRede ? "Sem conexão" : "Conectado"}
