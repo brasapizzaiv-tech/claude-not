@@ -68,12 +68,13 @@ export async function editarPedidoDelivery(id: string, d: {
   const supabase = await createClient();
   const { data: pedRaw } = await supabase
     .from("delivery_pedidos")
-    .select("id, status, pago, forma_pagamento, comanda_id, tipo, taxa_entrega, desconto, observacao, agendado_para, logradouro, numero, complemento, bairro, cidade, referencia, troco_para, empresa_id")
+    .select("id, status, pago, forma_pagamento, comanda_id, tipo, taxa_entrega, desconto, observacao, agendado_para, logradouro, numero, complemento, bairro, cidade, referencia, cep, troco_para, empresa_id, pix_status, origem")
     .eq("id", id).maybeSingle();
   const ped = pedRaw as {
     status: string; pago: boolean; forma_pagamento: string | null; comanda_id: string | null; tipo: string; taxa_entrega: number | null;
     desconto: number | null; observacao: string | null; agendado_para: string | null; logradouro: string | null; numero: string | null;
-    complemento: string | null; bairro: string | null; cidade: string | null; referencia: string | null; troco_para: number | null; empresa_id: string | null;
+    complemento: string | null; bairro: string | null; cidade: string | null; referencia: string | null; cep: string | null; troco_para: number | null; empresa_id: string | null;
+    pix_status: string | null; origem: string | null;
   } | null;
   if (!ped || !ped.comanda_id) return { ok: false, mensagem: "Pedido não encontrado." };
   if (["saiu", "entregue", "cancelado"].includes(ped.status)) return { ok: false, mensagem: "Este pedido já saiu (ou foi encerrado): não dá mais pra editar." };
@@ -100,20 +101,38 @@ export async function editarPedidoDelivery(id: string, d: {
   if (ped.pago && Math.abs(totalDepois - totalAntes) > 0.009) {
     return { ok: false, mensagem: `Este pedido já foi pago (${ped.forma_pagamento ?? "recebido"}). O total mudaria de ${brlTxt(totalAntes)} para ${brlTxt(totalDepois)}: ajuste pra fechar no mesmo valor, ou cancele e lance outro.` };
   }
+  // Pix do app ainda esperando (revisão 29/11/2026): o QR do cliente tem o
+  // valor antigo — mudar o total aqui faria ele pagar a menos (ou a mais).
+  const pixEsperando = !ped.pago && ped.pix_status === "aguardando";
+  if (pixEsperando && Math.abs(totalDepois - totalAntes) > 0.009) {
+    return { ok: false, mensagem: `O cliente ainda vai pagar o Pix de ${brlTxt(totalAntes)} pelo app. Pra mudar o total, primeiro use "Aceitar sem o Pix" (cancela o QR) e depois edite.` };
+  }
+  // Forma de pagamento: pedido pago fica com a forma em que foi recebido (é o
+  // que está no caixa); Pix esperando continua Pix até aceitar sem ele.
+  const formaFinal = ped.pago || pixEsperando ? ped.forma_pagamento : (d.formaPagamento || ped.forma_pagamento);
 
   const itensMudaram = novas.length > 0 || ficam.some((a) => a.qtdNova !== Number(a.qtd));
   const lanc = crypto.randomUUID();
   const { data: auth } = await supabase.auth.getUser();
+  // Pedido já pago (mesmo total): os itens novos e as quantidades novas também
+  // ficam pagos, senão a comanda mostra item "a receber" num pedido quitado.
+  const pagoItem = (v: number) => (ped.pago ? { pago: true, valor_pago: r2(v), base_pago: r2(v) } : {});
+  const tirar = ficam.filter((a) => a.qtdNova === 0).map((a) => a.id);
+  // Tira primeiro: se falhar, nada foi acrescentado (o total não sobe calado).
+  if (tirar.length) {
+    const { error } = await supabase.from("pdv_comanda_itens").delete().in("id", tirar);
+    if (error) return { ok: false, mensagem: "Não consegui tirar os itens. Confira a internet e tente de novo." };
+  }
   if (novas.length) {
     const { error } = await supabase.from("pdv_comanda_itens").insert(novas.map((l) => ({
       comanda_id: ped.comanda_id, item_id: l.itemId, descricao: l.descricao, qtd: l.qtd, preco_unit: l.preco, criado_por: auth.user?.id ?? null, lancamento_id: lanc,
+      ...pagoItem(l.preco * l.qtd),
     })));
     if (error) return { ok: false, mensagem: "Não consegui gravar os itens novos. Confira a internet e tente de novo." };
   }
-  const tirar = ficam.filter((a) => a.qtdNova === 0).map((a) => a.id);
-  if (tirar.length) await supabase.from("pdv_comanda_itens").delete().in("id", tirar);
   for (const a of ficam.filter((x) => x.qtdNova > 0 && x.qtdNova !== Number(x.qtd))) {
-    await supabase.from("pdv_comanda_itens").update({ qtd: a.qtdNova }).eq("id", a.id);
+    const { error } = await supabase.from("pdv_comanda_itens").update({ qtd: a.qtdNova, ...pagoItem(a.qtdNova * Number(a.preco_unit ?? 0)) }).eq("id", a.id);
+    if (error) return { ok: false, mensagem: "Não consegui mudar a quantidade. Confira a internet e tente de novo." };
   }
 
   // Observação do pedido: ela também vai no fim do 1º item (é assim que sai na
@@ -141,30 +160,39 @@ export async function editarPedidoDelivery(id: string, d: {
     tipo: d.tipo,
     logradouro: e?.logradouro?.trim() || null, numero: e?.numero?.trim() || null, complemento: e?.complemento?.trim() || null,
     bairro: e?.bairro?.trim() || null, cidade: e?.cidade?.trim() || null, referencia: e?.referencia?.trim() || null,
+    cep: e?.cep?.replace(/\D/g, "").slice(0, 8) || null,
     taxa_entrega: taxa,
     desconto,
     desconto_motivo: desconto > 0 ? (d.descontoMotivo || "").trim() || null : null,
-    forma_pagamento: d.formaPagamento || ped.forma_pagamento,
+    forma_pagamento: formaFinal,
     troco_para: d.trocoPara && d.trocoPara > 0 ? r2(d.trocoPara) : null,
     observacao: obsNova || null,
     // Dividido combinado: recalculado com o total novo (pago fica como estava).
-    ...(ped.pago ? {} : { pagamentos: d.divisao ? dividir(totalDepois, d.formaPagamento || ped.forma_pagamento || "", d.divisao.valor1, d.divisao.forma2) : null }),
+    ...(ped.pago || pixEsperando ? {} : { pagamentos: d.divisao ? dividir(totalDepois, formaFinal || "", d.divisao.valor1, d.divisao.forma2) : null }),
   };
+  const mudouEndereco = ["tipo", "logradouro", "numero", "bairro", "cidade"].some((k) => String((ped as Record<string, unknown>)[k] ?? "") !== String(patch[k] ?? ""));
   if (d.geo) Object.assign(patch, { distancia_km: d.geo.distanciaKm, lat: d.geo.lat, lng: d.geo.lng, area_id: d.geo.areaId, area_nome: d.geo.areaNome });
+  // Endereço mudou sem localizar de novo: tira o ponto velho do mapa (o
+  // motoboy ia pro endereço antigo); a taxa/área ficam como o atendente deixou.
+  else if (mudouEndereco) Object.assign(patch, { lat: null, lng: null, distancia_km: null });
   const mudouOutra = ["tipo", "logradouro", "numero", "complemento", "bairro", "cidade", "referencia", "forma_pagamento", "troco_para"]
     .some((k) => String((ped as Record<string, unknown>)[k] ?? "") !== String(patch[k] ?? ""))
     || Math.abs(totalDepois - totalAntes) > 0.009 || obsAntes !== obsNova;
-  if (itensMudaram || mudouOutra) patch.alterado_em = new Date().toISOString();
-  const { error: erroPed } = await supabase.from("delivery_pedidos").update(patch).eq("id", id);
-  if (erroPed) return { ok: false, mensagem: explicarErroSimples(erroPed.message) };
-
-  // Já foi pra cozinha? Papel novo, marcado "PEDIDO ALTERADO".
+  // Já foi pra cozinha? Papel novo, marcado "PEDIDO ALTERADO". Antes de ir
+  // (pendente, agendado guardado) não tem papel velho: não marca alterado.
   const { data: cfg } = await supabase.from("delivery_config").select("config").limit(1).maybeSingle();
   const libera = lerLibera((cfg as { config?: unknown } | null)?.config);
   const naCozinha = ped.status === "em_preparo" || ped.status === "pronto"
     || (ped.status === "aceito" && (!ped.agendado_para || agendadoLiberado(ped.agendado_para, libera)));
+  if (naCozinha && (itensMudaram || mudouOutra)) patch.alterado_em = new Date().toISOString();
+  const { error: erroPed } = await supabase.from("delivery_pedidos").update(patch).eq("id", id);
+  if (erroPed) return { ok: false, mensagem: explicarErroSimples(erroPed.message) };
+
   if (naCozinha && (itensMudaram || mudouOutra)) {
-    await imprimirComandaDoPedido(supabase, id, itensMudaram || obsAntes !== obsNova ? "ambas" : "entrega");
+    // Convênio (Kern) só tem papel da cozinha, nunca via de entrega.
+    const convenio = ped.origem === "convenio";
+    if (convenio) { if (itensMudaram || obsAntes !== obsNova) await imprimirComandaDoPedido(supabase, id, "cozinha"); }
+    else await imprimirComandaDoPedido(supabase, id, itensMudaram || obsAntes !== obsNova ? "ambas" : "entrega");
   }
   revalidatePath("/delivery");
   revalidatePath(`/delivery/${id}`);
@@ -185,7 +213,7 @@ export async function definirStatusDelivery(id: string, status: string, extra?: 
   await exigirAcesso("/delivery");
   const supabase = await createClient();
   if (!(status in CARIMBO) && status !== "pendente") return { ok: false as const };
-  const { data: ped } = await supabase.from("delivery_pedidos").select("entregador_id, comanda_id, status, agendado_para, pago, forma_pagamento, cupom_id").eq("id", id).single();
+  const { data: ped } = await supabase.from("delivery_pedidos").select("entregador_id, comanda_id, status, agendado_para, pago, forma_pagamento, cupom_id, origem").eq("id", id).single();
   // Motoboy não é mais obrigatório pra despachar (14/10/2026): convênio como o
   // Kern é levado por quem a casa mandar, sem entregador cadastrado.
   if (status === "cancelado" && !(extra?.motivo || "").trim()) return { ok: false as const, mensagem: "Informe o motivo do cancelamento." };
@@ -208,19 +236,34 @@ export async function definirStatusDelivery(id: string, status: string, extra?: 
   // como pago; senão CANCELA o QR no banco (não dá mais pra pagar) e o pedido
   // fica sem forma, pra escolher na hora de receber (28/11/2026).
   let semPix = false;
+  let avisoPix: string | null = null;
   if (status === "aceito" && ped?.status === "pendente" && ped?.forma_pagamento === FORMA_PIX_APP && !ped?.pago) {
     const { data: px } = await supabase.from("delivery_pedidos").select("pix_txid, pix_status").eq("id", id).maybeSingle();
     const txid = (px as { pix_txid?: string | null } | null)?.pix_txid ?? null;
     if (txid && (px as { pix_status?: string | null }).pix_status === "aguardando") {
       const conf = await confirmarPixApp(createAdminClient(), id).catch(() => null);
       if (conf?.pago) {
-        revalidatePath("/delivery");
-        return { ok: true as const, aviso: "O Pix já tinha caído: o pedido entrou pago." };
+        // O Pix caiu: com o aceite automático ligado, o confirmarPixApp já
+        // aceitou (e imprimiu); desligado, o pedido segue pro aceite normal
+        // daqui (antes voltava sem aceitar e o pedido ficava parado).
+        const { data: agora } = await supabase.from("delivery_pedidos").select("status").eq("id", id).maybeSingle();
+        if ((agora as { status?: string } | null)?.status !== "pendente") {
+          revalidatePath("/delivery");
+          return { ok: true as const, aviso: "O Pix já tinha caído: o pedido entrou pago." };
+        }
+        avisoPix = "O Pix já tinha caído: o pedido entrou pago.";
+      } else {
+        // Revisão 29/11/2026: só segue se o banco cancelou mesmo o QR. Se não,
+        // o cliente ainda pode pagar por ele — e o Pix ficaria no banco sem
+        // virar venda (o sistema só confere cobrança "aguardando").
+        try {
+          await cancelarCobrancaPix(txid);
+        } catch {
+          return { ok: false as const, mensagem: "Não consegui cancelar o QR do Pix no banco, e o cliente ainda pode pagar por ele. Espere um minuto e tente de novo (ou espere o Pix cair)." };
+        }
+        await createAdminClient().from("pix_cobrancas").update({ status: "cancelado", status_banco: "cancelado no banco (aceito sem o Pix)" }).eq("txid", txid).eq("status", "aguardando");
+        semPix = true;
       }
-      let noBanco = "cancelado no banco (aceito sem o Pix)";
-      try { await cancelarCobrancaPix(txid); } catch (e) { noBanco = `não consegui cancelar no banco (${(e instanceof Error ? e.message : String(e)).slice(0, 60)})`; }
-      await createAdminClient().from("pix_cobrancas").update({ status: "cancelado", status_banco: noBanco }).eq("txid", txid).eq("status", "aguardando");
-      semPix = true;
     }
   }
   const patch: Record<string, unknown> = { status };
@@ -247,18 +290,21 @@ export async function definirStatusDelivery(id: string, status: string, extra?: 
     }
     // DEL-11: cancelou → o uso do cupom volta.
     if (ped?.cupom_id) await createAdminClient().rpc("cupom_devolver", { p_cupom: ped.cupom_id });
+  } else if (status === "em_preparo" && ped?.agendado_para) {
+    // Agendado indo pra "em preparo": a rotina dos agendados pode ter passado
+    // ele na frente (e imprimido). Só imprime quem fez a passagem agora.
+    const { data: passou } = await supabase.from("delivery_pedidos").update(patch).eq("id", id).in("status", ["pendente", "aceito"]).select("id");
+    if (passou && passou.length > 0) await imprimirComandaDoPedido(supabase, id, ped.origem === "convenio" ? "cozinha" : "ambas");
+    else await supabase.from("delivery_pedidos").update(patch).eq("id", id);
   } else {
     await supabase.from("delivery_pedidos").update(patch).eq("id", id);
   }
 
   // Pedido do app: ao ACEITAR (saindo de pendente), imprime na cozinha.
-  // Agendado: imprime só quando vai pra "em preparo" (senão o papel fica
-  // horas na bancada e a cozinha faz cedo demais).
+  // Agendado: imprime só quando vai pra "em preparo" (acima; senão o papel
+  // fica horas na bancada e a cozinha faz cedo demais).
   if (status === "aceito" && ped?.status === "pendente" && !ped?.agendado_para) {
-    await imprimirComandaDoPedido(supabase, id);
-  }
-  if (status === "em_preparo" && ped?.agendado_para) {
-    await imprimirComandaDoPedido(supabase, id);
+    await imprimirComandaDoPedido(supabase, id, ped.origem === "convenio" ? "cozinha" : "ambas");
   }
   // Agendado aceito depois da liberação do turno (10:30 / 18:00): sai na hora.
   if (status === "aceito" && ped?.status === "pendente" && ped?.agendado_para) {
@@ -283,7 +329,7 @@ export async function definirStatusDelivery(id: string, status: string, extra?: 
   // dia — lança no caixa aberto e na conta a receber do cliente, sem esperar
   // alguém clicar em Receber (antes os pedidos do Kern ficavam entregues e
   // nunca recebidos, fora do caixa e do faturamento).
-  let aviso: string | undefined;
+  let aviso: string | undefined = avisoPix ?? undefined;
   if (status === "entregue" && ped && !ped.pago && ped.forma_pagamento && tipoDe(ped.forma_pagamento, await formasParaTipo()) === "saldo") {
     const r = await receberDelivery(id, { forma: ped.forma_pagamento });
     if (!r.ok) aviso = `Entregue, mas não lançou no caixa: ${r.mensagem} Use "Receber" no pedido quando resolver.`;
@@ -831,6 +877,10 @@ export async function registrarAcertoEntregador(formData: FormData) {
       fixo: s(ja.fixo, fixo), teles_qtd: Number(ja.teles_qtd) + teles_qtd, teles_valor: s(ja.teles_valor, teles_valor), total: s(ja.total, total),
       recebido_dinheiro: s(ja.recebido_dinheiro, num("recebido_dinheiro")), recebido_cartao: s(ja.recebido_cartao, num("recebido_cartao")), recebido_pix: s(ja.recebido_pix, num("recebido_pix")),
       obs: [ja.obs, "+ " + total.toFixed(2).replace(".", ",") + " depois" + (obsNova ? " (" + obsNova + ")" : "")].filter(Boolean).join(" · "),
+      // criado_em = hora do último acerto: a tela conta como "falta" só as
+      // entregas depois dela (contar pela posição pulava uma tele quando uma
+      // do almoço era cancelada ou passada pra outro).
+      criado_em: new Date().toISOString(),
     }).eq("entregador_id", entregador_id).eq("data", data).eq("total", ja.total).select("entregador_id");
     if (e2) throw new Error("O acerto não foi salvo. Confira a internet e tente de novo.");
     // Outro clique já somou (o total mudou no meio): não tira do caixa de novo.
@@ -846,11 +896,17 @@ export async function registrarAcertoEntregador(formData: FormData) {
     caixaId = (cx as { id?: string } | null)?.id ?? null;
     if (!caixaId) throw new Error("O caixa está fechado. Abra o caixa e registre o acerto de novo (ou desmarque “Pago com dinheiro do caixa”).");
   }
-  const { error } = await supabase.from("entregador_acertos").upsert({
+  // Já tem acerto nesse dia (tela velha aberta em outro lugar): não regrava
+  // por cima — o caminho certo é "Acertar o que falta", na tela atualizada.
+  if (jaTinha) throw new Error("Esse entregador já tem acerto nesse dia (feito em outra tela?). Atualize a tela: o que faltar aparece em “Acertar o que falta”.");
+  // insert (não upsert): dois cliques/telas juntos — o 2º bate na chave única
+  // (entregador, dia) e não tira do caixa de novo (revisão 29/11/2026).
+  const { error } = await supabase.from("entregador_acertos").insert({
     entregador_id, data, fixo, teles_qtd, teles_valor, total,
     recebido_dinheiro: num("recebido_dinheiro"), recebido_cartao: num("recebido_cartao"), recebido_pix: num("recebido_pix"),
     obs: obsForm || null,
-  }, { onConflict: "entregador_id,data" });
+  });
+  if (error?.code === "23505") throw new Error("Esse acerto acabou de ser registrado (em outra tela?). Atualize a tela.");
   if (error) throw new Error("O acerto não foi salvo. Confira a internet e tente de novo.");
   if (caixaId) await sangriaDoAcerto(supabase, caixaId, entregador_id, total);
   revalidatePath("/delivery/entregadores/acerto");
@@ -1022,7 +1078,7 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
   const jaRecebida = itens.length > 0 && itens.every((i) => i.pago);
   if (jaRecebida) {
     if (tef) return { ok: false as const, mensagem: "Este pedido já foi recebido no caixa do salão." };
-    await supabase.from("delivery_pedidos").update({ pago: true, forma_pagamento: forma, ...(partes ? { pagamentos: partes } : {}) }).eq("id", id);
+    await supabase.from("delivery_pedidos").update({ pago: true, forma_pagamento: forma, pagamentos: partes ?? null }).eq("id", id);
     revalidatePath("/delivery");
     revalidatePath(`/delivery/${id}`);
     return { ok: true as const };
@@ -1037,6 +1093,16 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
     .maybeSingle();
   if (!cx?.id) return { ok: false as const, mensagem: "O caixa está fechado. Abra o caixa antes de receber." };
 
+  // Trava (revisão 29/11/2026): marca o pedido como pago ANTES de lançar no
+  // caixa, só se ninguém marcou antes. Duas telas recebendo juntas (detalhe e
+  // fechamento do motoboy) lançavam a venda duas vezes. Se o caixa falhar
+  // depois, a marca é desfeita.
+  const { data: pegou } = await supabase.from("delivery_pedidos").update({ pago: true }).eq("id", id).eq("pago", false).select("id");
+  if (!pegou || pegou.length === 0) {
+    return { ok: false as const, mensagem: `Este pedido acabou de ser recebido (em outra tela?). Nada foi lançado de novo: atualize a tela.${tef ? " A maquininha já cobrou: anote o NSU e estorne essa cobrança." : ""}` };
+  }
+  const soltar = async () => { await supabase.from("delivery_pedidos").update({ pago: false }).eq("id", id); };
+
   const tipo = tipoDe(forma, await formasParaTipo());
   let movId: string | null = null;
   if (partes) {
@@ -1045,7 +1111,7 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
       caixa_id: cx.id, tipo: "venda", descricao: `Delivery #${numero ?? "?"} · ${p.nome}`, forma_pagamento: pt.forma, valor: pt.valor, comanda_id: p.comanda_id,
       ...(codigoDaForma(pt.forma, tiposPartes) && codigo ? { observacao: `${codigoDaForma(pt.forma, tiposPartes)}: ${codigo}` } : {}),
     }))).select("id");
-    if (erroMovs || !movs?.length) return { ok: false as const, mensagem: "Não consegui lançar no caixa. Confira a internet e tente de novo." };
+    if (erroMovs || !movs?.length) { await soltar(); return { ok: false as const, mensagem: "Não consegui lançar no caixa. Confira a internet e tente de novo." }; }
   } else {
   // DEL-08: o movimento do caixa vem PRIMEIRO; se não gravar, nada é marcado
   // como pago (antes os itens e a comanda fechavam como pagos sem a venda no caixa).
@@ -1062,6 +1128,7 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
     ...camposTefDoMov(tef),
   }).select("id").maybeSingle();
   if (erroMov || !mov) {
+    await soltar();
     return { ok: false as const, mensagem: `Não consegui lançar no caixa${tef ? " (a maquininha já cobrou: anote o NSU)" : ""}. Confira a internet e tente de novo.` };
   }
   if (tipo === "equipe" || tipo === "saldo") {
@@ -1074,6 +1141,7 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
     });
     if (!esp.ok) {
       await supabase.from("pdv_caixa_mov").delete().eq("id", (mov as { id: string }).id);
+      await soltar();
       return { ok: false as const, mensagem: esp.mensagem };
     }
   }
@@ -1098,7 +1166,9 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
       })
       .eq("id", p.comanda_id);
   }
-  await supabase.from("delivery_pedidos").update({ pago: true, forma_pagamento: forma, ...(partes ? { pagamentos: partes } : {}) }).eq("id", id);
+  // Recebido numa forma só: a divisão combinada no pedido (se tinha) não
+  // aconteceu — apaga, senão o detalhe mostra partes que não estão no caixa.
+  await supabase.from("delivery_pedidos").update({ pago: true, forma_pagamento: forma, pagamentos: partes ?? null }).eq("id", id);
 
   revalidatePath("/delivery");
   revalidatePath(`/delivery/${id}`);

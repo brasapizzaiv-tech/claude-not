@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const addDiasIso = (iso: string, n: number) => { const [a, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10); };
-const hojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+// Dia de trabalho: até as 6h ainda é a noite de ontem (acerto feito 00:30).
+const hojeSP = () => new Date(Date.now() - 6 * 3600 * 1000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 const horaSP = (iso: string) => Number(new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }).slice(0, 2));
 
 // Acerto do dia: pra cada entregador, quantas teles fez, quanto ganha (fixo
@@ -27,7 +28,7 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
     supabase.from("delivery_pedidos").select("id, entregador_id, status, taxa_entrega, area_id, taxa_motoboy, recebido_forma, recebido_valor, saiu_em, entregue_em, numero_turno, pdv_comandas(numero)")
       .eq("tipo", "entrega").not("entregador_id", "is", null)
       .gte("entregue_em", `${data}T06:00:00-03:00`).lt("entregue_em", `${addDiasIso(data, 1)}T06:00:00-03:00`).eq("status", "entregue"),
-    supabase.from("entregador_acertos").select("entregador_id, total, fixo, teles_qtd, teles_valor, recebido_dinheiro, recebido_cartao, recebido_pix").eq("data", data),
+    supabase.from("entregador_acertos").select("entregador_id, total, fixo, teles_qtd, teles_valor, recebido_dinheiro, recebido_cartao, recebido_pix, criado_em").eq("data", data),
     supabase.from("delivery_areas").select("id, taxa_motoboy, valor"),
   ]);
   // Saídas do caixa lançadas pelo próprio acerto (descrição "Fulano motoboy (acerto)").
@@ -38,7 +39,7 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
   const areaBoy = new Map(((areas ?? []) as { id: string; taxa_motoboy: number | null; valor: number }[]).map((a) => [a.id, Number(a.taxa_motoboy ?? a.valor)]));
   type Ped = { id: string; entregador_id: string; status: string; taxa_entrega: number | null; area_id: string | null; taxa_motoboy: number | null; recebido_forma: string | null; recebido_valor: number | null; saiu_em: string | null; entregue_em: string | null; numero_turno: number | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
   const pedidos = (peds as unknown as Ped[]) ?? [];
-  const jaFeito = new Map(((acertos as { entregador_id: string; total: number; fixo: number; teles_qtd: number; teles_valor: number; recebido_dinheiro: number; recebido_cartao: number; recebido_pix: number }[]) ?? []).map((a) => [a.entregador_id, a]));
+  const jaFeito = new Map(((acertos as { entregador_id: string; total: number; fixo: number; teles_qtd: number; teles_valor: number; recebido_dinheiro: number; recebido_cartao: number; recebido_pix: number; criado_em: string }[]) ?? []).map((a) => [a.entregador_id, a]));
   const addDias = (iso: string, n: number) => { const [a, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10); };
 
   type Boy = { id: string; nome: string; valor_fixo_dia: number | null; valor_fixo_noite: number | null; valor_tele: number | null; gratis_incluidas_dia: number | null; valor_gratis_extra_dia: number | null; trabalha_dia: boolean; trabalha_noite: boolean };
@@ -61,7 +62,10 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
     // entraram no acerto + o fixo que ainda não foi pago. Antes a tela só
     // mostrava "Acertado" e o "a pagar" somava o dia todo.
     const ordem = [...meus].sort((x, y) => (x.entregue_em ?? x.saiu_em ?? "").localeCompare(y.entregue_em ?? y.saiu_em ?? ""));
-    const pend = feito ? ordem.slice(Math.max(0, Number(feito.teles_qtd) || 0)) : [];
+    // Falta = entregas concluídas depois do último acerto (criado_em é
+    // atualizado a cada "Acertar o que falta").
+    const desde = feito ? Date.parse(feito.criado_em) : NaN;
+    const pend = feito ? ordem.filter((p) => Date.parse(p.entregue_em ?? p.saiu_em ?? "") > desde) : [];
     const recPend = { Dinheiro: 0, Cartão: 0, Pix: 0 } as Record<string, number>;
     for (const p of pend) if (p.recebido_forma && p.recebido_forma in recPend) recPend[p.recebido_forma] += Number(p.recebido_valor ?? 0);
     const falta = feito && pend.length > 0 ? {
