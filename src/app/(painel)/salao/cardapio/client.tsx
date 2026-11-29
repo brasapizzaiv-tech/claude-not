@@ -4,10 +4,9 @@ import { Icone } from "@/components/icone";
 import { Enviar, BotaoAcao } from "@/components/enviar";
 import { confirmar } from "@/components/dialogo";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
-  salvarConfigPdv,
   salvarItem,
   excluirItem,
   toggleItem,
@@ -29,17 +28,21 @@ import { comprimirFoto } from "@/lib/comprimir-foto";
 import { lerConfigPizzas, pizzasAgora } from "@/lib/pizzas-horario";
 import { criarCombo } from "./combos/actions";
 
+// Tela do Cardápio (redesenho de 29/11/2026, pedido do Rafael: "tela confusa,
+// comandos que não parecem botão"). Categorias numa coluna à esquerda; à
+// direita só a categoria escolhida, com colunas fixas e chaves de liga/desliga
+// pros canais e pro disponível; "Editar" abre um painel do lado com tudo do
+// produto. Buffet/serviço/cupom foram pra aba própria (/salao/cardapio/config).
+
 /** As ações de excluir recebem FormData (vieram de formulário). */
-function comId(id: string) {
-  const fd = new FormData();
-  fd.set("id", id);
-  return fd;
+function fd(campos: Record<string, string>) {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(campos)) f.set(k, v);
+  return f;
 }
 
-const moeda = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const inputCls =
-  "campo";
+const moeda = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const inputCls = "campo";
 
 type Item = {
   id: string; nome: string; categoria: string | null; preco: number; promo_preco: number | null; ativo: boolean;
@@ -52,6 +55,7 @@ type Tam = { id: string; nome: string; max_sabores: number; fatias: number | nul
 // naquele tamanho — é assim que o montador de pizza lê a tabela.
 type PrecoSabor = { sabor_id: string; tamanho_id: string; preco: number };
 const precoTxt = (n?: number) => (n && n > 0 ? n.toFixed(2).replace(".", ",") : "");
+type Sabor = { id: string; nome: string; foto_url: string | null; descricao: string | null; tipo?: "salgada" | "doce" | null; rodizio?: boolean | null; em_falta_ate?: string | null };
 
 // Um campo de preço por tamanho (Broto, Média, Grande…). Serve pro sabor novo
 // e pra editar os que já existem; o nome do campo é "preco_<id do tamanho>".
@@ -74,7 +78,6 @@ function PrecosPorTamanho({ tamanhos, valorDe }: { tamanhos: Tam[]; valorDe?: (t
     </div>
   );
 }
-type Sabor = { id: string; nome: string; foto_url: string | null; descricao: string | null; tipo?: "salgada" | "doce" | null; rodizio?: boolean | null; em_falta_ate?: string | null };
 
 // ---------- foto ----------
 export function Foto({ url, tam = "h-12 w-12" }: { url: string | null; tam?: string }) {
@@ -96,10 +99,10 @@ export function UploadFoto({ tipo, id, temFoto }: { tipo: "item" | "sabor"; id: 
           if (!f) return;
           start(async () => {
             // Reduz antes de mandar (o envio pro servidor aceita até 1MB).
-            const fd = new FormData();
-            fd.set("tipo", tipo); fd.set("id", id); fd.set("foto", await comprimirFoto(f));
+            const dados = new FormData();
+            dados.set("tipo", tipo); dados.set("id", id); dados.set("foto", await comprimirFoto(f));
             try {
-              const r = await salvarFotoCardapio(fd);
+              const r = await salvarFotoCardapio(dados);
               setMsg(r.ok ? null : r.mensagem ?? "Não deu certo. Confira a internet e tente de novo.");
             } catch {
               setMsg("Não consegui enviar a foto. Tente uma imagem menor.");
@@ -108,23 +111,24 @@ export function UploadFoto({ tipo, id, temFoto }: { tipo: "item" | "sabor"; id: 
           });
         }}
       />
-      <button type="button" onClick={() => ref.current?.click()} disabled={proc} className="rounded-controle border border-borda-forte px-2 py-1 text-xs disabled:opacity-50">
-        {proc ? "Enviando..." : <span className="inline-flex items-center gap-1.5"><Icone nome="camera" tamanho={13} /> {temFoto ? "Trocar foto" : "Foto"}</span>}
+      <button type="button" onClick={() => ref.current?.click()} disabled={proc} className="btn-secundario min-h-11 px-3 text-xs disabled:opacity-50">
+        {proc ? "Enviando..." : <span className="inline-flex items-center gap-1.5"><Icone nome="camera" tamanho={13} /> {temFoto ? "Trocar foto" : "Pôr foto"}</span>}
       </button>
       {temFoto && !proc && (
         <form action={removerFotoCardapio} className="inline">
           <input type="hidden" name="tipo" value={tipo} />
           <input type="hidden" name="id" value={id} />
-          <Enviar className="rounded-controle border border-borda-forte px-1.5 py-1 text-xs text-rose-500" title="Remover foto">✕</Enviar>
+          <Enviar className="btn-secundario min-h-11 px-3 text-xs text-urgente-texto" title="Tirar a foto">Tirar foto</Enviar>
         </form>
       )}
-      {msg && <span role="status" className="text-xs text-rose-500">{msg}</span>}
+      {msg && <span role="status" className="text-xs text-urgente-texto">{msg}</span>}
     </span>
   );
 }
 
 // ---------- horários (dias + turnos) ----------
 const DIAS = ["D", "S", "T", "Q", "Q", "S", "S"];
+const DIAS_NOME = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 export function HorariosEditor({ inicial }: { inicial: Horarios }) {
   const [modo, setModo] = useState<"sempre" | "especifico">(inicial && ((inicial.dias?.length ?? 0) > 0 || (inicial.turnos?.length ?? 0) > 0) ? "especifico" : "sempre");
   const [dias, setDias] = useState<number[]>(inicial?.dias ?? []);
@@ -136,31 +140,35 @@ export function HorariosEditor({ inicial }: { inicial: Horarios }) {
   return (
     <div className="space-y-2">
       <input type="hidden" name="horarios" value={valor} />
-      <label className="flex items-center gap-2 text-sm">
-        <input type="radio" checked={modo === "sempre"} onChange={() => setModo("sempre")} /> Sempre disponível
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="radio" checked={modo === "sempre"} onChange={() => setModo("sempre")} className="size-5" /> Sempre disponível
       </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="radio" checked={modo === "especifico"} onChange={() => setModo("especifico")} /> Dias e horários específicos (no app do cliente)
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="radio" checked={modo === "especifico"} onChange={() => setModo("especifico")} className="size-5" /> Dias e horários específicos (no app do cliente)
       </label>
       {modo === "especifico" && (
         <div className="rounded-cartao bg-superficie-suave p-3">
-          <div className="mb-2 flex gap-1.5">
+          <div className="mb-2 flex flex-wrap gap-1.5">
             {DIAS.map((d, i) => (
-              <button key={i} type="button" onClick={() => toggleDia(i)} className={`h-8 w-8 rounded-full text-xs font-bold ${dias.includes(i) ? "bg-texto text-fundo" : "bg-zinc-200 text-texto-suave dark:bg-zinc-800"}`}>{d}</button>
+              <button key={i} type="button" onClick={() => toggleDia(i)} aria-pressed={dias.includes(i)} aria-label={DIAS_NOME[i]} className={`size-11 rounded-full text-xs font-bold ${dias.includes(i) ? "bg-texto text-painel-cartao" : "bg-painel-cartao text-texto-suave"}`}>{d}</button>
             ))}
             <span className="self-center text-xs text-texto-fraco">{dias.length === 0 ? "todos os dias" : ""}</span>
           </div>
           {turnos.map((t, i) => (
-            <div key={i} className="mb-1.5 flex items-center gap-2 text-sm">
+            <div key={i} className="mb-1.5 flex flex-wrap items-center gap-2 text-sm">
               <span className="text-xs text-texto-suave">{i + 1}º turno</span>
-              <input type="time" value={t.ini} onChange={(e) => setTurnos((c) => c.map((x, j) => (j === i ? { ...x, ini: e.target.value } : x)))} className={inputCls} />
+              <input type="time" aria-label={`Início do ${i + 1}º turno`} value={t.ini} onChange={(e) => setTurnos((c) => c.map((x, j) => (j === i ? { ...x, ini: e.target.value } : x)))} className={inputCls} />
               <span>até</span>
-              <input type="time" value={t.fim} onChange={(e) => setTurnos((c) => c.map((x, j) => (j === i ? { ...x, fim: e.target.value } : x)))} className={inputCls} />
-              {turnos.length > 1 && <button aria-label="Fechar" type="button" onClick={() => setTurnos((c) => c.filter((_, j) => j !== i))} className="text-rose-500">✕</button>}
+              <input type="time" aria-label={`Fim do ${i + 1}º turno`} value={t.fim} onChange={(e) => setTurnos((c) => c.map((x, j) => (j === i ? { ...x, fim: e.target.value } : x)))} className={inputCls} />
+              {turnos.length > 1 && (
+                <button type="button" onClick={() => setTurnos((c) => c.filter((_, j) => j !== i))} className="btn-secundario min-h-11 px-3 text-xs">
+                  Tirar turno
+                </button>
+              )}
             </div>
           ))}
           {turnos.length < 4 && (
-            <button type="button" onClick={() => setTurnos((c) => [...c, { ini: "18:00", fim: "23:00" }])} className="text-xs font-semibold text-ok-texto">+ Adicionar turno</button>
+            <button type="button" onClick={() => setTurnos((c) => [...c, { ini: "18:00", fim: "23:00" }])} className="btn-secundario min-h-11 px-3 text-xs">+ Adicionar turno</button>
           )}
         </div>
       )}
@@ -168,729 +176,723 @@ export function HorariosEditor({ inicial }: { inicial: Horarios }) {
   );
 }
 
+// ---------- chave de liga/desliga ----------
+// Um botão com cara de interruptor e o nome escrito do lado: verde = ligado.
+// Muda na hora (otimista) e confirma quando o servidor responde.
+function Chave({ ligado, rotulo, titulo, aoMudar }: { ligado: boolean; rotulo: string; titulo?: string; aoMudar: (novo: boolean) => Promise<unknown> }) {
+  const [pend, start] = useTransition();
+  const [otimista, setOtimista] = useState<boolean | null>(null);
+  const on = otimista ?? ligado;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      title={titulo}
+      disabled={pend}
+      onClick={() => {
+        const novo = !on;
+        setOtimista(novo);
+        start(async () => {
+          try {
+            await aoMudar(novo);
+          } finally {
+            setOtimista(null);
+          }
+        });
+      }}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-controle px-1.5 text-xs font-semibold text-texto-suave hover:bg-superficie-suave disabled:cursor-wait"
+    >
+      <span className={`relative inline-block h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-ok-texto" : "bg-borda-forte"}`}>
+        <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
+      </span>
+      <span className={on ? "text-texto" : ""}>{rotulo}</span>
+    </button>
+  );
+}
+
 // ---------- tela ----------
+type Selecao = { tipo: "categoria"; id: string } | { tipo: "extra"; nome: string } | { tipo: "pizzas" };
+const chaveSel = (s: Selecao) => (s.tipo === "categoria" ? `c:${s.id}` : s.tipo === "extra" ? `e:${s.nome}` : "pizzas");
+
 export function CardapioClient({
-  config, itens, categorias, comAdicionais, tamanhos, sabores, precos,
+  itens, categorias, comAdicionais, tamanhos, sabores, precos, config, catInicial,
 }: {
-  config: Record<string, string>;
   itens: Item[];
   categorias: Categoria[];
   comAdicionais: string[];
   tamanhos: Tam[];
   sabores: Sabor[];
   precos: PrecoSabor[];
+  config: Record<string, string>;
+  catInicial?: string;
 }) {
-  const [editando, setEditando] = useState<Item | null>(null);
-  const [buscaSabor, setBuscaSabor] = useState("");
-  const [horariosCat, setHorariosCat] = useState<Categoria | null>(null);
-  const setAdic = new Set(comAdicionais);
-  const pizzasCfg = lerConfigPizzas(config);
-  const precoDe = new Map(precos.map((p) => [`${p.sabor_id}|${p.tamanho_id}`, Number(p.preco)]));
-
   const grupos = new Map<string, Item[]>();
   for (const i of itens) {
     const k = i.categoria || "Sem categoria";
     grupos.set(k, [...(grupos.get(k) ?? []), i]);
   }
   const extras = [...grupos.keys()].filter((k) => !categorias.some((c) => c.nome === k));
+  const opcoes: Selecao[] = [
+    ...categorias.map((c) => ({ tipo: "categoria" as const, id: c.id })),
+    ...extras.map((nome) => ({ tipo: "extra" as const, nome })),
+    ...(tamanhos.length ? [{ tipo: "pizzas" as const }] : []),
+  ];
+  const [sel, setSel] = useState<Selecao | null>(() => opcoes.find((o) => chaveSel(o) === catInicial) ?? opcoes[0] ?? null);
+  const [busca, setBusca] = useState("");
+  const [editando, setEditando] = useState<Item | null>(null);
+  const setAdic = new Set(comAdicionais);
+
+  // A categoria escolhida fica no endereço: recarregar a página volta nela.
+  useEffect(() => {
+    if (!sel) return;
+    const u = new URL(window.location.href);
+    u.searchParams.set("cat", chaveSel(sel));
+    window.history.replaceState(null, "", u.toString());
+  }, [sel]);
+
+  // O produto aberto no painel acompanha a lista (depois de salvar, as chaves
+  // e o preço que aparecem no painel são os novos).
+  const editandoAtual = editando ? itens.find((i) => i.id === editando.id) ?? null : null;
+
+  const selCategoria = sel?.tipo === "categoria" ? categorias.find((c) => c.id === sel.id) ?? null : null;
+  const termo = busca.trim().toLowerCase();
+  const achados = termo ? itens.filter((i) => i.nome.toLowerCase().includes(termo)) : [];
 
   return (
-    <div className="space-y-6">
-      <ConfigForm config={config} />
-
-      <form action={adicionarCategoria} className="flex flex-wrap items-end gap-2">
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Nova categoria</label>
-          <input name="nome" required placeholder="Ex.: Bebidas" className={inputCls} />
-        </div>
-        <Enviar className="btn-principal text-sm">
-          + Adicionar categoria
-        </Enviar>
-      </form>
-
-      {/* Combo em etapas, como no Suitable (migration 0263): só delivery e app. */}
-      <form action={criarCombo} className="flex flex-wrap items-end gap-2">
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Novo combo (delivery e app)</label>
-          <input name="nome" required maxLength={100} placeholder="Ex.: Pizza Grande + Broto Doce" className={`${inputCls} w-72 max-w-full`} />
-        </div>
-        <Enviar className="btn-secundario text-sm">+ Criar combo</Enviar>
-      </form>
-
-      {/* Editor completo do item */}
-      {editando && (
-        <div className="rounded-cartao border border-orange-300 bg-orange-50 p-4 dark:border-orange-500/40 dark:bg-orange-950/20">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="font-bold text-texto">Editar produto</h3>
-            <div className="flex items-center gap-2">
-              <UploadFoto tipo="item" id={editando.id} temFoto={!!editando.foto_url} />
-              <button aria-label="Fechar" onClick={() => setEditando(null)} className="text-texto-fraco">✕</button>
-            </div>
-          </div>
-          <form
-            key={editando.id}
-            action={async (fd) => { await salvarItem(fd); setEditando(null); }}
-            className="space-y-3"
-          >
-            <input type="hidden" name="id" value={editando.id} />
-            <input type="hidden" name="completo" value="1" />
-            <div className="flex flex-wrap items-end gap-3">
-              <Foto url={editando.foto_url} tam="h-16 w-16" />
-              <div className="min-w-40 flex-1">
-                <label className="mb-1 block text-xs text-texto-suave">Item</label>
-                <input name="nome" required defaultValue={editando.nome} className={`${inputCls} w-full`} />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-texto-suave">Categoria</label>
-                <input name="categoria" list="cats" defaultValue={editando.categoria ?? ""} className={inputCls} />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-texto-suave">Preço</label>
-                <input name="preco" inputMode="decimal" defaultValue={String(editando.preco).replace(".", ",")} className={`${inputCls} w-28`} />
-              </div>
-              <div>
-                <label className="mb-1 flex items-center gap-1.5 text-xs text-texto-suave"><Icone nome="fogo" tamanho={13} /> Promoção (R$)</label>
-                <input aria-label="vazio = sem" name="promo_preco" inputMode="decimal" defaultValue={editando.promo_preco != null ? String(editando.promo_preco).replace(".", ",") : ""} placeholder="vazio = sem" className={`${inputCls} w-28`} />
-              </div>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-texto-suave">Descrição (aparece no app do cliente)</label>
-              <input name="descricao" maxLength={400} defaultValue={editando.descricao ?? ""} placeholder="Ex.: Costela desfiada com molho de requeijão..." className={`${inputCls} w-full`} />
-            </div>
-            <div className="flex flex-wrap items-center gap-4 rounded-cartao bg-white/60 p-3 dark:bg-zinc-900/40">
-              <span className="text-xs font-semibold text-texto-fraco">Canais:</span>
-              <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="canal_app" defaultChecked={editando.delivery} className="h-4 w-4" /> <Icone nome="celular" tamanho={14} /> App</label>
-              <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="canal_garcom" defaultChecked={editando.canal_garcom} className="h-4 w-4" /> <Icone nome="garcom" tamanho={14} /> Garçom</label>
-              <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="canal_pdv" defaultChecked={editando.canal_pdv} className="h-4 w-4" /> <Icone nome="cupom" tamanho={14} /> PDV</label>
-              <span className="mx-2 text-zinc-300">|</span>
-              <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="disponivel" defaultChecked={editando.disponivel} className="h-4 w-4" /> <Icone nome="certo" tamanho={14} /> Disponível (desmarque se esgotou)</label>
-              <label className="flex items-center gap-1.5 text-sm" title="O preço é do kg; ao escolher no garçom, no PDV ou na comanda, pede o peso."><input type="checkbox" name="por_kg" defaultChecked={!!editando.por_kg} className="h-4 w-4" /> Vendido por kg (pede o peso)</label>
-            </div>
-            <div className="flex gap-2">
-              <Enviar className="btn-principal min-h-11 text-sm">Salvar</Enviar>
-              <button type="button" onClick={() => setEditando(null)} className="rounded-controle px-3 py-2 text-sm text-texto-suave hover:bg-superficie-suave">Cancelar</button>
-            </div>
-          </form>
-          {/* Horários do item */}
-          <form action={async (fd) => { await salvarHorarios(fd); setEditando(null); }} className="mt-3 border-t border-orange-200 pt-3 dark:border-orange-500/30">
-            <input type="hidden" name="tipo" value="item" />
-            <input type="hidden" name="id" value={editando.id} />
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-texto-fraco"><Icone nome="relogio" tamanho={13} /> Disponibilidade deste produto no app</p>
-            <HorariosEditor inicial={editando.horarios} />
-            <Enviar className="mt-2 rounded-controle bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-700">Salvar horários</Enviar>
-          </form>
-        </div>
-      )}
-
-      {/* Horários da categoria */}
-      {horariosCat && (
-        <div className="rounded-cartao border border-sky-300 bg-sky-50 p-4 dark:border-sky-500/40 dark:bg-sky-950/20">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="flex items-center gap-1.5 font-bold text-texto"><Icone nome="relogio" tamanho={15} /> Disponibilidade da categoria &quot;{horariosCat.nome}&quot; no app</h3>
-            <button aria-label="Fechar" onClick={() => setHorariosCat(null)} className="text-texto-fraco">✕</button>
-          </div>
-          <form action={async (fd) => { await salvarHorarios(fd); setHorariosCat(null); }}>
-            <input type="hidden" name="tipo" value="categoria" />
-            <input type="hidden" name="id" value={horariosCat.id} />
-            <HorariosEditor inicial={horariosCat.horarios} />
-            <Enviar className="mt-2 rounded-controle bg-sky-600 px-4 py-2 text-sm font-semibold text-white">Salvar horários</Enviar>
-          </form>
-        </div>
-      )}
-
-      <datalist id="cats">
-        {categorias.map((c) => (
-          <option key={c.id} value={c.nome} />
-        ))}
-      </datalist>
-
-      {/* Pizzas (tamanhos + sabores) */}
-      {tamanhos.length > 0 && (
-        <details className="rounded-cartao bg-painel-cartao" open={false}>
-          <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-texto-suave">
-            <Icone nome="pizza" tamanho={16} className="mr-1.5" /> Pizzas — tamanhos e sabores <span className="font-normal text-texto-fraco">({sabores.length} sabores)</span>
-          </summary>
-          <div className="space-y-4 border-t border-borda p-4">
-            {/* Quando as pizzas aparecem no app do cliente */}
-            <form action={salvarPizzasDisponibilidade} className="cartao space-y-2 p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="flex items-center gap-1.5 text-sm font-semibold text-texto"><Icone nome="relogio" tamanho={14} /> Quando as pizzas aparecem no app</span>
-                {pizzasCfg.disponivel && !pizzasAgora(pizzasCfg, new Date().getTime()) && <span className="pilula pilula-neutra">fora do horário agora</span>}
-                {!pizzasCfg.disponivel && <span className="pilula pilula-urgente">desligadas</span>}
-              </div>
-              <HorariosEditor inicial={pizzasCfg.horarios} />
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="disponivel" defaultChecked={pizzasCfg.disponivel} className="h-4 w-4" /> Pizzas disponíveis (desmarque se acabou, por exemplo)</label>
-                <Enviar className="btn-secundario ml-auto text-sm">Salvar horário das pizzas</Enviar>
-              </div>
-              <p className="text-xs text-texto-fraco">Fora do horário somem do app a seção Pizzas, as Novidades e os destaques de pizza. Os combos com pizza seguem o horário de cada combo.</p>
-            </form>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {tamanhos.map((t) => (
-                <form key={t.id} action={salvarFatias} className="cartao p-3">
-                  <input type="hidden" name="id" value={t.id} />
-                  <div className="text-sm font-semibold text-texto">{t.nome}</div>
-                  <div className="mb-2 text-xs text-texto-suave">{t.max_sabores} sabor{t.max_sabores > 1 ? "es" : ""}</div>
-                  <div className="flex items-center gap-1.5">
-                    <input aria-label="Fatias" name="fatias" defaultValue={t.fatias ?? ""} inputMode="numeric" placeholder="Fatias" className={`${inputCls} w-20`} />
-                    <Enviar className="btn-principal text-xs">Ok</Enviar>
-                  </div>
-                </form>
-              ))}
-            </div>
-            {/* Sabor novo: nome, salgada ou doce, rodízio e o preço em cada
-                tamanho. Antes os sabores só entravam por importação. */}
-            <form action={adicionarSabor} className="rounded-cartao border border-dashed border-borda-forte p-3">
-              <div className="mb-2 text-sm font-semibold text-texto">Novo sabor</div>
-              <div className="flex flex-wrap items-center gap-2">
-                <input aria-label="Nome do sabor" name="nome" required maxLength={80} placeholder="Nome do sabor" className={`${inputCls} w-64`} />
-                <select name="tipo_sabor" defaultValue="salgada" className={`${inputCls} w-36`} title="Coluna no quadro do rodízio">
-                  <option value="salgada">Salgada</option>
-                  <option value="doce">Doce</option>
-                </select>
-                <label className="flex items-center gap-1.5 whitespace-nowrap text-sm text-texto-suave" title="Aparece na busca de sabores do rodízio">
-                  <input type="checkbox" name="rodizio" defaultChecked /> rodízio
-                </label>
-              </div>
-              <div className="mt-2">
-                <PrecosPorTamanho tamanhos={tamanhos} />
-              </div>
-              <input aria-label="Descrição (ingredientes) — aparece no app do cliente"
-                name="descricao"
-                maxLength={300}
-                placeholder="Descrição (ingredientes) — aparece no app do cliente"
-                className={`${inputCls} mt-2 w-full`}
-              />
-              <Enviar className="btn-principal mt-2 text-sm">
-                + Adicionar sabor
-              </Enviar>
-            </form>
-            {/* Sabores: o nome vem inteiro (antes era cortado numa coluna fixa)
-                e a descrição ocupa a linha de baixo, que é onde se escreve mais. */}
-            <div>
-              <input aria-label="Buscar sabor"
-                value={buscaSabor}
-                onChange={(e) => setBuscaSabor(e.target.value)}
-                placeholder="Buscar sabor…"
-                className={`${inputCls} mb-2 w-full sm:w-72`}
-              />
-              <div className="space-y-2">
-                {sabores
-                  .filter((s) => !buscaSabor.trim() || s.nome.toLowerCase().includes(buscaSabor.trim().toLowerCase()))
-                  .map((s) => (
-                    <div key={s.id} className="cartao p-3">
-                    <form action={salvarDetalheCardapio}>
-                      <input type="hidden" name="tipo" value="sabor" />
-                      <input type="hidden" name="id" value={s.id} />
-                      <div className="flex flex-wrap items-center gap-3">
-                        <Foto url={s.foto_url} />
-                        <div className="min-w-48 flex-1 text-base font-semibold leading-snug text-texto">
-                          {s.nome}
-                          {emFalta(s.em_falta_ate) && <span className="pilula-urgente ml-2 px-2 py-0.5 text-xs font-bold">EM FALTA no app hoje</span>}
-                        </div>
-                        {/* Quadro do rodízio: salgada ou doce (coluna na TV) e se o sabor entra no rodízio */}
-                        <select
-                          name="tipo_sabor"
-                          defaultValue={s.tipo ?? "salgada"}
-                          className={`${inputCls} w-36`}
-                          title="Coluna no quadro do rodízio"
-                        >
-                          <option value="salgada">Salgada</option>
-                          <option value="doce">Doce</option>
-                        </select>
-                        <label
-                          className="flex items-center gap-1.5 whitespace-nowrap text-sm text-texto-suave"
-                          title="Aparece na busca de sabores do rodízio"
-                        >
-                          <input type="checkbox" name="rodizio" defaultChecked={s.rodizio !== false} /> rodízio
-                        </label>
-                        <UploadFoto tipo="sabor" id={s.id} temFoto={!!s.foto_url} />
-                        <Enviar className="btn-principal text-sm">
-                          Salvar
-                        </Enviar>
-                      </div>
-                      <input aria-label="Descrição (ingredientes) — aparece no app do cliente"
-                        name="descricao"
-                        defaultValue={s.descricao ?? ""}
-                        maxLength={300}
-                        placeholder="Descrição (ingredientes) — aparece no app do cliente"
-                        className={`${inputCls} mt-2 w-full`}
-                      />
-                      {/* Preço por tamanho: salva junto com o botão Salvar acima. */}
-                      <div className="mt-2">
-                        <PrecosPorTamanho tamanhos={tamanhos} valorDe={(tid) => precoDe.get(`${s.id}|${tid}`)} />
-                      </div>
-                    </form>
-                    {/* Fora do form de cima: é um clique, não um envio. Tirar do
-                        cardápio só desativa — as vendas antigas continuam. */}
-                    <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
-                      {/* Em falta hoje: some só do app do delivery e volta sozinho amanhã. */}
-                      <BotaoAcao
-                        className={emFalta(s.em_falta_ate) ? "btn-principal min-h-11 px-3 text-xs" : "btn-secundario min-h-11 px-3 text-xs"}
-                        aoClicar={async () => { await definirSaborEmFalta(s.id, !emFalta(s.em_falta_ate)); }}
-                      >
-                        {emFalta(s.em_falta_ate) ? "Voltar a vender no app" : "Em falta hoje (app)"}
-                      </BotaoAcao>
-                      <BotaoAcao
-                        className="text-xs text-texto-fraco hover:text-urgente-texto"
-                        aoClicar={async () => {
-                          if (!(await confirmar(`Tirar "${s.nome}" do cardápio?\n\nEle some do salão, do garçom e do app. As vendas antigas ficam.`))) return;
-                          await desativarSabor(s.id);
-                        }}
-                      >
-                        Tirar do cardápio
-                      </BotaoAcao>
-                    </div>
-                    </div>
-                  ))}
-                {sabores.filter((s) => !buscaSabor.trim() || s.nome.toLowerCase().includes(buscaSabor.trim().toLowerCase())).length === 0 && (
-                  <p className="py-6 text-center text-sm text-texto-fraco">Nenhum sabor com esse nome.</p>
-                )}
-              </div>
-            </div>
-          </div>
-        </details>
-      )}
-
-      {/* Categorias em ordem */}
-      <div className="space-y-4">
-        {categorias.map((cat, idx) => (
-          <CategoriaCard
-            key={cat.id}
-            cat={cat}
-            itens={grupos.get(cat.nome) ?? []}
-            primeira={idx === 0}
-            ultima={idx === categorias.length - 1}
-            onEditar={setEditando}
-            onHorarios={setHorariosCat}
-            comAdicionais={setAdic}
+    <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
+      {/* Coluna das categorias */}
+      <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start">
+        <label className="block">
+          <span className="sr-only">Buscar produto</span>
+          <input
+            type="search"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar produto"
+            className="campo w-full"
           />
-        ))}
+        </label>
+        <nav aria-label="Categorias do cardápio" className="cartao p-2">
+          <ul className="space-y-0.5">
+            {categorias.map((c) => (
+              <ItemNav
+                key={c.id}
+                nome={c.nome}
+                qtd={(grupos.get(c.nome) ?? []).length}
+                ativo={!termo && sel?.tipo === "categoria" && sel.id === c.id}
+                aviso={avisoCategoria(c)}
+                onClick={() => { setSel({ tipo: "categoria", id: c.id }); setBusca(""); }}
+              />
+            ))}
+            {extras.map((nome) => (
+              <ItemNav
+                key={`e:${nome}`}
+                nome={nome}
+                qtd={(grupos.get(nome) ?? []).length}
+                ativo={!termo && sel?.tipo === "extra" && sel.nome === nome}
+                aviso="sem categoria cadastrada"
+                onClick={() => { setSel({ tipo: "extra", nome }); setBusca(""); }}
+              />
+            ))}
+            {tamanhos.length > 0 && (
+              <ItemNav
+                nome="Pizzas"
+                icone="pizza"
+                qtd={sabores.length}
+                ativo={!termo && sel?.tipo === "pizzas"}
+                onClick={() => { setSel({ tipo: "pizzas" }); setBusca(""); }}
+              />
+            )}
+          </ul>
+        </nav>
+        <NovaCategoria />
+      </aside>
 
-        {extras.map((nome) => (
-          <div key={nome} className="rounded-cartao bg-painel-cartao p-4">
-            <p className="mb-2 text-xs font-semibold text-texto-fraco">{nome} (sem categoria cadastrada)</p>
-            <ItensTabela itens={grupos.get(nome) ?? []} onEditar={setEditando} comAdicionais={setAdic} />
+      {/* Conteúdo */}
+      <section className="min-w-0">
+        {termo ? (
+          <div className="cartao p-4">
+            <h2 className="mb-1 text-lg font-bold text-texto">Busca: “{busca.trim()}”</h2>
+            <p className="mb-3 text-sm text-texto-suave">{achados.length ? `${achados.length} produto${achados.length > 1 ? "s" : ""}` : "Nenhum produto com esse nome."}</p>
+            {achados.length > 0 && <ListaItens itens={achados} mostrarCategoria comAdicionais={setAdic} onEditar={setEditando} editandoId={editandoAtual?.id} />}
           </div>
-        ))}
-
-        {categorias.length === 0 && extras.length === 0 && (
-          <div className="rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-            Nenhuma categoria ainda. Crie uma acima.
+        ) : sel?.tipo === "pizzas" ? (
+          <PizzasPainel config={config} tamanhos={tamanhos} sabores={sabores} precos={precos} />
+        ) : selCategoria ? (
+          <PainelCategoria
+            key={selCategoria.id}
+            cat={selCategoria}
+            itens={grupos.get(selCategoria.nome) ?? []}
+            primeira={categorias[0]?.id === selCategoria.id}
+            ultima={categorias[categorias.length - 1]?.id === selCategoria.id}
+            comAdicionais={setAdic}
+            onEditar={setEditando}
+            editandoId={editandoAtual?.id}
+            aoExcluir={() => setSel(opcoes.find((o) => !(o.tipo === "categoria" && o.id === selCategoria.id)) ?? null)}
+          />
+        ) : sel?.tipo === "extra" ? (
+          <div className="cartao p-4">
+            <h2 className="text-lg font-bold text-texto">{sel.nome}</h2>
+            <p className="mb-3 text-sm text-texto-suave">
+              Esses produtos usam uma categoria que não está cadastrada. Abra cada um em “Editar” e escolha uma categoria da lista.
+            </p>
+            <ListaItens itens={grupos.get(sel.nome) ?? []} comAdicionais={setAdic} onEditar={setEditando} editandoId={editandoAtual?.id} />
           </div>
+        ) : (
+          <div className="cartao p-10 text-center text-texto-suave">Crie a primeira categoria em “+ Nova categoria”, na coluna da esquerda.</div>
         )}
-      </div>
+      </section>
+
+      {editandoAtual && (
+        <PainelEditar
+          key={editandoAtual.id}
+          item={editandoAtual}
+          categorias={categorias}
+          temAdicionais={setAdic.has(editandoAtual.id)}
+          onFechar={() => setEditando(null)}
+        />
+      )}
     </div>
   );
 }
 
-function CategoriaCard({
-  cat, itens, primeira, ultima, onEditar, onHorarios, comAdicionais,
+function avisoCategoria(c: Categoria): string | undefined {
+  if (!c.disponivel) return "indisponível";
+  if (!c.canal_app && !c.canal_garcom && !c.canal_pdv) return "sem canal";
+  if (resumoHorarios(c.horarios) && !disponivelAgora(c.horarios, Date.now())) return "fora do horário";
+  return undefined;
+}
+
+function ItemNav({ nome, qtd, ativo, aviso, icone, onClick }: { nome: string; qtd: number; ativo: boolean; aviso?: string; icone?: "pizza"; onClick: () => void }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-current={ativo ? "true" : undefined}
+        className={`flex min-h-11 w-full items-center gap-2 rounded-controle px-3 py-1.5 text-left text-sm ${
+          ativo ? "bg-destaque font-semibold text-texto-marca-pilula" : "text-texto hover:bg-superficie-suave"
+        }`}
+      >
+        {icone && <Icone nome={icone} tamanho={15} />}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">{nome}</span>
+          {aviso && <span className="block text-xs font-normal text-urgente-texto">{aviso}</span>}
+        </span>
+        <span className={`rounded-full px-2 text-xs font-semibold ${ativo ? "bg-painel-cartao" : "bg-superficie-suave text-texto-suave"}`}>{qtd}</span>
+      </button>
+    </li>
+  );
+}
+
+function NovaCategoria() {
+  const [aberto, setAberto] = useState(false);
+  if (!aberto)
+    return (
+      <button type="button" onClick={() => setAberto(true)} className="btn-secundario min-h-11 w-full text-sm">
+        + Nova categoria
+      </button>
+    );
+  return (
+    <form action={async (f) => { await adicionarCategoria(f); setAberto(false); }} className="cartao space-y-2 p-3">
+      <label className="block text-sm">
+        <span className="mb-1 block text-texto-suave">Nome da categoria</span>
+        <input name="nome" required autoFocus placeholder="Bebidas" className="campo w-full" />
+      </label>
+      <div className="flex gap-2">
+        <Enviar className="btn-principal min-h-11 flex-1 text-sm">Criar</Enviar>
+        <button type="button" onClick={() => setAberto(false)} className="btn-secundario min-h-11 px-3 text-sm">Fechar</button>
+      </div>
+    </form>
+  );
+}
+
+function PainelCategoria({
+  cat, itens, primeira, ultima, comAdicionais, onEditar, editandoId, aoExcluir,
 }: {
   cat: Categoria;
   itens: Item[];
   primeira: boolean;
   ultima: boolean;
-  onEditar: (i: Item) => void;
-  onHorarios: (c: Categoria) => void;
   comAdicionais: Set<string>;
+  onEditar: (i: Item) => void;
+  editandoId?: string;
+  aoExcluir: () => void;
 }) {
+  const [aberto, setAberto] = useState<null | "canais" | "horario">(null);
+  const [ordenando, setOrdenando] = useState(false);
   const resumo = resumoHorarios(cat.horarios);
-  const foraAgora = resumo != null && !disponivelAgora(cat.horarios, new Date().getTime());
-  const [canaisAberto, setCanaisAberto] = useState(false);
-  const nCanais = [cat.canal_app, cat.canal_garcom, cat.canal_pdv].filter(Boolean).length;
+  const [agora] = useState(() => Date.now());
+  const foraAgora = resumo != null && !disponivelAgora(cat.horarios, agora);
+  const canais = [cat.canal_app && "App", cat.canal_garcom && "Garçom", cat.canal_pdv && "PDV"].filter(Boolean).join(", ") || "nenhum";
+  const ehCombo = cat.nome === "Combo";
+
   return (
     <div className="cartao p-4">
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <div className="flex flex-col">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h2 className="mr-2 text-xl font-bold text-texto">{cat.nome}</h2>
+        <button type="button" onClick={() => setAberto((a) => (a === "canais" ? null : "canais"))} aria-expanded={aberto === "canais"} className="btn-secundario min-h-11 px-3 text-sm">
+          Canais: {canais}
+        </button>
+        <button type="button" onClick={() => setAberto((a) => (a === "horario" ? null : "horario"))} aria-expanded={aberto === "horario"} className="btn-secundario min-h-11 px-3 text-sm">
+          <Icone nome="relogio" tamanho={14} className="mr-1" /> {resumo ?? "Sempre"}
+          {foraAgora && <span className="ml-1 text-urgente-texto">(fora do horário agora)</span>}
+        </button>
+        <Chave
+          ligado={cat.disponivel}
+          rotulo="Disponível"
+          titulo="Desligue quando a categoria inteira acabou (some de todos os canais)"
+          aoMudar={(novo) => toggleCategoria(fd({ id: cat.id, disponivel: novo ? "1" : "0" }))}
+        />
+        <div className="ml-auto flex flex-wrap gap-2">
+          <button type="button" onClick={() => setOrdenando((o) => !o)} aria-pressed={ordenando} className={`min-h-11 px-3 text-sm ${ordenando ? "btn-principal" : "btn-secundario"}`}>
+            {ordenando ? "Pronto" : "Mudar ordem"}
+          </button>
+        </div>
+      </div>
+
+      {aberto === "canais" && (
+        <form action={async (f) => { await salvarCanaisCategoria(f); setAberto(null); }} className="mb-3 flex flex-wrap items-center gap-4 rounded-cartao bg-superficie-suave p-3">
+          <input type="hidden" name="id" value={cat.id} />
+          <span className="text-sm text-texto-suave">Onde essa categoria aparece:</span>
+          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_app" defaultChecked={cat.canal_app} className="size-5" /> App do cliente</label>
+          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_garcom" defaultChecked={cat.canal_garcom} className="size-5" /> Garçom</label>
+          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_pdv" defaultChecked={cat.canal_pdv} className="size-5" /> PDV</label>
+          <Enviar className="btn-principal min-h-11 px-4 text-sm">Salvar canais</Enviar>
+        </form>
+      )}
+      {aberto === "horario" && (
+        <form action={async (f) => { await salvarHorarios(f); setAberto(null); }} className="mb-3 rounded-cartao bg-superficie-suave p-3">
+          <input type="hidden" name="tipo" value="categoria" />
+          <input type="hidden" name="id" value={cat.id} />
+          <p className="mb-1 text-sm text-texto-suave">Quando “{cat.nome}” aparece no app do cliente:</p>
+          <HorariosEditor inicial={cat.horarios} />
+          <Enviar className="btn-principal mt-2 min-h-11 px-4 text-sm">Salvar horário</Enviar>
+        </form>
+      )}
+
+      {ordenando && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-cartao bg-superficie-suave p-3 text-sm">
+          <span className="text-texto-suave">Use as setas de cada produto pra mudar a ordem no garçom, no PDV e no app. A categoria:</span>
           <form action={moverCategoria}>
             <input type="hidden" name="id" value={cat.id} />
             <input type="hidden" name="dir" value="cima" />
-            <Enviar disabled={primeira} className="text-texto-fraco hover:text-orange-600 disabled:opacity-30" aria-label="Subir">▲</Enviar>
+            <Enviar disabled={primeira} className="btn-secundario min-h-11 px-3 text-sm">▲ Subir categoria</Enviar>
           </form>
           <form action={moverCategoria}>
             <input type="hidden" name="id" value={cat.id} />
             <input type="hidden" name="dir" value="baixo" />
-            <Enviar disabled={ultima} className="text-texto-fraco hover:text-orange-600 disabled:opacity-30" aria-label="Descer">▼</Enviar>
+            <Enviar disabled={ultima} className="btn-secundario min-h-11 px-3 text-sm">▼ Descer categoria</Enviar>
           </form>
+          <BotaoAcao
+            className="btn-secundario ml-auto min-h-11 px-3 text-sm text-urgente-texto"
+            aoClicar={async () => {
+              if (!(await confirmar(`Excluir a categoria "${cat.nome}"? Os produtos não são apagados: ficam sem categoria até você escolher outra.`, { perigo: true, okTexto: "Excluir" }))) return;
+              await excluirCategoria(fd({ id: cat.id }));
+              aoExcluir();
+            }}
+          >
+            <Icone nome="lixeira" tamanho={14} className="mr-1" /> Excluir categoria
+          </BotaoAcao>
+        </div>
+      )}
+
+      {itens.length ? (
+        <ListaItens itens={itens} ordenando={ordenando} comAdicionais={comAdicionais} onEditar={onEditar} editandoId={editandoId} />
+      ) : (
+        <p className="rounded-cartao bg-superficie-suave p-6 text-center text-sm text-texto-suave">
+          Nenhum produto em “{cat.nome}” ainda. Crie o primeiro aqui embaixo.
+        </p>
+      )}
+
+      {ehCombo ? (
+        <form action={criarCombo} className="mt-4 flex flex-wrap items-end gap-2 border-t border-borda pt-4">
+          <label className="min-w-56 flex-1 text-sm">
+            <span className="mb-1 block text-texto-suave">Novo combo (delivery e app)</span>
+            <input name="nome" required maxLength={100} placeholder="Pizza Grande + Broto Doce" className="campo w-full" />
+          </label>
+          <Enviar className="btn-principal min-h-11 px-4 text-sm">+ Criar combo</Enviar>
+        </form>
+      ) : (
+        <form action={salvarItem} className="mt-4 flex flex-wrap items-end gap-2 border-t border-borda pt-4">
+          <input type="hidden" name="categoria" value={cat.nome} />
+          <label className="min-w-56 flex-1 text-sm">
+            <span className="mb-1 block text-texto-suave">Novo produto em “{cat.nome}”</span>
+            <input name="nome" required placeholder="Nome do produto" className="campo w-full" />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-texto-suave">Preço</span>
+            <input name="preco" inputMode="decimal" placeholder="0,00" className="campo w-28" />
+          </label>
+          <Enviar className="btn-principal min-h-11 px-4 text-sm">+ Criar produto</Enviar>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function ListaItens({
+  itens, ordenando, mostrarCategoria, comAdicionais, onEditar, editandoId,
+}: {
+  itens: Item[];
+  ordenando?: boolean;
+  mostrarCategoria?: boolean;
+  comAdicionais: Set<string>;
+  onEditar: (i: Item) => void;
+  editandoId?: string;
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[820px] table-fixed text-sm">
+        <colgroup>
+          {ordenando && <col className="w-24" />}
+          <col className="w-14" />
+          <col />
+          <col className="w-28" />
+          <col className="w-[250px]" />
+          <col className="w-32" />
+          <col className="w-28" />
+        </colgroup>
+        <thead className="rotulo text-left">
+          <tr className="[&>th]:pb-2 [&>th]:font-semibold">
+            {ordenando && <th>Ordem</th>}
+            <th />
+            <th>Produto</th>
+            <th className="pr-3 text-right">Preço</th>
+            <th>Aparece em</th>
+            <th>Vende agora</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-borda">
+          {itens.map((i, idx) => (
+            <LinhaItem
+              key={i.id}
+              i={i}
+              primeiro={idx === 0}
+              ultimo={idx === itens.length - 1}
+              ordenando={!!ordenando}
+              mostrarCategoria={!!mostrarCategoria}
+              selecionado={editandoId === i.id}
+              temAdicionais={comAdicionais.has(i.id)}
+              onEditar={() => onEditar(i)}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function LinhaItem({
+  i, primeiro, ultimo, ordenando, mostrarCategoria, selecionado, onEditar,
+}: {
+  i: Item;
+  primeiro: boolean;
+  ultimo: boolean;
+  ordenando: boolean;
+  mostrarCategoria: boolean;
+  selecionado: boolean;
+  temAdicionais: boolean;
+  onEditar: () => void;
+}) {
+  const horario = resumoHorarios(i.horarios);
+  const promo = i.promo_preco != null && Number(i.promo_preco) > 0;
+  const segunda = [
+    mostrarCategoria ? i.categoria || "sem categoria" : null,
+    !i.ativo ? "desativado (não aparece em lugar nenhum)" : null,
+    i.combo ? "combo" : null,
+    i.por_kg ? "vendido por kg" : null,
+    horario ? `no app: ${horario}` : null,
+  ].filter(Boolean);
+  return (
+    <tr className={selecionado ? "bg-destaque outline outline-2 -outline-offset-2 outline-primaria" : ""}>
+      {ordenando && (
+        <td className="py-1.5">
+          <div className="flex gap-1">
+            <form action={moverItem}>
+              <input type="hidden" name="id" value={i.id} />
+              <input type="hidden" name="dir" value="cima" />
+              <Enviar disabled={primeiro} className="btn-secundario size-11 p-0" aria-label={`Subir ${i.nome}`}>▲</Enviar>
+            </form>
+            <form action={moverItem}>
+              <input type="hidden" name="id" value={i.id} />
+              <input type="hidden" name="dir" value="baixo" />
+              <Enviar disabled={ultimo} className="btn-secundario size-11 p-0" aria-label={`Descer ${i.nome}`}>▼</Enviar>
+            </form>
+          </div>
+        </td>
+      )}
+      <td className={`py-2 ${i.ativo ? "" : "opacity-50"}`}><Foto url={i.foto_url} tam="h-11 w-11" /></td>
+      <td className="py-2 pl-2">
+        <p className={`font-semibold ${i.ativo ? "text-texto" : "text-texto-fraco line-through"}`}>{i.nome}</p>
+        {segunda.length > 0 && <p className={`text-xs ${!i.ativo ? "text-urgente-texto" : "text-texto-suave"}`}>{segunda.join(" · ")}</p>}
+      </td>
+      <td className="py-2 pr-3 text-right font-numero">
+        {promo ? (
+          <>
+            <span className="block text-xs text-texto-fraco line-through">{moeda(Number(i.preco))}</span>
+            <span className="font-semibold text-texto-marca">{moeda(Number(i.promo_preco))}</span>
+          </>
+        ) : (
+          <span className="text-texto">{moeda(Number(i.preco))}</span>
+        )}
+      </td>
+      <td className="py-1">
+        <div className="flex flex-wrap">
+          <Chave ligado={i.delivery} rotulo="App" titulo="Aparece no app do cliente" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "app", ligado: novo ? "1" : "0" }))} />
+          <Chave ligado={i.canal_garcom} rotulo="Garçom" titulo="Aparece no celular do garçom" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "garcom", ligado: novo ? "1" : "0" }))} />
+          <Chave ligado={i.canal_pdv} rotulo="PDV" titulo="Aparece no PDV do balcão" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "pdv", ligado: novo ? "1" : "0" }))} />
+        </div>
+      </td>
+      <td className="py-1">
+        <Chave
+          ligado={i.disponivel}
+          rotulo={i.disponivel ? "Disponível" : "Esgotado"}
+          titulo="Desligue quando acabar: some de todos os canais até você ligar de novo"
+          aoMudar={(novo) => toggleDisponivelItem(fd({ id: i.id, disponivel: novo ? "1" : "0" }))}
+        />
+      </td>
+      <td className="py-2 text-right">
+        <button type="button" onClick={onEditar} className="btn-secundario min-h-11 px-4 text-sm">
+          Editar
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+// ---------- painel de edição (do lado direito) ----------
+function PainelEditar({ item, categorias, temAdicionais, onFechar }: { item: Item; categorias: Categoria[]; temAdicionais: boolean; onFechar: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [salvo, setSalvo] = useState<string | null>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onFechar();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [item.id, onFechar]);
+  const nomesCat = categorias.map((c) => c.nome);
+  if (item.categoria && !nomesCat.includes(item.categoria)) nomesCat.push(item.categoria);
+
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role="dialog"
+      aria-label={`Editar ${item.nome}`}
+      className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[460px] flex-col overflow-y-auto border-l border-borda bg-painel-cartao shadow-2xl"
+    >
+      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-borda bg-painel-cartao px-5 py-3">
+        <Foto url={item.foto_url} tam="h-12 w-12" />
+        <div className="min-w-0 flex-1">
+          <p className="rotulo">Editar produto</p>
+          <p className="truncate text-lg font-bold text-texto">{item.nome}</p>
+        </div>
+        <button type="button" onClick={onFechar} className="btn-secundario min-h-11 px-4 text-sm">Fechar</button>
+      </div>
+
+      <div className="space-y-5 p-5">
+        <UploadFoto tipo="item" id={item.id} temFoto={!!item.foto_url} />
+
+        <form key={item.id} action={async (f) => { setSalvo(null); await salvarItem(f); setSalvo("Produto salvo"); }} className="space-y-3">
+          <input type="hidden" name="id" value={item.id} />
+          <input type="hidden" name="completo" value="1" />
+          <label className="block text-sm">
+            <span className="mb-1 block text-texto-suave">Nome</span>
+            <input name="nome" required defaultValue={item.nome} className="campo w-full" />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1 block text-texto-suave">Categoria</span>
+            <select name="categoria" defaultValue={item.categoria ?? ""} className="campo w-full">
+              <option value="">Sem categoria</option>
+              {nomesCat.map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block text-sm">
+              <span className="mb-1 block text-texto-suave">Preço (R$)</span>
+              <input name="preco" inputMode="decimal" defaultValue={String(item.preco).replace(".", ",")} className="campo w-full" />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block text-texto-suave">Promoção (R$)</span>
+              <input name="promo_preco" inputMode="decimal" defaultValue={item.promo_preco != null ? String(item.promo_preco).replace(".", ",") : ""} placeholder="sem promoção" className="campo w-full" />
+            </label>
+          </div>
+          <label className="block text-sm">
+            <span className="mb-1 block text-texto-suave">Descrição (aparece no app do cliente)</span>
+            <textarea name="descricao" maxLength={400} rows={3} defaultValue={item.descricao ?? ""} placeholder="Costela desfiada com molho de requeijão" className="campo w-full py-2" />
+          </label>
+          <fieldset className="rounded-cartao bg-superficie-suave p-3">
+            <legend className="rotulo px-1">Onde aparece</legend>
+            <div className="flex flex-wrap gap-x-5">
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_app" defaultChecked={item.delivery} className="size-5" /> App do cliente</label>
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_garcom" defaultChecked={item.canal_garcom} className="size-5" /> Garçom</label>
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_pdv" defaultChecked={item.canal_pdv} className="size-5" /> PDV</label>
+            </div>
+            <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="disponivel" defaultChecked={item.disponivel} className="size-5" /> Disponível (desmarque se esgotou)</label>
+            <label className="flex min-h-11 items-center gap-2 text-sm" title="O preço é do kg; ao escolher no garçom, no PDV ou na comanda, pede o peso.">
+              <input type="checkbox" name="por_kg" defaultChecked={!!item.por_kg} className="size-5" /> Vendido por kg (pede o peso)
+            </label>
+          </fieldset>
+          <Enviar className="btn-principal min-h-11 w-full text-sm">Salvar produto</Enviar>
+          {salvo && <p role="status" className="pilula pilula-ok">{salvo}</p>}
+        </form>
+
+        <div className="flex flex-wrap gap-2">
+          {item.combo && (
+            <Link href={`/salao/cardapio/combos/${item.id}`} className="btn-secundario inline-flex min-h-11 items-center px-4 text-sm">
+              Etapas do combo
+            </Link>
+          )}
+          {!item.combo && temAdicionais && (
+            <Link href={`/salao/cardapio/adicionais/${item.id}`} className="btn-secundario inline-flex min-h-11 items-center px-4 text-sm">
+              Adicionais
+            </Link>
+          )}
         </div>
 
-        <h2 className="text-lg font-bold text-texto">{cat.nome}</h2>
-        <span className="text-xs text-texto-fraco">({itens.length})</span>
+        <form key={`h-${item.id}`} action={async (f) => { setSalvo(null); await salvarHorarios(f); setSalvo("Horário salvo"); }} className="rounded-cartao bg-superficie-suave p-3">
+          <input type="hidden" name="tipo" value="item" />
+          <input type="hidden" name="id" value={item.id} />
+          <p className="rotulo mb-1 flex items-center gap-1.5"><Icone nome="relogio" tamanho={13} /> Horário no app do cliente</p>
+          <HorariosEditor inicial={item.horarios} />
+          <Enviar className="btn-secundario mt-2 min-h-11 px-4 text-sm">Salvar horário</Enviar>
+        </form>
 
-        <div className="ml-auto flex items-center gap-2">
-          <button
-            onClick={() => setCanaisAberto((v) => !v)}
-            className={`rounded-controle px-2.5 py-1 text-xs font-semibold ${nCanais === 3 ? "bg-emerald-100 text-ok-texto dark:bg-emerald-500/15 dark:text-emerald-400" : nCanais === 0 ? "bg-red-100 text-urgente-texto dark:bg-red-500/15 dark:text-red-400" : "bg-amber-100 text-aviso-texto dark:bg-amber-500/15 dark:text-amber-400"}`}
-            title="Em quais canais essa categoria aparece"
-          >
-            Ativa em {nCanais} {nCanais === 1 ? "canal" : "canais"} ▾
-          </button>
-          <button
-            onClick={() => onHorarios(cat)}
-            className={`rounded-controle px-2.5 py-1 text-xs font-semibold ${resumo ? (foraAgora ? "bg-amber-100 text-aviso-texto dark:bg-amber-500/15 dark:text-amber-400" : "bg-sky-100 text-info-texto dark:bg-sky-500/15 dark:text-sky-400") : "bg-superficie-suave text-texto-suave "}`}
-            title="Dias e horários em que aparece no app do cliente"
-          >
-            <Icone nome="relogio" tamanho={13} className="mr-1" /> {resumo ?? "Sempre"}{foraAgora ? " · fora do horário agora" : ""}
-          </button>
-          <form action={toggleCategoria}>
-            <input type="hidden" name="id" value={cat.id} />
-            <input type="hidden" name="disponivel" value={cat.disponivel ? "0" : "1"} />
-            <Enviar
-              className={`rounded-controle px-2.5 py-1 text-xs font-semibold ${
-                cat.disponivel
-                  ? "bg-emerald-100 text-ok-texto dark:bg-emerald-500/15 dark:text-emerald-400"
-                  : "bg-red-100 text-urgente-texto dark:bg-red-500/15 dark:text-red-400"
-              }`}
-            >
-              {cat.disponivel ? "✓ Disponível" : "✕ Indisponível"}
+        <div className="flex flex-wrap gap-2 border-t border-borda pt-4">
+          <form action={toggleItem}>
+            <input type="hidden" name="id" value={item.id} />
+            <input type="hidden" name="ativo" value={item.ativo ? "0" : "1"} />
+            <Enviar className="btn-secundario min-h-11 px-4 text-sm" title={item.ativo ? "Sai de todos os canais; dá pra ativar de novo depois" : "Volta pros canais marcados"}>
+              {item.ativo ? "Desativar" : "Ativar de novo"}
             </Enviar>
           </form>
-          {/* Pergunta ANTES de excluir (o onSubmit assíncrono não segurava o envio). */}
           <BotaoAcao
+            className="btn-secundario ml-auto min-h-11 px-4 text-sm text-urgente-texto"
             aoClicar={async () => {
-              if (!(await confirmar(`Excluir a categoria "${cat.nome}"? Os produtos não são apagados.`, { perigo: true, okTexto: "Excluir" }))) return;
-              await excluirCategoria(comId(cat.id));
+              if (!(await confirmar(`Excluir "${item.nome}" de vez? Se só acabou, use "Esgotado" ou "Desativar".`, { perigo: true, okTexto: "Excluir" }))) return;
+              await excluirItem(fd({ id: item.id }));
+              onFechar();
             }}
-            className="text-zinc-300 hover:text-urgente-texto dark:text-zinc-600"
-            aria-label="Excluir categoria"
           >
-            <Icone nome="lixeira" tamanho={15} />
+            <Icone nome="lixeira" tamanho={14} className="mr-1" /> Excluir
           </BotaoAcao>
         </div>
       </div>
-
-      {canaisAberto && (
-        <form
-          action={async (fd) => { await salvarCanaisCategoria(fd); setCanaisAberto(false); }}
-          className="mb-3 flex flex-wrap items-center gap-4 cartao bg-superficie-suave p-3"
-        >
-          <input type="hidden" name="id" value={cat.id} />
-          <span className="text-xs font-semibold text-texto-fraco">Onde essa categoria aparece:</span>
-          <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="canal_app" defaultChecked={cat.canal_app} className="h-4 w-4" /> <Icone nome="celular" tamanho={14} /> App</label>
-          <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="canal_garcom" defaultChecked={cat.canal_garcom} className="h-4 w-4" /> <Icone nome="garcom" tamanho={14} /> Garçom</label>
-          <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="canal_pdv" defaultChecked={cat.canal_pdv} className="h-4 w-4" /> <Icone nome="cupom" tamanho={14} /> PDV</label>
-          <Enviar className="btn-principal text-xs">Salvar</Enviar>
-        </form>
-      )}
-
-      <ItensTabela itens={itens} onEditar={onEditar} comAdicionais={comAdicionais} />
-
-      <form action={salvarItem} className="mt-3 flex flex-wrap items-end gap-2">
-        <input type="hidden" name="categoria" value={cat.nome} />
-        <div className="min-w-40 flex-1">
-          <input aria-label="Novo produto" name="nome" required placeholder="Novo produto..." className={`${inputCls} w-full`} />
-        </div>
-        <input name="preco" inputMode="decimal" placeholder="0,00" className={`${inputCls} w-24`} />
-        <Enviar className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950">
-          + Produto
-        </Enviar>
-      </form>
     </div>
   );
 }
 
-function ItensTabela({
-  itens, onEditar, comAdicionais,
-}: {
-  itens: Item[];
-  onEditar: (i: Item) => void;
-  comAdicionais: Set<string>;
-}) {
-  if (itens.length === 0)
-    return <p className="text-sm text-texto-fraco">Nenhum produto nesta categoria.</p>;
+// ---------- pizzas ----------
+function PizzasPainel({ config, tamanhos, sabores, precos }: { config: Record<string, string>; tamanhos: Tam[]; sabores: Sabor[]; precos: PrecoSabor[] }) {
+  const [buscaSabor, setBuscaSabor] = useState("");
+  const pizzasCfg = lerConfigPizzas(config);
+  const precoDe = new Map(precos.map((p) => [`${p.sabor_id}|${p.tamanho_id}`, Number(p.preco)]));
+  const filtrados = sabores.filter((s) => !buscaSabor.trim() || s.nome.toLowerCase().includes(buscaSabor.trim().toLowerCase()));
   return (
-    <div className="overflow-hidden rounded-cartao bg-painel-cartao">
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-        <table className="w-full text-sm">
-          <tbody className="divide-y divide-borda">
-            {itens.map((i, idx) => {
-              const temHorario = resumoHorarios(i.horarios);
-              return (
-                <tr key={i.id} className={`bg-painel-cartao ${i.ativo ? "" : "opacity-50"}`}>
-                  {/* Ordem do produto na categoria (vale no garçom, PDV e app). */}
-                  <td className="w-8 pl-2">
-                    <div className="flex flex-col">
-                      <form action={moverItem}>
-                        <input type="hidden" name="id" value={i.id} />
-                        <input type="hidden" name="dir" value="cima" />
-                        <Enviar disabled={idx === 0} className="px-1 text-texto-fraco hover:text-orange-600 disabled:opacity-30" aria-label={`Subir ${i.nome}`}>▲</Enviar>
-                      </form>
-                      <form action={moverItem}>
-                        <input type="hidden" name="id" value={i.id} />
-                        <input type="hidden" name="dir" value="baixo" />
-                        <Enviar disabled={idx === itens.length - 1} className="px-1 text-texto-fraco hover:text-orange-600 disabled:opacity-30" aria-label={`Descer ${i.nome}`}>▼</Enviar>
-                      </form>
-                    </div>
-                  </td>
-                  <td className="w-14 py-1.5 pl-3"><Foto url={i.foto_url} tam="h-10 w-10" /></td>
-                  <td className="px-2 py-2 font-medium text-texto">
-                    {i.nome}
-                    {!i.ativo && <span className="ml-2 text-mini text-urgente-texto">oculto</span>}
-                    {temHorario && <span className="ml-2 inline-flex items-center gap-1 text-mini text-sky-500"><Icone nome="relogio" tamanho={11} /> {temHorario}</span>}
-                  </td>
-                  <td className="px-2 py-2 text-right text-texto-suave">
-                    {i.promo_preco != null && Number(i.promo_preco) > 0 ? (
-                      <><span className="mr-1 text-xs text-texto-fraco line-through">{moeda(Number(i.preco))}</span><span className="font-semibold text-orange-600">{moeda(Number(i.promo_preco))}</span></>
-                    ) : moeda(Number(i.preco))}
-                  </td>
-                  <td className="px-2 py-2 text-right whitespace-nowrap">
-                    {/* Canais direto na lista: verde = aparece naquele canal; cinza
-                        riscado = não aparece. Um clique inverte. */}
-                    {([["app", "App", i.delivery], ["garcom", "Garçom", i.canal_garcom], ["pdv", "PDV", i.canal_pdv]] as [string, string, boolean][]).map(([canal, rotulo, ligado]) => (
-                      <form key={canal} action={toggleCanalItem} className="inline">
-                        <input type="hidden" name="id" value={i.id} />
-                        <input type="hidden" name="canal" value={canal} />
-                        <input type="hidden" name="ligado" value={ligado ? "0" : "1"} />
-                        <Enviar
-                          className={`mr-1 rounded-controle px-2 py-0.5 text-mini font-semibold ${
-                            ligado
-                              ? "bg-emerald-100 text-ok-texto dark:bg-emerald-500/15 dark:text-emerald-400"
-                              : "bg-superficie-suave text-texto-fraco line-through"
-                          }`}
-                          title={`${ligado ? "Aparece" : "Não aparece"} no canal ${rotulo} — clique pra ${ligado ? "tirar" : "colocar"}`}
-                        >
-                          {rotulo}
-                        </Enviar>
-                      </form>
-                    ))}
-                  </td>
-                  <td className="px-2 py-2 text-right">
-                    <form action={toggleDisponivelItem} className="inline">
-                      <input type="hidden" name="id" value={i.id} />
-                      <input type="hidden" name="disponivel" value={i.disponivel ? "0" : "1"} />
-                      <Enviar
-                        className={`rounded-controle px-2 py-0.5 text-mini font-semibold ${
-                          i.disponivel
-                            ? "bg-emerald-100 text-ok-texto dark:bg-emerald-500/15 dark:text-emerald-400"
-                            : "bg-red-100 text-urgente-texto dark:bg-red-500/15 dark:text-red-400"
-                        }`}
-                        title="Disponível/indisponível em todos os canais (ex.: esgotou)"
-                      >
-                        {i.disponivel ? "✓ Disponível" : "✕ Indisponível"}
-                      </Enviar>
-                    </form>
-                  </td>
-                  <td className="px-4 py-2 text-right whitespace-nowrap">
-                    <form action={toggleItem} className="inline">
-                      <input type="hidden" name="id" value={i.id} />
-                      <input type="hidden" name="ativo" value={i.ativo ? "0" : "1"} />
-                      <Enviar className="mr-1 inline-flex min-h-11 items-center px-2 text-texto-fraco hover:text-orange-600" title={i.ativo ? "Ocultar" : "Mostrar"}>
-                        {i.ativo ? "Ocultar" : "Mostrar"}
-                      </Enviar>
-                    </form>
-                    {i.combo && (
-                      <Link href={`/salao/cardapio/combos/${i.id}`} className="mr-1 inline-flex min-h-11 items-center px-2 font-semibold text-texto-marca hover:underline">
-                        Etapas do combo
-                      </Link>
-                    )}
-                    {!i.combo && comAdicionais.has(i.id) && (
-                      <Link href={`/salao/cardapio/adicionais/${i.id}`} className="mr-1 inline-flex min-h-11 items-center px-2 text-ok-texto hover:underline">
-                        Adicionais
-                      </Link>
-                    )}
-                    <button onClick={() => onEditar(i)} className="mr-1 inline-flex min-h-11 items-center px-2 text-orange-600 hover:underline">Editar</button>
-                    <BotaoAcao
-                      aoClicar={async () => {
-                        if (!(await confirmar(`Remover "${i.nome}"?`, { perigo: true, okTexto: "Remover" }))) return;
-                        await excluirItem(comId(i.id));
-                      }}
-                      className="inline-flex min-h-11 items-center px-2 text-texto-fraco hover:text-urgente-texto"
-                    >
-                      Remover
-                    </BotaoAcao>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+    <div className="cartao space-y-4 p-4">
+      <h2 className="flex items-center gap-2 text-xl font-bold text-texto"><Icone nome="pizza" tamanho={18} /> Pizzas <span className="text-sm font-normal text-texto-suave">{sabores.length} sabores</span></h2>
+      {/* Quando as pizzas aparecem no app do cliente */}
+      <form action={salvarPizzasDisponibilidade} className="space-y-2 rounded-cartao bg-superficie-suave p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-texto"><Icone nome="relogio" tamanho={14} /> Quando as pizzas aparecem no app</span>
+          {pizzasCfg.disponivel && !pizzasAgora(pizzasCfg, new Date().getTime()) && <span className="pilula pilula-neutra">fora do horário agora</span>}
+          {!pizzasCfg.disponivel && <span className="pilula pilula-urgente">desligadas</span>}
+        </div>
+        <HorariosEditor inicial={pizzasCfg.horarios} />
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="disponivel" defaultChecked={pizzasCfg.disponivel} className="size-5" /> Pizzas disponíveis (desmarque se acabou, por exemplo)</label>
+          <Enviar className="btn-secundario ml-auto min-h-11 px-4 text-sm">Salvar horário das pizzas</Enviar>
+        </div>
+        <p className="text-xs text-texto-fraco">Fora do horário somem do app a seção Pizzas, as Novidades e os destaques de pizza. Os combos com pizza seguem o horário de cada combo.</p>
+      </form>
+      <div>
+        <p className="rotulo mb-2">Tamanhos (fatias)</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {tamanhos.map((t) => (
+            <form key={t.id} action={salvarFatias} className="rounded-cartao bg-superficie-suave p-3">
+              <input type="hidden" name="id" value={t.id} />
+              <div className="text-sm font-semibold text-texto">{t.nome}</div>
+              <div className="mb-2 text-xs text-texto-suave">{t.max_sabores} sabor{t.max_sabores > 1 ? "es" : ""}</div>
+              <div className="flex items-center gap-1.5">
+                <input aria-label={`Fatias da ${t.nome}`} name="fatias" defaultValue={t.fatias ?? ""} inputMode="numeric" placeholder="Fatias" className={`${inputCls} w-20`} />
+                <Enviar className="btn-secundario min-h-11 px-3 text-xs">Salvar</Enviar>
+              </div>
+            </form>
+          ))}
+        </div>
+      </div>
+      {/* Sabor novo: nome, salgada ou doce, rodízio e o preço em cada tamanho. */}
+      <form action={adicionarSabor} className="rounded-cartao border border-dashed border-borda-forte p-3">
+        <div className="mb-2 text-sm font-semibold text-texto">Novo sabor</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input aria-label="Nome do sabor" name="nome" required maxLength={80} placeholder="Nome do sabor" className={`${inputCls} w-64`} />
+          <select name="tipo_sabor" defaultValue="salgada" aria-label="Salgada ou doce" className={`${inputCls} w-36`} title="Coluna no quadro do rodízio">
+            <option value="salgada">Salgada</option>
+            <option value="doce">Doce</option>
+          </select>
+          <label className="flex min-h-11 items-center gap-2 whitespace-nowrap text-sm text-texto-suave" title="Aparece na busca de sabores do rodízio">
+            <input type="checkbox" name="rodizio" defaultChecked className="size-5" /> Entra no rodízio
+          </label>
+        </div>
+        <div className="mt-2"><PrecosPorTamanho tamanhos={tamanhos} /></div>
+        <input aria-label="Descrição (ingredientes) — aparece no app do cliente" name="descricao" maxLength={300} placeholder="Descrição (ingredientes) — aparece no app do cliente" className={`${inputCls} mt-2 w-full`} />
+        <Enviar className="btn-principal mt-2 min-h-11 px-4 text-sm">+ Criar sabor</Enviar>
+      </form>
+      <div>
+        <input aria-label="Buscar sabor" type="search" value={buscaSabor} onChange={(e) => setBuscaSabor(e.target.value)} placeholder="Buscar sabor" className={`${inputCls} mb-2 w-full sm:w-72`} />
+        <div className="space-y-2">
+          {filtrados.map((s) => (
+            <div key={s.id} className="rounded-cartao bg-superficie-suave p-3">
+              <form action={salvarDetalheCardapio}>
+                <input type="hidden" name="tipo" value="sabor" />
+                <input type="hidden" name="id" value={s.id} />
+                <div className="flex flex-wrap items-center gap-3">
+                  <Foto url={s.foto_url} />
+                  <div className="min-w-48 flex-1 text-base font-semibold leading-snug text-texto">
+                    {s.nome}
+                    {emFalta(s.em_falta_ate) && <span className="pilula pilula-urgente ml-2">em falta no app hoje</span>}
+                  </div>
+                  <select name="tipo_sabor" defaultValue={s.tipo ?? "salgada"} aria-label="Salgada ou doce" className={`${inputCls} w-36`} title="Coluna no quadro do rodízio">
+                    <option value="salgada">Salgada</option>
+                    <option value="doce">Doce</option>
+                  </select>
+                  <label className="flex min-h-11 items-center gap-2 whitespace-nowrap text-sm text-texto-suave" title="Aparece na busca de sabores do rodízio">
+                    <input type="checkbox" name="rodizio" defaultChecked={s.rodizio !== false} className="size-5" /> Entra no rodízio
+                  </label>
+                  <UploadFoto tipo="sabor" id={s.id} temFoto={!!s.foto_url} />
+                  <Enviar className="btn-principal min-h-11 px-4 text-sm">Salvar</Enviar>
+                </div>
+                <input aria-label="Descrição (ingredientes) — aparece no app do cliente" name="descricao" defaultValue={s.descricao ?? ""} maxLength={300} placeholder="Descrição (ingredientes) — aparece no app do cliente" className={`${inputCls} mt-2 w-full`} />
+                <div className="mt-2"><PrecosPorTamanho tamanhos={tamanhos} valorDe={(tid) => precoDe.get(`${s.id}|${tid}`)} /></div>
+              </form>
+              {/* Fora do form de cima: é um clique, não um envio. */}
+              <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+                <BotaoAcao
+                  className={emFalta(s.em_falta_ate) ? "btn-principal min-h-11 px-3 text-xs" : "btn-secundario min-h-11 px-3 text-xs"}
+                  aoClicar={async () => { await definirSaborEmFalta(s.id, !emFalta(s.em_falta_ate)); }}
+                >
+                  {emFalta(s.em_falta_ate) ? "Voltar a vender no app" : "Em falta hoje (app)"}
+                </BotaoAcao>
+                <BotaoAcao
+                  className="btn-secundario min-h-11 px-3 text-xs"
+                  aoClicar={async () => {
+                    if (!(await confirmar(`Desativar "${s.nome}"?\n\nEle some do salão, do garçom e do app. As vendas antigas ficam.`))) return;
+                    await desativarSabor(s.id);
+                  }}
+                >
+                  Desativar sabor
+                </BotaoAcao>
+              </div>
+            </div>
+          ))}
+          {filtrados.length === 0 && <p className="py-6 text-center text-sm text-texto-fraco">Nenhum sabor com esse nome.</p>}
+        </div>
       </div>
     </div>
-  );
-}
-
-function ConfigForm({ config }: { config: Record<string, string> }) {
-  const precoKg = Number(config.preco_kg || 0);
-  return (
-    <details className="rounded-cartao bg-painel-cartao">
-      <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-texto-suave">
-        <Icone nome="ajustes" tamanho={15} className="mr-1.5" /> Configurações do buffet / serviço / cupom
-      </summary>
-      <form action={salvarConfigPdv} className="space-y-3 border-t border-borda p-4">
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="min-w-56 flex-1">
-            <label className="mb-1 block text-xs text-texto-suave">Nome do restaurante (no cupom)</label>
-            <input
-              name="nome_restaurante"
-              defaultValue={config.nome_restaurante ?? ""}
-              placeholder="Ex.: Brasa Restaurante"
-              className={`${inputCls} w-full`}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-texto-suave">Qtd. de mesas</label>
-            <input
-              name="qtd_mesas"
-              inputMode="numeric"
-              defaultValue={config.qtd_mesas ?? "40"}
-              placeholder="40"
-              className={`${inputCls} w-24`}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-texto-suave">Tara padrão (kg)</label>
-            <input
-              name="tara_padrao"
-              inputMode="decimal"
-              defaultValue={
-                Number(config.tara_padrao || 0) ? String(config.tara_padrao).replace(".", ",") : ""
-              }
-              placeholder="0,000"
-              className={`${inputCls} w-24`}
-            />
-          </div>
-        </div>
-        <div className="flex flex-wrap items-end gap-4">
-          <div>
-            <label className="mb-1 block text-xs text-texto-suave">Preço por kg</label>
-            <input
-              name="preco_kg"
-              inputMode="decimal"
-              defaultValue={precoKg ? String(precoKg).replace(".", ",") : ""}
-              placeholder="0,00"
-              className={`${inputCls} w-28`}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-texto-suave">Buffet livre (teto R$)</label>
-            <input
-              name="buffet_livre"
-              inputMode="decimal"
-              defaultValue={
-                Number(config.buffet_livre || 0) ? String(config.buffet_livre).replace(".", ",") : ""
-              }
-              placeholder="0,00"
-              className={`${inputCls} w-28`}
-            />
-            <p className="mt-1 text-mini text-texto-fraco">acima disso, cobra fixo (0 = desligado)</p>
-          </div>
-        </div>
-
-        {/* Preços por dia da semana (vazio = usa o geral acima) */}
-        <div className="border-t border-borda pt-3">
-          <p className="mb-2 text-xs font-medium text-texto-suave">
-            Preços por dia da semana (deixe vazio para usar o preço geral acima)
-          </p>
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-            <table className="text-sm">
-              <thead>
-                <tr className="text-xs text-texto-fraco">
-                  <th className="px-2 py-1 text-left">Dia</th>
-                  <th className="px-2 py-1">Livre (teto R$)</th>
-                  <th className="px-2 py-1">Por kg (R$)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  [1, "Segunda"],
-                  [2, "Terça"],
-                  [3, "Quarta"],
-                  [4, "Quinta"],
-                  [5, "Sexta"],
-                  [6, "Sábado"],
-                ].map(([d, nome]) => (
-                    <tr key={d}>
-                      <td className="px-2 py-0.5 text-texto-suave">{nome}</td>
-                      <td className="px-2 py-0.5">
-                        <input
-                          name={`buffet_livre_${d}`}
-                          inputMode="decimal"
-                          defaultValue={
-                            config[`buffet_livre_${d}`]
-                              ? String(config[`buffet_livre_${d}`]).replace(".", ",")
-                              : ""
-                          }
-                          placeholder="—"
-                          className={`${inputCls} w-24`}
-                        />
-                      </td>
-                      <td className="px-2 py-0.5">
-                        <input
-                          name={`preco_kg_${d}`}
-                          inputMode="decimal"
-                          defaultValue={
-                            config[`preco_kg_${d}`]
-                              ? String(config[`preco_kg_${d}`]).replace(".", ",")
-                              : ""
-                          }
-                          placeholder="—"
-                          className={`${inputCls} w-24`}
-                        />
-                      </td>
-                    </tr>
-                  ),
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-end gap-4 border-t border-borda pt-3">
-          <div>
-            <label className="mb-1 block text-xs text-texto-suave">Serviço (%)</label>
-            <input
-              name="servico_percent"
-              inputMode="decimal"
-              defaultValue={config.servico_percent ?? "10"}
-              className={`${inputCls} w-20`}
-            />
-          </div>
-          <label className="flex items-center gap-2 pb-2 text-sm text-texto-suave">
-            <input
-              type="checkbox"
-              name="servico_so_noite"
-              defaultChecked={config.servico_so_noite === "1"}
-              className="h-4 w-4"
-            />
-            só à noite, a partir de
-          </label>
-          <div>
-            <input
-              type="time"
-              name="servico_inicio"
-              defaultValue={config.servico_inicio || "18:00"}
-              className={inputCls}
-            />
-          </div>
-        </div>
-        <div className="space-y-3 border-t border-borda pt-3">
-          <p className="text-xs font-medium text-texto-suave">Dados no cupom (opcionais)</p>
-          <div className="flex flex-wrap gap-3">
-            <input aria-label="Endereço"
-              name="cupom_endereco"
-              defaultValue={config.cupom_endereco ?? ""}
-              placeholder="Endereço"
-              className={`${inputCls} min-w-56 flex-1`}
-            />
-            <input aria-label="Telefone / WhatsApp" type="tel" inputMode="tel"
-              name="cupom_telefone"
-              defaultValue={config.cupom_telefone ?? ""}
-              placeholder="Telefone / WhatsApp"
-              className={inputCls}
-            />
-          </div>
-          <input aria-label="Mensagem (ex.: Obrigado pela preferência!)"
-            name="cupom_msg"
-            defaultValue={config.cupom_msg ?? ""}
-            placeholder="Mensagem (ex.: Obrigado pela preferência!)"
-            className={`${inputCls} w-full`}
-          />
-        </div>
-        <Enviar className="rounded-controle bg-zinc-800 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-900 dark:bg-zinc-700">
-          Salvar configurações
-        </Enviar>
-      </form>
-    </details>
   );
 }

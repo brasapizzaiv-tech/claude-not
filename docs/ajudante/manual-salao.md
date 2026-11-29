@@ -170,16 +170,17 @@ Lista as sangrias e se viraram despesa no financeiro. Para classificar as antiga
 
 ---
 
-## Cardápio e config (/salao/cardapio)
+## Cardápio (/salao/cardapio)
 
-**Para que serve:** um cardápio só para salão, garçom, PDV e app do cliente. Em cada produto se escolhem os canais, a foto e a disponibilidade.
+**Para que serve:** um cardápio só para salão, garçom, PDV e app do cliente. Fica em Operação → Cardápio e config. Tem duas abas: "Cardápio" e "Buffet, serviço e cupom".
 
 **Como fazer**
-- *Categoria:* "Nova categoria" → "+ Adicionar categoria". Ordem com ▲ ▼; "Ativa em N canais ▾" escolhe App, Garçom e PDV; o relógio define horários no app; "✓ Disponível / ✕ Indisponível" liga e desliga a categoria toda.
-- *Produto:* dentro da categoria, "Novo produto..." → "+ Produto". "Editar": preço, "Promoção (R$)" (vazio = sem), descrição (aparece no app), canais, "Disponível (desmarque se esgotou)", "Vendido por kg (pede o peso)", foto → "Salvar". Na lista: App/Garçom/PDV clicáveis (verde = aparece), "✓ Disponível", "Ocultar"/"Mostrar", "Adicionais" (só os ativos aparecem na comanda) e "Remover".
-- *Pizzas:* "Quando as pizzas aparecem no app" → "Salvar horário das pizzas". Novo sabor: nome, salgada ou doce (coluna do rodízio), se entra no rodízio, descrição e preço por tamanho (vazio = não vende nesse tamanho) → "+ Adicionar sabor". "Tirar do cardápio" tira o sabor (vendas antigas ficam).
-- *Combo (só delivery e app):* "+ Criar combo". Na tela do combo: "Disponível pra venda" → "Salvar detalhes"; "Adicionar etapa" com nome, quantas opções ("Apenas uma opção", "Mais de uma, sem repetição", "Mais de uma, com repetição"), "Obrigatório escolher", "É uma pizza: cobra a média dos sabores", e as opções com o "Valor no combo" ("Puxar com o preço do cardápio", produto do cardápio ou "Adicionar opção") → "Salvar etapas".
-- *Configurações do buffet / serviço / cupom:* "Qtd. de mesas", "Tara padrão (kg)", "Preço por kg", "Buffet livre (teto R$)" (0 = desligado), preços por dia da semana (vazio = usa o geral), "Serviço (%)" e "só à noite, a partir de", dados do cupom → "Salvar configurações".
+- *Achar:* as categorias ficam na coluna da esquerda (com a quantidade de produtos e um aviso em vermelho se estão indisponíveis, sem canal ou fora do horário). Clique numa para ver os produtos dela. "Buscar produto", no alto da coluna, procura em todas.
+- *Categoria:* "+ Nova categoria" (embaixo da lista) → nome → "Criar". No alto da categoria: "Canais: …" escolhe App do cliente, Garçom e PDV; o botão do relógio define os horários no app; a chave "Disponível" liga e desliga a categoria toda. "Mudar ordem" mostra as setas de cada produto e os botões "Subir categoria", "Descer categoria" e "Excluir categoria"; "Pronto" esconde.
+- *Produto:* embaixo da lista, "Novo produto" com nome e preço → "+ Criar produto". Em cada linha, as chaves App, Garçom e PDV dizem onde aparece (verde = aparece) e a chave "Disponível/Esgotado" liga e desliga a venda. "Editar" abre o painel do lado direito: foto ("Pôr foto"/"Trocar foto"), nome, categoria, preço, "Promoção (R$)" (vazio = sem), descrição (aparece no app), onde aparece, "Vendido por kg (pede o peso)" → "Salvar produto". No mesmo painel: "Adicionais" (nos produtos que têm), "Etapas do combo", o horário no app ("Salvar horário"), "Desativar" (sai de todos os canais, dá pra ativar de novo) e "Excluir" (apaga de vez). "Fechar" ou Esc fecha o painel.
+- *Pizzas:* é o último item da coluna da esquerda. "Quando as pizzas aparecem no app" → "Salvar horário das pizzas"; fatias de cada tamanho → "Salvar". Novo sabor: nome, salgada ou doce (coluna do rodízio), "Entra no rodízio", descrição e preço por tamanho (vazio = não vende nesse tamanho) → "+ Criar sabor". Em cada sabor: "Em falta hoje (app)" e "Desativar sabor" (vendas antigas ficam).
+- *Combo (só delivery e app):* na categoria "Combo", "Novo combo" → "+ Criar combo". Na tela do combo: "Disponível pra venda" → "Salvar detalhes"; "Adicionar etapa" com nome, quantas opções ("Apenas uma opção", "Mais de uma, sem repetição", "Mais de uma, com repetição"), "Obrigatório escolher", "É uma pizza: cobra a média dos sabores", e as opções com o "Valor no combo" ("Puxar com o preço do cardápio", produto do cardápio ou "Adicionar opção") → "Salvar etapas".
+- *Buffet, serviço e cupom (aba):* preço por kg, buffet livre (teto R$, 0 = desligado), tara padrão, preços por dia da semana (vazio = usa o geral), quantidade de mesas, "Serviço (%)" e "Serviço só à noite, a partir de", e os dados do cupom → "Salvar configurações".
 
 **Regras e avisos**
 - Excluir categoria não apaga os produtos.

@@ -65,13 +65,15 @@ export async function salvarConfigPdv(formData: FormData) {
   }
   // A chave desta tabela virou o par empresa + nome (migration 0192).
   const empresaIdCfg = await empresaAtualId();
-  await supabase
+  const { error } = await supabase
     .from("pdv_config")
     .upsert(
       linhas.map((l) => ({ ...l, empresa_id: empresaIdCfg })),
       { onConflict: "empresa_id,chave" },
     );
-  revalidatePath("/salao/cardapio");
+  // A tela mora em /salao/cardapio/config desde o redesenho do cardápio (29/11/2026).
+  revalidatePath("/salao/cardapio", "layout");
+  redirect(error ? "/salao/cardapio/config?erro=1" : "/salao/cardapio/config?salvo=1");
 }
 
 // ---------- Categorias do cardápio ----------

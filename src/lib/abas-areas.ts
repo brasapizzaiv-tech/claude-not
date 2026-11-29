@@ -94,6 +94,13 @@ export const TODAS_AREAS: ConjuntoAbas[] = [
     ],
   },
   {
+    nome: "Cardápio",
+    abas: [
+      { rotulo: "Cardápio", href: "/salao/cardapio" },
+      { rotulo: "Buffet, serviço e cupom", href: "/salao/cardapio/config" },
+    ],
+  },
+  {
     nome: "Caixa",
     abas: [
       { rotulo: "Frente de caixa", href: "/salao/caixa" },
