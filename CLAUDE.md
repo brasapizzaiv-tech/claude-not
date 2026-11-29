@@ -47,6 +47,11 @@ paleta inteira gira pro tom dela; com o laranja do Brasa sai exatamente:
 - **Botão principal** `.btn-principal`: laranja, letra grafite em negrito, 46px,
   brilho laranja embaixo. **Secundário** `.btn-secundario`: superfície com a
   sombra do cartão. Dentro do cartão de foco: `.btn-foco`.
+- **Comando nunca é texto solto** (revisão de 29/11/2026): ação na linha da
+  lista, Cancelar/Fechar e "← Voltar" usam `.btn-mini` (contorno, 44px);
+  Excluir/Apagar soma `.btn-perigo` (só o que some de vez); ✕ ↑ ↓ + e lixeira
+  usam `.btn-icone`; `.link` só para link dentro de uma frase. Liga/desliga é
+  chave com o nome escrito (ver o Cardápio).
 - **Título da tela** `.titulo-pagina` (Space Grotesk 28px). **Campo** `.campo`: input, select
   e textarea (44px, contorno forte, fundo do cartão); largura fica com quem usa.
 - **Rótulo** `.rotulo`: maiúsculas, 11px, espaçamento 0.1em, texto fraco.
