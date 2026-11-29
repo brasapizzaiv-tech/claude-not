@@ -483,23 +483,11 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
           <Link href="/delivery/novo" className="btn-principal text-sm" title="Tecla rápida: F9">
             <Icone nome="novo" tamanho={16} /> Pedido por telefone <kbd className="rounded-[6px] border border-current/40 px-1 font-numero text-[11px] opacity-70">F9</kbd>
           </Link>
-          <details className="relative">
-            <summary className="btn-secundario w-[46px] cursor-pointer list-none !px-0" aria-label="Ajustes do delivery">
-              <Icone nome="ajustes" tamanho={17} />
-            </summary>
-            <div className="cartao absolute right-0 z-30 mt-2 flex w-56 flex-col p-2">
-              {([
-                ["/salao/cardapio", "Cardápio", "caderno"], ["/delivery/vitrine", "Vitrine do app", "loja"], ["/delivery/areas", "Áreas e tele", "mapa"],
-                ["/delivery/cupons", "Cupons", "etiqueta"], ["/delivery/cashback", "Cashback", "presente"], ["/delivery/campanhas", "Campanhas", "megafone"],
-                ["/delivery/kern", "Kern", "empresa"], ["/delivery/relatorios", "Relatórios", "grafico"], ["/delivery/entregadores", "Entregadores", "entrega"],
-                ["/delivery/config", "Configurações", "ajustes"],
-              ] as [string, string, NomeIcone][]).map(([href, rotulo, ico]) => (
-                <Link key={href} href={href} className="flex min-h-11 items-center gap-2.5 rounded-controle px-2.5 text-sm text-texto-suave hover:bg-superficie-suave hover:text-texto">
-                  <Icone nome={ico} tamanho={16} /> {rotulo}
-                </Link>
-              ))}
-            </div>
-          </details>
+          {/* A engrenagem com as outras telas do delivery saiu: agora elas
+              estão nas abas do topo (Etapa 3 dos menus, 29/11/2026). */}
+          <Link href="/salao/cardapio" className="btn-secundario text-sm" title="Cardápio (também no menu)">
+            <Icone nome="caderno" tamanho={16} /> Cardápio
+          </Link>
         </div>
       </div>
 

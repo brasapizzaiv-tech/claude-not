@@ -8,6 +8,7 @@ import { Icone, type NomeIcone } from "@/components/icone";
 import { TEMA_PADRAO, type Tema } from "@/lib/tema";
 import { SeletorTema } from "@/components/seletor-tema";
 import { teclaDe } from "@/lib/atalhos";
+import { ABAS_DELIVERY, enderecosDoConjunto } from "@/lib/abas-areas";
 
 // Menu lateral — barra estreita só de ícones (72 px).
 //
@@ -23,7 +24,9 @@ import { teclaDe } from "@/lib/atalhos";
 // no claro, laranja no escuro), item ativo em pêssego com o ícone no laranja de
 // texto, avatar da pessoa embaixo — que abre tema e sair.
 
-type Item = { href: string; label: string; icon: NomeIcone; external?: boolean; aviso?: number };
+// ativoEm: outros endereços que acendem este item (as abas da área — ex.:
+// "App do delivery" acende em /delivery/cupons, que também começa com /delivery).
+type Item = { href: string; label: string; icon: NomeIcone; external?: boolean; aviso?: number; ativoEm?: string[] };
 type Grupo = { key: string; label: string; icon: NomeIcone; itens: Item[]; aviso?: number };
 
 const RAIL = 72; // largura da barra, em pixels
@@ -180,7 +183,10 @@ export function Sidebar({
         ),
         ...so(has("garcom") || has("salao"), { href: "/garcom", label: "Garçom (celular)", icon: "cozinha" }),
         ...so(has("pdv"), { href: "/pdv", label: "PDV balcão", icon: "cupom" }),
-        ...so(has("delivery"), { href: "/delivery", label: "Delivery", icon: "entrega" }),
+        ...so(has("delivery"),
+          { href: "/delivery", label: "Delivery", icon: "entrega" },
+          { href: "/delivery/vitrine", label: "App do delivery", icon: "celular", ativoEm: enderecosDoConjunto(ABAS_DELIVERY[1]) },
+        ),
         ...so(has("salao"),
           { href: "/salao/cardapio", label: "Cardápio e config", icon: "caderno" },
           { href: "/salao/notas-fiscais", label: "Notas fiscais (NFC-e)", icon: "cupom" },
@@ -287,9 +293,11 @@ export function Sidebar({
 
   // Item ativo = o de href mais específico que casa com a página atual.
   const todosItens = grupos.flatMap((g) => g.itens.map((i) => ({ ...i, grupo: g.key })));
+  // Cada item casa pelo seu endereço e pelos de ativoEm; vale o mais comprido.
+  const casaCom = (i: Item) => Math.max(-1, ...[i.href, ...(i.ativoEm ?? [])].filter((h) => pathname === h || pathname.startsWith(h + "/")).map((h) => h.length));
   const ativo = todosItens
-    .filter((i) => pathname === i.href || pathname.startsWith(i.href + "/"))
-    .sort((a, b) => b.href.length - a.href.length)[0];
+    .filter((i) => casaCom(i) >= 0)
+    .sort((a, b) => casaCom(b) - casaCom(a))[0];
   const grupoAtivo = ativo?.grupo ?? null;
   const noInicio = pathname === "/dashboard";
 

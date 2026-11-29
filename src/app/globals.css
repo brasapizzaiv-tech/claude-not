@@ -523,6 +523,12 @@ optgroup {
   .pagina { width: 100%; padding: 20px 16px 32px; }
   @media (min-width: 640px) { .pagina { padding: 24px 24px 36px; } }
   @media (min-width: 1024px) { .pagina { padding: 26px 30px 40px; } }
+  /* Abas da área (Etapa 3 dos menus): mesma margem dos lados da moldura; a
+     tela logo abaixo encosta mais (o respiro de cima já está nas abas). */
+  .abas-area { width: 100%; padding: 16px 16px 0; }
+  @media (min-width: 640px) { .abas-area { padding: 20px 24px 0; } }
+  @media (min-width: 1024px) { .abas-area { padding: 22px 30px 0; } }
+  .abas-area + .pagina { padding-top: 14px; }
   /* Filtro em pílula (VIS-16): um formato só no sistema inteiro. Os outros
      brancos com sombra; o ativo em grafite (creme no escuro); contador laranja
      no ativo, pêssego nos outros, vermelho quando pede atenção. 44px de toque.
