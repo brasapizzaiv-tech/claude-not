@@ -4,6 +4,8 @@ import type { DreTipo } from "@/lib/types";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import { faturamentoPorDia, somarFaturamento } from "@/lib/faturamento";
 import { buscarTodas } from "@/lib/supabase/todas";
+import { taxaDoMes } from "@/lib/maquininhas";
+import { buscarConferencia } from "@/lib/maquininhas-busca";
 
 function somarDiasISO(dia: string, n: number) {
   const [a, m, d] = dia.split("-").map(Number);
@@ -141,6 +143,33 @@ export default async function DrePage({
     else porGrupo.set("Receita Bruta", { tipo: "receita", total: fatAlmoco + fatNoite });
   }
 
+  // Tarifas das maquininhas (29/11/2026): elas saem descontadas dos depósitos,
+  // então nunca viravam lançamento. Se o mês tem a taxa real lançada (categorias
+  // "Cartão de Crédito e Débito" / "Tickets", como as do relatório da Sifra),
+  // vale ela; senão, a calculada pela conferência das maquininhas (o que passou
+  // × taxa combinada + aluguel), a partir de out/2026, quando o pinpad começou.
+  const CATS_TARIFA = ["Cartão de Crédito e Débito", "Tickets"];
+  const temTarifaLancada = lancs.some((l) => l.dre_categorias?.tipo === "tarifa" && CATS_TARIFA.includes(l.dre_categorias?.nome ?? ""));
+  let tarifaCalculada = 0;
+  if (!temTarifaLancada && mes >= "2026-10") {
+    const conf = await buscarConferencia(supabase, mes);
+    const t = taxaDoMes(conf.grupos, conf.fixos);
+    const partes = [
+      { nome: "Cartão de Crédito e Débito (calculado)", total: t.cartao, ordem: 0 },
+      { nome: "Tickets / vales (calculado)", total: t.vales, ordem: 1 },
+    ].filter((x) => x.total > 0);
+    for (const x of partes) {
+      porCategoria.set(`tarifa|${x.nome}`, { nome: x.nome, tipo: "tarifa", grupo: "Tarifas", ordem: x.ordem, total: x.total });
+      tarifaCalculada += x.total;
+    }
+    if (tarifaCalculada > 0) {
+      porTipo["tarifa"] = (porTipo["tarifa"] ?? 0) + tarifaCalculada;
+      const g = porGrupo.get("Tarifas");
+      if (g) g.total += tarifaCalculada;
+      else porGrupo.set("Tarifas", { tipo: "tarifa", total: tarifaCalculada });
+    }
+  }
+
   // "Mostrar todas": semeia as categorias/grupos zerados para o DRE completo.
   if (mostrarTodas) {
     const { data: allCats } = await supabase
@@ -206,6 +235,13 @@ export default async function DrePage({
               {fonteFat.externo > 0 ? ` (com ${fonteFat.externo.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} do delivery que rodou no Suitable até 26/11)` : ""}.
             </p>
           )}
+          {tarifaCalculada > 0 && (
+            <p className="mt-1 text-xs text-texto-fraco">
+              Tarifas de cartão calculadas pela{" "}
+              <Link href={`/financeiro/maquininhas?mes=${mes}`} className="underline">conferência das maquininhas</Link>{" "}
+              (o que passou × taxa combinada + aluguel das máquinas).{mes <= "2026-11" ? " Fica de fora o cartão do delivery que rodou no Suitable até 26/11." : ""}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Link href={`/financeiro/dre?mes=${desloca(mes, -1)}`} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">‹</Link>
@@ -243,6 +279,9 @@ export default async function DrePage({
         ))}
         {cmo !== 0 && <Linha pct={pct} label="(-) CMO Variável" valor={cmo} neg />}
         {tarifa !== 0 && <Linha pct={pct} label="(-) Tarifas de cartão/marketplace" valor={tarifa} neg />}
+        {tarifa !== 0 && cats("tarifa").map((c) => (
+          <Linha pct={pct} key={c.nome} label={c.nome} valor={c.total} ind neg />
+        ))}
         {imposto !== 0 && <Linha pct={pct} label="(-) Impostos (Simples)" valor={imposto} neg />}
         <Linha pct={pct} label="(=) Margem de Contribuição" valor={margem} bold />
 

@@ -78,6 +78,50 @@ export function lerTaxas(cfg: Record<string, string>): Taxas {
   return { pct, antecipacao };
 }
 
+/** Custos fixos das máquinas por mês, descontados dos depósitos (por isso não
+ *  aparecem no extrato como saída). Out/2026 pela Sifra. `vale`: vai pra linha
+ *  "Tickets" do DRE; os outros, pra "Cartão de Crédito e Débito". Dá pra trocar
+ *  em pdv_config "maquininha_fixos" = [{"nome":"…","valor":143.5,"vale":false}]. */
+export type Fixo = { nome: string; valor: number; vale: boolean };
+export const FIXOS_PADRAO: Fixo[] = [
+  { nome: "Aluguel da máquina Sicredi", valor: 143.5, vale: false },
+  { nome: "Aluguel da máquina Vero", valor: 319.2, vale: false },
+  { nome: "Conectividade Vero", valor: 25, vale: false },
+  { nome: "Conectividade Lecard", valor: 66.5, vale: true },
+];
+
+export function lerFixos(cfg: Record<string, string>): Fixo[] {
+  if (!cfg.maquininha_fixos) return FIXOS_PADRAO;
+  try {
+    const lista = JSON.parse(cfg.maquininha_fixos) as unknown;
+    if (!Array.isArray(lista)) return FIXOS_PADRAO;
+    return lista
+      .map((f) => ({ nome: String((f as Fixo)?.nome ?? "").trim().slice(0, 60), valor: Number((f as Fixo)?.valor), vale: !!(f as Fixo)?.vale }))
+      .filter((f) => f.nome && Number.isFinite(f.valor) && f.valor > 0);
+  } catch {
+    return FIXOS_PADRAO;
+  }
+}
+
+/** Taxa do mês pro DRE: o que as máquinas ficaram das vendas (taxa combinada
+ *  sobre o que passou) mais os fixos, separado em cartão e vales. */
+export function taxaDoMes(grupos: ResumoGrupo[], fixos: Fixo[]): { cartao: number; vales: number; vendido: number } {
+  let cartao = 0;
+  let vales = 0;
+  let vendido = 0;
+  for (const g of grupos) {
+    vendido += g.vendido;
+    if (g.grupo.tipo === "voucher") vales += g.taxaEsperada;
+    else cartao += g.taxaEsperada;
+  }
+  if (vendido > 0)
+    for (const f of fixos) {
+      if (f.vale) vales += f.valor;
+      else cartao += f.valor;
+    }
+  return { cartao: r2(cartao), vales: r2(vales), vendido: r2(vendido) };
+}
+
 /** Taxa total (%) que a venda paga: a da bandeira (ou a geral do grupo) e, no
  *  crédito do Sicredi, a antecipação por cima. */
 export function taxaDaVenda(t: Taxas, grupo: string, bandeira: string): number {

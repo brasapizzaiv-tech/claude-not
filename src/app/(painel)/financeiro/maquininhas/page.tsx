@@ -1,21 +1,8 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
-import {
-  conferir,
-  diaSP,
-  fimDoMes,
-  grupoDaVendaAvulsa,
-  grupoDaVendaTef,
-  grupoDoDeposito,
-  lerTaxas,
-  somarDiasISO,
-  type Deposito,
-  type LinhaPagamento,
-  type ResumoGrupo,
-  type Venda,
-} from "@/lib/maquininhas";
+import { fimDoMes, somarDiasISO, taxaDoMes, type LinhaPagamento, type ResumoGrupo } from "@/lib/maquininhas";
+import { buscarConferencia } from "@/lib/maquininhas-busca";
 
 export const metadata = { title: "Maquininhas · Financeiro" };
 
@@ -23,7 +10,6 @@ export const metadata = { title: "Maquininhas · Financeiro" };
 // × o que caiu na conta, dia a dia, e a taxa que cada uma cobrou de verdade.
 
 const PRIMEIRO_MES = "2026-10"; // pinpad desde 07/10/2026
-const BANCOS = ["Sicredi", "Banrisul", "Sicoob"];
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const pct = (n: number) => `${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
@@ -42,82 +28,14 @@ export default async function MaquininhasPage({ searchParams }: { searchParams: 
   const meses: string[] = [];
   for (let m = PRIMEIRO_MES; m <= mesAtual; m = mesSeguinte(m)) meses.push(m);
   const mes = sp.mes && meses.includes(sp.mes) ? sp.mes : mesAtual;
-  const ini = `${mes}-01`;
   const fim = fimDoMes(mes);
-  // Vendas desde 12 dias antes (as do fim do mês passado que caem neste mês);
-  // depósitos até 12 dias depois (as do fim deste mês que caem no outro).
-  const vendaDe = `${somarDiasISO(ini, -12)}T03:00:00.000Z`;
-  const vendaAte = `${somarDiasISO(fim, 1)}T03:00:00.000Z`;
 
   const supabase = await createClient();
-  const [tef, avulsas, creditos, ultimos, { data: cfgRows }] = await Promise.all([
-    buscarTodas<{ criado_em: string; rede: string | null; produto: string | null; bandeira: string | null; valor: number }>((de, ate) =>
-      supabase
-        .from("tef_transacoes")
-        .select("criado_em, rede, produto, bandeira, valor")
-        .in("status", ["confirmada", "aprovada"])
-        .gte("criado_em", vendaDe)
-        .lt("criado_em", vendaAte)
-        .order("criado_em")
-        .order("id")
-        .range(de, ate),
-    ),
-    buscarTodas<{ criado_em: string; forma_pagamento: string | null; bandeira: string | null; valor: number }>((de, ate) =>
-      supabase
-        .from("pdv_caixa_mov")
-        .select("criado_em, forma_pagamento, bandeira, valor")
-        .eq("tipo", "venda")
-        .is("tef_nsu", null)
-        .ilike("forma_pagamento", "%cart%")
-        .gte("criado_em", vendaDe)
-        .lt("criado_em", vendaAte)
-        .order("criado_em")
-        .order("id")
-        .range(de, ate),
-    ),
-    buscarTodas<{ data: string; valor: number; descricao: string | null; banco: string | null }>((de, ate) =>
-      supabase
-        .from("transacoes_banco")
-        .select("data, valor, descricao, banco")
-        .gt("valor", 0)
-        .gte("data", ini)
-        .lte("data", somarDiasISO(fim, 12))
-        .order("data")
-        .order("id")
-        .range(de, ate),
-    ),
-    Promise.all(
-      BANCOS.map((b) =>
-        supabase.from("transacoes_banco").select("data").eq("banco", b).order("data", { ascending: false }).limit(1).maybeSingle(),
-      ),
-    ),
-    supabase.from("pdv_config").select("chave, valor").eq("chave", "maquininha_taxas"),
-  ]);
-
-  const cfg: Record<string, string> = {};
-  for (const r of (cfgRows as { chave: string; valor: string }[] | null) ?? []) cfg[r.chave] = r.valor;
-  const taxas = lerTaxas(cfg);
-  const extratoAte: Record<string, string | undefined> = {};
-  BANCOS.forEach((b, i) => (extratoAte[b] = (ultimos[i].data as { data: string } | null)?.data ?? undefined));
-
-  const vendas: Venda[] = [];
-  for (const t of tef) {
-    const k = grupoDaVendaTef(t.rede, t.produto, t.bandeira);
-    if (k) vendas.push({ dia: diaSP(t.criado_em), ...k, valor: Number(t.valor), avulsa: false });
-  }
-  for (const t of avulsas) {
-    const k = grupoDaVendaAvulsa(t.forma_pagamento, t.bandeira);
-    if (k) vendas.push({ dia: diaSP(t.criado_em), ...k, valor: Number(t.valor), avulsa: true });
-  }
-  const depositos: Deposito[] = [];
-  for (const d of creditos) {
-    const k = grupoDoDeposito(d.descricao, d.banco);
-    if (k) depositos.push({ dia: d.data, ...k, valor: Number(d.valor), banco: d.banco ?? "", descricao: d.descricao ?? "" });
-  }
-
-  const grupos = conferir(mes, vendas, depositos, taxas, extratoAte);
+  const { grupos, taxas, fixos, extratoAte } = await buscarConferencia(supabase, mes);
+  const doMes = taxaDoMes(grupos, fixos);
+  const fixosMes = doMes.vendido > 0 ? fixos.reduce((s, f) => s + f.valor, 0) : 0;
   const vendido = grupos.reduce((s, g) => s + g.vendido, 0);
-  const taxaTotal = grupos.reduce((s, g) => s + g.taxaEsperada, 0);
+  const taxaTotal = doMes.cartao + doMes.vales;
   const caiu = grupos.reduce((s, g) => s + g.recebido, 0);
   const aReceber = grupos.reduce((s, g) => s + g.aReceber, 0);
   const comDiferenca = grupos.reduce((s, g) => s + g.divergencias, 0);
@@ -170,7 +88,7 @@ export default async function MaquininhasPage({ searchParams }: { searchParams: 
           <span className="rotulo !text-painel-foco-rotulo">Taxas das maquininhas em {nomeMes(mes)}</span>
           <p className="numero-grande mt-1.5 text-[36px]">{brl(taxaTotal)}</p>
           <p className="mt-0.5 text-[12.5px] text-painel-foco-suave">
-            {vendido ? pct((taxaTotal / vendido) * 100) : "—"} de {brl(vendido)} no cartão, pelas taxas combinadas.
+            {vendido ? pct((taxaTotal / vendido) * 100) : "—"} de {brl(vendido)} no cartão, pelas taxas combinadas{fixosMes > 0 ? `, com ${brl(fixosMes)} de aluguel e conectividade das máquinas` : ""}. Vai pro DRE nos meses sem a taxa real lançada.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
