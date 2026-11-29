@@ -457,7 +457,7 @@ export function BancoTabela({
                                 <button
                                   type="button"
                                   onClick={novaParte}
-                                  className="btn-mini mt-2 block"
+                                  className="btn-mini mt-2 flex"
                                 >
                                   ＋ dividir em várias categorias (fatura do cartão, compra grande)
                                 </button>

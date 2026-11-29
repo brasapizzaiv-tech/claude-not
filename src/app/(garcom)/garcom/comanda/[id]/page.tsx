@@ -145,7 +145,7 @@ export default async function GarcomComandaPage({
   return (
     <div className="mx-auto max-w-xl p-4 pb-24">
       <div className="mb-3 flex items-center justify-between">
-        <Link href="/garcom" className="text-sm text-texto-fraco hover:text-orange-600">
+        <Link href="/garcom" className="btn-mini">
           ← Mesas
         </Link>
         <span className="text-sm font-semibold text-zinc-700 dark:text-texto-suave">
@@ -175,7 +175,7 @@ export default async function GarcomComandaPage({
                         <FormConfirmado action={removerItemComanda} className="inline" pergunta={`Tirar ${i.descricao} da comanda?`} detalhe="Fica registrado em Cancelados." okTexto="Tirar o item">
                           <input type="hidden" name="id" value={i.id} />
                           <input type="hidden" name="comanda_id" value={comanda.id} />
-                          <Enviar className="text-texto-suave hover:text-urgente-texto dark:text-texto-fraco">×</Enviar>
+                          <Enviar className="btn-icone btn-perigo">×</Enviar>
                         </FormConfirmado>
                       )}
                     </td>

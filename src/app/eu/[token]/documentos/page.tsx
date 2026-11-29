@@ -22,7 +22,7 @@ export default async function MeusDocumentosPage({ params }: { params: Promise<{
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <p className="text-texto-suave">Entre com o seu PIN de novo pra ver os documentos.</p>
-        <Link href={`/eu/${token}`} className="mt-3 inline-block min-h-11 text-sm font-semibold text-texto-marca">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini mt-3">← Voltar</Link>
       </div>
     );
   }
@@ -34,7 +34,7 @@ export default async function MeusDocumentosPage({ params }: { params: Promise<{
 
   return (
     <div className="mx-auto min-h-screen max-w-md bg-superficie-suave p-4 pb-24">
-      <Link href={`/eu/${token}`} className="inline-flex min-h-11 items-center text-sm text-texto-suave">← Voltar</Link>
+      <Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>
       <h1 className="mt-1 flex items-center gap-2 font-numero text-2xl font-bold tracking-apertada text-texto"><Icone nome="checklist" tamanho={20} /> Meus documentos</h1>
       <p className="mb-4 text-sm text-texto-suave">Abra, leia e assine o que a gestão mandou.</p>
 

@@ -110,7 +110,7 @@ export default async function GarcomPage() {
         <h1 className="flex items-center gap-2 font-numero text-2xl font-bold tracking-apertada"><Icone nome="garcom" tamanho={19} /> Mesas</h1>
         {sessao.viaColab && sessao.avulso && <span className="text-xs text-texto-suave">{sessao.nome}</span>}
         {sessao.viaColab && !sessao.avulso && sessao.token && (
-          <Link href={`/eu/${sessao.token}`} className="text-xs text-texto-suave">{sessao.nome} · voltar pro meu app</Link>
+          <Link href={`/eu/${sessao.token}`} className="link">{sessao.nome} · voltar pro meu app</Link>
         )}
       </div>
       <BuscaComanda mesas={nomes} />

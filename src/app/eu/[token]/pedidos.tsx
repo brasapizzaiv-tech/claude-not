@@ -264,7 +264,7 @@ export function PedidoCard({
                     disabled={salvando}
                     title="Remover item"
                     aria-label="Remover item"
-                    className="min-h-11 min-w-11 shrink-0 text-texto-fraco hover:text-urgente-texto disabled:opacity-50"
+                    className="btn-icone shrink-0"
                   >
                     ✕
                   </button>

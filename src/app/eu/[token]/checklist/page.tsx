@@ -23,7 +23,7 @@ export default async function ChecklistColabPage({
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <p className="text-texto-suave">Esta tela é só pra quem tem um setor de checklist liberado — ou entre com o PIN de novo.</p>
-        <Link href={`/eu/${token}`} className="mt-3 inline-block text-sm text-orange-600">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini mt-3">← Voltar</Link>
       </div>
     );
   }
@@ -60,7 +60,7 @@ export default async function ChecklistColabPage({
   return (
     <div className="mx-auto min-h-screen max-w-md bg-superficie-suave p-4 pb-24">
       <div className="flex items-center justify-between">
-        <Link href={`/eu/${token}`} className="text-sm text-texto-suave">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>
         <span className="text-xs text-texto-fraco">{colab.nome.split(" ")[0]}</span>
       </div>
       <ChecklistApp token={token} dia={dia} listas={listas} momentoAgora={core.momentoAgora()} />

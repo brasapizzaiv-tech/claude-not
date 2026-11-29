@@ -162,9 +162,9 @@ export function FolgaApp({
 
       <div className="rounded-cartao border border-borda bg-painel-cartao p-3">
         <div className="mb-2 flex items-center justify-between">
-          <button aria-label="Anterior" onClick={() => navega(-1)} disabled={mesAtual} className="text-sm text-zinc-500 disabled:opacity-30">‹</button>
+          <button aria-label="Anterior" onClick={() => navega(-1)} disabled={mesAtual} className="btn-icone">‹</button>
           <h3 className="text-sm font-bold">{MESES[mes]} {ano}</h3>
-          <button aria-label="Próximo" onClick={() => navega(1)} className="text-sm text-zinc-500">›</button>
+          <button aria-label="Próximo" onClick={() => navega(1)} className="btn-icone">›</button>
         </div>
         <div className="grid grid-cols-7 gap-1 text-center text-mini font-semibold text-zinc-400">
           {DIAS.map((d) => <div key={d}>{d}</div>)}
@@ -182,7 +182,7 @@ export function FolgaApp({
         <div className="mt-3 rounded-cartao border border-blue-500/30 bg-painel-cartao p-4">
           <div className="flex items-center justify-between">
             <h2 className="font-bold">{DIAS[dow(sel)]}, {fmtData(sel)}</h2>
-            <button onClick={() => setSel(null)} className="text-sm text-zinc-500">fechar</button>
+            <button onClick={() => setSel(null)} className="btn-mini">Fechar</button>
           </div>
 
           {travadoSel ? (
@@ -262,9 +262,9 @@ export function FolgaApp({
                     <button
                       disabled={proc}
                       onClick={async () => { if (await confirmar("Cancelar este pedido?", { perigo: true, okTexto: "Cancelar o pedido" })) start(async () => { await cancelarMeuPedido(token, p.id); router.refresh(); }); }}
-                      className="shrink-0 text-xs text-urgente-texto underline"
+                      className="btn-mini btn-perigo shrink-0"
                     >
-                      cancelar
+                      Cancelar
                     </button>
                   )}
                 </li>

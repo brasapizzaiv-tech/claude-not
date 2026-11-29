@@ -329,7 +329,7 @@ function PainelPedido({ p, nowMs, proc, entregadores, avancar, irPara, trocarEnt
         {p.status === "pendente" && (
           <button type="button" onClick={recusar} disabled={proc} className="min-h-11 rounded-controle px-2 font-semibold text-painel-foco-suave underline">Recusar</button>
         )}
-        <Link href={`/delivery/${p.id}`} className="ml-auto flex min-h-11 items-center font-semibold text-painel-foco-rotulo hover:underline">Abrir pedido</Link>
+        <Link href={`/delivery/${p.id}`} className="btn-foco ml-auto">Abrir pedido</Link>
       </div>
     </div>
   );

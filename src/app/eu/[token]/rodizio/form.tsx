@@ -97,7 +97,7 @@ export function RodizioForm({ token, sabores }: { token: string; sabores: SaborR
         {sabor ? (
           <div className="flex items-center justify-between rounded-cartao bg-orange-500 px-3 py-3 text-marca-sobre-primaria">
             <span className="inline-flex items-center gap-1.5 font-bold"><Icone nome={sabor.tipo === "doce" ? "bolo" : "pizza"} tamanho={14} /> {sabor.nome}</span>
-            <button type="button" onClick={() => { setSabor(null); setTimeout(() => buscaRef.current?.focus(), 30); }} className="text-sm underline">trocar</button>
+            <button type="button" onClick={() => { setSabor(null); setTimeout(() => buscaRef.current?.focus(), 30); }} className="btn-mini">Trocar</button>
           </div>
         ) : (
           <>
@@ -187,7 +187,7 @@ export function RodizioForm({ token, sabores }: { token: string; sabores: SaborR
                     </span>
                     <span className="text-xs text-texto-suave">{tempoEspera(p.criado_em, agora)}</span>
                     {p.status === "pendente" && (
-                      <button aria-label="Fechar" type="button" onClick={() => cancelar(p.id)} className="text-xs text-texto-fraco hover:text-urgente-texto">✕</button>
+                      <button aria-label="Fechar" type="button" onClick={() => cancelar(p.id)} className="btn-icone btn-perigo">✕</button>
                     )}
                   </li>
                 );

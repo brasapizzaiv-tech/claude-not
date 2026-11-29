@@ -48,7 +48,7 @@ export function TesteNota() {
               {res.numero && <p>Número: {res.numero}</p>}
               {res.chave && <p className="break-all text-xs">Chave: {res.chave}</p>}
               {res.urlDanfe && (
-                <a href={res.urlDanfe} target="_blank" rel="noopener noreferrer" className="btn-mini mt-1 inline-block">
+                <a href={res.urlDanfe} target="_blank" rel="noopener noreferrer" className="btn-mini mt-1">
                   Abrir DANFE (PDF)
                 </a>
               )}

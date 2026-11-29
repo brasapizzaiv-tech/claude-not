@@ -136,7 +136,7 @@ export function FornecedoresClient({
                       )}
                       <BotaoAcao
                         aoClicar={() => alternarAtivoFornecedor(f.id, !f.ativo)}
-                        className={f.ativo ? "btn-mini btn-perigo" : "btn-mini"}
+                        className="btn-mini"
                       >
                         {f.ativo ? "Desativar" : "Reativar"}
                       </BotaoAcao>

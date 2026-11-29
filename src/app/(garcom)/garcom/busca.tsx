@@ -89,7 +89,7 @@ export function BuscaComanda({ mesas }: { mesas: string[] }) {
         <div className="area-segura fixed inset-0 z-[65] flex flex-col bg-painel-fundo text-texto">
           <div className="flex items-center justify-between border-b border-borda p-3">
             <span className="text-lg font-bold">Abrir comanda</span>
-            <button aria-label="Fechar" onClick={() => setAbrirCod(null)} className="text-texto-suave">✕</button>
+            <button aria-label="Fechar" onClick={() => setAbrirCod(null)} className="btn-icone">✕</button>
           </div>
           <div className="flex-1 overflow-y-auto p-3">
             <p className="mb-3 text-sm text-texto-suave">

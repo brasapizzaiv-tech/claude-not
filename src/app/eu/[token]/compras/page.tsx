@@ -13,7 +13,7 @@ export default async function ComprasColabPage({ params }: { params: Promise<{ t
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <p className="text-texto-suave">Entre com o PIN de novo pra fazer o pedido.</p>
-        <Link href={`/eu/${token}`} className="mt-3 inline-block text-sm text-orange-600">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini mt-3">← Voltar</Link>
       </div>
     );
   }
@@ -22,7 +22,7 @@ export default async function ComprasColabPage({ params }: { params: Promise<{ t
 
   return (
     <div className="mx-auto min-h-screen max-w-md bg-superficie-suave p-4 pb-16">
-      <Link href={`/eu/${token}`} className="text-sm text-texto-suave">← Voltar</Link>
+      <Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>
       <h1 className="mt-2 mb-1 text-xl font-bold text-texto"><Icone nome="ferramenta" tamanho={18} className="mr-2" /> Compra ou manutenção</h1>
       <p className="mb-4 text-sm text-texto-suave">
         Olá, {colab.nome.split(" ")[0]} — faltou algo ou alguma coisa precisa de conserto? Anota aqui que o Rafael vê na lista dele.

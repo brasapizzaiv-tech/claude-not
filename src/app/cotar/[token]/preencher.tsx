@@ -635,9 +635,9 @@ export function CotarPreencher({
                           <button
                             type="button"
                             onClick={() => removeExtra(p.produto_id, i)}
-                            className="text-xs text-zinc-400 hover:text-urgente-texto"
+                            className="btn-mini"
                           >
-                            remover
+                            Tirar
                           </button>
                         </div>
                         <input aria-label="Marca (ex.: Sadia, Seara...)"
@@ -692,7 +692,7 @@ export function CotarPreencher({
                       <button
                         type="button"
                         onClick={() => addExtra(p.produto_id)}
-                        className="mt-2 text-xs font-medium text-info-texto hover:underline"
+                        className="btn-mini mt-2"
                       >
                         + Tenho outra marca deste item
                       </button>

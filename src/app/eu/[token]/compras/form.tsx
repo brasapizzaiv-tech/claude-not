@@ -105,8 +105,8 @@ export function ComprasColab({ token, lista }: { token: string; lista: Solicitac
             {pendentes.map((s) => (
               <li key={s.id} className="cartao p-3">
                 <Linha s={s} />
-                <button onClick={() => cancelar(s.id)} disabled={proc} className="mt-2 text-xs text-texto-suave underline">
-                  desistir do pedido
+                <button onClick={() => cancelar(s.id)} disabled={proc} className="btn-mini mt-2">
+                  Desistir do pedido
                 </button>
               </li>
             ))}

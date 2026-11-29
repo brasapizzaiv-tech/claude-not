@@ -103,7 +103,7 @@ export function EntregaObrigatoria({
         {modo === "conferir" && (
           <div className="mt-4">
             <PedidoCard token={token} pedido={p} produtos={produtos} abertoInicial onConfirmado={proximo} />
-            <button onClick={() => setModo("pergunta")} className="mt-3 w-full py-2 text-sm text-texto-fraco">voltar</button>
+            <button onClick={() => setModo("pergunta")} className="btn-mini mt-3 w-full">Voltar</button>
           </div>
         )}
 
@@ -123,7 +123,7 @@ export function EntregaObrigatoria({
             <BotaoAcao aoClicar={() => responder("nao_veio")} className="mt-3 w-full rounded-cartao bg-red-600 py-3 text-base font-bold text-white">
               Confirmar: não veio
             </BotaoAcao>
-            <button onClick={() => setModo("pergunta")} className="mt-2 w-full py-2 text-sm text-texto-fraco">voltar</button>
+            <button onClick={() => setModo("pergunta")} className="btn-mini mt-2 w-full">Voltar</button>
           </div>
         )}
 

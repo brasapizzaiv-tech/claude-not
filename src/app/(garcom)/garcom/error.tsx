@@ -10,7 +10,7 @@ export default function GarcomErro({ reset }: { error: Error; reset: () => void 
       <p className="text-lg font-bold">Deu um erro aqui</p>
       <p className="text-sm text-texto-suave">Pode ser a internet. Tente de novo; se continuar, avise o caixa.</p>
       <button onClick={reset} className="btn-principal">Tentar de novo</button>
-      <a href="/garcom" className="text-sm text-blue-400">Voltar pro início</a>
+      <a href="/garcom" className="btn-mini">Voltar pro início</a>
     </div>
   );
 }

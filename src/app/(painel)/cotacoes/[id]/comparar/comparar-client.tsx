@@ -922,13 +922,9 @@ export function CompararClient({
                       <button
                         type="button"
                         onClick={() => toggleDividir(p.produto_id)}
-                        className={`mt-0.5 block w-full text-right text-mini ${
-                          dividindo.has(p.produto_id)
-                            ? "font-medium text-orange-600"
-                            : "text-texto-fraco hover:text-orange-600"
-                        }`}
+                        className={`btn-mini mt-0.5 ml-auto flex ${dividindo.has(p.produto_id) ? "text-texto-marca" : ""}`}
                       >
-                        {dividindo.has(p.produto_id) ? <span className="inline-flex items-center gap-1"><Icone nome="cortar" tamanho={12} /> dividido</span> : "dividir"}
+                        {dividindo.has(p.produto_id) ? <span className="inline-flex items-center gap-1"><Icone nome="cortar" tamanho={12} /> Dividido</span> : "Dividir"}
                       </button>
                     </td>
                     <td className="px-3 py-2 text-right align-top">

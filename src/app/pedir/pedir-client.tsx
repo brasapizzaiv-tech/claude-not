@@ -527,7 +527,7 @@ export function PedirClient({
     return (
       <Casca onMeusPedidos={() => setFase("menu")}>
         <div className="p-4">
-          <button onClick={() => setFase("menu")} className="mb-3 min-h-11 text-sm font-semibold text-texto-marca">← Voltar pro cardápio</button>
+          <button onClick={() => setFase("menu")} className="btn-mini mb-3">← Voltar pro cardápio</button>
           <h1 className="mb-3 flex items-center gap-2 text-xl font-bold"><Icone nome="lista" tamanho={19} /> Meus pedidos</h1>
           <div className="mb-4 flex gap-2">
             <input aria-label="Seu telefone com DDD" autoComplete="tel-national" type="tel" value={histTel} onChange={(e) => setHistTel(e.target.value)} inputMode="tel" placeholder="Seu telefone com DDD" className="flex-1 min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco " />
@@ -606,7 +606,7 @@ export function PedirClient({
     return (
       <Casca onMeusPedidos={() => setFase("historico")}>
         <div className="p-4 pb-48">
-          <button onClick={voltar} className="mb-2 min-h-11 text-sm font-semibold text-texto-marca">← {etapa === 1 ? "Voltar pro cardápio" : "Voltar"}</button>
+          <button onClick={voltar} className="btn-mini mb-2">← {etapa === 1 ? "Voltar pro cardápio" : "Voltar"}</button>
 
           {/* Onde o cliente está: 1 Pedido · 2 Seus dados · 3 Entrega · 4 Pagamento */}
           <ol className="mb-4 grid grid-cols-4 gap-1.5" aria-label="Etapas do pedido">

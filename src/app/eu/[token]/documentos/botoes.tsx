@@ -22,7 +22,7 @@ export function BotoesDocumento({ token, docId, nome, soAbrir }: { token: string
     if (!r.ok) { void avisar(r.erro); return; }
     router.refresh();
   }
-  if (soAbrir) return <BotaoAcao aoClicar={abrir} className="min-h-11 shrink-0 px-2 text-sm font-semibold text-texto-marca">abrir</BotaoAcao>;
+  if (soAbrir) return <BotaoAcao aoClicar={abrir} className="btn-mini shrink-0">Abrir</BotaoAcao>;
   return (
     <div className="mt-3 grid grid-cols-2 gap-2">
       <BotaoAcao aoClicar={abrir} className="btn-secundario text-sm">Abrir</BotaoAcao>

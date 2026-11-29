@@ -21,7 +21,7 @@ export default async function NovaEtiquetaColabPage({ params }: { params: Promis
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <p className="text-texto-suave">Você não tem acesso a etiquetas.</p>
-        <Link href={`/eu/${token}`} className="mt-3 inline-block text-sm text-orange-600">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini mt-3">← Voltar</Link>
       </div>
     );
   }
@@ -42,7 +42,7 @@ export default async function NovaEtiquetaColabPage({ params }: { params: Promis
 
   return (
     <div className="mx-auto min-h-screen max-w-md bg-superficie-suave p-4">
-      <Link href={`/eu/${token}`} className="text-sm text-texto-suave">← Voltar</Link>
+      <Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>
       <h1 className="mt-2 mb-1 text-xl font-bold text-texto"><Icone nome="etiqueta" tamanho={18} className="mr-2" /> Nova etiqueta</h1>
       <p className="mb-4 text-sm text-texto-suave">Olá, {colab.nome.split(" ")[0]} — escolha o item, confira e imprima.</p>
       <EtiquetaColabForm

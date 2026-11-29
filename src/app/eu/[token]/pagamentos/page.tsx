@@ -24,7 +24,7 @@ export default async function PagamentosColabPage({ params }: { params: Promise<
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <p className="text-texto-suave">Entre com o seu PIN de novo pra ver os pagamentos.</p>
-        <Link href={`/eu/${token}`} className="mt-3 inline-block text-sm text-orange-600">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini mt-3">← Voltar</Link>
       </div>
     );
   }
@@ -69,7 +69,7 @@ export default async function PagamentosColabPage({ params }: { params: Promise<
 
   return (
     <div className="mx-auto min-h-screen max-w-md bg-superficie-suave p-4 pb-24">
-      <Link href={`/eu/${token}`} className="text-sm text-texto-suave">← Voltar</Link>
+      <Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>
       <h1 className="mt-2 mb-1 text-xl font-bold text-texto"><Icone nome="dinheiro" tamanho={18} className="mr-2" /> Meus pagamentos</h1>
       <p className="mb-4 text-sm text-texto-suave">Olá, {String(colab.nome).split(" ")[0]} — aqui está o seu acerto de cada semana.</p>
 

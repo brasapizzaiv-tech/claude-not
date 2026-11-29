@@ -207,7 +207,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
                 {p.endereco.complemento && <div className="text-texto-suave">{p.endereco.complemento}</div>}
                 <div className="text-texto-suave">Bairro: {p.endereco.bairro || "—"} · {p.endereco.cidade || "—"}</div>
                 {p.endereco.referencia && <div className="text-texto-suave">Ref.: {p.endereco.referencia}</div>}
-                <a href={mapaUrl} target="_blank" rel="noreferrer" className="btn-mini mt-1 inline-block">Ver no mapa</a>
+                <a href={mapaUrl} target="_blank" rel="noreferrer" className="btn-mini mt-1">Ver no mapa</a>
               </div>
             ) : (
               <div className="mt-2 flex items-center gap-1.5 font-medium text-texto-suave"><Icone nome="loja" tamanho={14} /> Retirada no balcão</div>

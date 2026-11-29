@@ -496,8 +496,8 @@ export function PreencherClient({
                 Faltam ({faltamAgora})
               </button>
               {soFaltam && faltamAgora < soFaltam.size && (
-                <button type="button" onClick={() => filtrarFaltam(true)} className="text-xs text-zinc-500 underline">
-                  tirar os já feitos
+                <button type="button" onClick={() => filtrarFaltam(true)} className="btn-mini">
+                  Tirar os já feitos
                 </button>
               )}
             </div>
@@ -597,7 +597,7 @@ export function PreencherClient({
                               {p.nome}
                               <span className="ml-1 text-xs font-normal text-zinc-400">({p.unidade})</span>
                             </div>
-                            <button onClick={() => removerExtra(p.id)} className="text-xs text-zinc-400 hover:text-urgente-texto">remover</button>
+                            <button onClick={() => removerExtra(p.id)} className="btn-mini">Tirar</button>
                           </div>
                           {p.sim_nao ? botoesSimNao(p.id) : (
                             <>
@@ -625,7 +625,7 @@ export function PreencherClient({
               {/* Adicionar item fora da lista */}
               <div className="rounded-controle border border-dashed border-borda-forte p-3">
                 {!addAberto ? (
-                  <button onClick={() => setAddAberto(true)} className="w-full text-sm font-semibold text-orange-600">
+                  <button onClick={() => setAddAberto(true)} className="btn-mini w-full">
                     <Icone nome="novo" tamanho={14} className="mr-1" /> Tem um item no estoque que não está na lista? Adicionar
                   </button>
                 ) : (
@@ -641,7 +641,7 @@ export function PreencherClient({
                       <button onClick={buscarAdd} disabled={addBuscando || addBusca.trim().length < 2} className="rounded-controle bg-primaria px-3 py-2 text-sm font-semibold text-marca-sobre-primaria disabled:opacity-50">
                         {addBuscando ? "..." : "Buscar"}
                       </button>
-                      <button aria-label="Fechar" onClick={() => { setAddAberto(false); setAddBusca(""); setAddResultados([]); }} className="text-zinc-400">✕</button>
+                      <button aria-label="Fechar" onClick={() => { setAddAberto(false); setAddBusca(""); setAddResultados([]); }} className="btn-icone">✕</button>
                     </div>
                     {addResultados.length > 0 && (
                       <div className="mt-2 space-y-1">

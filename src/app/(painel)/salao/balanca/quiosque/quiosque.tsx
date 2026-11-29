@@ -1037,7 +1037,7 @@ export function QuiosqueBalanca({
               ))}
             </div>
             {erro && <p role="alert" className="mt-4 text-lg font-bold text-urgente-texto">{erro}</p>}
-            <button onClick={() => setRepesarAberto(false)} className="mt-6 text-lg text-marca-escuro/50 underline">Cancelar</button>
+            <button onClick={() => setRepesarAberto(false)} className="btn-secundario mt-6 min-h-14 px-8 text-lg">Cancelar</button>
           </div>
         </Janela>
       )}
@@ -1082,7 +1082,7 @@ export function QuiosqueBalanca({
               ))}
             </div>
             {erro && <p role="alert" className="mt-3 text-lg text-urgente-texto">{erro}</p>}
-            <button onClick={() => setVirarAberto(false)} className="mt-6 text-lg text-marca-escuro/50 underline">Cancelar</button>
+            <button onClick={() => setVirarAberto(false)} className="btn-secundario mt-6 min-h-14 px-8 text-lg">Cancelar</button>
           </div>
         </Janela>
       )}

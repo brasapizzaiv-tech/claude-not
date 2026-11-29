@@ -514,7 +514,7 @@ function ModalEntregue({ p, proc, onFechar, onOk }: { p: EntregaBoy; proc: boole
           </div>
         )}
         <button onClick={() => onOk(forma, Number(valor.replace(",", ".")) || 0)} disabled={proc} className="w-full rounded-cartao bg-emerald-600 py-3.5 text-base font-bold text-white disabled:opacity-50">✓ Confirmar entrega</button>
-        <button onClick={onFechar} className="mt-2 w-full py-2 text-sm text-texto-fraco">cancelar</button>
+        <button onClick={onFechar} className="btn-mini mt-2 w-full">Cancelar</button>
       </div>
     </div>
   );

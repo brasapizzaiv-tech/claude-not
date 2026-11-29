@@ -101,7 +101,7 @@ export function SheetQuerAdicionar({ itens, onAdd, onFechar }: { itens: Item[]; 
       <div className="w-full max-w-lg rounded-t-[24px] bg-painel-cartao p-5 pb-7" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Quer adicionar?">
         <div className="mb-1 flex items-center justify-between">
           <p className="font-numero text-lg font-bold text-texto">Quer adicionar?</p>
-          <button type="button" onClick={onFechar} aria-label="Fechar" className="flex h-11 w-11 items-center justify-center text-texto-fraco"><Icone nome="fechar" tamanho={18} /></button>
+          <button type="button" onClick={onFechar} aria-label="Fechar" className="btn-icone"><Icone nome="fechar" tamanho={18} /></button>
         </div>
         <p className="mb-2 text-sm text-texto-suave">Combina com o que você escolheu.</p>
         <div className="divide-y divide-borda">
@@ -167,7 +167,7 @@ export function CupomGatilho({ cupom, rotulo, titulo, texto, ate, botao, onAplic
       <div className="cartao-foco w-full max-w-lg p-5" role="dialog" aria-label={titulo} style={{ "--foco": "var(--painel-foco-texto)" } as React.CSSProperties}>
         <div className="flex items-start justify-between gap-2">
           <span className="rotulo !text-painel-foco-rotulo">{rotulo}</span>
-          <button type="button" onClick={onFechar} aria-label="Fechar" className="-mr-2 -mt-2 flex h-11 w-11 items-center justify-center text-painel-foco-suave"><Icone nome="fechar" tamanho={18} /></button>
+          <button type="button" onClick={onFechar} aria-label="Fechar" className="btn-icone -mr-2 -mt-2"><Icone nome="fechar" tamanho={18} /></button>
         </div>
         <p className="numero-grande -mt-1 text-[26px]">{titulo}</p>
         <p className="mt-1 text-sm text-painel-foco-suave">{texto}</p>

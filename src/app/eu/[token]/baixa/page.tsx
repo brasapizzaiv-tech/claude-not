@@ -17,7 +17,7 @@ export default async function BaixaColabPage({ params }: { params: Promise<{ tok
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <p className="text-texto-suave">Você não tem acesso a etiquetas.</p>
-        <Link href={`/eu/${token}`} className="mt-3 inline-block text-sm text-orange-600">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini mt-3">← Voltar</Link>
       </div>
     );
   }

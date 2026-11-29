@@ -271,7 +271,7 @@ function ExecutarLista({
 
   return (
     <div>
-      <button onClick={onVoltar} className="mt-2 text-sm text-texto-suave">← Todas as listas</button>
+      <button onClick={onVoltar} className="btn-mini mt-2">← Todas as listas</button>
       <h1 className="mt-1 text-xl font-bold text-texto">{lista.modelo.nome}</h1>
       <p className="mb-3 text-sm" style={{ color: lista.cor ?? undefined }}>
         {lista.setor} · {ROTULO_MOMENTO[lista.modelo.momento]}

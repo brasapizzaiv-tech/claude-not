@@ -36,7 +36,7 @@ export default async function MeuPontoPage({ params, searchParams }: { params: P
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <p className="text-texto-suave">Entre com o seu PIN de novo pra ver o seu ponto.</p>
-        <Link href={`/eu/${token}`} className="mt-3 inline-block min-h-11 text-sm font-semibold text-texto-marca">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini mt-3">← Voltar</Link>
       </div>
     );
   }
@@ -62,7 +62,7 @@ export default async function MeuPontoPage({ params, searchParams }: { params: P
   if (!e) {
     return (
       <div className="mx-auto min-h-screen max-w-md bg-superficie-suave p-4">
-        <Link href={`/eu/${token}`} className="inline-flex min-h-11 items-center text-sm text-texto-suave">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>
         <p className="cartao mt-3 p-5 text-sm text-texto-suave">O seu cadastro não está marcado pra bater ponto. Fale com a gestão.</p>
       </div>
     );
@@ -80,7 +80,7 @@ export default async function MeuPontoPage({ params, searchParams }: { params: P
 
   return (
     <div className="mx-auto min-h-screen max-w-md bg-superficie-suave p-4 pb-24">
-      <Link href={`/eu/${token}`} className="inline-flex min-h-11 items-center text-sm text-texto-suave">← Voltar</Link>
+      <Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>
       <h1 className="mt-1 flex items-center gap-2 font-numero text-2xl font-bold tracking-apertada text-texto"><Icone nome="relogio" tamanho={20} /> Meu ponto</h1>
       <p className="mb-3 text-sm text-texto-suave">As suas batidas no relógio, do dia 21 ao dia 20.</p>
 

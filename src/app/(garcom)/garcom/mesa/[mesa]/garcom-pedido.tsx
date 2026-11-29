@@ -267,12 +267,12 @@ export function GarcomPedido({
       {/* Topo */}
       <div className="flex items-center justify-between border-b border-borda px-3 py-3">
         <div className="flex items-center gap-2">
-          <Link href="/garcom" className="text-xl text-texto-suave">←</Link>
+          <Link href="/garcom" className="btn-icone">←</Link>
           <span className="text-lg font-bold">{mesa}</span>
         </div>
         <div className="flex items-center gap-4 text-sm font-medium text-blue-400">
-          <button onClick={() => setContaOpen(true)} className="inline-flex items-center gap-1.5"><Icone nome="cupom" tamanho={14} /> Conta</button>
-          <button onClick={() => { setTrocaComanda(comandas[0]?.id ?? ""); setTrocaMesa(""); setTrocaOpen(true); }}>⇄ Trocar mesa</button>
+          <button onClick={() => setContaOpen(true)} className="btn-mini"><Icone nome="cupom" tamanho={14} /> Conta</button>
+          <button onClick={() => { setTrocaComanda(comandas[0]?.id ?? ""); setTrocaMesa(""); setTrocaOpen(true); }} className="btn-mini">⇄ Trocar mesa</button>
         </div>
       </div>
 
@@ -323,9 +323,9 @@ export function GarcomPedido({
                     </div>
                     {q > 0 && (
                       <div className="flex items-center gap-3 rounded-controle border border-blue-500 px-2 py-1">
-                        <button onClick={(e) => { e.stopPropagation(); tiraUm(i.id); }} className="text-lg">{q === 1 ? <Icone nome="lixeira" tamanho={16} titulo="Tirar" /> : "−"}</button>
+                        <button onClick={(e) => { e.stopPropagation(); tiraUm(i.id); }} className="btn-icone">{q === 1 ? <Icone nome="lixeira" tamanho={16} titulo="Tirar" /> : "−"}</button>
                         <span className="w-5 text-center font-bold">{q}</span>
-                        <button aria-label="Mais um" onClick={(e) => { e.stopPropagation(); add(i); }} className="text-lg text-blue-400">+</button>
+                        <button aria-label="Mais um" onClick={(e) => { e.stopPropagation(); add(i); }} className="btn-icone">+</button>
                       </div>
                     )}
                   </div>
@@ -376,7 +376,7 @@ export function GarcomPedido({
         <div className="area-segura fixed inset-0 z-50 flex flex-col bg-painel-fundo">
           <div className="flex items-center justify-between border-b border-borda p-3">
             <span className="text-lg font-bold">Carrinho · {mesa}</span>
-            <button aria-label="Fechar" onClick={() => setCartOpen(false)} className="text-texto-suave">✕</button>
+            <button aria-label="Fechar" onClick={() => setCartOpen(false)} className="btn-icone">✕</button>
           </div>
           <div className="flex-1 overflow-y-auto p-3">
             {cart.length === 0 ? (
@@ -393,9 +393,9 @@ export function GarcomPedido({
                       <button onClick={() => setQtdLinha(l.uid, 0)} className="ml-2 flex min-h-11 items-center rounded-controle border border-borda-forte px-3" aria-label="Tirar"><Icone nome="lixeira" tamanho={16} titulo="Tirar" /></button>
                     ) : (
                     <div className="ml-2 flex items-center gap-3 rounded-controle border border-borda-forte px-2 py-1">
-                      <button onClick={() => setQtdLinha(l.uid, l.qtd - 1)} className="text-lg">{l.qtd === 1 ? <Icone nome="lixeira" tamanho={16} titulo="Tirar" /> : "−"}</button>
+                      <button onClick={() => setQtdLinha(l.uid, l.qtd - 1)} className="btn-icone">{l.qtd === 1 ? <Icone nome="lixeira" tamanho={16} titulo="Tirar" /> : "−"}</button>
                       <span className="w-5 text-center font-bold">{l.qtd}</span>
-                      <button aria-label="Mais um" onClick={() => setQtdLinha(l.uid, l.qtd + 1)} className="text-lg text-blue-400">+</button>
+                      <button aria-label="Mais um" onClick={() => setQtdLinha(l.uid, l.qtd + 1)} className="btn-icone">+</button>
                     </div>
                     )}
                   </div>
@@ -450,7 +450,7 @@ export function GarcomPedido({
         <div className="area-segura fixed inset-0 z-[65] flex flex-col bg-painel-fundo">
           <div className="flex items-center justify-between border-b border-borda p-3">
             <span className="text-lg font-bold">Conta · {mesa}</span>
-            <button aria-label="Fechar" onClick={() => setContaOpen(false)} className="text-texto-suave">✕</button>
+            <button aria-label="Fechar" onClick={() => setContaOpen(false)} className="btn-icone">✕</button>
           </div>
           <div className="flex-1 overflow-y-auto p-3">
             {comandas.length === 0 ? (
@@ -527,7 +527,7 @@ export function GarcomPedido({
         <div className="area-segura fixed inset-0 z-[65] flex flex-col bg-painel-fundo">
           <div className="flex items-center justify-between border-b border-borda p-3">
             <span className="text-lg font-bold">Trocar mesa</span>
-            <button aria-label="Fechar" onClick={() => setTrocaOpen(false)} className="text-texto-suave">✕</button>
+            <button aria-label="Fechar" onClick={() => setTrocaOpen(false)} className="btn-icone">✕</button>
           </div>
           <div className="flex-1 overflow-y-auto p-3">
             {comandas.length === 0 ? (

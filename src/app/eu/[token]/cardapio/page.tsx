@@ -28,7 +28,7 @@ export default async function CardapioColabPage({
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <p className="text-texto-suave">Esta tela é só pra quem tem a liberação de editar o cardápio — ou entre com o PIN de novo.</p>
-        <Link href={`/eu/${token}`} className="mt-3 inline-block text-sm text-orange-600">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini mt-3">← Voltar</Link>
       </div>
     );
   }
@@ -57,7 +57,7 @@ export default async function CardapioColabPage({
   return (
     <div className="mx-auto min-h-screen max-w-md bg-painel-fundo p-4 pb-24">
       <div className="flex items-center justify-between">
-        <Link href={`/eu/${token}`} className="flex min-h-11 items-center text-sm font-semibold text-texto-marca">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>
         <span className="text-xs text-texto-fraco">{colab.nome.split(" ")[0]}</span>
       </div>
       <CardapioApp

@@ -26,7 +26,7 @@ export default async function ReservasAppPage({
     return (
       <div className="mx-auto max-w-md p-6 text-center">
         <p className="text-texto-suave">Esta tela é só pra quem tem a liberação da Recepção. Entre com o PIN de novo ou peça a liberação ao responsável.</p>
-        <Link href={`/eu/${token}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-texto-marca">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini mt-3">← Voltar</Link>
       </div>
     );
   }
@@ -34,7 +34,7 @@ export default async function ReservasAppPage({
   return (
     <div className="min-h-screen bg-painel-fundo">
       <div className="mx-auto flex w-full max-w-xl items-center justify-between px-4 pt-3">
-        <Link href={`/eu/${token}`} className="flex min-h-11 items-center text-sm font-semibold text-texto-marca">← Voltar</Link>
+        <Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>
         <span className="text-xs text-texto-fraco">{colab.nome.split(" ")[0]}</span>
       </div>
       <ReservasHoje

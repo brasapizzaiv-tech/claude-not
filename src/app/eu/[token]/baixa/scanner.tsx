@@ -86,7 +86,7 @@ export function BaixaScanner({ token }: { token: string }) {
       <LeitorQr
         titulo="Dar baixa em lote"
         aoLer={aoLer}
-        voltar={<Link href={`/eu/${token}`} className="flex min-h-11 items-center text-sm text-zinc-300">← Voltar</Link>}
+        voltar={<Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>}
         aviso={flash}
         mensagem={lista.length === 0 ? "Aponte para o QR da etiqueta…" : "Continue lendo as etiquetas…"}
         acima={
@@ -130,7 +130,7 @@ export function BaixaScanner({ token }: { token: string }) {
             {lista.map((it) => (
               <li key={it.id} className="flex items-center justify-between gap-2 rounded-controle bg-zinc-900 px-3 py-2 text-sm">
                 <span className="min-w-0 truncate">{it.produto} <span className="text-zinc-400">· Nº {it.numero}</span></span>
-                <button aria-label={`Tirar ${it.produto} da lista`} onClick={() => remover(it.id)} className="flex h-11 w-11 shrink-0 items-center justify-center text-zinc-400">✕</button>
+                <button aria-label={`Tirar ${it.produto} da lista`} onClick={() => remover(it.id)} className="btn-icone shrink-0">✕</button>
               </li>
             ))}
           </ul>
