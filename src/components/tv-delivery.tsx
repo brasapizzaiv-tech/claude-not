@@ -69,6 +69,20 @@ export function TvPaginaDelivery({ d, agora }: { d: DeliveryTv; agora: number })
 
       {/* Indicadores */}
       <div style={{ display: "flex", gap: vh(16) }}>
+        {/* Meta do salão do turno (rodízio à noite, buffet no almoço) — 28/11/2026. */}
+        {(() => {
+          const s = (d.metas ?? []).find((m) => m.chave === "rodizio" || m.chave === "buffet");
+          if (!s) return null;
+          const bateuS = s.meta != null && s.contador >= s.meta;
+          return (
+            <Card
+              rotulo={`${s.chave === "rodizio" ? "RODÍZIO" : "BUFFET"}${s.meta != null ? ` · META ${s.meta}` : ""}`}
+              valor={String(s.contador)}
+              cor={bateuS ? TV.ok : TV.laranja}
+              linha={s.meta == null ? "pessoas hoje" : bateuS ? "META BATIDA!" : `faltam ${s.meta - s.contador} pessoas`}
+            />
+          );
+        })()}
         <Card rotulo="EM PRODUÇÃO" valor={String(d.emProducao)} cor={TV.texto} linha={d.emProducao ? "pedidos na cozinha" : "nada agora"} />
         <Card
           rotulo="MAIOR TEMPO NA COZINHA"

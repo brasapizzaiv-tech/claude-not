@@ -138,7 +138,7 @@ function TvSimples({ festa = false, delivery, pedidos, agora, semRede, recados, 
         <QuadroRodizio salgadas={salgadas} doces={doces} agora={agora} />
       )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 24px 14px", fontSize: "1.9vh", color: TV.fraco }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 16 }}>Brasa · Rodízio {!mostrarFila && <TvPontos pagina={pagina} total={totalPaginas} />}</span>
+        <span style={{ display: "flex", alignItems: "center", gap: 16 }}>Brasa · Rodízio{(() => { const s = (delivery?.metas ?? []).find((m) => m.chave === "rodizio"); return s ? <span style={{ color: s.meta != null && s.contador >= s.meta ? TV.ok : TV.laranja, fontWeight: 800 }}>hoje {s.contador}{s.meta != null ? ` / meta ${s.meta}` : " pessoas"}</span> : null; })()} {!mostrarFila && <TvPontos pagina={pagina} total={totalPaginas} />}</span>
         <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ width: 14, height: 14, borderRadius: 7, background: semRede ? TV.atraso : TV.ok, display: "inline-block" }} />
           {semRede && <span style={{ color: TV.atraso, fontWeight: 700 }}>SEM CONEXÃO</span>}
