@@ -258,9 +258,9 @@ export function CategoriasDreClient({ linhas }: { linhas: CategoriaDre[] }) {
                             <button
                               onClick={() => comSalvar(async () => { await alternarCategoriaDre(c.id, !c.ativo); })}
                               disabled={salvando}
-                              className="text-xs text-texto-suave hover:text-texto hover:underline"
+                              className="btn-mini"
                             >
-                              {c.ativo ? "desativar" : "reativar"}
+                              {c.ativo ? "Desativar" : "Reativar"}
                             </button>
                             {/* Apagar só aparece quando não há nada preso. A
                                 regra de verdade está no servidor; aqui o botão

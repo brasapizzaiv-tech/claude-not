@@ -88,7 +88,7 @@ export function FiadoClient({ clientes, formas }: { clientes: ClienteFiado[]; fo
                       Receber
                     </button>
                   )}
-                  <button onClick={() => setAberto(aberto === c.id ? null : c.id)} className="text-sm text-texto-suave underline">{aberto === c.id ? "fechar" : "histórico"}</button>
+                  <button onClick={() => setAberto(aberto === c.id ? null : c.id)} className="btn-mini">{aberto === c.id ? "Fechar histórico" : "Histórico"}</button>
                 </div>
               </div>
               {aberto === c.id && (

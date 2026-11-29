@@ -59,7 +59,7 @@ export function JuntarComandas({ ids, aoJuntar }: { ids: string[]; aoJuntar: (id
           <div className="cartao my-6 w-full max-w-md p-5">
             <div className="mb-1 flex items-start justify-between gap-3">
               <h2 className="font-numero text-xl font-bold tracking-apertada text-texto">Juntar na comanda #{principal.numero}</h2>
-              <button type="button" onClick={fechar} aria-label="Fechar" className="flex h-11 w-11 shrink-0 items-center justify-center text-texto-fraco"><Icone nome="fechar" tamanho={18} /></button>
+              <button type="button" onClick={fechar} aria-label="Fechar" className="btn-icone"><Icone nome="fechar" tamanho={18} /></button>
             </div>
             <p className="mb-3 text-sm text-texto-suave">
               {outras.map((c) => `#${c.numero}`).join(", ")} {outras.length > 1 ? "somem" : "some"} e os itens vão para a #{principal.numero}. Como cobrar o buffet? (valores sem os 10%)
