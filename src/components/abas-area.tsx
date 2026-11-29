@@ -14,7 +14,8 @@ export function AbasArea({ conjuntos }: { conjuntos: ConjuntoAbas[] }) {
   useEffect(() => {
     ativa.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [pathname]);
-  if (!atual || SEM_ABAS.some((r) => r.test(pathname))) return null;
+  // Uma aba só (a pessoa só pode ver esta tela da área): não precisa de fileira.
+  if (!atual || atual.conjunto.abas.length < 2 || SEM_ABAS.some((r) => r.test(pathname))) return null;
   return (
     <nav aria-label={atual.conjunto.nome} className="abas-area">
       <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">

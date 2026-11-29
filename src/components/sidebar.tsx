@@ -8,7 +8,7 @@ import { Icone, type NomeIcone } from "@/components/icone";
 import { TEMA_PADRAO, type Tema } from "@/lib/tema";
 import { SeletorTema } from "@/components/seletor-tema";
 import { teclaDe } from "@/lib/atalhos";
-import { ABAS_DELIVERY, enderecosDoConjunto } from "@/lib/abas-areas";
+import { ABAS_DELIVERY, ABAS_FIN_DINHEIRO, ABAS_FIN_RELATORIOS, ABAS_IMPRESSOES, ABAS_RODIZIO, enderecosDoConjunto } from "@/lib/abas-areas";
 
 // Menu lateral — barra estreita só de ícones (72 px).
 //
@@ -190,7 +190,6 @@ export function Sidebar({
         ...so(has("salao"),
           { href: "/salao/cardapio", label: "Cardápio e config", icon: "caderno" },
           { href: "/salao/notas-fiscais", label: "Notas fiscais (NFC-e)", icon: "cupom" },
-          { href: "/salao/cancelados", label: "Cancelados", icon: "documento" },
         ),
       ],
     },
@@ -199,8 +198,7 @@ export function Sidebar({
       itens: [
         ...so(has("salao"), { href: "/salao/balanca", label: "Balança do buffet", icon: "balanca" }),
         ...so(has("rodizio"), { href: "/cozinha", label: "Tablet da cozinha", icon: "pizza" }),
-        ...so(has("rodizio"), { href: "/cozinha/relatorio", label: "Rodízio · relatório", icon: "grafico" }),
-        ...so(has("rodizio"), { href: "/cozinha/recados", label: "Recados da TV", icon: "tv" }),
+        ...so(has("rodizio"), { href: "/cozinha/relatorio", label: "Rodízio", icon: "grafico", ativoEm: enderecosDoConjunto(ABAS_RODIZIO) }),
         ...so(has("etiquetas"), { href: "/etiquetas", label: "Etiquetas de validade", icon: "etiqueta" }),
         ...so(has("fichas"), { href: "/fichas-tecnicas", label: "Fichas técnicas", icon: "caderno" }),
       ],
@@ -225,16 +223,12 @@ export function Sidebar({
         ...so(has("lembretes"), { href: "/lembretes", label: "Lembretes", icon: "sino" }),
         ...so(has("colaboradores"),
           { href: "/colaboradores", label: "Colaboradores", icon: "pessoa" },
-          { href: "/colaboradores/semana", label: "Semana e 10%", icon: "horario" },
-          { href: "/colaboradores/assiduidade", label: "Assiduidade", icon: "relogio" },
-          { href: "/colaboradores/ponto", label: "Relatórios de ponto", icon: "lista" },
+          { href: "/colaboradores/ponto", label: "Ponto", icon: "relogio" },
         ),
         ...so(has("folgas"), { href: "/folgas", label: "Folgas", icon: "folga" }),
         ...so(has("retiradas"), { href: "/retiradas", label: "Compras internas", icon: "compras" }),
         ...so(has("checklists"),
-          { href: "/checklists", label: "Checklists de hoje", icon: "checklist" },
-          { href: "/checklists/revisao", label: "Revisar checklists", icon: "buscar" },
-          { href: "/checklists/modelos", label: "Modelos de checklist", icon: "editar" },
+          { href: "/checklists", label: "Checklists", icon: "checklist" },
         ),
       ],
     },
@@ -243,16 +237,9 @@ export function Sidebar({
       itens: [...(has("financeiro")
         ? ([
             { href: "/financeiro", label: "Movimentações", icon: "dinheiro" },
-            { href: "/financeiro/caixa", label: "Fechamento de caixa", icon: "calculadora" },
-            { href: "/financeiro/cmv", label: "CMV / Consumo", icon: "descendo" },
             { href: "/financeiro/contas", label: "Contas a pagar", icon: "documento" },
-            { href: "/financeiro/orcamento", label: "Orçamento", icon: "alvo" },
-            { href: "/financeiro/banco", label: "Conciliação bancária", icon: "banco" },
-            { href: "/financeiro/fatura", label: "Fatura do cartão", icon: "cartao" },
-            { href: "/financeiro/vendas", label: "Vendas", icon: "compras" },
-            { href: "/financeiro/vendidos", label: "Produtos vendidos", icon: "pizza" },
-            { href: "/financeiro/buffet", label: "Buffet: livre × quilo", icon: "balanca" },
-            { href: "/financeiro/dre", label: "DRE", icon: "subindo" },
+            { href: "/financeiro/caixa", label: "Conferir o dinheiro", icon: "calculadora", ativoEm: enderecosDoConjunto(ABAS_FIN_DINHEIRO) },
+            { href: "/financeiro/dre", label: "Relatórios", icon: "subindo", ativoEm: enderecosDoConjunto(ABAS_FIN_RELATORIOS) },
           ] as Item[])
         : [
             ...so(has("cmv"), { href: "/financeiro/cmv", label: "CMV / Consumo", icon: "descendo" }),
@@ -272,9 +259,10 @@ export function Sidebar({
     {
       key: "config", label: "Configurações", icon: "ajustes", aviso: sugestoes || undefined,
       itens: [
-        ...so(admin, { href: "/fiscal", label: "Config fiscal", icon: "cupom" }, { href: "/fiscal/perfis", label: "Perfis fiscais", icon: "etiqueta" }),
-        ...so(has("impressao"), { href: "/impressao", label: "Central de impressões", icon: "imprimir" }),
-        ...so(has("cotacoes") || has("impressao"), { href: "/downloads", label: "Downloads", icon: "baixar" }),
+        ...so(admin, { href: "/fiscal", label: "Fiscal", icon: "cupom" }),
+        ...so(has("impressao"), { href: "/impressao", label: "Impressões", icon: "imprimir", ativoEm: enderecosDoConjunto(ABAS_IMPRESSOES) }),
+        // Sem a Central de impressões (só cotações): os Downloads seguem no menu.
+        ...so(has("cotacoes") && !has("impressao"), { href: "/downloads", label: "Downloads", icon: "baixar" }),
         ...so(admin || has("impressao") || has("salao"), { href: "/saude", label: "Saúde do sistema", icon: "alerta" }),
         ...so(PERMISSOES_CLIENTES.some((p) => has(p)), { href: "/clientes", label: "Clientes (NF-e)", icon: "cracha" }),
         ...so(admin, { href: "/usuarios", label: "Usuários e permissões", icon: "chave" }),

@@ -11,7 +11,9 @@ import { empresaAtual } from "@/lib/empresa";
 import { ehTema, TEMA_PADRAO, type Tema } from "@/lib/tema";
 import { perfilDaSessao, usuarioDaSessao } from "@/lib/sessao";
 import { modulosDaEmpresa } from "@/lib/modulos-empresa";
-import { empresaTem } from "@/lib/permissoes";
+import { empresaTem, podeAcessar } from "@/lib/permissoes";
+import { AbasArea } from "@/components/abas-area";
+import { TODAS_AREAS } from "@/lib/abas-areas";
 
 // Hoje no fuso de Brasília (UTC−3, sem horário de verão).
 function hojeBR() {
@@ -74,6 +76,12 @@ export default async function PainelLayout({
       : Promise.resolve(0),
   ]);
 
+  // Abas de cada área (plano dos menus, 29/11/2026): só as telas que a pessoa
+  // pode abrir — a mesma regra do menu e do bloqueio de rota.
+  const abasVisiveis = TODAS_AREAS
+    .map((c) => ({ ...c, abas: c.abas.filter((a) => podeAcessar(a.href, admin, permissoes, modulos)) }))
+    .filter((c) => c.abas.length > 0);
+
   return (
     <div className="flex min-h-full flex-1">
       <a
@@ -99,7 +107,7 @@ export default async function PainelLayout({
         empresaNome={marca.nomeCurto}
       />
       <main id="conteudo" className="flex-1 overflow-auto bg-painel-fundo">
-        <NomeEmpresaProvider nome={marca.nome} curto={marca.nomeCurto}>{children}</NomeEmpresaProvider>
+        <NomeEmpresaProvider nome={marca.nome} curto={marca.nomeCurto}><AbasArea conjuntos={abasVisiveis} />{children}</NomeEmpresaProvider>
       </main>
       {/* Ajudante (IA): só aparece quando a chave da Anthropic está configurada. */}
       {process.env.ANTHROPIC_API_KEY ? <Ajudante /> : null}
