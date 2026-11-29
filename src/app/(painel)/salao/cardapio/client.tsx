@@ -748,9 +748,9 @@ function PainelEditar({ item, categorias, temAdicionais, onFechar }: { item: Ite
               Etapas do combo
             </Link>
           )}
-          {!item.combo && temAdicionais && (
+          {!item.combo && (
             <Link href={`/salao/cardapio/adicionais/${item.id}`} className="btn-secundario inline-flex min-h-11 items-center px-4 text-sm">
-              Adicionais
+              {temAdicionais ? "Adicionais" : "+ Adicionais"}
             </Link>
           )}
         </div>
