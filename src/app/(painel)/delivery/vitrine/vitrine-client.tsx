@@ -58,7 +58,7 @@ export function VitrineClient({ d }: { d: DadosVitrine }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="rotulo">
-            <Link href="/delivery" className="hover:text-texto">Delivery</Link>
+            <Link href="/delivery" className="link">Delivery</Link>
           </p>
           <h1 className="mt-1 titulo-pagina">Vitrine do app</h1>
         </div>
@@ -157,7 +157,7 @@ export function VitrineClient({ d }: { d: DadosVitrine }) {
             chave="abandonado" titulo="Carrinho abandonado" explica="Montou o carrinho e saiu sem pedir: quando volta, o cupom aparece no app. Quem deixou o telefone e aceita promoções também recebe no WhatsApp."
             d={d} executar={executar} comMinutos="esperar"
           >
-            <Link href="/delivery/gatilhos" className="text-xs font-semibold text-texto-marca hover:underline">Configurar a mensagem do WhatsApp (gatilho &quot;Carrinho abandonado&quot;)</Link>
+            <Link href="/delivery/gatilhos" className="link">Configurar a mensagem do WhatsApp (gatilho &quot;Carrinho abandonado&quot;)</Link>
           </Gatilho>
           <div className="rounded-controle bg-painel-fundo px-4 py-3 text-xs text-texto-suave">
             <p className="font-semibold text-texto">Regras que valem para os três</p>
@@ -320,7 +320,7 @@ function FormDestaque({ inicial, itens, pizzaTamanhos, pizzaSabores, onFechar, o
       <div className="cartao my-6 w-full max-w-lg p-5" role="dialog" aria-label={inicial.id ? "Editar destaque" : "Novo destaque"}>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-numero text-lg font-bold text-texto">{inicial.id ? "Editar destaque" : "Novo destaque"}</h2>
-          <button type="button" onClick={onFechar} aria-label="Fechar" className="flex h-11 w-11 items-center justify-center text-texto-fraco"><Icone nome="fechar" tamanho={18} /></button>
+          <button type="button" onClick={onFechar} aria-label="Fechar" className="btn-icone"><Icone nome="fechar" tamanho={18} /></button>
         </div>
         <div className="flex flex-col gap-3">
           <label className="text-xs text-texto-suave">Título (aparece grande)
@@ -416,7 +416,7 @@ function FotoDestaque({ url, aoMudar }: { url: string; aoMudar: (u: string) => v
           {subindo ? "Subindo…" : url ? "Trocar foto" : "Escolher foto"}
           <input type="file" accept="image/*" onChange={escolher} disabled={subindo} className="sr-only" />
         </label>
-        {url && !subindo && <button type="button" onClick={() => aoMudar("")} className="min-h-11 text-sm text-texto-fraco hover:text-urgente-texto">Tirar</button>}
+        {url && !subindo && <button type="button" onClick={() => aoMudar("")} className="btn-mini">Tirar</button>}
       </div>
       {msg && <p role="alert" className="mt-1 text-urgente-texto">{msg}</p>}
     </div>

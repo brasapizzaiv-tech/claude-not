@@ -121,7 +121,7 @@ export function FornecedoresClient({
                     <td className="px-4 py-3 text-right">
                       <button
                         onClick={() => abrirEdicao(f)}
-                        className="mr-3 text-orange-600 hover:underline"
+                        className="btn-mini mr-3"
                       >
                         Editar
                       </button>
@@ -129,16 +129,16 @@ export function FornecedoresClient({
                         <BotaoAcao
                           aoClicar={() => alternarPadraoFornecedor(f.id, !f.cotacao_padrao)}
                           title={f.cotacao_padrao ? "Deixar de convidar sempre" : "Entra sozinho em toda cotação nova que tenha item dele"}
-                          className="mr-3 text-texto-suave hover:underline"
+                          className="btn-mini mr-3"
                         >
                           {f.cotacao_padrao ? "Não convidar sempre" : "Sempre convidar"}
                         </BotaoAcao>
                       )}
                       <BotaoAcao
                         aoClicar={() => alternarAtivoFornecedor(f.id, !f.ativo)}
-                        className={f.ativo ? "text-texto-fraco hover:text-urgente-texto" : "font-semibold text-texto-marca hover:underline"}
+                        className={f.ativo ? "btn-mini btn-perigo" : "btn-mini"}
                       >
-                        {f.ativo ? "Inativar" : "Reativar"}
+                        {f.ativo ? "Desativar" : "Reativar"}
                       </BotaoAcao>
                     </td>
                   </tr>

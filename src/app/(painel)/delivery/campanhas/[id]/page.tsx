@@ -59,7 +59,7 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="pagina">
-      <Link href="/delivery/campanhas" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar pras campanhas</Link>
+      <Link href="/delivery/campanhas" className="btn-mini">← Voltar pras campanhas</Link>
       <div className="mb-4 mt-2 flex flex-wrap items-start gap-3">
         <div className="min-w-0">
           <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="megafone" tamanho={19} /> {camp.nome}</h1>

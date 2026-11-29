@@ -81,7 +81,7 @@ export function AtribuirClient({
     <div className="pagina">
       <Link
         href={`/contagens/${contagem.id}`}
-        className="text-sm text-texto-suave hover:text-orange-600"
+        className="btn-mini"
       >
         ← Voltar para a contagem
       </Link>
@@ -97,7 +97,7 @@ export function AtribuirClient({
       {colaboradores.length === 0 && (
         <div className="mt-4 rounded-controle bg-amber-50 px-4 py-3 text-sm text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
           Você ainda não tem colaboradores.{" "}
-          <Link href="/colaboradores" className="font-medium underline">
+          <Link href="/colaboradores" className="link">
             Cadastre um colaborador
           </Link>{" "}
           primeiro.

@@ -137,7 +137,7 @@ export function AgendamentosClient({
                     fd.set("id", a.id);
                     acao(() => excluirAgendamento(fd));
                   }}
-                  className="text-xs text-texto-fraco hover:text-urgente-texto disabled:opacity-60"
+                  className="btn-mini btn-perigo"
                 >
                   Excluir
                 </button>

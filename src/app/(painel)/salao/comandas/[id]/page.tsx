@@ -187,7 +187,7 @@ export default async function ComandaPage({
     <div className="pagina">
       {/* Topo: rótulo + número grande, como as outras telas do layout novo. */}
       <p className="rotulo">
-        <Link href="/salao" className="hover:text-texto">Salão</Link> · comanda{comanda.mesa ? ` · ${comanda.mesa}` : ""}
+        <Link href="/salao" className="link">Salão</Link> · comanda{comanda.mesa ? ` · ${comanda.mesa}` : ""}
       </p>
       <h1 className="mt-1 flex flex-wrap items-center gap-3 titulo-pagina">
         #{comanda.numero}

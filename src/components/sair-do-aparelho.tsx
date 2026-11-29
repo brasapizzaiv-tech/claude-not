@@ -30,7 +30,7 @@ export function SairDoAparelho({ aoSair, className = "" }: { aoSair?: () => Prom
     else window.location.reload();
   }
   return (
-    <button type="button" onClick={sair} disabled={saindo} className={`text-sm text-texto-fraco underline hover:text-texto disabled:opacity-50 ${className}`}>
+    <button type="button" onClick={sair} disabled={saindo} className={`btn-mini ${className}`}>
       {saindo ? "Saindo…" : "Sair deste aparelho"}
     </button>
   );

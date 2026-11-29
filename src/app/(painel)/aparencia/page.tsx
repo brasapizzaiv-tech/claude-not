@@ -27,7 +27,7 @@ export default async function AparenciaPage() {
 
   return (
     <div className="pagina">
-      <Link href="/usuarios" className="text-sm text-texto-suave hover:underline">
+      <Link href="/usuarios" className="link">
         Configurações
       </Link>
       <h1 className="mt-1 titulo-pagina">

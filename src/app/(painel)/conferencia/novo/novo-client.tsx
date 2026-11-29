@@ -94,7 +94,7 @@ export function NovoPedidoClient({
 
   return (
     <div className="pagina">
-      <Link href="/conferencia" className="text-sm font-semibold text-texto-marca hover:underline">← Conferência
+      <Link href="/conferencia" className="btn-mini">← Conferência
       </Link>
       <h1 className="mt-2 titulo-pagina">
         Novo pedido manual
@@ -197,7 +197,7 @@ export function NovoPedidoClient({
                     <td className="px-2 py-1 text-right">
                       <button aria-label="Fechar"
                         onClick={() => remover(idx)}
-                        className="text-zinc-300 hover:text-urgente-texto dark:text-zinc-600"
+                        className="btn-icone btn-perigo"
                       >
                         ×
                       </button>

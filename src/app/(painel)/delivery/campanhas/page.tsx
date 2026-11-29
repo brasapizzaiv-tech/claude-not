@@ -53,7 +53,7 @@ export default async function CampanhasPage({ searchParams }: { searchParams: Pr
   const cartao = "rounded-cartao bg-painel-cartao p-3 text-center";
   return (
     <div className="pagina">
-      <Link href="/delivery" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar pro painel</Link>
+      <Link href="/delivery" className="btn-mini">← Voltar pro painel</Link>
       <div className="mb-4 mt-2 flex flex-wrap items-end gap-3">
         <div>
           <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="megafone" tamanho={19} /> Campanhas</h1>

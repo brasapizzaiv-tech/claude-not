@@ -55,7 +55,7 @@ export default async function PedidosPage({
     <div className="pagina">
       <Link
         href={`/cotacoes/${cotacao.id}/comparar`}
-        className="text-sm text-texto-suave hover:text-orange-600"
+        className="btn-mini"
       >
         ← Voltar para a comparação
       </Link>
@@ -72,7 +72,7 @@ export default async function PedidosPage({
           Nenhum pedido gerado ainda.{" "}
           <Link
             href={`/cotacoes/${cotacao.id}/comparar`}
-            className="font-medium text-orange-600 underline"
+            className="link"
           >
             Volte à comparação
           </Link>{" "}

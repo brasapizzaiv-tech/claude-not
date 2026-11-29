@@ -28,7 +28,7 @@ export default async function EtiquetaPage({
     <div className="pagina">
       <Link
         href="/etiquetas"
-        className="text-sm text-texto-suave hover:text-orange-600 print:hidden"
+        className="btn-mini print:hidden"
       >
         ← Voltar para etiquetas
       </Link>

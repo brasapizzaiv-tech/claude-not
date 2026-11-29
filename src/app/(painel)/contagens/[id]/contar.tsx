@@ -248,7 +248,7 @@ export function ContarClient({
     <div className="pagina">
       <Link
         href="/contagens"
-        className="text-sm text-texto-suave hover:text-orange-600"
+        className="btn-mini"
       >
         ← Voltar para contagens
       </Link>

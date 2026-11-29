@@ -79,7 +79,7 @@ export function ClientesClient({ clientes, buscaInicial = "" }: { clientes: Clie
 
   return (
     <div className="pagina">
-      <Link href="/dashboard" className="text-sm font-semibold text-texto-marca hover:underline">← Início</Link>
+      <Link href="/dashboard" className="btn-mini">← Início</Link>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="titulo-pagina">Clientes</h1>
@@ -121,12 +121,12 @@ export function ClientesClient({ clientes, buscaInicial = "" }: { clientes: Clie
                         setEditando(c);
                         setAberto(true);
                       }}
-                      className="mr-1 inline-flex min-h-11 items-center px-2 text-texto-marca hover:underline"
+                      className="btn-mini mr-1"
                     >
                       Editar
                     </button>
                     <BotaoAcao
-                      className="inline-flex min-h-11 items-center px-2 text-texto-fraco hover:text-urgente-texto"
+                      className="btn-mini btn-perigo"
                       aoClicar={async () => {
                         const ok = await confirmar(`Apagar os dados de ${c.nome}?`, {
                           detalhe: "Nome, telefone, endereço e CPF/CNPJ saem de todo o sistema, inclusive dos pedidos, reservas, vales e mensagens. Valores, fiado e notas fiscais ficam (a lei manda guardar). Não dá para desfazer.",
@@ -139,7 +139,7 @@ export function ClientesClient({ clientes, buscaInicial = "" }: { clientes: Clie
                         else router.refresh();
                       }}
                     >
-                      Remover
+                      Excluir
                     </BotaoAcao>
                   </td>
                 </tr>
@@ -164,7 +164,7 @@ export function ClientesClient({ clientes, buscaInicial = "" }: { clientes: Clie
               <h2 className="text-lg font-bold text-texto">
                 {editando ? "Editar cliente" : "Novo cliente"}
               </h2>
-              <button aria-label="Fechar" type="button" onClick={() => setAberto(false)} className="text-texto-fraco hover:text-texto-suave">✕</button>
+              <button aria-label="Fechar" type="button" onClick={() => setAberto(false)} className="btn-icone">✕</button>
             </div>
             {editando && <input type="hidden" name="id" value={editando.id} />}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

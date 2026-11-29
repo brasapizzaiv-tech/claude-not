@@ -82,14 +82,14 @@ export function SaladasDoDia({ dia, dow, base, marcadas, padrao }: { dia: string
       <div className="cartao p-5">
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-texto"><Icone nome="salada" tamanho={17} className="mr-1.5" /> Saladas do dia</h2>
-          <button onClick={() => setGerenciar((g) => !g)} className="text-xs text-texto-suave underline">
-            {gerenciar ? "fechar edição da base" : "editar a base (tirar saladas)"}
+          <button onClick={() => setGerenciar((g) => !g)} className="btn-mini">
+            {gerenciar ? "Fechar edição da base" : "Editar a base (tirar saladas)"}
           </button>
         </div>
         <p className="mb-4 text-sm text-texto-suave">
           Marque o que vai no buffet de saladas deste dia. Aparece na TV da cozinha. <span className="font-medium">{sel.size}</span> marcada(s).
           {temExcecao
-            ? <> · <span className="font-medium text-aviso-texto">este dia tem seleção própria</span> (<button type="button" onClick={voltarPadrao} disabled={proc} className="underline">voltar ao padrão de {DIA_NOME[dow]}</button>)</>
+            ? <> · <span className="font-medium text-aviso-texto">este dia tem seleção própria</span> (<button type="button" onClick={voltarPadrao} disabled={proc} className="btn-mini">Voltar ao padrão de {DIA_NOME[dow]}</button>)</>
             : <> · seguindo o <span className="font-medium">padrão de {DIA_NOME[dow]}</span></>}
         </p>
 
@@ -109,7 +109,7 @@ export function SaladasDoDia({ dia, dow, base, marcadas, padrao }: { dia: string
                         title="Tirar da base"
                         disabled={proc}
                         onClick={async () => { if (await confirmar(`Tirar "${s.nome}" da base de saladas?`)) start(async () => { await removerSalada(s.id); router.refresh(); }); }}
-                        className="text-xs text-texto-fraco hover:text-urgente-texto"
+                        className="btn-icone btn-perigo"
                       >
                         ✕
                       </button>

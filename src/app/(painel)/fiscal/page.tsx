@@ -27,7 +27,7 @@ export default async function FiscalPage() {
 
   return (
     <div className="pagina">
-      <Link href="/dashboard" className="text-sm font-semibold text-texto-marca hover:underline">← Início</Link>
+      <Link href="/dashboard" className="btn-mini">← Início</Link>
       <h1 className="mt-2 titulo-pagina">Configuração fiscal (NF-e / NFC-e)</h1>
       <p className="mt-1 text-sm text-texto-suave">
         Dados da empresa e do emissor. O <b>certificado digital</b> fica no painel do emissor

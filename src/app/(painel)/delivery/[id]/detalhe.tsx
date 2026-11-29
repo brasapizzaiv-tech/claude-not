@@ -196,7 +196,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
                   if (novo == null || !novo.trim()) return;
                   act(() => alterarTelefonePedido(p.id, novo));
                 }}
-                className="inline-flex min-h-11 items-center gap-1 font-semibold text-texto-marca hover:underline"
+                className="btn-mini"
               >
                 <Icone nome="editar" tamanho={13} /> Alterar telefone
               </button>
@@ -207,7 +207,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
                 {p.endereco.complemento && <div className="text-texto-suave">{p.endereco.complemento}</div>}
                 <div className="text-texto-suave">Bairro: {p.endereco.bairro || "—"} · {p.endereco.cidade || "—"}</div>
                 {p.endereco.referencia && <div className="text-texto-suave">Ref.: {p.endereco.referencia}</div>}
-                <a href={mapaUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-texto-marca hover:underline">Ver no mapa →</a>
+                <a href={mapaUrl} target="_blank" rel="noreferrer" className="btn-mini mt-1 inline-block">Ver no mapa</a>
               </div>
             ) : (
               <div className="mt-2 flex items-center gap-1.5 font-medium text-texto-suave"><Icone nome="loja" tamanho={14} /> Retirada no balcão</div>
@@ -277,7 +277,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
                   )}
                   <div className="text-xs text-ok-texto">✓ Pago</div>
                 </div>
-                <button onClick={() => act(() => definirPagoDelivery(p.id, false))} disabled={proc} className="text-xs text-texto-fraco hover:text-texto" title="Só desmarca a etiqueta; o que já entrou no caixa continua lá.">desmarcar</button>
+                <button onClick={() => act(() => definirPagoDelivery(p.id, false))} disabled={proc} className="btn-mini" title="Só desmarca a etiqueta; o que já entrou no caixa continua lá.">Desmarcar</button>
               </div>
             ) : cancelado ? (
               <div className="text-sm text-texto-suave">Pedido cancelado.</div>

@@ -76,7 +76,7 @@ export function CobrarFornecedor({
                 <h2 className="font-numero text-lg font-bold text-texto">Cobrar {fornecedor}</h2>
                 <p className="text-sm text-texto-suave">Marque o que mandar. O texto ao lado é o que vai no WhatsApp.</p>
               </div>
-              <button type="button" onClick={() => setAberto(false)} aria-label="Fechar" className="flex h-11 w-11 shrink-0 items-center justify-center text-texto-fraco"><Icone nome="fechar" tamanho={18} /></button>
+              <button type="button" onClick={() => setAberto(false)} aria-label="Fechar" className="btn-icone shrink-0"><Icone nome="fechar" tamanho={18} /></button>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -115,7 +115,7 @@ export function CobrarFornecedor({
                   <textarea value={texto} onChange={(e) => setEditado(e.target.value)} rows={14} className="campo mt-1 w-full flex-1 font-mono text-xs" />
                 </label>
                 {editado != null && (
-                  <button type="button" onClick={() => setEditado(null)} className="mt-1 self-start text-xs font-semibold text-texto-marca underline">Voltar ao texto montado</button>
+                  <button type="button" onClick={() => setEditado(null)} className="btn-mini mt-1 self-start">Voltar ao texto montado</button>
                 )}
                 {total > 0 && <p className="mt-2 text-sm text-texto-suave">Total marcado: <b className="font-numero text-texto">{moeda(total)}</b></p>}
                 {!temNumero && <p className="mt-2 text-xs text-aviso-texto">Este fornecedor não tem WhatsApp no cadastro: o WhatsApp Web abre pra você escolher o contato.</p>}

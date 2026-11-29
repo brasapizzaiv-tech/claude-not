@@ -287,7 +287,7 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
       {/* Carrinho / Pagamento */}
       <div className="flex w-80 shrink-0 flex-col overflow-hidden rounded-cartao bg-painel-cartao">
         <div className="border-b border-borda p-3 font-bold">
-          {fase === "pagar" ? <button onClick={() => setFase("menu")} className="font-semibold text-texto-marca">← Voltar</button> : <span className="inline-flex items-center gap-1.5"><Icone nome="compras" tamanho={14} /> Pedido {cartCount > 0 ? `(${cartCount})` : ""}</span>}
+          {fase === "pagar" ? <button onClick={() => setFase("menu")} className="btn-mini">← Voltar</button> : <span className="inline-flex items-center gap-1.5"><Icone nome="compras" tamanho={14} /> Pedido {cartCount > 0 ? `(${cartCount})` : ""}</span>}
         </div>
 
         {fase === "menu" ? (
@@ -428,7 +428,7 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
               <div className="mb-3">
                 <label className="text-sm text-texto-suave">Cliente (vai pro saldo dele)</label>
                 {cliente ? (
-                  <div className="mt-1 flex items-center justify-between rounded-controle border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm"><span className="font-semibold">{cliente.nome}</span><button type="button" onClick={() => escolherCliente(null)} className="text-xs text-texto-suave">trocar</button></div>
+                  <div className="mt-1 flex items-center justify-between rounded-controle border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm"><span className="font-semibold">{cliente.nome}</span><button type="button" onClick={() => escolherCliente(null)} className="btn-mini">Trocar</button></div>
                 ) : (
                   <>
                     <input aria-label="Nome ou CPF do cliente" value={buscaCli} onChange={(e) => { const v = e.target.value; setBuscaCli(v); if (v.trim().length >= 2) buscarClientesPdv(v).then(setCliResultados).catch(() => setCliResultados([])); else setCliResultados([]); }} placeholder="Nome ou CPF do cliente" className="campo mt-1 w-full" />
@@ -446,7 +446,7 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
                 <label className="text-sm text-texto-suave">Cliente <span className="text-texto-fraco">(opcional, pro cashback)</span></label>
                 {cliente ? (
                   <div className="mt-1 rounded-controle border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm">
-                    <div className="flex items-center justify-between"><span className="font-semibold">{cliente.nome}</span><button type="button" onClick={() => escolherCliente(null)} className="text-xs text-texto-suave">tirar</button></div>
+                    <div className="flex items-center justify-between"><span className="font-semibold">{cliente.nome}</span><button type="button" onClick={() => escolherCliente(null)} className="btn-mini">Tirar</button></div>
                     {cb === null ? (
                       <div className="mt-0.5 text-xs text-texto-suave">Cashback desligado no balcão.</div>
                     ) : cb.saldo > 0 ? (

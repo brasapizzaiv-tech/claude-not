@@ -92,7 +92,7 @@ export default async function ConferenciaPage({ searchParams }: { searchParams: 
 
       {pedidos.length === 0 ? (
         <div className="mt-6 rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-          {q ? <>Nenhum pedido de fornecedor com “{q}” no nome. Confira a escrita ou <Link href="/conferencia" className="text-texto-marca underline">veja todos</Link>.</> : "Nenhum pedido ainda. Gere pedidos numa cotação para conferir aqui."}
+          {q ? <>Nenhum pedido de fornecedor com “{q}” no nome. Confira a escrita ou <Link href="/conferencia" className="link">veja todos</Link>.</> : "Nenhum pedido ainda. Gere pedidos numa cotação para conferir aqui."}
         </div>
       ) : (
         <div className="mt-6 overflow-hidden rounded-cartao bg-painel-cartao">

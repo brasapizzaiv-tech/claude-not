@@ -38,7 +38,7 @@ export function EtiquetaBaixa({
         <button
           onClick={() => baixa("descartada")}
           disabled={p}
-          className="mr-2 text-xs text-texto-fraco hover:text-urgente-texto"
+          className="btn-mini btn-perigo mr-2"
         >
           Descartar
         </button>
@@ -49,7 +49,7 @@ export function EtiquetaBaixa({
     <button
       onClick={reativar}
       disabled={p}
-      className="mr-2 text-xs text-texto-fraco hover:text-orange-600 disabled:opacity-60"
+      className="btn-mini mr-2"
     >
       Reativar
     </button>

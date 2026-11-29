@@ -10,9 +10,9 @@ export function RemoverContagem({ id, nome }: { id: string; nome: string }) {
   const router = useRouter();
   return (
     <BotaoAcao
-      className="text-texto-fraco hover:text-urgente-texto"
+      className="btn-mini btn-perigo"
       aoClicar={async () => {
-        if (!(await confirmar(`Remover a contagem "${nome}"?`, {
+        if (!(await confirmar(`Excluir a contagem "${nome}"?`, {
           detalhe: "Ela some de vez, com os itens contados e os links enviados.",
           perigo: true,
           okTexto: "Remover a contagem",

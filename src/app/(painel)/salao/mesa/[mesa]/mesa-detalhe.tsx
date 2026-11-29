@@ -182,7 +182,7 @@ export function MesaDetalhe({
       {/* Ações de seleção */}
       {selecionaveis.length > 0 && (
         <div className="mt-2 flex gap-3 text-sm">
-          <button onClick={marcarTodos} className="font-medium text-ok-texto hover:underline">Marcar/Desmarcar todos</button>
+          <button onClick={marcarTodos} className="btn-mini">Marcar/Desmarcar todos</button>
           {sel.size > 0 && <span className="text-texto-fraco">{sel.size} selecionado(s)</span>}
         </div>
       )}

@@ -178,7 +178,7 @@ export function ConsumoTabela({ linhas, semanas }: { linhas: LinhaConsumo[]; sem
                         {l.aConferir.map((a) => (
                           <p key={`${a.semana}-${a.notaId}`} className="mt-2 text-xs text-texto-suave">
                             Semana de {dm(a.semana)}: a nota entrou com ×{num(a.fator)} e a contagem nunca passou de {num(a.maior)} {l.unidade}. Ficou fora da média.{" "}
-                            {a.notaId && <Link href={`/notas/${a.notaId}`} className="font-semibold text-texto-marca underline">Abrir a nota</Link>}
+                            {a.notaId && <Link href={`/notas/${a.notaId}`} className="btn-mini">Abrir a nota</Link>}
                           </p>
                         ))}
                         {l.erradas > 0 && (

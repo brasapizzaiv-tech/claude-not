@@ -169,8 +169,8 @@ function EtapaCard({ e, n, total, tamanhos, sabores, precoDe, muda, subir, desce
         {e.opcoes.map((o, i) => (
           <li key={o.k} className={`flex items-center gap-2 py-1.5 ${o.ativo ? "" : "opacity-50"}`}>
             <div className="flex flex-col">
-              <button type="button" onClick={() => setOps((os) => mover(os, i, -1))} disabled={i === 0} aria-label="Subir opção" className="h-6 w-8 disabled:opacity-20"><Icone nome="subir" tamanho={12} /></button>
-              <button type="button" onClick={() => setOps((os) => mover(os, i, 1))} disabled={i === e.opcoes.length - 1} aria-label="Descer opção" className="h-6 w-8 disabled:opacity-20"><Icone nome="subir" tamanho={12} className="rotate-180" /></button>
+              <button type="button" onClick={() => setOps((os) => mover(os, i, -1))} disabled={i === 0} aria-label="Subir opção" className="btn-icone"><Icone nome="subir" tamanho={12} /></button>
+              <button type="button" onClick={() => setOps((os) => mover(os, i, 1))} disabled={i === e.opcoes.length - 1} aria-label="Descer opção" className="btn-icone"><Icone nome="subir" tamanho={12} className="rotate-180" /></button>
             </div>
             <input value={o.nome} onChange={(ev) => mudaOp(o.k, { nome: ev.target.value })} className={`${inp} min-w-0 flex-1`} aria-label="Nome da opção" />
             <span className="text-xs text-texto-suave">R$</span>

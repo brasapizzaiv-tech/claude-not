@@ -189,7 +189,7 @@ function LinhaIngrediente({ l, fichaId, aberto, abrir, fechar, rodar }: {
               <span className="text-texto-fraco">(vale pra todas as fichas com esse produto)</span>
             </label>
           )}
-          <button type="button" onClick={abrir} className="mt-1 min-h-9 text-xs font-semibold text-texto-marca hover:underline">
+          <button type="button" onClick={abrir} className="btn-mini mt-1">
             {l.produto || l.subFicha ? "Trocar" : "Ligar a um produto ou ficha"}
           </button>
         </td>
@@ -262,7 +262,7 @@ function Ligador({ fichaId, itemId, sugestao, fechar, rodar }: { fichaId: string
         ))}
         {!buscando && q.trim().length >= 2 && res.length === 0 && <p className="text-sm text-texto-suave">Nada com esse nome. Tente outra palavra{tipo === "produto" ? " ou cadastre o produto em Produtos" : ""}.</p>}
       </div>
-      <BotaoAcao className="text-xs font-semibold text-texto-suave hover:underline" aoClicar={async () => { await rodar(ligarItem(fichaId, itemId, {})); fechar(); }}>
+      <BotaoAcao className="btn-mini" aoClicar={async () => { await rodar(ligarItem(fichaId, itemId, {})); fechar(); }}>
         Deixar sem ligação (usa o preço da planilha)
       </BotaoAcao>
     </div>

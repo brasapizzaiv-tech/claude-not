@@ -112,7 +112,7 @@ export default async function KernDeliveryPage() {
                     <td className="px-3 py-2">{h.filial}</td>
                     <td className="px-3 py-2 text-right">{h.qtd}{h.atualizado_em ? " (atualizado)" : ""}</td>
                     <td className="px-3 py-2 text-right">{item ? brl(h.qtd * Number(item.preco)) : "—"}</td>
-                    <td className="px-3 py-2">{h.pedido_id ? <Link href={`/delivery/${h.pedido_id}`} className="hover:underline">{p ? `${ST[p.status] ?? p.status}${p.pago ? " · recebido" : ""}` : "abrir"}</Link> : "—"}</td>
+                    <td className="px-3 py-2">{h.pedido_id ? <Link href={`/delivery/${h.pedido_id}`} className="link">{p ? `${ST[p.status] ?? p.status}${p.pago ? " · recebido" : ""}` : "abrir"}</Link> : "—"}</td>
                   </tr>
                 );
               })}

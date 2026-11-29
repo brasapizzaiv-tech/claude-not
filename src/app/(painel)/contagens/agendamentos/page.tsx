@@ -42,7 +42,7 @@ export default async function AgendamentosPage() {
       </p>
       <p className="mt-2 text-xs text-texto-fraco">
         Precisa mandar o app pros colaboradores?{" "}
-        <Link href="/colaboradores" className="text-orange-600 hover:underline">
+        <Link href="/colaboradores" className="link">
           Colaboradores → Enviar app
         </Link>
         .

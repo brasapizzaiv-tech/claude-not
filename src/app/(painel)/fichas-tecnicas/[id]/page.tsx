@@ -46,7 +46,7 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="pagina space-y-5">
-      <Link href="/fichas-tecnicas" className="inline-flex min-h-11 items-center text-sm font-semibold text-texto-marca">← Fichas técnicas</Link>
+      <Link href="/fichas-tecnicas" className="btn-mini">← Fichas técnicas</Link>
       <EditorFicha
         ficha={{ ...ficha, rendimento_kg: ficha.rendimento_kg != null ? Number(ficha.rendimento_kg) : null, custo_kg_planilha: ficha.custo_kg_planilha != null ? Number(ficha.custo_kg_planilha) : null }}
         linhas={linhas}

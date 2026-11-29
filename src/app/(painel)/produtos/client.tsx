@@ -340,9 +340,9 @@ export function ProdutosClient({
           </button>
           <button
             onClick={() => setSel(new Set())}
-            className="text-xs text-texto-suave hover:text-texto-suave"
+            className="btn-mini"
           >
-            limpar
+            Limpar
           </button>
         </div>
       )}
@@ -465,16 +465,16 @@ export function ProdutosClient({
                         setEditando(p);
                         setAberto(true);
                       }}
-                      className="mr-1 inline-flex min-h-11 items-center px-2 text-texto-marca hover:underline"
+                      className="btn-mini mr-1"
                     >
                       Editar
                     </button>
                     <form action={excluirProduto} className="inline">
                       <input type="hidden" name="id" value={p.id} />
                       <Enviar
-                        className="inline-flex min-h-11 items-center px-2 text-texto-fraco hover:text-urgente-texto"
+                        className="btn-mini"
                       >
-                        Remover
+                        Desativar
                       </Enviar>
                     </form>
                   </td>

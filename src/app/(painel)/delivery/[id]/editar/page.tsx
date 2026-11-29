@@ -22,7 +22,7 @@ export default async function EditarPedidoPage({ params }: { params: Promise<{ i
   if (["saiu", "entregue", "cancelado"].includes(p.status)) {
     return (
       <div className="pagina">
-        <Link href={`/delivery/${id}`} className="text-sm font-semibold text-texto-marca hover:underline">← Voltar pro pedido</Link>
+        <Link href={`/delivery/${id}`} className="btn-mini">← Voltar pro pedido</Link>
         <p className="cartao mt-4 p-6 text-texto">Este pedido já saiu (ou foi encerrado): não dá mais pra editar.</p>
       </div>
     );

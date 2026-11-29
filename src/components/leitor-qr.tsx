@@ -186,7 +186,7 @@ export function LeitorQr({
     <div className="area-segura fixed inset-0 z-[70] flex flex-col bg-black text-white">
       <div className="flex items-center justify-between p-3">
         {voltar ?? (
-          <button onClick={fechar} className="min-h-11 text-sm text-zinc-300">← Voltar</button>
+          <button onClick={fechar} className="btn-mini">← Voltar</button>
         )}
         <span className="text-sm font-semibold">{titulo}</span>
       </div>

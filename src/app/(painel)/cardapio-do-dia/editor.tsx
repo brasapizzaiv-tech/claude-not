@@ -628,21 +628,21 @@ function BlocoItens({
               <button aria-label="Subir"
                 onClick={() => mover(i, -1)}
                 title="Subir"
-                className="text-zinc-300 hover:text-orange-600 dark:text-zinc-600"
+                className="btn-icone"
               >
                 ↑
               </button>
               <button aria-label="Descer"
                 onClick={() => mover(i, 1)}
                 title="Descer"
-                className="text-zinc-300 hover:text-orange-600 dark:text-zinc-600"
+                className="btn-icone"
               >
                 ↓
               </button>
               <button aria-label="Fechar"
                 onClick={() => remover(i)}
                 title="Tirar do cardápio"
-                className="text-zinc-300 hover:text-urgente-texto dark:text-zinc-600"
+                className="btn-icone btn-perigo"
               >
                 ✕
               </button>
@@ -804,7 +804,7 @@ function GerenciarCatalogo({ itens, proc }: { itens: ItemCat[]; proc: boolean })
                   disabled={ocupado}
                   title="Corrigir o que a IA leu deste prato"
                   onClick={() => corrigir(i)}
-                  className="block text-left text-mini text-texto-fraco underline-offset-2 hover:underline"
+                  className="link block text-left"
                 >
                   {!i.analise_em
                     ? "ingredientes: ainda não lidos"
@@ -819,7 +819,7 @@ function GerenciarCatalogo({ itens, proc }: { itens: ItemCat[]; proc: boolean })
                       router.refresh();
                     });
                 }}
-                className="text-zinc-300 hover:text-urgente-texto dark:text-zinc-600"
+                className="btn-icone btn-perigo"
               >
                 ✕
               </button>

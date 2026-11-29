@@ -55,7 +55,7 @@ export default async function CashbackPage() {
 
   return (
     <div className="pagina">
-      <Link href="/delivery" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar pro painel</Link>
+      <Link href="/delivery" className="btn-mini">← Voltar pro painel</Link>
       <h1 className="mb-1 mt-2 flex items-center gap-2 titulo-pagina"><Icone nome="presente" tamanho={19} /> Cashback</h1>
       <p className="mb-4 text-sm text-texto-suave">
         O cliente ganha uma parte do pedido de volta como saldo quando o pedido é entregue, e usa esse saldo no próximo pedido pelo app.

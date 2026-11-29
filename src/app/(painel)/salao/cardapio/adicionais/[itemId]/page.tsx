@@ -57,7 +57,7 @@ export default async function AdicionaisPage({ params }: { params: Promise<{ ite
 
   return (
     <div className="pagina">
-      <Link href={voltar} className="text-sm font-semibold text-texto-marca hover:underline">
+      <Link href={voltar} className="btn-mini">
         ← {it.categoria ?? "Cardápio"}
       </Link>
       <h1 className="mt-2 titulo-pagina">Adicionais · {it.nome}</h1>

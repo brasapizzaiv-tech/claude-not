@@ -67,7 +67,7 @@ function Cartao({ def, salvo, modelos, cupons, enviados, aberto, abrir }: {
         </label>
       </div>
 
-      <button type="button" onClick={abrir} className="mt-3 text-sm font-semibold text-ok-texto">{aberto ? "Fechar" : msg.modelo ? "Editar mensagem" : "Configurar mensagem"}</button>
+      <button type="button" onClick={abrir} className="btn-mini mt-3">{aberto ? "Fechar" : msg.modelo ? "Editar mensagem" : "Configurar mensagem"}</button>
 
       {aberto && (
         <div className="mt-3 space-y-3 border-t border-borda pt-3">

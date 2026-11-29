@@ -102,7 +102,7 @@ export default async function EtiquetasPage({
 
       {itens.length === 0 && (
         <div className="mb-4 rounded-cartao border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-aviso-texto dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-          Ainda não há itens de etiqueta cadastrados. Abra uma categoria e use <b>＋ Novo item</b> (ou cadastre em <Link href="/etiquetas/itens" className="underline">Itens e categorias</Link>).
+          Ainda não há itens de etiqueta cadastrados. Abra uma categoria e use <b>＋ Novo item</b> (ou cadastre em <Link href="/etiquetas/itens" className="link">Itens e categorias</Link>).
         </div>
       )}
 
@@ -119,7 +119,7 @@ export default async function EtiquetasPage({
           </Link>
           {filtroAtivo && (
             <span className="text-sm text-texto-suave">
-              filtro: <b>{filtroAtivo}</b> · <Link href="/etiquetas" className="text-orange-600 hover:underline">limpar</Link>
+              filtro: <b>{filtroAtivo}</b> · <Link href="/etiquetas" className="btn-mini">Limpar</Link>
             </span>
           )}
         </div>

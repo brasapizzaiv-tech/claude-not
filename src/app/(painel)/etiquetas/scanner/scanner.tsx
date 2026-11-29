@@ -137,7 +137,7 @@ export function Scanner() {
     <div className="pagina max-w-xl">
       <div className="mb-4 flex items-center justify-between">
         <h1 className="titulo-pagina">Leitor de etiquetas</h1>
-        <Link href="/etiquetas" className="text-sm text-texto-marca hover:underline">
+        <Link href="/etiquetas" className="btn-mini">
           ← Voltar
         </Link>
       </div>

@@ -81,7 +81,7 @@ export default async function DeliveryDetalhePage({ params }: { params: Promise<
 
   return (
     <div className="pagina">
-      <Link href="/delivery" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar pro painel</Link>
+      <Link href="/delivery" className="btn-mini">← Voltar pro painel</Link>
       <Detalhe
         pedido={pedido}
         entregadores={(entregadores ?? []) as { id: string; nome: string }[]}

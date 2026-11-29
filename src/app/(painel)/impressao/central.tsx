@@ -94,11 +94,11 @@ export function CentralImpressao({
             : "Instale o Agente no PC responsável (ou verifique se ele está aberto). Enquanto isso, nada será impresso."}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <button onClick={() => setVerConfig((v) => !v)} className="text-xs text-blue-500 underline">
+          <button onClick={() => setVerConfig((v) => !v)} className="btn-mini">
             {verConfig ? "esconder" : "ver"} dados do agente (endereço/token)
           </button>
           {/* Instaladores dos agentes, pra baixar direto no PC (pedido do Rafael, 09/11). */}
-          <Link href="/downloads" className="text-xs font-medium text-texto-marca underline">
+          <Link href="/downloads" className="link">
             baixar os instaladores (impressão, balança, pinpad)
           </Link>
         </div>
@@ -152,8 +152,8 @@ export function CentralImpressao({
                     >
                       <Icone nome="imprimir" tamanho={14} className="mr-1.5 inline" />testar
                     </button>
-                    <button onClick={() => { setEditId(im.id); setEditNome(im.nome); }} className="text-sm text-orange-600 hover:underline">renomear</button>
-                    <button disabled={proc} onClick={() => run(() => definirImpressoraAtiva(im.id, !im.ativo))} className="text-sm text-texto-fraco hover:text-texto-suave">{im.ativo ? "desativar" : "reativar"}</button>
+                    <button onClick={() => { setEditId(im.id); setEditNome(im.nome); }} className="btn-mini">Renomear</button>
+                    <button disabled={proc} onClick={() => run(() => definirImpressoraAtiva(im.id, !im.ativo))} className="btn-mini">{im.ativo ? "Desativar" : "Reativar"}</button>
                   </div>
                 </div>
                 <WinField im={im} printersPc={printersPc} proc={proc} run={run} />
@@ -222,14 +222,14 @@ function EtiquetaFormato({ im, proc, run }: {
 
   if (!aberto) {
     return (
-      <button onClick={() => setAberto(true)} className="mt-2 text-xs font-medium text-texto-suave hover:text-orange-600">
+      <button onClick={() => setAberto(true)} className="btn-mini mt-2">
         <Icone nome="etiqueta" tamanho={14} className="mr-1.5 inline" />Formato da etiqueta {im.etiqueta_config ? `(${c.largura}×${c.altura}mm)` : "(padrão 55×55mm)"} ▸
       </button>
     );
   }
   return (
     <div className="mt-2 rounded-controle bg-superficie-suave p-2">
-      <button onClick={() => setAberto(false)} className="mb-1.5 text-xs text-texto-suave"><Icone nome="etiqueta" tamanho={14} className="mr-1.5 inline" />Formato da etiqueta ▾</button>
+      <button onClick={() => setAberto(false)} className="btn-mini mb-1.5"><Icone nome="etiqueta" tamanho={14} className="mr-1.5 inline" />Formato da etiqueta ▾</button>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-texto-suave">
         <label className="flex items-center gap-1.5">Largura
           <input defaultValue={c.largura} inputMode="decimal" disabled={proc} onBlur={(e) => salvar({ ...c, largura: num(e.target.value, 25, 120, 55) })} className={campo} /> mm
@@ -338,8 +338,8 @@ function ViaProdutos({ im, produtos, proc, run }: {
       <div className="mb-1.5 flex items-center justify-between">
         <span className="text-xs text-texto-suave">Imprime {sel.size === allIds.length ? "todos os produtos" : `${sel.size} de ${allIds.length} produtos`}:</span>
         <span className="flex gap-2 text-xs">
-          <button disabled={proc} onClick={() => salvar(new Set(allIds))} className="text-blue-500 hover:underline">todos</button>
-          <button disabled={proc} onClick={() => salvar(new Set())} className="text-texto-fraco hover:underline">nenhum</button>
+          <button disabled={proc} onClick={() => salvar(new Set(allIds))} className="btn-mini">Todos</button>
+          <button disabled={proc} onClick={() => salvar(new Set())} className="btn-mini">Nenhum</button>
         </span>
       </div>
       <div className="space-y-1">

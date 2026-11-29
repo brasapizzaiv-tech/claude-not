@@ -780,9 +780,9 @@ function Bloqueios({
               <button
                 disabled={proc}
                 onClick={() => acao(() => liberarBloqueio(b.id))}
-                className="text-texto-fraco hover:text-ok-texto"
+                className="btn-mini"
               >
-                liberar
+                Liberar
               </button>
             </div>
           ))

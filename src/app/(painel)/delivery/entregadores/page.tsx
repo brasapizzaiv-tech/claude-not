@@ -95,7 +95,7 @@ export default async function EntregadoresPage() {
                     {e.telefone ?? "sem telefone"}
                     {posMin != null && (
                       <> · {posMin <= 3 ? <span className="inline-flex items-center gap-1.5 text-ok-texto"><span className="h-2 w-2 rounded-full bg-emerald-500" /> online agora</span> : `visto há ${posMin} min`}
-                        {e.ultima_lat != null && <> · <a href={`https://www.google.com/maps/search/?api=1&query=${e.ultima_lat},${e.ultima_lng}`} target="_blank" rel="noreferrer" className="underline">ver no mapa</a></>}
+                        {e.ultima_lat != null && <> · <a href={`https://www.google.com/maps/search/?api=1&query=${e.ultima_lat},${e.ultima_lng}`} target="_blank" rel="noreferrer" className="btn-mini">Ver no mapa</a></>}
                       </>
                     )}
                   </div>

@@ -152,7 +152,7 @@ export function ListaPedidos({
             <span className="text-xs text-texto-suave">{naRua.size} na rua · {nLivres} {nLivres === 1 ? "livre" : "livres"}</span>
           </div>
           {entregadores.length === 0 ? (
-            <p className="text-sm text-texto-suave">Nenhum entregador cadastrado. <Link href="/delivery/entregadores" className="font-semibold text-texto-marca hover:underline">Cadastrar</Link></p>
+            <p className="text-sm text-texto-suave">Nenhum entregador cadastrado. <Link href="/delivery/entregadores" className="btn-mini">Cadastrar</Link></p>
           ) : (
             entregadores.map((e, i) => {
               const n = naRua.get(e.id) ?? 0;

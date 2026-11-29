@@ -115,7 +115,7 @@ export default async function DivergenciasPage({ searchParams }: { searchParams:
           </div>
           {sp.forn && <input type="hidden" name="forn" value={sp.forn} />}
           <button className="rounded-controle bg-zinc-900 px-4 py-2 text-sm font-semibold text-white dark:bg-white dark:text-zinc-900">Filtrar</button>
-          {sp.forn && <Link href={`/conferencia/divergencias?de=${de}&ate=${ate}`} className="text-xs text-texto-suave underline">todos os fornecedores</Link>}
+          {sp.forn && <Link href={`/conferencia/divergencias?de=${de}&ate=${ate}`} className="link">todos os fornecedores</Link>}
         </form>
       </div>
       {cobrar ? (

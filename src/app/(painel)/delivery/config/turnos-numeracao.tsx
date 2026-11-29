@@ -63,7 +63,7 @@ export function TurnosNumeracao({ inicial, agora }: { inicial: TurnoLinha[]; ago
           </div>
         ))}
       </div>
-      <button type="button" onClick={() => setLista((l) => [...l, { nome: "", inicio: "", fim: "" }])} className="mt-2 text-sm font-semibold text-texto-marca hover:underline">+ turno</button>
+      <button type="button" onClick={() => setLista((l) => [...l, { nome: "", inicio: "", fim: "" }])} className="btn-mini mt-2">+ Turno</button>
 
       {sobrepoe && <p className="mt-3 rounded-controle bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">Tem horário em dois turnos ao mesmo tempo. Ajuste pra um acabar onde o outro começa.</p>}
       {!sobrepoe && sobra && <p className="mt-3 rounded-controle bg-destaque px-3 py-2 text-sm text-texto-marca-pilula">Tem horário fora de todos os turnos: pedido nesse horário entra num turno &quot;Extra&quot;.</p>}

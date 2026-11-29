@@ -51,7 +51,7 @@ export default async function GatilhosPage() {
       <p className="mb-4 text-sm text-texto-suave">
         Saem das {c?.auto_hora_ini?.slice(0, 5) ?? "10:00"} às {c?.auto_hora_fim?.slice(0, 5) ?? "20:00"}
         {c?.intervalo_auto_dias ? `, e o mesmo cliente recebe no máximo uma a cada ${c.intervalo_auto_dias} dias` : ""}.{" "}
-        <Link href="/delivery/whatsapp" className="text-ok-texto underline">Mudar em Modelos e limites</Link>
+        <Link href="/delivery/whatsapp" className="link">Mudar em Modelos e limites</Link>
       </p>
       {!mods.ok && <p className="mb-3 rounded-controle bg-red-500/10 px-3 py-2 text-sm text-urgente-texto">Não consegui ler os modelos na Meta: {mods.erro}</p>}
 

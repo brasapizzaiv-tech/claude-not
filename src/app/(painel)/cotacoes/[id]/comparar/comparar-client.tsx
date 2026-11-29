@@ -659,7 +659,7 @@ export function CompararClient({
               </p>
               <p className="text-xs text-texto-suave">
                 {resumo.diferenca > 0.005 ? "a mais" : resumo.diferenca < -0.005 ? "de economia" : "igual"} em {resumo.comHist} itens com histórico
-                {resumo.subiram > 0 && <> · <button onClick={() => setFiltro("subiu")} className="font-semibold text-urgente-texto underline dark:text-red-400">{resumo.subiram} subiram</button></>}
+                {resumo.subiram > 0 && <> · <button onClick={() => setFiltro("subiu")} className="link">{resumo.subiram} subiram</button></>}
               </p>
             </>
           ) : (
@@ -675,7 +675,7 @@ export function CompararClient({
           <p className="text-xs text-texto-fraco">Falta escolher</p>
           <p className={`mt-1 font-numero text-2xl font-semibold tracking-apertada ${semEscolha > 0 ? "text-aviso-texto dark:text-amber-400" : "text-texto"}`}>{semEscolha}</p>
           <p className="text-xs text-texto-suave">
-            {semEscolha > 0 ? <button onClick={() => setFiltro("sem_escolha")} className="underline">ver quais</button> : "tudo escolhido"}
+            {semEscolha > 0 ? <button onClick={() => setFiltro("sem_escolha")} className="link">ver quais</button> : "tudo escolhido"}
             {conf.size > 0 && <> · {conf.size} conferidos</>}
             {exclusivos.length > 0 && <> · {exclusivos.length} exclusivos</>}
           </p>
@@ -745,7 +745,7 @@ export function CompararClient({
           <button onClick={() => setFiltro("sem_escolha")} className={chip(filtro === "sem_escolha")}>Sem escolha ({semEscolha})</button>
           <button onClick={() => setFiltro("subiu")} className={chip(filtro === "subiu")}>Mais caro que a última ({resumo.subiram})</button>
           {(escondidos > 0 || mostrarTodos) && (
-            <button onClick={() => setMostrarTodos((v) => !v)} className="ml-auto text-sm text-texto-suave underline hover:text-texto">
+            <button onClick={() => setMostrarTodos((v) => !v)} className="btn-mini ml-auto">
               {mostrarTodos ? "Esconder quem não mandou preço" : `Mostrar ${escondidos} fornecedor${escondidos > 1 ? "es" : ""} sem preço`}
             </button>
           )}
@@ -852,7 +852,7 @@ export function CompararClient({
               <tr>
                 <td colSpan={nCols} className="px-3 py-8 text-center text-sm text-texto-suave">
                   Nenhum item com esse filtro.{" "}
-                  <button onClick={() => { setFiltro("todos"); setBusca(""); }} className="underline">Ver todos</button>
+                  <button onClick={() => { setFiltro("todos"); setBusca(""); }} className="btn-mini">Ver todos</button>
                 </td>
               </tr>
             )}
@@ -1060,9 +1060,9 @@ export function CompararClient({
                             <button
                               type="button"
                               onClick={() => setFotoAberta(cel.foto)}
-                              className="mt-0.5 text-mini font-medium text-orange-600 hover:underline"
+                              className="btn-mini mt-0.5"
                             >
-                              <Icone nome="camera" tamanho={12} className="mr-1" /> foto
+                              <Icone nome="camera" tamanho={12} className="mr-1" /> Foto
                             </button>
                           )}
                         </td>

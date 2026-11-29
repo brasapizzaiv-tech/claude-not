@@ -172,7 +172,7 @@ export function ItensClient({ categorias, itens }: { categorias: CatRow[]; itens
                     <td className="px-3 py-1.5 text-center"><input type="checkbox" checked={e.ativo} onChange={(ev) => set({ ativo: ev.target.checked })} /></td>
                     <td className="px-3 py-1.5 text-right whitespace-nowrap">
                       <button onClick={() => salvar(i)} disabled={!alterado(i) || salvando} className="btn-principal min-h-9 px-3 text-xs">Salvar</button>
-                      <button aria-label="Fechar" onClick={() => excluir(i)} disabled={salvando} className="ml-2 text-zinc-300 hover:text-urgente-texto dark:text-zinc-600" title="Excluir">×</button>
+                      <button aria-label="Fechar" onClick={() => excluir(i)} disabled={salvando} className="btn-icone btn-perigo ml-2" title="Excluir">×</button>
                     </td>
                   </tr>
                 );

@@ -69,7 +69,7 @@ export function AvulsaForm({
               setAberto(false);
               reset();
             }}
-            className="text-texto-fraco hover:text-texto-suave"
+            className="btn-icone"
           >
             ✕
           </button>

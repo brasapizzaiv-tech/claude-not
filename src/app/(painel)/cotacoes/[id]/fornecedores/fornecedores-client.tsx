@@ -247,9 +247,9 @@ export function FornecedoresClient({
                       {l.convidado ? (
                         <BotaoAcao
                           aoClicar={() => remover(l.id)}
-                          className="text-xs text-texto-fraco hover:text-urgente-texto"
+                          className="btn-mini"
                         >
-                          Remover
+                          Tirar
                         </BotaoAcao>
                       ) : (
                         <BotaoAcao
@@ -290,7 +290,7 @@ export function FornecedoresClient({
               {enviadosCount > 0 && (
                 <button
                   onClick={resetarEnviados}
-                  className="text-xs text-texto-fraco hover:text-texto-suave dark:hover:text-zinc-200"
+                  className="btn-mini"
                 >
                   Zerar
                 </button>

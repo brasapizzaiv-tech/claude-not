@@ -107,7 +107,7 @@ export function MarmitaDiaForm({
           {pratos.map((p, i) => (
             <span key={i} className={chip}>
               {p}
-              {editavel && <button type="button" onClick={() => tirar(pratos, setPratos, i)} className="text-orange-700 hover:text-urgente-texto dark:text-orange-200" aria-label="tirar">✕</button>}
+              {editavel && <button type="button" onClick={() => tirar(pratos, setPratos, i)} className="btn-icone btn-perigo" aria-label="tirar">✕</button>}
             </span>
           ))}
           {pratos.length === 0 && <span className={`${txt} text-zinc-400`}>nenhum prato</span>}
@@ -127,7 +127,7 @@ export function MarmitaDiaForm({
           {proteinas.map((p, i) => (
             <span key={i} className={chip}>
               {p}
-              {editavel && <button type="button" onClick={() => tirar(proteinas, setProteinas, i)} className="text-orange-700 hover:text-urgente-texto dark:text-orange-200" aria-label="tirar">✕</button>}
+              {editavel && <button type="button" onClick={() => tirar(proteinas, setProteinas, i)} className="btn-icone btn-perigo" aria-label="tirar">✕</button>}
             </span>
           ))}
           {proteinas.length === 0 && <span className={`${txt} text-zinc-400`}>nenhuma</span>}

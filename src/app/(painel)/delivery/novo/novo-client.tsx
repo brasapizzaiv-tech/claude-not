@@ -200,7 +200,7 @@ export function NovoPedido({
       {/* Cardápio */}
       <div className="flex flex-1 flex-col overflow-hidden rounded-cartao bg-painel-cartao">
         <div className="flex items-center gap-2 border-b border-borda p-3">
-          <Link href={editar ? `/delivery/${editar.id}` : "/delivery"} className="font-semibold text-texto-marca hover:underline">← Voltar</Link>
+          <Link href={editar ? `/delivery/${editar.id}` : "/delivery"} className="btn-mini">← Voltar</Link>
           <h1 className="text-lg font-bold">{editar ? `Editar pedido nº ${editar.numero ?? "—"}` : "Novo pedido"}</h1>
           <input aria-label="Buscar produto" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar produto..." className="campo ml-auto w-64" />
         </div>
@@ -275,7 +275,7 @@ export function NovoPedido({
                   {geo && (
                     <>
                       {" · "}
-                      <a href={`https://www.google.com/maps/search/?api=1&query=${geo.lat},${geo.lng}`} target="_blank" rel="noreferrer" className="font-semibold text-ok-texto hover:underline">conferir no mapa</a>
+                      <a href={`https://www.google.com/maps/search/?api=1&query=${geo.lat},${geo.lng}`} target="_blank" rel="noreferrer" className="link">conferir no mapa</a>
                     </>
                   )}
                 </p>
@@ -296,7 +296,7 @@ export function NovoPedido({
                       <div className="text-xs text-ok-texto">{l.qtd === 0 ? "vai sair do pedido" : brl(l.preco * l.qtd)}</div>
                     </div>
                     {l.qtd === 0 ? (
-                      <button onClick={() => setQtdExistente(l.id, qtdOriginal.get(l.id) ?? 1)} className="text-xs font-semibold text-texto-marca hover:underline">Voltar</button>
+                      <button onClick={() => setQtdExistente(l.id, qtdOriginal.get(l.id) ?? 1)} className="btn-mini">Voltar</button>
                     ) : porKg(l.id) ? (
                       <div className="flex items-center gap-1.5">
                         <span className="text-sm font-bold">{l.qtd.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg</span>
@@ -394,7 +394,7 @@ export function NovoPedido({
               <div>
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-texto-suave">Taxa entrega</label>
-                  <button type="button" onClick={calcularTaxa} disabled={calculando} className="text-xs font-semibold text-ok-texto disabled:opacity-50">{calculando ? "..." : <span className="inline-flex items-center gap-1"><Icone nome="local" tamanho={12} /> calcular</span>}</button>
+                  <button type="button" onClick={calcularTaxa} disabled={calculando} className="btn-mini">{calculando ? "..." : <span className="inline-flex items-center gap-1"><Icone nome="local" tamanho={12} /> calcular</span>}</button>
                 </div>
                 <input value={taxa} onChange={(e) => setTaxa(e.target.value)} inputMode="decimal" placeholder="0,00" className="campo w-full" />
               </div>

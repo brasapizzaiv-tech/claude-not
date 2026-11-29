@@ -94,7 +94,7 @@ export default async function ContagensPage() {
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <Link
                         href={`/contagens/${c.id}`}
-                        className="mr-3 text-orange-600 hover:underline"
+                        className="btn-mini mr-3"
                       >
                         Abrir
                       </Link>

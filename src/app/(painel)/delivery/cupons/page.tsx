@@ -23,7 +23,7 @@ export default async function CuponsPage() {
 
   return (
     <div className="pagina">
-      <Link href="/delivery" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar pro painel</Link>
+      <Link href="/delivery" className="btn-mini">← Voltar pro painel</Link>
       <h1 className="mb-1 mt-2 flex items-center gap-2 titulo-pagina"><Icone nome="etiqueta" tamanho={19} /> Cupons de desconto</h1>
       <p className="mb-5 text-sm text-texto-suave">O cliente digita o código no carrinho do app (/pedir) e o desconto entra no pedido.</p>
 
@@ -100,7 +100,7 @@ export default async function CuponsPage() {
                       <form action={alternarCupom} className="inline">
                         <input type="hidden" name="id" value={c.id} />
                         <input type="hidden" name="ativo" value={c.ativo ? "0" : "1"} />
-                        <Enviar className="mr-3 text-xs text-texto-fraco hover:text-orange-600">{c.ativo ? "desativar" : "reativar"}</Enviar>
+                        <Enviar className="btn-mini mr-3">{c.ativo ? "Desativar" : "Reativar"}</Enviar>
                       </form>
                       <FormConfirmado
                         action={excluirCupom}
@@ -110,7 +110,7 @@ export default async function CuponsPage() {
                         okTexto="Excluir o cupom"
                       >
                         <input type="hidden" name="id" value={c.id} />
-                        <Enviar className="text-xs text-texto-fraco hover:text-urgente-texto">excluir</Enviar>
+                        <Enviar className="btn-mini btn-perigo">Excluir</Enviar>
                       </FormConfirmado>
                     </td>
                   </tr>

@@ -17,7 +17,7 @@ export default async function NovaCampanhaPage() {
   const c = cfg as { limite_dia: number; preco_marketing: number | null; preco_utilidade: number | null } | null;
   return (
     <div className="pagina">
-      <Link href="/delivery/campanhas" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar pras campanhas</Link>
+      <Link href="/delivery/campanhas" className="btn-mini">← Voltar pras campanhas</Link>
       <h1 className="mb-4 mt-2 flex items-center gap-2 titulo-pagina"><Icone nome="megafone" tamanho={19} /> Nova campanha</h1>
       {!mods.ok && <p className="mb-3 rounded-controle bg-red-500/10 px-3 py-2 text-sm text-urgente-texto">Não consegui ler os modelos na Meta: {mods.erro}</p>}
       <NovaCampanha

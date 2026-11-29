@@ -160,7 +160,7 @@ export function ConferirClient({
     <div className="w-full">
       <Link
         href="/conferencia"
-        className="text-sm text-texto-suave hover:text-orange-600"
+        className="btn-mini"
       >
         ← Voltar para conferência
       </Link>
@@ -307,7 +307,7 @@ export function ConferirClient({
                     <button aria-label="Fechar"
                       onClick={() => remover(i.id)}
                       disabled={salvando}
-                      className="ml-2 text-xs text-zinc-300 hover:text-urgente-texto disabled:opacity-50 dark:text-zinc-600"
+                      className="btn-icone btn-perigo ml-2"
                       title="Remover item da conferência"
                     >
                       ✕

@@ -171,7 +171,7 @@ export function CotacaoClient({
     <div className="pagina">
       <Link
         href="/cotacoes"
-        className="text-sm text-texto-suave hover:text-orange-600"
+        className="btn-mini"
       >
         ← Voltar para cotações
       </Link>

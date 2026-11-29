@@ -119,8 +119,8 @@ export function SeletorItem({
           <div className="truncate font-bold text-zinc-900 dark:text-zinc-50">{sel.nome}</div>
           <div className="text-xs text-zinc-500">{categorias.find((c) => c.id === sel.categoria_id)?.nome ?? "Sem categoria"}</div>
         </div>
-        <button type="button" onClick={() => { onChange(""); setBusca(""); }} className="shrink-0 text-sm font-medium text-orange-600">
-          trocar
+        <button type="button" onClick={() => { onChange(""); setBusca(""); }} className="btn-mini shrink-0">
+          Trocar
         </button>
       </div>
     );
@@ -166,7 +166,7 @@ export function SeletorItem({
       ) : cat ? (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <button type="button" onClick={() => { setCat(null); setNovo(false); }} className="text-sm text-zinc-500">← Categorias</button>
+            <button type="button" onClick={() => { setCat(null); setNovo(false); }} className="btn-mini">← Categorias</button>
             <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">{catNome}</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -269,7 +269,7 @@ export function CamposExtras({ value, onChange }: { value: Extras; onChange: (v:
   const preenchidos = Object.values(value).filter(Boolean).length;
   if (!aberto) {
     return (
-      <button type="button" onClick={() => setAberto(true)} className="text-xs font-medium text-zinc-500 hover:text-orange-600">
+      <button type="button" onClick={() => setAberto(true)} className="btn-mini">
         ＋ Mais campos (marca, lote, validade original, SIF){preenchidos ? ` · ${preenchidos} preenchido(s)` : ""} ▸
       </button>
     );
@@ -277,7 +277,7 @@ export function CamposExtras({ value, onChange }: { value: Extras; onChange: (v:
   const set = (p: Partial<Extras>) => onChange({ ...value, ...p });
   return (
     <div className="rounded-controle border border-zinc-200 p-3 dark:border-zinc-800">
-      <button type="button" onClick={() => setAberto(false)} className="mb-2 text-xs font-medium text-zinc-500">Mais campos ▾</button>
+      <button type="button" onClick={() => setAberto(false)} className="btn-mini mb-2">Mais campos ▾</button>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-[11px] text-zinc-500">Marca / fornecedor
           <input value={value.marca} onChange={(e) => set({ marca: e.target.value })} className={`${inputCls} mt-0.5 py-2`} />

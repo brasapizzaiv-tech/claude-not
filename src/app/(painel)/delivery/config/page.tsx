@@ -51,7 +51,7 @@ export default async function DeliveryConfigPage() {
   return (
     <div className="pagina">
       <h1 className="mb-1 flex items-center gap-2 titulo-pagina"><Icone nome="ajustes" tamanho={19} /> Config do delivery</h1>
-      <p className="mb-4 text-sm text-texto-suave">Taxa de entrega: por <Link href="/delivery/areas" className="font-semibold text-ok-texto">áreas desenhadas no mapa</Link> quando houver áreas cadastradas; senão, pela distância até o restaurante (abaixo).</p>
+      <p className="mb-4 text-sm text-texto-suave">Taxa de entrega: por <Link href="/delivery/areas" className="link">áreas desenhadas no mapa</Link> quando houver áreas cadastradas; senão, pela distância até o restaurante (abaixo).</p>
 
       <div className={`mb-4 rounded-cartao px-4 py-3 text-sm ${temChave ? "bg-emerald-500/10 text-ok-texto dark:text-emerald-400" : "bg-amber-500/10 text-aviso-texto dark:text-amber-400"}`}>
         {temChave
@@ -84,9 +84,9 @@ export default async function DeliveryConfigPage() {
                 <span className="text-texto-suave">O pino é o ponto de partida das entregas.</span>
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${Number(c.origem_lat)},${Number(c.origem_lng)}`}
-                  target="_blank" rel="noreferrer" className="font-semibold text-ok-texto hover:underline"
+                  target="_blank" rel="noreferrer" className="btn-mini"
                 >
-                  Abrir no Google Maps →
+                  Abrir no Google Maps
                 </a>
               </div>
             </div>

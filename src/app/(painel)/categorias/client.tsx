@@ -104,7 +104,7 @@ export function CategoriasClient({
                   <td className="px-4 py-3">
                     <Link
                       href={`/produtos?categoria=${encodeURIComponent(c.nome)}`}
-                      className="text-orange-600 hover:underline"
+                      className="link"
                     >
                       {c.qtdProdutos} produto{c.qtdProdutos === 1 ? "" : "s"}
                     </Link>
@@ -139,7 +139,7 @@ export function CategoriasClient({
                         setEditando(c);
                         setAberto(true);
                       }}
-                      className="mr-3 text-orange-600 hover:underline"
+                      className="btn-mini mr-3"
                     >
                       Editar
                     </button>
@@ -157,9 +157,9 @@ export function CategoriasClient({
                     >
                       <input type="hidden" name="id" value={c.id} />
                       <Enviar
-                        className="text-texto-fraco hover:text-urgente-texto"
+                        className="btn-mini btn-perigo"
                       >
-                        Remover
+                        Excluir
                       </Enviar>
                     </form>
                   </td>

@@ -275,7 +275,7 @@ function MontarCombo({
             <p className="font-bold text-texto">{item.nome}</p>
             <p className="text-xs text-texto-suave">Base {brl(Number(item.preco))}</p>
           </div>
-          <button aria-label="Fechar" onClick={onFechar} className="text-2xl leading-none text-texto-fraco hover:text-texto-suave">
+          <button aria-label="Fechar" onClick={onFechar} className="btn-icone">
             ×
           </button>
         </div>

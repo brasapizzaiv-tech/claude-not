@@ -107,7 +107,7 @@ export default async function CotacoesPage() {
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <Link
                         href={`/cotacoes/${c.id}`}
-                        className="mr-3 text-orange-600 hover:underline"
+                        className="btn-mini mr-3"
                       >
                         Abrir
                       </Link>
@@ -120,9 +120,9 @@ export default async function CotacoesPage() {
                       >
                         <input type="hidden" name="id" value={c.id} />
                         <Enviar
-                          className="text-texto-fraco transition hover:text-erro"
+                          className="btn-mini btn-perigo"
                         >
-                          Remover
+                          Excluir
                         </Enviar>
                       </FormConfirmado>
                     </td>

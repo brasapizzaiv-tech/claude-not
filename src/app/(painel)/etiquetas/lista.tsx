@@ -146,7 +146,7 @@ export function ListaEtiquetas({ rows, hoje, historico }: { rows: EtLinha[]; hoj
                       </div>
                       <div className={`mt-1 text-xs ${corValidade(r.validade)}`}>Val. {r.validade ? dataBR(r.validade) : "—"} · {r.colaborador_nome ?? "—"}</div>
                       <div className="mt-2 flex items-center gap-1 text-xs">
-                        <Link href={`/etiquetas/${r.id}`} className="mr-2 text-orange-600 hover:underline">Imprimir</Link>
+                        <Link href={`/etiquetas/${r.id}`} className="btn-mini mr-2">Imprimir</Link>
                         <EtiquetaBaixa id={r.id} status={r.status} />
                       </div>
                     </div>
@@ -191,7 +191,7 @@ export function ListaEtiquetas({ rows, hoje, historico }: { rows: EtLinha[]; hoj
                   </td>
                   <td className="px-3 py-2 text-xs text-texto-suave">{historico ? `${r.status}${r.baixa_em ? " · " + fmtHora(r.baixa_em) : ""}` : ""}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
-                    <Link href={`/etiquetas/${r.id}`} className="mr-3 text-orange-600 hover:underline">Imprimir</Link>
+                    <Link href={`/etiquetas/${r.id}`} className="btn-mini mr-3">Imprimir</Link>
                     <EtiquetaBaixa id={r.id} status={r.status} />
                     <FormConfirmado
                       action={excluirEtiqueta}
@@ -200,7 +200,7 @@ export function ListaEtiquetas({ rows, hoje, historico }: { rows: EtLinha[]; hoj
                       okTexto="Excluir a etiqueta"
                     >
                       <input type="hidden" name="id" value={r.id} />
-                      <Enviar className="text-zinc-300 hover:text-urgente-texto dark:text-zinc-600" aria-label={`Excluir a etiqueta de ${r.produto_nome}`}>×</Enviar>
+                      <Enviar className="btn-icone btn-perigo" aria-label={`Excluir a etiqueta de ${r.produto_nome}`}>×</Enviar>
                     </FormConfirmado>
                   </td>
                 </tr>

@@ -330,7 +330,7 @@ export default async function CompararPage({
     <div className="pagina">
       <Link
         href={`/cotacoes/${cotacao.id}`}
-        className="text-sm text-texto-suave hover:text-orange-600"
+        className="btn-mini"
       >
         ← Voltar para a cotação
       </Link>
@@ -347,7 +347,7 @@ export default async function CompararPage({
           Ainda não há itens para comparar.{" "}
           <Link
             href={`/cotacoes/${cotacao.id}/fornecedores`}
-            className="font-medium text-orange-600 underline"
+            className="link"
           >
             Convide fornecedores
           </Link>{" "}

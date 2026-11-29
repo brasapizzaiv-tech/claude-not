@@ -176,7 +176,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
                 <div className="text-mini text-texto-suave">{brl(Number(a.valor))}{a.taxa_motoboy != null ? ` · boy ${brl(Number(a.taxa_motoboy))}` : ""}{a.tempo_min ? ` · ${a.tempo_min} min` : ""}{a.ativo ? "" : " · desligada"}</div>
               </button>
               <button onClick={() => rodar(() => alternarArea(a.id, !a.ativo))} disabled={proc} className="rounded-controle border border-borda-forte px-2 py-1 text-mini">{a.ativo ? "Desligar" : "Ligar"}</button>
-              <button onClick={async () => { if (await confirmar(`Apagar a área "${a.nome}"?`)) rodar(() => excluirArea(a.id)); }} disabled={proc} className="px-1 text-texto-fraco hover:text-urgente-texto"><Icone nome="lixeira" tamanho={15} titulo="Apagar" /></button>
+              <button onClick={async () => { if (await confirmar(`Apagar a área "${a.nome}"?`)) rodar(() => excluirArea(a.id)); }} disabled={proc} className="btn-icone btn-perigo"><Icone nome="lixeira" tamanho={15} titulo="Apagar" /></button>
             </div>
           ))}
         </div>
@@ -218,7 +218,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
             </div>
             <div className="flex gap-2">
               <button onClick={salvarPromo} disabled={proc || pNome.trim().length < 2} className="rounded-controle bg-texto px-3 py-1.5 text-sm font-semibold text-fundo disabled:opacity-40">{pId ? "Salvar" : "Criar promoção"}</button>
-              {pId && <button onClick={limparPromo} className="text-sm text-texto-suave underline">cancelar</button>}
+              {pId && <button onClick={limparPromo} className="btn-mini">Cancelar</button>}
             </div>
           </div>
           <div className="mt-3 divide-y divide-borda">
@@ -229,7 +229,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
                   <div className="text-mini text-texto-suave">{descPromo(p)}</div>
                 </button>
                 <button onClick={() => rodar(() => alternarPromoTele(p.id, !p.ativo))} disabled={proc} className="rounded-controle border border-borda-forte px-2 py-1 text-mini">{p.ativo ? "Desligar" : "Ligar"}</button>
-                <button onClick={async () => { if (await confirmar(`Apagar "${p.nome}"?`)) rodar(() => excluirPromoTele(p.id)); }} disabled={proc} className="px-1 text-texto-fraco hover:text-urgente-texto"><Icone nome="lixeira" tamanho={15} titulo="Apagar" /></button>
+                <button onClick={async () => { if (await confirmar(`Apagar "${p.nome}"?`)) rodar(() => excluirPromoTele(p.id)); }} disabled={proc} className="btn-icone btn-perigo"><Icone nome="lixeira" tamanho={15} titulo="Apagar" /></button>
               </div>
             ))}
           </div>

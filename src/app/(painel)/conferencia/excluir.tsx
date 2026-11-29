@@ -19,7 +19,7 @@ export function ExcluirPedido({ id, nome }: { id: string; nome: string }) {
       <input type="hidden" name="id" value={id} />
       <Enviar
         title="Excluir pedido"
-        className="text-zinc-300 hover:text-urgente-texto dark:text-zinc-600"
+        className="btn-icone btn-perigo"
       >
         <Icone nome="lixeira" tamanho={15} titulo="Excluir pedido" />
       </Enviar>

@@ -95,7 +95,7 @@ export function CofreTela({ d, acoes, noApp = false }: { d: DadosCofre; acoes: A
                         {p.contagem ? `Contado no fechamento: ${descreverQuantidades(p.contagem)}` : p.sai ? "sai do cofre" : "entra no cofre"}
                       </span>
                       {p.tipo === "sangria" && !noApp && (
-                        <Link href="/salao/caixa/sangrias" className="mt-0.5 inline-flex min-h-11 items-center text-xs font-semibold text-texto-marca hover:underline">
+                        <Link href="/salao/caixa/sangrias" className="btn-mini mt-0.5">
                           Foi um pagamento? Lançar a categoria
                         </Link>
                       )}
