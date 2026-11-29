@@ -264,6 +264,8 @@ export async function meusGanhos(token: string, ano: number, mes: number) {
     entregas: rows.length,
     teles: r2(teles),
     fixos: r2(ac.reduce((s, a) => s + Number(a.fixo), 0)),
+    // Acréscimo combinado no acerto = o que o total tem além de fixo + teles.
+    acrescimos: r2(ac.reduce((s, a) => s + Math.max(0, Number(a.total) - Number(a.fixo) - Number(a.teles_valor)), 0)),
     porForma,
     acertos: ac.map((a) => ({ ...a, fixo: Number(a.fixo), teles_valor: Number(a.teles_valor), total: Number(a.total) })),
   };

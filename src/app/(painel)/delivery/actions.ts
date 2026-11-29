@@ -800,7 +800,12 @@ export async function registrarAcertoEntregador(formData: FormData) {
   const data = String(formData.get("data") ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !entregador_id) return;
   const fixo = num("fixo"), teles_valor = num("teles_valor"), teles_qtd = Math.round(num("teles_qtd"));
-  const total = Math.round((fixo + teles_valor) * 100) / 100;
+  // Acréscimo (28/11/2026): valor a mais combinado na hora (gasolina, chuva,
+  // ajuda...). Sem coluna própria: entra no total e fica = total − fixo − teles
+  // (o app do entregador calcula assim); o motivo vai na obs.
+  const acrescimo = Math.round(num("acrescimo") * 100) / 100;
+  const total = Math.round((fixo + teles_valor + acrescimo) * 100) / 100;
+  const obsForm = [String(formData.get("obs") ?? "").trim(), acrescimo > 0 ? "acréscimo " + acrescimo.toFixed(2).replace(".", ",") : ""].filter(Boolean).join(" · ");
   // Pago em dinheiro do caixa (padrão): o acerto também tira o valor do caixa
   // aberto, como a sangria "Fulano motoboy" que se fazia na mão (27/11/2026,
   // acerto da Luana não descontou). Só no acerto novo: registrar de novo o
@@ -821,7 +826,7 @@ export async function registrarAcertoEntregador(formData: FormData) {
       if (!cx2) throw new Error("O caixa está fechado. Abra o caixa e registre o acerto de novo (ou desmarque “Pago com dinheiro do caixa”).");
     }
     const s = (a: number, b: number) => Math.round((Number(a) + b) * 100) / 100;
-    const obsNova = String(formData.get("obs") ?? "").trim();
+    const obsNova = obsForm;
     const { data: salvo, error: e2 } = await supabase.from("entregador_acertos").update({
       fixo: s(ja.fixo, fixo), teles_qtd: Number(ja.teles_qtd) + teles_qtd, teles_valor: s(ja.teles_valor, teles_valor), total: s(ja.total, total),
       recebido_dinheiro: s(ja.recebido_dinheiro, num("recebido_dinheiro")), recebido_cartao: s(ja.recebido_cartao, num("recebido_cartao")), recebido_pix: s(ja.recebido_pix, num("recebido_pix")),
@@ -844,7 +849,7 @@ export async function registrarAcertoEntregador(formData: FormData) {
   const { error } = await supabase.from("entregador_acertos").upsert({
     entregador_id, data, fixo, teles_qtd, teles_valor, total,
     recebido_dinheiro: num("recebido_dinheiro"), recebido_cartao: num("recebido_cartao"), recebido_pix: num("recebido_pix"),
-    obs: String(formData.get("obs") ?? "").trim() || null,
+    obs: obsForm || null,
   }, { onConflict: "entregador_id,data" });
   if (error) throw new Error("O acerto não foi salvo. Confira a internet e tente de novo.");
   if (caixaId) await sangriaDoAcerto(supabase, caixaId, entregador_id, total);

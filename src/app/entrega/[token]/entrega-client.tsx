@@ -376,9 +376,9 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
             <>
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-cartao bg-painel-cartao p-3"><div className="text-xs text-texto-fraco">Entregas</div><div className="text-2xl font-bold">{ganhos.entregas}</div></div>
-                <div className="rounded-cartao bg-painel-cartao p-3"><div className="text-xs text-texto-fraco">Ganhos (teles + fixos)</div><div className="text-2xl font-bold text-emerald-400">{brl(ganhos.teles + ganhos.fixos)}</div></div>
+                <div className="rounded-cartao bg-painel-cartao p-3"><div className="text-xs text-texto-fraco">Ganhos (teles + fixos{ganhos.acrescimos > 0 ? " + acréscimos" : ""})</div><div className="text-2xl font-bold text-emerald-400">{brl(ganhos.teles + ganhos.fixos + (ganhos.acrescimos ?? 0))}</div></div>
               </div>
-              <div className="text-xs text-texto-fraco">Teles {brl(ganhos.teles)} · fixos já acertados {brl(ganhos.fixos)}</div>
+              <div className="text-xs text-texto-fraco">Teles {brl(ganhos.teles)} · fixos já acertados {brl(ganhos.fixos)}{ganhos.acrescimos > 0 ? ` · acréscimos ${brl(ganhos.acrescimos)}` : ""}</div>
               <div>
                 <div className="mb-1 text-xs font-bold uppercase tracking-wide text-texto-fraco">Recebido na porta</div>
                 <div className="grid grid-cols-3 gap-2">

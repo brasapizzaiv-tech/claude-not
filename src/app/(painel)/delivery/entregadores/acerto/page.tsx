@@ -120,7 +120,7 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
             <div className="mt-3">
               {feito ? (
                 <div className="space-y-2">
-                  <span className="pilula pilula-ok">✓ Acertado: {brl(Number(feito.total))} ({feito.teles_qtd} teles + fixo {brl(Number(feito.fixo))}){saiuDoCaixa.has(nomeCurto(b.nome)) ? " · saiu do caixa" : ""}</span>
+                  <span className="pilula pilula-ok">✓ Acertado: {brl(Number(feito.total))} ({feito.teles_qtd} teles + fixo {brl(Number(feito.fixo))}{r2(Number(feito.total) - Number(feito.fixo) - Number(feito.teles_valor)) > 0 ? ` + acréscimo ${brl(r2(Number(feito.total) - Number(feito.fixo) - Number(feito.teles_valor)))}` : ""}){saiuDoCaixa.has(nomeCurto(b.nome)) ? " · saiu do caixa" : ""}</span>
                   {falta && (
                     <form action={registrarAcertoEntregador} className="flex flex-wrap items-center gap-2">
                       <input type="hidden" name="entregador_id" value={b.id} />
@@ -135,7 +135,9 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
                       <span className="text-sm font-semibold">Depois do acerto: {falta.qtd} entrega(s) · teles {brl(falta.teles)}</span>
                       <label className="text-xs text-texto-suave">Fixo (R$)</label>
                       <input name="fixo" defaultValue={falta.fixo} inputMode="decimal" className="w-24 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
-                      <input aria-label="obs (opcional)" name="obs" placeholder="obs (opcional)" className="flex-1 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
+                      <label className="text-xs text-texto-suave">Acréscimo (R$)</label>
+                      <input name="acrescimo" placeholder="0" inputMode="decimal" className="w-20 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
+                      <input aria-label="motivo / obs (opcional)" name="obs" placeholder="motivo / obs (opcional)" className="flex-1 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
                       <label className="flex min-h-11 items-center gap-2 text-sm">
                         <input type="checkbox" name="pago_caixa" value="1" defaultChecked className="h-4 w-4" />
                         Pago com dinheiro do caixa
@@ -155,7 +157,9 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
                   <input type="hidden" name="recebido_pix" value={rec.Pix} />
                   <label className="text-xs text-texto-suave">Fixo (R$)</label>
                   <input name="fixo" defaultValue={fixo} inputMode="decimal" className="w-24 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
-                  <input aria-label="obs (opcional)" name="obs" placeholder="obs (opcional)" className="flex-1 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
+                  <label className="text-xs text-texto-suave">Acréscimo (R$)</label>
+                  <input name="acrescimo" placeholder="0" inputMode="decimal" className="w-20 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
+                  <input aria-label="motivo / obs (opcional)" name="obs" placeholder="motivo / obs (opcional)" className="flex-1 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
                   <label className="flex min-h-11 items-center gap-2 text-sm">
                     <input type="checkbox" name="pago_caixa" value="1" defaultChecked className="h-4 w-4" />
                     Pago com dinheiro do caixa
