@@ -62,8 +62,8 @@ export function EventosClient({ eventos, hoje }: { eventos: Evento[]; hoje: stri
             <p className="text-sm font-semibold text-texto">
               {editando ? "Mudar o evento" : "Marcar um evento"}
             </p>
-            <button type="button" onClick={fechar} className="text-xs text-texto-fraco hover:underline">
-              cancelar
+            <button type="button" onClick={fechar} className="btn-mini">
+              Cancelar
             </button>
           </div>
 
@@ -192,9 +192,9 @@ export function EventosClient({ eventos, hoje }: { eventos: Evento[]; hoje: stri
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <button
                   onClick={() => { setEditando(e); setAbrindo(false); }}
-                  className="text-xs text-texto-suave hover:text-texto hover:underline"
+                  className="btn-mini"
                 >
-                  mudar
+                  Mudar
                 </button>
                 {(["marcado", "confirmado", "cancelado"] as StatusEvento[])
                   .filter((s) => s !== e.status)
@@ -206,9 +206,9 @@ export function EventosClient({ eventos, hoje }: { eventos: Evento[]; hoje: stri
                         if (!r.ok) aviso(r.erro);
                       })}
                       disabled={salvando}
-                      className="text-xs text-texto-suave hover:text-texto hover:underline"
+                      className="btn-mini"
                     >
-                      marcar como {STATUS_EVENTO[s].longo.toLowerCase()}
+                      Marcar como {STATUS_EVENTO[s].longo.toLowerCase()}
                     </button>
                   ))}
                 <BotaoAcao
@@ -217,9 +217,9 @@ export function EventosClient({ eventos, hoje }: { eventos: Evento[]; hoje: stri
                     const r = await excluirEvento(e.id);
                     if (!r.ok) void avisar(r.erro);
                   }}
-                  className="ml-auto text-xs text-texto-fraco hover:text-urgente-texto hover:underline"
+                  className="btn-mini btn-perigo ml-auto"
                 >
-                  apagar
+                  Excluir
                 </BotaoAcao>
               </div>
             </li>

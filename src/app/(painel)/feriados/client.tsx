@@ -196,9 +196,9 @@ export function FeriadosClient({ feriados, hoje }: { feriados: Feriado[]; hoje: 
                   const r = await excluirFeriado(f.id);
                   if (!r.ok) void avisar(r.erro);
                 }}
-                className="text-xs text-texto-fraco hover:text-urgente-texto hover:underline"
+                className="btn-mini"
               >
-                tirar
+                Tirar
               </BotaoAcao>
             </li>
           ))}

@@ -209,7 +209,7 @@ export async function InicioGestao({
           )}
           {pode("colaboradores") && (
             <div className="mt-auto flex justify-end pt-4">
-              <Link href="/colaboradores/semana" className="text-[13px] font-bold text-texto-marca hover:underline">Escala</Link>
+              <Link href="/colaboradores/semana" className="btn-mini">Escala</Link>
             </div>
           )}
         </section>

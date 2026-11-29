@@ -180,7 +180,7 @@ function LinkApp({ c }: { c: Colaborador }) {
           okTexto="Zerar o PIN"
         >
           <input type="hidden" name="id" value={c.id} />
-          <Enviar className="text-texto-fraco hover:text-urgente-texto">zerar PIN</Enviar>
+          <Enviar className="btn-mini btn-perigo">Zerar PIN</Enviar>
         </FormConfirmado>
       )}
     </div>
@@ -342,8 +342,8 @@ export function ColaboradoresClient({ rows, setoresChecklist = [], horarios = []
           <p className="mt-1 text-texto-suave">
             A equipe. {ativos.length} ativo{ativos.length === 1 ? "" : "s"}
             {desligados.length > 0 && (
-              <> · <button type="button" onClick={() => setAba(aba === "ativos" ? "desligados" : "ativos")} className="text-texto-suave underline hover:text-orange-600">
-                {aba === "ativos" ? `ver ${desligados.length} desligado${desligados.length === 1 ? "" : "s"}` : "voltar aos ativos"}
+              <> · <button type="button" onClick={() => setAba(aba === "ativos" ? "desligados" : "ativos")} className="btn-mini">
+                {aba === "ativos" ? `Ver ${desligados.length} desligado${desligados.length === 1 ? "" : "s"}` : "Voltar aos ativos"}
               </button></>
             )}.
           </p>
@@ -444,16 +444,16 @@ export function ColaboradoresClient({ rows, setoresChecklist = [], horarios = []
                         <>
                           <button
                             onClick={() => { setEditando(c); setAberto(true); }}
-                            className="mr-3 text-orange-600 hover:underline"
+                            className="btn-mini mr-3"
                           >
                             Editar
                           </button>
-                          <button type="button" onClick={() => setDesligando(c)} className="text-texto-fraco hover:text-urgente-texto">Desligar</button>
+                          <button type="button" onClick={() => setDesligando(c)} className="btn-mini btn-perigo">Desligar</button>
                         </>
                       ) : (
                         <form action={reativarColaborador} className="inline">
                           <input type="hidden" name="id" value={c.id} />
-                          <Enviar className="text-ok-texto hover:underline">Reativar</Enviar>
+                          <Enviar className="btn-mini">Reativar</Enviar>
                         </form>
                       )}
                     </td>
@@ -634,7 +634,7 @@ function EditModal({ editando, onClose, setoresChecklist = [], horarios = [], mo
             )}
           </div>
 
-          <button type="button" onClick={() => setMaisDados((v) => !v)} className="text-sm text-orange-600 hover:underline">
+          <button type="button" onClick={() => setMaisDados((v) => !v)} className="btn-mini">
             {maisDados ? "▾" : "▸"} Família e uniforme
           </button>
           <div className={maisDados ? "grid gap-2 sm:grid-cols-5" : "hidden"}>

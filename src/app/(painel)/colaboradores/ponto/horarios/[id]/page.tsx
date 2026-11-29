@@ -50,7 +50,7 @@ export default async function EditarHorarioPage({ params, searchParams }: { para
   return (
     <div className="pagina">
       <p className="rotulo">
-        <Link href="/colaboradores/ponto/horarios" className="hover:text-texto">Horários</Link>
+        <Link href="/colaboradores/ponto/horarios" className="link">Horários</Link>
       </p>
       <h1 className="mt-1 titulo-pagina">
         {horario?.id ? horario.nome : "Novo horário"}

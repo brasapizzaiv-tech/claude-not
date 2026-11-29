@@ -95,9 +95,9 @@ export function RetiradasClient({
       {aba === "lancamentos" && (
         <div className={card}>
           <div className="mb-2 flex items-center justify-between">
-            <button onClick={() => navega(-1)} className="text-sm text-texto-suave">‹ Anterior</button>
+            <button onClick={() => navega(-1)} className="btn-mini">‹ Anterior</button>
             <h2 className="font-bold">{MESES[mes]} {ano}</h2>
-            <button onClick={() => navega(1)} className="text-sm text-texto-suave">Próximo ›</button>
+            <button onClick={() => navega(1)} className="btn-mini">Próximo ›</button>
           </div>
           {doMes.length === 0 ? (
             <p className="py-4 text-center text-sm text-texto-suave">Nenhuma compra nesse mês.</p>
@@ -135,9 +135,9 @@ export function RetiradasClient({
                         <button
                           disabled={proc}
                           onClick={async () => { if (await confirmar("Excluir este lançamento?")) run(() => excluirRetirada(r.id)); }}
-                          className="text-xs text-texto-fraco hover:text-urgente-texto"
+                          className="btn-mini btn-perigo"
                         >
-                          excluir
+                          Excluir
                         </button>
                       </td>
                     </tr>
@@ -473,7 +473,7 @@ function ProdutosTab({ produtos, proc, run }: {
                 </td>
                 <td className="py-2 pr-2 text-right whitespace-nowrap font-medium">{brl(p.preco)}</td>
                 <td className="py-2 text-right">
-                  <button onClick={() => setEdit(p)} className="text-xs text-orange-600 hover:underline">editar</button>
+                  <button onClick={() => setEdit(p)} className="btn-mini">Editar</button>
                 </td>
               </tr>
             ))}

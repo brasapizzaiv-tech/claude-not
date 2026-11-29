@@ -37,7 +37,7 @@ export default async function EspelhosPage({ searchParams }: { searchParams: Pro
   return (
     <div className="pagina print:max-w-none print:p-0">
       <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
-        <Link href={`/colaboradores/ponto/relatorios?de=${de}&ate=${ate}`} className="text-sm font-semibold text-texto-marca hover:underline">← Relatórios do ponto</Link>
+        <Link href={`/colaboradores/ponto/relatorios?de=${de}&ate=${ate}`} className="btn-mini">← Relatórios do ponto</Link>
         <span className="text-sm text-texto-suave">{espelhos.length} espelhos · {dma(de)} a {dma(ate)} · um por folha</span>
         <span className="ml-auto"><ImprimirRelatorio /></span>
       </div>

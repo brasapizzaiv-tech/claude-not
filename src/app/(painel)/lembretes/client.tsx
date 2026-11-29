@@ -150,7 +150,7 @@ function Formulario({ inicial, hoje, setores, pessoas, erro, aoSalvar, aoCancela
       <input type="hidden" name="id" value={inicial?.id ?? ""} />
       <div className="flex items-baseline justify-between">
         <p className="text-sm font-semibold text-texto">{inicial ? "Mudar o lembrete" : "Novo lembrete"}</p>
-        <button type="button" onClick={aoCancelar} className="text-xs text-texto-fraco hover:underline">cancelar</button>
+        <button type="button" onClick={aoCancelar} className="btn-mini">Cancelar</button>
       </div>
 
       <div>

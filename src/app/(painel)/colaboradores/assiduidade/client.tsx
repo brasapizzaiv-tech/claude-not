@@ -53,9 +53,9 @@ export function ApagarAtestado({ id }: { id: string }) {
   return (
     <BotaoAcao
       aoClicar={async () => { if (await confirmar("Apagar este atestado?", { perigo: true, okTexto: "Apagar" })) await apagarAtestado(id); }}
-      className="text-xs text-urgente-texto"
+      className="btn-mini btn-perigo"
     >
-      apagar
+      Excluir
     </BotaoAcao>
   );
 }

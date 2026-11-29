@@ -40,7 +40,7 @@ export function TiposJustificativa({ tipos }: { tipos: TipoJustificativa[] }) {
               <label className="flex min-h-11 cursor-pointer items-center gap-1.5 px-2 text-xs text-texto">
                 <input type="checkbox" checked={t.tira_premio} onChange={() => void salvar({ ...t, tira_premio: !t.tira_premio })} className="h-5 w-5" /> Tira o prêmio
               </label>
-              <BotaoAcao aoClicar={() => salvar({ ...t, ativo: !t.ativo })} className="min-h-11 px-2 text-xs text-texto-fraco hover:text-texto">{t.ativo ? "desativar" : "ativar"}</BotaoAcao>
+              <BotaoAcao aoClicar={() => salvar({ ...t, ativo: !t.ativo })} className="btn-mini">{t.ativo ? "Desativar" : "Ativar"}</BotaoAcao>
             </span>
           </li>
         ))}

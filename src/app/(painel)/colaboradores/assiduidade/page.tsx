@@ -59,7 +59,7 @@ export default async function AssiduidadePage({ searchParams }: { searchParams: 
           <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="relogio" tamanho={22} /> Prêmio assiduidade</h1>
           <p className="mt-1 max-w-2xl text-sm text-texto-suave">
             {brl(cfg.valor_mes)} por mês pra quem bate ponto e fecha o mês sem falta, sem folga pedida, sem atestado e com até {cfg.tolerancia_min} min de atraso somados. Paga a cada 3 meses no acerto da semana.
-            {" "}<Link href="/colaboradores/semana" className="text-orange-600 hover:underline">Semana e 10%</Link>
+            {" "}<Link href="/colaboradores/semana" className="link">Semana e 10%</Link>
           </p>
         </div>
         <div className="flex items-center gap-2 text-sm">

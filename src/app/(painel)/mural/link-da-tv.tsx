@@ -35,7 +35,7 @@ export function LinkDaTv({ chave, origem }: { chave: string | null; origem: stri
       {!aberto ? (
         <button
           onClick={() => setAberto(true)}
-          className="text-sm text-texto-suave hover:text-texto hover:underline"
+          className="btn-mini"
         >
           Link para abrir numa TV, sem login
         </button>
@@ -43,8 +43,8 @@ export function LinkDaTv({ chave, origem }: { chave: string | null; origem: stri
         <div className="max-w-[80ch] rounded-cartao bg-painel-cartao p-4">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <p className="text-sm font-semibold text-texto">Abrir numa TV, sem login</p>
-            <button onClick={() => setAberto(false)} className="text-xs text-texto-fraco hover:underline">
-              fechar
+            <button onClick={() => setAberto(false)} className="btn-mini">
+              Fechar
             </button>
           </div>
           <p className="mb-3 text-sm text-texto-suave">
@@ -85,9 +85,9 @@ export function LinkDaTv({ chave, origem }: { chave: string | null; origem: stri
               if (!ok) return;
               await trocarChaveDoMural();
             }}
-            className="mt-3 text-xs text-texto-fraco hover:text-texto hover:underline"
+            className="btn-mini mt-3"
           >
-            <Icone nome="atualizar" tamanho={12} /> gerar um link novo
+            <Icone nome="atualizar" tamanho={12} /> Gerar um link novo
           </BotaoAcao>
         </div>
       )}

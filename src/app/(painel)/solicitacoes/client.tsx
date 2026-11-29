@@ -173,7 +173,7 @@ export function SolicitacoesClient({ lista, pessoas }: { lista: Solic[]; pessoas
           <span className="font-semibold text-zinc-800 dark:text-zinc-100">{marcadas.size} selecionado(s):</span>
           <button onClick={loteComprado} disabled={proc} className="rounded-controle bg-texto px-3 py-1.5 font-semibold text-fundo hover:opacity-90 disabled:opacity-50">✓ Comprado / feito</button>
           <button onClick={loteRejeitar} disabled={proc} className="rounded-controle bg-zinc-700 px-3 py-1.5 font-semibold text-white hover:bg-zinc-800 disabled:opacity-50">✕ Rejeitar</button>
-          <button onClick={() => setMarcadas(new Set())} className="text-texto-suave underline">limpar</button>
+          <button onClick={() => setMarcadas(new Set())} className="btn-mini">Limpar</button>
         </div>
       )}
       {msg && <p role="status" className="mb-3 text-sm text-urgente-texto">{msg}</p>}
@@ -249,11 +249,11 @@ export function SolicitacoesClient({ lista, pessoas }: { lista: Solic[]; pessoas
                         </>
                       ) : (
                         <>
-                          <button onClick={() => recado(s)} disabled={proc} className="text-xs text-texto-suave underline">recado</button>
-                          <button onClick={() => reabrir(s)} disabled={proc} className="ml-2 text-xs text-texto-suave underline">reabrir</button>
+                          <button onClick={() => recado(s)} disabled={proc} className="btn-mini">Recado</button>
+                          <button onClick={() => reabrir(s)} disabled={proc} className="btn-mini ml-2">Reabrir</button>
                         </>
                       )}
-                      <button onClick={() => excluir(s)} disabled={proc} className="ml-2 text-xs text-urgente-texto underline">apagar</button>
+                      <button onClick={() => excluir(s)} disabled={proc} className="btn-mini btn-perigo ml-2">Excluir</button>
                     </td>
                   </tr>
                 );

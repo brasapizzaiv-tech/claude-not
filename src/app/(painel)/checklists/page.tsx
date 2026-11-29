@@ -63,7 +63,7 @@ export default async function ChecklistsHojePage({ searchParams }: { searchParam
 
       {linhas.length === 0 && (
         <p className="rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-          Nenhuma lista vale neste dia. Cadastre em <Link href="/checklists/modelos" className="text-orange-600 underline">Modelos</Link>.
+          Nenhuma lista vale neste dia. Cadastre em <Link href="/checklists/modelos" className="link">Modelos</Link>.
         </p>
       )}
 
@@ -114,7 +114,7 @@ export default async function ChecklistsHojePage({ searchParams }: { searchParam
                   : "não iniciada"}
               </p>
             </div>
-            <Link href={`/checklists?dia=${dia}`} className="text-sm text-texto-fraco hover:text-texto-suave">fechar</Link>
+            <Link href={`/checklists?dia=${dia}`} className="btn-mini">Fechar</Link>
           </div>
           <ChecklistItensVista itens={aberta.itens} respostas={aberta.resp} />
         </div>

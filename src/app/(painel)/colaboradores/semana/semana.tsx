@@ -803,7 +803,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
           <h1 className="titulo-pagina">Semana e 10%</h1>
           <p className="mt-1 text-sm text-texto-suave">
             Marque quem trabalhou em cada dia (dia ou noite). O 10% de cada noite é dividido por quem trabalhou naquela noite e entra no acerto da semana seguinte.
-            {" "}<Link href="/colaboradores" className="text-orange-600 hover:underline">Cadastro da equipe</Link>
+            {" "}<Link href="/colaboradores" className="link">Cadastro da equipe</Link>
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -817,7 +817,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
         <div className="mb-4 rounded-cartao border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-aviso-texto dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
           <b>Batidas no relógio sem colaborador ligado:</b>{" "}
           {pontoSemPessoa.map((x) => `${x.nome || "sem nome"} (CPF final ${x.cpf.slice(-4)}, ${x.n} batida${x.n === 1 ? "" : "s"})`).join(" · ")}.
-          {" "}Cadastre o CPF da pessoa em <Link href="/colaboradores" className="underline">Colaboradores</Link>; as próximas batidas entram sozinhas.
+          {" "}Cadastre o CPF da pessoa em <Link href="/colaboradores" className="link">Colaboradores</Link>; as próximas batidas entram sozinhas.
         </div>
       )}
 
@@ -914,8 +914,8 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                 <span className="text-urgente-texto">o cofre não tem notas pra esse valor</span>
               ))}
               {adiantCofre && adiantV > 0 && (
-                <button type="button" onClick={() => setAjustando({ id: "__adiant", nome: "adiantamento", alvo: adiantV })} className="text-texto-marca hover:underline">
-                  ajustar notas
+                <button type="button" onClick={() => setAjustando({ id: "__adiant", nome: "adiantamento", alvo: adiantV })} className="btn-mini">
+                  Ajustar notas
                 </button>
               )}
             </div>
@@ -935,9 +935,9 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                         if (!await confirmar(`Apagar o adiantamento de ${brl(Number(a.valor))} de ${a.nome}?`)) return;
                         start(async () => { const r = await excluirAdiantamento(a.id); if (r.erro) setErro(r.erro); else router.refresh(); });
                       }}
-                      className="text-xs text-texto-fraco hover:text-urgente-texto"
+                      className="btn-mini btn-perigo"
                     >
-                      apagar
+                      Excluir
                     </button>
                   </li>
                 ))}
@@ -1060,7 +1060,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                             <div className={`mt-0.5 text-mini ${igual ? "text-texto-fraco" : "text-aviso-texto"}`}>
                               caixa {brl(cx)}
                               {!igual && (
-                                <button type="button" onClick={() => salvarDez(n.data, fmtNum(cx), e.pagar_em)} className="ml-1 font-semibold underline">usar</button>
+                                <button type="button" onClick={() => salvarDez(n.data, fmtNum(cx), e.pagar_em)} className="btn-mini ml-1">Usar</button>
                               )}
                             </div>
                           );
@@ -1084,7 +1084,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                       </td>
                       <td className="px-2 py-1 text-right font-semibold">{n.presentes > 0 ? brl(n.unit) : "—"}</td>
                       <td className="px-2 py-1 text-right">
-                        <button onClick={() => removerNoite(n.data)} className="text-texto-fraco hover:text-urgente-texto"><Icone nome="lixeira" tamanho={15} titulo="Apagar" /></button>
+                        <button onClick={() => removerNoite(n.data)} className="btn-icone btn-perigo"><Icone nome="lixeira" tamanho={15} titulo="Apagar" /></button>
                       </td>
                     </tr>
                   );
@@ -1462,8 +1462,8 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                             <span className="text-urgente-texto">faltam notas no cofre</span>
                           ))}
                           {!semCofre.has(p.id) && (
-                            <button type="button" onClick={() => setAjustando({ id: p.id, nome: p.nome, alvo: valorDoEnvelope(pagosMaos(p.id)), ate: tetoDoEnvelope(pagosMaos(p.id)) })} className="text-texto-marca hover:underline">
-                              ajustar notas
+                            <button type="button" onClick={() => setAjustando({ id: p.id, nome: p.nome, alvo: valorDoEnvelope(pagosMaos(p.id)), ate: tetoDoEnvelope(pagosMaos(p.id)) })} className="btn-mini">
+                              Ajustar notas
                             </button>
                           )}
                         </div>
@@ -1487,8 +1487,8 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                             <span className="text-urgente-texto">faltam notas no cofre</span>
                           ))}
                           {doCofre(p.id) && emMaosDe(p.id, total) > 0.005 && (
-                            <button type="button" onClick={() => setAjustando({ id: p.id, nome: p.nome, alvo: envelopeMin(p.id, total), ate: tetoDoEnvelope(emMaosDe(p.id, total)) })} className="text-texto-marca hover:underline">
-                              ajustar notas
+                            <button type="button" onClick={() => setAjustando({ id: p.id, nome: p.nome, alvo: envelopeMin(p.id, total), ate: tetoDoEnvelope(emMaosDe(p.id, total)) })} className="btn-mini">
+                              Ajustar notas
                             </button>
                           )}
                         </div>
@@ -1570,7 +1570,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                 Tirar do cofre {retroIds.length} pago{retroIds.length === 1 ? "" : "s"} em dinheiro · {brl(totalRetro)}
               </button>
             )}
-            {msg && <span role="status" className="text-xs text-ok-texto">{msg} <Link href="/financeiro/contas" className="underline">ver</Link></span>}
+            {msg && <span role="status" className="text-xs text-ok-texto">{msg} <Link href="/financeiro/contas" className="link">Ver em Contas a pagar</Link></span>}
           </div>}
         </div>
       )}

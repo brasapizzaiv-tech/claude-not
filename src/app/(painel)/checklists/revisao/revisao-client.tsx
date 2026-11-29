@@ -151,8 +151,8 @@ export function RevisaoClient({
 
       {/* Apontamento avulso */}
       <div className="mt-4">
-        <button onClick={() => setApontando({ lista: listas[0] ?? ({} as ListaRevisao), item: null })} className="text-sm font-medium text-orange-600 hover:underline">
-          + apontamento avulso (algo que eu vi, fora da lista)
+        <button onClick={() => setApontando({ lista: listas[0] ?? ({} as ListaRevisao), item: null })} className="btn-mini">
+          + Apontamento avulso (algo que eu vi, fora da lista)
         </button>
       </div>
 
@@ -165,7 +165,7 @@ export function RevisaoClient({
               <li key={a.id} className="flex flex-wrap items-center gap-2">
                 <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-mini font-bold dark:bg-zinc-800">{a.setor_nome ?? "geral"}</span>
                 <span className="flex-1 text-zinc-800 dark:text-zinc-100">{a.texto}</span>
-                <button onClick={() => agir(() => excluirApontamentoPainel(a.id))} disabled={proc} className="text-xs text-texto-fraco hover:text-urgente-texto">apagar</button>
+                <button onClick={() => agir(() => excluirApontamentoPainel(a.id))} disabled={proc} className="btn-mini btn-perigo">Excluir</button>
               </li>
             ))}
           </ul>
@@ -201,7 +201,7 @@ export function RevisaoClient({
       <div className="mt-6 cartao p-4">
         <div className="mb-2 flex items-center justify-between">
           <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100"><span className="inline-flex items-center gap-1.5"><Icone nome="tv" tamanho={14} /> Na TV agora ({naTv.length})</span></p>
-          <a href="/checklists/apontamentos" className="text-xs text-texto-suave underline">histórico de apontamentos</a>
+          <a href="/checklists/apontamentos" className="link">histórico de apontamentos</a>
         </div>
         {naTv.length === 0 ? (
           <p className="text-sm text-texto-fraco">Nenhum apontamento na TV. Ela segue mostrando só o cardápio.</p>
@@ -222,7 +222,7 @@ export function RevisaoClient({
                 <button onClick={() => agir(() => resolverApontamentoPainel(a.id), "Marcado como resolvido — saiu da TV.")} disabled={proc} className="rounded-controle border border-emerald-500 px-2 py-1 text-xs font-medium text-ok-texto dark:text-emerald-300">
                   ✓ Resolvido
                 </button>
-                <button onClick={() => agir(() => tirarApontamentoDaTv(a.id), "Tirado da TV.")} disabled={proc} className="text-xs text-texto-fraco hover:text-urgente-texto">tirar da TV</button>
+                <button onClick={() => agir(() => tirarApontamentoDaTv(a.id), "Tirado da TV.")} disabled={proc} className="btn-mini">Tirar da TV</button>
               </li>
             ))}
           </ul>

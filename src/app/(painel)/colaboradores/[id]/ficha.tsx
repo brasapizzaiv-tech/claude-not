@@ -61,7 +61,7 @@ export function AbaCampos({ id, campos, valores, listas = [], extra, cep }: {
               <option value="">—</option>
               {l.opcoes.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
             </select>
-            {l.novo && <Link href={l.novo} className="mt-1 inline-block text-xs font-semibold text-texto-marca hover:underline">editar a lista</Link>}
+            {l.novo && <Link href={l.novo} className="link mt-1 inline-block">editar a lista</Link>}
           </Rotulo>
         ))}
         {campos.map((c) => (
@@ -151,7 +151,7 @@ export function CargosAba({ id, hoje, historico, cargos, admissao }: { id: strin
         <tbody className="divide-y divide-borda">
           {historico.map((h) => (
             <tr key={h.id}><td className="py-2">{dmy(h.de)}</td><td>{h.ate ? dmy(h.ate) : "em diante"}</td><td className="font-semibold text-texto">{h.nome}</td>
-              <td className="text-right"><BotaoAcao aoClicar={() => apagar(h.id)} className="min-h-11 px-2 text-xs text-texto-fraco hover:text-urgente-texto">tirar</BotaoAcao></td></tr>
+              <td className="text-right"><BotaoAcao aoClicar={() => apagar(h.id)} className="btn-mini">Tirar</BotaoAcao></td></tr>
           ))}
           {historico.length === 0 && <tr><td colSpan={4} className="py-3 text-texto-suave">Nenhum cargo ainda.</td></tr>}
         </tbody>
@@ -166,7 +166,7 @@ export function CargosAba({ id, hoje, historico, cargos, admissao }: { id: strin
         <Rotulo texto="A partir de"><input type="date" value={de} onChange={(e) => setDe(e.target.value)} className={`${CAMPO} max-w-44`} /></Rotulo>
         <BotaoAcao aoClicar={trocar} className="btn-principal">{historico.length ? "Trocar" : "Salvar"}</BotaoAcao>
       </div>
-      <p className="mt-2 text-xs text-texto-suave">Falta algum cargo? <Link href="/colaboradores/cadastros" className="font-semibold text-texto-marca hover:underline">Editar a lista de cargos</Link>.</p>
+      <p className="mt-2 text-xs text-texto-suave">Falta algum cargo? <Link href="/colaboradores/cadastros" className="link">Editar a lista de cargos</Link>.</p>
     </section>
   );
 }
@@ -202,7 +202,7 @@ export function DemissaoAba({ id, ativo, data, motivoId, obs, motivos }: { id: s
           <option value="">—</option>
           {motivos.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
         </select>
-        <Link href="/colaboradores/cadastros" className="mt-1 inline-block text-xs font-semibold text-texto-marca hover:underline">editar a lista</Link>
+        <Link href="/colaboradores/cadastros" className="link mt-1 inline-block">editar a lista</Link>
       </Rotulo>
       <Rotulo texto="Observação">
         <textarea value={o} onChange={(e) => setO(e.target.value)} rows={3} className={`${CAMPO} py-2`} />
@@ -282,8 +282,8 @@ export function DocumentosAba({ id, docs, temApp }: { id: string; docs: Document
                   ) : <span className="text-texto-fraco">—</span>}
                 </td>
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                  <BotaoAcao aoClicar={() => abrir(d.id)} className="min-h-11 px-2 text-sm font-semibold text-texto-marca hover:underline">abrir</BotaoAcao>
-                  {!d.assinado_em && <BotaoAcao aoClicar={() => apagar(d)} className="min-h-11 px-2 text-sm text-texto-fraco hover:text-urgente-texto">apagar</BotaoAcao>}
+                  <BotaoAcao aoClicar={() => abrir(d.id)} className="btn-mini">Abrir</BotaoAcao>
+                  {!d.assinado_em && <BotaoAcao aoClicar={() => apagar(d)} className="btn-mini btn-perigo">Excluir</BotaoAcao>}
                 </td>
               </tr>
             ))}

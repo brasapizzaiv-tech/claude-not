@@ -53,7 +53,7 @@ export default async function FichaPage({ params, searchParams }: { params: Prom
 
   return (
     <div className="pagina">
-      <p className="rotulo"><Link href="/colaboradores" className="hover:text-texto">Colaboradores</Link></p>
+      <p className="rotulo"><Link href="/colaboradores" className="link">Colaboradores</Link></p>
       <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="titulo-pagina">{col.nome}</h1>
@@ -81,7 +81,7 @@ export default async function FichaPage({ params, searchParams }: { params: Prom
               { k: "departamento_id", rotulo: "Departamento", valor: col.departamento_id ?? "", opcoes: ativosOuAtual(deps, col.departamento_id), novo: "/colaboradores/cadastros" },
               { k: "superior_id", rotulo: "Superior direto", valor: col.superior_id ?? "", opcoes: (pessoas ?? []) as Opcao[] },
             ]}
-            extra={<p className="text-sm text-texto-suave">Cargo: <b className="text-texto">{cargoNome ?? "—"}</b> · troca na aba <Link href={`/colaboradores/${id}?aba=cargos`} className="font-semibold text-texto-marca hover:underline">Cargos</Link>. Nome, WhatsApp e pagamento ficam no cadastro rápido da lista.</p>}
+            extra={<p className="text-sm text-texto-suave">Cargo: <b className="text-texto">{cargoNome ?? "—"}</b> · troca na aba <Link href={`/colaboradores/${id}?aba=cargos`} className="link">Cargos</Link>. Nome, WhatsApp e pagamento ficam no cadastro rápido da lista.</p>}
           />
         )}
         {aba === "pessoais" && (

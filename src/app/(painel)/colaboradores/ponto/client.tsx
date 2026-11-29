@@ -51,8 +51,8 @@ export function AjustarDia({ colaboradorId, nome, dia, tipos = [] }: { colaborad
   if (!aberto) {
     return (
       <span className="flex gap-2 whitespace-nowrap text-xs">
-        <button type="button" onClick={() => setAberto("justificar")} className="text-orange-600 hover:underline">justificar</button>
-        <button type="button" onClick={() => setAberto("batida")} className="text-orange-600 hover:underline">+ batida</button>
+        <button type="button" onClick={() => setAberto("justificar")} className="btn-mini">Justificar</button>
+        <button type="button" onClick={() => setAberto("batida")} className="btn-mini">+ Batida</button>
       </span>
     );
   }
@@ -80,7 +80,7 @@ export function AjustarDia({ colaboradorId, nome, dia, tipos = [] }: { colaborad
           <label className="block">Arquivo (foto ou PDF, opcional)<input type="file" name="arquivo" accept="image/*,application/pdf" className="mt-0.5 w-full" /></label>
           <div className="flex gap-2">
             <Enviar className="btn-principal min-h-8">Salvar</Enviar>
-            <button type="button" onClick={() => setAberto("")} className="text-texto-suave">cancelar</button>
+            <button type="button" onClick={() => setAberto("")} className="btn-mini">Cancelar</button>
           </div>
         </form>
       ) : (
@@ -97,7 +97,7 @@ export function AjustarDia({ colaboradorId, nome, dia, tipos = [] }: { colaborad
             >
               {salvando ? "Salvando..." : "Incluir"}
             </button>
-            <button type="button" onClick={() => setAberto("")} className="text-texto-suave">cancelar</button>
+            <button type="button" onClick={() => setAberto("")} className="btn-mini">Cancelar</button>
           </div>
         </div>
       )}

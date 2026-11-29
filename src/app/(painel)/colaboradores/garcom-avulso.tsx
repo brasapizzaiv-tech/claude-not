@@ -56,7 +56,7 @@ export function GarcomAvulso() {
           <div className="cartao my-8 w-full max-w-md p-5" role="dialog" aria-label="Link do garçom avulso" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="font-numero text-lg font-bold text-texto">Garçom avulso</h2>
-              <button type="button" onClick={() => setAberto(false)} aria-label="Fechar" className="flex h-11 w-11 items-center justify-center text-texto-fraco"><Icone nome="fechar" tamanho={18} /></button>
+              <button type="button" onClick={() => setAberto(false)} aria-label="Fechar" className="btn-icone"><Icone nome="fechar" tamanho={18} /></button>
             </div>
             <p className="text-sm text-texto-suave">
               Pra garçom de uma noite, sem cadastro: ele abre o link, digita o nome e já lança pedidos (saem com o nome dele). O link vale até as 03:00.

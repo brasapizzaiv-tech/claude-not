@@ -347,7 +347,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
             <span className="text-[13px] text-texto-suave">
               Tempo médio <span className="font-semibold text-texto">{d.delivery.tempoMedio == null ? "—" : `${d.delivery.tempoMedio} min`}</span>
             </span>
-            <Link href="/delivery" className="text-[13px] font-bold text-texto-marca hover:underline">Ver pedidos</Link>
+            <Link href="/delivery" className="btn-mini">Ver pedidos</Link>
           </div>
         </section>
 
@@ -395,7 +395,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
             <span className="text-[13px] text-texto-suave">
               {d.turno.pessoas.length} {d.turno.pessoas.length === 1 ? "pessoa" : "pessoas"} no turno {d.turno.rotulo === "noite" ? "da noite" : "do dia"}
             </span>
-            <Link href="/colaboradores/semana" className="text-[13px] font-bold text-texto-marca hover:underline">Escala</Link>
+            <Link href="/colaboradores/semana" className="btn-mini">Escala</Link>
           </div>
         </section>
       </div>

@@ -71,7 +71,7 @@ export default async function RelatoriosPontoPage({ searchParams }: { searchPara
         <label className="flex flex-col text-xs text-texto-fraco">Fim<input type="date" name="ate" defaultValue={ate} className="min-h-11 rounded-controle border border-borda-forte bg-transparent px-2 text-sm text-texto" /></label>
         <button className="btn-principal">Buscar</button>
         {ciclos.slice(1).map((c) => (
-          <Link key={c.de} href={q({ de: c.de, ate: c.ate })} className="inline-flex min-h-11 items-center px-2 text-xs text-texto-suave hover:underline">{dm(c.de)} a {dm(c.ate)}</Link>
+          <Link key={c.de} href={q({ de: c.de, ate: c.ate })} className="btn-mini">{dm(c.de)} a {dm(c.ate)}</Link>
         ))}
       </form>
 
@@ -127,7 +127,7 @@ async function Contador({ de, ate, hoje, nomeArquivo, supabase }: P & { hoje: st
       {ate >= hoje && <p className="pilula pilula-urgente mb-3 print:hidden">O período ainda não acabou: os números vão mudar.</p>}
       {abertos.length > 0 && ate < hoje && (
         <p className="mb-3 text-sm text-urgente-texto print:hidden">
-          Mês ainda não fechado de {abertos.map((e) => e.pessoa.nome.split(" ")[0]).join(", ")}. <Link href={`/colaboradores/ponto?de=${de}&ate=${ate}`} className="font-semibold underline">Conferir e fechar</Link> antes de mandar pro contador.
+          Mês ainda não fechado de {abertos.map((e) => e.pessoa.nome.split(" ")[0]).join(", ")}. <Link href={`/colaboradores/ponto?de=${de}&ate=${ate}`} className="btn-mini">Conferir e fechar</Link> antes de mandar pro contador.
         </p>
       )}
       <div className="overflow-x-auto rounded-cartao bg-painel-cartao print:overflow-visible" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">

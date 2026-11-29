@@ -51,8 +51,8 @@ export function ModelosClient({ setores, modelos, itens }: { setores: Setor[]; m
       <div className="cartao p-4">
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Setores</p>
-          <button onClick={() => setVerSetores((v) => !v)} className="text-xs text-texto-suave underline">
-            {verSetores ? "fechar" : "editar setores"}
+          <button onClick={() => setVerSetores((v) => !v)} className="btn-mini">
+            {verSetores ? "Fechar setores" : "Editar setores"}
           </button>
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -61,10 +61,10 @@ export function ModelosClient({ setores, modelos, itens }: { setores: Setor[]; m
               {s.nome}
               {verSetores && (
                 <>
-                  <button aria-label="Subir" onClick={() => agir(() => moverSetor(s.id, -1))} disabled={proc} className="text-xs text-texto-fraco hover:text-texto-suave">↑</button>
-                  <button aria-label="Descer" onClick={() => agir(() => moverSetor(s.id, 1))} disabled={proc} className="text-xs text-texto-fraco hover:text-texto-suave">↓</button>
-                  <button onClick={() => agir(() => alternarSetor(s.id, !s.ativo))} disabled={proc} className="text-xs text-texto-fraco hover:text-orange-600">
-                    {s.ativo ? "desativar" : "ativar"}
+                  <button aria-label="Subir" onClick={() => agir(() => moverSetor(s.id, -1))} disabled={proc} className="btn-icone">↑</button>
+                  <button aria-label="Descer" onClick={() => agir(() => moverSetor(s.id, 1))} disabled={proc} className="btn-icone">↓</button>
+                  <button onClick={() => agir(() => alternarSetor(s.id, !s.ativo))} disabled={proc} className="btn-mini">
+                    {s.ativo ? "Desativar" : "Ativar"}
                   </button>
                 </>
               )}
@@ -226,11 +226,11 @@ function ItensDoModelo({
                 {i.exige_foto && <span className="ml-1 rounded bg-sky-100 px-1.5 py-0.5 text-mini font-medium text-info-texto dark:bg-sky-950 dark:text-sky-300">foto</span>}
                 {i.instrucao && <span className="block text-xs text-texto-fraco">{i.instrucao}</span>}
               </span>
-              <button onClick={() => setEditItem(i)} className="text-xs text-orange-600 hover:underline">editar</button>
+              <button onClick={() => setEditItem(i)} className="btn-mini">Editar</button>
               <button aria-label="Fechar"
                 onClick={async () => { if (await confirmar(`Tirar "${i.texto}" da lista?`)) agir(() => excluirItemModelo(i.id)); }}
                 disabled={proc}
-                className="text-xs text-zinc-300 hover:text-urgente-texto dark:text-zinc-600"
+                className="btn-icone btn-perigo"
               >
                 ✕
               </button>
@@ -239,7 +239,7 @@ function ItensDoModelo({
         })}
         {atual.length === 0 && <li className="px-2 py-3 text-sm text-texto-fraco">Nenhum item ainda.</li>}
       </ul>
-      <button onClick={() => setEditItem("novo")} className="mt-2 text-sm font-medium text-orange-600 hover:underline">+ adicionar item</button>
+      <button onClick={() => setEditItem("novo")} className="btn-mini mt-2">+ Adicionar item</button>
       {editItem && (
         <ItemModal
           item={editItem === "novo" ? null : editItem}

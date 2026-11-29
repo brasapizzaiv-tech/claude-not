@@ -144,7 +144,7 @@ export default async function PontoPage({ searchParams }: { searchParams: Promis
         <div>
           <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="relogio" tamanho={22} /> Relatórios de ponto</h1>
           <p className="mt-1 max-w-2xl text-sm text-texto-suave">
-            Batidas do relógio de quem bate ponto. O previsto vem do <Link href="/colaboradores/ponto/horarios" className="font-semibold text-texto-marca hover:underline">horário de cada pessoa</Link>. Cada um confere e assina o mês fechado no app da equipe (Meu ponto).
+            Batidas do relógio de quem bate ponto. O previsto vem do <Link href="/colaboradores/ponto/horarios" className="link">horário de cada pessoa</Link>. Cada um confere e assina o mês fechado no app da equipe (Meu ponto).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -158,8 +158,8 @@ export default async function PontoPage({ searchParams }: { searchParams: Promis
         <label className="flex flex-col text-xs text-texto-fraco">Início<input type="date" name="de" defaultValue={de} className="min-h-10 rounded-controle border border-borda-forte bg-transparent px-2 text-sm text-texto" /></label>
         <label className="flex flex-col text-xs text-texto-fraco">Fim<input type="date" name="ate" defaultValue={ate} className="min-h-10 rounded-controle border border-borda-forte bg-transparent px-2 text-sm text-texto" /></label>
         <button className="btn-principal min-h-11 px-4 text-sm">Buscar</button>
-        <Link href={q({ de: padrao.de, ate: padrao.ate })} className="min-h-10 content-center px-2 text-xs text-texto-suave hover:underline">ciclo da folha (21 a 20)</Link>
-        <Link href={q({ de: fechadoAnterior.de, ate: fechadoAnterior.ate })} className="min-h-10 content-center px-2 text-xs text-texto-suave hover:underline">mês fechado ({dm(fechadoAnterior.de)} a {dm(fechadoAnterior.ate)})</Link>
+        <Link href={q({ de: padrao.de, ate: padrao.ate })} className="btn-mini">Ciclo da folha (21 a 20)</Link>
+        <Link href={q({ de: fechadoAnterior.de, ate: fechadoAnterior.ate })} className="btn-mini">Mês fechado ({dm(fechadoAnterior.de)} a {dm(fechadoAnterior.ate)})</Link>
       </form>
 
       <div className="mb-4 flex gap-1 border-b border-borda text-sm print:hidden">
@@ -215,7 +215,7 @@ export default async function PontoPage({ searchParams }: { searchParams: Promis
                 </select>
                 <button className="ml-1 min-h-10 rounded-controle border border-borda-forte px-3 text-sm">ver</button>
               </form>
-              <Link href={q({ inc: soInconsistencias ? undefined : "1" })} className="ml-auto inline-flex min-h-11 items-center gap-2 text-sm text-texto-suave hover:underline" aria-pressed={soInconsistencias}>
+              <Link href={q({ inc: soInconsistencias ? undefined : "1" })} className="btn-mini ml-auto" aria-pressed={soInconsistencias}>
                 <span aria-hidden className={`inline-flex h-4 w-4 items-center justify-center rounded border ${soInconsistencias ? "border-primaria bg-primaria text-marca-sobre-primaria" : "border-borda-forte"}`}>{soInconsistencias && <Icone nome="certo" tamanho={12} />}</span>
                 Mostrar apenas inconsistências
               </Link>

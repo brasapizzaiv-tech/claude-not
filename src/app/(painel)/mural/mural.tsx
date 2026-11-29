@@ -187,8 +187,8 @@ export function Mural({
               {l.detalhe && <span className="text-xs text-texto-fraco">{l.detalhe}</span>}
             </span>
           ))}
-          <Link href="/feriados" className="ml-auto text-xs text-texto-suave hover:underline">
-            gerir →
+          <Link href="/feriados" className="btn-mini ml-auto">
+            Gerir
           </Link>
         </div>
       )}
@@ -206,8 +206,8 @@ export function Mural({
               <span className="text-xs text-texto-fraco">{a.dias === 0 ? "" : a.dias === 1 ? "amanhã" : `em ${a.dias} dias`}</span>
             </span>
           ))}
-          <Link href="/colaboradores" className="ml-auto text-xs text-texto-suave hover:underline">
-            cadastro →
+          <Link href="/colaboradores" className="btn-mini ml-auto">
+            Cadastro
           </Link>
         </div>
       )}
@@ -298,8 +298,8 @@ export function Mural({
         <section className={`${CARTAO} lg:col-span-5`}>
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <p className={ROTULO}>Folgas aprovadas · próximos 45 dias</p>
-            <Link href="/folgas" className="text-xs text-texto-suave hover:underline">
-              gerir →
+            <Link href="/folgas" className="btn-mini">
+              Gerir
             </Link>
           </div>
           {porDia.length === 0 ? (
@@ -362,8 +362,8 @@ export function Mural({
         <section className={`${CARTAO} lg:col-span-3`}>
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <p className={ROTULO}>Pedidos da equipe</p>
-            <Link href="/solicitacoes" className="text-xs text-texto-suave hover:underline">
-              ver →
+            <Link href="/solicitacoes" className="btn-mini">
+              Ver
             </Link>
           </div>
           {comprasAbertas.length === 0 && comprasResolvidas.length === 0 ? (

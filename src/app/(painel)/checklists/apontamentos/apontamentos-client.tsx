@@ -74,15 +74,15 @@ export function ApontamentosClient({
                 <button onClick={() => agir(() => resolverApontamentoPainel(a.id))} disabled={proc} className="rounded-controle border border-emerald-500 px-2 py-1 text-xs font-medium text-ok-texto dark:text-emerald-300">✓ Resolvido</button>
               )}
               {a.resolvido_em && (
-                <button onClick={() => agir(() => resolverApontamentoPainel(a.id, true))} disabled={proc} className="text-xs text-texto-fraco hover:text-aviso-texto">reabrir</button>
+                <button onClick={() => agir(() => resolverApontamentoPainel(a.id, true))} disabled={proc} className="btn-mini">Reabrir</button>
               )}
               {a.na_tv && (
-                <button onClick={() => agir(() => tirarApontamentoDaTv(a.id))} disabled={proc} className="text-xs text-texto-fraco hover:text-urgente-texto">tirar da TV</button>
+                <button onClick={() => agir(() => tirarApontamentoDaTv(a.id))} disabled={proc} className="btn-mini">Tirar da TV</button>
               )}
               <button aria-label="Fechar"
                 onClick={async () => { if (await confirmar("Apagar este apontamento?")) agir(() => excluirApontamentoPainel(a.id)); }}
                 disabled={proc}
-                className="text-xs text-zinc-300 hover:text-urgente-texto dark:text-zinc-600"
+                className="btn-icone btn-perigo"
               >
                 ✕
               </button>

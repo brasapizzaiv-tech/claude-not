@@ -248,7 +248,7 @@ function AbaPedidos({ equipe, pedidos, byId, limites, ajustes, bloqueios, hojeIs
                       <span className="text-texto-fraco"> · pedida em {fmtData(p.criado_em.slice(0, 10))}</span>
                     )}
                   </span>
-                  <button disabled={proc} onClick={() => run(() => reabrirPedido(p.id))} className="shrink-0 text-xs text-blue-500 underline">reabrir</button>
+                  <button disabled={proc} onClick={() => run(() => reabrirPedido(p.id))} className="btn-mini shrink-0">Reabrir</button>
                 </li>
               );
             })}
@@ -317,9 +317,9 @@ function CalendarioAprovadas({ pedidos, byId, bloqueios, hojeIso, proc, run }: {
       <h2 className="font-bold">Folgas aprovadas</h2>
       <p className="text-sm text-texto-suave">Quem está de folga em cada dia. Toque num nome para excluir.</p>
       <div className="mt-3 flex items-center justify-between">
-        <button onClick={() => navega(-1)} className="text-sm text-texto-suave">‹ Anterior</button>
+        <button onClick={() => navega(-1)} className="btn-mini">‹ Anterior</button>
         <h3 className="font-bold">{MESES[mes]} {ano}</h3>
-        <button onClick={() => navega(1)} className="text-sm text-texto-suave">Próximo ›</button>
+        <button onClick={() => navega(1)} className="btn-mini">Próximo ›</button>
       </div>
       <div className="mt-2 grid grid-cols-7 gap-1 text-center text-xs font-semibold text-texto-fraco">
         {DIAS.map((d) => <div key={d}>{d}</div>)}
@@ -452,9 +452,9 @@ function AbaCalendario({ pedidos, byId, limites, ajustes, bloqueios, hojeIso, pr
     <div className="space-y-3">
       <div className={card}>
         <div className="mb-2 flex items-center justify-between">
-          <button onClick={() => navega(-1)} className="text-sm text-texto-suave">‹ Anterior</button>
+          <button onClick={() => navega(-1)} className="btn-mini">‹ Anterior</button>
           <h3 className="font-bold">{MESES[mes]} {ano}</h3>
-          <button onClick={() => navega(1)} className="text-sm text-texto-suave">Próximo ›</button>
+          <button onClick={() => navega(1)} className="btn-mini">Próximo ›</button>
         </div>
         <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-texto-fraco">
           {DIAS.map((d) => <div key={d}>{d}</div>)}
@@ -467,7 +467,7 @@ function AbaCalendario({ pedidos, byId, limites, ajustes, bloqueios, hojeIso, pr
         <div className={`${card} border-blue-500/30`}>
           <div className="flex items-center justify-between">
             <h2 className="font-bold">{DIAS[dow(sel)]}, {fmtData(sel)}</h2>
-            <button onClick={() => setSel(null)} className="text-sm text-texto-suave">fechar</button>
+            <button onClick={() => setSel(null)} className="btn-mini">Fechar</button>
           </div>
           <div className="mt-2 space-y-1.5">
             {GRUPO_KEYS.map((g) => {
@@ -488,7 +488,7 @@ function AbaCalendario({ pedidos, byId, limites, ajustes, bloqueios, hojeIso, pr
             })}
           </div>
           {ajustes[sel] && (
-            <button disabled={proc} onClick={() => run(() => limparAjuste(sel))} className="mt-2 text-xs text-blue-500 underline">voltar ao limite padrão do dia da semana</button>
+            <button disabled={proc} onClick={() => run(() => limparAjuste(sel))} className="btn-mini mt-2">Voltar ao limite padrão do dia da semana</button>
           )}
 
           {doDia.length > 0 && (

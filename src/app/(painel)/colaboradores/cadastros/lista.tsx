@@ -39,7 +39,7 @@ export function ListaCadastro({ tabela, titulo, contagem, itens }: { tabela: Tab
           <li key={i.id} className="flex items-center justify-between gap-2 py-1.5">
             <button type="button" onClick={() => renomear(i)} className="min-h-11 flex-1 text-left font-semibold text-texto hover:underline" title="Renomear">{i.nome}</button>
             <span className="w-8 text-right font-numero text-texto-suave">{i.pessoas}</span>
-            <BotaoAcao aoClicar={() => apagar(i)} className="min-h-11 px-2 text-xs text-texto-fraco hover:text-urgente-texto">apagar</BotaoAcao>
+            <BotaoAcao aoClicar={() => apagar(i)} className="btn-mini btn-perigo">Excluir</BotaoAcao>
           </li>
         ))}
         {itens.length === 0 && <li className="py-3 text-texto-suave">Nada ainda.</li>}
