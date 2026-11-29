@@ -27,7 +27,7 @@ export async function GET(req: Request) {
       const [pedidos, ultimaAtividade, cam, empresaLeve] = await Promise.all([filaTv(), ultimaAtividadeRodizio(), cameraNoAr(), empresaAtualId()]);
       const camera = cam ? destinoCamera(cam, url.searchParams.get("chave") ?? "", "") : null;
       // Painel do delivery (alterna com o cardápio): muda a cada pedido, vem no leve.
-      const delivery = await deliveryTv(empresaLeve).catch(() => null);
+      const delivery = empresaLeve ? await deliveryTv(empresaLeve).catch(() => null) : null;
       return Response.json(
         { ok: true, leve: true, agora: new Date().toISOString(), pedidos, ultimaAtividade, camera, delivery },
         { headers: { "Cache-Control": "no-store" } },
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
       filaTv(), recadosTv(), temperaturaIvoti(), aniversariantesMes(), cardapioTv(), ultimaAtividadeRodizio(), apontamentosTv(), feriadosTv(), empresaAtualId(),
     ]);
     const eventos = await eventosTv();
-    const delivery = await deliveryTv(empresaId).catch(() => null);
+    const delivery = empresaId ? await deliveryTv(empresaId).catch(() => null) : null;
     // Canal do Realtime em que o banco avisa "mudou" (migration 0207).
     const canal = `tv-rodizio:${empresaId ?? "sem-empresa"}`;
     return Response.json(

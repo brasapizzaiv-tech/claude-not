@@ -180,15 +180,20 @@ async function janelaAberta(admin: ReturnType<typeof createAdminClient>, telefon
 export async function textoPedidoConfirmado(admin: ReturnType<typeof createAdminClient>, pedidoId: string, primeiroNome: string, numero: string, quando: string, link: string) {
   const { data } = await admin
     .from("delivery_pedidos")
-    .select("comanda_id, tipo, logradouro, numero, bairro, complemento, taxa_entrega, desconto, forma_pagamento, troco_para, pago")
+    .select("comanda_id, tipo, logradouro, numero, bairro, complemento, taxa_entrega, desconto, forma_pagamento, troco_para, pago, empresas(nome, nome_curto)")
     .eq("id", pedidoId)
     .maybeSingle();
+  // Nome da casa do próprio pedido (antes era "na Brasa" fixo — errado pros
+  // outros clientes do sistema; revisão 29/11/2026).
+  const emp = (data as { empresas?: { nome: string | null; nome_curto: string | null } | { nome: string | null; nome_curto: string | null }[] | null } | null)?.empresas;
+  const e1 = Array.isArray(emp) ? emp[0] : emp;
+  const casa = (e1?.nome_curto || e1?.nome || "").trim();
   const p = data as { comanda_id: string | null; tipo: string; logradouro: string | null; numero: string | null; bairro: string | null; complemento: string | null; taxa_entrega: number | null; desconto: number | null; forma_pagamento: string | null; troco_para: number | null; pago: boolean } | null;
   if (!p?.comanda_id) return null;
   const { data: its } = await admin.from("pdv_comanda_itens").select("descricao, qtd, preco_unit").eq("comanda_id", p.comanda_id).order("criado_em");
   const lista = (its as { descricao: string; qtd: number; preco_unit: number }[] | null) ?? [];
   if (lista.length === 0) return null;
-  const L: string[] = [`Olá ${primeiroNome}! Seu pedido *#${numero}* na Brasa foi confirmado ✅ e já vai pra cozinha.`, ""];
+  const L: string[] = [`Olá ${primeiroNome}! Seu pedido *#${numero}*${casa ? ` na ${casa}` : ""} foi confirmado ✅ e já vai pra cozinha.`, ""];
   if (p.tipo === "retirada") L.push(`🛍️ *RETIRADA NO BALCÃO*`, `⏰ ${quando}`);
   else {
     const end = [p.logradouro && `${p.logradouro}${p.numero ? `, ${p.numero}` : ""}`, p.bairro].filter(Boolean).join(" · ");

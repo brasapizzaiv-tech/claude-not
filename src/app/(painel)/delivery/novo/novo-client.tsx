@@ -71,7 +71,9 @@ export function NovoPedido({
   const [calculando, setCalculando] = useState(false);
   const [desconto, setDesconto] = useState(editar ? numTxt(editar.desconto) : "");
   const [descMotivo, setDescMotivo] = useState(editar?.descMotivo ?? "");
-  const [forma, setForma] = useState(editar?.forma || (formas[0]?.nome ?? "Dinheiro"));
+  // Editando pedido que ficou sem forma (ex.: aceito sem o Pix): continua sem
+  // forma até escolher (antes virava "Dinheiro" calado ao salvar).
+  const [forma, setForma] = useState(editar ? editar.forma || "" : (formas[0]?.nome ?? "Dinheiro"));
   const [trocoPara, setTrocoPara] = useState(editar?.troco ? numTxt(editar.troco) : "");
   const [agendar, setAgendar] = useState(""); // "YYYY-MM-DDTHH:MM" (horário de SP) ou vazio
   const [origem, setOrigem] = useState<string>("whatsapp");
@@ -345,6 +347,7 @@ export function NovoPedido({
             <div>
               <label className="text-xs font-semibold text-texto-suave">Forma</label>
               <select value={forma} onChange={(e) => setForma(e.target.value)} className="campo w-full px-2">
+                {editar && !editar.forma && <option value="">Escolher na hora de receber</option>}
                 {formasLista.map((f) => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
               </select>
             </div>

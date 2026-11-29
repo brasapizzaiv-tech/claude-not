@@ -274,11 +274,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (itens.length === 0) return new Response("comanda vazia", { status: 404 });
 
     const { data: imp } = job.impressora_id
-      ? await admin.from("impressoras").select("nome, comanda_produtos, comanda_config, recebe_pizzas, recebe_nfce").eq("id", job.impressora_id).maybeSingle()
+      ? await admin.from("impressoras").select("nome, comanda_produtos, comanda_config, recebe_pizzas, recebe_nfce, recebe_comandas").eq("id", job.impressora_id).maybeSingle()
       : { data: null as { nome: string; comanda_produtos: string[] | null; comanda_config: Record<string, unknown> | null; recebe_pizzas: boolean | null; recebe_nfce: boolean | null } | null };
     // Impressora do CAIXA (a da NFC-e) + pedido de delivery = via de entrega
     // (cliente, endereço, valores, pagamento e o QR do motoboy).
-    if ((imp as { recebe_nfce?: boolean | null } | null)?.recebe_nfce) {
+    // Só a do caixa que NÃO recebe comandas (a mesma regra de quem entra na
+    // fila, delivery-core). Marcada pras duas, a comanda da cozinha saía
+    // trocada pela via (ou nem saía, no salão) — revisão 29/11/2026.
+    const impX = imp as { recebe_nfce?: boolean | null; recebe_comandas?: boolean | null } | null;
+    if (impX?.recebe_nfce && !impX?.recebe_comandas) {
       const { data: ped } = await admin
         .from("delivery_pedidos")
         .select("id, tipo, numero_turno, agendado_para, criado_em, origem, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, desconto, desconto_motivo, forma_pagamento, troco_para, pago, observacao, alterado_em, pagamentos")

@@ -80,7 +80,9 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<{
   } catch { falhou = true; }
   const temperatura = await temperaturaIvoti();
   const agora = agoraMs();
-  const delivery = await deliveryTv(await empresaAtualId().catch(() => null)).catch(() => null);
+  // Sem empresa reconhecida, não mostra delivery (sem filtro ia misturar as empresas).
+  const empTv = await empresaAtualId().catch(() => null);
+  const delivery = empTv ? await deliveryTv(empTv).catch(() => null) : null;
 
   if (modo === "simples") return <TvSimples festa={festa === "1"} delivery={delivery} pedidos={inicial} agora={agora} semRede={falhou} recados={recados} temperatura={temperatura} aniversariantes={aniversariantes} cardapio={cardapio} ultimaAtividade={ultimaAtividade} apontamentos={apontamentos} feriados={feriados} eventos={eventos} />;
 
