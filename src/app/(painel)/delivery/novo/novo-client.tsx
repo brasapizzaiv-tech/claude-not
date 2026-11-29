@@ -194,7 +194,9 @@ export function NovoPedido({
   }
 
   return (
-    <div className="flex h-[calc(100vh-1rem)] gap-3 p-3">
+    // Altura da tela menos a fileira de abas do Delivery (~70px, Etapa 3 dos
+    // menus): o "Criar pedido" continua à vista sem rolar a página.
+    <div className="flex h-[calc(100dvh-5rem)] gap-3 p-3 pt-2">
       {/* Cardápio */}
       <div className="flex flex-1 flex-col overflow-hidden rounded-cartao bg-painel-cartao">
         <div className="flex items-center gap-2 border-b border-borda p-3">

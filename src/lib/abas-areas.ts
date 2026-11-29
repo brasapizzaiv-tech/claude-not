@@ -39,9 +39,10 @@ export const ABAS_DELIVERY: ConjuntoAbas[] = [
   },
 ];
 
-// Telas de tela cheia (o caixa do pedido por telefone ocupa a altura toda):
-// a fileira de abas não aparece nelas, pra não empurrar o botão de enviar.
-export const SEM_ABAS: RegExp[] = [/^\/delivery\/novo$/, /^\/delivery\/[^/]+\/editar$/];
+// Telas onde a fileira de abas não aparece. Vazia: o Rafael quer o menu também
+// no Novo pedido e no Editar (29/11/2026) — a tela do pedido encolheu na
+// altura das abas (novo-client.tsx) pro "Criar pedido" seguir à vista.
+export const SEM_ABAS: RegExp[] = [];
 
 const casa = (pathname: string, href: string) => pathname === href || pathname.startsWith(href + "/");
 
