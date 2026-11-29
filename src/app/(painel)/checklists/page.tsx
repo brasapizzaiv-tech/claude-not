@@ -51,9 +51,6 @@ export default async function ChecklistsHojePage({ searchParams }: { searchParam
         <div className="flex flex-wrap items-center gap-2">
           <Link href={`/checklists?dia=${core.addDiasIso(dia, -1)}`} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">← dia anterior</Link>
           {dia !== hoje && <Link href="/checklists" className="rounded-controle border border-borda-forte px-3 py-2 text-sm">hoje</Link>}
-          <Link href="/checklists/revisao" className="rounded-controle border border-amber-500 px-3 py-2 text-sm font-semibold text-aviso-texto hover:bg-amber-50 dark:text-amber-300"><Icone nome="buscar" tamanho={14} className="mr-1.5" /> Revisar e apontar</Link>
-          <Link href="/checklists/historico" className="rounded-controle border border-borda-forte px-3 py-2 text-sm">Histórico</Link>
-          <Link href="/checklists/modelos" className="btn-principal min-h-11 px-3 text-sm">Modelos</Link>
         </div>
       </div>
 

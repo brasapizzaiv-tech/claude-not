@@ -2,9 +2,9 @@
 
 Todas estas telas ficam no grupo **Equipe** do menu. Cada uma só aparece pra quem tem a permissão certa em "Usuários e permissões":
 
-- **Colaboradores** libera: Colaboradores, Semana e 10%, Assiduidade e Relatórios de ponto.
+- **Colaboradores** libera: Colaboradores (abas Lista, Cadastros, Semana e 10%, Assiduidade) e Ponto (abas Resumo, Diário, Espelhos, Relatórios, Horários, Justificativas).
 - **Folgas (gestão)** libera: Folgas.
-- **Checklists de rotina** libera: Checklists de hoje, Revisar checklists e Modelos de checklist.
+- **Checklists de rotina** libera: Checklists (abas Hoje, Revisar, Apontamentos, Histórico, Modelos).
 - **Lembretes pra equipe**, **Mural do escritório** e **Feriados e eventos** liberam a tela de mesmo nome.
 
 ---
@@ -191,7 +191,7 @@ Situações: "Conferir e fechar", "Mês aberto", "Não respondeu", "Assinou", "N
 **Batidas sem colaborador**: aparecem batidas de CPF que não está em nenhum cadastro. Escolha em "— de quem é? —" a pessoa certa; as batidas viram presença.
 
 ### Regras e avisos
-- "Esse mês já foi fechado. Reabra o mês (Relatórios de ponto → Fechamento) pra mexer."
+- "Esse mês já foi fechado. Reabra o mês (Equipe → Ponto → aba Resumo, Fechamento) pra mexer."
 - Importar: arquivo AFD (.txt) de até 5 MB, no formato da Portaria 671; se for grande, exporte um período menor.
 - "Esse número já é de [pessoa]." / "[pessoa] já tem outro CPF no cadastro." ao ligar CPF.
 - Extra = tempo além do horário previsto; dia fora da escala conta todo como extra. "perde DSR" = falta sem justificativa na semana.

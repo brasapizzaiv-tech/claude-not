@@ -148,9 +148,6 @@ export default async function PontoPage({ searchParams }: { searchParams: Promis
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/colaboradores/ponto/relatorios" className="btn-secundario"><Icone nome="documento" tamanho={16} /> Relatórios e contador</Link>
-          <Link href="/colaboradores/ponto/horarios" className="btn-secundario"><Icone nome="relogio" tamanho={16} /> Horários</Link>
-          <Link href="/colaboradores/ponto/regras" className="btn-secundario">Justificativas e inconsistências</Link>
           <ImportarAfd />
         </div>
       </div>
@@ -169,7 +166,6 @@ export default async function PontoPage({ searchParams }: { searchParams: Promis
         {([["espelho", "Espelho"], ["horas", "Horas e extras"], ["atrasos", "Atrasos e faltas"]] as const).map(([k, r]) => (
           <Link key={k} href={q({ aba: k })} className={`-mb-px border-b-2 px-3 py-2 ${aba === k ? "border-orange-500 font-semibold text-texto" : "border-transparent text-texto-suave"}`}>{r}</Link>
         ))}
-        <Link href="/colaboradores/ponto/diario" className="-mb-px border-b-2 border-transparent px-3 py-2 text-texto-suave">Ponto diário</Link>
       </div>
 
       {assinaturas && fechamentos && ativos.length > 0 && (

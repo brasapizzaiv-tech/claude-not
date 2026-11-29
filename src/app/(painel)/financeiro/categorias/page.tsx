@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { CategoriasDreClient, type CategoriaDre } from "./client";
 
@@ -79,10 +78,7 @@ export default async function CategoriasDrePage() {
 
   return (
     <div className="pagina">
-      <Link href="/financeiro" className="text-sm text-texto-suave hover:underline">
-        Financeiro
-      </Link>
-      <h1 className="mt-1 titulo-pagina">
+      <h1 className="titulo-pagina">
         Categorias do DRE
       </h1>
       <p className="mt-0.5 mb-5 max-w-[70ch] text-sm text-texto-suave">

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Enviar } from "@/components/enviar";
-import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import { salvarConfigFiscal } from "./actions";
 import { TesteNota } from "./teste-nota";
@@ -34,11 +33,6 @@ export default async function FiscalPage() {
         Dados da empresa e do emissor. O <b>certificado digital</b> fica no painel do emissor
         (você sobe lá) — aqui guardamos só o <b>token de API</b>.
       </p>
-
-      <Link href="/fiscal/perfis" className="mt-4 flex items-center justify-between rounded-cartao border-2 border-orange-300 bg-orange-50 px-4 py-3 text-sm hover:bg-orange-100 dark:border-orange-900 dark:bg-orange-950/20">
-        <span><b><Icone nome="cupom" tamanho={14} className="mr-1.5" /> Perfis fiscais</b> — NCM/CEST/CFOP/CSOSN por categoria do cardápio (como no Suitable), com exceção por item.</span>
-        <span className="font-semibold text-orange-600">Abrir →</span>
-      </Link>
 
       {v("emissor_ambiente") === "producao" ? (
         <div className="mt-4 rounded-cartao border-2 border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">

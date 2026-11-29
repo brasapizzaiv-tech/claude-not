@@ -148,12 +148,6 @@ export default async function FinanceiroPage({
             Produtos vendidos
           </Link>
           <Link
-            href="/financeiro/categorias"
-            className="btn-secundario min-h-11 px-4 text-sm"
-          >
-            Categorias
-          </Link>
-          <Link
             href={`/financeiro/dre?mes=${mes}`}
             className="btn-secundario min-h-11 px-4 text-sm font-bold"
           >

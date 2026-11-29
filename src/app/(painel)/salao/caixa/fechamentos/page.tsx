@@ -127,8 +127,7 @@ export default async function FechamentosPage({ searchParams }: { searchParams: 
 
   return (
     <div className="pagina">
-      <p className="rotulo"><Link href="/salao/caixa" className="hover:text-texto">Caixa</Link></p>
-      <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="titulo-pagina">Fechamentos de caixa</h1>
           <p className="mt-1 text-sm text-texto-suave">Cada dia em almoço e noite (pelo horário em que o caixa abriu).</p>

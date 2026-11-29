@@ -346,8 +346,6 @@ export function ColaboradoresClient({ rows, setoresChecklist = [], horarios = []
                 {aba === "ativos" ? `ver ${desligados.length} desligado${desligados.length === 1 ? "" : "s"}` : "voltar aos ativos"}
               </button></>
             )}.
-            {" "}<Link href="/colaboradores/semana" className="inline-flex items-center gap-1.5 text-orange-600 hover:underline"><Icone nome="horario" tamanho={14} /> Semana e 10%</Link>
-            {" · "}<Link href="/colaboradores/cadastros" className="text-orange-600 hover:underline">Cadastros</Link>
           </p>
         </div>
         <div className="flex items-center gap-2">

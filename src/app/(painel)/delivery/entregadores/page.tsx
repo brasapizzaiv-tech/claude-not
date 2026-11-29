@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Enviar } from "@/components/enviar";
 import { Icone } from "@/components/icone";
 import { headers } from "next/headers";
@@ -55,11 +54,8 @@ export default async function EntregadoresPage() {
 
   return (
     <div className="pagina">
-      <Link href="/delivery" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar pro painel</Link>
-      <div className="mb-4 mt-2 flex flex-wrap items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="entrega" tamanho={19} /> Entregadores</h1>
-        <Link href="/delivery/entregadores/caixa" className="ml-auto btn-principal px-3 text-sm"><span className="inline-flex items-center gap-1.5"><Icone nome="carteira" tamanho={14} /> Caixa dos motoboys</span></Link>
-        <Link href="/delivery/entregadores/acerto" className=" rounded-controle bg-zinc-800 px-3 py-1.5 text-sm font-semibold text-white dark:bg-zinc-700"><span className="inline-flex items-center gap-1.5"><Icone nome="dinheiro" tamanho={14} /> Acerto do dia</span></Link>
       </div>
 
       <div className="mb-6 grid gap-3 md:grid-cols-2">

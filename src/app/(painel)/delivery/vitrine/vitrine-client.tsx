@@ -64,7 +64,6 @@ export function VitrineClient({ d }: { d: DadosVitrine }) {
         </div>
         <div className="flex flex-wrap gap-2.5">
           <a href="/pedir" target="_blank" rel="noopener" className="btn-secundario text-sm">Pré-visualizar no celular</a>
-          <Link href="/delivery/cupons" className="btn-secundario text-sm">Cupons</Link>
         </div>
       </div>
       <p className="-mt-2 text-sm text-texto-suave">As mudanças valem na hora no app do cliente. Números dos últimos 7 dias.</p>

@@ -209,6 +209,61 @@ export const TODAS_AREAS: ConjuntoAbas[] = [
   ABAS_IMPRESSOES,
 ];
 
+// "Ir para…" (Ctrl+K, Etapa 5 dos menus): toda tela do painel que tem
+// caminho. As das abas vêm de TODAS_AREAS; estas são as telas soltas (uma
+// entrada no menu, sem abas). palavras: outros nomes que a equipe usa.
+export type Destino = { nome: string; area: string; href: string; palavras?: string };
+export const DESTINOS_SOLTOS: Destino[] = [
+  { nome: "Início", area: "Painel", href: "/dashboard" },
+  { nome: "PDV balcão", area: "Operação", href: "/pdv", palavras: "balcao venda" },
+  { nome: "Cardápio e config", area: "Operação", href: "/salao/cardapio", palavras: "produtos preços sabores pizza" },
+  { nome: "Tablet da cozinha", area: "Cozinha", href: "/cozinha", palavras: "kds" },
+  { nome: "Balança do buffet", area: "Cozinha", href: "/salao/balanca", palavras: "quilo peso" },
+  { nome: "Fichas técnicas", area: "Cozinha", href: "/fichas-tecnicas", palavras: "receitas custo" },
+  { nome: "Cotações", area: "Estoque e compras", href: "/cotacoes", palavras: "compras fornecedor preço" },
+  { nome: "Fornecedores", area: "Estoque e compras", href: "/fornecedores" },
+  { nome: "Pedidos da equipe", area: "Estoque e compras", href: "/solicitacoes", palavras: "solicitações compra manutenção" },
+  { nome: "Folgas", area: "Equipe", href: "/folgas" },
+  { nome: "Compras internas", area: "Equipe", href: "/retiradas", palavras: "fiado funcionários retiradas" },
+  { nome: "Mural do escritório", area: "Equipe", href: "/mural", palavras: "tv" },
+  { nome: "Feriados e eventos", area: "Equipe", href: "/feriados" },
+  { nome: "Lembretes", area: "Equipe", href: "/lembretes" },
+  { nome: "Contas a pagar", area: "Financeiro", href: "/financeiro/contas", palavras: "boletos" },
+  { nome: "Cofre", area: "Financeiro", href: "/cofre", palavras: "troco" },
+  { nome: "Cardápio do dia", area: "Site e apps", href: "/cardapio-do-dia" },
+  { nome: "Saúde do sistema", area: "Configurações", href: "/saude", palavras: "avisos erros" },
+  { nome: "Clientes (NF-e)", area: "Configurações", href: "/clientes" },
+  { nome: "Usuários e permissões", area: "Configurações", href: "/usuarios", palavras: "senha acesso" },
+  { nome: "Aparência da empresa", area: "Configurações", href: "/aparencia", palavras: "cores logo" },
+  { nome: "Formas de pagamento", area: "Configurações", href: "/formas-pagamento" },
+  { nome: "Sugestões do sistema", area: "Configurações", href: "/sugestoes" },
+];
+// Outros nomes pras telas das abas (o que a equipe digita).
+const PALAVRAS_ABAS: Record<string, string> = {
+  "/delivery/entregadores/acerto": "motoboy pagar boys",
+  "/delivery/entregadores/caixa": "motoboy fechar",
+  "/delivery/novo": "telefone pedido",
+  "/salao/caixa": "receber pagar comanda",
+  "/salao/caixa/fiado": "saldo cliente",
+  "/financeiro/dre": "resultado lucro",
+  "/colaboradores/semana": "10% dez por cento pagamento semanal",
+  "/colaboradores/ponto/espelhos": "assinatura",
+  "/delivery/whatsapp": "modelos mensagens",
+};
+
+/** Todos os destinos (abas + telas soltas), na ordem do menu. */
+export function todosDestinos(conjuntos: ConjuntoAbas[] = TODAS_AREAS): Destino[] {
+  const vistos = new Set<string>();
+  const out: Destino[] = [];
+  for (const c of conjuntos) for (const a of c.abas) {
+    if (vistos.has(a.href)) continue;
+    vistos.add(a.href);
+    out.push({ nome: a.rotulo, area: c.nome, href: a.href, palavras: PALAVRAS_ABAS[a.href] });
+  }
+  for (const d of DESTINOS_SOLTOS) if (!vistos.has(d.href)) { vistos.add(d.href); out.push(d); }
+  return out;
+}
+
 // Telas onde a fileira de abas não aparece. Vazia: o Rafael quer o menu também
 // no Novo pedido e no Editar (29/11/2026) — a tela do pedido encolheu na
 // altura das abas (novo-client.tsx) pro "Criar pedido" seguir à vista.

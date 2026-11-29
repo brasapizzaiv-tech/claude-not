@@ -4,7 +4,9 @@ O painel é o sistema do restaurante usado no computador do escritório e do cai
 
 ## Como achar as telas
 
-- No computador, o menu fica numa faixa estreita de ícones à esquerda. Cada ícone é um grupo; ao clicar, abre a lista das telas daquele grupo.
+- No computador, o menu fica numa faixa estreita de ícones à esquerda. Cada ícone é um grupo; ao clicar, abre a lista das áreas daquele grupo.
+- Cada área abre com uma fileira de **abas no topo** com todas as telas dela (ex.: Caixa → Frente de caixa, Movimentações, Fechamentos, Sangrias, Fiado, Pix, Cartões TEF, Vales-presente, Cortesias). A aba escura é a tela aberta. No celular a fileira rola pro lado. Só aparecem as abas que o seu login pode abrir.
+- **Ir para… (Ctrl+K):** em qualquer tela, aperte Ctrl+K (ou a lupa no menu, logo abaixo do Início) e digite o nome da tela — "acerto", "fiado", "ponto", "dre" — e Enter. Vale também para outros nomes que a equipe usa (ex.: "motoboy", "10%", "boletos").
 - Os grupos são: "Início", "Operação", "Cozinha", "Estoque e compras", "Equipe", "Financeiro", "Site e apps" e "Configurações".
 - O que aparece no menu depende das permissões do seu login. Se uma tela não aparece para você, é porque o seu usuário não tem acesso a ela. Quem libera é o dono, em "Configurações" → "Usuários e permissões".
 - Um numerozinho em cima de um item do menu indica coisa esperando: por exemplo, reservas novas ou pedidos da equipe ainda não atendidos.
@@ -12,13 +14,15 @@ O painel é o sistema do restaurante usado no computador do escritório e do cai
 
 ## O que fica em cada grupo
 
-- **Operação:** "Mesas e comandas", "Caixa", "Garçom (celular)", "PDV balcão", "Delivery", "Cardápio e config", "Notas fiscais (NFC-e)" e "Cancelados".
-- **Cozinha:** "Balança do buffet", "Tablet da cozinha", "Rodízio · relatório", "Recados da TV", "Etiquetas de validade" e "Fichas técnicas".
-- **Estoque e compras:** "Produtos", "Contagem de estoque", "Cotações", "Conferência", "Notas de entrada", "Fornecedores" e "Pedidos da equipe".
-- **Equipe:** "Mural do escritório", "Feriados e eventos", "Lembretes", "Colaboradores", "Semana e 10%", "Assiduidade", "Relatórios de ponto", "Folgas", "Compras internas", "Checklists de hoje", "Revisar checklists" e "Modelos de checklist".
-- **Financeiro:** "Movimentações", "Fechamento de caixa", "CMV / Consumo", "Contas a pagar", "Orçamento", "Conciliação bancária", "Fatura do cartão", "Vendas", "Produtos vendidos", "Buffet: livre × quilo", "DRE" e "Cofre".
-- **Site e apps:** "Reservas", "Cardápio do dia" e "Marmitas (convênio)".
-- **Configurações:** "Config fiscal", "Perfis fiscais", "Central de impressões", "Saúde do sistema", "Clientes (NF-e)", "Usuários e permissões", "Aparência da empresa", "Formas de pagamento" e "Sugestões do sistema" (só o dono).
+Entre parênteses, as abas de cada área (desde 29/11/2026).
+
+- **Operação:** "Mesas e comandas" (Mesas e comandas, Cancelados), "Caixa" (Frente de caixa, Movimentações, Fechamentos, Sangrias, Fiado, Pix, Cartões TEF, Vales-presente, Cortesias), "Garçom (celular)", "PDV balcão", "Delivery" (Pedidos, Novo pedido, Entregadores, Acerto, Caixa dos motoboys, Kern, Relatórios, Config, Áreas de entrega), "App do delivery" (Vitrine do app, Cupons, Cashback, Campanhas, Gatilhos automáticos, WhatsApp), "Cardápio e config" e "Notas fiscais (NFC-e)" (Notas emitidas, Nota avulsa).
+- **Cozinha:** "Balança do buffet", "Tablet da cozinha", "Rodízio" (Relatório, Recados da TV), "Etiquetas de validade" (Etiquetas, Impressas, Itens e categorias, Scanner) e "Fichas técnicas".
+- **Estoque e compras:** "Produtos" (Produtos, Categorias), "Contagem de estoque" (Contagens, Agendamentos, Consumo), "Cotações", "Conferência" (Conferências, Divergências), "Notas de entrada" (Notas, SEFAZ automático, Rascunho à mão), "Fornecedores" e "Pedidos da equipe".
+- **Equipe:** "Mural do escritório", "Feriados e eventos", "Lembretes", "Colaboradores" (Lista, Cadastros, Semana e 10%, Assiduidade), "Ponto" (Resumo, Diário, Espelhos, Relatórios, Horários, Justificativas), "Folgas", "Compras internas" e "Checklists" (Hoje, Revisar, Apontamentos, Histórico, Modelos).
+- **Financeiro:** "Movimentações" (Movimentações, Categorias do DRE), "Contas a pagar", "Conferir o dinheiro" (Fechamento de caixa, Conciliação bancária, Fatura do cartão), "Relatórios" (DRE, CMV / Consumo, Orçamento, Vendas, Produtos vendidos, Buffet: livre × quilo) e "Cofre".
+- **Site e apps:** "Reservas" (Reservas, Reservas de hoje), "Cardápio do dia" e "Marmitas (convênio)".
+- **Configurações:** "Fiscal" (Config fiscal, Perfis fiscais), "Impressões" (Central de impressões, Downloads), "Saúde do sistema", "Clientes (NF-e)", "Usuários e permissões", "Aparência da empresa", "Formas de pagamento" e "Sugestões do sistema" (só o dono).
 
 ## Coisas que valem para todas as telas
 

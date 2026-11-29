@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import * as core from "@/lib/checklists-core";
@@ -18,8 +17,7 @@ export default async function ModelosChecklistPage() {
 
   return (
     <div className="pagina">
-      <Link href="/checklists" className="text-sm font-semibold text-texto-marca hover:underline">← Checklists de hoje</Link>
-      <div className="mt-2 mb-6">
+      <div className="mb-6">
         <h1 className="titulo-pagina"><Icone nome="editar" tamanho={20} className="mr-2" /> Modelos de checklist</h1>
         <p className="mt-1 text-texto-suave">
           As listas que a equipe vê no app. Cada uma tem um setor e um momento (abertura, durante o turno, fechamento).

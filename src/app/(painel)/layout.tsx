@@ -13,7 +13,8 @@ import { perfilDaSessao, usuarioDaSessao } from "@/lib/sessao";
 import { modulosDaEmpresa } from "@/lib/modulos-empresa";
 import { empresaTem, podeAcessar } from "@/lib/permissoes";
 import { AbasArea } from "@/components/abas-area";
-import { TODAS_AREAS } from "@/lib/abas-areas";
+import { TODAS_AREAS, todosDestinos } from "@/lib/abas-areas";
+import { IrPara } from "@/components/ir-para";
 
 // Hoje no fuso de Brasília (UTC−3, sem horário de verão).
 function hojeBR() {
@@ -81,6 +82,8 @@ export default async function PainelLayout({
   const abasVisiveis = TODAS_AREAS
     .map((c) => ({ ...c, abas: c.abas.filter((a) => podeAcessar(a.href, admin, permissoes, modulos)) }))
     .filter((c) => c.abas.length > 0);
+  // "Ir para…" (Ctrl+K): as mesmas telas, com a mesma regra de permissão.
+  const destinos = todosDestinos().filter((d) => podeAcessar(d.href, admin, permissoes, modulos));
 
   return (
     <div className="flex min-h-full flex-1">
@@ -93,6 +96,7 @@ export default async function PainelLayout({
       <CoresDaEmpresa />
       <Dialogos />
       <AtalhosTeclado />
+      <IrPara destinos={destinos} />
       <Sidebar
         nome={profile?.nome ?? user.email ?? "Usuário"}
         papel={admin ? "dono" : "funcionário"}

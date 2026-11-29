@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import * as core from "@/lib/checklists-core";
 import { RevisaoClient, type ListaRevisao } from "./revisao-client";
@@ -48,7 +47,6 @@ export default async function RevisaoPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="pagina">
-      <Link href="/checklists" className="text-sm font-semibold text-texto-marca hover:underline">← Checklists de hoje</Link>
       <RevisaoClient
         dia={dia}
         hoje={hoje}

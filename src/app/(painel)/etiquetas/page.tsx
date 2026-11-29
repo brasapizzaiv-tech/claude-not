@@ -75,17 +75,8 @@ export default async function EtiquetasPage({
           <p className="mt-1 text-texto-suave">Gere etiquetas de manipulação e controle a validade dos insumos.</p>
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-2">
-          <Link href="/etiquetas/impressas" className="rounded-cartao border border-borda-forte px-4 py-2.5 text-sm font-semibold text-texto-suave hover:bg-superficie-suave dark:border-borda-forte">
-            <Icone nome="subindo" tamanho={15} className="mr-1.5" /> Impressas
-          </Link>
-          <Link href="/etiquetas/itens" className="rounded-cartao border border-borda-forte px-4 py-2.5 text-sm font-semibold text-texto-suave hover:bg-superficie-suave dark:border-borda-forte">
-            <Icone nome="lista" tamanho={15} className="mr-1.5" /> Itens e categorias
-          </Link>
           <Link href="/impressao" className="rounded-cartao border border-borda-forte px-4 py-2.5 text-sm font-semibold text-texto-suave hover:bg-superficie-suave dark:border-borda-forte">
             <Icone nome="imprimir" tamanho={15} className="mr-1.5" /> Impressoras
-          </Link>
-          <Link href="/etiquetas/scanner" className="rounded-cartao bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-700 dark:bg-white dark:text-zinc-900">
-            <Icone nome="camera" tamanho={15} className="mr-1.5" /> Modo Leitor
           </Link>
         </div>
       </div>

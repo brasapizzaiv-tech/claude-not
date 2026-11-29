@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import { FORMA_DIVIDIDA, formaSugerida, formasDoMotoboy, pedidosComMotoboy, type PedidoComBoy } from "@/lib/caixa-motoboy";
@@ -40,8 +39,7 @@ export default async function CaixaMotoboysPage() {
 
   return (
     <div className="pagina">
-      <Link href="/delivery/entregadores" className="text-sm font-semibold text-texto-marca hover:underline">← Entregadores</Link>
-      <h1 className="mb-1 mt-2 flex items-center gap-2 titulo-pagina"><Icone nome="carteira" tamanho={19} /> Caixa dos motoboys</h1>
+      <h1 className="mb-1 flex items-center gap-2 titulo-pagina"><Icone nome="carteira" tamanho={19} /> Caixa dos motoboys</h1>
       <p className="mb-4 text-sm text-texto-suave">No fim do turno o boy devolve o dinheiro (o troco que levou + as teles em dinheiro) e as maquininhas. Confira o dinheiro e os comprovantes, ajuste a forma de algum pedido se ele marcou errado e feche: cada pedido entra no caixa. Pix online já sai pago e não aparece aqui. O caixa do salão só fecha depois que todos os motoboys fecharem.</p>
 
       {comBoy.length === 0 && <p className="cartao p-6 text-center text-texto-suave">Nenhum pedido com motoboy esperando conferência.</p>}

@@ -99,8 +99,7 @@ export default async function DivergenciasPage({ searchParams }: { searchParams:
 
   return (
     <div className="pagina">
-      <Link href="/conferencia" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar para conferência</Link>
-      <div className="mt-2 mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="titulo-pagina"><Icone nome="alerta" tamanho={20} className="mr-2 text-aviso-texto" /> Divergências da conferência</h1>
           <p className="mt-1 text-sm text-texto-suave">O que veio diferente do pedido: quantidade, item faltando, preço acima do cotado, cobrado sem receber.</p>

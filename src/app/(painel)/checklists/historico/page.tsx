@@ -68,8 +68,7 @@ export default async function HistoricoChecklistsPage({
 
   return (
     <div className="pagina">
-      <Link href="/checklists" className="text-sm font-semibold text-texto-marca hover:underline">← Checklists de hoje</Link>
-      <div className="mt-2 mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="titulo-pagina"><Icone nome="caderno" tamanho={20} className="mr-2" /> Histórico de checklists</h1>
           <p className="mt-1 text-texto-suave">Quem fez, quando, e o que mais fica pendente.</p>

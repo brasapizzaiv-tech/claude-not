@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Enviar } from "@/components/enviar";
-import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import type { Contagem } from "@/lib/types";
 import { dataBR } from "@/lib/format";
@@ -40,18 +39,6 @@ export default async function ContagensPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <AvulsaForm categorias={categorias} colaboradores={colaboradores} />
-          <Link
-            href="/contagens/consumo"
-            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
-          >
-            <Icone nome="grafico" tamanho={15} className="mr-1.5" /> Consumo
-          </Link>
-          <Link
-            href="/contagens/agendamentos"
-            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
-          >
-            <Icone nome="relogio" tamanho={15} className="mr-1.5" /> Agendamentos
-          </Link>
           <form action={criarContagem}>
             <Enviar className="btn-principal min-h-11 text-sm">
               + Nova contagem

@@ -85,9 +85,7 @@ export function FechamentoForm({ inicial }: { inicial: EntradaFechamento }) {
 
   return (
     <div className="pagina">
-      <Link href="/financeiro/caixa" className="text-sm font-semibold text-texto-marca hover:underline">← Fechamentos de caixa
-      </Link>
-      <h1 className="mt-2 titulo-pagina">
+      <h1 className="titulo-pagina">
         {inicial.id ? "Editar fechamento" : "Novo fechamento de caixa"}
       </h1>
 

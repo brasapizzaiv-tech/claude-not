@@ -8,8 +8,6 @@ import type { ResumoDivergencias } from "@/lib/conferencia-core";
 export const metadata = { title: "Conferência" };
 
 const moedaCurta = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
-// Fora do componente por causa da regra de pureza do React.
-const inicioDoMes = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 7) + "-01";
 const quandoCurto = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 const moeda = (n: number) =>
@@ -61,8 +59,6 @@ export default async function ConferenciaPage({ searchParams }: { searchParams: 
     notas_fiscais: { id: string }[] | null;
   };
   const pedidos = (data as unknown as Ped[]) ?? [];
-  const mesIni = inicioDoMes();
-  const comProblemaMes = pedidos.filter((p) => p.data >= mesIni && p.divergencias_n > 0).length;
 
   return (
     <div className="pagina">
@@ -76,12 +72,6 @@ export default async function ConferenciaPage({ searchParams }: { searchParams: 
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link
-            href="/conferencia/divergencias"
-            className={`flex min-h-11 items-center rounded-controle border px-4 text-sm font-semibold transition ${comProblemaMes > 0 ? "border-alerta text-alerta hover:bg-superficie-suave" : "border-borda-forte text-texto-suave hover:bg-superficie-suave"}`}
-          >
-            <Icone nome="alerta" tamanho={14} className="mr-1.5" /> Divergências{comProblemaMes > 0 ? ` (${comProblemaMes} este mês)` : ""}
-          </Link>
           <Link
             href="/conferencia/novo"
             className="btn-principal min-h-11 px-4 text-sm"

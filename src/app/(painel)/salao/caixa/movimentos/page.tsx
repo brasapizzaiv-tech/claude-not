@@ -51,8 +51,7 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
   if (!caixa) {
     return (
       <div className="p-4 md:p-6">
-        <Link href="/salao/caixa" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar ao caixa</Link>
-        <p className="mt-4 text-texto-suave">Nenhum caixa foi aberto ainda.</p>
+        <p className="text-texto-suave">Nenhum caixa foi aberto ainda.</p>
       </div>
     );
   }
@@ -81,9 +80,7 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
 
   return (
     <div className="pagina">
-      <Link href="/salao/caixa" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar ao caixa
-      </Link>
-      <div className="mt-2 mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="titulo-pagina">Movimentações do caixa</h1>
           <p className="text-sm text-texto-suave">

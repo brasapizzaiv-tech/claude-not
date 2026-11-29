@@ -51,8 +51,7 @@ export default async function RelatoriosPontoPage({ searchParams }: { searchPara
 
   return (
     <div className="pagina">
-      <Link href="/colaboradores/ponto" className="text-sm font-semibold text-texto-marca hover:underline print:hidden">← Relatórios de ponto</Link>
-      <h1 className="mt-2 flex items-center gap-2 titulo-pagina print:text-xl">
+      <h1 className="flex items-center gap-2 titulo-pagina print:text-xl">
         <Icone nome="documento" tamanho={22} /> <span className="print:hidden">Relatórios do ponto</span><span className="hidden print:inline">{titulo}</span>
       </h1>
       <p className="mb-4 mt-1 text-sm text-texto-suave">De {dma(de)} a {dma(ate)} · quem bate ponto no relógio.</p>

@@ -27,12 +27,6 @@ export default async function AgendamentosPage() {
             aparece no app de cada colaborador.
           </p>
         </div>
-        <Link
-          href="/contagens"
-          className="shrink-0 text-sm text-texto-suave hover:text-orange-600"
-        >
-          ← Contagens
-        </Link>
       </div>
 
       <AgendamentosClient

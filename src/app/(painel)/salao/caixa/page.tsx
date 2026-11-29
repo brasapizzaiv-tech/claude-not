@@ -298,15 +298,8 @@ export default async function CaixaPage({
         </div>
         <div className="flex flex-wrap items-start gap-2">
           <NfceAutoToggle ligado={nfce.ligado} producao={nfce.producao} />
-          <Link href="/salao/caixa/pix" className="btn-secundario text-sm">
-            <Icone nome="rapido" tamanho={15} className="mr-1.5" /> Pix recebidos
-          </Link>
-          <Link href="/salao/caixa/fiado" className="btn-secundario text-sm">
-            <Icone nome="equipe" tamanho={15} className="mr-1.5" /> Fiado de clientes
-          </Link>
-          <Link href="/salao/caixa/vales" className="btn-secundario text-sm">
-            <Icone nome="presente" tamanho={15} className="mr-1.5" /> Vales-presente
-          </Link>
+          {/* Pix, Fiado, Vales, Movimentações, Fechamentos e Cartões saíram
+              daqui: estão nas abas do Caixa, no topo (29/11/2026). */}
           <CaixaAcoes caixaId={caixa.id} categorias={categoriasSangria} />
           <FechamentoZ
             caixaId={caixa.id}
@@ -342,26 +335,7 @@ export default async function CaixaPage({
         />
       </div>
 
-      {/* Atalhos e resumo: o resumo fica fechado pra tela do caixa respirar;
-          o número que interessa (dinheiro em caixa) aparece no próprio botão. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Link
-          href="/salao/caixa/movimentos"
-          className="btn-secundario text-sm"
-        >
-          <Icone nome="documento" tamanho={15} className="mr-1.5" /> Movimentações
-        </Link>
-        <Link href="/salao/caixa/fechamentos" className="btn-secundario text-sm">
-          <Icone nome="grafico" tamanho={15} className="mr-1.5" /> Fechamentos
-        </Link>
-        <Link
-          href="/salao/caixa/tef"
-          className="btn-secundario text-sm"
-        >
-          <Icone nome="cartao" tamanho={15} className="mr-1.5" /> Cartões (TEF)
-        </Link>
-      </div>
-
+      {/* Resumo: fica fechado pra tela do caixa respirar. */}
       <details className="mt-2 rounded-cartao bg-painel-cartao">
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 p-4">
           <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-texto"><Icone nome="grafico" tamanho={15} /> Resumo do caixa</span>

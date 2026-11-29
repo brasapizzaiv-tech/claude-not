@@ -8,6 +8,7 @@ import { Icone, type NomeIcone } from "@/components/icone";
 import { TEMA_PADRAO, type Tema } from "@/lib/tema";
 import { SeletorTema } from "@/components/seletor-tema";
 import { teclaDe } from "@/lib/atalhos";
+import { EVENTO_IR_PARA } from "@/components/ir-para";
 import { ABAS_DELIVERY, ABAS_FIN_DINHEIRO, ABAS_FIN_RELATORIOS, ABAS_IMPRESSOES, ABAS_RODIZIO, enderecosDoConjunto } from "@/lib/abas-areas";
 
 // Menu lateral — barra estreita só de ícones (72 px).
@@ -309,6 +310,8 @@ export function Sidebar({
       </Link>
 
       <BotaoRail icone="inicio" rotulo="Início" ativo={noInicio} href="/dashboard" />
+      {/* Ir para… (Ctrl+K): busca qualquer tela pelo nome. */}
+      <BotaoRail icone="buscar" rotulo="Ir para… (Ctrl+K)" ativo={false} onClick={() => window.dispatchEvent(new Event(EVENTO_IR_PARA))} />
 
       <nav className="flex flex-1 flex-col items-center gap-1 overflow-y-auto">
         {grupos.map((g) => (

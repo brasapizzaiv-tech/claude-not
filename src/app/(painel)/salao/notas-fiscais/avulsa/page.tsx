@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { empresaAtualId } from "@/lib/empresa";
@@ -35,10 +34,7 @@ export default async function NotaAvulsaPage() {
 
   return (
     <div className="pagina">
-      <p className="rotulo">
-        <Link href="/salao/notas-fiscais" className="hover:text-texto">Notas fiscais</Link>
-      </p>
-      <h1 className="mt-1 titulo-pagina">Nota avulsa</h1>
+      <h1 className="titulo-pagina">Nota avulsa</h1>
       <p className="mt-1 max-w-2xl text-sm text-texto-suave">
         NF-e pra empresa (Kern e outras) ou NFC-e pra consumidor, fora do caixa. Puxe o que o cliente comprou no período ou digite os itens.
       </p>

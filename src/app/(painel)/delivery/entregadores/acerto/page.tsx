@@ -79,8 +79,7 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="pagina">
-      <Link href="/delivery/entregadores" className="text-sm font-semibold text-texto-marca hover:underline">← Entregadores</Link>
-      <div className="mb-4 mt-2 flex flex-wrap items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="dinheiro" tamanho={19} /> Acerto dos entregadores</h1>
         <form className="ml-auto flex items-center gap-2">
           <Link href={`?data=${addDias(data, -1)}`} className="rounded-controle border border-borda-forte px-2 py-1 text-sm">‹</Link>

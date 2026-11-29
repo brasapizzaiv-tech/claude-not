@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import { PerfisClient, type Perfil, type Categoria, type ItemCard } from "./perfis-client";
@@ -18,8 +17,7 @@ export default async function PerfisFiscaisPage() {
 
   return (
     <div className="pagina">
-      <Link href="/fiscal" className="text-sm font-semibold text-texto-marca hover:underline">← Config fiscal</Link>
-      <h1 className="mt-2 titulo-pagina"><Icone nome="cupom" tamanho={20} className="mr-2" /> Perfis fiscais</h1>
+      <h1 className="titulo-pagina"><Icone nome="cupom" tamanho={20} className="mr-2" /> Perfis fiscais</h1>
       <p className="mb-6 mt-1 text-sm text-texto-suave">
         Em vez de preencher NCM/CFOP/CSOSN produto por produto: crie um perfil e aplique na categoria inteira do cardápio. A NFC-e usa o perfil de cada item.
       </p>

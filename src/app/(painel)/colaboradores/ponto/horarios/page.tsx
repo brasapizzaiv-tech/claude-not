@@ -31,8 +31,7 @@ export default async function HorariosPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="pagina">
-      <p className="rotulo"><Link href="/colaboradores/ponto" className="hover:text-texto">Relatórios de ponto</Link></p>
-      <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="relogio" tamanho={22} /> Horários</h1>
           <p className="mt-1 max-w-2xl text-sm text-texto-suave">

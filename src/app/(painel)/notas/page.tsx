@@ -1,10 +1,8 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { empresaAtualId } from "@/lib/empresa";
 import { lerConfigSefaz } from "@/lib/sefaz/busca";
 import { UploadNota } from "./upload";
 import { LerCupom } from "./ler-cupom";
-import { Icone } from "@/components/icone";
 import { BuscarNotas } from "./buscar-notas";
 import { ManifestarLote } from "./manifestar-lote";
 import { NotasLista, type NotaLinha } from "./notas-lista";
@@ -15,7 +13,7 @@ export default async function NotasPage() {
   const supabase = await createClient();
   // A config da SEFAZ (com o certificado) só o dono lê pela sessão (0277): aqui
   // o servidor lê pela empresa e a tela recebe só o horário da trava.
-  const [{ data }, cfg, { data: dono }] = await Promise.all([
+  const [{ data }, cfg] = await Promise.all([
     supabase
       .from("notas_fiscais")
       .select(
@@ -24,7 +22,6 @@ export default async function NotasPage() {
       .order("data_emissao", { ascending: false })
       .limit(300),
     empresaAtualId().then(lerConfigSefaz),
-    supabase.rpc("sou_dono"),
   ]);
   const bloqueadoAte = cfg?.bloqueado_ate ?? null;
 
@@ -120,21 +117,6 @@ export default async function NotasPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {dono === true && (
-            <Link
-              href="/notas/sefaz"
-              className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
-            >
-              SEFAZ automático
-            </Link>
-          )}
-          <Link
-            href="/notas/rascunho"
-            className="btn-secundario inline-flex min-h-11 items-center gap-2 text-sm"
-            title="Compra sem nota: foto da folha escrita à mão (ex.: fruteira)"
-          >
-            <Icone nome="caderno" tamanho={16} /> Rascunho à mão
-          </Link>
           <LerCupom />
           <UploadNota />
         </div>

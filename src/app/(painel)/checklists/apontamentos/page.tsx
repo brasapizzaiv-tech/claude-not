@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import * as core from "@/lib/checklists-core";
@@ -31,8 +30,7 @@ export default async function ApontamentosPage() {
 
   return (
     <div className="pagina">
-      <Link href="/checklists/revisao" className="text-sm font-semibold text-texto-marca hover:underline">← Revisar checklists</Link>
-      <div className="mt-2 mb-4">
+      <div className="mb-4">
         <h1 className="titulo-pagina"><Icone nome="fixar" tamanho={20} className="mr-2" /> Apontamentos</h1>
         <p className="mt-1 text-texto-suave">O que está na TV, o que já foi resolvido e o que ficou pelo caminho.</p>
       </div>

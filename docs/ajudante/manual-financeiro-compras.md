@@ -44,7 +44,7 @@ Lista de tudo que o restaurante compra e conta no estoque: unidade, estoque idea
 ## Categorias de produtos (/categorias)
 
 ### Para que serve
-As seções dos produtos (Bebidas, Limpeza etc.). Elas organizam a contagem, a cotação e dizem em qual conta do DRE a compra cai. Esta tela não aparece no menu; abre pelo endereço /categorias. Quem tem a permissão de Produtos pode usar.
+As seções dos produtos (Bebidas, Limpeza etc.). Elas organizam a contagem, a cotação e dizem em qual conta do DRE a compra cai. Fica na aba "Categorias" da área Produtos (Estoque e compras → Produtos). Quem tem a permissão de Produtos pode usar.
 
 ### Como fazer
 - "+ Adicionar" cria uma categoria; "Editar" muda o nome.
@@ -224,7 +224,7 @@ Acesso pelo botão "Categorias" em Movimentações. Cada conta lançada entra nu
 
 ## Fechamento de caixa (/financeiro/caixa)
 
-Fechamentos **digitados do sistema antigo**. Os caixas do sistema novo ficam em Salão → Caixa → Fechamentos. "+ Novo fechamento" pede os totais do dia e o valor por forma de pagamento; ao salvar, o faturamento entra como receita no financeiro, cada forma na sua categoria.
+Fechamentos **digitados do sistema antigo**. Os caixas do sistema novo ficam em Operação → Caixa → aba Fechamentos. "+ Novo fechamento" pede os totais do dia e o valor por forma de pagamento; ao salvar, o faturamento entra como receita no financeiro, cada forma na sua categoria.
 
 ---
 

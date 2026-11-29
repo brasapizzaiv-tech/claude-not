@@ -65,8 +65,7 @@ export default async function PontoDiarioPage({ searchParams }: { searchParams: 
 
   return (
     <div className="pagina">
-      <p className="rotulo"><Link href="/colaboradores/ponto" className="hover:text-texto">Relatórios de ponto</Link></p>
-      <h1 className="mt-1 titulo-pagina">Ponto diário</h1>
+      <h1 className="titulo-pagina">Ponto diário</h1>
 
       <div className="mt-4 flex flex-wrap items-end gap-2 text-sm">
         <Link href={q({ data: somar(dia, -1) })} aria-label="Dia anterior" className="btn-secundario !min-h-11 !px-4">‹</Link>

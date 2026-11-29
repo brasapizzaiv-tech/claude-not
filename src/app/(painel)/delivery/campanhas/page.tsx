@@ -60,8 +60,6 @@ export default async function CampanhasPage({ searchParams }: { searchParams: Pr
           <p className="text-sm text-texto-suave">Mensagens pelo WhatsApp oficial pra grupos de clientes. Saem em lotes, no horário que você marcar.</p>
         </div>
         <div className="ml-auto flex flex-wrap gap-2 text-sm">
-          <Link href="/delivery/gatilhos" className="inline-flex items-center gap-1.5 rounded-controle border border-borda-forte px-3 py-2"><Icone nome="rapido" tamanho={14} /> Gatilhos automáticos</Link>
-          <Link href="/delivery/whatsapp" className="inline-flex items-center gap-1.5 rounded-controle border border-borda-forte px-3 py-2"><Icone nome="ajustes" tamanho={14} /> Modelos e limites</Link>
           <Link href="/delivery/campanhas/nova" className="btn-principal min-h-11 px-4 text-sm">+ Campanha</Link>
         </div>
       </div>

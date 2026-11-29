@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { buscarTodas } from "@/lib/supabase/todas";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
@@ -81,8 +80,7 @@ export default async function ConsumoPage() {
 
   return (
     <div className="pagina">
-      <Link href="/contagens" className="text-sm font-semibold text-texto-marca hover:underline">← Contagem de estoque</Link>
-      <h1 className="mt-2 titulo-pagina">Consumo do estoque</h1>
+      <h1 className="titulo-pagina">Consumo do estoque</h1>
       <p className="mt-1 max-w-3xl text-sm text-texto-suave">
         Quanto sai de cada produto por semana, pelas contagens: <b className="text-texto">tinha + chegou − tem agora</b>.
         A compra conta no dia em que chegou (o &quot;Chegou&quot; da equipe ou a conferência). A média é das últimas 8 semanas;

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Icone } from "@/components/icone";
 import { dataBR } from "@/lib/format";
 import { empresaAtualId } from "@/lib/empresa";
@@ -32,9 +31,7 @@ export default async function SefazPage() {
 
   return (
     <div className="pagina">
-      <Link href="/notas" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar para notas
-      </Link>
-      <h1 className="mt-2 titulo-pagina">
+      <h1 className="titulo-pagina">
         SEFAZ automático
       </h1>
       <p className="mt-1 mb-6 text-texto-suave">

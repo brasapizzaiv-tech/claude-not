@@ -31,7 +31,7 @@ Menu Operação. Precisa da permissão "Delivery".
 5. O botão principal segue a etapa: "Mandar pra cozinha", "Marcar como pronto", "Saiu para entrega", "Marcar como entregue" (retirada: "Cliente retirou"). "Mudar etapa…" pula direto para qualquer etapa.
 6. Motoboy: escolha na caixa de entregador. Não é obrigatório para despachar.
 7. "Recusar" ou "Cancelar": o motivo é obrigatório e o cliente vê.
-8. "Pedido por telefone" abre o novo pedido. A engrenagem ("Ajustes do delivery") leva a Cardápio, Vitrine do app, Áreas e tele, Cupons, Cashback, Campanhas, pedido automático do convênio de marmitas, Relatórios, Entregadores e Configurações.
+8. "Pedido por telefone" (ou F9) abre o novo pedido. As outras telas ficam nas abas do topo: Pedidos, Novo pedido, Entregadores, Acerto, Caixa dos motoboys, Kern (pedido automático do convênio de marmitas), Relatórios, Config e Áreas de entrega. O que é venda pelo app fica na entrada "App do delivery" do menu, com as abas Vitrine do app, Cupons, Cashback, Campanhas, Gatilhos automáticos e WhatsApp. O botão "Cardápio" ao lado leva ao cardápio.
 
 **Regras e avisos:**
 - Pedido do app imprime na cozinha ao ser aceito; agendado só imprime ao ir para "em preparo".
@@ -129,7 +129,7 @@ Menu Operação. Precisa da permissão "Delivery".
 - Erros: "Dê um nome pra campanha.", "Escolha o público.", "Marque pelo menos um dia da semana.", "Escolha o modelo da mensagem." Imagem só JPG ou PNG até 5 MB.
 - Cancelar: quem está na fila não recebe.
 
-## Gatilhos automáticos (/delivery/gatilhos, botão em Campanhas)
+## Gatilhos automáticos (/delivery/gatilhos, aba em App do delivery)
 
 **Para que serve:** mensagens que saem sozinhas: Comprou, Primeira compra, Cupom, Comprou de campanha, Cashback, Expiração de cashback, Inativo, Em risco, Nunca comprou, Aniversariante, Carrinho abandonado.
 
@@ -137,7 +137,7 @@ Menu Operação. Precisa da permissão "Delivery".
 
 **Regras e avisos:** sem modelo não liga ("Escolha o modelo antes de ligar."). O mesmo cliente recebe no máximo uma a cada X dias, na faixa de horário de Modelos e limites.
 
-## Modelos e limites do WhatsApp (/delivery/whatsapp, botão em Campanhas)
+## Modelos e limites do WhatsApp (/delivery/whatsapp, aba "WhatsApp" em App do delivery)
 
 **Para que serve:** ver os modelos na Meta (Aprovado, Em análise, Recusado, Pausado pela Meta, Desativado), criar modelo e definir limites.
 
@@ -180,7 +180,7 @@ Menu Operação. Precisa da permissão "Delivery".
 
 **Regras e avisos:** antes das 15h é almoço, depois noite. No almoço, a regra dos fixos cobre as primeiras teles grátis e paga as seguintes; tele cobrada paga a área. Confira o recebido com o caixa antes.
 
-## Pedido automático do convênio de marmitas (nos ajustes do Delivery)
+## Pedido automático do convênio de marmitas (aba "Kern" do Delivery)
 
 **Para que serve:** de segunda a sábado, às 08:35, junta as marmitas pedidas no app do convênio e cria um pedido de delivery por filial, agendado, em "Saldo cliente" (vira conta a receber da empresa conveniada).
 
