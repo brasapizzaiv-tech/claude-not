@@ -387,12 +387,21 @@ function FotoDestaque({ url, aoMudar }: { url: string; aoMudar: (u: string) => v
     e.target.value = "";
     if (!file) return;
     setSubindo(true); setMsg(null);
-    const fd = new FormData();
-    // Reduz no próprio aparelho (o envio pro servidor aceita até ~1 MB).
-    fd.append("foto", await comprimirFoto(file, 1200, 0.85));
-    const r = await subirFotoDestaque(fd);
-    setSubindo(false);
-    if (r.ok && "url" in r) aoMudar(r.url); else setMsg(("mensagem" in r && r.mensagem) || "Não consegui subir a foto.");
+    try {
+      // Reduz no próprio aparelho (o envio pro servidor aceita até ~1 MB).
+      const foto = await comprimirFoto(file, 1200, 0.85);
+      // Formato que o navegador não abre (ex.: HEIC do iPhone no Windows): a
+      // foto volta do tamanho original e o envio estourava calado.
+      if (foto.size > 950 * 1024) { setMsg("Essa foto é grande demais ou num formato que o navegador não abre. Salve como JPG e tente de novo."); return; }
+      const fd = new FormData();
+      fd.append("foto", foto);
+      const r = await subirFotoDestaque(fd);
+      if (r.ok && "url" in r) aoMudar(r.url); else setMsg(("mensagem" in r && r.mensagem) || "Não consegui subir a foto.");
+    } catch {
+      setMsg("Não consegui subir a foto. Confira a internet e tente de novo.");
+    } finally {
+      setSubindo(false);
+    }
   }
   return (
     <div className="text-xs text-texto-suave">

@@ -95,6 +95,10 @@ export function NovoPedido({
 
   const subtotal = cart.reduce((s, l) => s + l.preco * l.qtd, 0) + existentes.reduce((s, l) => s + l.preco * l.qtd, 0);
   function setQtdExistente(id: string, q: number) { setExistentes((e) => e.map((l) => (l.id === id ? { ...l, qtd: Math.max(0, q) } : l))); }
+  // Quantidade original (o "Voltar" devolve ela; item por kg, ex.: 0,452, não
+  // anda de 1 em 1 — só tira ou volta inteiro; revisão 29/11/2026).
+  const qtdOriginal = new Map((editar?.existentes ?? []).map((l) => [l.id, l.qtd]));
+  const porKg = (id: string) => !Number.isInteger(qtdOriginal.get(id) ?? 1);
   const temItens = cart.length > 0 || existentes.some((l) => l.qtd > 0);
   const taxaN = tipo === "retirada" ? 0 : Number(taxa.replace(",", ".")) || 0;
   const descN = Number(desconto.replace(",", ".")) || 0;
@@ -288,7 +292,12 @@ export function NovoPedido({
                       <div className="text-xs text-ok-texto">{l.qtd === 0 ? "vai sair do pedido" : brl(l.preco * l.qtd)}</div>
                     </div>
                     {l.qtd === 0 ? (
-                      <button onClick={() => setQtdExistente(l.id, 1)} className="text-xs font-semibold text-texto-marca hover:underline">Voltar</button>
+                      <button onClick={() => setQtdExistente(l.id, qtdOriginal.get(l.id) ?? 1)} className="text-xs font-semibold text-texto-marca hover:underline">Voltar</button>
+                    ) : porKg(l.id) ? (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-bold">{l.qtd.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg</span>
+                        <button onClick={() => setQtdExistente(l.id, 0)} className="h-6 w-6 rounded border border-borda-forte"><Icone nome="lixeira" tamanho={13} titulo="Tirar do pedido" /></button>
+                      </div>
                     ) : (
                       <div className="flex items-center gap-1.5">
                         <button onClick={() => setQtdExistente(l.id, l.qtd - 1)} className="h-6 w-6 rounded border border-borda-forte">{l.qtd === 1 ? <Icone nome="lixeira" tamanho={13} titulo="Tirar do pedido" /> : "−"}</button>

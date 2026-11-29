@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { estadoDelivery, lerConfigHorarios } from "@/lib/delivery-horarios";
 import { lerMetaTv, metaDoDia } from "@/lib/meta-tv";
 import { metaDoSalao, type LinhaMeta } from "@/lib/metas-salao";
+import { buscarPorLotes } from "@/lib/supabase/todas";
 
 export type PedidoTv = { numero: number | null; nome: string; itens: string; min: number; hora?: string; retirada?: boolean };
 export type DeliveryTv = {
@@ -55,8 +56,12 @@ const contarMarmitas = (nome: string) => (/duas\s+marmitas/i.test(nome) ? 2 : (n
 export async function deliveryTv(empresaId?: string | null, agora = Date.now()): Promise<DeliveryTv> {
   const admin = createAdminClient();
   const local = new Date(agora - SP_MS);
-  const hoje = local.toISOString().slice(0, 10);
-  const turno: "almoco" | "noite" = local.getUTCHours() < 16 ? "almoco" : "noite";
+  // Madrugada (até as 6h) ainda é a noite de ontem: o banco grava o pedido
+  // da noite com a data do dia em que ela começou (revisão 29/11/2026: depois
+  // da meia-noite a TV virava "almoço" e os pedidos da noite sumiam).
+  const h = local.getUTCHours();
+  const hoje = (h < 6 ? new Date(local.getTime() - 86400000) : local).toISOString().slice(0, 10);
+  const turno: "almoco" | "noite" = h >= 6 && h < 16 ? "almoco" : "noite";
 
   let qc = admin.from("delivery_config").select("config").limit(1);
   if (empresaId) qc = qc.eq("empresa_id", empresaId);
@@ -81,8 +86,10 @@ export async function deliveryTv(empresaId?: string | null, agora = Date.now()):
   const comandas = peds.map((p) => p.comanda_id).filter(Boolean) as string[];
   const itensDe = new Map<string, { nome: string; qtd: number; pizza: boolean; itemId: string | null }[]>();
   if (comandas.length) {
-    const { data: its } = await admin.from("pdv_comanda_itens").select("comanda_id, descricao, qtd, item_id").in("comanda_id", comandas).limit(2000);
-    for (const i of (its as { comanda_id: string; descricao: string; qtd: number; item_id: string | null }[] | null) ?? []) {
+    // Em lotes: a Supabase corta em 1000 linhas por busca (contador ficava baixo calado).
+    const its = await buscarPorLotes<{ comanda_id: string; descricao: string; qtd: number; item_id: string | null }>(comandas, (lote) =>
+      admin.from("pdv_comanda_itens").select("comanda_id, descricao, qtd, item_id").in("comanda_id", lote).limit(1000));
+    for (const i of its) {
       const l = itensDe.get(i.comanda_id) ?? [];
       l.push({ nome: String(i.descricao || "").split("\n")[0].trim(), qtd: Number(i.qtd) || 0, pizza: i.item_id === null, itemId: i.item_id });
       itensDe.set(i.comanda_id, l);

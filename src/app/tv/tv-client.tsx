@@ -41,15 +41,34 @@ export function TvClient({ chave, inicial, agoraInicial, recadosInicial, tempera
   // aparelho lembra). ?festa=1 na TV mostra na hora, pra testar.
   const [festaAte, setFestaAte] = useState(0);
   const [festa, setFesta] = useState<{ contador: number; meta: number; rotulo: string } | null>(null);
+  // Lembra o que já comemorou e o último número visto de cada meta (na
+  // memória da página, além do aparelho: TV sem armazenamento comemorava a
+  // cada consulta).
+  const festasFeitas = useRef(new Set<string>());
+  const ultimoVisto = useRef(new Map<string, number>());
   useEffect(() => {
-    // Qualquer meta do turno (buffet/rodízio e delivery): a que bateu há menos
-    // de 20 min e ainda não foi comemorada neste aparelho.
+    // Qualquer meta do turno (buffet/rodízio e delivery), uma vez por dia e
+    // por meta (revisão 29/11/2026). Comemora quando a TV VÊ o número passar
+    // da meta, ou, se ligou depois, quando bateu há menos de 20 min. Antes a
+    // chave era a hora em que bateu, que muda quando um item antigo sai — e a
+    // festa repetia; e o buffet (hora da comanda aberta) às vezes nunca saía.
+    const dia = new Date(Date.now() - 9 * 3600 * 1000).toISOString().slice(0, 10);
+    const chaveDe = (l: { chave: string; meta: number | null }) => `tv_meta_${l.chave}_${l.meta}_${dia}`;
+    const jaFez = (k: string) => { if (festasFeitas.current.has(k)) return true; try { return !!localStorage.getItem(k); } catch { return false; } };
     const linha = testarFesta ? null : (delivery?.metas ?? []).find((l) => {
-      if (!l.batidaEm || l.meta == null || Date.now() - Date.parse(l.batidaEm) > 20 * 60000) return false;
-      try { return !localStorage.getItem(`tv_meta_${l.chave}_${l.batidaEm}`); } catch { return true; }
+      if (l.meta == null || l.contador < l.meta || jaFez(chaveDe(l))) return false;
+      const antes = ultimoVisto.current.get(l.chave);
+      const viuPassar = antes != null && antes < l.meta;
+      const recente = !!l.batidaEm && Date.now() - Date.parse(l.batidaEm) <= 20 * 60000;
+      return viuPassar || recente;
     });
+    for (const l of delivery?.metas ?? []) ultimoVisto.current.set(l.chave, l.contador);
     if (!testarFesta && !linha) return;
-    if (linha) { try { localStorage.setItem(`tv_meta_${linha.chave}_${linha.batidaEm}`, "1"); } catch { /* sem armazenamento */ } }
+    if (linha) {
+      const k = chaveDe(linha);
+      festasFeitas.current.add(k);
+      try { localStorage.setItem(k, "1"); } catch { /* sem armazenamento: fica a memória da página */ }
+    }
     const t = setTimeout(() => {
       setFesta(linha ? { contador: linha.contador, meta: linha.meta ?? linha.contador, rotulo: linha.rotulo } : null);
       setFestaAte(Date.now() + (delivery?.videoMeta ? 10500 : 22000));

@@ -1024,11 +1024,11 @@ export function QuiosqueBalanca({
                 <button
                   key={t}
                   type="button"
-                  disabled={virando || (t === "OK" && !numeroRepesar.replace(/D/g, ""))}
+                  disabled={virando || (t === "OK" && !numeroRepesar.replace(/\D/g, ""))}
                   onClick={() => {
                     if (t === "OK") { void escolherAlvo(numeroRepesar); return; }
                     if (t === "⌫") { setNumeroRepesar((v) => v.slice(0, -1)); return; }
-                    setNumeroRepesar((v) => (v.replace(/D/g, "") + t).slice(0, 5));
+                    setNumeroRepesar((v) => (v.replace(/\D/g, "") + t).slice(0, 5));
                   }}
                   className="rounded-cartao border-2 border-marca-escuro/15 bg-white py-4 text-2xl font-black active:bg-marca-escuro/10 disabled:opacity-40"
                 >

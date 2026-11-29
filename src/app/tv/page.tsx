@@ -124,7 +124,13 @@ function TvSimples({ festa = false, delivery, pedidos, agora, semRede, recados, 
   return (
     <div style={{ height: "100vh", background: TV.fundo, color: TV.texto, fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif", display: "flex", flexDirection: "column", overflow: "hidden" }}>
       {/* Meta batida: a página recarrega a cada 5 s, então a festa fica na tela enquanto for recente (45 s). */}
-      {(festa || (delivery?.metas ?? []).some((l) => l.batidaEm && agora - Date.parse(l.batidaEm) < 45000)) && <TvComemoracao contador={delivery?.contador ?? 0} meta={delivery?.meta ?? delivery?.contador ?? 0} rotulo={delivery?.rotulo ?? "pizzas"} turno={delivery?.turno ?? "noite"} />}
+      {(() => {
+        // TV antiga (sem JS): comemora nos primeiros 45 s depois de bater, com
+        // os números da meta que bateu (antes mostrava sempre os do delivery).
+        const bateu = (delivery?.metas ?? []).find((l) => l.meta != null && l.contador >= l.meta && l.batidaEm && agora - Date.parse(l.batidaEm) < 45000);
+        if (!festa && !bateu) return null;
+        return <TvComemoracao contador={bateu?.contador ?? delivery?.contador ?? 0} meta={bateu?.meta ?? delivery?.meta ?? delivery?.contador ?? 0} rotulo={bateu?.rotulo ?? delivery?.rotulo ?? "pizzas"} turno={delivery?.turno ?? "noite"} />;
+      })()}
       <meta httpEquiv="refresh" content={String(SIMPLES_INTERVALO_SEG)} />
       {((!mostrarFila && mostraDelivery) || vezDoDelivery) && delivery ? (
         <TvPaginaDelivery d={delivery} agora={agora} />

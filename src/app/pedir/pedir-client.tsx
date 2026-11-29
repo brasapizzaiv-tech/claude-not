@@ -397,8 +397,18 @@ export function PedirClient({
     return () => { vivo = false; };
   }, [telefone]);
 
+  // "Só retirada" (sem motoboy agora): entrega só AGENDADA depois do fim do
+  // turno — a mesma regra do servidor (entregaBloqueada). Antes o botão de
+  // entrega ficava travado e não dava nem pra agendar pra noite (29/11/2026).
+  function erroSoRetirada(): string | null {
+    if (!soRetiradaAte || tipo !== "entrega" || Date.now() >= Date.parse(soRetiradaAte)) return null;
+    if (quando === "agendar" && slot && Date.parse(slot) >= Date.parse(soRetiradaAte)) return null;
+    return `Agora só retirada no balcão. Pra entrega, agende a partir das ${new Date(soRetiradaAte).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}.`;
+  }
+
   function enviar() {
     setErro(null);
+    { const e = erroSoRetirada(); if (e) { setErro(e); return; } }
     if (cart.length === 0) { setErro("Seu carrinho está vazio."); return; }
     if (!nome.trim()) { setErro("Informe seu nome."); return; }
     if (telefone.replace(/\D/g, "").length < 10) { setErro("Informe seu telefone com DDD."); return; }
@@ -577,6 +587,7 @@ export function PedirClient({
       if (n === 3) {
         if (quando === "agendar" && !slot) return "Escolha o horário do agendamento.";
         if (quando === "agora" && !aberto) return "Estamos fechados agora — agende um horário.";
+        { const e = erroSoRetirada(); if (e) return e; }
         if (tipo === "entrega" && !end.logradouro.trim()) return "Informe o endereço de entrega.";
         if (tipo === "entrega" && taxa == null) return "Toque em \"Calcular entrega\" pra confirmar a taxa.";
       }
@@ -679,7 +690,7 @@ export function PedirClient({
             <>
               <h1 className={titulo}>Como você quer receber?</h1>
               <div className="mb-4 grid grid-cols-2 gap-2">
-                <button onClick={() => setTipo("entrega")} disabled={!!soRetiradaAte} className={`min-h-11 rounded-controle py-2.5 font-semibold disabled:opacity-50 ${tipo === "entrega" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="entrega" tamanho={15} /> Entrega</span><span className="block text-xs font-medium">{soRetiradaAte ? "sem entrega agora" : `~${tempos.entrega} min`}</span></button>
+                <button onClick={() => { setTipo("entrega"); if (soRetiradaAte && horario.podeAgendar) setQuando("agendar"); }} disabled={!!soRetiradaAte && !horario.podeAgendar} className={`min-h-11 rounded-controle py-2.5 font-semibold disabled:opacity-50 ${tipo === "entrega" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="entrega" tamanho={15} /> Entrega</span><span className="block text-xs font-medium">{soRetiradaAte ? (horario.podeAgendar ? `só agendada, a partir das ${new Date(soRetiradaAte).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}` : "sem entrega agora") : `~${tempos.entrega} min`}</span></button>
                 <button onClick={() => setTipo("retirada")} className={`min-h-11 rounded-controle py-2.5 font-semibold ${tipo === "retirada" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="loja" tamanho={15} /> Retirar no balcão</span><span className="block text-xs font-medium">pronto em ~{tempos.retirada} min</span></button>
               </div>
 

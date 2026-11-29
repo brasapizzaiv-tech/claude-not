@@ -70,7 +70,9 @@ export async function filaDeliveryCozinha(): Promise<PedidoCozinha[]> {
     supabase
       .from("delivery_pedidos")
       .select("id, numero_turno, nome, tipo, status, agendado_para, previsao_em, preparo_em, aceito_em, criado_em, pronto_em, observacao, origem, comanda_id, pdv_comandas(numero)")
-      .gte("criado_em", desdeCriado)
+      // Lançado nas últimas 24 h OU agendado pra agora/depois (agendado feito
+      // com dias de antecedência não aparecia no tablet — revisão 29/11/2026).
+      .or(`criado_em.gte.${desdeCriado},agendado_para.gte.${desdeCriado}`)
       .or(`status.in.(aceito,em_preparo),and(status.eq.pronto,pronto_em.gte.${prontoDesde})`)
       .order("criado_em")
       .limit(150),
