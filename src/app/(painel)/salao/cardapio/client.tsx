@@ -544,13 +544,13 @@ function ListaItens({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[820px] table-fixed text-sm">
+      <table className="w-full min-w-[880px] table-fixed text-sm">
         <colgroup>
           {ordenando && <col className="w-24" />}
           <col className="w-14" />
           <col />
           <col className="w-28" />
-          <col className="w-[250px]" />
+          <col className="w-[290px]" />
           <col className="w-32" />
           <col className="w-28" />
         </colgroup>
@@ -640,7 +640,7 @@ function LinhaItem({
         )}
       </td>
       <td className="py-1">
-        <div className="flex flex-wrap">
+        <div className="flex flex-nowrap">
           <Chave ligado={i.delivery} rotulo="App" titulo="Aparece no app do cliente" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "app", ligado: novo ? "1" : "0" }))} />
           <Chave ligado={i.canal_garcom} rotulo="Garçom" titulo="Aparece no celular do garçom" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "garcom", ligado: novo ? "1" : "0" }))} />
           <Chave ligado={i.canal_pdv} rotulo="PDV" titulo="Aparece no PDV do balcão" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "pdv", ligado: novo ? "1" : "0" }))} />
