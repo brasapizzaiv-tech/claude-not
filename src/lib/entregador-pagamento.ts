@@ -39,7 +39,8 @@ export function acertoDoDia(regra: RegraEntregador, entregas: EntregaAcerto[]) {
   const porEntrega = new Map<string, number>();
   let gratisDia = 0, fezDia = false, fezNoite = false;
   for (const e of ordenadas) {
-    const almoco = e.hora < HORA_FIM_ALMOCO;
+    // Madrugada (antes das 6h) é o fim da noite anterior, não almoço.
+    const almoco = e.hora >= 6 && e.hora < HORA_FIM_ALMOCO;
     if (almoco) fezDia = true; else fezNoite = true;
     let valor: number;
     if (almoco && e.gratis && temRegra) {

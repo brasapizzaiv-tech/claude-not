@@ -806,7 +806,35 @@ export async function registrarAcertoEntregador(formData: FormData) {
   // acerto da Luana não descontou). Só no acerto novo: registrar de novo o
   // mesmo dia não tira duas vezes.
   const doCaixa = formData.get("pago_caixa") === "1" && total > 0;
-  const { data: jaTinha } = await supabase.from("entregador_acertos").select("entregador_id").eq("entregador_id", entregador_id).eq("data", data).maybeSingle();
+  const { data: jaTinha } = await supabase.from("entregador_acertos").select("entregador_id, fixo, teles_qtd, teles_valor, total, recebido_dinheiro, recebido_cartao, recebido_pix, obs").eq("entregador_id", entregador_id).eq("data", data).maybeSingle();
+  // "Acertar o que falta" (28/11/2026): já acertou o almoço e trabalhou a
+  // noite — soma no acerto do dia e tira do caixa só a parte nova.
+  if (formData.get("somar") === "1") {
+    const ja = jaTinha as { fixo: number; teles_qtd: number; teles_valor: number; total: number; recebido_dinheiro: number; recebido_cartao: number; recebido_pix: number; obs: string | null } | null;
+    if (!ja) throw new Error("O acerto desse dia não foi achado. Atualize a tela.");
+    if (Math.abs(Number(ja.total) - num("ja_total")) > 0.009) throw new Error("O acerto desse dia mudou (registrado em outra tela?). Atualize a tela e confira antes de acertar de novo.");
+    if (!(total > 0)) return;
+    let cx2: string | null = null;
+    if (doCaixa) {
+      const { data: cx } = await supabase.from("pdv_caixas").select("id").eq("status", "aberto").order("aberto_em", { ascending: false }).limit(1).maybeSingle();
+      cx2 = (cx as { id?: string } | null)?.id ?? null;
+      if (!cx2) throw new Error("O caixa está fechado. Abra o caixa e registre o acerto de novo (ou desmarque “Pago com dinheiro do caixa”).");
+    }
+    const s = (a: number, b: number) => Math.round((Number(a) + b) * 100) / 100;
+    const obsNova = String(formData.get("obs") ?? "").trim();
+    const { data: salvo, error: e2 } = await supabase.from("entregador_acertos").update({
+      fixo: s(ja.fixo, fixo), teles_qtd: Number(ja.teles_qtd) + teles_qtd, teles_valor: s(ja.teles_valor, teles_valor), total: s(ja.total, total),
+      recebido_dinheiro: s(ja.recebido_dinheiro, num("recebido_dinheiro")), recebido_cartao: s(ja.recebido_cartao, num("recebido_cartao")), recebido_pix: s(ja.recebido_pix, num("recebido_pix")),
+      obs: [ja.obs, "+ " + total.toFixed(2).replace(".", ",") + " depois" + (obsNova ? " (" + obsNova + ")" : "")].filter(Boolean).join(" · "),
+    }).eq("entregador_id", entregador_id).eq("data", data).eq("total", ja.total).select("entregador_id");
+    if (e2) throw new Error("O acerto não foi salvo. Confira a internet e tente de novo.");
+    // Outro clique já somou (o total mudou no meio): não tira do caixa de novo.
+    if (!salvo || salvo.length === 0) throw new Error("O acerto desse dia mudou enquanto salvava. Atualize a tela e confira.");
+    if (cx2) await sangriaDoAcerto(supabase, cx2, entregador_id, total);
+    revalidatePath("/delivery/entregadores/acerto");
+    revalidatePath("/salao/caixa");
+    return;
+  }
   let caixaId: string | null = null;
   if (doCaixa && !jaTinha) {
     const { data: cx } = await supabase.from("pdv_caixas").select("id").eq("status", "aberto").order("aberto_em", { ascending: false }).limit(1).maybeSingle();

@@ -8,6 +8,7 @@ import { acertoDoDia } from "@/lib/entregador-pagamento";
 export const metadata = { title: "Acerto dos entregadores · Delivery" };
 export const dynamic = "force-dynamic";
 
+const r2 = (n: number) => Math.round(n * 100) / 100;
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const addDiasIso = (iso: string, n: number) => { const [a, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10); };
 const hojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -25,15 +26,15 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
     supabase.from("entregadores").select("id, nome, valor_fixo_dia, valor_fixo_noite, valor_tele, gratis_incluidas_dia, valor_gratis_extra_dia, trabalha_dia, trabalha_noite").eq("ativo", true).order("nome"),
     supabase.from("delivery_pedidos").select("id, entregador_id, status, taxa_entrega, area_id, taxa_motoboy, recebido_forma, recebido_valor, saiu_em, entregue_em, numero_turno, pdv_comandas(numero)")
       .eq("tipo", "entrega").not("entregador_id", "is", null)
-      .gte("entregue_em", `${data}T00:00:00-03:00`).lte("entregue_em", `${data}T23:59:59-03:00`).eq("status", "entregue"),
+      .gte("entregue_em", `${data}T06:00:00-03:00`).lt("entregue_em", `${addDiasIso(data, 1)}T06:00:00-03:00`).eq("status", "entregue"),
     supabase.from("entregador_acertos").select("entregador_id, total, fixo, teles_qtd, teles_valor, recebido_dinheiro, recebido_cartao, recebido_pix").eq("data", data),
     supabase.from("delivery_areas").select("id, taxa_motoboy, valor"),
   ]);
   // Saídas do caixa lançadas pelo próprio acerto (descrição "Fulano motoboy (acerto)").
   const { data: saidas } = await supabase.from("pdv_caixa_mov").select("descricao").eq("tipo", "sangria").like("descricao", "% motoboy (acerto)")
-    .gte("criado_em", `${data}T00:00:00-03:00`).lte("criado_em", `${addDiasIso(data, 1)}T06:00:00-03:00`);
-  const saiuDoCaixa = new Set(((saidas as { descricao: string }[]) ?? []).map((s) => s.descricao.replace(/ motoboy (acerto)$/, "").toLowerCase()));
-  const nomeCurto = (n: string) => n.replace(/s+boy$/i, "").trim().toLowerCase();
+    .gte("criado_em", `${data}T06:00:00-03:00`).lte("criado_em", `${addDiasIso(data, 1)}T06:00:00-03:00`);
+  const saiuDoCaixa = new Set(((saidas as { descricao: string }[]) ?? []).map((s) => s.descricao.replace(/ motoboy \(acerto\)$/, "").toLowerCase()));
+  const nomeCurto = (n: string) => n.replace(/\s+boy$/i, "").trim().toLowerCase();
   const areaBoy = new Map(((areas ?? []) as { id: string; taxa_motoboy: number | null; valor: number }[]).map((a) => [a.id, Number(a.taxa_motoboy ?? a.valor)]));
   type Ped = { id: string; entregador_id: string; status: string; taxa_entrega: number | null; area_id: string | null; taxa_motoboy: number | null; recebido_forma: string | null; recebido_valor: number | null; saiu_em: string | null; entregue_em: string | null; numero_turno: number | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
   const pedidos = (peds as unknown as Ped[]) ?? [];
@@ -54,7 +55,22 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
     const { teles, fixo, fezDia, fezNoite } = a;
     const rec = { Dinheiro: 0, Cartão: 0, Pix: 0 } as Record<string, number>;
     for (const p of meus) if (p.recebido_forma && p.recebido_forma in rec) rec[p.recebido_forma] += Number(p.recebido_valor ?? 0);
-    return { b, meus, teles, fixo, fezDia, fezNoite, total: a.total, rec, feito: jaFeito.get(b.id) ?? null, a };
+    const feito = jaFeito.get(b.id) ?? null;
+    // Já acertou parte do dia (ex.: o almoço) e trabalhou depois (a noite,
+    // 28/11/2026 — o Tiago): o que falta são as entregas depois das que
+    // entraram no acerto + o fixo que ainda não foi pago. Antes a tela só
+    // mostrava "Acertado" e o "a pagar" somava o dia todo.
+    const ordem = [...meus].sort((x, y) => (x.entregue_em ?? x.saiu_em ?? "").localeCompare(y.entregue_em ?? y.saiu_em ?? ""));
+    const pend = feito ? ordem.slice(Math.max(0, Number(feito.teles_qtd) || 0)) : [];
+    const recPend = { Dinheiro: 0, Cartão: 0, Pix: 0 } as Record<string, number>;
+    for (const p of pend) if (p.recebido_forma && p.recebido_forma in recPend) recPend[p.recebido_forma] += Number(p.recebido_valor ?? 0);
+    const falta = feito && pend.length > 0 ? {
+      qtd: pend.length,
+      teles: r2(pend.reduce((s, p) => s + (a.porEntrega.get(p.id) ?? 0), 0)),
+      fixo: r2(Math.max(0, fixo - Number(feito.fixo))),
+      rec: recPend,
+    } : null;
+    return { b, meus, teles, fixo, fezDia, fezNoite, total: a.total, rec, feito, a, falta };
   }).filter((l) => l.meus.length > 0 || l.feito);
 
   return (
@@ -73,15 +89,16 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
 
       {linhas.length === 0 && <p className="py-10 text-center text-texto-suave">Nenhuma entrega concluída nesse dia.</p>}
       <div className="space-y-3">
-        {linhas.map(({ b, meus, teles, fixo, fezDia, fezNoite, total, rec, feito, a }) => (
+        {linhas.map(({ b, meus, teles, fixo, fezDia, fezNoite, total, rec, feito, a, falta }) => (
           <div key={b.id} className="cartao p-4">
             <div className="flex flex-wrap items-center gap-3">
               <div className="text-lg font-bold">{b.nome}</div>
               <span className="text-xs text-texto-suave">{fezDia && <span className="mr-1.5 inline-flex items-center gap-1"><Icone nome="dia" tamanho={12} /> almoço</span>}
                 {fezNoite && <span className="inline-flex items-center gap-1"><Icone nome="noite" tamanho={12} /> noite</span>}</span>
               <div className="ml-auto text-right">
-                <div className="text-xs text-texto-suave">a pagar</div>
-                <div className="text-xl font-bold text-ok-texto">{brl(total)}</div>
+                <div className="text-xs text-texto-suave">{feito ? (falta ? "falta pagar" : "dia acertado") : "a pagar"}</div>
+                <div className="text-xl font-bold text-ok-texto">{brl(feito ? (falta ? r2(falta.fixo + falta.teles) : Number(feito.total)) : total)}</div>
+                {feito && falta && <div className="text-mini text-texto-suave">dia todo {brl(total)}</div>}
               </div>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2 text-sm md:grid-cols-5">
@@ -102,7 +119,31 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
             </details>
             <div className="mt-3">
               {feito ? (
-                <span className="pilula pilula-ok">✓ Acertado: {brl(Number(feito.total))} ({feito.teles_qtd} teles + fixo {brl(Number(feito.fixo))}){saiuDoCaixa.has(nomeCurto(b.nome)) ? " · saiu do caixa" : ""}</span>
+                <div className="space-y-2">
+                  <span className="pilula pilula-ok">✓ Acertado: {brl(Number(feito.total))} ({feito.teles_qtd} teles + fixo {brl(Number(feito.fixo))}){saiuDoCaixa.has(nomeCurto(b.nome)) ? " · saiu do caixa" : ""}</span>
+                  {falta && (
+                    <form action={registrarAcertoEntregador} className="flex flex-wrap items-center gap-2">
+                      <input type="hidden" name="entregador_id" value={b.id} />
+                      <input type="hidden" name="data" value={data} />
+                      <input type="hidden" name="somar" value="1" />
+                      <input type="hidden" name="ja_total" value={Number(feito.total)} />
+                      <input type="hidden" name="teles_qtd" value={falta.qtd} />
+                      <input type="hidden" name="teles_valor" value={falta.teles} />
+                      <input type="hidden" name="recebido_dinheiro" value={falta.rec.Dinheiro} />
+                      <input type="hidden" name="recebido_cartao" value={falta.rec.Cartão} />
+                      <input type="hidden" name="recebido_pix" value={falta.rec.Pix} />
+                      <span className="text-sm font-semibold">Depois do acerto: {falta.qtd} entrega(s) · teles {brl(falta.teles)}</span>
+                      <label className="text-xs text-texto-suave">Fixo (R$)</label>
+                      <input name="fixo" defaultValue={falta.fixo} inputMode="decimal" className="w-24 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
+                      <input aria-label="obs (opcional)" name="obs" placeholder="obs (opcional)" className="flex-1 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
+                      <label className="flex min-h-11 items-center gap-2 text-sm">
+                        <input type="checkbox" name="pago_caixa" value="1" defaultChecked className="h-4 w-4" />
+                        Pago com dinheiro do caixa
+                      </label>
+                      <Enviar className="btn-principal text-sm">Acertar o que falta</Enviar>
+                    </form>
+                  )}
+                </div>
               ) : (
                 <form action={registrarAcertoEntregador} className="flex flex-wrap items-center gap-2">
                   <input type="hidden" name="entregador_id" value={b.id} />
