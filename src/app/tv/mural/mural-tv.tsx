@@ -88,9 +88,13 @@ export function MuralTv({
   const todosAbertos = solicitacoes.filter((s) => s.status === "pendente");
   const esperando = entregas.length + todosPendentes.length + todosAbertos.length;
   // Entrega de fornecedor primeiro: é a que tem gente esperando do outro lado.
-  const entregasTv = entregas.slice(0, 4);
-  const pendentes = todosPendentes.slice(0, 4);
-  const abertos = todosAbertos.slice(0, 4);
+  // No máximo 2 na caixa (28/11/2026: com mais, a lista era cortada no pé e
+  // tapava as "Próximas datas"); o resto vira "e mais N".
+  const MAX_ESPERA = 2;
+  const entregasTv = entregas.slice(0, MAX_ESPERA);
+  const pendentes = todosPendentes.slice(0, Math.max(0, MAX_ESPERA - entregasTv.length));
+  const abertos = todosAbertos.slice(0, Math.max(0, MAX_ESPERA - entregasTv.length - pendentes.length));
+  const restoEspera = esperando - entregasTv.length - pendentes.length - abertos.length;
 
   const porDia = new Map<string, FolgaMural[]>();
   for (const f of folgas) {
@@ -100,7 +104,7 @@ export function MuralTv({
     porDia.set(f.data, lista);
   }
   const dias = [...porDia.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  const mostrados = dias.slice(0, 9);
+  const mostrados = dias.slice(0, 7);
 
   // Feriado e evento na mesma caixa, em ordem de data: de longe ninguém quer
   // saber de qual cadastro a linha veio.
@@ -145,45 +149,41 @@ export function MuralTv({
           parada no que estava quando alguém ligou o aparelho. */}
       <meta httpEquiv="refresh" content={String(RECARREGA_SEG)} />
 
-      {/* ---------- Cabeçalho ---------- */}
-      <div style={{ display: "flex", alignItems: "flex-end", marginBottom: "1.6vw" }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: t(2.5), fontWeight: 700, lineHeight: 1.1 }}>Mural do escritório</div>
-          <div style={{ fontSize: t(1.2), color: FRACO, marginTop: "0.4vw" }}>
-            O que a equipe pediu e está esperando resposta.
-          </div>
+      {/* ---------- Cabeçalho + metas de hoje ---------- */}
+      {/* As metas do turno ficam na linha do título (28/11/2026): numa faixa à
+          parte elas empurravam a tela pra baixo e cortavam as listas. Cartões
+          baixos, número e meta na mesma linha, barra fina. Sem gap: margem. */}
+      <div style={{ display: "flex", alignItems: "stretch", marginBottom: "1.2vw" }}>
+        <div style={{ width: "26%", display: "flex", flexDirection: "column", justifyContent: "center" }}>
+          <div style={{ fontSize: t(2.2), fontWeight: 700, lineHeight: 1.1 }}>Mural do escritório</div>
+          <div style={{ fontSize: t(1.1), color: FRACO, marginTop: "0.3vw" }}>atualiza sozinho · {hora}</div>
         </div>
-        <div style={{ fontSize: t(1.2), color: FRACO }}>atualiza sozinho · {hora}</div>
-      </div>
-
-      {/* ---------- Metas de hoje (28/11/2026) ---------- */}
-      {/* Turno de agora: almoço = buffet + marmitas; noite = rodízio + pizzas.
-          Barra em div com largura em %, sem gap (a TV antiga não entende). */}
-      {metas && metas.linhas.some((l) => l.meta != null || l.contador > 0) ? (
-        <div style={{ display: "flex", marginBottom: "1.4vw" }}>
-          {metas.linhas.map((l, i) => {
+        {metas && metas.linhas.some((l) => l.meta != null || l.contador > 0) ? (
+          metas.linhas.map((l) => {
             const pct = l.meta ? Math.min(100, Math.round((l.contador / l.meta) * 100)) : 0;
             const bateu = l.meta != null && l.contador >= l.meta;
             const cor = bateu ? TV.ok : LARANJA;
             return (
-              <div key={l.chave} style={{ flex: 1, boxSizing: "border-box", marginLeft: i > 0 ? "1.4vw" : 0, background: CARTAO, border: `0.15vw solid ${bateu ? TV.ok : BORDA}`, borderRadius: "1vw", padding: "1.1vw 1.4vw" }}>
-                <div style={{ fontSize: t(1.15), color: FRACO }}>{metas.turno === "almoco" ? "Almoço" : "Noite"} · {l.rotulo}</div>
+              <div key={l.chave} style={{ flex: 1, boxSizing: "border-box", marginLeft: "1.2vw", background: CARTAO, border: `0.15vw solid ${bateu ? TV.ok : BORDA}`, borderRadius: "1vw", padding: "0.7vw 1.2vw" }}>
+                <div style={{ fontSize: t(1.05), color: FRACO }}>{metas.turno === "almoco" ? "Almoço" : "Noite"} · {l.rotulo}</div>
                 <div style={{ display: "flex", alignItems: "baseline" }}>
-                  <span style={{ fontSize: t(4.2), fontWeight: 700, lineHeight: 1.05, color: cor }}>{l.contador}</span>
-                  <span style={{ fontSize: t(1.6), color: bateu ? TV.ok : TEXTO, marginLeft: "1vw", fontWeight: 700 }}>
+                  <span style={{ fontSize: t(3.2), fontWeight: 700, lineHeight: 1.05, color: cor }}>{l.contador}</span>
+                  <span style={{ fontSize: t(1.35), color: bateu ? TV.ok : TEXTO, marginLeft: "0.8vw", fontWeight: 700 }}>
                     {l.meta == null ? "sem meta" : bateu ? `META BATIDA! (${l.meta})` : `meta ${l.meta} · faltam ${l.meta - l.contador}`}
                   </span>
                 </div>
                 {l.meta != null ? (
-                  <div style={{ marginTop: "0.6vw", height: "1vw", background: FUNDO, borderRadius: "1vw", overflow: "hidden" }}>
+                  <div style={{ marginTop: "0.4vw", height: "0.7vw", background: FUNDO, borderRadius: "1vw", overflow: "hidden" }}>
                     <div style={{ width: `${pct}%`, height: "100%", background: cor }} />
                   </div>
                 ) : null}
               </div>
             );
-          })}
-        </div>
-      ) : null}
+          })
+        ) : (
+          <div style={{ flex: 1, fontSize: t(1.2), color: FRACO, alignSelf: "center", marginLeft: "1.2vw" }}>O que a equipe pediu e está esperando resposta.</div>
+        )}
+      </div>
 
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         {/* ---------- Coluna da esquerda: o que espera, e as datas ---------- */}
@@ -209,7 +209,7 @@ export function MuralTv({
           }}
         >
           <div style={{ fontSize: t(1.2), opacity: 0.7 }}>Esperando você</div>
-          <div style={{ fontSize: t(5.5), fontWeight: 700, lineHeight: 1.05 }}>{esperando}</div>
+          <div style={{ fontSize: t(4.2), fontWeight: 700, lineHeight: 1.05 }}>{esperando}</div>
 
           {esperando === 0 ? (
             <div style={{ fontSize: t(1.3), opacity: 0.75, marginTop: "1vw" }}>
@@ -251,6 +251,9 @@ export function MuralTv({
                   </div>
                 </div>
               ))}
+              {restoEspera > 0 ? (
+                <div style={{ fontSize: t(1.2), opacity: 0.75, fontWeight: 700 }}>e mais {restoEspera} esperando no painel</div>
+              ) : null}
             </div>
           )}
         </div>
@@ -330,10 +333,10 @@ export function MuralTv({
                     padding: "0.55vw 0",
                   }}
                 >
-                  <div style={{ width: "22%", fontSize: t(1.5), fontWeight: 700 }}>
+                  <div style={{ width: "25%", fontSize: t(1.5), fontWeight: 700, whiteSpace: "nowrap" }}>
                     {DIAS[new Date(`${data}T12:00:00`).getDay()]}, {diaCurto(data)}
                   </div>
-                  <div style={{ width: "16%", fontSize: t(1.15), color: FRACO }}>
+                  <div style={{ width: "14%", fontSize: t(1.15), color: FRACO, whiteSpace: "nowrap" }}>
                     {falta === 0 ? "hoje" : falta === 1 ? "amanhã" : `em ${falta} dias`}
                   </div>
                   <div style={{ flex: 1, fontSize: t(1.35) }}>
