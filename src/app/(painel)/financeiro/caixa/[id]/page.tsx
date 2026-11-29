@@ -79,7 +79,7 @@ export default async function FechamentoRelatorio({
         <div>
           <Link
             href="/financeiro/caixa"
-            className="text-sm text-texto-suave hover:text-orange-600"
+            className="btn-mini"
           >
             ← Fechamentos
           </Link>

@@ -262,7 +262,7 @@ export default async function CaixaPage({
     <div className="pagina">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="rotulo"><Link href="/salao" className="hover:text-texto">Salão</Link> · caixa {caixa.nome}</p>
+          <p className="rotulo"><Link href="/salao" className="link">Salão</Link> · caixa {caixa.nome}</p>
           <h1 className="mt-1 flex flex-wrap items-center gap-3 titulo-pagina">
             Frente de caixa <span className="pilula pilula-ok">aberto às {abertoHora.replace(":", "h")}</span>
           </h1>
@@ -360,7 +360,7 @@ export default async function CaixaPage({
                   <span>{brl(v)}</span>
                 </div>
               ))}
-              <Link href="/salao/caixa/cortesias" className="inline-block text-xs text-orange-600 hover:underline">ver cortesias e vales com o motivo →</Link>
+              <Link href="/salao/caixa/cortesias" className="link inline-block">ver cortesias e vales com o motivo →</Link>
             </div>
           )}
         </div>

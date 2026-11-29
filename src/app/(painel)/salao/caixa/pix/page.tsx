@@ -54,7 +54,7 @@ export default async function PixRecebidosPage({ searchParams }: { searchParams:
 
   return (
     <div className="pagina">
-      <Link href="/salao/caixa" className="text-sm font-semibold text-texto-marca hover:underline">← Caixa</Link>
+      <Link href="/salao/caixa" className="btn-mini">← Caixa</Link>
       <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="titulo-pagina"><Icone nome="rapido" tamanho={20} className="mr-2" /> Pix recebidos</h1>

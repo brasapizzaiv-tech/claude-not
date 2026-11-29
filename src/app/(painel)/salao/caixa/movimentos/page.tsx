@@ -92,7 +92,7 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
           <span className="text-texto-suave">Vendas <b className="text-ok-texto">{brl(vendas)}</b></span>
           <span className="text-texto-suave">Suprimentos <b className="text-info-texto">{brl(suprimentos)}</b></span>
           <span className="text-texto-suave">Sangrias <b className="text-urgente-texto">{brl(sangrias)}</b></span>
-          {semDinheiro > 0 && <Link href="/salao/caixa/cortesias" className="text-texto-suave hover:underline">Cortesias e vales <b className="text-texto">{brl(semDinheiro)}</b></Link>}
+          {semDinheiro > 0 && <Link href="/salao/caixa/cortesias" className="btn-mini">Cortesias e vales <b className="text-texto">{brl(semDinheiro)}</b></Link>}
         </div>
       </div>
 
@@ -115,10 +115,10 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
                   {m.tipo === "venda" && (
                     <Link
                       href={`/salao/caixa/movimentos/${m.id}`}
-                      className="ml-2 text-xs font-medium text-orange-600 hover:underline"
+                      className="btn-mini ml-2"
                       title="Ver como foi pago e o que tinha em cada comanda"
                     >
-                      ver pagamento
+                      Ver pagamento
                     </Link>
                   )}
                   {comandasDo(m).length > 0 && (

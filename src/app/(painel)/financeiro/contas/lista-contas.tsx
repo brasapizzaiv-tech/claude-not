@@ -94,7 +94,7 @@ function ValorConta({ l }: { l: LinhaConta }) {
       <button aria-label="Fechar"
         type="button"
         onClick={() => setEditando(false)}
-        className="text-xs text-texto-fraco hover:text-texto-suave"
+        className="btn-icone"
       >
         ✕
       </button>
@@ -424,9 +424,9 @@ export function ListaContasView({
         {busca && (
           <button
             onClick={() => setBusca("")}
-            className="text-xs text-texto-fraco hover:text-orange-600"
+            className="btn-mini"
           >
-            limpar
+            Limpar
           </button>
         )}
         <span className="ml-auto text-xs text-texto-fraco">
@@ -436,7 +436,7 @@ export function ListaContasView({
       {busca.trim() && status !== "todas" && (
         <p className="-mt-2 mb-4 text-sm text-texto-suave">
           Procurando só nas contas {status === "pagas" ? "pagas" : "em aberto"}.{" "}
-          <a href={linkTodas} className="font-semibold text-texto-marca underline">Procurar em todas (abertas e pagas)</a>
+          <a href={linkTodas} className="btn-mini">Procurar em todas (abertas e pagas)</a>
         </p>
       )}
 
@@ -447,8 +447,8 @@ export function ListaContasView({
           </span>
           {marcadas.size > 0 && (
             <>
-              <button onClick={() => setMarcadas(new Set(filtradas.filter((l) => !l.pago).map((l) => l.id)))} className="text-xs text-texto-suave underline hover:text-texto">todas da busca</button>
-              <button onClick={() => setMarcadas(new Set())} className="text-xs text-texto-suave underline">limpar</button>
+              <button onClick={() => setMarcadas(new Set(filtradas.filter((l) => !l.pago).map((l) => l.id)))} className="btn-mini">Todas da busca</button>
+              <button onClick={() => setMarcadas(new Set())} className="btn-mini">Limpar</button>
               <label className="ml-auto flex items-center gap-1.5 text-xs text-texto-suave">
                 pago em
                 <input type="date" value={dataLote} onChange={(e) => setDataLote(e.target.value)} className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-xs text-texto-suave " />

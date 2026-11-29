@@ -41,7 +41,7 @@ export default async function FaturaPage() {
 
   return (
     <div className="pagina">
-      <Link href="/financeiro" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar ao financeiro
+      <Link href="/financeiro" className="btn-mini">← Voltar ao financeiro
       </Link>
       <h1 className="mt-2 mb-1 titulo-pagina"><Icone nome="cartao" tamanho={20} className="mr-2" /> Fatura do cartão</h1>
       <p className="mb-4 text-sm text-texto-suave">

@@ -336,14 +336,14 @@ export function SefazPainel({
             <button
               onClick={() => reprocessar(15)}
               disabled={buscando || !status.temCert || travado}
-              className="text-xs font-medium text-orange-600 underline hover:text-orange-700 disabled:opacity-60"
+              className="btn-mini"
             >
               Últimos 15 dias (rápido)
             </button>
             <button
               onClick={() => reprocessar()}
               disabled={buscando || !status.temCert || travado}
-              className="text-xs font-medium text-texto-suave underline hover:text-orange-600 disabled:opacity-60"
+              className="btn-mini"
             >
               Desde o início (~90 dias)
             </button>

@@ -72,7 +72,7 @@ export function ItemProduto({
         <button
           type="button"
           onClick={() => setNovo(true)}
-          className="mt-1 inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-texto-marca hover:underline"
+          className="btn-mini mt-1"
         >
           <Icone nome="novo" tamanho={13} /> Não achou? Cadastrar produto novo
         </button>

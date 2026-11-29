@@ -12,9 +12,9 @@ export function ReimprimirZ({ caixaId }: { caixaId: string }) {
         const r = (await reimprimirFechamento(caixaId)) as { ok?: boolean; mensagem?: string } | undefined;
         void avisar(r && r.ok === false ? r.mensagem ?? "Não consegui mandar pra impressora." : "Fechamento enviado pra impressora.");
       }}
-      className="ml-3 text-xs font-semibold text-texto-suave hover:text-texto"
+      className="btn-mini ml-3"
     >
-      reimprimir Z
+      Reimprimir Z
     </BotaoAcao>
   );
 }

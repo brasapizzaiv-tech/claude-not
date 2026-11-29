@@ -41,7 +41,7 @@ export default async function CaixaListaPage() {
           </h1>
           <p className="mt-1 text-texto-suave">
             Fechamentos digitados do sistema antigo. Os caixas do sistema novo (almoço e noite) estão em{" "}
-            <Link href="/salao/caixa/fechamentos" className="font-semibold text-texto-marca hover:underline">Salão → Caixa → Fechamentos</Link>.
+            <Link href="/salao/caixa/fechamentos" className="link">Salão → Caixa → Fechamentos</Link>.
           </p>
         </div>
         <div className="flex items-center gap-2">

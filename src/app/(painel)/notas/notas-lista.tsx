@@ -65,9 +65,9 @@ export function NotasLista({ notas }: { notas: NotaLinha[] }) {
         {busca && (
           <button
             onClick={() => setBusca("")}
-            className="text-xs text-texto-fraco hover:text-orange-600"
+            className="btn-mini"
           >
-            limpar
+            Limpar
           </button>
         )}
         <span className="ml-auto text-xs text-texto-fraco">

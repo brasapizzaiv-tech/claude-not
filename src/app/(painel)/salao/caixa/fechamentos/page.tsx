@@ -204,7 +204,7 @@ export default async function FechamentosPage({ searchParams }: { searchParams: 
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                      <Link href={`/salao/caixa/movimentos?caixa=${l.caixa.id}`} className="text-xs font-semibold text-texto-marca hover:underline">detalhe</Link>
+                      <Link href={`/salao/caixa/movimentos?caixa=${l.caixa.id}`} className="btn-mini">Detalhe</Link>
                       {l.caixa.fechado_em && <ReimprimirZ caixaId={l.caixa.id} />}
                       {(l.caixa.resumo?.operador || l.caixa.obs) && (
                         <span className="block max-w-[180px] truncate text-xs text-texto-fraco" title={[l.caixa.resumo?.operador, l.caixa.obs].filter(Boolean).join(" · ")}>

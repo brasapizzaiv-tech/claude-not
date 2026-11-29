@@ -281,7 +281,7 @@ export function LerRascunho({ fornecedores }: { fornecedores: { id: string; nome
                     <td className="px-2 py-2 text-right">
                       <input aria-label={`Total da linha ${i + 1}`} inputMode="decimal" value={l.valor_total} onChange={(e) => mudar(l.id, "valor_total", e.target.value)} className="campo w-28 text-right font-numero" />
                       {!c.ok && Number.isFinite(c.conta) && c.conta > 0 && (
-                        <button type="button" className="mt-1 block w-full text-right text-xs font-semibold text-texto-marca hover:underline" onClick={() => mudar(l.id, "valor_total", paraTexto(c.conta, 2))}>
+                        <button type="button" className="btn-mini mt-1 block w-full text-right" onClick={() => mudar(l.id, "valor_total", paraTexto(c.conta, 2))}>
                           conta dá {moedaBR(c.conta)}: usar
                         </button>
                       )}

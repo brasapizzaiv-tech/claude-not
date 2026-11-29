@@ -46,7 +46,7 @@ export function CampoVale({
     return (
       <p className="mt-3 text-mini text-texto-fraco">
         Vale antigo, sem código: escreva o número/observação no motivo abaixo.{" "}
-        <button type="button" onClick={() => onSemCodigo(false)} className="font-semibold text-primaria underline">Usar código</button>
+        <button type="button" onClick={() => onSemCodigo(false)} className="btn-mini">Usar código</button>
       </p>
     );
   }
@@ -79,7 +79,7 @@ export function CampoVale({
         </div>
       )}
       {erro && <p role="alert" className="mt-1 text-xs font-medium text-urgente-texto">{erro}</p>}
-      <button type="button" onClick={() => { onVale(null); onSemCodigo(true); }} className="mt-1 text-mini text-texto-fraco underline">
+      <button type="button" onClick={() => { onVale(null); onSemCodigo(true); }} className="btn-mini mt-1">
         Vale antigo, sem código
       </button>
     </div>

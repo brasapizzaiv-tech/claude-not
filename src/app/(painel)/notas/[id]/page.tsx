@@ -147,7 +147,7 @@ export default async function NotaDetalhePage({
 
   return (
     <div className="pagina">
-      <Link href="/notas" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar para notas
+      <Link href="/notas" className="btn-mini">← Voltar para notas
       </Link>
 
       <h1 className="mt-2 titulo-pagina">

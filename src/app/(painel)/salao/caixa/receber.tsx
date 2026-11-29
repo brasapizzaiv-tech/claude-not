@@ -765,7 +765,7 @@ export function ReceberComandas({
               <span className="pilula pilula-info flex items-center gap-1">
                 <Icone nome="pessoa" tamanho={14} /> {clienteSel.nome}
                 {clienteSel.cpfCnpj ? ` · ${clienteSel.cpfCnpj}` : ""}
-                <button aria-label="Fechar" onClick={() => setClienteSel(null)} className="ml-1 text-info-texto hover:text-urgente-texto">
+                <button aria-label="Fechar" onClick={() => setClienteSel(null)} className="btn-icone btn-perigo ml-1">
                   ✕
                 </button>
               </span>
@@ -829,7 +829,7 @@ export function ReceberComandas({
                   <span className="inline-flex items-center gap-1"><Icone nome="salao" tamanho={12} /> Virar livre</span>
                 </button>
               )}
-              <button aria-label="Fechar" onClick={() => removeComanda(c.id)} className="ml-1 text-ok-texto hover:text-urgente-texto">
+              <button aria-label="Fechar" onClick={() => removeComanda(c.id)} className="btn-icone btn-perigo ml-1">
                 ✕
               </button>
             </span>
@@ -1128,7 +1128,7 @@ export function ReceberComandas({
                   </div>
                 )}
                 <div className="mt-2 flex items-center justify-between border-t border-borda pt-2 text-sm">
-                  <button onClick={limparCarrinho} className="text-xs text-texto-fraco hover:text-urgente-texto">
+                  <button onClick={limparCarrinho} className="btn-mini">
                     Limpar itens
                   </button>
                   <span className="font-bold text-texto">{brl(subtotalBruto)}</span>
@@ -1416,7 +1416,7 @@ export function ReceberComandas({
             <button
               type="button"
               onClick={() => { try { window.print(); } catch {} }}
-              className="mt-3 w-full text-center text-xs text-texto-fraco underline"
+              className="btn-mini mt-3 w-full text-center"
             >
               Imprimir recibo (sem valor fiscal)
             </button>

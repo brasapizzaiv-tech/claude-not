@@ -197,7 +197,7 @@ export default async function VendidosPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="pagina">
-      <Link href="/financeiro" className="text-sm font-semibold text-texto-marca hover:underline">← Financeiro</Link>
+      <Link href="/financeiro" className="btn-mini">← Financeiro</Link>
       <h1 className="mt-2 flex items-center gap-2 titulo-pagina"><Icone nome="compras" tamanho={20} /> Produtos vendidos</h1>
       <p className="mb-4 mt-1 text-sm text-texto-suave">Tudo que saiu no salão, balcão, balança e delivery, pelo que foi lançado nas comandas. Noite começa às {VIRADA_NOITE}h.</p>
 
@@ -245,7 +245,7 @@ export default async function VendidosPage({ searchParams }: { searchParams: Pro
 
       {(kgPratos > 0 || livrePesou > 0 || livreDireto > 0) && (
         <section className="cartao mb-4 overflow-x-auto p-4">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="rotulo">Comida do buffet no período</p><Link href="/financeiro/buffet" className="text-sm font-semibold text-texto-marca hover:underline">Livre × quilo, semana a semana</Link></div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="rotulo">Comida do buffet no período</p><Link href="/financeiro/buffet" className="link">Livre × quilo, semana a semana</Link></div>
           <table className="w-full min-w-[520px] text-sm">
             <thead className="rotulo text-left"><tr><th className="py-1.5">Tipo</th><th className="text-right">Pratos</th><th className="text-right">Kg</th><th className="text-right">Média por prato</th></tr></thead>
             <tbody className="divide-y divide-borda">

@@ -238,7 +238,7 @@ export default async function DrePage({
           {tarifaCalculada > 0 && (
             <p className="mt-1 text-xs text-texto-fraco">
               Tarifas de cartão calculadas pela{" "}
-              <Link href={`/financeiro/maquininhas?mes=${mes}`} className="underline">conferência das maquininhas</Link>{" "}
+              <Link href={`/financeiro/maquininhas?mes=${mes}`} className="link">conferência das maquininhas</Link>{" "}
               (o que passou × taxa combinada + aluguel das máquinas).{mes <= "2026-11" ? " Fica de fora o cartão do delivery que rodou no Suitable até 26/11." : ""}
             </p>
           )}

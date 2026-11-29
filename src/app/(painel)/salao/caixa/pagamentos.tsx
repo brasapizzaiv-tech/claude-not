@@ -496,7 +496,7 @@ export function PainelPagamentos({
                 {p.observacao ? <span className="block truncate text-mini text-texto-fraco">{p.observacao}</span> : null}
               </span>
               <span className="font-semibold tabular-nums text-texto">{brl(p.valor)}</span>
-              <button aria-label="Fechar" onClick={() => onRemover(p.uid)} title="Tirar este pagamento" className="text-texto-fraco hover:text-urgente-texto">✕</button>
+              <button aria-label="Fechar" onClick={() => onRemover(p.uid)} title="Tirar este pagamento" className="btn-icone btn-perigo">✕</button>
             </li>
           ))}
         </ul>
@@ -556,7 +556,7 @@ export function PainelPagamentos({
             <p className="flex items-center gap-1.5 font-bold text-texto">
               <Icone nome={T.icone(forma)} tamanho={16} /> {forma}
             </p>
-            <button onClick={fechar} className="text-xs text-texto-fraco hover:text-texto-suave">Esc · voltar</button>
+            <button onClick={fechar} className="btn-mini">Voltar (Esc)</button>
           </div>
 
           <input

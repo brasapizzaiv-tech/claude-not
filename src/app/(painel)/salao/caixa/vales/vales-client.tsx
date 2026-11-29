@@ -182,7 +182,7 @@ function Detalhe({ v, hoje, onEntregar }: { v: ValeLinha; hoje: string; onEntreg
               </span>
               <span className={`font-numero font-semibold ${u.tipo === "uso" ? "text-texto" : "text-ok-texto"}`}>{u.tipo === "uso" ? "−" : "+"} {brl(u.valor)}</span>
               {u.tipo === "uso" && ativo && !devolvidos.has(u.id) && (
-                <BotaoAcao aoClicar={() => devolver(u.id, u.valor)} className="text-xs text-texto-fraco underline hover:text-texto">devolver</BotaoAcao>
+                <BotaoAcao aoClicar={() => devolver(u.id, u.valor)} className="btn-mini">Devolver</BotaoAcao>
               )}
             </li>
           ))}
@@ -232,7 +232,7 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
       <div className="my-6 w-full max-w-lg rounded-cartao bg-painel-cartao p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold text-texto">Vender vale-presente</h2>
-          <button type="button" onClick={onFechar} aria-label="Fechar" className="text-texto-fraco hover:text-texto-suave">✕</button>
+          <button type="button" onClick={onFechar} aria-label="Fechar" className="btn-icone">✕</button>
         </div>
 
         <label className="block text-xs text-texto-suave">Valor do vale</label>
@@ -354,7 +354,7 @@ function EntregarVale({ v, onFechar }: { v: ValeCartao & { id: string; telefone:
       <div className="my-6 w-full max-w-2xl rounded-cartao bg-painel-cartao p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold text-texto">Vale {formatarCodigo(v.codigo)}</h2>
-          <button type="button" onClick={onFechar} aria-label="Fechar" className="text-texto-fraco hover:text-texto-suave">✕</button>
+          <button type="button" onClick={onFechar} aria-label="Fechar" className="btn-icone">✕</button>
         </div>
         <div className="overflow-hidden rounded-controle bg-[#211915]" style={{ aspectRatio: "1480 / 1050" }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- imagem gerada no navegador (data URL) */}

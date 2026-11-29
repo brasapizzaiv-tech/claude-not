@@ -64,7 +64,7 @@ export default async function BuffetPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="pagina">
-      <Link href="/financeiro" className="text-sm font-semibold text-texto-marca hover:underline">← Financeiro</Link>
+      <Link href="/financeiro" className="btn-mini">← Financeiro</Link>
       <h1 className="mt-2 flex items-center gap-2 titulo-pagina"><Icone nome="balanca" tamanho={20} /> Buffet: livre × quilo</h1>
       <p className="mb-4 mt-1 max-w-3xl text-sm text-texto-suave">
         Almoço, pelas pesagens da balança. Mostra quanto o livre rende, quanto as mesmas pessoas pagariam no quilo

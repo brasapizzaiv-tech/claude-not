@@ -89,7 +89,7 @@ export default async function TefPage({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="pagina">
-      <Link href="/salao/caixa" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar ao caixa
+      <Link href="/salao/caixa" className="btn-mini">← Voltar ao caixa
       </Link>
       <div className="mt-2 mb-4">
         <h1 className="titulo-pagina"><Icone nome="cartao" tamanho={20} className="mr-2" /> Cartões (TEF)</h1>
@@ -160,7 +160,7 @@ export default async function TefPage({ searchParams }: { searchParams: Promise<
       {(q || status) && (
         <p className="mb-2 text-sm text-texto-suave">
           {filtradas.length} de {todas.length} no período{q ? ` com “${q}”` : ""}{status ? ` · ${ROT_STATUS[status].toLowerCase()}` : ""}.{" "}
-          <Link href={link({ q: "", status: "" })} className="font-semibold text-texto-marca hover:underline">Limpar</Link>
+          <Link href={link({ q: "", status: "" })} className="btn-mini">Limpar</Link>
         </p>
       )}
       <TefLista linhas={filtradas} />

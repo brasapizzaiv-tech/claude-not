@@ -69,7 +69,7 @@ function DestinoSaida({ categorias, maisUsadas }: { categorias: CategoriaSangria
         </div>
       )}
       <p className="text-mini text-texto-fraco">
-        <Link href="/salao/caixa/sangrias" className="font-semibold text-texto-marca hover:underline">Classificar sangrias antigas</Link>
+        <Link href="/salao/caixa/sangrias" className="btn-mini">Classificar sangrias antigas</Link>
       </p>
     </fieldset>
   );
@@ -97,7 +97,7 @@ export function CaixaAcoes({ caixaId, categorias = [] }: { caixaId: string; cate
           <div className="w-full max-w-md rounded-cartao bg-painel-cartao p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-bold text-texto">Movimentar caixa</h2>
-              <button aria-label="Fechar" onClick={() => setAberto(false)} className="text-texto-fraco hover:text-texto-suave">✕</button>
+              <button aria-label="Fechar" onClick={() => setAberto(false)} className="btn-icone">✕</button>
             </div>
 
             <div className="mb-4 flex gap-2">

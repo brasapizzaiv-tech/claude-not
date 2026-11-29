@@ -333,9 +333,9 @@ export function CmvTabela({
         {busca && (
           <button
             onClick={() => setBusca("")}
-            className="text-xs text-texto-fraco hover:text-orange-600"
+            className="btn-mini"
           >
-            limpar
+            Limpar
           </button>
         )}
       </div>
@@ -454,7 +454,7 @@ export function CmvTabela({
                             {comprasManualNow && (
                               <button
                                 onClick={() => resetCompras(id, r.comprasAuto)}
-                                className="text-orange-500 hover:underline"
+                                className="btn-mini"
                                 title={`Valor automático: ${moeda(r.comprasAuto)}`}
                               >
                                 ✎ manual · voltar p/ auto ({moeda(r.comprasAuto)})
@@ -547,9 +547,9 @@ export function CmvTabela({
 
       <button
         onClick={() => router.refresh()}
-        className="mt-4 text-xs text-texto-fraco hover:text-orange-600"
+        className="btn-mini mt-4"
       >
-        recarregar
+        Recarregar
       </button>
     </div>
   );

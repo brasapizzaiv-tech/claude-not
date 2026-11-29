@@ -54,7 +54,7 @@ export function NotaAcoes({
           <button
             onClick={cancelar}
             disabled={processando}
-            className="text-xs text-texto-fraco transition hover:text-erro"
+            className="btn-mini btn-perigo"
           >
             Cancelar
           </button>
@@ -64,7 +64,7 @@ export function NotaAcoes({
         <button
           onClick={estornar}
           disabled={processando}
-          className="text-xs text-texto-fraco transition hover:text-alerta"
+          className="btn-mini"
         >
           Estornar
         </button>

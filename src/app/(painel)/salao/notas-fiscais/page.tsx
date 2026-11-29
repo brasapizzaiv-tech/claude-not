@@ -32,7 +32,7 @@ export default async function NotasFiscaisPage({
 
   return (
     <div className="pagina">
-      <Link href="/salao" className="text-sm font-semibold text-texto-marca hover:underline">← Salão</Link>
+      <Link href="/salao" className="btn-mini">← Salão</Link>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <h1 className="titulo-pagina">Notas fiscais</h1>
         <Link href="/salao/notas-fiscais/avulsa" className="btn-principal text-sm">+ Nota avulsa (NF-e / NFC-e)</Link>

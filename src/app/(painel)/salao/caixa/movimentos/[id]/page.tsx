@@ -66,7 +66,7 @@ export default async function RecebimentoPage({ params }: { params: Promise<{ id
 
   return (
     <div className="pagina">
-      <Link href="/salao/caixa/movimentos" className="text-sm font-semibold text-texto-marca hover:underline">← Movimentações</Link>
+      <Link href="/salao/caixa/movimentos" className="btn-mini">← Movimentações</Link>
       <h1 className="mt-2 titulo-pagina">Recebimento</h1>
       <p className="mb-4 mt-1 text-sm text-texto-suave">
         {mov.descricao ?? "Venda"} · {dataHora(mov.criado_em)}
@@ -120,7 +120,7 @@ export default async function RecebimentoPage({ params }: { params: Promise<{ id
                     {c.status}
                   </span>
                 </p>
-                <Link href={`/salao/comandas/${c.id}`} className="text-xs text-orange-600 hover:underline">abrir a comanda →</Link>
+                <Link href={`/salao/comandas/${c.id}`} className="btn-mini">Abrir a comanda</Link>
               </div>
               <ul className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
                 {buffet > 0 && (

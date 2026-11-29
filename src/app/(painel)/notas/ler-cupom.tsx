@@ -79,7 +79,7 @@ export function LerCupom() {
               <b>Cupom importado:</b> {res.fornecedor}, {brl(res.valor)}, {res.itens} item(ns)
               {res.pagamentos.length ? ` · ${res.pagamentos.map((p) => p.forma).join(", ")}` : ""}.{" "}
               {res.notaId && (
-                <Link href={`/notas/${res.notaId}`} className="font-semibold text-texto-marca underline">
+                <Link href={`/notas/${res.notaId}`} className="btn-mini">
                   Abrir a nota pra lançar
                 </Link>
               )}

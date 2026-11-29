@@ -206,7 +206,7 @@ export function FechamentoForm({ inicial }: { inicial: EntradaFechamento }) {
         >
           {proc ? "Salvando..." : "Salvar fechamento"}
         </button>
-        <Link href="/financeiro/caixa" className="text-sm text-texto-suave hover:text-texto-suave">
+        <Link href="/financeiro/caixa" className="btn-mini">
           Cancelar
         </Link>
       </div>

@@ -598,6 +598,37 @@ optgroup {
     color: var(--painel-foco-texto);
     font-weight: 600;
   }
+  /* Botão pequeno (29/11/2026, revisão "comando que não parece botão"): ação na
+     linha da lista (Editar, Excluir, Desfazer), Cancelar/Fechar e "← Voltar".
+     Contorno visível e 44px de toque. Com .btn-perigo, texto vermelho. */
+  .btn-mini {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; padding: 6px 12px;
+    border-radius: var(--raio-controle);
+    border: 1px solid var(--borda-forte);
+    background: var(--painel-cartao);
+    color: var(--texto);
+    font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center;
+  }
+  .btn-mini:hover { background: var(--superficie-suave); }
+  .btn-mini:disabled { opacity: 0.45; cursor: not-allowed; }
+  /* Botão de ícone (✕, ↑ ↓, +): quadrado de 44px com contorno. */
+  .btn-icone {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; flex-shrink: 0; padding: 0;
+    border-radius: var(--raio-controle);
+    border: 1px solid var(--borda-forte);
+    background: var(--painel-cartao);
+    color: var(--texto-suave);
+    font-size: 15px; font-weight: 700; line-height: 1;
+  }
+  .btn-icone:hover { background: var(--superficie-suave); color: var(--texto); }
+  .btn-icone:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-perigo { color: var(--urgente-texto); }
+  .btn-perigo:hover { background: var(--urgente-fundo); color: var(--urgente-texto); }
+  /* Link dentro de uma frase: laranja da marca, sempre sublinhado. */
+  .link { color: var(--texto-marca); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .link:hover { text-decoration-thickness: 2px; }
   /* Rótulo de cartão e de seção: maiúsculas, 11px, espaçado, texto fraco. */
   .rotulo {
     font-size: 11px; line-height: 1.3;

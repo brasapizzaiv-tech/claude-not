@@ -218,9 +218,9 @@ export function LancamentoNota({
             </span>
             <button
               onClick={() => setTrocando(true)}
-              className="text-xs text-texto-fraco hover:text-orange-600"
+              className="btn-mini"
             >
-              trocar
+              Trocar
             </button>
           </div>
         ) : modoNovo ? (
@@ -243,9 +243,9 @@ export function LancamentoNota({
             </button>
             <button
               onClick={() => setModoNovo(false)}
-              className="text-xs text-texto-fraco hover:text-texto-suave"
+              className="btn-mini"
             >
-              cancelar
+              Cancelar
             </button>
           </div>
         ) : (
@@ -307,7 +307,7 @@ export function LancamentoNota({
               type="button"
               onClick={fixarNoFornecedor}
               disabled={proc || fixadoNoForn}
-              className="mt-1 text-xs text-orange-600 hover:underline disabled:text-green-600 disabled:no-underline"
+              className="btn-mini mt-1"
             >
               {fixadoNoForn ? `Fixado: as próximas notas de ${fornecedorNome} já vêm com essa categoria` : `Usar sempre esta categoria para ${fornecedorNome}`}
             </button>
@@ -405,9 +405,9 @@ export function LancamentoNota({
                     router.refresh();
                   });
                 }}
-                className="text-xs text-texto-fraco hover:text-orange-600"
+                className="btn-mini"
               >
-                usar o valor da nota
+                Usar o valor da nota
               </button>
             )}
           </div>
@@ -450,7 +450,7 @@ export function LancamentoNota({
             <button
               onClick={estornar}
               disabled={proc}
-              className="text-sm text-texto-fraco hover:text-aviso-texto disabled:opacity-60"
+              className="btn-mini"
             >
               Estornar
             </button>

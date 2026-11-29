@@ -118,7 +118,7 @@ export function FechamentoZ({
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-cartao bg-painel-cartao p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-bold text-texto">Fechamento Z</h2>
-              <button aria-label="Fechar" onClick={() => setAberto(false)} className="text-texto-fraco hover:text-texto-suave">
+              <button aria-label="Fechar" onClick={() => setAberto(false)} className="btn-icone">
                 ✕
               </button>
             </div>

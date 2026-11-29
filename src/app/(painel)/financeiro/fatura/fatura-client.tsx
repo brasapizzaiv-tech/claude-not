@@ -237,9 +237,9 @@ export function FaturaClient({
                             type="button"
                             onClick={() => aplicarIguais(c.uid)}
                             title="Usar esta categoria em todas as compras deste estabelecimento"
-                            className="text-mini text-texto-fraco underline hover:text-orange-600"
+                            className="btn-mini"
                           >
-                            iguais
+                            Iguais
                           </button>
                         )}
                       </div>
@@ -248,7 +248,7 @@ export function FaturaClient({
                       {brl(c.valor)}
                     </td>
                     <td className="px-3 py-2 text-right">
-                      <button aria-label="Fechar" onClick={() => remover(c.uid)} title="Tirar da lista" className="text-zinc-300 hover:text-urgente-texto dark:text-zinc-600">✕</button>
+                      <button aria-label="Fechar" onClick={() => remover(c.uid)} title="Tirar da lista" className="btn-icone btn-perigo">✕</button>
                     </td>
                   </tr>
                 ))}
@@ -265,8 +265,8 @@ export function FaturaClient({
             >
               {proc ? "Lançando..." : `Lançar ${compras.length} compras (${brl(total)})`}
             </button>
-            <button onClick={() => { setCompras(null); setErro(null); }} className="text-sm text-texto-suave underline">
-              cancelar
+            <button onClick={() => { setCompras(null); setErro(null); }} className="btn-mini">
+              Cancelar
             </button>
           </div>
         </>

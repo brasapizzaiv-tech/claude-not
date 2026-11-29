@@ -236,7 +236,7 @@ export function AvulsaClient({ itens, perfis, producao, podeTeste, formasCaixa }
             </ul>
           )}
         </div>
-        {dest.clienteId && <p className="mt-2 text-xs text-texto-suave">Cliente do cadastro. O que mudar aqui fica salvo nele ao emitir. <button type="button" className="font-semibold text-texto-marca hover:underline" onClick={() => { setDest(destVazio()); setComandaIds([]); setInfoPuxar(null); }}>Limpar</button></p>}
+        {dest.clienteId && <p className="mt-2 text-xs text-texto-suave">Cliente do cadastro. O que mudar aqui fica salvo nele ao emitir. <button type="button" className="btn-mini" onClick={() => { setDest(destVazio()); setComandaIds([]); setInfoPuxar(null); }}>Limpar</button></p>}
 
         <div className="mt-3 grid gap-3 sm:grid-cols-6">
           <label className={`${rotuloCampo} sm:col-span-2`}>CNPJ ou CPF

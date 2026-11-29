@@ -104,7 +104,7 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
             <button onClick={salvar} disabled={proc} className="rounded-controle bg-texto px-4 py-1.5 text-sm font-medium text-fundo hover:opacity-90 disabled:opacity-60">
               {proc ? "Salvando..." : "Salvar"}
             </button>
-            <button onClick={() => setEditando(false)} className="px-2 py-1.5 text-sm text-texto-suave hover:text-texto-suave">
+            <button onClick={() => setEditando(false)} className="btn-mini">
               Cancelar
             </button>
           </div>
@@ -132,7 +132,7 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
       <td className="whitespace-nowrap px-4 py-2 text-right">
         {manual ? (
           <>
-            <button onClick={() => setEditando(true)} className="text-texto-fraco hover:text-orange-600">
+            <button onClick={() => setEditando(true)} className="btn-mini">
               Editar
             </button>
             <button
@@ -152,9 +152,9 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
                 })
               }
               disabled={proc}
-              className="ml-3 text-texto-fraco hover:text-urgente-texto disabled:opacity-60"
+              className="btn-mini btn-perigo ml-3"
             >
-              Remover
+              Excluir
             </button>
           </>
         ) : (

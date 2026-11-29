@@ -235,9 +235,9 @@ export function BancoTabela({
           </button>
           <button
             onClick={() => setSel(new Set())}
-            className="text-xs text-texto-suave hover:text-texto-suave"
+            className="btn-mini"
           >
-            limpar
+            Limpar
           </button>
         </div>
       )}
@@ -361,7 +361,7 @@ export function BancoTabela({
                               if (!(await confirmar("Desfazer a conciliação?", { okTexto: "Desfazer" }))) return;
                               run(() => desconciliar(t.id));
                             }}
-                            className="text-xs text-texto-fraco hover:text-urgente-texto disabled:opacity-60"
+                            className="btn-mini"
                           >
                             Desfazer
                           </button>
@@ -421,7 +421,7 @@ export function BancoTabela({
                             fd.set("id", t.id);
                             return excluirTransacao(fd);
                           })}
-                          className="ml-2 text-xs text-zinc-300 hover:text-urgente-texto disabled:opacity-60 dark:text-zinc-600"
+                          className="btn-icone btn-perigo ml-2"
                         >
                           ×
                         </button>
@@ -457,7 +457,7 @@ export function BancoTabela({
                                 <button
                                   type="button"
                                   onClick={novaParte}
-                                  className="mt-2 block text-xs text-texto-suave underline hover:text-orange-600"
+                                  className="btn-mini mt-2 block"
                                 >
                                   ＋ dividir em várias categorias (fatura do cartão, compra grande)
                                 </button>
@@ -490,11 +490,11 @@ export function BancoTabela({
                                         placeholder="0,00"
                                         className="w-24 rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-right text-xs focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100"
                                       />
-                                      <button aria-label="Fechar" type="button" onClick={() => tirarParte(x.uid)} className="text-texto-fraco hover:text-urgente-texto">✕</button>
+                                      <button aria-label="Fechar" type="button" onClick={() => tirarParte(x.uid)} className="btn-icone btn-perigo">✕</button>
                                     </div>
                                   ))}
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <button type="button" onClick={novaParte} className="text-xs text-texto-suave underline hover:text-orange-600">
+                                    <button type="button" onClick={novaParte} className="btn-mini">
                                       ＋ outra categoria
                                     </button>
                                     {(() => {
@@ -511,8 +511,8 @@ export function BancoTabela({
                                       );
                                     })()}
                                   </div>
-                                  <button type="button" onClick={() => setPartes([])} className="text-mini text-texto-fraco underline">
-                                    cancelar a divisão
+                                  <button type="button" onClick={() => setPartes([])} className="btn-mini">
+                                    Cancelar a divisão
                                   </button>
                                 </div>
                               )}

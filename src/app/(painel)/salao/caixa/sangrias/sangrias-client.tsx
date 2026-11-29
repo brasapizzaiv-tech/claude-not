@@ -110,7 +110,7 @@ export function SangriasClient({ linhas, categorias, de }: { linhas: LinhaSangri
                   {l.categoria ? (
                     <span className="inline-flex items-center gap-2">
                       <span className="pilula pilula-ok">{l.categoria}</span>
-                      <BotaoAcao aoClicar={() => desfazer(l.id)} className="text-xs text-texto-fraco hover:text-urgente-texto">desfazer</BotaoAcao>
+                      <BotaoAcao aoClicar={() => desfazer(l.id)} className="btn-mini">Desfazer</BotaoAcao>
                     </span>
                   ) : (
                     <span className="text-xs text-texto-fraco">só retirada</span>

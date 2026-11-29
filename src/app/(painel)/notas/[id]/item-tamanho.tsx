@@ -33,7 +33,7 @@ export function ItemTamanho({
           type="button"
           disabled={salvando}
           onClick={() => start(async () => { await adicionarTamanhoProduto(produtoId, lido.v); router.refresh(); })}
-          className="ml-2 font-semibold text-texto-marca hover:underline disabled:opacity-50"
+          className="btn-mini ml-2"
         >
           + guardar {textoTamanho(lido.v, lido.medida)} no cadastro
         </button>

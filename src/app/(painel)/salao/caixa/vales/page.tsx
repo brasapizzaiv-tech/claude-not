@@ -52,7 +52,7 @@ export default async function ValesPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="pagina">
-      <Link href="/salao/caixa" className="text-sm font-semibold text-texto-marca hover:underline">← Voltar ao caixa</Link>
+      <Link href="/salao/caixa" className="btn-mini">← Voltar ao caixa</Link>
       <h1 className="mt-2 titulo-pagina">Vales-presente</h1>
       <p className="mt-1 max-w-2xl text-sm text-texto-suave">
         O cliente compra aqui (o dinheiro entra no caixa do dia) e recebe um código. Quando alguém usa, o caixa escolhe a forma

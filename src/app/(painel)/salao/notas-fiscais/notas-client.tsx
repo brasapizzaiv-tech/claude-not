@@ -210,24 +210,24 @@ export function NotasClient({
                   {l.urlDanfe && l.status === "autorizado" && (
                     <button
                       onClick={() => { imprimirNfce(l.id).then((r) => void avisar(r.ok ? "Enviada pra impressora." : r.mensagem)).catch(() => void avisar("Sem conexão.")); }}
-                      className="mr-1 inline-flex min-h-11 items-center px-2 text-ok-texto hover:underline"
+                      className="btn-mini mr-1"
                     >
                       Imprimir
                     </button>
                   )}
                   {l.urlDanfe && (
-                    <a href={l.urlDanfe} target="_blank" rel="noopener noreferrer" className="mr-1 inline-flex min-h-11 items-center px-2 text-texto-marca hover:underline">PDF</a>
+                    <a href={l.urlDanfe} target="_blank" rel="noopener noreferrer" className="btn-mini mr-1">PDF</a>
                   )}
                   {l.urlXml && (
-                    <a href={l.urlXml} target="_blank" rel="noopener noreferrer" className="mr-1 inline-flex min-h-11 items-center px-2 text-texto-suave hover:underline">XML</a>
+                    <a href={l.urlXml} target="_blank" rel="noopener noreferrer" className="btn-mini mr-1">XML</a>
                   )}
                   {l.modelo === "nfe" && (l.status === "processando_autorizacao" || l.status === "enviando") && (
-                    <button onClick={() => consultar(l.id)} disabled={proc} className="mr-1 inline-flex min-h-11 items-center px-2 text-texto-marca hover:underline disabled:opacity-50">
+                    <button onClick={() => consultar(l.id)} disabled={proc} className="btn-mini mr-1">
                       Consultar
                     </button>
                   )}
                   {(l.status === "autorizado" || l.status === "cancelando") && (
-                    <button onClick={() => cancelar(l.id)} disabled={proc} className="inline-flex min-h-11 items-center px-2 text-urgente-texto hover:underline disabled:opacity-50">
+                    <button onClick={() => cancelar(l.id)} disabled={proc} className="btn-mini btn-perigo">
                       Cancelar
                     </button>
                   )}

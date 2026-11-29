@@ -229,8 +229,8 @@ export function CategoriasDreClient({ linhas }: { linhas: CategoriaDre[] }) {
                             >
                               Salvar
                             </button>
-                            <button onClick={() => setEditando(null)} className="text-xs text-texto-fraco hover:underline">
-                              cancelar
+                            <button onClick={() => setEditando(null)} className="btn-mini">
+                              Cancelar
                             </button>
                           </>
                         ) : (
@@ -251,9 +251,9 @@ export function CategoriasDreClient({ linhas }: { linhas: CategoriaDre[] }) {
                             )}
                             <button
                               onClick={() => { setEditando(c.id); setRascunho({ nome: c.nome, grupo: c.grupo }); }}
-                              className="text-xs text-texto-suave hover:text-texto hover:underline"
+                              className="btn-mini"
                             >
-                              renomear
+                              Renomear
                             </button>
                             <button
                               onClick={() => comSalvar(async () => { await alternarCategoriaDre(c.id, !c.ativo); })}
@@ -269,9 +269,9 @@ export function CategoriasDreClient({ linhas }: { linhas: CategoriaDre[] }) {
                               <button
                                 onClick={() => apagar(c)}
                                 disabled={salvando}
-                                className="text-xs text-texto-fraco hover:text-urgente-texto hover:underline"
+                                className="btn-mini btn-perigo"
                               >
-                                apagar
+                                Excluir
                               </button>
                             )}
                           </>

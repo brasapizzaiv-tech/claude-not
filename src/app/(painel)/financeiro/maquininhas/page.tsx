@@ -70,7 +70,7 @@ export default async function MaquininhasPage({ searchParams }: { searchParams: 
             <p>
               <span className="pilula pilula-urgente mr-2">Falta extrato</span>
               {faltaExtrato.map((b) => `${b}: importado até ${extratoAte[b] ? dm(extratoAte[b]!) : "—"}`).join(" · ")}. Suba o OFX em{" "}
-              <Link href="/financeiro/banco" className="font-semibold text-texto-marca hover:underline">
+              <Link href="/financeiro/banco" className="link">
                 Conciliação bancária
               </Link>{" "}
               pra conferir o que já caiu.

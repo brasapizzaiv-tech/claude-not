@@ -119,7 +119,7 @@ export function EmitirNotaCaixa({
               )}
               {r?.impressao && <span className="text-sm text-texto-suave">{r.impressao}</span>}
               {r?.ok && r.url && (
-                <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-sm text-orange-600 underline">
+                <a href={r.url} target="_blank" rel="noopener noreferrer" className="btn-mini">
                   PDF
                 </a>
               )}

@@ -162,7 +162,7 @@ export function ParcelasEditor({
                 />
                 <button aria-label="Fechar"
                   onClick={() => removeLinha(i)}
-                  className="text-xs text-zinc-300 hover:text-urgente-texto dark:text-zinc-600"
+                  className="btn-icone btn-perigo"
                   title="Remover parcela"
                 >
                   ✕
@@ -173,9 +173,9 @@ export function ParcelasEditor({
 
           <button
             onClick={addLinha}
-            className="mt-2 text-xs font-medium text-info-texto hover:underline"
+            className="btn-mini mt-2"
           >
-            + adicionar parcela
+            + Adicionar parcela
           </button>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-borda pt-3">
