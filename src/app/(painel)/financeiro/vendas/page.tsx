@@ -164,7 +164,7 @@ export default async function VendasPage({
                     <td className="px-4 py-2 text-right text-ok-texto dark:text-green-400">
                       {fat != null ? moeda(fat.total) : "—"}
                     </td>
-                    <td className="px-4 py-2 text-xs text-texto-fraco">{fat ? (fat.fonte === "planilha" ? "planilha" : "caixa") : ""}</td>
+                    <td className="px-4 py-2 text-xs text-texto-fraco">{fat ? (fat.fonte === "planilha" ? "planilha" : fat.externo > 0 ? "caixa + Suitable" : "caixa") : ""}</td>
                     <td className={`px-4 py-2 text-right font-medium ${dif == null ? "text-texto-fraco" : Math.abs(dif) < 0.01 ? "text-texto-fraco" : "text-aviso-texto"}`}>
                       {dif != null ? moeda(dif) : "—"}
                     </td>

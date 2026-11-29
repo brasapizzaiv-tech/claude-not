@@ -200,9 +200,10 @@ export default async function DrePage({
           <p className="mt-1 text-sm text-texto-suave">
             % sobre a receita bruta. Valores lançados no mês.
           </p>
-          {fonteFat.diasSistema > 0 && (
-            <p className="mt-1 text-xs text-aviso-texto dark:text-amber-400">
-              Faturamento: {fonteFat.diasPlanilha ? `${fonteFat.diasPlanilha} dias da planilha e ` : ""}{fonteFat.diasSistema} dias do caixa do sistema, que hoje só tem o almoço (a noite ainda não passa por ele).
+          {(fonteFat.diasSistema > 0 || fonteFat.diasPlanilha > 0) && (
+            <p className="mt-1 text-xs text-texto-fraco">
+              Faturamento: {fonteFat.diasPlanilha ? `${fonteFat.diasPlanilha} dias da planilha${fonteFat.diasSistema ? " e " : ""}` : ""}{fonteFat.diasSistema ? `${fonteFat.diasSistema} dias do caixa do sistema` : ""}
+              {fonteFat.externo > 0 ? ` (com ${fonteFat.externo.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} do delivery que rodou no Suitable até 26/11)` : ""}.
             </p>
           )}
         </div>
