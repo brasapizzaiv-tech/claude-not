@@ -858,10 +858,34 @@ footer{padding:54px 0 70px}
      então não existe nenhuma chave de banco aqui no código do site. */
   var API="/api/reservas";
 
+  /* Quem chega por um link para uma seção (o anúncio manda para "#reservas"):
+     - a Meta às vezes entrega "#reservas?utm_source=...", e o navegador não acha
+       a seção com esse nome comprido;
+     - o cardápio do dia carrega depois e empurra a página, deixando a pessoa
+       uma tela acima do formulário.
+     Por isso levamos até a seção de novo depois que a página assenta, e paramos
+     assim que a pessoa mexer na tela. */
+  (function(){
+    var h=/^#([A-Za-z0-9_-]+)(?:[?&].*)?$/.exec(location.hash||"");
+    if(!h) return;
+    var alvo=document.getElementById(h[1]);
+    if(!alvo) return;
+    var mexeu=false;
+    function parar(){ mexeu=true; }
+    ["wheel","touchstart","keydown","mousedown"].forEach(function(ev){
+      window.addEventListener(ev,parar,{passive:true,once:true});
+    });
+    function ir(){ if(!mexeu) alvo.scrollIntoView(); }
+    [0,700,1800,3500].forEach(function(ms){ setTimeout(ir,ms); });
+    window.addEventListener("load",function(){ setTimeout(ir,50); });
+  })();
+
   /* Por onde a pessoa chegou: lido do endereço da página na hora de reservar,
      sem guardar nada no aparelho. Vai só um rótulo, nunca o código do clique. */
   function canalDaVisita(){
-    var q=location.search||"";
+    /* A Meta às vezes cola a etiqueta DEPOIS do "#reservas"; por isso lê os dois pedaços. */
+    var q=(location.search||"")+"&"+(location.hash||"").replace(/^#[^?&]*[?&]?/,"");
+    q="?"+q.replace(/^[?&]+/,"");
     var m=/[?&]utm_source=([^&#]+)/.exec(q);
     if(m){
       var u=""; try{ u=decodeURIComponent(m[1]); }catch(e){}
