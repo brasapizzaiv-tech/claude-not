@@ -63,6 +63,7 @@ export const ABAS_FIN_DINHEIRO: ConjuntoAbas = {
   abas: [
     { rotulo: "Fechamento de caixa", href: "/financeiro/caixa" },
     { rotulo: "Conciliação bancária", href: "/financeiro/banco" },
+    { rotulo: "Maquininhas", href: "/financeiro/maquininhas" },
     { rotulo: "Fatura do cartão", href: "/financeiro/fatura" },
   ],
 };
@@ -241,6 +242,7 @@ export const DESTINOS_SOLTOS: Destino[] = [
 // Outros nomes pras telas das abas (o que a equipe digita).
 const PALAVRAS_ABAS: Record<string, string> = {
   "/delivery/entregadores/acerto": "motoboy pagar boys",
+  "/financeiro/maquininhas": "cartao taxa sifra pinpad deposito",
   "/delivery/entregadores/caixa": "motoboy fechar",
   "/delivery/novo": "telefone pedido",
   "/salao/caixa": "receber pagar comanda",
