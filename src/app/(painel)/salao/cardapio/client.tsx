@@ -46,7 +46,7 @@ const inputCls = "campo";
 
 type Item = {
   id: string; nome: string; categoria: string | null; preco: number; promo_preco: number | null; ativo: boolean;
-  delivery: boolean; canal_garcom: boolean; canal_pdv: boolean; disponivel: boolean;
+  delivery: boolean; canal_app: boolean; canal_garcom: boolean; canal_pdv: boolean; disponivel: boolean;
   horarios: Horarios; foto_url: string | null; descricao: string | null; por_kg?: boolean; combo?: boolean;
 };
 type Categoria = { id: string; nome: string; ordem: number; disponivel: boolean; horarios: Horarios; canal_app: boolean; canal_garcom: boolean; canal_pdv: boolean };
@@ -641,7 +641,8 @@ function LinhaItem({
       </td>
       <td className="py-1">
         <div className="flex flex-nowrap">
-          <Chave ligado={i.delivery} rotulo="App" titulo="Aparece no app do cliente" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "app", ligado: novo ? "1" : "0" }))} />
+          <Chave ligado={i.delivery} rotulo="Delivery" titulo="Aparece no Delivery do painel (a gente lança o pedido)" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "delivery", ligado: novo ? "1" : "0" }))} />
+          <Chave ligado={i.canal_app} rotulo="App" titulo="Aparece no app do cliente" aoMudar={(novo) => toggleCanalItem(fd({ id: i.id, canal: "app", ligado: novo ? "1" : "0" }))} />
           {i.combo ? (
             // Combo é só do delivery e do app: garçom e PDV não montam etapas.
             <span className="inline-flex min-h-11 items-center px-1.5 text-xs text-texto-suave">combo: só delivery e app</span>
@@ -736,7 +737,8 @@ function PainelEditar({ item, categorias, temAdicionais, onFechar }: { item: Ite
           <fieldset className="rounded-cartao bg-superficie-suave p-3">
             <legend className="rotulo px-1">Onde aparece</legend>
             <div className="flex flex-wrap gap-x-5">
-              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_app" defaultChecked={item.delivery} className="size-5" /> App do cliente</label>
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_delivery" defaultChecked={item.delivery} className="size-5" /> Delivery (a gente lança)</label>
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="canal_app" defaultChecked={item.canal_app} className="size-5" /> App do cliente</label>
               {item.combo ? (
                 <span className="flex min-h-11 items-center text-sm text-texto-suave">Combo é só do delivery e do app.</span>
               ) : (

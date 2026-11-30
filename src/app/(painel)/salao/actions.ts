@@ -178,7 +178,8 @@ export async function salvarItem(formData: FormData) {
     const promo = valorNum(formData.get("promo_preco"));
     extras.promo_preco = promo > 0 ? promo : null;
     extras.descricao = String(formData.get("descricao") ?? "").trim().slice(0, 400) || null;
-    extras.delivery = formData.get("canal_app") === "on";
+    extras.delivery = formData.get("canal_delivery") === "on";
+    extras.canal_app = formData.get("canal_app") === "on";
     extras.canal_garcom = formData.get("canal_garcom") === "on";
     extras.canal_pdv = formData.get("canal_pdv") === "on";
     extras.disponivel = formData.get("disponivel") === "on";
@@ -275,7 +276,7 @@ export async function toggleCanalItem(formData: FormData) {
   const id = formData.get("id") as string;
   const canal = formData.get("canal") as string;
   const ligado = formData.get("ligado") === "1";
-  const coluna = canal === "app" ? "delivery" : canal === "garcom" ? "canal_garcom" : canal === "pdv" ? "canal_pdv" : null;
+  const coluna = canal === "app" ? "canal_app" : canal === "delivery" ? "delivery" : canal === "garcom" ? "canal_garcom" : canal === "pdv" ? "canal_pdv" : null;
   if (!id || !coluna) return;
   await supabase.from("pdv_itens").update({ [coluna]: ligado }).eq("id", id);
   revalidatePath("/salao/cardapio");

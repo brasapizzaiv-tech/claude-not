@@ -7,7 +7,7 @@ export const metadata = { title: "Cardápio" };
 
 type ItemRow = {
   id: string; nome: string; categoria: string | null; preco: number; promo_preco: number | null; ativo: boolean;
-  delivery: boolean; canal_garcom: boolean; canal_pdv: boolean; disponivel: boolean;
+  delivery: boolean; canal_app: boolean; canal_garcom: boolean; canal_pdv: boolean; disponivel: boolean;
   horarios: Horarios; foto_url: string | null; descricao: string | null; por_kg?: boolean; combo?: boolean;
 };
 
@@ -20,7 +20,7 @@ export default async function CardapioPage({ searchParams }: { searchParams: Pro
     buscarTodas<ItemRow>((de, ate) =>
       supabase
         .from("pdv_itens")
-        .select("id, nome, categoria, preco, promo_preco, ativo, delivery, canal_garcom, canal_pdv, disponivel, horarios, foto_url, descricao, por_kg, combo")
+        .select("id, nome, categoria, preco, promo_preco, ativo, delivery, canal_app, canal_garcom, canal_pdv, disponivel, horarios, foto_url, descricao, por_kg, combo")
         .order("ordem", { nullsFirst: false })
         .order("nome")
         .order("id")
