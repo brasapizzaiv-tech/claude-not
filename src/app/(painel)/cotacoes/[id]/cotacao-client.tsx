@@ -26,8 +26,16 @@ export type LinhaProduto = {
   ideal: number;
   sugestao: number;
   fardo: number; // unidades por fardo (0 = por unidade)
+  /** Consumo médio por semana (últimas 8 semanas); null = sem contagens suficientes. */
+  consumoSemana: number | null;
   qtd: number;
 };
+
+// "12" / "1,5": arredonda conforme o tamanho.
+function numConsumo(v: number) {
+  const f = v >= 10 ? Math.round(v) : Math.round(v * 10) / 10;
+  return f.toLocaleString("pt-BR");
+}
 
 const campo =
   "campo";
@@ -289,12 +297,13 @@ export function CotacaoClient({
       {autoMsg && <p className="mb-1 text-right text-xs text-texto-suave" aria-live="polite">{autoMsg}</p>}
       <form ref={formRef} onInput={aoDigitar}>
         <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-          <table className="min-w-[720px] w-full text-sm">
+          <table className="min-w-[820px] w-full text-sm">
             <thead className="rotulo text-left">
               <tr>
                 <th className="px-4 py-3">Produto</th>
                 <th className="px-4 py-3">Un.</th>
                 <th className="px-4 py-3 text-right">Contado</th>
+                <th className="px-4 py-3 text-right" title="Média das últimas 8 semanas, pelas contagens e entradas">Gasta por semana</th>
                 <th className="px-4 py-3 text-right">Ideal</th>
                 <th className="px-4 py-3 text-right">Sugestão</th>
                 <th className="px-4 py-3 text-right">A cotar</th>
@@ -307,7 +316,7 @@ export function CotacaoClient({
                   <Fragment key={cat}>
                     <tr className={algumVisivel ? "" : "hidden"}>
                       <td
-                        colSpan={6}
+                        colSpan={7}
                         className="bg-superficie-suave px-4 py-2 text-xs font-semibold text-texto-suave"
                       >
                         {cat} ({itensCat.length})
@@ -326,6 +335,20 @@ export function CotacaoClient({
                         <td className="px-4 py-2 text-texto-suave">{l.unidade}</td>
                         <td className="px-4 py-2 text-right text-texto-fraco">
                           {!temContagem ? "—" : l.precisaComprar === true ? <span className="font-semibold text-orange-600">precisa</span> : l.precisaComprar === false ? <span className="text-ok-texto">tem</span> : l.contado}
+                        </td>
+                        <td className="px-4 py-2 text-right font-numero text-texto">
+                          {l.consumoSemana != null && l.consumoSemana >= 0.05 ? (
+                            <>
+                              ~{numConsumo(l.consumoSemana)}
+                              {temContagem && l.precisaComprar === undefined && (
+                                <span className="block text-mini font-normal text-texto-fraco">
+                                  {l.contado > 0 ? `contado dá ~${numConsumo(l.contado / l.consumoSemana)} sem.` : "acabou"}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-texto-fraco">—</span>
+                          )}
                         </td>
                         <td className="px-4 py-2 text-right text-texto-fraco">
                           {l.ideal > 0 ? l.ideal : "—"}

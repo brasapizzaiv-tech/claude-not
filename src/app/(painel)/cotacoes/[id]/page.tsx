@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { buscarTodas } from "@/lib/supabase/todas";
+import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import type { Cotacao, Produto } from "@/lib/types";
 import { CotacaoClient, type LinhaProduto } from "./cotacao-client";
 
@@ -21,14 +23,33 @@ export default async function CotacaoDetalhePage({
   if (!cotData) notFound();
   const cotacao = cotData as Cotacao;
 
-  const [{ data: prodData }, { data: itensData }] = await Promise.all([
+  // Consumo médio por semana (últimas 8 semanas): mesma conta da tela
+  // /contagens/consumo e da contagem (consumo_periodos, migrations 0244/0270).
+  const desde8 = new Date(new Date(`${hojeSP()}T12:00:00Z`).getTime() - 56 * 86400000).toISOString().slice(0, 10);
+  const [{ data: prodData }, { data: itensData }, periodos] = await Promise.all([
     supabase
       .from("produtos")
       .select("id, nome, unidade, estoque_ideal, fardo, categoria_id, categorias(nome)")
       .eq("ativo", true)
       .order("nome"),
     supabase.from("cotacao_itens").select("produto_id, qtd").eq("cotacao_id", id),
+    buscarTodas<{ produto_id: string; fim: string; consumo: number; dias: number; fator_suspeito: number | null }>((de, ate) =>
+      supabase.rpc("consumo_periodos", { p_desde: desde8 }).order("produto_id").order("fim").range(de, ate),
+    ).catch(() => []),
   ]);
+  const consumoDe = new Map<string, number>();
+  {
+    const soma = new Map<string, { c: number; d: number }>();
+    for (const p of periodos) {
+      // Contagem errada (consumo negativo) e entrada fora de proporção ficam fora.
+      if (Number(p.consumo) < 0 || p.fator_suspeito != null || p.fim.slice(0, 10) < desde8) continue;
+      const a = soma.get(p.produto_id) ?? { c: 0, d: 0 };
+      a.c += Number(p.consumo);
+      a.d += Number(p.dias);
+      soma.set(p.produto_id, a);
+    }
+    for (const [pid, a] of soma) if (a.d >= 3) consumoDe.set(pid, (a.c / a.d) * 7);
+  }
 
   // Estoque contado na contagem base (se houver). A presença aqui = produto
   // que fez parte daquela contagem (o que foi "solicitado").
@@ -94,6 +115,7 @@ export default async function CotacaoDetalhePage({
       ideal,
       sugestao,
       fardo,
+      consumoSemana: consumoDe.get(p.id) ?? null,
       // Se já foi salvo, usa o salvo. Sugestão só na primeira abertura.
       qtd: existente != null ? existente : primeiraVez ? sugestao : 0,
     };
