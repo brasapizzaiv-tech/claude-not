@@ -59,10 +59,22 @@
   .cartao h2 { margin: 0 0 8px; font-size: 19px; }
   .cartao p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; }
   .rodape { margin-top: 28px; font-size: 13px; color: var(--fraco); line-height: 1.5; }
-  html.conferindo body > * { visibility: hidden; }
+  /* Já entrou antes: abre direto, sem mostrar a tela do código (30/11/2026). */
+  html.conferindo body > *:not(#abrindo) { visibility: hidden; }
+  #abrindo { display: none; }
+  html.conferindo #abrindo { display: flex; position: fixed; inset: 0; z-index: 20; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: var(--fundo); }
+  #abrindo b { font-size: 22px; }
+  #abrindo span { color: var(--fraco); font-size: 15px; }
 </style>
+<script>
+  // Antes de desenhar a tela: se não é "Sair", começa mostrando só "Abrindo…".
+  if (!/[?&]sair=1/.test(location.search)) document.documentElement.classList.add("conferindo");
+  // Segurança: se em 8 s não saiu pra lugar nenhum, mostra a entrada.
+  setTimeout(function () { if (!window.__indo) document.documentElement.classList.remove("conferindo"); }, 8000);
+</script>
 </head>
 <body>
+  <div id="abrindo" aria-live="polite"><b>Motelli Equipe</b><span>Abrindo…</span></div>
   <h1 id="titulo">Motelli Equipe</h1>
   <p class="sub">Digite o código de entrada que a empresa te passou. Só na primeira vez — depois o app abre sozinho.</p>
 
@@ -118,7 +130,7 @@
     aviso.className = "aviso" + (ruim ? " erro" : " ok");
   }
 
-  function irPara(url) { window.location.replace(url); }
+  function irPara(url) { window.__indo = true; window.location.replace(url); }
   // MSG-03: só os nossos domínios (a MESMA lista do capacitor.config.ts).
   // Endereço de fora abriria fora do app e a entrada nunca terminaria.
   var DOMINIOS = ["brasarestaurante.com.br", "motelli.com.br"];
