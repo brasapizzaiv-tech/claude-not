@@ -62,8 +62,54 @@ function emLinha(texto: string) {
   );
 }
 
+// Resposta pronta para o cliente (entre <<< e >>>): caixa com botão Copiar.
+function RespostaPronta({ texto, completa }: { texto: string; completa: boolean }) {
+  const [copiado, setCopiado] = useState(false);
+  return (
+    <div className="rounded-cartao border border-borda bg-painel-cartao p-4">
+      <p className="rotulo mb-2">Resposta para enviar</p>
+      <p className="whitespace-pre-wrap text-texto">{texto}</p>
+      {completa && (
+        <button
+          type="button"
+          className="btn-mini mt-3"
+          onClick={() => {
+            navigator.clipboard?.writeText(texto).then(() => {
+              setCopiado(true);
+              setTimeout(() => setCopiado(false), 2500);
+            }).catch(() => {});
+          }}
+        >
+          <Icone nome={copiado ? "ok" : "copiar"} tamanho={14} className="mr-1.5" />
+          {copiado ? "Copiado" : "Copiar"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 // Markdown simples da resposta: parágrafos, listas numeradas e com marcador, títulos.
 function Resposta({ texto }: { texto: string }) {
+  // Separa os trechos de resposta pronta (<<< … >>>) do resto.
+  const partes: { pronta: boolean; texto: string; completa: boolean }[] = [];
+  let resto = texto;
+  while (resto) {
+    const ini = resto.search(/^<<<\s*$/m);
+    if (ini < 0) { partes.push({ pronta: false, texto: resto, completa: true }); break; }
+    if (ini > 0) partes.push({ pronta: false, texto: resto.slice(0, ini), completa: true });
+    const depois = resto.slice(ini).replace(/^<<<[^\S\n]*\n?/, "");
+    const fim = depois.search(/^>>>\s*$/m);
+    if (fim < 0) { partes.push({ pronta: true, texto: depois.trim(), completa: false }); break; }
+    partes.push({ pronta: true, texto: depois.slice(0, fim).trim(), completa: true });
+    resto = depois.slice(fim).replace(/^>>>[^\S\n]*\n?/, "");
+  }
+  if (partes.length > 1 || partes[0]?.pronta) {
+    return (
+      <div className="space-y-3">
+        {partes.map((p, i) => (p.pronta ? <RespostaPronta key={i} texto={p.texto} completa={p.completa} /> : <Resposta key={i} texto={p.texto} />))}
+      </div>
+    );
+  }
   const blocos: React.ReactNode[] = [];
   let lista: { tipo: "ol" | "ul"; itens: string[] } | null = null;
   const fecharLista = () => {
@@ -274,8 +320,16 @@ export function Ajudante({ usuarioId }: { usuarioId: string }) {
               <div className="space-y-3 text-texto-suave">
                 <p>Pergunte como fazer alguma coisa no sistema, onde fica uma tela ou o que quer dizer um aviso.</p>
                 <p>Também dá para consultar números de vendas, estoque e compras, e equipe, dentro do que o seu login já vê no painel.</p>
+                <p>E escrever respostas para clientes: cole a mensagem do cliente e diga o que aconteceu; vem a resposta pronta pra copiar.</p>
                 <p className="text-xs text-texto-fraco">O Ajudante só lê: ele não muda nada no sistema. Confira os números importantes na tela.</p>
                 <div className="flex flex-col items-start gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => { setTexto("Me ajuda a responder este cliente:\n\n"); setTimeout(() => campo.current?.focus(), 0); }}
+                    className="pilula min-h-11 text-left"
+                  >
+                    Responder um cliente (cole a mensagem dele)
+                  </button>
                   {EXEMPLOS.map((e) => (
                     <button key={e} type="button" onClick={() => perguntar(e)} className="pilula min-h-11 text-left">
                       {e}
