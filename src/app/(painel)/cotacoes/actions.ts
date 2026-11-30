@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodas, buscarPorLotes } from "@/lib/supabase/todas";
 import { prazoPadraoDesde } from "@/lib/cotacao-prazo";
 import { explicarErro } from "@/lib/erro-amigavel";
 
@@ -62,7 +62,7 @@ export async function gerarPedidosExclusivos(cotacaoId: string) {
     .select("produto_id, qtd")
     .eq("cotacao_id", cotacaoId)
     .gt("qtd", 0);
-  if (!itens || itens.length === 0) return { ok: true as const, gerados: 0 };
+  if (!itens || itens.length === 0) return { ok: true as const, gerados: 0, semFornecedor: [] as string[] };
 
   const produtoIds = itens.map((i) => i.produto_id as string);
   const qtdDe = new Map(itens.map((i) => [i.produto_id as string, Number(i.qtd)]));
@@ -77,8 +77,20 @@ export async function gerarPedidosExclusivos(cotacaoId: string) {
       .order("id")
       .range(de, ate),
   );
+  // Fornecedor desativado não recebe pedido (30/11/2026: salsichão e bacon
+  // ligados só à Zfoods, já desativada, geraram pedido pra ela).
+  const fornIds = [...new Set(vinc.map((v) => v.fornecedor_id))];
+  const ativos = new Set(
+    fornIds.length
+      ? (
+          await buscarPorLotes<{ id: string }>(fornIds, (lote) => supabase.from("fornecedores").select("id").in("id", lote).eq("ativo", true))
+        ).map((f) => f.id)
+      : [],
+  );
+  const comVinculo = new Set(vinc.map((v) => v.produto_id));
   const sups = new Map<string, string[]>();
   for (const v of vinc) {
+    if (!ativos.has(v.fornecedor_id)) continue;
     const arr = sups.get(v.produto_id as string) ?? [];
     arr.push(v.fornecedor_id as string);
     sups.set(v.produto_id as string, arr);
@@ -131,9 +143,17 @@ export async function gerarPedidosExclusivos(cotacaoId: string) {
     gerados++;
   }
 
+  // Produto com quantidade cuja lista só tem fornecedor desativado: avisa na tela.
+  const soDesativado = produtoIds.filter((pid) => comVinculo.has(pid) && !sups.has(pid));
+  let semFornecedor: string[] = [];
+  if (soDesativado.length) {
+    const { data: ps } = await supabase.from("produtos").select("nome").in("id", soDesativado);
+    semFornecedor = ((ps as { nome: string }[] | null) ?? []).map((p) => p.nome).sort((a, b) => a.localeCompare(b));
+  }
+
   revalidatePath(`/cotacoes/${cotacaoId}/pedidos`);
   revalidatePath(`/cotacoes/${cotacaoId}`);
-  return { ok: true as const, gerados };
+  return { ok: true as const, gerados, semFornecedor };
 }
 
 export async function salvarCotacaoItens(

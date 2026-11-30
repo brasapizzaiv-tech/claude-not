@@ -131,10 +131,13 @@ export function CotacaoClient({
       await salvarCotacaoItens(cotacao.id, montarItens(), backupFeito.current);
       backupFeito.current = true;
       const ex = await gerarPedidosExclusivos(cotacao.id);
+      const aviso = ex.ok && ex.semFornecedor.length
+        ? ` Sem fornecedor ativo (ligue um em Produtos → Fornecedores): ${ex.semFornecedor.join(", ")}.`
+        : "";
       if (ex.ok && ex.gerados > 0)
-        setMsg(`✓ ${ex.gerados} fornecedor(es) exclusivo(s) com pedido pronto — envie em “Ver pedidos”.`);
+        setMsg(`✓ ${ex.gerados} fornecedor(es) exclusivo(s) com pedido pronto — envie em “Ver pedidos”.${aviso}`);
       else if (ex.ok)
-        setMsg("Nenhum item exclusivo pronto (confira se o produto tem 1 fornecedor só e quantidade > 0).");
+        setMsg(`Nenhum item exclusivo pronto (confira se o produto tem 1 fornecedor só e quantidade > 0).${aviso}`);
       // A ação devolve `travada` quando os pedidos já foram gerados uma vez.
       // A mensagem antiga chutava "a cotação já pode estar fechada" — e quem
       // batia nela normalmente estava com a cotação ABERTA, procurando o erro
