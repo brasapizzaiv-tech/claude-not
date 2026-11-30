@@ -59,6 +59,7 @@
   .cartao h2 { margin: 0 0 8px; font-size: 19px; }
   .cartao p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; }
   .rodape { margin-top: 28px; font-size: 13px; color: var(--fraco); line-height: 1.5; }
+  html.conferindo body > * { visibility: hidden; }
 </style>
 </head>
 <body>
@@ -129,16 +130,57 @@
 
   // "Sair deste aparelho" (botão dentro do app) volta pra cá com ?sair=1:
   // esquece o endereço e mostra a entrada de novo.
-  if (/[?&]sair=1/.test(location.search)) {
+  // Onde o endereço fica guardado (30/11/2026): na memória do próprio app
+  // (plugin Preferences = UserDefaults / SharedPreferences), que o celular não
+  // apaga. Antes era só o localStorage, e o iPhone apaga o localStorage desta
+  // tela local depois de uns dias sem uso dela: o app voltava a pedir o código.
+  // O localStorage continua como reserva (e pra quem já tinha entrado).
+  function nativo() {
+    var c = window.Capacitor;
+    return c && typeof c.nativePromise === "function" ? c : null;
+  }
+  function comPrazo(p, ms) {
+    return new Promise(function (ok) {
+      var feito = false;
+      var t = setTimeout(function () { if (!feito) { feito = true; ok(null); } }, ms);
+      p.then(function (v) { if (!feito) { feito = true; clearTimeout(t); ok(v); } },
+             function () { if (!feito) { feito = true; clearTimeout(t); ok(null); } });
+    });
+  }
+  function guardar(url) {
+    try { localStorage.setItem(CHAVE, url); } catch (e) { /* segue */ }
+    var c = nativo();
+    return c ? comPrazo(c.nativePromise("Preferences", "set", { key: CHAVE, value: url }), 1500) : Promise.resolve(null);
+  }
+  function esquecer() {
     try { localStorage.removeItem(CHAVE); } catch (e) { /* sem armazenamento */ }
+    var c = nativo();
+    if (c) c.nativePromise("Preferences", "remove", { key: CHAVE }).catch(function () {});
+  }
+  function lerGuardado() {
+    var local = null;
+    try { local = localStorage.getItem(CHAVE); } catch (e) { /* sem armazenamento */ }
+    var c = nativo();
+    if (!c) return Promise.resolve(local);
+    return comPrazo(c.nativePromise("Preferences", "get", { key: CHAVE }), 1500).then(function (r) {
+      var v = r && r.value;
+      if (v) return v;
+      if (local) guardar(local); // quem entrou antes desta versão passa pra memória do app
+      return local;
+    });
+  }
+
+  if (/[?&]sair=1/.test(location.search)) {
+    esquecer();
     try { history.replaceState(null, "", location.pathname); } catch (e) { /* ok */ }
   } else {
     // Já entrou antes neste aparelho: vai direto, sem perguntar nada.
-    try {
-      var guardado = localStorage.getItem(CHAVE);
+    document.documentElement.classList.add("conferindo");
+    lerGuardado().then(function (guardado) {
       var hostGuardado = (String(guardado || "").match(/^https:\/\/([^/]+)/) || [])[1];
       if (guardado && hostGuardado && dominioNosso(hostGuardado)) { irPara(guardado); return; }
-    } catch (e) { /* aparelho sem armazenamento: segue pedindo */ }
+      document.documentElement.classList.remove("conferindo");
+    });
   }
 
   /** O link tem que ser https e apontar pro app da equipe (/eu/código). */
@@ -173,9 +215,8 @@
     conferir(alvo.host).then(function (id) {
       ocupado = false;
       if (!id) { diz("Não consegui falar com esse endereço. Confira a internet do celular.", true); return; }
-      try { localStorage.setItem(CHAVE, alvo.url); } catch (e) { /* segue sem lembrar */ }
       if (id.nome) { try { $("titulo").textContent = id.nome; } catch (e) {} }
-      irPara(alvo.url);
+      guardar(alvo.url).then(function () { irPara(alvo.url); });
     });
   }
 
