@@ -136,7 +136,13 @@ export default async function NotaDetalhePage({
       .eq("fornecedor_id", nota.fornecedor_id)
       .order("data", { ascending: false })
       .limit(20);
-    pedidos = ((peds as unknown as Ped[]) ?? []).map((p) => ({
+    let lista = (peds as unknown as Ped[]) ?? [];
+    // Pedido já ligado mas fora dos 20 mais recentes: busca ele também.
+    if (nota.pedido_id && !lista.some((p) => p.id === nota.pedido_id)) {
+      const { data: lig } = await supabase.from("pedidos").select("id, data, status, pedido_itens(qtd, preco_unit)").eq("id", nota.pedido_id).maybeSingle();
+      if (lig) lista = [lig as unknown as Ped, ...lista];
+    }
+    pedidos = lista.map((p) => ({
       ...p,
       total: (p.pedido_itens ?? []).reduce(
         (s, i) => s + (i.preco_unit ?? 0) * i.qtd,
@@ -293,9 +299,11 @@ export default async function NotaDetalhePage({
       {nota.tipo !== "servico" && (
       <>
       <h2 className="mt-8 mb-2 text-sm font-semibold text-texto-suave">
-        Cruzar com pedido
+        {nota.pedido_id ? "Pedido ligado a esta nota" : "Cruzar com pedido"}
       </h2>
-      {!nota.fornecedor_id ? (
+      {/* Nota já ligada (pedido da Luana, 30/11/2026): mostra só o pedido
+          ligado, com "Desligar"; a lista pra cruzar só volta depois de desligar. */}
+      {!nota.fornecedor_id && !nota.pedido_id ? (
         <p className="text-sm text-texto-suave">
           Reconheça o fornecedor primeiro para cruzar com os pedidos dele.
         </p>
@@ -308,13 +316,13 @@ export default async function NotaDetalhePage({
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
             <table className="w-full text-sm">
               <tbody className="divide-y divide-borda">
-                {pedidos.map((p) => {
+                {pedidos.filter((p) => !nota.pedido_id || p.id === nota.pedido_id).map((p) => {
                   const vinculado = nota.pedido_id === p.id;
                   const dif = Number(nota.valor) - p.total;
                   return (
                     <tr
                       key={p.id}
-                      className={`bg-painel-cartao ${vinculado ? "bg-orange-50 dark:bg-orange-950/30" : ""}`}
+                      className={vinculado ? "bg-destaque" : "bg-painel-cartao"}
                     >
                       <td className="px-4 py-2">
                         <div className="text-texto">

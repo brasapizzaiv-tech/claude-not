@@ -1,7 +1,8 @@
 "use client";
 
-import { useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { BotaoAcao } from "@/components/enviar";
+import { confirmar } from "@/components/dialogo";
 import { vincularPedido } from "../actions";
 
 export function BotaoConciliar({
@@ -14,24 +15,17 @@ export function BotaoConciliar({
   vincular: boolean;
 }) {
   const router = useRouter();
-  const [processando, start] = useTransition();
 
   return (
-    <button
-      disabled={processando}
-      onClick={() =>
-        start(async () => {
-          await vincularPedido(notaId, vincular ? pedidoId : null);
-          router.refresh();
-        })
-      }
-      className={`rounded-controle px-3 py-1.5 text-xs font-medium disabled:opacity-60 ${
-        vincular
-          ? "bg-orange-500 text-marca-sobre-primaria hover:brightness-105"
-          : "border border-borda-forte text-texto-suave hover:bg-superficie-suave   "
-      }`}
+    <BotaoAcao
+      className="btn-mini"
+      aoClicar={async () => {
+        if (!vincular && !(await confirmar("Desligar esta nota do pedido? Os pedidos deste fornecedor voltam a aparecer pra você ligar no certo.", { okTexto: "Desligar" }))) return;
+        await vincularPedido(notaId, vincular ? pedidoId : null);
+        router.refresh();
+      }}
     >
-      {vincular ? "Vincular" : "Desvincular"}
-    </button>
+      {vincular ? "Ligar" : "Desligar"}
+    </BotaoAcao>
   );
 }

@@ -31,7 +31,7 @@ export default async function PedidosPage({
   const { data: pedidosData } = await supabase
     .from("pedidos")
     .select(
-      "id, fornecedor_id, status, conferido_em, conf_colab_em, fornecedores(nome, whatsapp), pedido_itens(id, qtd, preco_unit, produtos(nome, unidade))",
+      "id, fornecedor_id, status, conferido_em, conf_colab_em, enviado_em, enviado_por, fornecedores(nome, whatsapp), pedido_itens(id, qtd, preco_unit, produtos(nome, unidade))",
     )
     .eq("cotacao_id", id);
 
@@ -46,6 +46,8 @@ export default async function PedidosPage({
     status: string | null;
     conferido_em: string | null;
     conf_colab_em: string | null;
+    enviado_em: string | null;
+    enviado_por: string | null;
     fornecedores: { nome?: string; whatsapp?: string | null } | null;
     pedido_itens: PedItem[];
   };
@@ -123,7 +125,7 @@ export default async function PedidosPage({
                   }))}
                 />
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                  <PedidoAcoes texto={texto} whatsapp={ped.fornecedores?.whatsapp ?? null} />
+                  <PedidoAcoes pedidoId={ped.id} texto={texto} whatsapp={ped.fornecedores?.whatsapp ?? null} enviadoEm={ped.enviado_em} enviadoPor={ped.enviado_por} />
                   {mexivel && <ExcluirPedido pedidoId={ped.id} fornecedor={nome} />}
                 </div>
               </div>

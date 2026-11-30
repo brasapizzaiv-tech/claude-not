@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { buscarTodas, buscarPorLotes } from "@/lib/supabase/todas";
 import { prazoPadraoDesde } from "@/lib/cotacao-prazo";
 import { explicarErro } from "@/lib/erro-amigavel";
+import { perfilDaSessao } from "@/lib/sessao";
 
 export async function criarCotacao(formData: FormData) {
   const r = await criarCotacaoId(formData.get("descricao") as string | null, formData.get("contagem_id") as string | null);
@@ -664,6 +665,39 @@ export async function marcarEnviadoCotacao(cotacaoId: string, fornecedorIds: str
   }
   return error ? { ok: false as const } : { ok: true as const };
 }
+// Pedido enviado ao fornecedor pelo WhatsApp (migration 0334): grava quando
+// e quem. Apertar de novo atualiza a hora (reenviou).
+export async function marcarPedidoEnviado(pedidoId: string) {
+  await exigirAcesso("/cotacoes");
+  const supabase = await createClient();
+  const perfil = await perfilDaSessao();
+  const { data, error } = await supabase
+    .from("pedidos")
+    .update({ enviado_em: new Date().toISOString(), enviado_por: perfil?.nome ?? null })
+    .eq("id", pedidoId)
+    .select("cotacao_id")
+    .maybeSingle();
+  if (error) return { ok: false as const, erro: explicarErro(error, "Não consegui marcar como enviado. Tente de novo.") };
+  const cot = (data as { cotacao_id: string | null } | null)?.cotacao_id;
+  if (cot) revalidatePath(`/cotacoes/${cot}/pedidos`);
+  return { ok: true as const };
+}
+
+export async function desmarcarPedidoEnviado(pedidoId: string) {
+  await exigirAcesso("/cotacoes");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("pedidos")
+    .update({ enviado_em: null, enviado_por: null })
+    .eq("id", pedidoId)
+    .select("cotacao_id")
+    .maybeSingle();
+  if (error) return { ok: false as const, erro: explicarErro(error, "Não consegui desmarcar. Tente de novo.") };
+  const cot = (data as { cotacao_id: string | null } | null)?.cotacao_id;
+  if (cot) revalidatePath(`/cotacoes/${cot}/pedidos`);
+  return { ok: true as const };
+}
+
 export async function limparEnviadosCotacao(cotacaoId: string) {
   await exigirAcesso("/cotacoes");
   const supabase = await createClient();
