@@ -349,6 +349,75 @@ export async function definirEntregador(id: string, entregadorId: string | null)
   return { ok: true as const };
 }
 
+// Desfazer o recebimento (30/11/2026: a caixa recebeu em Dinheiro, o cliente
+// queria cartão; o "Desmarcar" só tirava a etiqueta, o dinheiro ficava no caixa
+// e o pinpad depois recusava porque a comanda já estava paga). Agora tira a
+// venda do caixa e volta os itens pra "não pago", pra receber de novo na forma
+// certa. Não desfaz o que precisa de estorno (cartão/Pix da maquininha, Pix do
+// app), fiado/equipe, nota fiscal autorizada nem caixa já fechado.
+export async function desfazerRecebimentoDelivery(id: string) {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const { data: ped } = await supabase.from("delivery_pedidos").select("id, comanda_id, pago, pix_mov_id").eq("id", id).maybeSingle();
+  const p = ped as { comanda_id: string | null; pago: boolean; pix_mov_id: string | null } | null;
+  if (!p) return { ok: false as const, mensagem: "Pedido não encontrado." };
+  if (!p.pago) return { ok: false as const, mensagem: "Este pedido não está recebido. Atualize a tela." };
+  if (p.pix_mov_id) return { ok: false as const, mensagem: "Foi pago no Pix do app: esse dinheiro já caiu na conta e não dá pra desfazer aqui." };
+  if (!p.comanda_id) {
+    await supabase.from("delivery_pedidos").update({ pago: false, pagamentos: null }).eq("id", id);
+    revalidatePath(`/delivery/${id}`);
+    return { ok: true as const };
+  }
+  const { data: movsRaw } = await supabase
+    .from("pdv_caixa_mov")
+    .select("id, caixa_id, forma_pagamento, tef_nsu, descricao")
+    .eq("comanda_id", p.comanda_id)
+    .eq("tipo", "venda");
+  const movs = ((movsRaw as { id: string; caixa_id: string; forma_pagamento: string | null; tef_nsu: string | null; descricao: string | null }[]) ?? [])
+    .filter((m) => (m.descricao ?? "").startsWith("Delivery #"));
+  if (movs.length === 0) {
+    return { ok: false as const, mensagem: "Este pedido foi recebido no caixa do salão. Desfaça por lá (Caixa → Movimentações)." };
+  }
+  if (movs.some((m) => m.tef_nsu)) {
+    return { ok: false as const, mensagem: "Foi cobrado na maquininha: estorne em Caixa → Cartões TEF. Não dá pra só desfazer, o dinheiro já saiu do cartão do cliente." };
+  }
+  const tipos = await formasParaTipo();
+  if (movs.some((m) => ["equipe", "saldo"].includes(tipoDe(m.forma_pagamento ?? "", tipos)))) {
+    return { ok: false as const, mensagem: "Foi lançado na conta (fiado ou compra da equipe). Desfaça na conta da pessoa." };
+  }
+  const { data: caixas } = await supabase.from("pdv_caixas").select("id, status").in("id", [...new Set(movs.map((m) => m.caixa_id))]);
+  if (((caixas as { status: string }[]) ?? []).some((c) => c.status !== "aberto")) {
+    return { ok: false as const, mensagem: "O caixa desse recebimento já foi fechado. Não dá pra desfazer depois do fechamento." };
+  }
+  const { data: notas } = await supabase.from("nfce_emitidas").select("id").eq("status", "autorizado").or(`comanda_id.eq.${p.comanda_id},mov_id.in.(${movs.map((m) => m.id).join(",")})`).limit(1);
+  if (notas && notas.length) {
+    return { ok: false as const, mensagem: "Já saiu nota fiscal desse recebimento. Cancele a nota antes (Fiscal → Notas emitidas)." };
+  }
+
+  // Trava: só um clique desfaz (duas telas juntas apagariam e marcariam duas vezes).
+  const { data: pegou } = await supabase.from("delivery_pedidos").update({ pago: false, pagamentos: null }).eq("id", id).eq("pago", true).select("id");
+  if (!pegou || pegou.length === 0) return { ok: false as const, mensagem: "Este pedido acabou de mudar (em outra tela?). Atualize a tela." };
+  // Itens primeiro (guardando como estavam); a venda sai do caixa por último.
+  const { data: antes } = await supabase.from("pdv_comanda_itens").select("id, pago, valor_pago, base_pago").eq("comanda_id", p.comanda_id);
+  const { error: erroItens } = await supabase.from("pdv_comanda_itens").update({ pago: false, valor_pago: 0, base_pago: 0 }).eq("comanda_id", p.comanda_id);
+  if (erroItens) {
+    await supabase.from("delivery_pedidos").update({ pago: true }).eq("id", id);
+    return { ok: false as const, mensagem: "Não consegui desfazer. Confira a internet e tente de novo." };
+  }
+  const { error: erroDel } = await supabase.from("pdv_caixa_mov").delete().in("id", movs.map((m) => m.id));
+  if (erroDel) {
+    for (const i of (antes as { id: string; pago: boolean; valor_pago: number; base_pago: number }[]) ?? []) {
+      await supabase.from("pdv_comanda_itens").update({ pago: i.pago, valor_pago: i.valor_pago, base_pago: i.base_pago }).eq("id", i.id);
+    }
+    await supabase.from("delivery_pedidos").update({ pago: true }).eq("id", id);
+    return { ok: false as const, mensagem: "Não consegui tirar a venda do caixa. Confira a internet e tente de novo." };
+  }
+  revalidatePath("/delivery");
+  revalidatePath(`/delivery/${id}`);
+  revalidatePath("/salao/caixa");
+  return { ok: true as const };
+}
+
 export async function definirPagoDelivery(id: string, pago: boolean) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();

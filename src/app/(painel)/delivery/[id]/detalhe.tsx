@@ -6,7 +6,7 @@ import { avisar, confirmar, perguntar } from "@/components/dialogo";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { alterarTelefonePedido, definirStatusDelivery, definirEntregador, definirPagoDelivery, enviarStatusWhatsapp, receberDelivery, reimprimirDelivery } from "../actions";
+import { alterarTelefonePedido, definirStatusDelivery, definirEntregador, desfazerRecebimentoDelivery, enviarStatusWhatsapp, receberDelivery, reimprimirDelivery } from "../actions";
 import { dividir, textoPartes, type Parte } from "@/lib/pagamento-dividido";
 import { codigoDaForma, formaPelaBandeira, tefDoTipo, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 import { CobrarPinpad, useAgenteTef } from "@/components/cobrar-pinpad";
@@ -89,6 +89,10 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
   const mapaUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.endereco.logradouro, p.endereco.numero, p.endereco.bairro, p.endereco.cidade].filter(Boolean).join(", "))}`;
 
   const act = (fn: () => Promise<unknown>) => start(async () => { const r = (await fn()) as { ok?: boolean; mensagem?: string; aviso?: string } | undefined; if (r && r.ok === false && r.mensagem) void avisar(r.mensagem); if (r?.ok && r.aviso) void avisar(r.aviso); router.refresh(); });
+  async function desfazerRecebimento() {
+    if (!(await confirmar("Desfazer o recebimento? A venda sai do caixa e o pedido volta pra receber de novo, na forma certa.", { okTexto: "Desfazer recebimento" }))) return;
+    act(() => desfazerRecebimentoDelivery(p.id));
+  }
 
   return (
     <div className="mt-3">
@@ -277,7 +281,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
                   )}
                   <div className="text-xs text-ok-texto">✓ Pago</div>
                 </div>
-                <button onClick={() => act(() => definirPagoDelivery(p.id, false))} disabled={proc} className="btn-mini" title="Só desmarca a etiqueta; o que já entrou no caixa continua lá.">Desmarcar</button>
+                <button onClick={desfazerRecebimento} disabled={proc} className="btn-mini" title="Tira a venda do caixa e deixa o pedido pra receber de novo (ex.: lançou Dinheiro e era cartão).">Desfazer recebimento</button>
               </div>
             ) : cancelado ? (
               <div className="text-sm text-texto-suave">Pedido cancelado.</div>
