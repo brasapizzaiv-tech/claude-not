@@ -31,12 +31,20 @@ function paraServidor(m: Mensagem) {
   return { papel: m.papel, texto: t.slice(0, 3900) };
 }
 
+// A conversa é guardada por usuário (30/11/2026): no mesmo computador, quem
+// entrava depois na mesma aba herdava a conversa de quem saiu.
 const GUARDA = "ajudante_conversa";
+const guardaDe = (usuarioId: string) => `${GUARDA}:${usuarioId}`;
 const EXEMPLOS = ["Como lanço uma sangria no caixa?", "Quanto vendemos ontem?", "Quem está de folga no sábado?"];
 
-function lerGuardado(): Mensagem[] {
+function lerGuardado(usuarioId: string): Mensagem[] {
   try {
-    const v = JSON.parse(sessionStorage.getItem(GUARDA) ?? "[]");
+    sessionStorage.removeItem(GUARDA); // a chave antiga, sem dono
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(`${GUARDA}:`) && k !== guardaDe(usuarioId)) sessionStorage.removeItem(k);
+    }
+    const v = JSON.parse(sessionStorage.getItem(guardaDe(usuarioId)) ?? "[]");
     return Array.isArray(v)
       ? v
           .filter((m) => m && (m.papel === "usuario" || m.papel === "ajudante") && typeof m.texto === "string")
@@ -90,7 +98,7 @@ function Resposta({ texto }: { texto: string }) {
   return <div className="space-y-2">{blocos}</div>;
 }
 
-export function Ajudante() {
+export function Ajudante({ usuarioId }: { usuarioId: string }) {
   const tela = usePathname();
   const [aberto, setAberto] = useState(false);
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
@@ -109,17 +117,17 @@ export function Ajudante() {
   function abrir() {
     if (!carregado.current) {
       carregado.current = true;
-      setMensagens(lerGuardado());
+      setMensagens(lerGuardado(usuarioId));
     }
     setAberto(true);
   }
   useEffect(() => {
     if (!carregado.current) return;
     try {
-      sessionStorage.setItem(GUARDA, JSON.stringify(mensagens.slice(-20)));
+      sessionStorage.setItem(guardaDe(usuarioId), JSON.stringify(mensagens.slice(-20)));
     } catch {}
     fim.current?.scrollIntoView({ block: "end" });
-  }, [mensagens]);
+  }, [mensagens, usuarioId]);
   useEffect(() => {
     if (!aberto) return;
     campo.current?.focus();

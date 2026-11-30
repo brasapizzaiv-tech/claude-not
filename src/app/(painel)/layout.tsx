@@ -114,7 +114,7 @@ export default async function PainelLayout({
         <NomeEmpresaProvider nome={marca.nome} curto={marca.nomeCurto}><AbasArea conjuntos={abasVisiveis} />{children}</NomeEmpresaProvider>
       </main>
       {/* Ajudante (IA): só aparece quando a chave da Anthropic está configurada. */}
-      {process.env.ANTHROPIC_API_KEY ? <Ajudante /> : null}
+      {process.env.ANTHROPIC_API_KEY ? <Ajudante key={user.id} usuarioId={user.id} /> : null}
     </div>
   );
 }
