@@ -15,7 +15,7 @@ import { LembretesHoje } from "./lembretes-hoje";
 import { SairEu } from "./sair-eu";
 import { RenovarAcesso } from "./renovar-acesso";
 import { AvisosCelular } from "./avisos-celular";
-import { EntregaObrigatoria } from "./entrega-obrigatoria";
+import { EntregasDoDia } from "./entregas-do-dia";
 import { pontoAResponder } from "@/lib/ponto-espelho";
 import { buscarTodas } from "@/lib/supabase/todas";
 import { modulosDaEmpresa } from "@/lib/modulos-empresa";
@@ -23,14 +23,23 @@ import { empresaTem, type ModuloKey } from "@/lib/permissoes";
 
 const agoraMs = () => Date.now(); // fora do componente (regra de pureza)
 
-// Pedidos que a pessoa TEM que responder agora (migration 0228): cobrados, sem
-// conferência nem "não veio", dia da entrega até hoje e fora do "ainda não
-// chegou" (2 h). Os mais atrasados primeiro.
-function entregasObrigatorias(pedidos: PedidoColab[], hoje: string) {
+// Entregas esperadas (migration 0336): pedidos cobrados, ainda sem conferir,
+// já feitos (data até hoje). `cobrar` = previsto até hoje, sem "não veio" e
+// fora do "ainda não chegou" (que agora vale até amanhã).
+function entregasEsperadas(pedidos: PedidoColab[], hoje: string) {
   const agora = agoraMs();
-  return pedidos
-    .filter((p) => p.cobrar && (p.status === "rascunho" || p.status === "enviado") && !p.conf_em && !p.nao_veio_em && !!p.entrega && p.entrega <= hoje && (!p.adiado_ate || new Date(p.adiado_ate).getTime() <= agora))
-    .sort((a, b) => String(a.entrega).localeCompare(String(b.entrega)));
+  const espera = pedidos
+    .filter((p) => p.cobrar && (p.status === "rascunho" || p.status === "enviado") && !p.conf_em && p.data <= hoje)
+    .sort((a, b) => String(a.entrega ?? a.data).localeCompare(String(b.entrega ?? b.data)));
+  const cobrar = espera
+    .filter((p) => !p.nao_veio_em && !!p.entrega && p.entrega <= hoje && (!p.adiado_ate || new Date(p.adiado_ate).getTime() <= agora))
+    .map((p) => p.id);
+  return { espera, cobrar };
+}
+// Depois das 15 h (Brasília) a lista abre sozinha se tem o que responder.
+const HORA_DE_COBRAR = 15;
+function horaSP() {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
 }
 
 export async function generateMetadata({
@@ -140,7 +149,7 @@ export default async function AppColaboradorPage({
   const admin = createAdminClient();
   const [{ data: folgaProf }, { data: colab }] = await Promise.all([
     admin.from("folgas_funcionarios").select("id").eq("token", token).eq("ativo", true).maybeSingle(),
-    admin.from("colaboradores").select("id, faz_contagem, faz_etiquetas, faz_contas, faz_garcom, faz_cardapio, faz_cofre, faz_recepcao, checklist_setores, bate_ponto, empresa_id").eq("token", token).maybeSingle(),
+    admin.from("colaboradores").select("id, faz_contagem, cobra_entregas, faz_etiquetas, faz_contas, faz_garcom, faz_cardapio, faz_cofre, faz_recepcao, checklist_setores, bate_ponto, empresa_id").eq("token", token).maybeSingle(),
   ]);
   // Cada atalho só aparece se a caixinha da pessoa está marcada E a empresa
   // contratou o módulo (empresas.modulos, 0322; NULL = todos, a Brasa).
@@ -158,6 +167,7 @@ export default async function AppColaboradorPage({
   const fazChecklist = ((colab?.checklist_setores as string[] | null) ?? []).length > 0 && tem("checklists");
   const temConferencia = (colab?.faz_contagem ?? true) && tem("conferencia");
   const temRetiradas = tem("retiradas");
+  const entregas = entregasEsperadas(pedidos, hojeSP());
   const temSolicitacoes = tem("solicitacoes");
   const temLembretes = tem("lembretes");
 
@@ -240,7 +250,16 @@ export default async function AppColaboradorPage({
       {/^\d{4}$/.test(pinCookie) && <RenovarAcesso token={token} />}
       <AvisosCelular token={token} />
       <LembretesHoje token={token} itens={lembretes} />
-      {temConferencia && <EntregaObrigatoria token={token} pedidos={entregasObrigatorias(pedidos, hojeSP())} produtos={produtos} hoje={hojeSP()} />}
+      {temConferencia && entregas.espera.length > 0 && (
+        <EntregasDoDia
+          token={token}
+          pedidos={entregas.espera}
+          produtos={produtos}
+          hoje={hojeSP()}
+          cobrarIds={entregas.cobrar}
+          obrigar={colab?.cobra_entregas !== false && horaSP() >= HORA_DE_COBRAR}
+        />
+      )}
       {temFolga && (
         <Link
           href={`/folga/${token}`}

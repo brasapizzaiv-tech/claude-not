@@ -80,7 +80,7 @@ export async function avisosDaManha(): Promise<{ pessoas: number; enviados: numb
   const comApp = [...new Set(((disp as { colaborador_id: string }[]) ?? []).map((d) => d.colaborador_id))];
   if (comApp.length === 0) return { pessoas: 0, enviados: 0 };
   const [{ data: colabs }, { data: ls }, { data: peds }] = await Promise.all([
-    admin.from("colaboradores").select("id, empresa_id, checklist_setores, faz_contagem").in("id", comApp).eq("ativo", true),
+    admin.from("colaboradores").select("id, empresa_id, checklist_setores, faz_contagem, cobra_entregas").in("id", comApp).eq("ativo", true),
     admin.from("lembretes").select("*").eq("ativo", true),
     admin.from("pedidos").select("id, empresa_id, status, conf_colab_em, nao_veio_em, cobrar_conf, aviso_encerrado_em, dia_entrega:pedido_dia_entrega, fornecedores(nome)")
       .eq("cobrar_conf", true).is("conf_colab_em", null).is("nao_veio_em", null).is("aviso_encerrado_em", null).in("status", ["rascunho", "enviado"]),
@@ -89,10 +89,11 @@ export async function avisosDaManha(): Promise<{ pessoas: number; enviados: numb
   type Ped = { empresa_id: string; dia_entrega: string | null; fornecedores: { nome: string } | { nome: string }[] | null };
   const pedidosHoje = ((peds as Ped[]) ?? []).filter((p) => String(p.dia_entrega ?? "").slice(0, 10) === hoje);
   let pessoas = 0, enviados = 0, semEntrega = 0;
-  for (const c of (colabs as (Colab & { empresa_id: string })[]) ?? []) {
+  for (const c of (colabs as (Colab & { empresa_id: string; cobra_entregas?: boolean | null })[]) ?? []) {
     const meus = lembretesDaPessoa(lembretes.filter((x) => x.empresa === c.empresa_id).map((x) => x.l), { id: c.id, setores: c.checklist_setores ?? [] }, hoje, new Set())
       .filter((x) => x.dia === hoje);
-    const forn = c.faz_contagem
+    // Quem não é cobrado pela lista de entregas (0336, o dono) não recebe o "Chega hoje".
+    const forn = c.faz_contagem && c.cobra_entregas !== false
       ? pedidosHoje.filter((p) => p.empresa_id === c.empresa_id).map((p) => (Array.isArray(p.fornecedores) ? p.fornecedores[0]?.nome : p.fornecedores?.nome) ?? "fornecedor")
       : [];
     if (meus.length === 0 && forn.length === 0) continue;

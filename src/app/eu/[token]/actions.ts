@@ -73,9 +73,9 @@ export async function conferirPedidoColab(
   return { ok: !!data?.ok };
 }
 
-// Resposta à pergunta obrigatória do dia da entrega sem conferir:
-// "adiar" (ainda não chegou, pergunta de novo em 2 h) ou "nao_veio" (vai pro
-// mural do escritório). Migration 0228.
+// Resposta à lista de entregas sem conferir: "adiar" (ainda não chegou,
+// pergunta de novo amanhã — 0336; era 2 h no 0228) ou "nao_veio" (vai pro
+// mural do escritório).
 export async function responderEntregaColab(token: string, pedidoId: string, resposta: "adiar" | "nao_veio", obs?: string) {
   const jar = await cookies();
   const pin = jar.get(`eu_${token}`)?.value ?? "";
@@ -88,6 +88,14 @@ export async function responderEntregaColab(token: string, pedidoId: string, res
     p_obs: obs ?? null,
   });
   return { ok: !!data?.ok };
+}
+
+// "Os outros ainda não chegaram": adia de uma vez tudo o que estava sendo
+// cobrado na lista (0336). Cada pedido passa pela mesma RPC (confere PIN e empresa).
+export async function adiarEntregasColab(token: string, pedidoIds: string[]) {
+  const ids = [...new Set(pedidoIds)].slice(0, 60);
+  const rs = await Promise.all(ids.map((id) => responderEntregaColab(token, id, "adiar")));
+  return { ok: rs.every((r) => r.ok) };
 }
 
 // Adiciona um item que veio a mais na conferência do colaborador.

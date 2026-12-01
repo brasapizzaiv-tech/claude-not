@@ -382,7 +382,8 @@ Enquanto não decidir, a data fica "Ainda não decidido" e as telas mostram "a d
 - Desligar a pessoa corta o acesso ao app na hora.
 
 ### O que aparece no app (pelas caixinhas do cadastro)
-- **Faz contagem de estoque**: contagens e a conferência obrigatória de entregas (Chegou / Ainda não / Não veio).
+- **Faz contagem de estoque**: contagens e a lista de entregas esperadas no app (Chegou / Não veio).
+- **Cobrar as entregas no app** (logo abaixo): desmarcado, a lista não abre sozinha pra pessoa (ela ainda vê e confere pelo cartão "Entregas esperadas") e ela não recebe o aviso "Chega hoje" no celular.
 - **Faz etiquetas**: etiquetas e "Vencimentos das etiquetas".
 - **Contas a pagar** (gerencial): ver boletos e dar baixa.
 - **Garçom**: "Modo garçom" (mesas, pedidos e conta) e "Rodízio".

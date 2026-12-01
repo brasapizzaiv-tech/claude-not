@@ -57,7 +57,7 @@ export function PedidosColab({
   // 7 dias sem conferir vai pra aba "Antigos" (o banco já corta os com +10 dias).
   const hojeMs = new Date().getTime();
   const idade = (p: PedidoColab) => {
-    const [y, m, d] = (p.prazo_entrega ?? p.data).split("-").map(Number);
+    const [y, m, d] = (p.entrega ?? p.prazo_entrega ?? p.data).split("-").map(Number);
     return Math.floor((hojeMs - Date.UTC(y, m - 1, d)) / 86400000);
   };
   const pendentes = pedidos.filter((p) => !p.conf_em && idade(p) <= 7);

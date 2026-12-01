@@ -39,6 +39,8 @@ export type Colaborador = {
   pin: string | null;
   ativo: boolean;
   faz_contagem: boolean;
+  /** Faz contagem mas a lista de entregas não abre sozinha pra ele (0336). */
+  cobra_entregas?: boolean;
   faz_etiquetas: boolean;
   faz_contas?: boolean;
   faz_garcom?: boolean;

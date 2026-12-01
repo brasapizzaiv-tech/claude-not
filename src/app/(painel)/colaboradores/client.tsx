@@ -698,6 +698,12 @@ function EditModal({ editando, onClose, setoresChecklist = [], horarios = [], mo
               <input type="checkbox" name="faz_contagem" defaultChecked={editando ? editando.faz_contagem : false} /> Faz contagem de estoque
             </label>
           )}
+          {tem("conferencia") && (
+            <label className="ml-6 flex items-center gap-2 text-sm">
+              <input type="hidden" name="cobra_entregas_campo" value="1" />
+              <input type="checkbox" name="cobra_entregas" defaultChecked={editando ? editando.cobra_entregas !== false : true} /> Cobrar as entregas no app (a lista abre sozinha depois das 15 h)
+            </label>
+          )}
           {tem("etiquetas") && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="faz_etiquetas" defaultChecked={editando ? editando.faz_etiquetas : false} /> Faz etiquetas (gerar / dar baixa)
