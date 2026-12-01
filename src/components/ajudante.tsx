@@ -286,10 +286,16 @@ export function Ajudante({ usuarioId }: { usuarioId: string }) {
           ref={botao}
           type="button"
           onClick={abrir}
-          className="btn-secundario fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 rounded-full px-5"
+          // Fechado é só a bolinha com o "?": a palavra Ajuda abre ao passar o
+          // mouse, pra não tampar o valor da última linha da tela (01/12).
+          className="btn-secundario group fixed bottom-5 right-5 z-30 inline-flex items-center rounded-full !gap-0 !px-[14px]"
           aria-label="Abrir o Ajudante do sistema"
+          title="Ajuda"
         >
-          <Icone nome="duvida" tamanho={18} /> Ajuda
+          <Icone nome="duvida" tamanho={18} />
+          <span className="max-w-0 overflow-hidden whitespace-nowrap transition-[max-width,margin] duration-200 group-hover:ml-2 group-hover:max-w-[4rem] group-focus-visible:ml-2 group-focus-visible:max-w-[4rem] motion-reduce:transition-none">
+            Ajuda
+          </span>
         </button>
       )}
       {aberto && (

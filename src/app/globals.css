@@ -522,7 +522,9 @@ optgroup {
      o que sobra de largura vira colunas, não espaço vazio. */
   .pagina { width: 100%; padding: 20px 16px 32px; }
   @media (min-width: 640px) { .pagina { padding: 24px 24px 36px; } }
-  @media (min-width: 1024px) { .pagina { padding: 26px 30px 40px; } }
+  /* Embaixo sobra 96px no computador: o botão Ajuda fica no canto e a
+     última linha da tela tem que poder rolar acima dele (01/12/2026). */
+  @media (min-width: 1024px) { .pagina { padding: 26px 30px 96px; } }
   /* Abas da área (Etapa 3 dos menus): mesma margem dos lados da moldura; a
      tela logo abaixo encosta mais (o respiro de cima já está nas abas). */
   .abas-area { width: 100%; padding: 16px 16px 0; }
