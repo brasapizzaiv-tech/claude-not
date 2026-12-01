@@ -61,6 +61,12 @@ export function CardapioApp({
     setMarcas((m) => ({ ...m, [k]: m[k].includes(nome) ? m[k].filter((n) => n !== nome) : [...m[k], nome] }));
     setSujoBuffet(true);
   };
+  // Pratos fora do buffet: não entram no bloco Cardápio do dia da TV nem no site (só marmita; 0335).
+  const [fora, setFora] = useState<string[]>(() => cardapio?.fora_do_buffet ?? []);
+  const alternarBuffet = (nome: string) => {
+    setFora((f) => (f.includes(nome) ? f.filter((n) => n !== nome) : [...f, nome]));
+    setSujoBuffet(true);
+  };
   const [busca, setBusca] = useState<Record<Grupo, string>>({ proteinas: "", carboidratos: "", especial: "" });
   const status = statusCardapio(cardapio);
   // Prato repetido (mesmo ingrediente de destaque ou preparo), pelo que a IA
@@ -84,6 +90,7 @@ export function CardapioApp({
     proteinas: sel.proteinas.join("\n"), carboidratos: sel.carboidratos.join("\n"), especial: sel.especial.join("\n"),
     preco_livre: sugerido?.livre ?? cardapio?.preco_livre ?? null, preco_kg: sugerido?.kg ?? cardapio?.preco_kg ?? null,
     marmitas: marcas,
+    fora_do_buffet: fora,
   });
   function addItem(g: Grupo, nome: string) {
     const n = limparNomePrato(nome);
@@ -97,6 +104,7 @@ export function CardapioApp({
     const nome = sel[g][i];
     setSel((s) => ({ ...s, [g]: s[g].filter((_, j) => j !== i) }));
     setMarcas((m) => ({ tradicional: m.tradicional.filter((n) => n !== nome), dia: m.dia.filter((n) => n !== nome), premium: m.premium.filter((n) => n !== nome) }));
+    setFora((f) => f.filter((n) => n !== nome));
     setSujoBuffet(true);
   }
   // Sugestões: antes de digitar, os mais usados do grupo; digitando, filtra.
@@ -216,13 +224,20 @@ export function CardapioApp({
                 {sel[g].map((nome, i) => (
                   <li key={i} className="rounded-cartao bg-superficie-suave px-3 py-2 text-base text-texto">
                     <div className="flex items-center justify-between gap-2">
-                      <span>
+                      <span className={fora.includes(nome) ? "text-texto-fraco" : ""}>
                         {nome}
                         {repetidoDe.get(norm(nome))?.map((c) => (
                           <span key={c.tipo + c.chave} className="pilula-urgente ml-2 align-middle text-xs">repete {c.chave}</span>
                         ))}
                       </span>
                       <button type="button" onClick={() => tirarItem(g, i)} className="h-9 w-9 shrink-0 rounded-controle text-lg text-urgente-texto" aria-label="tirar">✕</button>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <button type="button" onClick={() => alternarBuffet(nome)} aria-pressed={!fora.includes(nome)}
+                        className={`min-h-11 rounded-full px-3 text-sm font-semibold ${!fora.includes(nome) ? "bg-painel-foco-fundo text-painel-foco-texto" : "border border-dashed border-borda-forte text-texto-fraco line-through"}`}>
+                        {!fora.includes(nome) ? "✓ " : ""}Buffet
+                      </button>
+                      {!fora.includes(nome) ? null : <span className="text-xs text-texto-fraco">só marmita</span>}
                     </div>
                     {g !== "especial" && (
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">

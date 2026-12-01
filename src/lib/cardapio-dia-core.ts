@@ -32,6 +32,9 @@ export type DadosCardapio = {
   // Em quais marmitas do delivery vai cada prato (migration 0265). Ausente =
   // não mexe no que estava gravado.
   marmitas?: Marmitas | null;
+  // Pratos que NÃO entram no bloco Cardápio do dia da TV nem no site (só marmita; 0335). Ausente =
+  // não mexe no que estava gravado.
+  fora_do_buffet?: string[];
 };
 
 export type CardapioDia = {
@@ -47,6 +50,7 @@ export type CardapioDia = {
   alterado_em: string | null;
   alterado_por: string | null;
   marmitas?: Marmitas | null;
+  fora_do_buffet?: string[] | null;
 };
 export type StatusCardapio = "vazio" | "rascunho" | "publicado" | "alterado";
 export type ItemCatalogo = {
@@ -134,6 +138,7 @@ export async function salvarCardapioDia(db: Db, data: string, d: DadosCardapio, 
       preco_livre: d.preco_livre,
       preco_kg: d.preco_kg,
       ...(d.marmitas !== undefined ? { marmitas: marmitasDoDia(d) } : {}),
+      ...(d.fora_do_buffet !== undefined ? { fora_do_buffet: foraDoDia(d) } : {}),
       publicado: atual?.publicado ?? false,
       atualizado_em: agora,
       alterado_em: agora,
@@ -157,6 +162,19 @@ function marmitasDoDia(d: DadosCardapio): Marmitas | null {
   const no = new Set([...linhas(d.proteinas), ...linhas(d.carboidratos)]);
   const so = (l?: string[]) => (l ?? []).filter((n) => no.has(n));
   return { tradicional: so(d.marmitas.tradicional), dia: so(d.marmitas.dia), premium: so(d.marmitas.premium) };
+}
+
+// Só guarda como "fora da TV e do site" prato que está no dia.
+function foraDoDia(d: DadosCardapio): string[] {
+  const no = new Set([...linhas(d.proteinas), ...linhas(d.carboidratos), ...linhas(d.especial)]);
+  return [...new Set((d.fora_do_buffet ?? []).filter((n) => no.has(n)))];
+}
+
+/** Lista do buffet (bloco Cardápio do dia da TV e site): tira o que é só da marmita (0335). Marmitas Kern e saladas não passam por aqui. */
+export function soBuffet(lista: string[], fora: string[] | null | undefined): string[] {
+  if (!fora || fora.length === 0) return lista;
+  const f = new Set(fora);
+  return lista.filter((n) => !f.has(n));
 }
 
 // Publica o que está gravado (salve antes). Site e TV passam a mostrar.
@@ -449,13 +467,14 @@ const ORDEM_SALADAS = [...CATEGORIAS_SALADA];
 // e não pode puxar o cliente admin do banco.)
 export async function montarCardapioDia(db: Db, dia: string, kern: KernDia | null): Promise<CardapioTv> {
   const [{ data: cd }, { data: salDia }, { data: salSemana }] = await Promise.all([
-    db.from("cardapio_dia").select("proteinas, carboidratos, especial, publicado").eq("data", dia).maybeSingle(),
+    db.from("cardapio_dia").select("proteinas, carboidratos, especial, publicado, fora_do_buffet").eq("data", dia).maybeSingle(),
     db.from("cardapio_dia_saladas").select("saladas_base(nome, categoria, ativo)").eq("data", dia),
     db.from("saladas_semana").select("saladas_base(nome, categoria, ativo)").eq("dow", diaSemanaIso(dia)),
   ]);
   const sal = (salDia && salDia.length > 0) ? salDia : salSemana;
-  const c = cd as { proteinas: string | null; carboidratos: string | null; especial: string | null; publicado: boolean } | null;
-  const buffet = c ? { proteinas: linhas(c.proteinas), carboidratos: linhas(c.carboidratos), especial: linhas(c.especial), publicado: !!c.publicado } : null;
+  const c = cd as { proteinas: string | null; carboidratos: string | null; especial: string | null; publicado: boolean; fora_do_buffet?: string[] | null } | null;
+  const fora = c?.fora_do_buffet ?? null;
+  const buffet = c ? { proteinas: soBuffet(linhas(c.proteinas), fora), carboidratos: soBuffet(linhas(c.carboidratos), fora), especial: soBuffet(linhas(c.especial), fora), publicado: !!c.publicado } : null;
   const grupos = new Map<string, string[]>();
   type SalRow = { saladas_base: { nome: string; categoria: string; ativo: boolean } | { nome: string; categoria: string; ativo: boolean }[] | null };
   for (const r of ((sal as unknown as SalRow[]) ?? [])) {

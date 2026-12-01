@@ -131,9 +131,14 @@ export function EditorCardapio({
   });
   // Em quais marmitas do delivery vai cada prato (do lado do prato; 0265).
   const [marcas, setMarcas] = useState(() => marcasDoDia(atual?.marmitas, [...paraLinhas(atual?.proteinas ?? null), ...paraLinhas(atual?.carboidratos ?? null)], dow));
+  // Pratos fora do buffet: não entram no bloco Cardápio do dia da TV nem no site (só marmita; 0335).
+  const [fora, setFora] = useState<string[]>(() => atual?.fora_do_buffet ?? []);
+  const alternarBuffet = (nome: string) => setFora((f) => (f.includes(nome) ? f.filter((n) => n !== nome) : [...f, nome]));
   function mudarBloco(g: Grupo, novos: string[]) {
     const antes = sel[g];
     setSel((s) => ({ ...s, [g]: novos }));
+    const saiu = antes.filter((n) => !novos.includes(n));
+    if (saiu.length) setFora((f) => f.filter((n) => !saiu.includes(n)));
     if (g === "especial") return;
     setMarcas((m) => {
       let r = m;
@@ -169,6 +174,7 @@ export function EditorCardapio({
           preco_livre: numero(precos.livre),
           preco_kg: numero(precos.kg),
           marmitas: marcas,
+          fora_do_buffet: fora,
         },
         publicar,
       );
@@ -220,6 +226,7 @@ export function EditorCardapio({
       especial: paraLinhas(origem.especial),
     });
     setMarcas(marcasDoDia(origem.marmitas, [...paraLinhas(origem.proteinas), ...paraLinhas(origem.carboidratos)], dow));
+    setFora(origem.fora_do_buffet ?? []);
     setPrecos({
       livre: texto(p?.livre ?? origem.preco_livre ?? null),
       kg: texto(p?.kg ?? origem.preco_kg ?? null),
@@ -315,6 +322,7 @@ export function EditorCardapio({
                 escolhidos={sel[b.grupo]}
                 aoMudar={(novos) => mudarBloco(b.grupo, novos)}
                 marmitas={b.grupo === "especial" ? undefined : { marcas, alternar: alternarMarca, sabado: dow === 6 }}
+                tvSite={{ fora, alternar: alternarBuffet }}
                 custoDe={custos ? (nome) => custos[chavePrato(b.grupo, nome)] : undefined}
               />
             ))}
@@ -323,7 +331,7 @@ export function EditorCardapio({
           {/* Marmitas do delivery: quantos pratos vão em cada uma */}
           <div className="mt-4 cartao p-4 text-sm">
             <div className="rotulo mb-1">Marmitas do delivery</div>
-            <p className="text-xs text-texto-suave">Do lado de cada prato, marque em quais marmitas ele vai. Ao publicar o cardápio de hoje, as marmitas do app e do delivery já mostram esses pratos.</p>
+            <p className="text-xs text-texto-suave">Do lado de cada prato, marque em quais marmitas ele vai. Ao publicar o cardápio de hoje, as marmitas do app e do delivery já mostram esses pratos. Prato que vai só na marmita (do delivery ou da Kern): desligue o <b>Buffet</b> dele. Ele sai do bloco Cardápio do dia da TV e do site; marmitas e saladas da TV continuam iguais.</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {MARMITAS.filter((m) => !m.soSabado || dow === 6).map((m) => {
                 const n = marcas[m.k].length;
@@ -546,6 +554,7 @@ function BlocoItens({
   escolhidos,
   aoMudar,
   marmitas,
+  tvSite,
   custoDe,
 }: {
   titulo: string;
@@ -557,6 +566,8 @@ function BlocoItens({
   custoDe?: (nome: string) => CustoPrato | undefined;
   /** Proteínas e acompanhamentos: em quais marmitas do delivery o prato vai. */
   marmitas?: { marcas: Record<QualMarmita, string[]>; alternar: (k: QualMarmita, nome: string) => void; sabado: boolean };
+  /** Se o prato aparece no bloco Cardápio do dia da TV e no site (desligado = só marmita). */
+  tvSite?: { fora: string[]; alternar: (nome: string) => void };
 }) {
   const [busca, setBusca] = useState("");
 
@@ -609,7 +620,17 @@ function BlocoItens({
               key={nome}
               className="flex items-center gap-2 rounded-controle bg-superficie-suave px-2.5 py-1.5 text-sm text-zinc-800 dark:text-zinc-200"
             >
-              <span className="flex-1">{nome}</span>
+              <span className={`flex-1 ${tvSite?.fora.includes(nome) ? "text-texto-fraco" : ""}`}>{nome}</span>
+              {tvSite && (() => {
+                const on = !tvSite.fora.includes(nome);
+                return (
+                  <button type="button" onClick={() => tvSite.alternar(nome)} aria-pressed={on}
+                    title={on ? "Aparece no Cardápio do dia da TV e no site. Clique se vai só na marmita." : "Só marmita: não aparece no Cardápio do dia da TV nem no site. Clique pra mostrar."}
+                    className={`min-h-8 rounded-full px-2 text-mini font-semibold ${on ? "bg-painel-foco-fundo text-painel-foco-texto" : "border border-dashed border-borda-forte text-texto-fraco line-through"}`}>
+                    Buffet
+                  </button>
+                );
+              })()}
               {custoDe && (() => {
                 const c = custoDe(nome);
                 return c

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { empresaAtualId } from "@/lib/empresa";
-import { precosBuffet, type Db } from "@/lib/cardapio-dia-core";
+import { precosBuffet, soBuffet, type Db } from "@/lib/cardapio-dia-core";
 
 // Cardápio do dia para o site público (a página é estática, então quem lê o
 // banco é o servidor). Devolve o de hoje; se hoje ainda não foi publicado,
@@ -26,7 +26,7 @@ export async function GET() {
 
   const { data } = await supabase
     .from("cardapio_dia")
-    .select("data, proteinas, carboidratos, especial, preco_livre, preco_kg")
+    .select("data, proteinas, carboidratos, especial, preco_livre, preco_kg, fora_do_buffet")
     .eq("publicado", true)
     .gte("data", hoje)
     .order("data")
@@ -40,6 +40,7 @@ export async function GET() {
         especial: string | null;
         preco_livre: number | null;
         preco_kg: number | null;
+        fora_do_buffet?: string[] | null;
       }
     | undefined;
 
@@ -55,9 +56,10 @@ export async function GET() {
     tem: true,
     hoje: c.data === hoje,
     data: c.data,
-    proteinas: linhas(c.proteinas),
-    carboidratos: linhas(c.carboidratos),
-    especial: linhas(c.especial),
+    // Prato só da marmita (0335) não sai no site.
+    proteinas: soBuffet(linhas(c.proteinas), c.fora_do_buffet),
+    carboidratos: soBuffet(linhas(c.carboidratos), c.fora_do_buffet),
+    especial: soBuffet(linhas(c.especial), c.fora_do_buffet),
     preco_livre: p?.livre ?? c.preco_livre,
     preco_kg: p?.kg ?? c.preco_kg,
   }, semCache);
