@@ -35,6 +35,43 @@ export type ViaEntrega = {
   qr: string | null;
 };
 
+// Etapa de combo vem como "Marmita do Dia · Carne" (ou "1ª Marmita do Dia ·
+// Carne"): separa de qual marmita é e qual é a etapa.
+function separarEtapa(l: string): { grupo: string | null; etapa: string } {
+  const t = l.replace(/^»\s*/, "").trim();
+  const i = t.indexOf(" · ");
+  return i > 0 ? { grupo: t.slice(0, i).trim(), etapa: t.slice(i + 3).trim() } : { grupo: null, etapa: t };
+}
+
+/**
+ * Quantos volumes vão na sacola (01/12/2026, pedido do Rafael): cada marmita
+ * conta 1 (o que vai dentro dela — pratos, carne, adicionais — não conta), e
+ * salada, sobremesa e bebida contam cada uma, porque vão em pote/lata à parte.
+ * Produto simples (lata, pizza) conta a quantidade.
+ */
+export function volumesDoItem(descricao: string, qtd: number): number {
+  const q = Number.isInteger(qtd) && qtd > 0 ? qtd : 1;
+  const linhas = String(descricao || "").split("\n");
+  const marmitas = new Set<string>();
+  let separados = 0;
+  let etapa = "";
+  for (const l of linhas.slice(1)) {
+    if (l.startsWith("»")) {
+      const e = separarEtapa(l);
+      if (e.grupo && /marmita/i.test(e.grupo)) marmitas.add(e.grupo);
+      etapa = e.etapa;
+      continue;
+    }
+    if (!/^-\s*/.test(l) || !etapa) continue;
+    const texto = l.replace(/^-\s*/, "");
+    const n = Number(texto.match(/^(\d+)\s*[×x]\s/i)?.[1] ?? 1);
+    if (/salada/i.test(etapa)) { if (!/^(n[ãa]o|sem)\b/i.test(texto.replace(/^salada:\s*/i, ""))) separados += n; }
+    else if (/sobremesa|doce/i.test(etapa)) separados += n;
+    else if (/refri|bebida|[áa]gua|suco|cerveja/i.test(etapa)) separados += n;
+  }
+  return q * (Math.max(1, marmitas.size) + separados);
+}
+
 export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise<Buffer> {
   const W = larguraMm * MM;
   const pad = 10; // margem maior: o caixa cortava a última letra da direita
@@ -89,7 +126,7 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
       doc.moveTo(pad, y).lineTo(W - pad, y).lineWidth(1.5).stroke("#000");
       y += 6;
     }
-    nProdutos += Number.isInteger(it.qtd) ? it.qtd : 1;
+    nProdutos += volumesDoItem(it.descricao, it.qtd);
     const [nome, ...resto] = linhasComSabores(it.descricao); // um sabor por linha
     const valor = it.preco * it.qtd;
     subtotal += valor;
@@ -101,11 +138,23 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
     doc.text(titulo, pad, y, { width: cw - 58 });
     doc.fontSize(12).text(brl(valor), W - pad - 55, y + 1, { width: 55, align: "right" });
     y += Math.max(altNome, 15) + 1;
+    // Combo com mais de uma marmita: o nome da marmita sai uma vez, antes das
+    // etapas dela; com uma só, nem sai (o nome do combo já diz). Nunca repete
+    // "Marmita do Dia ·" em toda etapa (01/12/2026).
+    const grupos = new Set(resto.filter((l) => l.startsWith("» ")).map((l) => separarEtapa(l).grupo).filter(Boolean));
+    let grupoAtual: string | null = null;
     for (const l of resto) {
       if (l.startsWith("» ")) {
+        const e = separarEtapa(l);
+        if (grupos.size > 1 && e.grupo && e.grupo !== grupoAtual) {
+          y += 4;
+          doc.font("Helvetica-Bold").fontSize(11.5).text(e.grupo.toUpperCase(), pad, y, { width: cw });
+          y = doc.y + 1;
+        }
+        grupoAtual = e.grupo;
         // Etapa sublinhada (sem moldura: moldura é só pros avisos).
         y += 3;
-        const tit = l.slice(2).toUpperCase();
+        const tit = e.etapa.toUpperCase();
         doc.font("Helvetica-Bold").fontSize(10);
         const wT = Math.min(cw - 6, doc.widthOfString(tit));
         const hT = doc.heightOfString(tit, { width: cw - 6 });
@@ -114,7 +163,8 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
         y += hT + 3;
         continue;
       }
-      doc.font("Helvetica-Bold").fontSize(10).text(`     ${l.replace(/^-\s*/, "")}`, pad, y, { width: cw });
+      // Recuo pela posição (não por espaços): a linha que quebra fica alinhada.
+      doc.font("Helvetica-Bold").fontSize(10).text(l.replace(/^-\s*/, ""), pad + 14, y, { width: cw - 14 });
       y = doc.y;
     }
     y += 3;
