@@ -78,36 +78,47 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
   if (d.referencia) { doc.font("Helvetica-Bold").fontSize(10).text(`Ref.: ${d.referencia}`, pad, y, { width: cw }); y = doc.y; }
   y += 4; linha();
 
+  // Cada produto separado por uma linha cheia; o nome do produto sai maior e
+  // em maiúsculas, e a etapa (PRATOS QUENTES, CARNE…) só sublinhada — as
+  // molduras iguais em tudo confundiam marmita com etapa (01/12/2026).
   let subtotal = 0;
-  for (const it of d.itens) {
+  let nProdutos = 0;
+  d.itens.forEach((it, idx) => {
+    if (idx > 0) {
+      y += 2;
+      doc.moveTo(pad, y).lineTo(W - pad, y).lineWidth(1.5).stroke("#000");
+      y += 6;
+    }
+    nProdutos += Number.isInteger(it.qtd) ? it.qtd : 1;
     const [nome, ...resto] = linhasComSabores(it.descricao); // um sabor por linha
     const valor = it.preco * it.qtd;
     subtotal += valor;
     const q = Number.isInteger(it.qtd) ? `${it.qtd}x ` : "";
     // Nome comprido (combo) quebra: a próxima linha começa depois dele, não do valor.
-    doc.font("Helvetica-Bold").fontSize(11);
-    const altNome = doc.heightOfString(`${q}${nome}`, { width: cw - 58 });
-    doc.text(`${q}${nome}`, pad, y, { width: cw - 58 });
-    doc.text(brl(valor), W - pad - 55, y, { width: 55, align: "right" });
-    y += Math.max(altNome, 13) + 1;
+    const titulo = `${q}${nome.toUpperCase()}`;
+    doc.font("Helvetica-Bold").fontSize(13);
+    const altNome = doc.heightOfString(titulo, { width: cw - 58 });
+    doc.text(titulo, pad, y, { width: cw - 58 });
+    doc.fontSize(12).text(brl(valor), W - pad - 55, y + 1, { width: 55, align: "right" });
+    y += Math.max(altNome, 15) + 1;
     for (const l of resto) {
       if (l.startsWith("» ")) {
-        // Etapa em moldura (igual à comanda da cozinha).
-        y += 2;
+        // Etapa sublinhada (sem moldura: moldura é só pros avisos).
+        y += 3;
         const tit = l.slice(2).toUpperCase();
         doc.font("Helvetica-Bold").fontSize(10);
-        const wT = Math.min(cw - 6, doc.widthOfString(tit) + 10);
-        const hT = doc.heightOfString(tit, { width: wT - 8 }) + 3;
-        doc.rect(pad + 4, y, wT, hT).lineWidth(1.3).stroke("#000");
-        doc.text(tit, pad + 8, y + 2, { width: wT - 8 });
-        y += hT + 2;
+        const wT = Math.min(cw - 6, doc.widthOfString(tit));
+        const hT = doc.heightOfString(tit, { width: cw - 6 });
+        doc.text(tit, pad + 4, y, { width: cw - 6 });
+        doc.moveTo(pad + 4, y + hT).lineTo(pad + 4 + wT, y + hT).lineWidth(1.2).stroke("#000");
+        y += hT + 3;
         continue;
       }
       doc.font("Helvetica-Bold").fontSize(10).text(`     ${l.replace(/^-\s*/, "")}`, pad, y, { width: cw });
       y = doc.y;
     }
     y += 3;
-  }
+  });
   linha();
 
   // Rótulo à esquerda (pode quebrar) e valor à direita: a próxima linha começa
@@ -123,7 +134,7 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
     doc.text(val, pad + cw - wVal, y, { width: wVal, align: "right" });
     y += Math.max(altRot, altVal) + 1;
   };
-  par("Produtos", brl(subtotal));
+  par(`Produtos (${nProdutos})`, brl(subtotal));
   if (d.tipo === "entrega") par("Entrega", d.taxa > 0 ? brl(d.taxa) : "GRÁTIS");
   if (d.desconto > 0) par(d.descontoMotivo ? (/^cupom/i.test(d.descontoMotivo) ? d.descontoMotivo : `Desconto (${d.descontoMotivo})`) : "Desconto", `-${brl(d.desconto)}`);
   const total = Math.max(0, subtotal + (d.tipo === "entrega" ? d.taxa : 0) - d.desconto);
