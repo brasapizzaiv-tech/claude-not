@@ -14,7 +14,8 @@
 // vem SEMPRE do próprio pedido e entra escrita em cada consulta.
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { cancelarCobrancaPix, consultarCobrancaPix, pixBanco } from "@/lib/pix";
-import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
+import { PIX_AVISO_MIN, PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
+import { avisarPedido } from "@/lib/whatsapp";
 import { registrarErro } from "@/lib/saude";
 import { moedaBR } from "@/lib/format";
 import { aceiteAutomaticoLigado, aceitarPedidoAuto } from "@/lib/delivery-aceite";
@@ -169,6 +170,29 @@ async function emGrupos<T>(lista: T[], fn: (x: T) => Promise<boolean>) {
 }
 
 /**
+ * Lembrete dos 5 min (02/12/2026): pedido do app com o Pix esperando entre 5 e
+ * 15 min recebe UM WhatsApp (modelo pedido_pix_lembrete) com o copia e cola e a
+ * hora em que cancela sozinho. Uma vez só por pedido (wpp_avisos.pix_lembrete).
+ */
+export async function lembrarPixPendentes(db: Admin) {
+  const agora = Date.now();
+  const { data } = await db.from("delivery_pedidos").select("id")
+    .eq("status", "pendente").eq("pago", false).eq("pix_status", "aguardando").eq("forma_pagamento", FORMA_PIX_APP)
+    .lt("pix_criado_em", new Date(agora - PIX_AVISO_MIN * 60_000).toISOString())
+    .gte("pix_criado_em", new Date(agora - PIX_PRAZO_MIN * 60_000).toISOString())
+    .is("wpp_avisos->>pix_lembrete", null)
+    .limit(25);
+  let enviados = 0;
+  for (const { id } of (data ?? []) as { id: string }[]) {
+    // O Pix pode ter caído agora: confere antes de lembrar.
+    const conf = await confirmarPixApp(db, id).catch(() => null);
+    if (!conf || conf.pago) continue;
+    if ((await avisarPedido(id, "pix_lembrete").catch(() => null))?.ok) enviados++;
+  }
+  return enviados;
+}
+
+/**
  * Pedido do app esperando o Pix há mais de 15 min: confere no banco uma última
  * vez e, se não caiu, CANCELA sozinho (02/12/2026 — o #20 ficou 1h30 parado e
  * a cliente fez outro). Cancela também o QR no banco; se o banco não cancelar,
@@ -229,6 +253,7 @@ export async function conferirPixDoApp(db: Admin) {
   const sc = (semCaixa ?? []) as { id: string }[];
   const pagos = await emGrupos(esp, async ({ id }) => (await confirmarPixApp(db, id)).pago);
   const lancados = await emGrupos(sc, async ({ id }) => (await lancarPixAppNoCaixa(db, id)).ok);
+  const lembrados = await lembrarPixPendentes(db);
   const cancelados = await cancelarPixVencidos(db);
-  return { esperando: esp.length, pagos, semCaixa: sc.length, lancados, cancelados };
+  return { esperando: esp.length, pagos, semCaixa: sc.length, lancados, lembrados, cancelados };
 }

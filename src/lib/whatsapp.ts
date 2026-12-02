@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { registrarErro } from "@/lib/saude";
+import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 
 // WhatsApp oficial (Meta Cloud API). Fica "dormindo" até as variáveis existirem
 // na Vercel: WHATSAPP_TOKEN (token permanente do usuário do sistema),
@@ -120,7 +121,9 @@ export async function enviarTexto(telefone: string, texto: string, pedidoId?: st
 //   pedido_finalizado {{1}} nº  (o antigo pedido_entregue ficou em inglês/Marketing na Meta, 27/11/2026)
 //   pedido_aguardando_pix {{1}} nome · {{2}} nº · {{3}} total · {{4}} Pix copia e cola · {{5}} link (27/11/2026)
 //   pedido_pronto_retirada {{1}} nome · {{2}} nº · {{3}} link (retirada, 27/11/2026)
-export type EventoPedido = "recebido" | "pix" | "confirmado" | "pronto" | "saiu" | "entregue";
+//   pedido_pix_lembrete {{1}} nome · {{2}} nº · {{3}} total · {{4}} hora do cancelamento · {{5}} Pix copia e cola · {{6}} link
+//     (02/12/2026: 5 min sem Pix; a rotina /api/delivery/pix manda, uma vez só)
+export type EventoPedido = "recebido" | "pix" | "pix_lembrete" | "confirmado" | "pronto" | "saiu" | "entregue";
 
 const hhmmSP = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 
@@ -258,21 +261,29 @@ export async function avisarPedido(pedidoId: string, evento: EventoPedido, opts?
     const primeiroNome = (p.nome || "").trim().split(/\s+/)[0] || "cliente";
     let r: Resultado;
     if (evento === "recebido") r = await enviarTemplate(p.telefone, "pedido_recebido", [primeiroNome, numero, link], p.id);
-    else if (evento === "pix") {
+    else if (evento === "pix" || evento === "pix_lembrete") {
       // Pix online esperando pagamento: avisa que só entra em produção quando
       // o Pix cair, com o copia e cola (a página de acompanhar não mostra o QR).
-      const { data: px } = await admin.from("delivery_pedidos").select("pix_copia_cola, taxa_entrega, desconto, comanda_id").eq("id", p.id).maybeSingle();
-      const pp = px as { pix_copia_cola: string | null; taxa_entrega: number | null; desconto: number | null; comanda_id: string | null } | null;
+      const { data: px } = await admin.from("delivery_pedidos").select("pix_copia_cola, pix_criado_em, pix_status, pago, status, taxa_entrega, desconto, comanda_id").eq("id", p.id).maybeSingle();
+      const pp = px as { pix_copia_cola: string | null; pix_criado_em: string | null; pix_status: string | null; pago: boolean; status: string; taxa_entrega: number | null; desconto: number | null; comanda_id: string | null } | null;
+      // Lembrete dos 5 min: só se o Pix ainda está esperando de verdade.
+      if (evento === "pix_lembrete" && (!pp?.pix_copia_cola || !pp.pix_criado_em || pp.pago || pp.pix_status !== "aguardando" || pp.status !== "pendente")) return { ok: true };
       let total = 0;
       if (pp?.comanda_id) {
         const { data: its } = await admin.from("pdv_comanda_itens").select("qtd, preco_unit").eq("comanda_id", pp.comanda_id);
         total = ((its as { qtd: number; preco_unit: number }[] | null) ?? []).reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit), 0);
       }
       total = Math.max(0, Math.round((total + Number(pp?.taxa_entrega ?? 0) - Number(pp?.desconto ?? 0)) * 100) / 100);
-      r = pp?.pix_copia_cola
-        ? await enviarTemplate(p.telefone, "pedido_aguardando_pix", [primeiroNome, numero, brlWpp(total), umaLinha(pp.pix_copia_cola, 1000), link], p.id)
-        : { ok: false, erro: "sem Pix" };
-      if (!r.ok) r = await enviarTemplate(p.telefone, "pedido_recebido", [primeiroNome, numero, link], p.id);
+      if (evento === "pix_lembrete") {
+        // "Se o Pix não for feito até as HH:MM, o pedido é cancelado" (delivery-pix-prazo).
+        const prazo = new Date(new Date(pp!.pix_criado_em!).getTime() + PIX_PRAZO_MIN * 60_000).toISOString();
+        r = await enviarTemplate(p.telefone, "pedido_pix_lembrete", [primeiroNome, numero, brlWpp(total), umaLinha(pp!.pix_copia_cola!, 1000), hhmmSP(prazo), link], p.id);
+      } else {
+        r = pp?.pix_copia_cola
+          ? await enviarTemplate(p.telefone, "pedido_aguardando_pix", [primeiroNome, numero, brlWpp(total), umaLinha(pp.pix_copia_cola, 1000), link], p.id)
+          : { ok: false, erro: "sem Pix" };
+        if (!r.ok) r = await enviarTemplate(p.telefone, "pedido_recebido", [primeiroNome, numero, link], p.id);
+      }
     }
     else if (evento === "confirmado") {
       const quando = p.agendado_para ? `agendado pras ${hhmmSP(p.agendado_para)}` : p.previsao_em ? `${p.tipo === "retirada" ? "pronto" : "chega"} por volta das ${hhmmSP(p.previsao_em)}` : "em breve";
