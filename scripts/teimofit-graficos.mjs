@@ -1,10 +1,12 @@
 // Gera os gráficos dos apps do TeimoFit (lojas e ícone).
 //
-// A marca é a do produto: fundo quase preto, o lima de destaque, e o "T" do
-// TeimoFit com o ponto do logotipo. Os dois apps precisam ser reconhecíveis
-// lado a lado na tela do celular de quem é professor e também treina:
-//   Aluno     — fundo escuro, T em lima
-//   Professor — fundo lima, T escuro
+// A marca é a do produto: fundo quase preto, o lima de destaque, e o logo
+// "Barra" (escolhido pelo Rafael em 02/12/2026): o T do TeimoFit feito de
+// uma barra com anilhas nas pontas. Os dois apps precisam ser
+// reconhecíveis lado a lado na tela do celular de quem é professor e
+// também treina:
+//   Aluno     — fundo escuro, barra em lima
+//   Professor — fundo lima, barra escura
 //
 //   public/icons/teimofit-{aluno,professor}-512.png     ícone da loja
 //   public/icons/teimofit-{aluno,professor}-192.png     versão pequena
@@ -20,13 +22,15 @@ import { mkdirSync } from "node:fs";
 const ESCURO = "#0b0d0c";
 const LIMA = "#bef264";
 
-// O "T" com o ponto, num quadrado de 100. Hastes grossas e cantos
-// arredondados: lido inteiro num ícone de 48px.
+// O logo "Barra" num quadrado de 100: a barra (o traço do T) com uma
+// anilha em cada ponta, e a haste do T descendo do meio. Traços grossos e
+// cantos arredondados: lido inteiro num ícone de 48px.
 const marca = (cor) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <g fill="${cor}">
-    <rect x="16" y="18" width="58" height="17" rx="6"/>
-    <rect x="36.5" y="18" width="17" height="64" rx="6"/>
-    <circle cx="74" cy="73" r="9"/>
+    <rect x="14" y="24" width="72" height="10" rx="3"/>
+    <rect x="8" y="12" width="11" height="34" rx="4"/>
+    <rect x="81" y="12" width="11" height="34" rx="4"/>
+    <rect x="42" y="30" width="16" height="56" rx="6"/>
   </g>
 </svg>`;
 
@@ -80,6 +84,6 @@ for (const [app, fundo, cor, titulo, frase] of [
 
 // Ícone pequeno dos avisos no Android (barra de notificação): só a silhueta
 // em branco sobre transparente — o Android pinta com a cor do app. Um só
-// para os dois apps (é o mesmo "T").
+// para os dois apps (é o mesmo logo).
 //   public/icons/teimofit-notificacao-96.png
 await icone("public/icons/teimofit-notificacao-96.png", 96, 0.84, { r: 0, g: 0, b: 0, alpha: 0 }, "#ffffff");
