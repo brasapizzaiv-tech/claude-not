@@ -1,5 +1,5 @@
 import PDFDocument from "pdfkit";
-import QRCode from "qrcode";
+import { desenharQr, ladoQr } from "@/lib/qr-pdf";
 import { ehLinhaDeBorda, linhasComSabores } from "@/lib/sabores-linhas";
 
 const MM = 2.834645669;
@@ -58,7 +58,7 @@ export async function gerarComandaPdf(d: ComandaPdfDados, cfg?: ComandaConfig | 
   if (c.precos) h += 26;
   if (c.qtdCat) h += 30;
   if (d.observacao) h += 30;
-  if (d.qr) h += 100;
+  if (d.qr) h += 140;
   if (d.destaque) h += 18 + 22 * d.destaque.split("\n").length;
   h += 46;
   // Sempre mais alta que larga — página "deitada" faz a impressora girar a comanda.
@@ -183,10 +183,9 @@ export async function gerarComandaPdf(d: ComandaPdfDados, cfg?: ComandaConfig | 
   if (d.observacao) { doc.font("Helvetica-Bold").fontSize(11).text(`Obs.: ${d.observacao}`, pad, y, { width: contentW }); y = doc.y + 4; }
   if (d.qr) {
     try {
-      const png = await QRCode.toBuffer(d.qr, { type: "png", errorCorrectionLevel: "M", margin: 1, scale: 4 });
-      const lado = 80;
-      doc.image(png, pad + (contentW - lado) / 2, y, { width: lado, height: lado });
-      y += lado + 2;
+      const lado = ladoQr(d.qr);
+      desenharQr(doc, d.qr, pad + (contentW - lado) / 2, y);
+      y += lado; // a margem branca de baixo já está no lado: o texto não encosta
       doc.font("Helvetica").fontSize(8).fillColor("#000").text(d.qrRotulo || "Motoboy: leia este QR no app pra pegar a entrega", pad, y, { width: contentW, align: "center" });
       y = doc.y + 4;
     } catch { /* sem QR */ }

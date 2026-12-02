@@ -5,7 +5,7 @@
 // da cozinha saiu sem o QR.
 import PDFDocument from "pdfkit";
 import { linhasComSabores } from "@/lib/sabores-linhas";
-import QRCode from "qrcode";
+import { desenharQr, ladoQr } from "@/lib/qr-pdf";
 
 const MM = 2.834645669;
 const brl = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -76,7 +76,7 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
   const W = larguraMm * MM;
   const pad = 10; // margem maior: o caixa cortava a última letra da direita
   const cw = W - pad * 2;
-  let h = 330 + (d.qr ? 110 : 0) + (d.alterado ? 40 : 0) + (!d.pago && d.forma ? 18 : 0) + (d.partes?.length ? 34 : 0);
+  let h = 330 + (d.qr ? 140 : 0) + (d.alterado ? 40 : 0) + (!d.pago && d.forma ? 18 : 0) + (d.partes?.length ? 34 : 0);
   for (const it of d.itens) h += 24 + (linhasComSabores(it.descricao).length - 1) * 15;
   if (d.observacao) h += 30;
   // Duas passadas: mede numa folha comprida e gera com a altura exata (a conta
@@ -206,10 +206,10 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
   if (d.qr) {
     linha();
     try {
-      const png = await QRCode.toBuffer(d.qr, { type: "png", errorCorrectionLevel: "M", margin: 1, scale: 4 });
-      const lado = 85;
-      doc.image(png, pad + (cw - lado) / 2, y, { width: lado, height: lado });
-      y += lado + 2;
+      // Vetor, quadradinho de 9 pontos e margem branca certa (lib/qr-pdf).
+      const lado = ladoQr(d.qr);
+      desenharQr(doc, d.qr, pad + (cw - lado) / 2, y);
+      y += lado; // a margem branca de baixo já está no lado: o texto não encosta
       doc.font("Helvetica-Bold").fontSize(8.5).text(`Motoboy: leia no app pra pegar a entrega #${d.numero ?? ""}`, pad, y, { width: cw, align: "center" });
       y = doc.y + 4;
     } catch { /* sem QR */ }

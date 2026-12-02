@@ -13,6 +13,7 @@ import { baixarXmlNfce, type FocusAmbiente } from "@/lib/fiscal/focus";
 import { gerarNfceCupomPdf } from "@/lib/nfce-cupom-pdf";
 import { gerarNfceCupomEscPos } from "@/lib/nfce-cupom-escpos";
 import { gerarValeEscPos, gerarValePdf } from "@/lib/vale-cupom";
+import { qrDaEntrega } from "@/lib/qr-pdf";
 
 export const runtime = "nodejs";
 
@@ -315,7 +316,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         trocoPara: pd.troco_para != null ? Number(pd.troco_para) : null,
         pago: !!pd.pago,
         observacao: (pd.observacao as string) || null,
-        qr: pd.tipo === "entrega" ? `ENTREGA:${pd.id}` : null,
+        qr: pd.tipo === "entrega" ? qrDaEntrega(pd.id as string) : null,
       }, larguraUtil(largE));
       return new Response(new Uint8Array(pdf), { headers: { "Content-Type": "application/pdf", "Cache-Control": "no-store" } });
     }
@@ -355,7 +356,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         observacao: null,
         itens: filtrados.map((i) => ({ qtd: Number(i.qtd), descricao: i.descricao, preco: i.preco_unit != null ? Number(i.preco_unit) : undefined, categoria: catDe(i) })),
         // O QR do motoboy saiu da cozinha (27/11/2026): vai na via de entrega do caixa.
-        qr: entrega && (config as { qrEntrega?: boolean } | null)?.qrEntrega ? `ENTREGA:${entrega.id}` : null,
+        qr: entrega && (config as { qrEntrega?: boolean } | null)?.qrEntrega ? qrDaEntrega(entrega.id as string) : null,
         // Horário em destaque: agendado (ou a previsão) — a cozinha sabe a ordem.
         destaque: (() => {
           const p = dp as { tipo?: string; agendado_para?: string | null; previsao_em?: string | null; alterado_em?: string | null } | null;
