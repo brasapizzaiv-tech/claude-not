@@ -457,14 +457,34 @@ export async function lancarNota(
   if (usarParcelas && totalNota > 0) {
     // Cada conta do DRE é distribuída entre as parcelas (proporcional ao valor
     // de cada parcela); a última parcela absorve o centavo de arredondamento.
-    for (const [contaId, valorConta] of contas) {
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const ult = parcelas.length - 1;
+    const fatias = contas.map(([, valorConta]) => {
       let acumulado = 0;
+      return parcelas.map((p, idx) => {
+        const fatia = idx === ult
+          ? r2(valorConta - acumulado)
+          : r2(valorConta * (Number(p.valor) / totalNota));
+        acumulado = r2(acumulado + fatia);
+        return fatia;
+      });
+    });
+    // Cada conta arredondada sozinha deixava a PARCELA 1 centavo fora do
+    // boleto (NF 282281 da SOS: 782,53 lançado × 782,52 debitado) e a
+    // conciliação não achava. A maior fatia da parcela absorve a diferença e
+    // a última parcela da mesma conta devolve: conta e nota seguem fechando.
+    for (let j = 0; j < ult; j++) {
+      const dif = r2(Number(parcelas[j].valor) - fatias.reduce((s, linha) => s + linha[j], 0));
+      if (dif === 0 || Math.abs(dif) > 0.01 * contas.length) continue; // só arredondamento
+      let i = 0;
+      fatias.forEach((linha, k) => { if (linha[j] > fatias[i][j]) i = k; });
+      if (r2(fatias[i][ult] - dif) <= 0) continue;
+      fatias[i][j] = r2(fatias[i][j] + dif);
+      fatias[i][ult] = r2(fatias[i][ult] - dif);
+    }
+    contas.forEach(([contaId], i) => {
       parcelas.forEach((p, idx) => {
-        const ultima = idx === parcelas.length - 1;
-        const fatia = ultima
-          ? Math.round((valorConta - acumulado) * 100) / 100
-          : Math.round((valorConta * (Number(p.valor) / totalNota)) * 100) / 100;
-        acumulado = Math.round((acumulado + fatia) * 100) / 100;
+        const fatia = fatias[i][idx];
         if (fatia <= 0) return;
         novos.push({
           data: dataLanc,
@@ -480,7 +500,7 @@ export async function lancarNota(
           pago_em: pago ? p.vencimento ?? pagoEm : null,
         });
       });
-    }
+    });
   } else {
     for (const [contaId, valor] of contas) {
       novos.push({
