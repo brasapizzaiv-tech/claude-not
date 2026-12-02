@@ -34,6 +34,9 @@ export default async function CotarPublicoPage({
 
   const produtos = (data.produtos as LinhaPreco[]) ?? [];
   const outros = (data.outros as LinhaPreco[]) ?? [];
+  // Pedido mínimo e condição de pagamento da última resposta dele (0337).
+  const ant = (data.anterior_condicoes ?? null) as { pedido_minimo?: number | null; condicao_pagamento?: string | null } | null;
+  const pedidoMinimo = data.pedido_minimo ?? ant?.pedido_minimo ?? null;
 
   return (
     <CotarPreencher
@@ -48,8 +51,8 @@ export default async function CotarPublicoPage({
       outros={outros}
       meta={{
         prazo_entrega: data.prazo_entrega ?? "",
-        pedido_minimo: data.pedido_minimo != null ? String(data.pedido_minimo) : "",
-        condicao_pagamento: data.condicao_pagamento ?? "",
+        pedido_minimo: pedidoMinimo != null ? String(pedidoMinimo).replace(".", ",") : "",
+        condicao_pagamento: data.condicao_pagamento ?? ant?.condicao_pagamento ?? "",
         observacao: data.observacao ?? "",
         promocao_texto: data.promocao_texto ?? "",
         promocao_foto: data.promocao_foto ?? "",

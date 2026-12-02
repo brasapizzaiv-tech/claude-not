@@ -35,7 +35,33 @@ export type LinhaPreco = {
     st_inclusa: boolean | null;
     st_pct: number | null;
   }[];
+  /** O que ESTE fornecedor mandou na última cotação (migration 0337). */
+  anterior?: Anterior | null;
 };
+
+type Anterior = {
+  data: string;
+  preco_unit: number;
+  embalagem: string | null;
+  tamanho_embalagem: string | null;
+  st_inclusa: boolean | null;
+  st_pct: number | null;
+  extras: {
+    marca: string | null;
+    preco_unit: number | null;
+    embalagem: string | null;
+    tamanho_embalagem: string | null;
+    observacao: string | null;
+    st_inclusa: boolean | null;
+    st_pct: number | null;
+  }[];
+};
+
+// Preço como o fornecedor digitaria: 89.9 → "89,90"; 12.345 → "12,345".
+const precoTexto = (v: number) =>
+  v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false });
+const igualTexto = (a: string | null | undefined, b: string | null | undefined) =>
+  (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
 // Oferta extra (outra marca) editável no formulário.
 type ExtraLinha = {
@@ -88,6 +114,9 @@ export function CotarPreencher({
 }) {
   // Itens que ele já fornece + os "outros" da cotação (que ele pode incluir).
   const todos = [...produtos, ...outros];
+  // Item ainda sem resposta nesta cotação: embalagem, tamanho e ST já vêm da
+  // última vez (0337). O PREÇO não: ele toca em "Mesmo preço" ou digita.
+  const ultima = (p: LinhaPreco) => (p.preco_unit == null ? p.anterior ?? null : null);
   const formRef = useRef<HTMLFormElement>(null);
   const [enviando, startSend] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
@@ -108,7 +137,7 @@ export function CotarPreencher({
   const [removidos, setRemovidos] = useState<Set<string>>(new Set());
   const [dados, setDados] = useState<Meta>(meta);
   const [emb, setEmb] = useState<Record<string, string>>(() =>
-    Object.fromEntries(todos.map((p) => [p.produto_id, p.embalagem ?? ""])),
+    Object.fromEntries(todos.map((p) => [p.produto_id, p.embalagem ?? ultima(p)?.embalagem ?? ""])),
   );
   // Preço por item — controlado por estado (não lê do DOM, evita "falta" falso).
   const [precos, setPrecos] = useState<Record<string, string>>(() =>
@@ -121,14 +150,14 @@ export function CotarPreencher({
   );
   // ST por item: "inclusa" (o preço já inclui a ST?) e a % informada.
   const [stInc, setStInc] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(todos.map((p) => [p.produto_id, p.st_inclusa ?? false])),
+    Object.fromEntries(todos.map((p) => [p.produto_id, p.st_inclusa ?? ultima(p)?.st_inclusa ?? false])),
   );
   const [stPct, setStPct] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      todos.map((p) => [
-        p.produto_id,
-        p.st_pct != null ? String(p.st_pct) : p.st_pct_padrao != null ? String(p.st_pct_padrao) : "",
-      ]),
+      todos.map((p) => {
+        const v = p.st_pct ?? ultima(p)?.st_pct ?? p.st_pct_padrao;
+        return [p.produto_id, v != null ? String(v) : ""];
+      }),
     ),
   );
   const [fotos, setFotos] = useState<Record<string, string>>(() =>
@@ -145,7 +174,7 @@ export function CotarPreencher({
   // Tamanho da embalagem por item (ex.: "fardo 12", "5kg") — separa preços que
   // só diferem pelo tamanho.
   const [tam, setTam] = useState<Record<string, string>>(() =>
-    Object.fromEntries(todos.map((p) => [p.produto_id, p.tamanho_embalagem ?? ""])),
+    Object.fromEntries(todos.map((p) => [p.produto_id, p.tamanho_embalagem ?? ultima(p)?.tamanho_embalagem ?? ""])),
   );
   // Ofertas extras (outras marcas) por item.
   const [extras, setExtras] = useState<Record<string, ExtraLinha[]>>(() =>
@@ -408,6 +437,70 @@ export function CotarPreencher({
     agendarSalvar();
   }
 
+  // "Mesmo preço": copia o que ele mandou na última vez (0337). Embalagem,
+  // tamanho, ST e outras marcas só entram onde ainda está em branco.
+  function aplicarAnterior(p: LinhaPreco) {
+    const a = p.anterior;
+    if (!a) return;
+    const pid = p.produto_id;
+    setPrecos((s) => ({ ...s, [pid]: precoTexto(a.preco_unit) }));
+    setIndisp((s) => ({ ...s, [pid]: false }));
+    setEmb((s) => ({ ...s, [pid]: (s[pid] ?? "").trim() ? s[pid] : a.embalagem ?? "" }));
+    setTam((s) => ({ ...s, [pid]: (s[pid] ?? "").trim() ? s[pid] : a.tamanho_embalagem ?? "" }));
+    if (p.tem_st && a.st_inclusa != null) setStInc((s) => ({ ...s, [pid]: a.st_inclusa ?? false }));
+    if (p.tem_st && a.st_pct != null) setStPct((s) => ({ ...s, [pid]: String(a.st_pct) }));
+    if (a.extras.length > 0)
+      setExtras((s) =>
+        (s[pid] ?? []).length > 0
+          ? s
+          : {
+              ...s,
+              [pid]: a.extras.map((e) => ({
+                marca: e.marca ?? "",
+                preco: e.preco_unit != null ? precoTexto(e.preco_unit) : "",
+                embalagem: e.embalagem ?? "",
+                tamanho: e.tamanho_embalagem ?? "",
+                obs: e.observacao ?? "",
+                st_inclusa: e.st_inclusa ?? false,
+                st_pct: e.st_pct != null ? String(e.st_pct) : "",
+              })),
+            },
+      );
+  }
+  function repetir(p: LinhaPreco) {
+    aplicarAnterior(p);
+    agendarSalvar();
+  }
+  // Itens com preço da última vez e ainda sem preço nesta (nem marcados em falta).
+  const paraRepetir = ativos.filter(
+    (p) => p.anterior && !indisp[p.produto_id] && !(precos[p.produto_id] ?? "").trim(),
+  );
+  // Data só quando todos os itens a repetir são da mesma cotação.
+  const datasRepetir = [...new Set(paraRepetir.map((p) => p.anterior!.data))];
+  const dataUltima = datasRepetir.length === 1 ? datasRepetir[0] : null;
+  function repetirTodos() {
+    paraRepetir.forEach(aplicarAnterior);
+    agendarSalvar();
+  }
+
+  // Compara o preço digitado com o da última vez. Só compara se a embalagem e o
+  // tamanho são os mesmos (caixa × unidade não dá pra comparar).
+  function comparacao(p: LinhaPreco): { texto: string; classe: string } | null {
+    const a = p.anterior;
+    const bruto = precoDe(p.produto_id);
+    if (!a || !bruto || indisp[p.produto_id]) return null;
+    if (!igualTexto(emb[p.produto_id], a.embalagem) || !igualTexto(tam[p.produto_id], a.tamanho_embalagem))
+      return { texto: "Embalagem diferente da última vez", classe: "pilula-neutra" };
+    const agora = Number(bruto);
+    const dif = agora - a.preco_unit;
+    if (Math.abs(dif) < 0.005) return { texto: "✓ Mesmo preço da última vez", classe: "pilula-ok" };
+    const pct = (dif / a.preco_unit) * 100;
+    const pctTxt = Math.abs(pct).toLocaleString("pt-BR", { maximumFractionDigits: Math.abs(pct) < 10 ? 1 : 0 });
+    return dif > 0
+      ? { texto: `Subiu ${pctTxt}% (era R$ ${precoTexto(a.preco_unit)})`, classe: Math.abs(pct) >= 30 ? "pilula-urgente" : "pilula" }
+      : { texto: `Baixou ${pctTxt}% (era R$ ${precoTexto(a.preco_unit)})`, classe: Math.abs(pct) >= 30 ? "pilula-urgente" : "pilula-info" };
+  }
+
   const buscaOut = buscaOutros.trim().toLowerCase();
   const outrosFiltrados = buscaOut
     ? outrosDisponiveis.filter((o) => o.nome.toLowerCase().includes(buscaOut))
@@ -465,6 +558,21 @@ export function CotarPreencher({
           <b>salvo automaticamente</b> — pode sair e voltar sem perder.
         </p>
 
+        {/* Repetir a última cotação (0337) */}
+        {!fechada && paraRepetir.length > 0 && (
+          <div className="mt-4 rounded-cartao bg-destaque p-4">
+            <p className="font-semibold text-texto">Quer repetir a última cotação?</p>
+            <p className="mt-1 text-sm text-texto-suave">
+              {paraRepetir.length === 1 ? "1 item tem" : `${paraRepetir.length} itens têm`} o preço que você mandou
+              {dataUltima ? ` em ${dataBR(dataUltima).slice(0, 5)}` : " nas últimas cotações"}. Toque abaixo pra preencher
+              igual e depois troque só o que mudou.
+            </p>
+            <button type="button" onClick={repetirTodos} className="btn-secundario mt-3 w-full">
+              Repetir os preços da última vez
+            </button>
+          </div>
+        )}
+
         <form ref={formRef} className="mt-4 space-y-3">
           {ativos.map((p) => {
             const emFalta = indisp[p.produto_id];
@@ -521,6 +629,29 @@ export function CotarPreencher({
                     {emFalta ? "✓ Em falta" : "Em falta"}
                   </button>
                 </div>
+
+                {/* Última vez (0337): mostra o que ele mandou e compara */}
+                {p.anterior && !emFalta && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-controle bg-superficie-suave px-3 py-2">
+                    <p className="text-xs text-texto-suave">
+                      Última vez ({dataBR(p.anterior.data).slice(0, 5)}):{" "}
+                      <b className="font-numero text-texto">R$ {precoTexto(p.anterior.preco_unit)}</b>
+                      {p.anterior.embalagem ? ` por ${p.anterior.embalagem.toLowerCase()}` : ""}
+                      {p.anterior.tamanho_embalagem ? ` · ${p.anterior.tamanho_embalagem}` : ""}
+                    </p>
+                    {!(precos[p.produto_id] ?? "").trim() ? (
+                      !fechada && (
+                        <button type="button" onClick={() => repetir(p)} className="btn-mini">
+                          Mesmo preço
+                        </button>
+                      )
+                    ) : (
+                      comparacao(p) && (
+                        <span className={`pilula ${comparacao(p)!.classe}`}>{comparacao(p)!.texto}</span>
+                      )
+                    )}
+                  </div>
+                )}
 
                 {/* Embalagem / unidade de venda + tamanho */}
                 {!emFalta && (
