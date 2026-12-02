@@ -38,6 +38,7 @@ export type Reserva = {
   origem: string;
   canal?: string | null;
   chegou_em: string | null;
+  criado_em?: string | null;
 };
 export type Bloqueio = {
   id: string;
@@ -85,6 +86,14 @@ function canalTexto(canal?: string | null) {
   if (canal === "instagram_facebook") return " por link do Instagram/Facebook";
   return ` por ${canal}`;
 }
+// "há 5 min", "há 3 h", "ontem", "em 28/11" — quando a reserva chegou.
+function haQuanto(iso: string) {
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (min < 60) return `há ${min} min`;
+  if (min < 24 * 60) return `há ${Math.round(min / 60)} h`;
+  if (min < 48 * 60) return "ontem";
+  return `em ${new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })}`;
+}
 function foneWhats(t: string) {
   const n = (t || "").replace(/\D/g, "");
   return n.startsWith("55") ? n : "55" + n;
@@ -115,6 +124,7 @@ export function AgendaReservas({
   dia,
   hoje,
   reservas,
+  pendentes,
   proximas,
   bloqueios,
   limites,
@@ -123,6 +133,7 @@ export function AgendaReservas({
   dia: string;
   hoje: string;
   reservas: Reserva[];
+  pendentes: Reserva[];
   proximas: { data: string; turno: string; pessoas: number }[];
   bloqueios: Bloqueio[];
   limites: Limite[];
@@ -158,6 +169,35 @@ export function AgendaReservas({
     });
   }
 
+  // Cartão da reserva ou, se estiver editando, o formulário (vale pra lista do
+  // dia e pra "Esperando resposta").
+  const linha = (r: Reserva, comDia = false) =>
+    editando === r.id ? (
+      <FormReserva
+        key={r.id}
+        inicial={r}
+        proc={proc}
+        aoSalvar={(d) =>
+          acao(async () => {
+            await salvarReserva(r.id, d);
+            setEditando(null);
+          })
+        }
+        aoCancelar={() => setEditando(null)}
+      />
+    ) : (
+      <CartaoReserva
+        key={r.id}
+        r={r}
+        proc={proc}
+        mensagens={mensagens}
+        aoEditar={() => setEditando(r.id)}
+        acao={acao}
+        comDia={comDia}
+        irParaDia={comDia ? () => irPara(r.data) : undefined}
+      />
+    );
+
   return (
     <div className="pagina">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -173,6 +213,21 @@ export function AgendaReservas({
         As reservas do site caem aqui. Confirme, remarque, feche datas e lance a
         reserva de quem ligar.
       </p>
+
+      {/* Esperando resposta: as reservas novas de qualquer dia, logo em cima
+          (02/12/2026 — antes era preciso procurar o dia que a pessoa escolheu). */}
+      {pendentes.length > 0 && (
+        <section className="cartao mt-4 p-5" aria-label="Reservas esperando resposta">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-texto">Esperando resposta</h2>
+            <span className="pilula pilula-urgente">{pendentes.length}</span>
+            <span className="text-sm text-texto-suave">
+              Reservas novas de qualquer dia. Confirme ou responda pelo WhatsApp.
+            </span>
+          </div>
+          <div className="grid gap-3 xl:grid-cols-2">{pendentes.map((r) => linha(r, true))}</div>
+        </section>
+      )}
 
       {/* Navegação do dia */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -252,31 +307,7 @@ export function AgendaReservas({
             </div>
           ) : (
             <div className="space-y-3">
-              {reservas.map((r) =>
-                editando === r.id ? (
-                  <FormReserva
-                    key={r.id}
-                    inicial={r}
-                    proc={proc}
-                    aoSalvar={(d) =>
-                      acao(async () => {
-                        await salvarReserva(r.id, d);
-                        setEditando(null);
-                      })
-                    }
-                    aoCancelar={() => setEditando(null)}
-                  />
-                ) : (
-                  <CartaoReserva
-                    key={r.id}
-                    r={r}
-                    proc={proc}
-                    mensagens={mensagens}
-                    aoEditar={() => setEditando(r.id)}
-                    acao={acao}
-                  />
-                ),
-              )}
+              {reservas.map((r) => linha(r))}
             </div>
           )}
         </div>
@@ -306,12 +337,16 @@ function CartaoReserva({
   mensagens,
   aoEditar,
   acao,
+  comDia = false,
+  irParaDia,
 }: {
   r: Reserva;
   proc: boolean;
   mensagens: Record<string, string>;
   aoEditar: () => void;
   acao: (fn: () => Promise<unknown>) => void;
+  comDia?: boolean;
+  irParaDia?: () => void;
 }) {
   const borda =
     r.status === "confirmada"
@@ -330,6 +365,14 @@ function CartaoReserva({
 
   return (
     <div className={`${cartao}  ${borda}`}>
+      {comDia && (
+        <p className="mb-1.5 text-sm font-semibold text-texto-marca">
+          {diaSemana(r.data)}, {dataBR(r.data)}
+          {r.criado_em && (
+            <span className="ml-2 font-normal text-texto-fraco" suppressHydrationWarning>pedida {haQuanto(r.criado_em)}</span>
+          )}
+        </p>
+      )}
       <div className="flex flex-wrap items-baseline gap-2">
         <span className="text-base font-semibold text-texto">
           {r.nome}
@@ -407,6 +450,11 @@ function CartaoReserva({
         <button onClick={aoEditar} className={btn}>
           Editar
         </button>
+        {irParaDia && (
+          <button onClick={irParaDia} className={btn}>
+            Ver o dia
+          </button>
+        )}
         <a href={zap("confirmacao")} target="_blank" rel="noopener" className={btn}>
           <Icone nome="zap" tamanho={14} className="mr-1" /> Confirmar
         </a>

@@ -409,9 +409,9 @@ export function Sidebar({
           <span className="font-semibold text-texto">{empresaNome}</span>
         </Link>
         {!!reservasNovas && (
-          <span className="pilula pilula-urgente-solido ml-auto">
-            {reservasNovas} reservas
-          </span>
+          <Link href="/reservas" className="pilula pilula-urgente-solido ml-auto min-h-11">
+            {reservasNovas} {reservasNovas === 1 ? "reserva nova" : "reservas novas"}
+          </Link>
         )}
       </div>
       <div className="h-14 shrink-0 md:hidden" />

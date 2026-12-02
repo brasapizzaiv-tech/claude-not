@@ -21,7 +21,7 @@ export default async function ReservasPage({
     .slice(0, 10);
 
   const supabase = await createClient();
-  const [{ data: doDia }, { data: proximas }, { data: bloqs }, { data: lims }, { data: cfg }] =
+  const [{ data: doDia }, { data: proximas }, { data: bloqs }, { data: lims }, { data: cfg }, { data: pend }] =
     await Promise.all([
       supabase
         .from("reservas")
@@ -42,6 +42,15 @@ export default async function ReservasPage({
         .order("data"),
       supabase.from("reservas_limites").select("*"),
       supabase.from("reservas_config").select("*"),
+      // Esperando resposta, de QUALQUER dia (02/12/2026): o aviso do menu
+      // levava pra cá e era preciso caçar o dia da reserva. As mais novas em cima.
+      supabase
+        .from("reservas")
+        .select("*")
+        .gte("data", hoje)
+        .in("status", ["nova", "aguardando"])
+        .order("criado_em", { ascending: false })
+        .limit(60),
     ]);
 
   const mensagens = Object.fromEntries(
@@ -56,6 +65,7 @@ export default async function ReservasPage({
       dia={dia}
       hoje={hoje}
       reservas={(doDia as Reserva[]) ?? []}
+      pendentes={(pend as Reserva[]) ?? []}
       proximas={
         (proximas as { data: string; turno: string; pessoas: number }[]) ?? []
       }
