@@ -194,6 +194,19 @@ export async function gerarLancamentoDaTransacao(
   return { ok: true };
 }
 
+// "Conciliar selecionadas" com as que a tela aprendeu (Tarifa Pix → Tarifas):
+// cada uma vira o seu lançamento, igual ao "Gerar e conciliar" uma a uma.
+export async function gerarVariasDaCategoria(itens: { transacaoId: string; categoriaId: string }[]) {
+  await exigirAcesso("/financeiro");
+  let falhas = 0;
+  for (const it of itens) {
+    if (!it.categoriaId) continue;
+    const r = await gerarLancamentoDaTransacao(it.transacaoId, it.categoriaId);
+    if (!r.ok) falhas++;
+  }
+  return falhas ? { ok: true, erro: `${falhas} não foram lançadas (já estavam conciliadas?). Confira a lista.` } : { ok: true };
+}
+
 export async function conciliar(transacaoId: string, lancamentoId: string) {
   await exigirAcesso("/financeiro");
   const supabase = await createClient();

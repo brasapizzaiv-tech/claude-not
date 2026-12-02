@@ -285,8 +285,9 @@ Casar cada movimento do extrato com um lançamento do financeiro.
 1. Clique em "+ Importar extrato (OFX)", escolha o banco e o arquivo (repetidas são ignoradas).
 2. Escolha o mês; abas "A conciliar" e "Conciliadas".
 3. Com sugestão, clique em "Conciliar" (ou "Conciliar selecionadas" / "Conciliar todas"). Sugestão longe da data mostra "confira a data" e "Conciliar assim mesmo". "Lançar nota e conciliar" lança uma nota pendente já paga.
-4. Sem sugestão, "Lançar ▾": "Criar lançamento novo" (categoria + "Gerar … e conciliar"), "＋ dividir em várias categorias" (a soma tem que bater) ou "Vincular a um lançamento existente".
-5. "Desfazer" tira a conciliação; se o lançamento nasceu do extrato, a tela pergunta se apaga junto.
+4. A tela lembra como a mesma transação foi lançada antes: Tarifa Pix, cesta, juros do cheque especial, parcela do empréstimo, FGTS e consórcio mostram "sempre lançado em …" e o botão "Lançar em …" (entram também no "Conciliar selecionadas"). Boleto de fornecedor só deixa a categoria já escolhida no "Lançar ▾", porque pode ter nota a caminho.
+5. Sem sugestão, "Lançar ▾": "Criar lançamento novo" (categoria + "Gerar … e conciliar"), "＋ dividir em várias categorias" (a soma tem que bater) ou "Vincular a um lançamento existente".
+6. "Desfazer" tira a conciliação; se o lançamento nasceu do extrato, a tela pergunta se apaga junto.
 
 ### Regras e avisos
 - "Essa transação já está conciliada. Atualize a tela." aparece quando outra aba já conciliou.

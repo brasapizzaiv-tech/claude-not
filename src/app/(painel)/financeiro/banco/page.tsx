@@ -4,6 +4,7 @@ import { buscarTodas } from "@/lib/supabase/todas";
 import { dataBR } from "@/lib/format";
 import { UploadOfx } from "./upload";
 import { BancoTabela } from "./banco-tabela";
+import { aprenderRegras, chaveTransacao, type Historico } from "@/lib/conciliacao-aprendida";
 
 export const metadata = { title: "Conciliação bancária" };
 
@@ -43,7 +44,7 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
   const janDe = de ? somarDiasISO(de, -240) : null;
   const janAte = ate ? somarDiasISO(ate, 120) : null;
 
-  const [transData, lancData, { data: catData }] =
+  const [transData, lancData, { data: catData }, histData] =
     await Promise.all([
       buscarTodas((a, b) => {
         let q = supabase
@@ -69,6 +70,20 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
         .eq("ativo", true)
         .order("grupo")
         .order("ordem"),
+      // Como as transações de sempre foram lançadas antes (a tela aprende):
+      // só lançamento criado do extrato, sem nota e sem divisão.
+      buscarTodas<{ data: string; valor: number; descricao: string | null; banco: string | null; lancamentos: { categoria_id: string | null } | null }>((a, b) =>
+        supabase
+          .from("transacoes_banco")
+          .select("data, valor, descricao, banco, lancamentos!inner(categoria_id)")
+          .eq("lancamentos.origem", "manual")
+          .is("lancamentos.nota_id", null)
+          .is("lancamentos.grupo_id", null)
+          .not("lancamentos.categoria_id", "is", null)
+          .order("data", { ascending: false })
+          .order("id")
+          .range(a, b),
+      ),
     ]);
 
   type Trans = {
@@ -208,6 +223,23 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
     }
   }
 
+  // Sem lançamento nem nota pra casar: olha como a mesma transação foi
+  // lançada das outras vezes (Tarifa Pix → Tarifas, 42 de 42).
+  const regras = aprenderRegras(
+    histData
+      .filter((h) => h.lancamentos?.categoria_id)
+      .map((h): Historico => ({ banco: h.banco, valor: Number(h.valor), descricao: h.descricao, data: h.data, categoria_id: h.lancamentos!.categoria_id! })),
+  );
+  const catPorId = new Map(categorias.map((c) => [c.id, c]));
+  const aprendida = (t: Trans) => {
+    if (t.lancamento_id || sugId.has(t.id) || notaMatchId.has(t.id)) return null;
+    const r = regras.get(chaveTransacao(t.banco, Number(t.valor), t.descricao));
+    const cat = r ? catPorId.get(r.categoriaId) : undefined;
+    // Categoria desativada ou do tipo errado (entrada x saída): não sugere.
+    if (!r || !cat || (cat.tipo === "receita") !== Number(t.valor) > 0) return null;
+    return { categoriaId: cat.id, nome: cat.nome, vezes: r.vezes, direto: r.direto };
+  };
+
   const rows = transacoes.map((t) => ({
     id: t.id,
     data: t.data,
@@ -221,6 +253,7 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
     sugestaoDias: sugDias.get(t.id) ?? null,
     notaSugeridaId: notaMatchId.get(t.id) ?? null,
     notaSugeridaLabel: notaMatchLabel.get(t.id) ?? null,
+    aprendida: aprendida(t),
   }));
 
   const lancamentosOpt = lancs.map((l) => ({

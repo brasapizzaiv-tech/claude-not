@@ -12,6 +12,7 @@ import {
   desconciliar,
   lancamentoGeradoDoExtrato,
   gerarLancamentoDaTransacao,
+  gerarVariasDaCategoria,
   lancarNotaEConciliar,
   excluirTransacao,
 } from "./actions";
@@ -47,6 +48,8 @@ type TransRow = {
   sugestaoDias: number | null; // distância em dias entre a conta e o extrato
   notaSugeridaId: string | null;
   notaSugeridaLabel: string | null;
+  /** Como a mesma transação foi lançada das outras vezes (Tarifa Pix → Tarifas). */
+  aprendida: { categoriaId: string; nome: string; vezes: number; direto: boolean } | null;
 };
 type Cat = { id: string; nome: string; tipo: string; grupo: string };
 type LancOpt = { id: string; label: string; tipo: string };
@@ -106,8 +109,10 @@ export function BancoTabela({
   });
 
   // Seleção múltipla: só transações não conciliadas que têm sugestão.
-  // "Conciliar todas" só pega as sugestões confiáveis.
-  const selecionaveis = lista.filter((t) => !t.lancamento_id && sugestaoForte(t));
+  // "Conciliar todas" só pega as sugestões confiáveis — e as que a tela
+  // aprendeu (sempre lançadas na mesma categoria).
+  const aprendidaDireta = (t: TransRow) => !t.lancamento_id && !!t.aprendida?.direto;
+  const selecionaveis = lista.filter((t) => !t.lancamento_id && (sugestaoForte(t) || aprendidaDireta(t)));
   const todosSel =
     selecionaveis.length > 0 && selecionaveis.every((t) => sel.has(t.id));
   function toggleSel(id: string) {
@@ -127,22 +132,29 @@ export function BancoTabela({
     });
   }
   function conciliarSelecionadas() {
-    const pares = selecionaveis
-      .filter((t) => sel.has(t.id))
+    const marcadas = selecionaveis.filter((t) => sel.has(t.id));
+    const pares = marcadas
+      .filter((t) => sugestaoForte(t))
       .map((t) => ({ transacaoId: t.id, lancamentoId: t.sugestaoId! }));
-    if (pares.length === 0) return;
+    const novas = marcadas
+      .filter((t) => !sugestaoForte(t) && aprendidaDireta(t))
+      .map((t) => ({ transacaoId: t.id, categoriaId: t.aprendida!.categoriaId }));
+    if (pares.length === 0 && novas.length === 0) return;
     start(async () => {
-      const r = await conciliarVarias(pares);
-      if (r.erro) void avisar(r.erro);
+      const erros: string[] = [];
+      if (pares.length) { const r = await conciliarVarias(pares); if (r.erro) erros.push(r.erro); }
+      if (novas.length) { const r = await gerarVariasDaCategoria(novas); if (r.erro) erros.push(r.erro); }
+      if (erros.length) void avisar(erros.join(" "));
       setSel(new Set());
       router.refresh();
     });
   }
 
-  function abrir(id: string) {
+  function abrir(t: TransRow) {
     setPartes([]);
-    setPainel(painel === id ? null : id);
-    setCatSel("");
+    setPainel(painel === t.id ? null : t.id);
+    // Já vem com a categoria de sempre escolhida (dá pra trocar).
+    setCatSel(t.aprendida?.categoriaId ?? "");
     setObs("");
     setLancSel("");
   }
@@ -292,7 +304,7 @@ export function BancoTabela({
                   <Fragment key={t.id}>
                     <tr className="">
                       <td className="px-3 py-2">
-                        {!conciliado && sugestaoForte(t) && (
+                        {!conciliado && (sugestaoForte(t) || aprendidaDireta(t)) && (
                           <input
                             type="checkbox"
                             checked={sel.has(t.id)}
@@ -332,6 +344,13 @@ export function BancoTabela({
                               </span>
                             </span>
                           )
+                        ) : t.aprendida ? (
+                          <span className="text-texto-suave">
+                            sempre lançado em <b className="text-texto">{t.aprendida.nome}</b>
+                            <span className="block text-mini text-texto-fraco">
+                              {t.aprendida.vezes} vezes antes{t.aprendida.direto ? "" : " · boleto: confira se não tem nota antes de lançar"}
+                            </span>
+                          </span>
                         ) : t.notaSugeridaLabel ? (
                           <span className="text-orange-600 dark:text-orange-400">
                             nota pendente: {t.notaSugeridaLabel}
@@ -390,6 +409,16 @@ export function BancoTabela({
                                 Conciliar
                               </button>
                             )}
+                            {!t.sugestaoId && !t.notaSugeridaId && t.aprendida?.direto && (
+                              <button
+                                disabled={proc}
+                                onClick={() => run(() => gerarLancamentoDaTransacao(t.id, t.aprendida!.categoriaId))}
+                                title={`Gera o lançamento em ${t.aprendida.nome} e concilia`}
+                                className="rounded-controle bg-texto px-3 py-1.5 text-xs font-medium text-fundo hover:opacity-90 disabled:opacity-60"
+                              >
+                                Lançar em {t.aprendida.nome.split(" / ")[0]}
+                              </button>
+                            )}
                             {!t.sugestaoId && t.notaSugeridaId && (
                               <button
                                 disabled={proc}
@@ -403,7 +432,7 @@ export function BancoTabela({
                               </button>
                             )}
                             <button
-                              onClick={() => abrir(t.id)}
+                              onClick={() => abrir(t)}
                               className={`rounded-controle border px-2.5 py-1.5 text-xs font-medium transition ${
                                 aberto
                                   ? "border-orange-500 text-orange-600"
