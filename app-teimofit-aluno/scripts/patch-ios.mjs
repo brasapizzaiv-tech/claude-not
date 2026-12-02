@@ -24,7 +24,10 @@ const perfil = process.env.IOS_PROFILE_NAME || "TeimoFit Aluno App Store";
 // ---------------------------------------------------------------------------
 const chaves = {
   CFBundleDisplayName: nome,
-  NSCameraUsageDescription: "Só para ler o QR code de entrada que a sua professora mostra. Nenhuma foto é gravada.",
+  // 02/12/2026: a câmera também tira a foto da regulagem da máquina, que o
+  // aluno guarda no exercício ("Minha regulagem") — o texto antigo dizia
+  // que nenhuma foto era gravada.
+  NSCameraUsageDescription: "Para ler o QR code de entrada que a sua professora mostra e, se você quiser, tirar a foto da regulagem da máquina, que fica guardada no seu treino.",
 };
 let p = fs.readFileSync(plist, "utf8");
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
