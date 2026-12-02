@@ -13,10 +13,16 @@ on:
 env:
   APP_ID: br.com.teimofit.aluno
   APP_NOME: TeimoFit
-  APP_VERSION_NAME: "1.0.1"
+  # 1.0.2 (02/12/2026): treino ao vivo (Live Activity) e tela acesa no treino.
+  # A 1.0.1 já foi aprovada: a App Store não aceita build novo nela.
+  APP_VERSION_NAME: "1.0.2"
   # Conta Apple Developer (pessoa física) do Rafael.
   APPLE_TEAM_ID: NG2HMYU9Q7
   IOS_PROFILE_NAME: TeimoFit Aluno App Store
+  # A extensão da Live Activity do treino: identificador e perfil próprios,
+  # criados pela API no passo "Treino ao vivo" (scripts/perfil-extensao-ios.mjs).
+  EXT_ID: br.com.teimofit.aluno.TreinoAoVivo
+  IOS_PROFILE_EXT_NAME: TeimoFit Aluno Treino ao Vivo App Store
 
 jobs:
   ios:
@@ -109,6 +115,27 @@ jobs:
           echo "perfil $UUID instalado"
           rm -f "$RUNNER_TEMP/cert.p12"
 
+      # Live Activity do treino (tela bloqueada + Dynamic Island): o perfil da
+      # extensão vem da API (cria na primeira vez) e o projeto ganha o plugin
+      # e a extensão. Se a API recusar, o app sai sem a Live Activity.
+      - name: Treino ao vivo (plugin + extensão da Live Activity)
+        id: aovivo
+        if: steps.chave.outputs.tem == 'true'
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          P8_B64: ${{ secrets.APPSTORE_P8_BASE64 }}
+          APP_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -e
+          CERT_SERIAL="$(security find-certificate -a -c "Apple Distribution" -p | openssl x509 -noout -serial 2>/dev/null | head -1 || true)"
+          export CERT_SERIAL
+          echo "certificado no Mac: $CERT_SERIAL"
+          node scripts/perfil-extensao-ios.mjs
+          TEM_PERFIL_EXT="$(grep '^tem=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)"
+          export TEM_PERFIL_EXT
+          ruby scripts/treino-ao-vivo-ios.rb
+
       - name: Archive (xcodebuild)
         if: steps.chave.outputs.tem == 'true'
         run: |
@@ -121,6 +148,10 @@ jobs:
         if: steps.chave.outputs.tem == 'true'
         run: |
           set -e
+          EXT_PERFIL=""
+          if [ "${{ steps.aovivo.outputs.tem }}" = "1" ]; then
+            EXT_PERFIL="<key>${EXT_ID}</key><string>${IOS_PROFILE_EXT_NAME}</string>"
+          fi
           cat > "$RUNNER_TEMP/export.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -130,6 +161,7 @@ jobs:
             <key>signingStyle</key><string>manual</string>
             <key>provisioningProfiles</key><dict>
               <key>${APP_ID}</key><string>${IOS_PROFILE_NAME}</string>
+              ${EXT_PERFIL}
             </dict>
             <key>uploadSymbols</key><true/>
             <key>destination</key><string>export</string>

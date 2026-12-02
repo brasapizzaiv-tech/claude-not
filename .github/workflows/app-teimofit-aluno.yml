@@ -17,7 +17,8 @@ env:
   # O identificador do app é PRA SEMPRE depois de publicado na loja.
   APP_ID: br.com.teimofit.aluno
   APP_NOME: TeimoFit
-  APP_VERSION_NAME: "1.0.1"
+  # 1.0.2 (02/12/2026): treino ao vivo (notificação fixa) e tela acesa no treino.
+  APP_VERSION_NAME: "1.0.2"
 
 jobs:
   apk:
