@@ -69,9 +69,23 @@
   .cartao h2 { margin: 0 0 8px; font-size: 19px; }
   .cartao p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; }
   .opcao { text-align: left; background: var(--cartao); color: var(--texto); border: 1px solid var(--borda); font-weight: 700; letter-spacing: 0; }
+  /* Já entrou antes: abre direto, sem mostrar a tela de entrada (02/12/2026,
+     o mesmo do app Motelli Equipe de 30/11). */
+  html.conferindo body > *:not(#abrindo) { visibility: hidden; }
+  #abrindo { display: none; }
+  html.conferindo #abrindo { display: flex; position: fixed; inset: 0; z-index: 20; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: var(--fundo); }
+  #abrindo b { font-size: 26px; }
+  #abrindo span { color: var(--apoio); font-size: 15px; }
 </style>
+<script>
+  // Antes de desenhar a tela: se não é "Sair", começa mostrando só "Abrindo…".
+  if (!/[?&]sair=1/.test(location.search)) document.documentElement.classList.add("conferindo");
+  // Segurança: se em 8 s não saiu pra lugar nenhum, mostra a entrada.
+  setTimeout(function () { if (!window.__indo) document.documentElement.classList.remove("conferindo"); }, 8000);
+</script>
 </head>
 <body>
+  <div id="abrindo" aria-live="polite"><b>TeimoFit<span style="color:var(--destaque)">.</span></b><span>Abrindo…</span></div>
   <div class="marca">TeimoFit<b>.</b></div>
 
   <!-- Quem já entrou uma vez: celular + PIN -->
@@ -155,19 +169,60 @@
     aviso.textContent = texto || "";
     aviso.className = "aviso" + (ruim ? " erro" : " ok");
   }
-  function irPara(url) { window.location.replace(url); }
+  function irPara(url) { window.__indo = true; window.location.replace(url); }
+
+  // Onde a academia fica guardada (02/12/2026, o mesmo do Motelli Equipe de
+  // 30/11): na memória do próprio app (plugin Preferences = UserDefaults /
+  // SharedPreferences), que o celular não apaga. Antes era só o localStorage,
+  // e o iPhone apaga o localStorage desta tela local depois de uns dias sem
+  // uso dela: o app voltava a pedir o celular e o PIN ("caía o login"). O
+  // localStorage continua como reserva (e pra quem já tinha entrado).
+  function nativo() {
+    var c = window.Capacitor;
+    return c && typeof c.nativePromise === "function" ? c : null;
+  }
+  function comPrazo(p, ms) {
+    return new Promise(function (ok) {
+      var feito = false;
+      var t = setTimeout(function () { if (!feito) { feito = true; ok(null); } }, ms);
+      p.then(function (v) { if (!feito) { feito = true; clearTimeout(t); ok(v); } },
+             function () { if (!feito) { feito = true; clearTimeout(t); ok(null); } });
+    });
+  }
+  function guardar(origem) {
+    try { localStorage.setItem(CHAVE, origem); } catch (e) { /* segue */ }
+    var c = nativo();
+    return c ? comPrazo(c.nativePromise("Preferences", "set", { key: CHAVE, value: origem }), 1500) : Promise.resolve(null);
+  }
+  function esquecer() {
+    try { localStorage.removeItem(CHAVE); } catch (e) { /* sem armazenamento */ }
+    var c = nativo();
+    if (c) c.nativePromise("Preferences", "remove", { key: CHAVE }).catch(function () {});
+  }
+  function lerGuardado() {
+    var local = null;
+    try { local = localStorage.getItem(CHAVE); } catch (e) { /* sem armazenamento */ }
+    var c = nativo();
+    if (!c) return Promise.resolve(local);
+    return comPrazo(c.nativePromise("Preferences", "get", { key: CHAVE }), 1500).then(function (r) {
+      var v = r && r.value;
+      if (v) return v;
+      if (local) guardar(local); // quem entrou antes desta versão passa pra memória do app
+      return local;
+    });
+  }
 
   // "?sair=1": esquece a academia e mostra a entrada de novo.
   if (/[?&]sair=1/.test(location.search)) {
-    try { localStorage.removeItem(CHAVE); } catch (e) { /* sem armazenamento */ }
+    esquecer();
     try { history.replaceState(null, "", location.pathname); } catch (e) { /* ok */ }
   } else {
     // Já entrou antes neste aparelho: abre direto o Início da academia. Se o
     // login tiver vencido, a própria academia pede o celular e o PIN de novo.
-    try {
-      var guardado = localStorage.getItem(CHAVE);
+    lerGuardado().then(function (guardado) {
       if (guardado && guardado.indexOf("https://") === 0 && dominioNosso(guardado.slice(8).split("/")[0])) { irPara(guardado + "/aluno/inicio"); return; }
-    } catch (e) { /* aparelho sem armazenamento: segue pedindo */ }
+      document.documentElement.classList.remove("conferindo");
+    });
   }
 
   function mostrar(qual) {
@@ -207,8 +262,7 @@
     conferir(alvo.origem).then(function (id) {
       ocupado = false;
       if (!id) { diz("Não consegui falar com a academia. Confira a internet do celular.", true); return; }
-      try { localStorage.setItem(CHAVE, alvo.origem); } catch (e) { /* segue sem lembrar */ }
-      irPara(alvo.url);
+      guardar(alvo.origem).then(function () { irPara(alvo.url); });
     });
   }
 

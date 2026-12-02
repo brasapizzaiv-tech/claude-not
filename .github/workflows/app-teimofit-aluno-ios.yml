@@ -13,9 +13,10 @@ on:
 env:
   APP_ID: br.com.teimofit.aluno
   APP_NOME: TeimoFit
-  # 1.0.2 (02/12/2026): treino ao vivo (Live Activity) e tela acesa no treino.
-  # A 1.0.1 já foi aprovada: a App Store não aceita build novo nela.
-  APP_VERSION_NAME: "1.0.2"
+  # 1.0.3 (02/12/2026): logo novo, abertura nova e a academia guardada na
+  # memória do app (o iPhone apagava e "caía o login"). 1.0.2: treino ao vivo.
+  # Versão já aprovada não aceita build novo: cada envio, versão nova.
+  APP_VERSION_NAME: "1.0.3"
   # Conta Apple Developer (pessoa física) do Rafael.
   APPLE_TEAM_ID: NG2HMYU9Q7
   IOS_PROFILE_NAME: TeimoFit Aluno App Store
