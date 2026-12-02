@@ -14,6 +14,7 @@ import type { CupomVitrine, VitrineApp } from "@/lib/vitrine";
 import { registrarEventoVitrine, salvarCarrinhoPublico } from "./vitrine-actions";
 import { ChaveDeOuro, CupomGatilho, DestaquesTopo, SheetQuerAdicionar, textoCupom } from "./vitrine-ui";
 import { moedaBR } from "@/lib/format";
+import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 
 const VITRINE_VAZIA: VitrineApp = { destaques: [], sugestoesProduto: {}, sugestoesCarrinho: [], gatilhos: { boasVindas: null, parado: null, abandonado: null } };
 const lerLS = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -506,6 +507,9 @@ export function PedirClient({
               <p className="mt-3 flex items-center justify-center gap-2 text-sm text-texto-suave">
                 <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-amber-500" />
                 Aguardando o pagamento... confirma sozinho aqui.
+              </p>
+              <p className="mt-2 text-sm font-semibold text-texto">
+                Pague em até {PIX_PRAZO_MIN} minutos. Depois disso o pedido é cancelado sozinho.
               </p>
             </div>
           )}

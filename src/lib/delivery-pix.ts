@@ -13,7 +13,8 @@
 // Roda com a chave administrativa (o app do cliente não tem login): a empresa
 // vem SEMPRE do próprio pedido e entra escrita em cada consulta.
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { consultarCobrancaPix, pixBanco } from "@/lib/pix";
+import { cancelarCobrancaPix, consultarCobrancaPix, pixBanco } from "@/lib/pix";
+import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { registrarErro } from "@/lib/saude";
 import { moedaBR } from "@/lib/format";
 import { aceiteAutomaticoLigado, aceitarPedidoAuto } from "@/lib/delivery-aceite";
@@ -167,6 +168,49 @@ async function emGrupos<T>(lista: T[], fn: (x: T) => Promise<boolean>) {
   return n;
 }
 
+/**
+ * Pedido do app esperando o Pix há mais de 15 min: confere no banco uma última
+ * vez e, se não caiu, CANCELA sozinho (02/12/2026 — o #20 ficou 1h30 parado e
+ * a cliente fez outro). Cancela também o QR no banco; se o banco não cancelar,
+ * o pedido segue "aguardando" no Pix pra rotina pegar um pagamento atrasado
+ * (vira "pago_devolver" e a Saúde avisa — nunca some calado).
+ */
+export async function cancelarPixVencidos(db: Admin) {
+  const limite = new Date(Date.now() - PIX_PRAZO_MIN * 60_000).toISOString();
+  const { data } = await db.from("delivery_pedidos")
+    .select("id, empresa_id, comanda_id, cupom_id, pix_txid")
+    .eq("status", "pendente").eq("pago", false).eq("pix_status", "aguardando").eq("forma_pagamento", FORMA_PIX_APP)
+    .lt("pix_criado_em", limite).gte("pix_criado_em", new Date(Date.now() - 2 * 86400_000).toISOString())
+    .order("pix_criado_em").limit(25);
+  const lista = (data ?? []) as { id: string; empresa_id: string; comanda_id: string | null; cupom_id: string | null; pix_txid: string | null }[];
+  let cancelados = 0;
+  for (const p of lista) {
+    // Última conferida: o Pix pode ter caído agora.
+    const conf = await confirmarPixApp(db, p.id).catch(() => null);
+    if (!conf || conf.pago) continue;
+    let qrCancelado = false;
+    if (p.pix_txid) {
+      try { await cancelarCobrancaPix(p.pix_txid); qrCancelado = true; } catch { /* vence sozinho; a rotina segue olhando */ }
+    }
+    const { data: foi } = await db.from("delivery_pedidos").update({
+      status: "cancelado",
+      cancelado_em: new Date().toISOString(),
+      cancelado_motivo: `Pix não foi pago em ${PIX_PRAZO_MIN} minutos (cancelado automaticamente)`,
+      ...(qrCancelado ? { pix_status: "cancelado" } : {}),
+    }).eq("id", p.id).eq("status", "pendente").eq("pago", false).eq("pix_status", "aguardando").select("id");
+    if (!foi?.length) continue; // pagou, aceitaram ou cancelaram no meio-tempo
+    cancelados++;
+    if (qrCancelado && p.pix_txid) {
+      await db.from("pix_cobrancas").update({ status: "cancelado", status_banco: "cancelado no banco (Pix não pago em 15 min)" })
+        .eq("txid", p.pix_txid).eq("empresa_id", p.empresa_id).eq("status", "aguardando");
+    }
+    // Igual ao cancelar do painel: o cupom volta e a comanda fecha (o cashback volta pelo gatilho do banco).
+    if (p.cupom_id) await db.rpc("cupom_devolver", { p_cupom: p.cupom_id });
+    if (p.comanda_id) await db.from("pdv_comandas").update({ status: "fechada", fechada_em: new Date().toISOString() }).eq("id", p.comanda_id);
+  }
+  return cancelados;
+}
+
 /** Rotina (DEL-02): confere os Pix do app esperando e lança os pagos que ficaram sem caixa. */
 export async function conferirPixDoApp(db: Admin) {
   const agora = Date.now();
@@ -185,5 +229,6 @@ export async function conferirPixDoApp(db: Admin) {
   const sc = (semCaixa ?? []) as { id: string }[];
   const pagos = await emGrupos(esp, async ({ id }) => (await confirmarPixApp(db, id)).pago);
   const lancados = await emGrupos(sc, async ({ id }) => (await lancarPixAppNoCaixa(db, id)).ok);
-  return { esperando: esp.length, pagos, semCaixa: sc.length, lancados };
+  const cancelados = await cancelarPixVencidos(db);
+  return { esperando: esp.length, pagos, semCaixa: sc.length, lancados, cancelados };
 }

@@ -10,6 +10,7 @@ import { calcularTaxaEntrega, criarPedidoDeliveryCore, type LinhaPedido } from "
 import { disponivelAgora, type Horarios } from "@/lib/disponibilidade";
 import { lerConfigPizzas, pizzasAgora } from "@/lib/pizzas-horario";
 import { pixConfigurado, criarCobrancaPix, cancelarCobrancaPix, gerarTxid } from "@/lib/pix";
+import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { confirmarPixApp, registrarCobrancaApp } from "@/lib/delivery-pix";
 import { estadoDelivery, lerConfigHorarios, slotsAgendamento } from "@/lib/delivery-horarios";
 import { entregaBloqueada } from "@/lib/delivery-so-retirada";
@@ -420,6 +421,9 @@ export async function enviarPedidoPublico(d: {
         txid: gerarTxid(),
         valor: r.total!,
         nomeDevedor: nome,
+        // O QR vence junto com o prazo do pedido: depois de 15 min o pedido é
+        // cancelado sozinho e o banco não aceita mais pagar por ele.
+        expiracaoSeg: PIX_PRAZO_MIN * 60,
         descricao: `Pedido ${(await empresaAtual())?.nome ?? ""} #${r.numero ?? ""}`.replace(/\s+/g, " ").trim(),
       });
       // DEL-03: a cobrança do app fica junto das do caixa (lista de Pix e estorno).

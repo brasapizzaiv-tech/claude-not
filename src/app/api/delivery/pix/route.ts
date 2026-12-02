@@ -17,6 +17,6 @@ export async function GET(req: NextRequest) {
   return rodarRotina("rotina:delivery-pix", async () => {
     if (!pixConfigurado()) return { ok: true, detalhe: "Pix online não configurado", resposta: { ok: true } };
     const r = await conferirPixDoApp(createAdminClient());
-    return { ok: true, detalhe: `${r.esperando} esperando, ${r.pagos} pago(s); ${r.lancados}/${r.semCaixa} lançado(s) no caixa`, resposta: { ok: true, ...r } };
+    return { ok: true, detalhe: `${r.esperando} esperando, ${r.pagos} pago(s); ${r.lancados}/${r.semCaixa} lançado(s) no caixa; ${r.cancelados} cancelado(s) sem Pix em 15 min`, resposta: { ok: true, ...r } };
   });
 }

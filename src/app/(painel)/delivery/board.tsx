@@ -11,6 +11,7 @@ import { definirStatusDelivery, definirEntregador, reimprimirDelivery } from "./
 import { createClient } from "@/lib/supabase/client";
 import { META_DELIVERY_MIN, pedidoAtrasado } from "@/lib/delivery-atraso";
 import { ListaPedidos } from "./lista";
+import { PIX_AVISO_MIN, PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { opcoesCom } from "@/lib/delivery-tempos";
 
 // Alerta sonoro de pedido novo (WebAudio, sem arquivo). O navegador só toca
@@ -143,6 +144,7 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
     if (motivo && motivo.trim()) avancar({ ...p, status: "__cancelar" } as PedidoBoard, { motivo: motivo.trim() });
   }
   const total = Math.round((p.subtotal + Number(p.taxa_entrega) - Number(p.desconto)) * 100) / 100;
+  const minPix = Math.floor((nowMs - new Date(p.criado_em).getTime()) / 60000);
   return (
     <div className={`flex flex-col overflow-hidden rounded-cartao border-2 bg-painel-cartao p-3 ${cor.borda} ${p.status === "cancelado" ? "opacity-60" : ""} ${atrasado(p) ? "ring-2 ring-erro ring-offset-2 ring-offset-painel-fundo" : ""}`}>
       {/* Faixa da etapa: a cor diz onde o pedido está. */}
@@ -201,7 +203,15 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
             // o "Aceitar" aqui fazia a equipe achar que tinha que aceitar na mão).
             // Aviso numa linha e os botões embaixo: no cartão estreito o botão era cortado.
             <div className="flex w-full flex-col gap-1.5">
-              <span role="status" className="pilula flex min-h-11 items-center justify-center gap-1.5 px-2 text-xs font-bold"><Icone nome="ampulheta" tamanho={14} /> Esperando o Pix · entra sozinho</span>
+              {minPix < PIX_AVISO_MIN ? (
+                <span role="status" className="pilula flex min-h-11 items-center justify-center gap-1.5 px-2 text-xs font-bold"><Icone nome="ampulheta" tamanho={14} /> Esperando o Pix · entra sozinho</span>
+              ) : (
+                // 5 min sem o Pix: vermelho, com a hora em que cancela sozinho (02/12/2026).
+                <span role="alert" className="pilula pilula-urgente flex min-h-11 flex-col items-center justify-center px-2 py-1 text-center text-xs font-bold leading-tight">
+                  <span className="inline-flex items-center gap-1.5"><Icone nome="alerta" tamanho={14} /> Pix não feito há {minPix} min</span>
+                  <span className="font-medium">{minPix < PIX_PRAZO_MIN ? `cancela sozinho às ${hora(new Date(new Date(p.criado_em).getTime() + PIX_PRAZO_MIN * 60000).toISOString())}` : "cancelando sozinho…"}</span>
+                </span>
+              )}
               <div className="flex items-center gap-1.5">
                 {/* Cliente vai pagar de outro jeito (ex.: parte no Juntos): aceita sem esperar. */}
                 <button onClick={async () => { if (await confirmar("Aceitar sem esperar o Pix?", { detalhe: "Use quando o cliente vai pagar de outro jeito (ex.: parte no Juntos e o resto no Pix). O QR do Pix é cancelado no banco (o cliente não consegue mais pagar por ele) e o pedido vai pra cozinha; na hora de receber, escolha as formas no pedido.", okTexto: "Aceitar sem o Pix" })) avancar(p, { tempoMin: p.agendado_para ? undefined : tempo }); }} disabled={proc} className="btn-secundario min-h-11 min-w-0 flex-1 px-2 text-xs">Aceitar sem o Pix</button>
