@@ -87,3 +87,41 @@ for (const [app, fundo, cor, titulo, frase] of [
 // para os dois apps (é o mesmo logo).
 //   public/icons/teimofit-notificacao-96.png
 await icone("public/icons/teimofit-notificacao-96.png", 96, 0.84, { r: 0, g: 0, b: 0, alpha: 0 }, "#ffffff");
+
+// Tela de abertura (splash) dos dois apps, direto nos projetos nativos —
+// antes era a do Capacitor (um "X" azul no branco). O logo no meio, com
+// ~22% do lado menor (36% no Android): no iPhone a imagem quadrada é recortada para encher
+// a tela em pé (scaleAspectFill), então o logo fica longe das bordas.
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+
+async function splash(saida, W, H, fundo, cor, fator) {
+  const lado = Math.round(Math.min(W, H) * fator);
+  const fig = await figura(cor, lado);
+  await sharp({ create: { width: W, height: H, channels: 3, background: fundo } })
+    .composite([{ input: fig, left: Math.round((W - lado) / 2), top: Math.round((H - lado) / 2) }])
+    .png()
+    .toFile(saida);
+}
+
+for (const [app, fundo, cor] of [
+  ["aluno", ESCURO, LIMA],
+  ["professor", LIMA, ESCURO],
+]) {
+  const ios = `app-teimofit-${app}/ios/App/App/Assets.xcassets/Splash.imageset`;
+  for (const f of readdirSync(ios).filter((n) => n.endsWith(".png"))) {
+    await splash(join(ios, f), 2732, 2732, fundo, cor, 0.22);
+  }
+  const res = `app-teimofit-${app}/android/app/src/main/res`;
+  for (const pasta of readdirSync(res).filter((n) => n.startsWith("drawable"))) {
+    const arq = join(res, pasta, "splash.png");
+    try {
+      const { width, height } = await sharp(arq).metadata();
+      // No Android a imagem não é recortada: o logo pode ser maior.
+      await splash(arq, width, height, fundo, cor, 0.36);
+    } catch {
+      // pasta sem splash
+    }
+  }
+  console.log("ok splash", app);
+}
