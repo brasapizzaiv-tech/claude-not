@@ -2,19 +2,26 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-// EXTENSÃO "TreinoAoVivo" — desenha a Live Activity do treino:
+// EXTENSÃO "TreinoAoVivo" — desenha a Live Activity do treino, do jeito do
+// cronômetro do iPhone (pedido do Rafael, 02/12/2026):
 //
-//   tela bloqueada:  [haltere] Treino A                      32:10
-//                    5 de 9 exercícios        Agora: Supino reto
+//   tela bloqueada:  [haltere] Treino A · 5 de 9 exercícios
+//                    32:10                                  ( Volta )
+//                    VOLTA 4  0:45        descanso 0:45
 //                    ▓▓▓▓▓▓▓▓▓▓░░░░░░░░
-//                    (no descanso, "Agora: ..." vira "Descanso 0:45")
 //
-//   Dynamic Island:  fechada = haltere + "5/9" (ou o descanso contando);
-//                    aberta (toque longo) = o mesmo da tela bloqueada.
+//   - 32:10 = tempo TOTAL do treino, grande;
+//   - VOLTA = o descanso desde a última série, contando do zero a cada volta;
+//   - "descanso" = o tempo prescrito contando para trás, se disparado no app;
+//   - o botão "Volta" (iOS 17+) começa uma volta nova sem desbloquear.
 //
-// O app liga/atualiza pelo TreinoAoVivoPlugin.swift; os dados são o
-// TreinoAtributos.swift (o mesmo arquivo entra nos dois alvos). Os relógios
-// andam sozinhos: o iPhone conta a partir de `inicio` e de `fimDescanso`.
+//   Dynamic Island:  fechada = haltere + a volta contando;
+//                    aberta (toque longo) = total, volta e o botão.
+//
+// O app liga/atualiza pelo TreinoAoVivoPlugin.swift; os dados e o botão são
+// o TreinoAtributos.swift (o mesmo arquivo entra nos dois alvos). Os relógios
+// andam sozinhos: o iPhone conta a partir das datas. Centésimos não dá — a
+// tela bloqueada só redesenha de segundo em segundo.
 // Cores da marca TeimoFit: fundo #0B0D0C e verde-limão #BEF264.
 
 private let verde = Color(red: 0xBE / 255, green: 0xF2 / 255, blue: 0x64 / 255)
@@ -37,42 +44,52 @@ struct TreinoAoVivoWidget: Widget {
         } dynamicIsland: { contexto in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "dumbbell.fill").foregroundColor(verde)
-                        Text(contexto.attributes.nome)
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("VOLTA \(contexto.state.volta)")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundColor(apoio)
+                        Text(contexto.state.voltaInicio, style: .timer)
+                            .font(.title3.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundColor(verde)
+                            .multilineTextAlignment(.leading)
                     }
-                    .padding(.leading, 4)
+                    .padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(contexto.attributes.inicio, style: .timer)
-                        .font(.headline)
-                        .monospacedDigit()
-                        .foregroundColor(.white)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: 90, alignment: .trailing)
-                        .padding(.trailing, 4)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("TOTAL")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundColor(apoio)
+                        Text(contexto.attributes.inicio, style: .timer)
+                            .font(.title3.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundColor(.white)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Progresso(estado: contexto.state)
-                        .padding(.horizontal, 4)
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("\(contexto.attributes.nome) · \(contexto.state.feitos) de \(contexto.state.total)")
+                                .font(.subheadline)
+                                .foregroundColor(.white)
+                                .lineLimit(1)
+                            Barra(estado: contexto.state)
+                        }
+                        BotaoVolta(tamanho: 50)
+                    }
+                    .padding(.horizontal, 6)
                 }
             } compactLeading: {
                 Image(systemName: "dumbbell.fill").foregroundColor(verde)
             } compactTrailing: {
-                if let fim = contexto.state.fimDescanso, fim > Date() {
-                    Text(timerInterval: Date()...fim, countsDown: true)
-                        .monospacedDigit()
-                        .foregroundColor(verde)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: 46)
-                } else {
-                    Text("\(contexto.state.feitos)/\(contexto.state.total)")
-                        .monospacedDigit()
-                        .foregroundColor(.white)
-                }
+                Text(contexto.state.voltaInicio, style: .timer)
+                    .monospacedDigit()
+                    .foregroundColor(verde)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 46)
             } minimal: {
                 Image(systemName: "dumbbell.fill").foregroundColor(verde)
             }
@@ -88,57 +105,83 @@ struct TelaBloqueada: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 8) {
-                Image(systemName: "dumbbell.fill")
-                    .foregroundColor(verde)
-                Text(atributos.nome)
-                    .font(.headline)
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                Text(atributos.inicio, style: .timer)
-                    .font(.title2.weight(.bold))
-                    .monospacedDigit()
-                    .foregroundColor(.white)
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 120, alignment: .trailing)
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "dumbbell.fill").foregroundColor(verde)
+                        Text("\(atributos.nome) · \(estado.feitos) de \(estado.total) exercícios")
+                            .foregroundColor(apoio)
+                            .lineLimit(1)
+                    }
+                    .font(.subheadline)
+
+                    // O tempo total, grande.
+                    Text(atributos.inicio, style: .timer)
+                        .font(.system(size: 44, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(.white)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+
+                    // A volta (o descanso desde a última série).
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("VOLTA \(estado.volta)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(apoio)
+                        Text(estado.voltaInicio, style: .timer)
+                            .font(.title3.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundColor(verde)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: 90, alignment: .leading)
+                        if let fim = estado.fimDescanso, fim > Date() {
+                            Text("descanso")
+                                .font(.caption)
+                                .foregroundColor(apoio)
+                            Text(timerInterval: Date()...fim, countsDown: true)
+                                .font(.caption.weight(.semibold))
+                                .monospacedDigit()
+                                .foregroundColor(apoio)
+                                .frame(maxWidth: 44, alignment: .leading)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+                BotaoVolta(tamanho: 64)
             }
-            Progresso(estado: estado)
+            Barra(estado: estado)
         }
         .padding(16)
     }
 }
 
-/// "5 de 9 exercícios", o exercício da vez (ou o descanso) e a barra.
-struct Progresso: View {
+/// A barra de exercícios feitos.
+struct Barra: View {
     let estado: TreinoAtributos.ContentState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text("\(estado.feitos) de \(estado.total) exercícios")
+        ProgressView(value: Double(min(estado.feitos, max(estado.total, 1))), total: Double(max(estado.total, 1)))
+            .tint(verde)
+    }
+}
+
+/// O botão redondo "Volta", como o do cronômetro do iPhone. Só existe do
+/// iOS 17 em diante (antes, a tela bloqueada não tinha botão).
+struct BotaoVolta: View {
+    let tamanho: CGFloat
+
+    var body: some View {
+        if #available(iOS 17.0, *) {
+            Button(intent: NovaVoltaIntent()) {
+                Text("Volta")
+                    .font(.system(size: tamanho * 0.26, weight: .semibold))
                     .foregroundColor(.white)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                if let fim = estado.fimDescanso, fim > Date() {
-                    Image(systemName: "timer").foregroundColor(verde)
-                    Text("Descanso").foregroundColor(apoio)
-                    Text(timerInterval: Date()...fim, countsDown: true)
-                        .font(.headline)
-                        .monospacedDigit()
-                        .foregroundColor(verde)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: 56, alignment: .trailing)
-                } else if let atual = estado.atual {
-                    Text("Agora: \(atual)")
-                        .foregroundColor(apoio)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
+                    .frame(width: tamanho, height: tamanho)
+                    .background(Circle().fill(Color.white.opacity(0.2)))
             }
-            .font(.subheadline)
-            ProgressView(value: Double(min(estado.feitos, max(estado.total, 1))), total: Double(max(estado.total, 1)))
-                .tint(verde)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Nova volta")
         }
     }
 }

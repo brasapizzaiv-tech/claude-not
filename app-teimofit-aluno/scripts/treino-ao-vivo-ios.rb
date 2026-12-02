@@ -28,6 +28,15 @@ atributos = referencia(grupo, "TreinoAtributos.swift")
 plugin = referencia(grupo, "TreinoAoVivoPlugin.swift")
 compilar(app, atributos)
 compilar(app, plugin)
+# O app ainda abre no iOS 13: ActivityKit (16.1) e AppIntents (16) entram
+# como "fracos", senão o app nem abre num iPhone antigo.
+app.build_configurations.each do |c|
+  flags = Array(c.build_settings["OTHER_LDFLAGS"] || ["$(inherited)"])
+  %w[ActivityKit AppIntents].each do |fw|
+    flags += ["-weak_framework", fw] unless flags.each_cons(2).include?(["-weak_framework", fw])
+  end
+  c.build_settings["OTHER_LDFLAGS"] = flags
+end
 puts "ok plugin TreinoAoVivo no alvo App"
 
 if ENV["TEM_PERFIL_EXT"] != "1"

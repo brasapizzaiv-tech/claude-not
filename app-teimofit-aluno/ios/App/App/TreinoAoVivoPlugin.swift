@@ -13,12 +13,16 @@ import ActivityKit
 //   mostrar({ sessaoId, nome, inicio, feitos, total, atual, fimDescanso })
 //     liga a Live Activity do treino (tela bloqueada + Dynamic Island) ou
 //     atualiza a que já está ligada. `inicio` e `fimDescanso` em milissegundos.
+//     A volta em andamento é mantida (ela é do iPhone: o botão "Volta" da
+//     tela bloqueada mexe nela sem passar pelo site).
+//   volta()               começa uma volta nova (marcou série, disparou descanso).
 //   encerrar()            desliga (Finalizar ou jogar o treino fora).
 //   telaAcesa({ ligada }) não deixa o iPhone apagar a tela sozinho no treino.
 //
-// O relógio do treino e o do descanso andam sozinhos na tela bloqueada (o
-// iPhone conta a partir das datas), então não precisa do app acordado.
+// Os relógios (total e volta) andam sozinhos na tela bloqueada: o iPhone
+// conta a partir das datas, sem o app acordado.
 // iPhone antes do iOS 16.2: `mostrar` responde { ok: false } e nada aparece.
+// O botão "Volta" na tela bloqueada é do iOS 17 em diante.
 //
 // Registrado em MainViewController.swift; entra no projeto pelo
 // scripts/treino-ao-vivo-ios.rb.
@@ -28,6 +32,7 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "TreinoAoVivo"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "mostrar", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "volta", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "encerrar", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "telaAcesa", returnType: CAPPluginReturnPromise),
     ]
@@ -68,7 +73,9 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
             feitos: Int(numero(call, "feitos") ?? 0),
             total: Int(numero(call, "total") ?? 0),
             atual: (atual?.isEmpty ?? true) ? nil : atual,
-            fimDescanso: fim
+            fimDescanso: fim,
+            volta: 1,
+            voltaInicio: inicio
         )
         Task {
             do {
@@ -81,6 +88,19 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
         #else
         call.resolve(["ok": false, "motivo": "sem-activitykit"])
         #endif
+    }
+
+    @objc func volta(_ call: CAPPluginCall) {
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) {
+            Task {
+                await TreinoAoVivo.novaVolta()
+                call.resolve()
+            }
+            return
+        }
+        #endif
+        call.resolve()
     }
 
     @objc func encerrar(_ call: CAPPluginCall) {
@@ -103,22 +123,26 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
     /// treino (app fechado no meio, treino jogado fora em outro aparelho) é
     /// desligada: só existe um treino ao vivo por vez.
     @available(iOS 16.2, *)
-    private static func aplicar(sessaoId: String, nome: String, inicio: Date, estado: TreinoAtributos.ContentState) async throws {
-        let conteudo = ActivityContent(state: estado, staleDate: nil)
+    private static func aplicar(sessaoId: String, nome: String, inicio: Date, estado novo: TreinoAtributos.ContentState) async throws {
         var achou = false
         for atividade in Activity<TreinoAtributos>.activities {
             let viva = atividade.activityState == .active || atividade.activityState == .stale
             if !achou && viva && atividade.attributes.sessaoId == sessaoId {
-                await atividade.update(conteudo)
+                // A volta é do iPhone: o site não sabe do botão da tela bloqueada.
+                var estado = novo
+                estado.volta = atividade.content.state.volta
+                estado.voltaInicio = atividade.content.state.voltaInicio
+                await atividade.update(ActivityContent(state: estado, staleDate: nil))
                 achou = true
             } else {
                 await atividade.end(nil, dismissalPolicy: .immediate)
             }
         }
         if !achou {
+            // Volta 1 começa junto com o treino.
             _ = try Activity.request(
                 attributes: TreinoAtributos(sessaoId: sessaoId, nome: nome, inicio: inicio),
-                content: conteudo,
+                content: ActivityContent(state: novo, staleDate: nil),
                 pushType: nil
             )
         }
