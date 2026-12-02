@@ -39,6 +39,12 @@ for (const [k, v] of Object.entries(chaves)) {
 if (!p.includes("<key>UIBackgroundModes</key>")) {
   p = p.replace("</dict>\n</plist>", "\t<key>UIBackgroundModes</key>\n\t<array>\n\t\t<string>remote-notification</string>\n\t</array>\n</dict>\n</plist>");
 }
+// Treino ao vivo (02/12/2026): o app pode ligar Live Activity (tela
+// bloqueada + Dynamic Island) quando o professor faz o treino junto com
+// o aluno. O desenho mora na extensão TreinoAoVivo.
+if (!p.includes("<key>NSSupportsLiveActivities</key>")) {
+  p = p.replace("</dict>\n</plist>", "\t<key>NSSupportsLiveActivities</key>\n\t<true/>\n</dict>\n</plist>");
+}
 // "Sem criptografia própria" (evita a pergunta de exportação a cada envio).
 if (!p.includes("<key>ITSAppUsesNonExemptEncryption</key>")) {
   p = p.replace("</dict>\n</plist>", "\t<key>ITSAppUsesNonExemptEncryption</key>\n\t<false/>\n</dict>\n</plist>");
