@@ -46,6 +46,8 @@ type Anterior = {
   tamanho_embalagem: string | null;
   st_inclusa: boolean | null;
   st_pct: number | null;
+  observacao?: string | null;
+  foto_url?: string | null;
   extras: {
     marca: string | null;
     preco_unit: number | null;
@@ -146,7 +148,7 @@ export function CotarPreencher({
     ),
   );
   const [obs, setObs] = useState<Record<string, string>>(() =>
-    Object.fromEntries(todos.map((p) => [p.produto_id, p.observacao ?? ""])),
+    Object.fromEntries(todos.map((p) => [p.produto_id, p.observacao ?? ultima(p)?.observacao ?? ""])),
   );
   // ST por item: "inclusa" (o preço já inclui a ST?) e a % informada.
   const [stInc, setStInc] = useState<Record<string, boolean>>(() =>
@@ -162,7 +164,9 @@ export function CotarPreencher({
   );
   const [fotos, setFotos] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      todos.filter((p) => p.foto_url).map((p) => [p.produto_id, p.foto_url!]),
+      todos
+        .filter((p) => p.foto_url || ultima(p)?.foto_url)
+        .map((p) => [p.produto_id, (p.foto_url || ultima(p)?.foto_url)!]),
     ),
   );
   // "Outros" itens que o fornecedor decidiu incluir/cotar. Já vêm incluídos os
@@ -447,6 +451,8 @@ export function CotarPreencher({
     setIndisp((s) => ({ ...s, [pid]: false }));
     setEmb((s) => ({ ...s, [pid]: (s[pid] ?? "").trim() ? s[pid] : a.embalagem ?? "" }));
     setTam((s) => ({ ...s, [pid]: (s[pid] ?? "").trim() ? s[pid] : a.tamanho_embalagem ?? "" }));
+    setObs((s) => ({ ...s, [pid]: (s[pid] ?? "").trim() ? s[pid] : a.observacao ?? "" }));
+    if (a.foto_url) setFotos((s) => (s[pid] ? s : { ...s, [pid]: a.foto_url! }));
     if (p.tem_st && a.st_inclusa != null) setStInc((s) => ({ ...s, [pid]: a.st_inclusa ?? false }));
     if (p.tem_st && a.st_pct != null) setStPct((s) => ({ ...s, [pid]: String(a.st_pct) }));
     if (a.extras.length > 0)
@@ -638,6 +644,7 @@ export function CotarPreencher({
                       <b className="font-numero text-texto">R$ {precoTexto(p.anterior.preco_unit)}</b>
                       {p.anterior.embalagem ? ` por ${p.anterior.embalagem.toLowerCase()}` : ""}
                       {p.anterior.tamanho_embalagem ? ` · ${p.anterior.tamanho_embalagem}` : ""}
+                      {p.anterior.observacao ? <span className="block">Obs.: {p.anterior.observacao}</span> : null}
                     </p>
                     {!(precos[p.produto_id] ?? "").trim() ? (
                       !fechada && (
