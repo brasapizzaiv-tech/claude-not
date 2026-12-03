@@ -11,7 +11,7 @@ import { API as GRAPH, avisarPedido, enviarTemplate, enviarTexto, esquecerCredWp
 import { empresaAtualId } from "@/lib/empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { geocodificar } from "@/lib/geo";
-import { criarPedidoDeliveryCore, imprimirComandaDoPedido, calcularTaxaEntrega, resolverLinhas, type DadosPedidoDelivery, type LinhaPedido } from "@/lib/delivery-core";
+import { criarPedidoDeliveryCore, imprimirComandaDoPedido, enfileirarLancamento, calcularTaxaEntrega, resolverLinhas, type DadosPedidoDelivery, type LinhaPedido } from "@/lib/delivery-core";
 import { camposTefDoMov, registrarTefDaVenda, type TefDaVenda } from "@/lib/tef-venda-server";
 import { FORMA_DIVIDIDA, contaDoMotoboy, formasDoMotoboy, pedidosComMotoboy } from "@/lib/caixa-motoboy";
 import { FORMA_PIX_APP, confirmarPixApp } from "@/lib/delivery-pix";
@@ -194,6 +194,132 @@ export async function editarPedidoDelivery(id: string, d: {
     if (convenio) { if (itensMudaram || obsAntes !== obsNova) await imprimirComandaDoPedido(supabase, id, "cozinha"); }
     else await imprimirComandaDoPedido(supabase, id, itensMudaram || obsAntes !== obsNova ? "ambas" : "entrega");
   }
+  revalidatePath("/delivery");
+  revalidatePath(`/delivery/${id}`);
+  return { ok: true };
+}
+
+// "Virou retirada" (pedido do Rafael, 03/12/2026): o cliente ligou dizendo que
+// vem buscar. Um clique tira a taxa e o motoboy, sem abrir o Editar. Pedido já
+// pago com taxa não muda calado (o dinheiro no caixa ficaria a mais).
+export async function trocarParaRetirada(id: string): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const { data: pedRaw } = await supabase
+    .from("delivery_pedidos")
+    .select("id, status, tipo, pago, pix_status, forma_pagamento, taxa_entrega, desconto, comanda_id, pagamentos, agendado_para, nome")
+    .eq("id", id).maybeSingle();
+  const ped = pedRaw as {
+    status: string; tipo: string; pago: boolean; pix_status: string | null; forma_pagamento: string | null; taxa_entrega: number | null;
+    desconto: number | null; comanda_id: string | null; pagamentos: unknown; agendado_para: string | null; nome: string | null;
+  } | null;
+  if (!ped) return { ok: false, mensagem: "Pedido não encontrado." };
+  if (ped.tipo === "retirada") return { ok: true };
+  if (["saiu", "entregue", "cancelado"].includes(ped.status)) return { ok: false, mensagem: "Este pedido já saiu com o motoboy (ou foi encerrado): não dá mais pra trocar pra retirada." };
+  const taxa = Number(ped.taxa_entrega ?? 0);
+  if (ped.pago && taxa > 0) {
+    return { ok: false, mensagem: `Este pedido já foi pago com a taxa de entrega (${brlTxt(taxa)}). Use "Desfazer recebimento", troque pra retirada e receba de novo.` };
+  }
+  if (!ped.pago && ped.pix_status === "aguardando" && taxa > 0) {
+    return { ok: false, mensagem: `O cliente ainda vai pagar o Pix pelo app com a taxa de entrega. Primeiro use "Aceitar sem o Pix" (cancela o QR) e depois troque pra retirada.` };
+  }
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const patch: Record<string, unknown> = { tipo: "retirada", taxa_entrega: 0, entregador_id: null, lat: null, lng: null, distancia_km: null };
+  // Dividido combinado: a 1ª parte fica, o resto encolhe junto com a taxa.
+  const partes = lerPartes(ped.pagamentos);
+  if (partes && !ped.pago && ped.comanda_id) {
+    const { data: its } = await supabase.from("pdv_comanda_itens").select("qtd, preco_unit").eq("comanda_id", ped.comanda_id);
+    const sub = ((its as { qtd: number; preco_unit: number | null }[]) ?? []).reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit ?? 0), 0);
+    patch.pagamentos = dividir(r2(sub - Number(ped.desconto ?? 0)), partes[0].forma, partes[0].valor, partes[1].forma);
+  }
+  const { data: cfg } = await supabase.from("delivery_config").select("config").limit(1).maybeSingle();
+  const libera = lerLibera((cfg as { config?: unknown } | null)?.config);
+  const naCozinha = ped.status === "em_preparo" || ped.status === "pronto"
+    || (ped.status === "aceito" && (!ped.agendado_para || agendadoLiberado(ped.agendado_para, libera)));
+  if (naCozinha) patch.alterado_em = new Date().toISOString();
+  // Só troca se ainda não saiu (dois cliques / motoboy saindo agora).
+  const { data: trocou, error } = await supabase.from("delivery_pedidos").update(patch).eq("id", id).not("status", "in", "(saiu,entregue,cancelado)").select("id");
+  if (error) return { ok: false, mensagem: "Não consegui trocar. Confira a internet e tente de novo." };
+  if (!trocou || trocou.length === 0) return { ok: false, mensagem: "O pedido acabou de sair com o motoboy: não dá mais pra trocar." };
+  if (ped.comanda_id) await supabase.from("pdv_comandas").update({ mesa: `${(ped.nome ?? "").trim().split(" ")[0]} · RETIRADA` }).eq("id", ped.comanda_id);
+  // Papel novo só no caixa (a cozinha não muda nada): sai "RETIRADA", sem taxa.
+  if (naCozinha) await imprimirComandaDoPedido(supabase, id, "entrega");
+  revalidatePath("/delivery");
+  revalidatePath(`/delivery/${id}`);
+  return { ok: true };
+}
+
+// Busca no banco os produtos simples (sem complemento, combo ou kg) pro
+// "Adicionar item" da retirada — nunca carrega o cardápio todo na tela.
+export async function buscarItensAvulsos(termo: string): Promise<{ id: string; nome: string; preco: number }[]> {
+  await exigirAcesso("/delivery");
+  const t = termo.trim().toLowerCase().normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").slice(0, 60);
+  if (t.length < 2) return [];
+  // "agua" acha "Água" (vogal e c com ou sem acento); "coca lata" acha
+  // "Coca Cola Lata" (as palavras na ordem, com o que for no meio).
+  const VAR: Record<string, string> = { a: "[aáàâã]", e: "[eéê]", i: "[ií]", o: "[oóôõ]", u: "[uúü]", c: "[cç]" };
+  const padrao = [...t].map((ch) => (ch === " " ? ".*" : VAR[ch] ?? ch)).join("");
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("pdv_itens")
+    .select("id, nome, preco, promo_preco")
+    .eq("ativo", true).eq("disponivel", true).eq("combo", false).eq("por_kg", false)
+    .filter("nome", "imatch", padrao)
+    .order("nome").limit(20);
+  const achados = (data as { id: string; nome: string; preco: number; promo_preco: number | null }[]) ?? [];
+  if (achados.length === 0) return [];
+  const { data: grupos } = await supabase.from("pdv_item_grupos").select("item_id").in("item_id", achados.map((a) => a.id));
+  const comGrupo = new Set(((grupos as { item_id: string }[]) ?? []).map((g) => g.item_id));
+  return achados
+    .filter((a) => !comGrupo.has(a.id))
+    .slice(0, 12)
+    .map((a) => ({ id: a.id, nome: a.nome, preco: Number(a.promo_preco ?? 0) > 0 ? Number(a.promo_preco) : Number(a.preco) || 0 }));
+}
+
+// "Adicionar item" na hora de pagar a retirada (pedido do Rafael, 03/12/2026):
+// o cliente chegou e quer levar uma bebida. Entra na mesma conta, mesmo depois
+// de "Cliente retirou", enquanto não foi pago. Bebida pega no balcão não vai
+// pra cozinha; com "Mandar pra cozinha" sai papel só do que foi acrescentado.
+export async function adicionarItensRetirada(id: string, itens: { itemId: string; qtd: number }[], mandarCozinha: boolean): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+  await exigirAcesso("/delivery");
+  const linhasPedidas = (itens ?? []).filter((i) => i.itemId && Number(i.qtd) > 0).slice(0, 30);
+  if (linhasPedidas.length === 0) return { ok: false, mensagem: "Escolha pelo menos um item." };
+  const supabase = await createClient();
+  const { data: pedRaw } = await supabase
+    .from("delivery_pedidos")
+    .select("id, status, tipo, pago, pix_status, comanda_id, pagamentos, desconto")
+    .eq("id", id).maybeSingle();
+  const ped = pedRaw as { status: string; tipo: string; pago: boolean; pix_status: string | null; comanda_id: string | null; pagamentos: unknown; desconto: number | null } | null;
+  if (!ped || !ped.comanda_id) return { ok: false, mensagem: "Pedido não encontrado." };
+  if (ped.tipo !== "retirada") return { ok: false, mensagem: "Adicionar aqui é só pra retirada. Pedido de entrega: use Editar pedido." };
+  if (ped.status === "cancelado") return { ok: false, mensagem: "Este pedido foi cancelado." };
+  if (ped.pago) return { ok: false, mensagem: "Este pedido já foi pago. Lance o item novo numa venda no PDV." };
+  if (ped.pix_status === "aguardando") return { ok: false, mensagem: `O cliente ainda vai pagar o Pix pelo app com o valor antigo. Primeiro use "Aceitar sem o Pix" e depois adicione.` };
+
+  const falhas: string[] = [];
+  const novas = await resolverLinhas(supabase, linhasPedidas.map((i) => ({ kind: "item" as const, itemId: i.itemId, qtd: Math.min(99, Math.round(Number(i.qtd))) })), falhas);
+  if (falhas.length || novas.length === 0) return { ok: false, mensagem: `Não deu pra lançar: ${falhas.join(", ") || "item não encontrado"}.` };
+
+  // Sem cozinha: entra no lançamento do pedido (reimpressão e via do caixa
+  // saem com ele). Com cozinha: lançamento próprio, só ele vai pro papel.
+  const { data: primeiro } = await supabase.from("pdv_comanda_itens").select("lancamento_id").eq("comanda_id", ped.comanda_id).order("criado_em").limit(1).maybeSingle();
+  const lancPedido = (primeiro as { lancamento_id: string | null } | null)?.lancamento_id ?? null;
+  const lanc = mandarCozinha || !lancPedido ? crypto.randomUUID() : lancPedido;
+  const { data: auth } = await supabase.auth.getUser();
+  const { error } = await supabase.from("pdv_comanda_itens").insert(novas.map((l) => ({
+    comanda_id: ped.comanda_id, item_id: l.itemId, descricao: l.descricao, qtd: l.qtd, preco_unit: l.preco, criado_por: auth.user?.id ?? null, lancamento_id: lanc,
+  })));
+  if (error) return { ok: false, mensagem: "Não consegui adicionar. Confira a internet e tente de novo." };
+
+  // Dividido combinado: a 1ª parte fica, o resto cresce com o item novo.
+  const partes = lerPartes(ped.pagamentos);
+  if (partes) {
+    const { data: its } = await supabase.from("pdv_comanda_itens").select("qtd, preco_unit").eq("comanda_id", ped.comanda_id);
+    const sub = ((its as { qtd: number; preco_unit: number | null }[]) ?? []).reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit ?? 0), 0);
+    const total = Math.round((sub - Number(ped.desconto ?? 0)) * 100) / 100;
+    await supabase.from("delivery_pedidos").update({ pagamentos: dividir(total, partes[0].forma, partes[0].valor, partes[1].forma) }).eq("id", id);
+  }
+  if (mandarCozinha) await enfileirarLancamento(supabase, lanc);
   revalidatePath("/delivery");
   revalidatePath(`/delivery/${id}`);
   return { ok: true };
