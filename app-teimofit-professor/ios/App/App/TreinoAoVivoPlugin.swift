@@ -10,7 +10,7 @@ import ActivityKit
 // A tela do treino (que vem do site) chama este plugin pela ponte do
 // Capacitor — src/lib/treino-ao-vivo.ts no plataforma-treinos:
 //
-//   mostrar({ sessaoId, nome, inicio, feitos, total, atual, descansoSeg })
+//   mostrar({ sessaoId, nome, inicio, feitos, total, atual, descansoSeg, serie, series })
 //     liga a Live Activity do treino (tela bloqueada + Dynamic Island) ou
 //     atualiza a que já está ligada. `inicio` em milissegundos; descansoSeg =
 //     descanso programado do exercício da vez. A volta em andamento é mantida
@@ -71,10 +71,14 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
         let inicio = Date(timeIntervalSince1970: (numero(call, "inicio") ?? Date().timeIntervalSince1970 * 1000) / 1000)
         let atual = call.getString("atual")
         let descanso = numero(call, "descansoSeg").map { Int($0) }
+        let serie = numero(call, "serie").map { Int($0) }
+        let series = numero(call, "series").map { Int($0) }
         let estado = TreinoAtributos.ContentState(
             feitos: Int(numero(call, "feitos") ?? 0),
             total: Int(numero(call, "total") ?? 0),
             atual: (atual?.isEmpty ?? true) ? nil : atual,
+            serie: (series ?? 0) > 0 ? serie : nil,
+            series: (series ?? 0) > 0 ? series : nil,
             descansoSeg: (descanso ?? 0) > 0 ? descanso : nil,
             volta: 1,
             voltaInicio: inicio,

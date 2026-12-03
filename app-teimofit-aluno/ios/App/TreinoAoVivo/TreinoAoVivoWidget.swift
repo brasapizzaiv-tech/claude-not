@@ -20,6 +20,12 @@ import WidgetKit
 //   Dynamic Island:  fechada = haltere + a volta (descanso) contando;
 //                    aberta (toque longo) = volta, total e o botão.
 //
+//   Apple Watch (iOS 18 / watchOS 11+, pedido do Rafael 03/12/2026): desenho
+//   próprio no Smart Stack — exercício e "série 2 de 4", o descanso grande
+//   contando para trás, o total embaixo e o botão "Descanso" (o mesmo
+//   NovaVoltaIntent, roda no iPhone sem abrir nada; é também o toque duplo).
+//   Antes do iOS 18 o relógio mostra a Dynamic Island fechada, como era.
+//
 // O app liga/atualiza pelo TreinoAoVivoPlugin.swift; os dados e o botão são
 // o TreinoAtributos.swift (o mesmo arquivo entra nos dois alvos). Os relógios
 // andam sozinhos: o iPhone conta a partir das datas, e no fim do descanso a
@@ -34,7 +40,21 @@ private let apoio = Color.white.opacity(0.72)
 @main
 struct TreinoAoVivoBundle: WidgetBundle {
     var body: some Widget {
-        TreinoAoVivoWidget()
+        // O desenho do relógio só existe do iOS 18 em diante.
+        if #available(iOS 18.0, *) {
+            TreinoAoVivoWidgetComRelogio()
+        } else {
+            TreinoAoVivoWidget()
+        }
+    }
+}
+
+/// iOS 18+: o mesmo, mais o desenho próprio do Apple Watch (família .small).
+@available(iOS 18.0, *)
+struct TreinoAoVivoWidgetComRelogio: Widget {
+    var body: some WidgetConfiguration {
+        TreinoAoVivoWidget.configuracao()
+            .supplementalActivityFamilies([.small])
     }
 }
 
@@ -52,6 +72,15 @@ enum Fase {
             self = (!vencida && fim > Date()) ? .descanso(fim: fim) : .acabou(fim: fim)
         } else {
             self = .livre(desde: estado.voltaInicio)
+        }
+    }
+
+    /// Para o relógio: cabe numa linha.
+    func rotuloCurto(_ volta: Int) -> String {
+        switch self {
+        case .descanso: return "DESCANSO · VOLTA \(volta)"
+        case .acabou: return "PRÓXIMA SÉRIE · VOLTA \(volta)"
+        case .livre: return "VOLTA \(volta)"
         }
     }
 
@@ -82,8 +111,12 @@ struct RelogioDaVolta: View {
 
 struct TreinoAoVivoWidget: Widget {
     var body: some WidgetConfiguration {
+        TreinoAoVivoWidget.configuracao()
+    }
+
+    static func configuracao() -> some WidgetConfiguration {
         ActivityConfiguration(for: TreinoAtributos.self) { contexto in
-            TelaBloqueada(atributos: contexto.attributes, estado: contexto.state, vencida: contexto.isStale)
+            ConteudoDaAtividade(atributos: contexto.attributes, estado: contexto.state, vencida: contexto.isStale)
                 .activityBackgroundTint(fundo)
                 .activitySystemActionForegroundColor(verde)
         } dynamicIsland: { contexto in
@@ -142,6 +175,104 @@ struct TreinoAoVivoWidget: Widget {
             }
             .keylineTint(verde)
         }
+    }
+}
+
+/// Tela bloqueada do iPhone ou relógio: escolhe o desenho pelo tamanho.
+struct ConteudoDaAtividade: View {
+    let atributos: TreinoAtributos
+    let estado: TreinoAtributos.ContentState
+    let vencida: Bool
+
+    var body: some View {
+        if #available(iOS 18.0, *) {
+            ConteudoPorFamilia(atributos: atributos, estado: estado, vencida: vencida)
+        } else {
+            TelaBloqueada(atributos: atributos, estado: estado, vencida: vencida)
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+struct ConteudoPorFamilia: View {
+    let atributos: TreinoAtributos
+    let estado: TreinoAtributos.ContentState
+    let vencida: Bool
+    @Environment(\.activityFamily) private var familia
+
+    var body: some View {
+        if familia == .small {
+            Relogio(atributos: atributos, estado: estado, vencida: vencida)
+        } else {
+            TelaBloqueada(atributos: atributos, estado: estado, vencida: vencida)
+        }
+    }
+}
+
+/// O Apple Watch (Smart Stack): pouco espaço, letra grande no que importa.
+///
+///   Supino reto · série 2 de 4
+///   DESCANSO · VOLTA 3
+///   1:12                    ( Descanso )
+///   TOTAL 32:10
+@available(iOS 18.0, *)
+struct Relogio: View {
+    let atributos: TreinoAtributos
+    let estado: TreinoAtributos.ContentState
+    let vencida: Bool
+    @Environment(\.isLuminanceReduced) private var pulsoBaixo
+
+    var body: some View {
+        let fase = Fase(estado, vencida: vencida)
+        HStack(alignment: .center, spacing: 6) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(linhaDoExercicio)
+                    .font(.caption2)
+                    .foregroundColor(apoio)
+                    .lineLimit(1)
+                Text(fase.rotuloCurto(estado.volta))
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(apoio)
+                    .lineLimit(1)
+                RelogioDaVolta(fase: fase)
+                    .font(.system(size: 30, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(pulsoBaixo ? verde.opacity(0.7) : verde)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                HStack(spacing: 4) {
+                    Text("TOTAL")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(apoio)
+                    Text(atributos.inicio, style: .timer)
+                        .font(.caption2.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            Button(intent: NovaVoltaIntent()) {
+                Image(systemName: "timer")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(fundo)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(pulsoBaixo ? verde.opacity(0.6) : verde))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Começar o descanso")
+            .handGestureShortcut(.primaryAction)
+        }
+        .padding(.horizontal, 2)
+    }
+
+    /// "Supino reto · série 2 de 4" (sem séries por linha: só o nome).
+    private var linhaDoExercicio: String {
+        let nome = estado.atual ?? atributos.nome
+        if let serie = estado.serie, let series = estado.series {
+            return "\(nome) · série \(serie) de \(series)"
+        }
+        return nome
     }
 }
 
