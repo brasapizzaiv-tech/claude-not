@@ -103,7 +103,7 @@ async function principal() {
 
   // 1b) capacidade (HealthKit no app, por exemplo)
   if (CAPACIDADE) {
-    const caps = await api("GET", `/v1/bundleIds/${bundle.id}/bundleIdCapabilities?limit=200`);
+    const caps = await api("GET", `/v1/bundleIds/${bundle.id}/bundleIdCapabilities`);
     if (caps.data.some((c) => c.attributes.capabilityType === CAPACIDADE)) {
       console.log("ok capacidade já ligada:", CAPACIDADE);
     } else {
