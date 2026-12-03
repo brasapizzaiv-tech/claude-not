@@ -26,27 +26,34 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONObject;
 
 /**
- * TREINO AO VIVO (02/12/2026) — a notificação fixa do treino no Android, do
- * jeito do cronômetro do celular (pedido do Rafael):
+ * TREINO AO VIVO (02/12/2026) — a notificação fixa do treino no Android.
+ * Pedido do Rafael (03/12/2026): em cima e grande a VOLTA, contando para trás
+ * o descanso programado do exercício; embaixo o tempo total:
  *
  *   Treino A · 5 de 9 exercícios
- *   32:10                       ← tempo TOTAL do treino, grande
- *   VOLTA 4  0:45   descanso 0:30
+ *   DESCANSO · VOLTA 4
+ *   0:45                        ← o descanso, para trás (grande)
+ *   TOTAL 32:10
  *   ▓▓▓▓▓▓▓▓░░░░░░             [ VOLTA ]  ← botão: volta nova sem abrir o app
+ *
+ * Acabou o descanso: "HORA DA PRÓXIMA SÉRIE" e o tempo passado dele.
+ * Exercício sem descanso programado: a volta conta para a frente.
  *
  * A tela do treino (que vem do site) chama pela ponte do Capacitor
  * (src/lib/treino-ao-vivo.ts no plataforma-treinos):
  *
- *   mostrar({ sessaoId, nome, inicio, feitos, total, atual, fimDescanso })
- *     põe ou atualiza a notificação. `inicio` e `fimDescanso` em ms. A volta
- *     em andamento é mantida (o botão da notificação mexe nela sozinho).
- *   volta()               começa uma volta nova (marcou série, disparou descanso).
+ *   mostrar({ sessaoId, nome, inicio, feitos, total, atual, descansoSeg })
+ *     põe ou atualiza a notificação. `inicio` em ms; descansoSeg = descanso
+ *     programado do exercício da vez. A volta em andamento é mantida (o botão
+ *     da notificação mexe nela sozinho). O fimDescanso do site antigo é ignorado.
+ *   volta({ descansoSeg }) começa uma volta nova (marcou série, disparou o
+ *     descanso): o descanso conta para trás. Sem descansoSeg, o da vez.
  *   encerrar()            tira a notificação (Finalizar ou jogar fora).
  *   telaAcesa({ ligada }) não deixa o celular apagar a tela sozinho.
  *
  * Os relógios são do próprio Android (Chronometer): andam com a tela
- * bloqueada sem o app acordado. Quando o descanso prescrito acaba, o plugin
- * tira ele da notificação sozinho.
+ * bloqueada sem o app acordado. Quando o descanso acaba, o próprio plugin
+ * redesenha a notificação ("hora da próxima série").
  *
  * Sem a permissão de notificação (Android 13+), `mostrar` responde
  * { ok: false } e nada aparece. Registrado no MainActivity.java. Os layouts
@@ -61,16 +68,13 @@ public class TreinoAoVivoPlugin extends Plugin {
     private static final int ID = 7301;
 
     private final Handler relogio = new Handler(Looper.getMainLooper());
-    private final Runnable fimDoDescanso = () -> {
-        fimDescanso = 0;
-        publicar();
-    };
+    private final Runnable fimDoDescanso = this::publicar;
 
     /** O botão "Volta" da notificação chega aqui (só de dentro do app). */
     private final BroadcastReceiver botaoVolta = new BroadcastReceiver() {
         @Override
         public void onReceive(Context ctx, Intent intent) {
-            novaVolta();
+            novaVolta(0);
         }
     };
     private boolean ouvindo = false;
@@ -83,9 +87,12 @@ public class TreinoAoVivoPlugin extends Plugin {
     private int feitos = 0;
     private int total = 0;
     private String atual = null;
-    private long fimDescanso = 0;
+    /** Descanso programado do exercício da vez (segundos; 0 = nenhum). */
+    private long descansoSeg = 0;
     private int volta = 1;
     private long voltaInicio = 0;
+    /** Quando o descanso desta volta acaba (ms; 0 = volta sem descanso). */
+    private long fimDescanso = 0;
 
     private String acaoVolta() {
         return getContext().getPackageName() + ".TREINO_NOVA_VOLTA";
@@ -121,18 +128,16 @@ public class TreinoAoVivoPlugin extends Plugin {
         total = (int) numero(call, "total", 0);
         Object a = call.getData().opt("atual");
         atual = (a instanceof String && !((String) a).isEmpty()) ? (String) a : null;
-        long fim = numero(call, "fimDescanso", 0);
-        fimDescanso = fim > System.currentTimeMillis() ? fim : 0;
-        // Treino novo: volta 1, contando junto com o treino.
+        descansoSeg = Math.max(0, numero(call, "descansoSeg", 0));
+        // Treino novo: volta 1, contando junto com o treino, sem descanso.
         if (!ativo || !sessao.equals(sessaoId)) {
             volta = 1;
             voltaInicio = inicio;
+            fimDescanso = 0;
+            relogio.removeCallbacks(fimDoDescanso);
         }
         sessaoId = sessao;
         ativo = true;
-
-        relogio.removeCallbacks(fimDoDescanso);
-        if (fimDescanso > 0) relogio.postDelayed(fimDoDescanso, fimDescanso - System.currentTimeMillis());
 
         boolean ok = publicar();
         JSObject r = new JSObject();
@@ -142,7 +147,7 @@ public class TreinoAoVivoPlugin extends Plugin {
 
     @PluginMethod
     public void volta(PluginCall call) {
-        novaVolta();
+        novaVolta(numero(call, "descansoSeg", 0));
         call.resolve();
     }
 
@@ -181,10 +186,16 @@ public class TreinoAoVivoPlugin extends Plugin {
         }
     }
 
-    private void novaVolta() {
+    /** Volta nova: o descanso (o pedido, ou o do exercício da vez) conta para trás. */
+    private void novaVolta(long segundos) {
         if (!ativo) return;
+        long agora = System.currentTimeMillis();
+        long seg = segundos > 0 ? segundos : descansoSeg;
         volta += 1;
-        voltaInicio = System.currentTimeMillis();
+        voltaInicio = agora;
+        fimDescanso = seg > 0 ? agora + seg * 1000 : 0;
+        relogio.removeCallbacks(fimDoDescanso);
+        if (fimDescanso > 0) relogio.postDelayed(fimDoDescanso, fimDescanso - agora + 300);
         publicar();
     }
 
@@ -222,20 +233,27 @@ public class TreinoAoVivoPlugin extends Plugin {
     private RemoteViews tela(String layout, boolean grande, String titulo) {
         Context ctx = getContext();
         RemoteViews v = new RemoteViews(ctx.getPackageName(), recurso(layout, "layout"));
-        v.setTextViewText(recurso("titulo", "id"), titulo);
+        long agora = System.currentTimeMillis();
+        boolean descansando = fimDescanso > agora;
+        String rotulo;
+        int relogioVolta = recurso("volta", "id");
+        if (descansando) {
+            rotulo = "DESCANSO · VOLTA " + volta;
+            v.setChronometer(relogioVolta, base(fimDescanso), null, true);
+            v.setChronometerCountDown(relogioVolta, true);
+        } else if (fimDescanso > 0) {
+            rotulo = "HORA DA PRÓXIMA SÉRIE · VOLTA " + volta;
+            v.setChronometer(relogioVolta, base(fimDescanso), null, true);
+            v.setChronometerCountDown(relogioVolta, false);
+        } else {
+            rotulo = "VOLTA " + volta;
+            v.setChronometer(relogioVolta, base(voltaInicio), null, true);
+            v.setChronometerCountDown(relogioVolta, false);
+        }
+        v.setTextViewText(recurso("volta_rotulo", "id"), grande ? rotulo : rotulo + " · " + feitos + "/" + total);
         v.setChronometer(recurso("total", "id"), base(inicio), null, true);
-        v.setTextViewText(recurso("volta_rotulo", "id"), "VOLTA " + volta);
-        v.setChronometer(recurso("volta", "id"), base(voltaInicio), null, true);
         if (grande) {
-            boolean descansando = fimDescanso > System.currentTimeMillis();
-            int rotulo = recurso("descanso_rotulo", "id");
-            int descanso = recurso("descanso", "id");
-            v.setViewVisibility(rotulo, descansando ? View.VISIBLE : View.GONE);
-            v.setViewVisibility(descanso, descansando ? View.VISIBLE : View.GONE);
-            if (descansando) {
-                v.setChronometer(descanso, base(fimDescanso), null, true);
-                v.setChronometerCountDown(descanso, true);
-            }
+            v.setTextViewText(recurso("titulo", "id"), titulo);
             v.setProgressBar(recurso("barra", "id"), Math.max(total, 1), Math.min(feitos, Math.max(total, 1)), false);
         }
         return v;

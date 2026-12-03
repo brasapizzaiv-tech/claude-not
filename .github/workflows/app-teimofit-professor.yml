@@ -18,7 +18,9 @@ env:
   APP_ID: br.com.teimofit.professor
   APP_NOME: TeimoFit Professor
   # 1.0.2 (02/12/2026): treino ao vivo (notificação fixa) e tela acesa no treino.
-  APP_VERSION_NAME: "1.0.2"
+  # 1.0.3 (03/12/2026): na tela bloqueada a volta em cima, contando para trás o
+  # descanso programado do exercício, e o tempo total embaixo (pedido do Rafael).
+  APP_VERSION_NAME: "1.0.3"
 
 jobs:
   apk:

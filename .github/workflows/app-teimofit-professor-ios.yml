@@ -15,7 +15,9 @@ env:
   APP_NOME: TeimoFit Professor
   # 1.0.2 (02/12/2026): treino ao vivo (Live Activity) e tela acesa quando o
   # professor faz o treino junto com o aluno. A 1.0.1 já foi aprovada.
-  APP_VERSION_NAME: "1.0.2"
+  # 1.0.3 (03/12/2026): na tela bloqueada a volta em cima, contando para trás o
+  # descanso programado do exercício, e o tempo total embaixo (pedido do Rafael).
+  APP_VERSION_NAME: "1.0.3"
   # Conta Apple Developer (pessoa física) do Rafael.
   APPLE_TEAM_ID: NG2HMYU9Q7
   IOS_PROFILE_NAME: TeimoFit Professor App Store

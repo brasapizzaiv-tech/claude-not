@@ -14,11 +14,11 @@ import AppIntents
 // lados precisam do mesmo tipo, senão o iPhone não casa um com o outro.
 // Quem põe o arquivo nos alvos é scripts/treino-ao-vivo-ios.rb (no build).
 //
-// Do jeito do cronômetro do iPhone (pedido do Rafael, 02/12/2026): o tempo
-// TOTAL do treino grande, e embaixo a VOLTA — o descanso desde a última
-// série — contando do zero a cada volta nova. Volta nova = tocar em "Volta"
-// na tela bloqueada, marcar uma série/exercício no app ou disparar o
-// cronômetro de descanso no app.
+// Pedido do Rafael (03/12/2026, sobre a 1ª versão): EM CIMA e grande a VOLTA,
+// contando para trás o DESCANSO PROGRAMADO do exercício; EMBAIXO o tempo
+// total do treino. Volta nova = tocar em "Volta" na tela bloqueada, marcar
+// uma série/exercício no app ou disparar o cronômetro de descanso no app.
+// Sem descanso programado, a volta conta para a frente (como o cronômetro).
 
 #if canImport(ActivityKit)
 @available(iOS 16.1, *)
@@ -29,31 +29,40 @@ struct TreinoAtributos: ActivityAttributes {
         var total: Int
         /// O exercício da vez (o primeiro que falta), ou nada.
         var atual: String?
-        /// Quando o descanso prescrito (disparado no app) acaba; nada = sem.
-        var fimDescanso: Date?
+        /// O descanso programado do exercício da vez, em segundos (o botão
+        /// "Volta" da tela bloqueada usa este).
+        var descansoSeg: Int?
         /// Número da volta (1 no começo do treino).
         var volta: Int
         /// Desde quando a volta atual conta.
         var voltaInicio: Date
+        /// Quando o descanso desta volta acaba; nada = volta sem descanso.
+        var fimDescanso: Date?
     }
 
     /// O treino aberto no TeimoFit: reabrir o app não cria outra atividade.
     var sessaoId: String
-    /// "Treino A".
+    /// "Treino A" (ou "Ana · Treino A" no app do professor).
     var nome: String
     /// O relógio do treino conta a partir daqui, sozinho, sem o app.
     var inicio: Date
 }
 
-/// Começa uma volta nova em toda atividade de treino ligada.
 @available(iOS 16.2, *)
 enum TreinoAoVivo {
-    static func novaVolta() async {
+    /// Começa uma volta nova em toda atividade de treino ligada: o descanso
+    /// passa a contar para trás. `descansoSeg` nulo = o do exercício da vez.
+    static func novaVolta(descansoSeg: Int? = nil) async {
+        let agora = Date()
         for atividade in Activity<TreinoAtributos>.activities {
             var estado = atividade.content.state
             estado.volta += 1
-            estado.voltaInicio = Date()
-            await atividade.update(ActivityContent(state: estado, staleDate: nil))
+            estado.voltaInicio = agora
+            let seg = descansoSeg ?? estado.descansoSeg ?? 0
+            estado.fimDescanso = seg > 0 ? agora.addingTimeInterval(TimeInterval(seg)) : nil
+            // "Vencida" quando o descanso acaba: o iPhone redesenha sozinho
+            // e a tela passa a dizer que é hora da próxima série.
+            await atividade.update(ActivityContent(state: estado, staleDate: estado.fimDescanso))
         }
     }
 }
