@@ -54,6 +54,10 @@ struct TreinoAtributos: ActivityAttributes {
 
 @available(iOS 16.2, *)
 enum TreinoAoVivo {
+    /// Avisado a cada volta nova (o app do iPhone repassa ao relógio).
+    /// Na extensão fica nulo.
+    static var depoisDaVolta: ((Int, Date, Date?) -> Void)?
+
     /// Começa uma volta nova em toda atividade de treino ligada: o descanso
     /// passa a contar para trás. `descansoSeg` nulo = o do exercício da vez.
     static func novaVolta(descansoSeg: Int? = nil) async {
@@ -67,6 +71,7 @@ enum TreinoAoVivo {
             // "Vencida" quando o descanso acaba: o iPhone redesenha sozinho
             // e a tela passa a dizer que é hora da próxima série.
             await atividade.update(ActivityContent(state: estado, staleDate: estado.fimDescanso))
+            depoisDaVolta?(estado.volta, estado.voltaInicio, estado.fimDescanso)
         }
     }
 }

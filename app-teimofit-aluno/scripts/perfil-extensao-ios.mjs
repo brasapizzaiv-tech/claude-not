@@ -16,6 +16,17 @@
 // Se a API recusar (a chave sem permissão de "Certificados, Identificadores e
 // Perfis", por exemplo), avisa e escreve tem=0: o app sai sem a Live
 // Activity, mas sai.
+//
+// SAÚDE (03/12/2026): o mesmo script faz o perfil do PRÓPRIO app com o
+// HealthKit (passo "Saúde" do workflow), com estas variáveis a mais:
+//   ALVO_ID / PERFIL_NOME   identificador e nome do perfil (no lugar de EXT_ID
+//                           / IOS_PROFILE_EXT_NAME);
+//   CRIAR_ID=0              o identificador tem que existir (o do app existe);
+//   CAPACIDADE=HEALTHKIT    liga a capacidade no identificador, se não está;
+//   EXIGIR=a,b              confere que o perfil saiu com essas permissões;
+//   ROTULO                  o que fica de fora do build se der errado.
+// Ligar uma capacidade invalida os perfis antigos daquele identificador: por
+// isso o perfil do app com HealthKit tem nome próprio e é refeito aqui.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -26,10 +37,16 @@ const {
   ISSUER_ID,
   P8_B64,
   EXT_ID = "br.com.teimofit.aluno.TreinoAoVivo",
-  IOS_PROFILE_EXT_NAME: PERFIL = "TeimoFit Aluno Treino ao Vivo App Store",
+  IOS_PROFILE_EXT_NAME = "TeimoFit Aluno Treino ao Vivo App Store",
   CERT_SERIAL = "",
   GITHUB_OUTPUT,
+  CRIAR_ID = "1",
+  CAPACIDADE = "",
+  EXIGIR = "",
+  ROTULO = "Live Activity",
 } = process.env;
+const ALVO = process.env.ALVO_ID || EXT_ID;
+const PERFIL = process.env.PERFIL_NOME || IOS_PROFILE_EXT_NAME;
 
 function saida(tem) {
   if (GITHUB_OUTPUT) fs.appendFileSync(GITHUB_OUTPUT, `tem=${tem}\n`);
@@ -67,20 +84,38 @@ async function principal() {
   jwt = token();
 
   // 1) identificador
-  const ids = await api("GET", `/v1/bundleIds?filter[identifier]=${encodeURIComponent(EXT_ID)}&limit=200`);
-  let bundle = ids.data.find((b) => b.attributes.identifier === EXT_ID);
+  const ids = await api("GET", `/v1/bundleIds?filter[identifier]=${encodeURIComponent(ALVO)}&limit=200`);
+  let bundle = ids.data.find((b) => b.attributes.identifier === ALVO);
+  if (!bundle && CRIAR_ID === "0") throw new Error(`identificador ${ALVO} não existe na conta`);
   if (!bundle) {
     bundle = (
       await api("POST", "/v1/bundleIds", {
         data: {
           type: "bundleIds",
-          attributes: { identifier: EXT_ID, name: "TeimoFit Aluno Treino ao Vivo", platform: "IOS" },
+          attributes: { identifier: ALVO, name: "TeimoFit Aluno Treino ao Vivo", platform: "IOS" },
         },
       })
     ).data;
-    console.log("ok identificador criado:", EXT_ID);
+    console.log("ok identificador criado:", ALVO);
   } else {
-    console.log("ok identificador já existe:", EXT_ID);
+    console.log("ok identificador já existe:", ALVO);
+  }
+
+  // 1b) capacidade (HealthKit no app, por exemplo)
+  if (CAPACIDADE) {
+    const caps = await api("GET", `/v1/bundleIds/${bundle.id}/bundleIdCapabilities`);
+    if (caps.data.some((c) => c.attributes.capabilityType === CAPACIDADE)) {
+      console.log("ok capacidade já ligada:", CAPACIDADE);
+    } else {
+      await api("POST", "/v1/bundleIdCapabilities", {
+        data: {
+          type: "bundleIdCapabilities",
+          attributes: { capabilityType: CAPACIDADE },
+          relationships: { bundleId: { data: { type: "bundleIds", id: bundle.id } } },
+        },
+      });
+      console.log("ok capacidade ligada:", CAPACIDADE);
+    }
   }
 
   // 2) certificado (o mesmo que está no Mac)
@@ -134,11 +169,18 @@ async function principal() {
     console.log("ok perfil criado:", PERFIL);
   }
 
+  // 3b) o perfil tem a permissão que o app vai pedir? (o conteúdo é um
+  // envelope assinado com o plist dentro, em texto)
+  const conteudo = Buffer.from(perfil.attributes.profileContent, "base64");
+  for (const direito of EXIGIR.split(",").map((x) => x.trim()).filter(Boolean)) {
+    if (!conteudo.includes(Buffer.from(direito))) throw new Error(`o perfil "${PERFIL}" saiu sem ${direito}`);
+  }
+
   // 4) instala no Mac
   const pasta = path.join(os.homedir(), "Library", "MobileDevice", "Provisioning Profiles");
   fs.mkdirSync(pasta, { recursive: true });
   const arquivo = path.join(pasta, `${perfil.attributes.uuid}.mobileprovision`);
-  fs.writeFileSync(arquivo, Buffer.from(perfil.attributes.profileContent, "base64"));
+  fs.writeFileSync(arquivo, conteudo);
   console.log("ok perfil instalado:", perfil.attributes.uuid);
 }
 
@@ -146,6 +188,6 @@ try {
   await principal();
   saida(1);
 } catch (erro) {
-  console.log(`::warning::Live Activity fora deste build: ${erro.message}`);
+  console.log(`::warning::${ROTULO} fora deste build: ${erro.message}`);
   saida(0);
 }
