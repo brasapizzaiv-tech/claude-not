@@ -44,7 +44,7 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
   const janDe = de ? somarDiasISO(de, -240) : null;
   const janAte = ate ? somarDiasISO(ate, 120) : null;
 
-  const [transData, lancData, { data: catData }, histData] =
+  const [transData, lancData, { data: catData }, histData, descontosData] =
     await Promise.all([
       buscarTodas((a, b) => {
         let q = supabase
@@ -84,6 +84,11 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
           .order("id")
           .range(a, b),
       ),
+      // Semana da equipe com fiado/adiantamento descontado: a conta fica com o
+      // valor cheio (é o custo), mas o Pix sai do banco com o desconto.
+      buscarTodas<{ lancamento_id: string | null; desconto: number | null }>((a, b) =>
+        supabase.from("semana_pagamentos").select("lancamento_id, desconto").gt("desconto", 0).not("lancamento_id", "is", null).order("id").range(a, b),
+      ),
     ]);
 
   type Trans = {
@@ -116,6 +121,13 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
   // (A "data" do lançamento é a da nota — 01/08 numa nota que venceu 31/08 —
   // e mostrar ela aqui fazia a sugestão parecer errada.)
   const dataBanco = (l: Lanc) => l.pago_em ?? l.vencimento ?? l.data;
+  // Pix em lote da Semana (03/12/2026): a conta de 215,49 com fiado de 11,20
+  // sai do banco como 204,29. Sem isso, 15 dos 26 Pix de 23/11 ficaram sem
+  // sugestão (e um de 215,49 de outra pessoa era sugerido pra essa conta).
+  const descontoBanco = new Map<string, number>();
+  for (const d of descontosData) if (d.lancamento_id) descontoBanco.set(d.lancamento_id, (descontoBanco.get(d.lancamento_id) ?? 0) + Number(d.desconto ?? 0));
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const valorNoBanco = (l: Lanc) => r2(Number(l.valor) - (descontoBanco.get(l.id) ?? 0));
   // O rótulo diz de QUE data estamos falando: "venc." quando a conta tem
   // vencimento e "pago" quando a baixa foi em outro dia. Antes escrevia
   // "venc." mostrando a data do pagamento — confundia na hora de conferir.
@@ -130,6 +142,10 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
     } else {
       quando = dataBR(l.data);
     }
+    // Com desconto, o valor que aparece é o que saiu do banco (a busca do
+    // "Vincular" acha pelo valor do extrato) e o cheio vai entre parênteses.
+    const desc = descontoBanco.get(l.id) ?? 0;
+    if (desc > 0) return nome + " · " + quando + " · " + moeda(valorNoBanco(l)) + ` (conta de ${moeda(Number(l.valor))} − ${moeda(desc)} descontado)`;
     return nome + " · " + quando + " · " + moeda(Number(l.valor));
   };
 
@@ -157,7 +173,7 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
     return {
       ids: g.map((l) => l.id),
       principal,
-      valor: Math.round(g.reduce((s, l) => s + Number(l.valor), 0) * 100) / 100,
+      valor: r2(g.reduce((s, l) => s + valorNoBanco(l), 0)),
       quando: dataBanco(principal),
       receita: principal.dre_categorias?.tipo === "receita",
       partes: g.length > 1 ? ` (${g.length} lançamentos: ${[...new Set(nomes)].join(" + ")})` : "",
@@ -194,7 +210,7 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
       // boleto (custas) saem da lista pra não virarem sugestão de outra coisa.
       sugId.set(t.id, cand.principal.id);
       cand.ids.forEach((id) => usados.add(id));
-      sugLabel.set(t.id, rotuloLanc(cand.principal).replace(moeda(Number(cand.principal.valor)), moeda(cand.valor)) + cand.partes);
+      sugLabel.set(t.id, rotuloLanc(cand.principal).replace(moeda(valorNoBanco(cand.principal)), moeda(cand.valor)) + cand.partes);
       sugDias.set(t.id, Math.round(diasEntre(cand.quando, t.data)));
     }
   }
