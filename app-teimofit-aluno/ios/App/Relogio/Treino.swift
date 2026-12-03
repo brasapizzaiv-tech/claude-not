@@ -36,6 +36,9 @@ struct EstadoDoTreino: Equatable {
     var volta: Int
     var voltaInicio: Date
     var fimDescanso: Date?
+    /// "2x10 · 7 kg" (a série da vez) e o próximo exercício.
+    var serieTexto: String?
+    var proximo: String?
 
     init?(_ d: [String: Any]) {
         guard let sessaoId = d["sessaoId"] as? String, !sessaoId.isEmpty else { return nil }
@@ -50,8 +53,13 @@ struct EstadoDoTreino: Equatable {
             guard let n = v as? Int, n > 0 else { return nil }
             return n
         }
-        let texto = d["atual"] as? String
-        atual = (texto?.isEmpty ?? true) ? nil : texto
+        let vazio: (Any?) -> String? = { v in
+            guard let s = v as? String, !s.isEmpty else { return nil }
+            return s
+        }
+        atual = vazio(d["atual"])
+        serieTexto = vazio(d["serieTexto"])
+        proximo = vazio(d["proximo"])
         serie = positivo(d["serie"])
         series = positivo(d["series"])
         descansoSeg = positivo(d["descansoSeg"])
@@ -66,6 +74,7 @@ final class Treino: NSObject, ObservableObject {
 
     @Published private(set) var estado: EstadoDoTreino?
     @Published private(set) var batimentos: Int?
+    @Published private(set) var calorias: Int?
     @Published private(set) var sessaoRodando = false
 
     private let saude = HKHealthStore()
@@ -151,7 +160,7 @@ final class Treino: NSObject, ObservableObject {
         construtor = nil
         let id = sessaoDoTreino
         sessaoDoTreino = nil
-        await MainActor.run { self.sessaoRodando = false; self.batimentos = nil }
+        await MainActor.run { self.sessaoRodando = false; self.batimentos = nil; self.calorias = nil }
         s.end()
         do {
             try await c.endCollection(at: Date())
@@ -240,10 +249,17 @@ extension Treino: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate {
     func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
 
     func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
-        guard let tipo = HKQuantityType.quantityType(forIdentifier: .heartRate),
-              collectedTypes.contains(tipo),
-              let ultimo = workoutBuilder.statistics(for: tipo)?.mostRecentQuantity() else { return }
-        let bpm = ultimo.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
-        DispatchQueue.main.async { self.batimentos = Int(bpm.rounded()) }
+        if let tipo = HKQuantityType.quantityType(forIdentifier: .heartRate),
+           collectedTypes.contains(tipo),
+           let ultimo = workoutBuilder.statistics(for: tipo)?.mostRecentQuantity() {
+            let bpm = ultimo.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+            DispatchQueue.main.async { self.batimentos = Int(bpm.rounded()) }
+        }
+        if let tipo = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned),
+           collectedTypes.contains(tipo),
+           let soma = workoutBuilder.statistics(for: tipo)?.sumQuantity() {
+            let kcal = soma.doubleValue(for: .kilocalorie())
+            DispatchQueue.main.async { self.calorias = Int(kcal.rounded()) }
+        }
     }
 }

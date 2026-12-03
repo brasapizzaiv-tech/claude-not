@@ -94,7 +94,8 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
         // O relógio recebe sempre (não depende da Live Activity).
         RelogioPonte.shared.mostrar(
             sessaoId: sessaoId, nome: nome, inicio: inicio, feitos: feitos, total: total,
-            atual: atualLimpo, serie: serieLimpa, series: seriesLimpa, descansoSeg: descansoLimpo
+            atual: atualLimpo, serie: serieLimpa, series: seriesLimpa, descansoSeg: descansoLimpo,
+            serieTexto: call.getString("serieTexto"), proximo: call.getString("proximo")
         )
 
         #if canImport(ActivityKit)
@@ -224,7 +225,8 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
     }
 
     func mostrar(sessaoId: String, nome: String, inicio: Date, feitos: Int, total: Int,
-                 atual: String?, serie: Int?, series: Int?, descansoSeg: Int?) {
+                 atual: String?, serie: Int?, series: Int?, descansoSeg: Int?,
+                 serieTexto: String?, proximo: String?) {
         fila.async {
             let novo = (self.estado["sessaoId"] as? String) != sessaoId
             if novo {
@@ -241,6 +243,8 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
             self.estado["serie"] = serie ?? 0
             self.estado["series"] = series ?? 0
             self.estado["descansoSeg"] = descansoSeg ?? 0
+            self.estado["serieTexto"] = serieTexto ?? ""
+            self.estado["proximo"] = proximo ?? ""
             self.enviar()
             if novo { self.abrirNoRelogio() }
         }
