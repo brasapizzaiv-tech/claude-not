@@ -29,6 +29,10 @@ struct TreinoAtributos: ActivityAttributes {
         var total: Int
         /// O exercício da vez (o primeiro que falta), ou nada.
         var atual: String?
+        /// A série da vez nesse exercício ("série 2 de 4"), quando ele tem
+        /// séries por linha. Aparece no relógio (pedido do Rafael, 03/12/2026).
+        var serie: Int?
+        var series: Int?
         /// O descanso programado do exercício da vez, em segundos (o botão
         /// "Volta" da tela bloqueada usa este).
         var descansoSeg: Int?
