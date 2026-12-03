@@ -46,10 +46,17 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "volta", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "encerrar", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "telaAcesa", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pendentes", returnType: CAPPluginReturnPromise),
     ]
 
     override public func load() {
         RelogioPonte.shared.ligar()
+        // "Próxima série" / "Terminar esteira" no relógio: avisa a tela do
+        // treino (se ela estiver dormindo, o aviso espera e também fica na
+        // lista de pendentes).
+        RelogioPonte.shared.aoReceberAcao = { [weak self] acao in
+            self?.notifyListeners("acaoDoRelogio", data: acao, retainUntilConsumed: true)
+        }
         #if canImport(ActivityKit)
         if #available(iOS 16.2, *) {
             // Volta nova pelo botão da tela bloqueada: o relógio fica sabendo.
@@ -95,7 +102,9 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
         RelogioPonte.shared.mostrar(
             sessaoId: sessaoId, nome: nome, inicio: inicio, feitos: feitos, total: total,
             atual: atualLimpo, serie: serieLimpa, series: seriesLimpa, descansoSeg: descansoLimpo,
-            serieTexto: call.getString("serieTexto"), proximo: call.getString("proximo")
+            serieTexto: call.getString("serieTexto"), proximo: call.getString("proximo"),
+            exercicioId: call.getString("exercicioId"), aerobico: call.getBool("aerobico") ?? false,
+            plano: call.getString("plano"), serieIndex: numero(call, "serieIndex").map { Int($0) }
         )
 
         #if canImport(ActivityKit)
@@ -146,6 +155,11 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         #endif
         call.resolve()
+    }
+
+    /** O que o relógio mandou e a tela ainda não pegou (e esquece). */
+    @objc func pendentes(_ call: CAPPluginCall) {
+        call.resolve(["acoes": RelogioPonte.shared.tirarPendentes()])
     }
 
     @objc func encerrar(_ call: CAPPluginCall) {
@@ -210,6 +224,17 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
     private var estado: [String: Any] = [:]
     private var descansoSeg: Int?
     private var ligado = false
+    /** Avisa a tela do treino (o plugin põe aqui o notifyListeners). */
+    var aoReceberAcao: (([String: Any]) -> Void)?
+    private var pendentes: [[String: Any]] = []
+
+    func tirarPendentes() -> [[String: Any]] {
+        fila.sync {
+            let lista = pendentes
+            pendentes = []
+            return lista
+        }
+    }
 
     func ligar() {
         guard !ligado, WCSession.isSupported() else { return }
@@ -226,7 +251,8 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
 
     func mostrar(sessaoId: String, nome: String, inicio: Date, feitos: Int, total: Int,
                  atual: String?, serie: Int?, series: Int?, descansoSeg: Int?,
-                 serieTexto: String?, proximo: String?) {
+                 serieTexto: String?, proximo: String?, exercicioId: String?, aerobico: Bool,
+                 plano: String?, serieIndex: Int?) {
         fila.async {
             let novo = (self.estado["sessaoId"] as? String) != sessaoId
             if novo {
@@ -245,6 +271,10 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
             self.estado["descansoSeg"] = descansoSeg ?? 0
             self.estado["serieTexto"] = serieTexto ?? ""
             self.estado["proximo"] = proximo ?? ""
+            self.estado["exercicioId"] = exercicioId ?? ""
+            self.estado["aerobico"] = aerobico
+            self.estado["plano"] = plano ?? ""
+            self.estado["serieIndex"] = serieIndex ?? -1
             self.enviar()
             if novo { self.abrirNoRelogio() }
         }
@@ -338,14 +368,26 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
         tratar(userInfo)
     }
 
-    /// "Descanso" no relógio: a volta recomeça aqui e na tela bloqueada.
+    /// O relógio: "descanso" recomeça a volta aqui e na tela bloqueada;
+    /// "serieFeita" também (com o descanso daquela série) e avisa a tela do
+    /// treino para marcar; "esteiraFeita" só avisa (o aeróbico fica feito).
     private func tratar(_ msg: [String: Any]) {
-        guard (msg["acao"] as? String) == "descanso" else { return }
-        novaVolta(descansoSeg: nil)
-        #if canImport(ActivityKit)
-        if #available(iOS 16.2, *) {
-            Task { await TreinoAoVivo.novaVolta(descansoSeg: nil) }
+        let acao = msg["acao"] as? String
+        if acao == "descanso" || acao == "serieFeita" {
+            let seg = (msg["d"] as? Int).flatMap { $0 > 0 ? $0 : nil }
+            novaVolta(descansoSeg: seg)
+            #if canImport(ActivityKit)
+            if #available(iOS 16.2, *) {
+                Task { await TreinoAoVivo.novaVolta(descansoSeg: seg) }
+            }
+            #endif
         }
-        #endif
+        guard acao == "serieFeita" || acao == "esteiraFeita",
+              let id = msg["id"] as? String, let sessaoId = msg["sessaoId"] as? String,
+              let exercicioId = msg["exercicioId"] as? String else { return }
+        var aviso: [String: Any] = ["id": id, "acao": acao!, "sessaoId": sessaoId, "exercicioId": exercicioId]
+        if let i = msg["i"] as? Int { aviso["i"] = i }
+        fila.async { self.pendentes.append(aviso) }
+        DispatchQueue.main.async { self.aoReceberAcao?(aviso) }
     }
 }

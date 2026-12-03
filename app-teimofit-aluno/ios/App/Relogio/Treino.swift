@@ -6,10 +6,10 @@ import WatchKit
 // O APP DO RELÓGIO — o cérebro (03/12/2026, pedido do Rafael).
 //
 // O treino continua sendo do iPhone (a tela do treino, que vem do site): é
-// lá que se marca série e exercício. O relógio recebe o estado pelo
+// lá que fica o que foi feito. O relógio recebe o estado pelo
 // WatchConnectivity (o TreinoAoVivoPlugin.swift do iPhone manda a cada
 // mudança) e mostra grande: o exercício, "série 2 de 4", o descanso contando
-// para trás, o total e os batimentos.
+// para trás, o total, batimentos e calorias.
 //
 // Para a tela ficar acesa e o app na frente o treino todo (como o app Treino
 // da Apple), o relógio abre uma SESSÃO DE TREINO do HealthKit
@@ -18,8 +18,13 @@ import WatchKit
 // (HKMetadataKeyExternalUUID = sessaoId). O iPhone (SaudePlugin) vê que o
 // relógio já gravou e não grava outro por cima.
 //
-// O botão "Descanso" começa o descanso da série da vez aqui mesmo e avisa o
-// iPhone (a Live Activity da tela bloqueada recomeça a volta também).
+// Botões (2ª/3ª versão, fotos do Rafael de 03/12):
+//   - "Próxima série": esta série está feita — o descanso DELA começa aqui e
+//     na tela bloqueada, e o iPhone marca a série (no exercício sem séries
+//     por linha, "3x12", ele conta; na última, o exercício fica feito).
+//   - "Descanso": só começa o descanso da série da vez.
+//   - Aeróbico (esteira): "Iniciar" — só aí contam o tempo e a distância —
+//     e "Terminar", que deixa o aeróbico feito no iPhone.
 
 /// O treino como o iPhone manda (mesmos nomes do TreinoAoVivoPlugin.swift).
 struct EstadoDoTreino: Equatable {
@@ -39,6 +44,12 @@ struct EstadoDoTreino: Equatable {
     /// "2x10 · 7 kg" (a série da vez) e o próximo exercício.
     var serieTexto: String?
     var proximo: String?
+    /// O exercício da vez, se é aeróbico (esteira), o plano das séries e a
+    /// posição da série da vez nele.
+    var exercicioId: String?
+    var aerobico: Bool
+    var plano: [SerieDoPlano]
+    var serieIndex: Int?
 
     init?(_ d: [String: Any]) {
         guard let sessaoId = d["sessaoId"] as? String, !sessaoId.isEmpty else { return nil }
@@ -66,7 +77,40 @@ struct EstadoDoTreino: Equatable {
         volta = (d["volta"] as? Int) ?? 1
         voltaInicio = (d["voltaInicio"] as? Date) ?? inicio
         fimDescanso = d["fimDescanso"] as? Date
+        exercicioId = vazio(d["exercicioId"])
+        aerobico = (d["aerobico"] as? Bool) ?? false
+        plano = SerieDoPlano.ler(d["plano"] as? String)
+        let i = (d["serieIndex"] as? Int) ?? -1
+        serieIndex = i >= 0 ? i : nil
     }
+}
+
+/// Uma série do plano: "2x10 · 7 kg", o descanso dela e a posição na lista
+/// do exercício (i = -1 no exercício sem séries por linha).
+struct SerieDoPlano: Equatable {
+    var texto: String
+    var descanso: Int
+    var i: Int
+
+    static func ler(_ json: String?) -> [SerieDoPlano] {
+        guard let json, let dados = json.data(using: .utf8),
+              let lista = try? JSONSerialization.jsonObject(with: dados) as? [[String: Any]] else { return [] }
+        return lista.map { item in
+            SerieDoPlano(
+                texto: (item["t"] as? String) ?? "",
+                descanso: (item["d"] as? Int) ?? 0,
+                i: (item["i"] as? Int) ?? -1
+            )
+        }
+    }
+}
+
+/// A esteira (aeróbico): só conta a partir do toque em "Iniciar".
+struct Esteira: Equatable {
+    var exercicioId: String
+    var inicio: Date
+    /// A distância que o relógio já tinha medido no treino quando começou.
+    var distanciaAntes: Double
 }
 
 final class Treino: NSObject, ObservableObject {
@@ -75,6 +119,11 @@ final class Treino: NSObject, ObservableObject {
     @Published private(set) var estado: EstadoDoTreino?
     @Published private(set) var batimentos: Int?
     @Published private(set) var calorias: Int?
+    /// Distância andada/corrida no treino todo (metros), para a esteira.
+    @Published private(set) var distancia: Double = 0
+    @Published private(set) var esteira: Esteira?
+    /// Séries já feitas aqui que o iPhone ainda não confirmou (por exercício).
+    @Published private(set) var posLocal: [String: Int] = [:]
     @Published private(set) var sessaoRodando = false
 
     private let saude = HKHealthStore()
@@ -105,6 +154,14 @@ final class Treino: NSObject, ObservableObject {
         let novo = EstadoDoTreino(dados)
         DispatchQueue.main.async {
             if let novo, novo.ativo {
+                // O iPhone já confirmou o que foi feito aqui: vale o dele.
+                if let id = novo.exercicioId, let local = self.posLocal[id],
+                   let doIphone = novo.serieIndex, doIphone >= local {
+                    self.posLocal[id] = nil
+                }
+                // Mudou de exercício: o que era local do anterior já não vale.
+                self.posLocal = self.posLocal.filter { $0.key == novo.exercicioId }
+                if let est = self.esteira, est.exercicioId != novo.exercicioId { self.esteira = nil }
                 self.estado = novo
                 // Treino aberto no iPhone: a sessão de treino liga aqui também
                 // (se o app está na frente; senão, quando o aluno abrir).
@@ -123,6 +180,7 @@ final class Treino: NSObject, ObservableObject {
         var ler: Set<HKObjectType> = [HKObjectType.workoutType()]
         if let bpm = HKObjectType.quantityType(forIdentifier: .heartRate) { ler.insert(bpm) }
         if let kcal = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned) { ler.insert(kcal) }
+        if let km = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning) { ler.insert(km) }
         saude.requestAuthorization(toShare: gravar, read: ler) { [weak self] ok, _ in
             guard ok, let self else { return }
             DispatchQueue.main.async { self.abrirSessao() }
@@ -137,7 +195,12 @@ final class Treino: NSObject, ObservableObject {
         do {
             let s = try HKWorkoutSession(healthStore: saude, configuration: config)
             let c = s.associatedWorkoutBuilder()
-            c.dataSource = HKLiveWorkoutDataSource(healthStore: saude, workoutConfiguration: config)
+            let fonte = HKLiveWorkoutDataSource(healthStore: saude, workoutConfiguration: config)
+            // A esteira: a musculação não mede distância sozinha.
+            if let km = HKQuantityType.quantityType(forIdentifier: .distanceWalkingRunning) {
+                fonte.enableCollection(for: km, predicate: nil)
+            }
+            c.dataSource = fonte
             s.delegate = self
             c.delegate = self
             let comeco = estado?.inicio ?? Date()
@@ -160,7 +223,14 @@ final class Treino: NSObject, ObservableObject {
         construtor = nil
         let id = sessaoDoTreino
         sessaoDoTreino = nil
-        await MainActor.run { self.sessaoRodando = false; self.batimentos = nil; self.calorias = nil }
+        await MainActor.run {
+            self.sessaoRodando = false
+            self.batimentos = nil
+            self.calorias = nil
+            self.distancia = 0
+            self.esteira = nil
+            self.posLocal = [:]
+        }
         s.end()
         do {
             try await c.endCollection(at: Date())
@@ -174,21 +244,79 @@ final class Treino: NSObject, ObservableObject {
     }
 
     // ------------------------------------------------------------------
-    // O botão "Descanso"
+    // Os botões
     // ------------------------------------------------------------------
-    func descanso() {
-        guard var e = estado else { return }
+
+    /// A posição da série da vez (com o que já foi feito aqui e o iPhone
+    /// ainda não confirmou).
+    func posDaVez(_ e: EstadoDoTreino) -> Int? {
+        guard !e.plano.isEmpty else { return nil }
+        let doIphone = e.serieIndex ?? 0
+        if let id = e.exercicioId, let local = posLocal[id] { return max(doIphone, local) }
+        return doIphone
+    }
+
+    /// Todas as séries (ou a esteira) do exercício da vez já feitas aqui?
+    func exercicioFeitoAqui(_ e: EstadoDoTreino) -> Bool {
+        guard let id = e.exercicioId, let local = posLocal[id] else { return false }
+        return local >= max(e.plano.count, 1)
+    }
+
+    /// "Próxima série": ver o topo do arquivo.
+    func proximaSerie() {
+        guard var e = estado, let id = e.exercicioId, let p = posDaVez(e), p < e.plano.count else { return }
+        let serie = e.plano[p]
         let agora = Date()
         e.volta += 1
         e.voltaInicio = agora
-        let seg = e.descansoSeg ?? 0
+        e.fimDescanso = serie.descanso > 0 ? agora.addingTimeInterval(TimeInterval(serie.descanso)) : nil
+        estado = e
+        posLocal[id] = p + 1
+        WKInterfaceDevice.current().play(.success)
+        enviar([
+            "acao": "serieFeita", "id": UUID().uuidString, "sessaoId": e.sessaoId,
+            "exercicioId": id, "i": serie.i, "d": serie.descanso,
+        ])
+    }
+
+    /// "Descanso": só começa o descanso da série da vez.
+    func descanso() {
+        guard var e = estado else { return }
+        let agora = Date()
+        let seg: Int = {
+            if let p = posDaVez(e), p < e.plano.count { return e.plano[p].descanso }
+            return e.descansoSeg ?? 0
+        }()
+        e.volta += 1
+        e.voltaInicio = agora
         e.fimDescanso = seg > 0 ? agora.addingTimeInterval(TimeInterval(seg)) : nil
         estado = e
         WKInterfaceDevice.current().play(.start)
         // O iPhone recomeça a volta na tela bloqueada e manda o estado de volta.
-        let msg: [String: Any] = ["acao": "descanso", "sessaoId": e.sessaoId]
+        enviar(["acao": "descanso", "sessaoId": e.sessaoId, "d": seg])
+    }
+
+    func iniciarEsteira() {
+        guard let e = estado, let id = e.exercicioId else { return }
+        esteira = Esteira(exercicioId: id, inicio: Date(), distanciaAntes: distancia)
+        WKInterfaceDevice.current().play(.start)
+    }
+
+    /// "Terminar": o aeróbico fica feito no iPhone.
+    func terminarEsteira() {
+        guard let e = estado, let est = esteira else { return }
+        esteira = nil
+        posLocal[est.exercicioId] = max(e.plano.count, 1)
+        WKInterfaceDevice.current().play(.stop)
+        enviar(["acao": "esteiraFeita", "id": UUID().uuidString, "sessaoId": e.sessaoId, "exercicioId": est.exercicioId])
+    }
+
+    /// Para o iPhone: na hora se ele está por perto; senão, fica na fila.
+    private func enviar(_ msg: [String: Any]) {
         if WCSession.default.activationState == .activated && WCSession.default.isReachable {
-            WCSession.default.sendMessage(msg, replyHandler: nil, errorHandler: nil)
+            WCSession.default.sendMessage(msg, replyHandler: nil) { _ in
+                WCSession.default.transferUserInfo(msg)
+            }
         } else {
             WCSession.default.transferUserInfo(msg)
         }
@@ -239,7 +367,7 @@ extension Treino: WCSessionDelegate {
 }
 
 // ----------------------------------------------------------------------
-// HealthKit: batimentos ao vivo.
+// HealthKit: batimentos, calorias e distância ao vivo.
 // ----------------------------------------------------------------------
 extension Treino: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate {
     func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState, from fromState: HKWorkoutSessionState, date: Date) {}
@@ -254,6 +382,12 @@ extension Treino: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate {
            let ultimo = workoutBuilder.statistics(for: tipo)?.mostRecentQuantity() {
             let bpm = ultimo.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
             DispatchQueue.main.async { self.batimentos = Int(bpm.rounded()) }
+        }
+        if let tipo = HKQuantityType.quantityType(forIdentifier: .distanceWalkingRunning),
+           collectedTypes.contains(tipo),
+           let soma = workoutBuilder.statistics(for: tipo)?.sumQuantity() {
+            let metros = soma.doubleValue(for: .meter())
+            DispatchQueue.main.async { self.distancia = metros }
         }
         if let tipo = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned),
            collectedTypes.contains(tipo),
