@@ -197,7 +197,36 @@
   function esquecer() {
     try { localStorage.removeItem(CHAVE); } catch (e) { /* sem armazenamento */ }
     var c = nativo();
-    if (c) c.nativePromise("Preferences", "remove", { key: CHAVE }).catch(function () {});
+    if (c) {
+      c.nativePromise("Preferences", "remove", { key: CHAVE }).catch(function () {});
+      c.nativePromise("Preferences", "remove", { key: CHAVE_APARELHO }).catch(function () {});
+    }
+  }
+
+  // A chave do aparelho (03/12/2026): o iPhone às vezes perde o cookie do
+  // login quando o aluno fecha o app arrastando para cima. O site guarda
+  // esta chave na memória do app (src/components/chave-do-aparelho.tsx) e,
+  // ao abrir, mandamos ela para /entrar/aparelho num formulário (POST, fora
+  // do endereço): o aluno cai logado sem digitar nada.
+  var CHAVE_APARELHO = "teimofit_chave";
+  function lerChaveDoAparelho() {
+    var c = nativo();
+    if (!c) return Promise.resolve(null);
+    return comPrazo(c.nativePromise("Preferences", "get", { key: CHAVE_APARELHO }), 1500)
+      .then(function (r) { return (r && r.value) || null; });
+  }
+  function entrarComChave(origem, chave) {
+    window.__indo = true;
+    var f = document.createElement("form");
+    f.method = "POST";
+    f.action = origem + "/entrar/aparelho";
+    [["chave", chave], ["para", "/aluno/inicio"]].forEach(function (par) {
+      var i = document.createElement("input");
+      i.type = "hidden"; i.name = par[0]; i.value = par[1];
+      f.appendChild(i);
+    });
+    document.body.appendChild(f);
+    f.submit();
   }
   function lerGuardado() {
     var local = null;
@@ -220,7 +249,15 @@
     // Já entrou antes neste aparelho: abre direto o Início da academia. Se o
     // login tiver vencido, a própria academia pede o celular e o PIN de novo.
     lerGuardado().then(function (guardado) {
-      if (guardado && guardado.indexOf("https://") === 0 && dominioNosso(guardado.slice(8).split("/")[0])) { irPara(guardado + "/aluno/inicio"); return; }
+      if (guardado && guardado.indexOf("https://") === 0 && dominioNosso(guardado.slice(8).split("/")[0])) {
+        // Com a chave do aparelho, entra logado mesmo que o cookie tenha
+        // sumido; sem ela (app recém-atualizado), abre o Início como antes.
+        lerChaveDoAparelho().then(function (chave) {
+          if (chave) entrarComChave(guardado, chave);
+          else irPara(guardado + "/aluno/inicio");
+        });
+        return;
+      }
       document.documentElement.classList.remove("conferindo");
     });
   }
