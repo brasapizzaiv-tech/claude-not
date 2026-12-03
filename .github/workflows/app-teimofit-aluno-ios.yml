@@ -13,10 +13,11 @@ on:
 env:
   APP_ID: br.com.teimofit.aluno
   APP_NOME: TeimoFit
+  # 1.0.4 (03/12/2026): o treino no app Saúde e os batimentos do relógio.
   # 1.0.3 (02/12/2026): logo novo, abertura nova e a academia guardada na
   # memória do app (o iPhone apagava e "caía o login"). 1.0.2: treino ao vivo.
   # Versão já aprovada não aceita build novo: cada envio, versão nova.
-  APP_VERSION_NAME: "1.0.3"
+  APP_VERSION_NAME: "1.0.4"
   # Conta Apple Developer (pessoa física) do Rafael.
   APPLE_TEAM_ID: NG2HMYU9Q7
   IOS_PROFILE_NAME: TeimoFit Aluno App Store
@@ -24,6 +25,10 @@ env:
   # criados pela API no passo "Treino ao vivo" (scripts/perfil-extensao-ios.mjs).
   EXT_ID: br.com.teimofit.aluno.TreinoAoVivo
   IOS_PROFILE_EXT_NAME: TeimoFit Aluno Treino ao Vivo App Store
+  # O app com o HealthKit (Saúde): perfil próprio, feito pela API no passo
+  # "Saúde" — ligar o HealthKit no identificador invalida o perfil antigo
+  # (o do segredo), que fica só de reserva.
+  IOS_PROFILE_SAUDE_NAME: TeimoFit Aluno Saude App Store
 
 jobs:
   ios:
@@ -137,6 +142,32 @@ jobs:
           export TEM_PERFIL_EXT
           ruby scripts/treino-ao-vivo-ios.rb
 
+      # Saúde (03/12/2026): o treino vai pro app Saúde e a tela lê os
+      # batimentos do relógio. Liga o HealthKit no identificador do app e faz
+      # o perfil com ele (cria na primeira vez); o plugin entra no projeto
+      # sempre. Se a API recusar, o app sai com o perfil do segredo, sem o Saúde.
+      - name: Saúde (HealthKit no app)
+        id: saude
+        if: steps.chave.outputs.tem == 'true'
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          P8_B64: ${{ secrets.APPSTORE_P8_BASE64 }}
+        run: |
+          set -e
+          CERT_SERIAL="$(security find-certificate -a -c "Apple Distribution" -p | openssl x509 -noout -serial 2>/dev/null | head -1 || true)"
+          export CERT_SERIAL
+          ALVO_ID="$APP_ID" PERFIL_NOME="$IOS_PROFILE_SAUDE_NAME" CRIAR_ID=0 CAPACIDADE=HEALTHKIT \
+            EXIGIR="com.apple.developer.healthkit,aps-environment" ROTULO="Saúde (HealthKit)" \
+            node scripts/perfil-extensao-ios.mjs
+          TEM_SAUDE="$(grep '^tem=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)"
+          export TEM_SAUDE
+          ruby scripts/saude-ios.rb
+          if [ "$TEM_SAUDE" = "1" ]; then
+            echo "perfil=$IOS_PROFILE_SAUDE_NAME" >> "$GITHUB_OUTPUT"
+            cat ios/App/App/App.entitlements
+          fi
+
       - name: Archive (xcodebuild)
         if: steps.chave.outputs.tem == 'true'
         run: |
@@ -149,6 +180,8 @@ jobs:
         if: steps.chave.outputs.tem == 'true'
         run: |
           set -e
+          PERFIL_APP="${{ steps.saude.outputs.perfil || env.IOS_PROFILE_NAME }}"
+          echo "perfil do app: $PERFIL_APP"
           EXT_PERFIL=""
           if [ "${{ steps.aovivo.outputs.tem }}" = "1" ]; then
             EXT_PERFIL="<key>${EXT_ID}</key><string>${IOS_PROFILE_EXT_NAME}</string>"
@@ -161,7 +194,7 @@ jobs:
             <key>teamID</key><string>${APPLE_TEAM_ID}</string>
             <key>signingStyle</key><string>manual</string>
             <key>provisioningProfiles</key><dict>
-              <key>${APP_ID}</key><string>${IOS_PROFILE_NAME}</string>
+              <key>${APP_ID}</key><string>${PERFIL_APP}</string>
               ${EXT_PERFIL}
             </dict>
             <key>uploadSymbols</key><true/>

@@ -28,6 +28,11 @@ const chaves = {
   // aluno guarda no exercício ("Minha regulagem") — o texto antigo dizia
   // que nenhuma foto era gravada.
   NSCameraUsageDescription: "Para ler o QR code de entrada que a sua professora mostra e, se você quiser, tirar a foto da regulagem da máquina, que fica guardada no seu treino.",
+  // 03/12/2026: o treino no app Saúde (SaudePlugin.swift). Sem estes dois
+  // textos o iPhone fecha o app na hora de perguntar. A pergunta só aparece
+  // quando o aluno toca em "Ligar o Saúde" no fim do treino.
+  NSHealthUpdateUsageDescription: "Para gravar no app Saúde os treinos que você termina no TeimoFit (musculação, com início, fim e duração).",
+  NSHealthShareUsageDescription: "Para mostrar no fim do treino os batimentos e as calorias que o seu relógio gravou durante o treino, e para não gravar de novo um treino que o relógio já gravou.",
 };
 let p = fs.readFileSync(plist, "utf8");
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

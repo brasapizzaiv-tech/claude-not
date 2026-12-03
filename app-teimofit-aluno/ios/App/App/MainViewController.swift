@@ -6,10 +6,13 @@ import Capacitor
 // WKWebView nasce com ele desligado e o Capacitor não tem opção pra isso.
 //
 // E pra registrar os plugins que moram no próprio app (não vêm do npm):
-// o Treino ao vivo (Live Activity + tela acesa), em TreinoAoVivoPlugin.swift.
+// o Treino ao vivo (Live Activity + tela acesa), em TreinoAoVivoPlugin.swift,
+// e o Saúde (o treino no app Saúde e os batimentos do relógio), em
+// SaudePlugin.swift.
 class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         webView?.allowsBackForwardNavigationGestures = true
         bridge?.registerPluginInstance(TreinoAoVivoPlugin())
+        bridge?.registerPluginInstance(SaudePlugin())
     }
 }
