@@ -24,7 +24,9 @@ import WidgetKit
 //   próprio no Smart Stack — exercício e "série 2 de 4", o descanso grande
 //   contando para trás, o total embaixo e o botão "Descanso" (o mesmo
 //   NovaVoltaIntent, roda no iPhone sem abrir nada; é também o toque duplo).
-//   Antes do iOS 18 o relógio mostra a Dynamic Island fechada, como era.
+//
+// A extensão é do iOS 18 em diante (scripts/treino-ao-vivo-ios.rb): o desenho
+// do relógio é do iOS 18, e o WidgetBundle não deixa escolher por versão.
 //
 // O app liga/atualiza pelo TreinoAoVivoPlugin.swift; os dados e o botão são
 // o TreinoAtributos.swift (o mesmo arquivo entra nos dois alvos). Os relógios
@@ -40,21 +42,7 @@ private let apoio = Color.white.opacity(0.72)
 @main
 struct TreinoAoVivoBundle: WidgetBundle {
     var body: some Widget {
-        // O desenho do relógio só existe do iOS 18 em diante.
-        if #available(iOS 18.0, *) {
-            TreinoAoVivoWidgetComRelogio()
-        } else {
-            TreinoAoVivoWidget()
-        }
-    }
-}
-
-/// iOS 18+: o mesmo, mais o desenho próprio do Apple Watch (família .small).
-@available(iOS 18.0, *)
-struct TreinoAoVivoWidgetComRelogio: Widget {
-    var body: some WidgetConfiguration {
-        TreinoAoVivoWidget.configuracao()
-            .supplementalActivityFamilies([.small])
+        TreinoAoVivoWidget()
     }
 }
 
@@ -112,6 +100,8 @@ struct RelogioDaVolta: View {
 struct TreinoAoVivoWidget: Widget {
     var body: some WidgetConfiguration {
         TreinoAoVivoWidget.configuracao()
+            // O desenho próprio do Apple Watch (família .small).
+            .supplementalActivityFamilies([.small])
     }
 
     static func configuracao() -> some WidgetConfiguration {

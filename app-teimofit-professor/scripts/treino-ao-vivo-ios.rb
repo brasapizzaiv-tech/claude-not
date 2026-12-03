@@ -54,7 +54,7 @@ nome = "TreinoAoVivo"
 
 ext = projeto.targets.find { |t| t.name == nome }
 unless ext
-  ext = projeto.new_target(:app_extension, nome, :ios, "16.2", nil, :swift)
+  ext = projeto.new_target(:app_extension, nome, :ios, "18.0", nil, :swift)
   pasta = projeto.main_group.find_subpath(nome, true)
   pasta.set_source_tree("<group>")
   pasta.set_path(nome)
@@ -71,7 +71,9 @@ ext.build_configurations.each do |c|
   s["GENERATE_INFOPLIST_FILE"] = "NO"
   s["SWIFT_VERSION"] = "5.0"
   s["TARGETED_DEVICE_FAMILY"] = "1"
-  s["IPHONEOS_DEPLOYMENT_TARGET"] = "16.2"
+  # iOS 18+ (03/12/2026): o desenho do Apple Watch (supplementalActivityFamilies)
+  # é do iOS 18 e o WidgetBundle não aceita escolher por versão.
+  s["IPHONEOS_DEPLOYMENT_TARGET"] = "18.0"
   # A App Store exige a mesma versão do app que leva a extensão.
   s["MARKETING_VERSION"] = versao
   s["CURRENT_PROJECT_VERSION"] = build
