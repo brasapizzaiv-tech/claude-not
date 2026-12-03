@@ -20,7 +20,8 @@ env:
   # 1.0.4 (03/12/2026): o treino no Health Connect e os batimentos do relógio.
   # 1.0.3 (02/12/2026): logo novo, abertura nova e a academia guardada na
   # memória do app. 1.0.2: treino ao vivo (notificação fixa) e tela acesa.
-  APP_VERSION_NAME: "1.0.4"
+  # 1.0.5 (03/12/2026, branch teimofit-relogio): junto com o iOS do Apple Watch.
+  APP_VERSION_NAME: "1.0.5"
 
 jobs:
   apk:
