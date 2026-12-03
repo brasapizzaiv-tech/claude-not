@@ -91,6 +91,15 @@ export function BancoTabela({
     setPartes((l) => l.map((x) => (x.uid === uid ? { ...x, [campo]: v } : x)));
   const tirarParte = (uid: string) => setPartes((l) => l.filter((x) => x.uid !== uid));
   const [sel, setSel] = useState<Set<string>>(new Set());
+  // Linhas que estão sendo gravadas agora (03/12/2026): a tela não trava mais
+  // inteira esperando — só a linha mostra "Gravando..." e o resto segue livre.
+  const [gravando, setGravando] = useState<Set<string>>(new Set());
+  const marcar = (ids: string[], sim: boolean) =>
+    setGravando((g) => {
+      const n = new Set(g);
+      ids.forEach((id) => (sim ? n.add(id) : n.delete(id)));
+      return n;
+    });
 
   const bancos = [...new Set(transacoes.map((t) => t.banco || "Sem banco"))].sort();
   const q = semAcento(busca.trim());
@@ -140,13 +149,22 @@ export function BancoTabela({
       .filter((t) => !sugestaoForte(t) && aprendidaDireta(t))
       .map((t) => ({ transacaoId: t.id, categoriaId: t.aprendida!.categoriaId }));
     if (pares.length === 0 && novas.length === 0) return;
+    const ids = marcadas.map((t) => t.id);
+    setSel(new Set());
+    marcar(ids, true);
+    // Em segundo plano: dá pra seguir trabalhando nas outras linhas. A ação já
+    // devolve a tela atualizada (revalidatePath) — sem router.refresh, que
+    // recarregava tudo uma segunda vez.
     start(async () => {
       const erros: string[] = [];
-      if (pares.length) { const r = await conciliarVarias(pares); if (r.erro) erros.push(r.erro); }
-      if (novas.length) { const r = await gerarVariasDaCategoria(novas); if (r.erro) erros.push(r.erro); }
+      try {
+        if (pares.length) { const r = await conciliarVarias(pares); if (r.erro) erros.push(r.erro); }
+        if (novas.length) { const r = await gerarVariasDaCategoria(novas); if (r.erro) erros.push(r.erro); }
+      } catch {
+        erros.push("Não consegui gravar. Confira a internet e tente de novo.");
+      }
+      marcar(ids, false);
       if (erros.length) void avisar(erros.join(" "));
-      setSel(new Set());
-      router.refresh();
     });
   }
 
@@ -158,15 +176,26 @@ export function BancoTabela({
     setObs("");
     setLancSel("");
   }
-  function run(fn: () => Promise<unknown>) {
-    start(async () => {
-      const r = await fn();
-      // O servidor recusou (já conciliada, erro do banco): mostra o porquê.
-      const erro = r && typeof r === "object" && "erro" in r ? (r as { erro?: string }).erro : undefined;
+  // Grava UMA linha em segundo plano. Fecha o painel dela na hora (antes
+  // fechava no fim — e fechava o painel que a pessoa já tinha aberto em outra
+  // linha enquanto esperava). A ação devolve a tela atualizada sozinha.
+  function run(id: string, fn: () => Promise<unknown>) {
+    if (gravando.has(id)) return;
+    setPainel((p) => (p === id ? null : p));
+    marcar([id], true);
+    void (async () => {
+      let erro: string | undefined;
+      try {
+        const r = await fn();
+        // O servidor recusou (já conciliada, erro do banco): mostra o porquê.
+        erro = r && typeof r === "object" && "erro" in r ? (r as { erro?: string }).erro : undefined;
+      } catch {
+        erro = "Não consegui gravar. Confira a internet e tente de novo.";
+        router.refresh();
+      }
+      marcar([id], false);
       if (erro) void avisar(erro);
-      setPainel(null);
-      router.refresh();
-    });
+    })();
   }
 
   return (
@@ -294,6 +323,7 @@ export function BancoTabela({
                 const conciliado = !!t.lancamento_id;
                 const entrada = Number(t.valor) > 0;
                 const aberto = painel === t.id;
+                const ocupada = gravando.has(t.id);
                 const cats = categorias.filter((c) =>
                   entrada ? c.tipo === "receita" : c.tipo !== "receita",
                 );
@@ -302,9 +332,9 @@ export function BancoTabela({
                 );
                 return (
                   <Fragment key={t.id}>
-                    <tr className="">
+                    <tr className={ocupada ? "opacity-60" : ""} aria-busy={ocupada || undefined}>
                       <td className="px-3 py-2">
-                        {!conciliado && (sugestaoForte(t) || aprendidaDireta(t)) && (
+                        {!conciliado && !ocupada && (sugestaoForte(t) || aprendidaDireta(t)) && (
                           <input
                             type="checkbox"
                             checked={sel.has(t.id)}
@@ -329,7 +359,9 @@ export function BancoTabela({
                         {moeda(Number(t.valor))}
                       </td>
                       <td className="max-w-[22ch] px-4 py-2 text-xs xl:max-w-[38ch]">
-                        {conciliado ? (
+                        {ocupada ? (
+                          <span role="status" className="font-semibold text-texto-suave">Gravando...</span>
+                        ) : conciliado ? (
                           <span className="text-ok-texto">
                             ✓ {t.lancamentoLabel ?? "conciliado"}
                           </span>
@@ -362,7 +394,7 @@ export function BancoTabela({
                       <td className="whitespace-nowrap px-4 py-2 text-right">
                         {conciliado ? (
                           <button
-                            disabled={proc}
+                            disabled={ocupada}
                             onClick={async () => {
                               // Lançamento criado a partir deste extrato: pergunta se apaga junto
                               // (senão fica órfão e gerar de novo duplica — FIN-03).
@@ -374,11 +406,11 @@ export function BancoTabela({
                                   okTexto: "Desfazer e apagar",
                                 });
                                 if (!apagar) return;
-                                run(() => desconciliar(t.id, true));
+                                run(t.id, () => desconciliar(t.id, true));
                                 return;
                               }
                               if (!(await confirmar("Desfazer a conciliação?", { okTexto: "Desfazer" }))) return;
-                              run(() => desconciliar(t.id));
+                              run(t.id, () => desconciliar(t.id));
                             }}
                             className="btn-mini"
                           >
@@ -392,9 +424,9 @@ export function BancoTabela({
                                   if (!await confirmar(
                                     "Essa conta está a " + t.sugestaoDias + " dias da data do extrato. Conciliar mesmo assim?",
                                   )) return;
-                                  run(() => conciliar(t.id, t.sugestaoId!));
+                                  run(t.id, () => conciliar(t.id, t.sugestaoId!));
                                 }}
-                                disabled={proc}
+                                disabled={ocupada}
                                 className="rounded-controle bg-amber-500 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-60"
                               >
                                 Conciliar assim mesmo
@@ -402,8 +434,8 @@ export function BancoTabela({
                             )}
                             {t.sugestaoId && sugestaoForte(t) && (
                               <button
-                                disabled={proc}
-                                onClick={() => run(() => conciliar(t.id, t.sugestaoId!))}
+                                disabled={ocupada}
+                                onClick={() => run(t.id, () => conciliar(t.id, t.sugestaoId!))}
                                 className="rounded-controle bg-texto px-3 py-1.5 text-xs font-medium text-fundo hover:opacity-90 disabled:opacity-60"
                               >
                                 Conciliar
@@ -411,8 +443,8 @@ export function BancoTabela({
                             )}
                             {!t.sugestaoId && !t.notaSugeridaId && t.aprendida?.direto && (
                               <button
-                                disabled={proc}
-                                onClick={() => run(() => gerarLancamentoDaTransacao(t.id, t.aprendida!.categoriaId))}
+                                disabled={ocupada}
+                                onClick={() => run(t.id, () => gerarLancamentoDaTransacao(t.id, t.aprendida!.categoriaId))}
                                 title={`Gera o lançamento em ${t.aprendida.nome} e concilia`}
                                 className="rounded-controle bg-texto px-3 py-1.5 text-xs font-medium text-fundo hover:opacity-90 disabled:opacity-60"
                               >
@@ -421,9 +453,9 @@ export function BancoTabela({
                             )}
                             {!t.sugestaoId && t.notaSugeridaId && (
                               <button
-                                disabled={proc}
+                                disabled={ocupada}
                                 onClick={() =>
-                                  run(() => lancarNotaEConciliar(t.id, t.notaSugeridaId!))
+                                  run(t.id, () => lancarNotaEConciliar(t.id, t.notaSugeridaId!))
                                 }
                                 title={t.notaSugeridaLabel ?? ""}
                                 className="btn-principal min-h-9 px-3 text-xs"
@@ -444,8 +476,8 @@ export function BancoTabela({
                           </div>
                         )}
                         <button aria-label="Fechar"
-                          disabled={proc}
-                          onClick={() => run(() => {
+                          disabled={ocupada}
+                          onClick={() => run(t.id, () => {
                             const fd = new FormData();
                             fd.set("id", t.id);
                             return excluirTransacao(fd);
@@ -547,14 +579,14 @@ export function BancoTabela({
                               )}
                               <button
                                 disabled={
-                                  proc ||
+                                  ocupada ||
                                   (partes.length === 0
                                     ? !catSel
                                     : partes.some((x) => !x.categoriaId || numeroBR(x.valor) <= 0) ||
                                       Math.abs(partes.reduce((a, x) => a + numeroBR(x.valor), 0) - Math.abs(Number(t.valor))) > 0.005)
                                 }
                                 onClick={() =>
-                                  run(() =>
+                                  run(t.id, () =>
                                     gerarLancamentoDaTransacao(
                                       t.id,
                                       catSel,
@@ -585,8 +617,8 @@ export function BancoTabela({
                                 className="campo w-full"
                               />
                               <button
-                                disabled={proc || !lancSel}
-                                onClick={() => run(() => conciliar(t.id, lancSel))}
+                                disabled={ocupada || !lancSel}
+                                onClick={() => run(t.id, () => conciliar(t.id, lancSel))}
                                 className="mt-2 rounded-controle bg-zinc-800 px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-900 disabled:opacity-60 dark:bg-zinc-700"
                               >
                                 Vincular
