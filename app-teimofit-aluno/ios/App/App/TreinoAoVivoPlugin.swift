@@ -23,7 +23,8 @@ import ActivityKit
 //
 // Os relógios (total e volta) andam sozinhos na tela bloqueada: o iPhone
 // conta a partir das datas, sem o app acordado.
-// iPhone antes do iOS 16.2: `mostrar` responde { ok: false } e nada aparece.
+// iPhone antes do iOS 18: `mostrar` responde { ok: false } e nada aparece
+// (a tela acesa vale em qualquer versão).
 // O botão "Volta" na tela bloqueada é do iOS 17 em diante.
 //
 // Registrado em MainViewController.swift; entra no projeto pelo
@@ -54,7 +55,8 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func mostrar(_ call: CAPPluginCall) {
         #if canImport(ActivityKit)
-        guard #available(iOS 16.2, *) else {
+        // O desenho (extensão TreinoAoVivo) é do iOS 18 em diante (03/12/2026).
+        guard #available(iOS 18.0, *) else {
             call.resolve(["ok": false, "motivo": "ios-antigo"])
             return
         }
