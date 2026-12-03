@@ -3,10 +3,10 @@
 import { Icone } from "@/components/icone";
 import { avisar, confirmar, perguntar } from "@/components/dialogo";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { alterarTelefonePedido, definirStatusDelivery, definirEntregador, desfazerRecebimentoDelivery, enviarStatusWhatsapp, receberDelivery, reimprimirDelivery } from "../actions";
+import { adicionarItensRetirada, alterarTelefonePedido, buscarItensAvulsos, definirStatusDelivery, trocarParaRetirada, definirEntregador, desfazerRecebimentoDelivery, enviarStatusWhatsapp, receberDelivery, reimprimirDelivery } from "../actions";
 import { dividir, textoPartes, type Parte } from "@/lib/pagamento-dividido";
 import { codigoDaForma, formaPelaBandeira, tefDoTipo, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 import { CobrarPinpad, useAgenteTef } from "@/components/cobrar-pinpad";
@@ -120,6 +120,21 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
           {/* Editar itens (trocar sabor, tirar/pôr) e endereço enquanto não saiu. */}
           {!["saiu", "entregue", "cancelado"].includes(p.status) && (
             <Link href={`/delivery/${p.id}/editar`} className="btn-secundario text-sm"><span className="inline-flex items-center gap-1.5"><Icone nome="editar" tamanho={14} /> Editar pedido</span></Link>
+          )}
+          {/* O cliente ligou: vem buscar (03/12/2026). Tira taxa e motoboy num clique. */}
+          {p.tipo === "entrega" && !["saiu", "entregue", "cancelado"].includes(p.status) && (
+            <button
+              onClick={async () => {
+                const msg = p.taxaEntrega > 0
+                  ? `Trocar pra retirada? A taxa de entrega (${brl(p.taxaEntrega)}) sai do total e o pedido fica sem motoboy.`
+                  : "Trocar pra retirada? O pedido fica sem motoboy.";
+                if (await confirmar(msg, { okTexto: "Trocar pra retirada" })) act(() => trocarParaRetirada(p.id));
+              }}
+              disabled={proc}
+              className="btn-secundario text-sm"
+            >
+              <span className="inline-flex items-center gap-1.5"><Icone nome="loja" tamanho={14} /> Trocar pra retirada</span>
+            </button>
           )}
           <button onClick={() => act(() => reimprimirDelivery(p.id, "cozinha"))} disabled={proc} className="btn-secundario text-sm"><span className="inline-flex items-center gap-1.5"><Icone nome="imprimir" tamanho={14} /> Reimprimir cozinha</span></button>
           <button onClick={() => act(() => reimprimirDelivery(p.id, "entrega"))} disabled={proc} className="btn-secundario text-sm"><span className="inline-flex items-center gap-1.5"><Icone nome="imprimir" tamanho={14} /> Reimprimir via do caixa</span></button>
@@ -261,6 +276,8 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
               </div>
             ))}
           </div>
+          {/* Cliente que veio retirar quer levar mais (uma bebida): entra na mesma conta. */}
+          {p.tipo === "retirada" && !p.pago && !cancelado && <AdicionarItens pedidoId={p.id} aoAdicionar={() => router.refresh()} />}
           <div className="mt-3 space-y-1 border-t border-borda pt-3 text-sm">
             <div className="flex justify-between"><span>Subtotal</span><span>{brl(subtotal)}</span></div>
             {p.tipo === "entrega" && <div className="flex justify-between"><span>Taxa de entrega</span><span>{brl(taxa)}</span></div>}
@@ -355,6 +372,107 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// "Adicionar item" da retirada: busca no banco (nunca o cardápio todo na
+// tela), escolhe a quantidade e lança na conta do pedido.
+function AdicionarItens({ pedidoId, aoAdicionar }: { pedidoId: string; aoAdicionar: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [termo, setTermo] = useState("");
+  const [achados, setAchados] = useState<{ id: string; nome: string; preco: number }[]>([]);
+  const [buscando, setBuscando] = useState(false);
+  const [escolhidos, setEscolhidos] = useState<{ id: string; nome: string; preco: number; qtd: number }[]>([]);
+  const [cozinha, setCozinha] = useState(false);
+  const [proc, start] = useTransition();
+
+  useEffect(() => {
+    const t = termo.trim();
+    if (!aberto || t.length < 2) return;
+    let vale = true;
+    const h = setTimeout(async () => {
+      setBuscando(true);
+      const r = await buscarItensAvulsos(t).catch(() => []);
+      if (vale) { setAchados(r); setBuscando(false); }
+    }, 250);
+    return () => { vale = false; clearTimeout(h); };
+  }, [termo, aberto]);
+
+  const por = (a: { id: string; nome: string; preco: number }) =>
+    setEscolhidos((l) => (l.some((x) => x.id === a.id) ? l.map((x) => (x.id === a.id ? { ...x, qtd: x.qtd + 1 } : x)) : [...l, { ...a, qtd: 1 }]));
+  const mudar = (id: string, d: number) => setEscolhidos((l) => l.map((x) => (x.id === id ? { ...x, qtd: x.qtd + d } : x)).filter((x) => x.qtd > 0));
+  const soma = escolhidos.reduce((s, x) => s + x.preco * x.qtd, 0);
+  const fechar = () => { setAberto(false); setTermo(""); setAchados([]); setEscolhidos([]); setCozinha(false); };
+  const busca = termo.trim().length >= 2;
+
+  if (!aberto) {
+    return (
+      <button type="button" onClick={() => setAberto(true)} className="btn-mini mt-3">
+        <Icone nome="novo" tamanho={14} /> Adicionar item
+      </button>
+    );
+  }
+  return (
+    <div className="mt-3 space-y-2 rounded-controle bg-superficie-suave p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="rotulo">Adicionar ao pedido</span>
+        <button type="button" onClick={fechar} className="btn-mini">Fechar</button>
+      </div>
+      <input
+        autoFocus
+        value={termo}
+        onChange={(e) => setTermo(e.target.value)}
+        placeholder="Buscar produto (ex.: coca, suco, água)"
+        aria-label="Buscar produto"
+        className="campo w-full"
+      />
+      {busca && (
+        <div className="max-h-56 space-y-1 overflow-y-auto">
+          {buscando && achados.length === 0 ? (
+            <p className="text-sm text-texto-suave">Buscando...</p>
+          ) : achados.length === 0 ? (
+            <p className="text-sm text-texto-suave">Nada com esse nome. Pizza ou produto com complemento: use Editar pedido.</p>
+          ) : (
+            achados.map((a) => (
+              <button key={a.id} type="button" onClick={() => por(a)} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-controle bg-painel-cartao px-3 text-left text-sm text-texto shadow-controle">
+                <span className="min-w-0 truncate">{a.nome}</span>
+                <span className="shrink-0 font-numero">{brl(a.preco)} <span aria-hidden>+</span></span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+      {escolhidos.length > 0 && (
+        <div className="space-y-1 border-t border-borda pt-2">
+          {escolhidos.map((x) => (
+            <div key={x.id} className="flex items-center gap-2 text-sm">
+              <button type="button" onClick={() => mudar(x.id, -1)} className="btn-icone" aria-label={`Tirar um ${x.nome}`}>−</button>
+              <b className="w-6 text-center font-numero">{x.qtd}</b>
+              <button type="button" onClick={() => mudar(x.id, 1)} className="btn-icone" aria-label={`Mais um ${x.nome}`}>+</button>
+              <span className="min-w-0 flex-1 truncate">{x.nome}</span>
+              <span className="shrink-0 font-numero">{brl(x.preco * x.qtd)}</span>
+            </div>
+          ))}
+          <label className="flex min-h-11 items-center gap-2 text-sm text-texto">
+            <input type="checkbox" checked={cozinha} onChange={(e) => setCozinha(e.target.checked)} className="h-5 w-5 accent-orange-600" />
+            Mandar pra cozinha (deixe sem marcar pra bebida pega no balcão)
+          </label>
+          <button
+            type="button"
+            disabled={proc}
+            onClick={() => start(async () => {
+              const r = await adicionarItensRetirada(pedidoId, escolhidos.map((x) => ({ itemId: x.id, qtd: x.qtd })), cozinha);
+              if (!r.ok) { void avisar(r.mensagem); return; }
+              fechar();
+              aoAdicionar();
+            })}
+            className="btn-principal w-full text-sm"
+          >
+            {proc ? "Adicionando..." : `Adicionar ${brl(soma)} ao pedido`}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
