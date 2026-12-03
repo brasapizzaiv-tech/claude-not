@@ -1,6 +1,8 @@
 import Foundation
 import UIKit
 import Capacitor
+import HealthKit
+import WatchConnectivity
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
@@ -12,20 +14,26 @@ import ActivityKit
 //
 //   mostrar({ sessaoId, nome, inicio, feitos, total, atual, descansoSeg, serie, series })
 //     liga a Live Activity do treino (tela bloqueada + Dynamic Island) ou
-//     atualiza a que já está ligada. `inicio` em milissegundos; descansoSeg =
-//     descanso programado do exercício da vez. A volta em andamento é mantida
-//     (ela é do iPhone: o botão "Volta" da tela bloqueada mexe nela sem passar
-//     pelo site). O fimDescanso que o site antigo mandava é ignorado.
+//     atualiza a que já está ligada, e manda o treino ao app do relógio.
+//     `inicio` em milissegundos; descansoSeg = descanso programado da série
+//     da vez. A volta em andamento é mantida (ela é do iPhone: os botões da
+//     tela bloqueada e do relógio mexem nela sem passar pelo site).
 //   volta({ descansoSeg })  começa uma volta nova (marcou série, disparou o
 //     descanso): o descanso conta para trás. Sem descansoSeg, o da vez.
-//   encerrar()            desliga (Finalizar ou jogar o treino fora).
+//   encerrar()            desliga (Finalizar ou jogar fora). Com o relógio,
+//     espera ele fechar a sessão de treino e gravar no Saúde (até 6 s) antes
+//     de responder — o SaudePlugin do iPhone grava depois e não duplica.
 //   telaAcesa({ ligada }) não deixa o iPhone apagar a tela sozinho no treino.
 //
 // Os relógios (total e volta) andam sozinhos na tela bloqueada: o iPhone
 // conta a partir das datas, sem o app acordado.
-// iPhone antes do iOS 18: `mostrar` responde { ok: false } e nada aparece
-// (a tela acesa vale em qualquer versão).
+// iPhone antes do iOS 18: a Live Activity não aparece (o relógio sim).
 // O botão "Volta" na tela bloqueada é do iOS 17 em diante.
+//
+// O APP DO RELÓGIO (03/12/2026, ios/App/Relogio): recebe o treino pelo
+// WatchConnectivity (RelogioPonte, abaixo), é aberto pelo iPhone no começo
+// do treino (startWatchApp, que precisa do HealthKit do app — o Saúde) e
+// manda de volta o botão "Descanso".
 //
 // Registrado em MainViewController.swift; entra no projeto pelo
 // scripts/treino-ao-vivo-ios.rb.
@@ -39,6 +47,18 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "encerrar", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "telaAcesa", returnType: CAPPluginReturnPromise),
     ]
+
+    override public func load() {
+        RelogioPonte.shared.ligar()
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) {
+            // Volta nova pelo botão da tela bloqueada: o relógio fica sabendo.
+            TreinoAoVivo.depoisDaVolta = { volta, inicio, fim in
+                RelogioPonte.shared.definirVolta(volta: volta, inicio: inicio, fim: fim)
+            }
+        }
+        #endif
+    }
 
     /// Número que vem do JavaScript (o JSON pode trazer inteiro ou decimal).
     private func numero(_ call: CAPPluginCall, _ chave: String) -> Double? {
@@ -54,6 +74,29 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func mostrar(_ call: CAPPluginCall) {
+        guard let sessaoId = call.getString("sessaoId"), !sessaoId.isEmpty else {
+            call.reject("faltou o sessaoId")
+            return
+        }
+        let nome = call.getString("nome") ?? "Treino"
+        let inicio = Date(timeIntervalSince1970: (numero(call, "inicio") ?? Date().timeIntervalSince1970 * 1000) / 1000)
+        let atual = call.getString("atual")
+        let descanso = numero(call, "descansoSeg").map { Int($0) }
+        let serie = numero(call, "serie").map { Int($0) }
+        let series = numero(call, "series").map { Int($0) }
+        let feitos = Int(numero(call, "feitos") ?? 0)
+        let total = Int(numero(call, "total") ?? 0)
+        let atualLimpo = (atual?.isEmpty ?? true) ? nil : atual
+        let serieLimpa = (series ?? 0) > 0 ? serie : nil
+        let seriesLimpa = (series ?? 0) > 0 ? series : nil
+        let descansoLimpo = (descanso ?? 0) > 0 ? descanso : nil
+
+        // O relógio recebe sempre (não depende da Live Activity).
+        RelogioPonte.shared.mostrar(
+            sessaoId: sessaoId, nome: nome, inicio: inicio, feitos: feitos, total: total,
+            atual: atualLimpo, serie: serieLimpa, series: seriesLimpa, descansoSeg: descansoLimpo
+        )
+
         #if canImport(ActivityKit)
         // O desenho (extensão TreinoAoVivo) é do iOS 18 em diante (03/12/2026).
         guard #available(iOS 18.0, *) else {
@@ -65,23 +108,13 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["ok": false, "motivo": "desligado"])
             return
         }
-        guard let sessaoId = call.getString("sessaoId"), !sessaoId.isEmpty else {
-            call.reject("faltou o sessaoId")
-            return
-        }
-        let nome = call.getString("nome") ?? "Treino"
-        let inicio = Date(timeIntervalSince1970: (numero(call, "inicio") ?? Date().timeIntervalSince1970 * 1000) / 1000)
-        let atual = call.getString("atual")
-        let descanso = numero(call, "descansoSeg").map { Int($0) }
-        let serie = numero(call, "serie").map { Int($0) }
-        let series = numero(call, "series").map { Int($0) }
         let estado = TreinoAtributos.ContentState(
-            feitos: Int(numero(call, "feitos") ?? 0),
-            total: Int(numero(call, "total") ?? 0),
-            atual: (atual?.isEmpty ?? true) ? nil : atual,
-            serie: (series ?? 0) > 0 ? serie : nil,
-            series: (series ?? 0) > 0 ? series : nil,
-            descansoSeg: (descanso ?? 0) > 0 ? descanso : nil,
+            feitos: feitos,
+            total: total,
+            atual: atualLimpo,
+            serie: serieLimpa,
+            series: seriesLimpa,
+            descansoSeg: descansoLimpo,
             volta: 1,
             voltaInicio: inicio,
             fimDescanso: nil
@@ -100,9 +133,10 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func volta(_ call: CAPPluginCall) {
+        let seg = numero(call, "descansoSeg").map { Int($0) }
+        RelogioPonte.shared.novaVolta(descansoSeg: seg)
         #if canImport(ActivityKit)
         if #available(iOS 16.2, *) {
-            let seg = numero(call, "descansoSeg").map { Int($0) }
             Task {
                 await TreinoAoVivo.novaVolta(descansoSeg: seg)
                 call.resolve()
@@ -114,18 +148,18 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func encerrar(_ call: CAPPluginCall) {
-        #if canImport(ActivityKit)
-        if #available(iOS 16.2, *) {
-            Task {
+        Task {
+            #if canImport(ActivityKit)
+            if #available(iOS 16.2, *) {
                 for atividade in Activity<TreinoAtributos>.activities {
                     await atividade.end(nil, dismissalPolicy: .immediate)
                 }
-                call.resolve()
             }
-            return
+            #endif
+            // Espera o relógio gravar o treino no Saúde (até 6 s).
+            await RelogioPonte.shared.encerrar()
+            call.resolve()
         }
-        #endif
-        call.resolve()
     }
 
     #if canImport(ActivityKit)
@@ -159,4 +193,155 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
     #endif
+}
+
+// ----------------------------------------------------------------------
+// A ponte com o app do relógio (WatchConnectivity).
+//
+// Guarda o treino como o relógio vê (com a volta), manda a cada mudança
+// (applicationContext: o relógio recebe o último mesmo se estava fechado)
+// e ouve o botão "Descanso" do relógio.
+// ----------------------------------------------------------------------
+final class RelogioPonte: NSObject, WCSessionDelegate {
+    static let shared = RelogioPonte()
+
+    private let fila = DispatchQueue(label: "br.com.teimofit.relogio")
+    private var estado: [String: Any] = [:]
+    private var descansoSeg: Int?
+    private var ligado = false
+
+    func ligar() {
+        guard !ligado, WCSession.isSupported() else { return }
+        ligado = true
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+
+    /// Tem relógio pareado com o app do TeimoFit instalado?
+    private var temRelogio: Bool {
+        let s = WCSession.default
+        return WCSession.isSupported() && s.activationState == .activated && s.isPaired && s.isWatchAppInstalled
+    }
+
+    func mostrar(sessaoId: String, nome: String, inicio: Date, feitos: Int, total: Int,
+                 atual: String?, serie: Int?, series: Int?, descansoSeg: Int?) {
+        fila.async {
+            let novo = (self.estado["sessaoId"] as? String) != sessaoId
+            if novo {
+                self.estado = ["volta": 1, "voltaInicio": inicio]
+            }
+            self.descansoSeg = descansoSeg
+            self.estado["ativo"] = true
+            self.estado["sessaoId"] = sessaoId
+            self.estado["nome"] = nome
+            self.estado["inicio"] = inicio
+            self.estado["feitos"] = feitos
+            self.estado["total"] = total
+            self.estado["atual"] = atual ?? ""
+            self.estado["serie"] = serie ?? 0
+            self.estado["series"] = series ?? 0
+            self.estado["descansoSeg"] = descansoSeg ?? 0
+            self.enviar()
+            if novo { self.abrirNoRelogio() }
+        }
+    }
+
+    func novaVolta(descansoSeg seg: Int?) {
+        fila.async {
+            guard self.estado["sessaoId"] != nil else { return }
+            let agora = Date()
+            let volta = ((self.estado["volta"] as? Int) ?? 1) + 1
+            let s = seg ?? self.descansoSeg ?? 0
+            self.estado["volta"] = volta
+            self.estado["voltaInicio"] = agora
+            self.estado["fimDescanso"] = s > 0 ? agora.addingTimeInterval(TimeInterval(s)) : nil
+            self.enviar()
+        }
+    }
+
+    /// A volta como a Live Activity ficou (botão da tela bloqueada).
+    func definirVolta(volta: Int, inicio: Date, fim: Date?) {
+        fila.async {
+            guard self.estado["sessaoId"] != nil else { return }
+            self.estado["volta"] = volta
+            self.estado["voltaInicio"] = inicio
+            self.estado["fimDescanso"] = fim
+            self.enviar()
+        }
+    }
+
+    /// Fim do treino: o relógio fecha a sessão e grava no Saúde; espera a
+    /// resposta (até 6 s). Sem relógio, volta na hora.
+    func encerrar() async {
+        let sessaoId: String? = fila.sync {
+            let id = self.estado["sessaoId"] as? String
+            self.estado = [:]
+            return id
+        }
+        guard let sessaoId, temRelogio else { return }
+        let fim: [String: Any] = ["ativo": false, "sessaoId": sessaoId]
+        try? WCSession.default.updateApplicationContext(fim)
+        guard WCSession.default.isReachable else { return }
+        await withCheckedContinuation { (continuar: CheckedContinuation<Void, Never>) in
+            var respondeu = false
+            let trava = NSLock()
+            func uma() {
+                trava.lock(); defer { trava.unlock() }
+                if respondeu { return }
+                respondeu = true
+                continuar.resume()
+            }
+            WCSession.default.sendMessage(["acao": "encerrar", "sessaoId": sessaoId], replyHandler: { _ in uma() }, errorHandler: { _ in uma() })
+            DispatchQueue.global().asyncAfter(deadline: .now() + 6) { uma() }
+        }
+    }
+
+    private func enviar() {
+        guard temRelogio else { return }
+        // Só tipos de plist: o que é nil sai do dicionário.
+        let limpo = estado.compactMapValues { $0 is NSNull ? nil : $0 }
+        try? WCSession.default.updateApplicationContext(limpo)
+        if WCSession.default.isReachable {
+            WCSession.default.sendMessage(limpo, replyHandler: nil, errorHandler: nil)
+        }
+    }
+
+    /// Abre o app do relógio já com a sessão de treino (precisa do HealthKit
+    /// no app do iPhone — o Saúde, 1.0.4). Sem ele, o aluno abre no relógio.
+    private func abrirNoRelogio() {
+        guard temRelogio, HKHealthStore.isHealthDataAvailable() else { return }
+        let config = HKWorkoutConfiguration()
+        config.activityType = .traditionalStrengthTraining
+        config.locationType = .indoor
+        HKHealthStore().startWatchApp(with: config) { _, _ in }
+    }
+
+    // WCSessionDelegate (iPhone)
+    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
+    func sessionDidBecomeInactive(_ session: WCSession) {}
+    func sessionDidDeactivate(_ session: WCSession) { WCSession.default.activate() }
+
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        tratar(message)
+    }
+
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        tratar(message)
+        replyHandler(["ok": true])
+    }
+
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        tratar(userInfo)
+    }
+
+    /// "Descanso" no relógio: a volta recomeça aqui e na tela bloqueada.
+    private func tratar(_ msg: [String: Any]) {
+        guard (msg["acao"] as? String) == "descanso" else { return }
+        novaVolta(descansoSeg: nil)
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) {
+            Task { await TreinoAoVivo.novaVolta(descansoSeg: nil) }
+        }
+        #endif
+    }
 }

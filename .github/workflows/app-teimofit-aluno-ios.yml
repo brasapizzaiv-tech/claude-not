@@ -13,11 +13,12 @@ on:
 env:
   APP_ID: br.com.teimofit.aluno
   APP_NOME: TeimoFit
+  # 1.0.5 (03/12/2026, branch teimofit-relogio): o app próprio do Apple Watch.
   # 1.0.4 (03/12/2026): o treino no app Saúde e os batimentos do relógio.
   # 1.0.3 (02/12/2026): logo novo, abertura nova e a academia guardada na
   # memória do app (o iPhone apagava e "caía o login"). 1.0.2: treino ao vivo.
   # Versão já aprovada não aceita build novo: cada envio, versão nova.
-  APP_VERSION_NAME: "1.0.4"
+  APP_VERSION_NAME: "1.0.5"
   # Conta Apple Developer (pessoa física) do Rafael.
   APPLE_TEAM_ID: NG2HMYU9Q7
   IOS_PROFILE_NAME: TeimoFit Aluno App Store
@@ -29,6 +30,11 @@ env:
   # "Saúde" — ligar o HealthKit no identificador invalida o perfil antigo
   # (o do segredo), que fica só de reserva.
   IOS_PROFILE_SAUDE_NAME: TeimoFit Aluno Saude App Store
+  # O app do relógio (Apple Watch): identificador e perfil próprios, com o
+  # HealthKit (a sessão de treino que deixa a tela acesa), feitos pela API no
+  # passo "Relógio".
+  RELOGIO_ID: br.com.teimofit.aluno.watchkitapp
+  IOS_PROFILE_RELOGIO_NAME: TeimoFit Aluno Relogio App Store
 
 jobs:
   ios:
@@ -168,13 +174,41 @@ jobs:
             cat ios/App/App/App.entitlements
           fi
 
+      # O app do relógio (03/12/2026): perfil do watchkitapp com o HealthKit e o
+      # alvo watchOS embutido no app. Se a API recusar, o app sai sem o relógio.
+      - name: Relógio (app do Apple Watch)
+        id: relogio
+        if: steps.chave.outputs.tem == 'true'
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          P8_B64: ${{ secrets.APPSTORE_P8_BASE64 }}
+          APP_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -e
+          CERT_SERIAL="$(security find-certificate -a -c "Apple Distribution" -p | openssl x509 -noout -serial 2>/dev/null | head -1 || true)"
+          export CERT_SERIAL
+          ALVO_ID="$RELOGIO_ID" PERFIL_NOME="$IOS_PROFILE_RELOGIO_NAME" CRIAR_ID=1 CAPACIDADE=HEALTHKIT \
+            EXIGIR="com.apple.developer.healthkit" ROTULO="App do relógio" \
+            node scripts/perfil-extensao-ios.mjs
+          TEM_PERFIL_RELOGIO="$(grep '^tem=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)"
+          export TEM_PERFIL_RELOGIO
+          ruby scripts/relogio-ios.rb
+          xcodebuild -showsdks | grep -i watch || true
+
       - name: Archive (xcodebuild)
         if: steps.chave.outputs.tem == 'true'
         run: |
           set -o pipefail
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            archive | tail -40
+            archive > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              # O tail cortava a linha do erro: mostra os erros de compilação.
+              grep -E "error:|: error" "$RUNNER_TEMP/xcodebuild.log" | head -40
+              tail -20 "$RUNNER_TEMP/xcodebuild.log"
+              exit 1
+            }
+            tail -15 "$RUNNER_TEMP/xcodebuild.log"
 
       - name: Exportar .ipa
         if: steps.chave.outputs.tem == 'true'
@@ -185,6 +219,9 @@ jobs:
           EXT_PERFIL=""
           if [ "${{ steps.aovivo.outputs.tem }}" = "1" ]; then
             EXT_PERFIL="<key>${EXT_ID}</key><string>${IOS_PROFILE_EXT_NAME}</string>"
+          fi
+          if [ "${{ steps.relogio.outputs.tem }}" = "1" ]; then
+            EXT_PERFIL="${EXT_PERFIL}<key>${RELOGIO_ID}</key><string>${IOS_PROFILE_RELOGIO_NAME}</string>"
           fi
           cat > "$RUNNER_TEMP/export.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
