@@ -49,6 +49,8 @@ export type Colaborador = {
   recebe_alerta_cardapio?: boolean;
   faz_cofre?: boolean;
   faz_recepcao?: boolean;
+  /** Vê no app "Reservas e folgas" dos próximos 15 dias (0340). */
+  ve_agenda?: boolean;
   bate_ponto?: boolean;
   cpf?: string | null;
   valor_free?: number | null;

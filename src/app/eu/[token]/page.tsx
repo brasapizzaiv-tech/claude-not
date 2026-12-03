@@ -149,7 +149,7 @@ export default async function AppColaboradorPage({
   const admin = createAdminClient();
   const [{ data: folgaProf }, { data: colab }] = await Promise.all([
     admin.from("folgas_funcionarios").select("id").eq("token", token).eq("ativo", true).maybeSingle(),
-    admin.from("colaboradores").select("id, faz_contagem, cobra_entregas, faz_etiquetas, faz_contas, faz_garcom, faz_cardapio, faz_cofre, faz_recepcao, checklist_setores, bate_ponto, empresa_id").eq("token", token).maybeSingle(),
+    admin.from("colaboradores").select("id, faz_contagem, cobra_entregas, faz_etiquetas, faz_contas, faz_garcom, faz_cardapio, faz_cofre, faz_recepcao, ve_agenda, checklist_setores, bate_ponto, empresa_id").eq("token", token).maybeSingle(),
   ]);
   // Cada atalho só aparece se a caixinha da pessoa está marcada E a empresa
   // contratou o módulo (empresas.modulos, 0322; NULL = todos, a Brasa).
@@ -164,6 +164,7 @@ export default async function AppColaboradorPage({
   const fazCardapio = !!colab?.faz_cardapio && tem("cardapio_dia");
   const fazCofre = !!colab?.faz_cofre && tem("cofre");
   const fazRecepcao = !!colab?.faz_recepcao && tem("recepcao", "reservas");
+  const veAgenda = !!colab?.ve_agenda && tem("reservas", "folgas");
   const fazChecklist = ((colab?.checklist_setores as string[] | null) ?? []).length > 0 && tem("checklists");
   const temConferencia = (colab?.faz_contagem ?? true) && tem("conferencia");
   const temRetiradas = tem("retiradas");
@@ -295,6 +296,15 @@ export default async function AppColaboradorPage({
         >
           <span className="inline-flex items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-controle bg-destaque text-texto-marca-pilula"><Icone nome="agenda" tamanho={18} /></span> Reservas de hoje</span>
           <span className="text-xs font-normal text-texto-suave">quem chegou, mesa →</span>
+        </Link>
+      )}
+      {veAgenda && (
+        <Link
+          href={`/eu/${token}/agenda`}
+          className="cartao mb-3 flex min-h-[64px] items-center justify-between gap-3 p-4 font-semibold text-texto transition hover:bg-superficie-suave"
+        >
+          <span className="inline-flex items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-controle bg-destaque text-texto-marca-pilula"><Icone nome="agenda" tamanho={18} /></span> Reservas e folgas</span>
+          <span className="text-xs font-normal text-texto-suave">próximos 15 dias →</span>
         </Link>
       )}
       {fazChecklist && (

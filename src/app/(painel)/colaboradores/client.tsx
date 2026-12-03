@@ -259,6 +259,7 @@ function resumoQuadro(c: Colaborador): string {
   if (c.faz_cardapio) partes.push("cardápio");
   if (c.faz_cofre) partes.push("cofre");
   if (c.faz_recepcao) partes.push("recepção");
+  if (c.ve_agenda) partes.push("reservas e folgas");
   if (((c.checklist_setores as string[] | null) ?? []).length > 0) partes.push("checklists");
   return partes.join(" · ");
 }
@@ -428,6 +429,7 @@ export function ColaboradoresClient({ rows, setoresChecklist = [], horarios = []
                           {c.faz_cardapio && <span className="inline-flex items-center gap-1"><Icone nome="salao" tamanho={12} /> cardápio</span>}
                           {c.faz_cofre && <span className="inline-flex items-center gap-1"><Icone nome="cofre" tamanho={12} /> cofre</span>}
                           {c.faz_recepcao && <span className="inline-flex items-center gap-1"><Icone nome="agenda" tamanho={12} /> recepção</span>}
+                          {c.ve_agenda && <span className="inline-flex items-center gap-1"><Icone nome="agenda" tamanho={12} /> reservas e folgas</span>}
                         </div>
                     </td>
                     <td className="px-4 py-3">
@@ -737,6 +739,11 @@ function EditModal({ editando, onClose, setoresChecklist = [], horarios = [], mo
           {tem("recepcao", "reservas") && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="faz_recepcao" defaultChecked={editando ? !!editando.faz_recepcao : false} /> <Icone nome="agenda" tamanho={14} /> Recepção (&quot;Reservas de hoje&quot; no app: marcar quem chegou e a mesa)
+            </label>
+          )}
+          {tem("reservas", "folgas") && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="ve_agenda" defaultChecked={editando ? !!editando.ve_agenda : false} /> <Icone nome="agenda" tamanho={14} /> Vê reservas e folgas (no app: quantas reservas e quem está de folga nos próximos 15 dias)
             </label>
           )}
           {setoresChecklist.length > 0 && tem("checklists") && (
