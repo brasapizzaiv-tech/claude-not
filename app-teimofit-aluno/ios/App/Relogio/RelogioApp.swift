@@ -89,7 +89,7 @@ struct TelaDoTreino: View {
                     .tint(verde)
                     .foregroundColor(.black)
                     .padding(.top, 4)
-                    .handGestureShortcut(.primaryAction)
+                    .modifier(ToqueDuplo())
                 }
             }
         } else {
@@ -121,6 +121,17 @@ struct TelaDoTreino: View {
             Text(fim, style: .timer)
         } else {
             Text(e.voltaInicio, style: .timer)
+        }
+    }
+}
+
+/// O toque duplo (watchOS 11+) aperta o botão Descanso; antes disso, nada.
+private struct ToqueDuplo: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(watchOS 11.0, *) {
+            content.handGestureShortcut(.primaryAction)
+        } else {
+            content
         }
     }
 }
