@@ -10,12 +10,14 @@ import ActivityKit
 // A tela do treino (que vem do site) chama este plugin pela ponte do
 // Capacitor — src/lib/treino-ao-vivo.ts no plataforma-treinos:
 //
-//   mostrar({ sessaoId, nome, inicio, feitos, total, atual, fimDescanso })
+//   mostrar({ sessaoId, nome, inicio, feitos, total, atual, descansoSeg })
 //     liga a Live Activity do treino (tela bloqueada + Dynamic Island) ou
-//     atualiza a que já está ligada. `inicio` e `fimDescanso` em milissegundos.
-//     A volta em andamento é mantida (ela é do iPhone: o botão "Volta" da
-//     tela bloqueada mexe nela sem passar pelo site).
-//   volta()               começa uma volta nova (marcou série, disparou descanso).
+//     atualiza a que já está ligada. `inicio` em milissegundos; descansoSeg =
+//     descanso programado do exercício da vez. A volta em andamento é mantida
+//     (ela é do iPhone: o botão "Volta" da tela bloqueada mexe nela sem passar
+//     pelo site). O fimDescanso que o site antigo mandava é ignorado.
+//   volta({ descansoSeg })  começa uma volta nova (marcou série, disparou o
+//     descanso): o descanso conta para trás. Sem descansoSeg, o da vez.
 //   encerrar()            desliga (Finalizar ou jogar o treino fora).
 //   telaAcesa({ ligada }) não deixa o iPhone apagar a tela sozinho no treino.
 //
@@ -67,15 +69,16 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let nome = call.getString("nome") ?? "Treino"
         let inicio = Date(timeIntervalSince1970: (numero(call, "inicio") ?? Date().timeIntervalSince1970 * 1000) / 1000)
-        let fim = numero(call, "fimDescanso").map { Date(timeIntervalSince1970: $0 / 1000) }
         let atual = call.getString("atual")
+        let descanso = numero(call, "descansoSeg").map { Int($0) }
         let estado = TreinoAtributos.ContentState(
             feitos: Int(numero(call, "feitos") ?? 0),
             total: Int(numero(call, "total") ?? 0),
             atual: (atual?.isEmpty ?? true) ? nil : atual,
-            fimDescanso: fim,
+            descansoSeg: (descanso ?? 0) > 0 ? descanso : nil,
             volta: 1,
-            voltaInicio: inicio
+            voltaInicio: inicio,
+            fimDescanso: nil
         )
         Task {
             do {
@@ -93,8 +96,9 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func volta(_ call: CAPPluginCall) {
         #if canImport(ActivityKit)
         if #available(iOS 16.2, *) {
+            let seg = numero(call, "descansoSeg").map { Int($0) }
             Task {
-                await TreinoAoVivo.novaVolta()
+                await TreinoAoVivo.novaVolta(descansoSeg: seg)
                 call.resolve()
             }
             return
@@ -132,7 +136,8 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
                 var estado = novo
                 estado.volta = atividade.content.state.volta
                 estado.voltaInicio = atividade.content.state.voltaInicio
-                await atividade.update(ActivityContent(state: estado, staleDate: nil))
+                estado.fimDescanso = atividade.content.state.fimDescanso
+                await atividade.update(ActivityContent(state: estado, staleDate: estado.fimDescanso))
                 achou = true
             } else {
                 await atividade.end(nil, dismissalPolicy: .immediate)

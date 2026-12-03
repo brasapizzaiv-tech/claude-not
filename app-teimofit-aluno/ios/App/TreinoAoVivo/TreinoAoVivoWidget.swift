@@ -2,26 +2,29 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-// EXTENSÃO "TreinoAoVivo" — desenha a Live Activity do treino, do jeito do
-// cronômetro do iPhone (pedido do Rafael, 02/12/2026):
+// EXTENSÃO "TreinoAoVivo" — desenha a Live Activity do treino.
+//
+// Pedido do Rafael (03/12/2026): EM CIMA e grande a VOLTA, contando para trás
+// o descanso programado do exercício; EMBAIXO o tempo total do treino.
 //
 //   tela bloqueada:  [haltere] Treino A · 5 de 9 exercícios
-//                    32:10                                  ( Volta )
-//                    VOLTA 4  0:45        descanso 0:45
+//                    DESCANSO · VOLTA 4                      ( Volta )
+//                    0:45                 ← o descanso, para trás
+//                    TOTAL 32:10
 //                    ▓▓▓▓▓▓▓▓▓▓░░░░░░░░
 //
-//   - 32:10 = tempo TOTAL do treino, grande;
-//   - VOLTA = o descanso desde a última série, contando do zero a cada volta;
-//   - "descanso" = o tempo prescrito contando para trás, se disparado no app;
+//   - acabou o descanso: "HORA DA PRÓXIMA SÉRIE" e o tempo passado dele;
+//   - exercício sem descanso programado: a volta conta para a frente;
 //   - o botão "Volta" (iOS 17+) começa uma volta nova sem desbloquear.
 //
-//   Dynamic Island:  fechada = haltere + a volta contando;
-//                    aberta (toque longo) = total, volta e o botão.
+//   Dynamic Island:  fechada = haltere + a volta (descanso) contando;
+//                    aberta (toque longo) = volta, total e o botão.
 //
 // O app liga/atualiza pelo TreinoAoVivoPlugin.swift; os dados e o botão são
 // o TreinoAtributos.swift (o mesmo arquivo entra nos dois alvos). Os relógios
-// andam sozinhos: o iPhone conta a partir das datas. Centésimos não dá — a
-// tela bloqueada só redesenha de segundo em segundo.
+// andam sozinhos: o iPhone conta a partir das datas, e no fim do descanso a
+// atividade "vence" (staleDate) e o iPhone redesenha sozinho. Centésimos não
+// dá — a tela bloqueada só redesenha de segundo em segundo.
 // Cores da marca TeimoFit: fundo #0B0D0C e verde-limão #BEF264.
 
 private let verde = Color(red: 0xBE / 255, green: 0xF2 / 255, blue: 0x64 / 255)
@@ -35,21 +38,65 @@ struct TreinoAoVivoBundle: WidgetBundle {
     }
 }
 
+/// Em que pé está a volta agora.
+enum Fase {
+    /// Descansando: conta para trás até `fim`.
+    case descanso(fim: Date)
+    /// O descanso acabou em `fim`: hora da próxima série (conta o tempo passado).
+    case acabou(fim: Date)
+    /// Exercício sem descanso programado: a volta conta para a frente.
+    case livre(desde: Date)
+
+    init(_ estado: TreinoAtributos.ContentState, vencida: Bool) {
+        if let fim = estado.fimDescanso {
+            self = (!vencida && fim > Date()) ? .descanso(fim: fim) : .acabou(fim: fim)
+        } else {
+            self = .livre(desde: estado.voltaInicio)
+        }
+    }
+
+    func rotulo(_ volta: Int) -> String {
+        switch self {
+        case .descanso: return "DESCANSO · VOLTA \(volta)"
+        case .acabou: return "HORA DA PRÓXIMA SÉRIE · VOLTA \(volta)"
+        case .livre: return "VOLTA \(volta)"
+        }
+    }
+}
+
+/// O relógio da volta: para trás no descanso, para a frente fora dele.
+struct RelogioDaVolta: View {
+    let fase: Fase
+
+    var body: some View {
+        switch fase {
+        case .descanso(let fim):
+            Text(timerInterval: Date()...max(fim, Date()), countsDown: true)
+        case .acabou(let fim):
+            Text(fim, style: .timer)
+        case .livre(let desde):
+            Text(desde, style: .timer)
+        }
+    }
+}
+
 struct TreinoAoVivoWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TreinoAtributos.self) { contexto in
-            TelaBloqueada(atributos: contexto.attributes, estado: contexto.state)
+            TelaBloqueada(atributos: contexto.attributes, estado: contexto.state, vencida: contexto.isStale)
                 .activityBackgroundTint(fundo)
                 .activitySystemActionForegroundColor(verde)
         } dynamicIsland: { contexto in
-            DynamicIsland {
+            let fase = Fase(contexto.state, vencida: contexto.isStale)
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("VOLTA \(contexto.state.volta)")
+                        Text(fase.rotulo(contexto.state.volta))
                             .font(.caption2.weight(.semibold))
                             .foregroundColor(apoio)
-                        Text(contexto.state.voltaInicio, style: .timer)
-                            .font(.title3.weight(.semibold))
+                            .lineLimit(1)
+                        RelogioDaVolta(fase: fase)
+                            .font(.title2.weight(.bold))
                             .monospacedDigit()
                             .foregroundColor(verde)
                             .multilineTextAlignment(.leading)
@@ -62,7 +109,7 @@ struct TreinoAoVivoWidget: Widget {
                             .font(.caption2.weight(.semibold))
                             .foregroundColor(apoio)
                         Text(contexto.attributes.inicio, style: .timer)
-                            .font(.title3.weight(.semibold))
+                            .font(.headline)
                             .monospacedDigit()
                             .foregroundColor(.white)
                             .multilineTextAlignment(.trailing)
@@ -85,7 +132,7 @@ struct TreinoAoVivoWidget: Widget {
             } compactLeading: {
                 Image(systemName: "dumbbell.fill").foregroundColor(verde)
             } compactTrailing: {
-                Text(contexto.state.voltaInicio, style: .timer)
+                RelogioDaVolta(fase: fase)
                     .monospacedDigit()
                     .foregroundColor(verde)
                     .multilineTextAlignment(.trailing)
@@ -102,8 +149,10 @@ struct TreinoAoVivoWidget: Widget {
 struct TelaBloqueada: View {
     let atributos: TreinoAtributos
     let estado: TreinoAtributos.ContentState
+    let vencida: Bool
 
     var body: some View {
+        let fase = Fase(estado, vencida: vencida)
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -115,36 +164,31 @@ struct TelaBloqueada: View {
                     }
                     .font(.subheadline)
 
-                    // O tempo total, grande.
-                    Text(atributos.inicio, style: .timer)
+                    // Em cima e grande: a volta (o descanso, para trás).
+                    Text(fase.rotulo(estado.volta))
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(apoio)
+                        .lineLimit(1)
+                        .padding(.top, 4)
+                    RelogioDaVolta(fase: fase)
                         .font(.system(size: 44, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundColor(.white)
+                        .foregroundColor(verde)
                         .multilineTextAlignment(.leading)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
 
-                    // A volta (o descanso desde a última série).
+                    // Embaixo: o tempo total do treino.
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("VOLTA \(estado.volta)")
+                        Text("TOTAL")
                             .font(.caption.weight(.semibold))
                             .foregroundColor(apoio)
-                        Text(estado.voltaInicio, style: .timer)
+                        Text(atributos.inicio, style: .timer)
                             .font(.title3.weight(.semibold))
                             .monospacedDigit()
-                            .foregroundColor(verde)
+                            .foregroundColor(.white)
                             .multilineTextAlignment(.leading)
-                            .frame(maxWidth: 90, alignment: .leading)
-                        if let fim = estado.fimDescanso, fim > Date() {
-                            Text("descanso")
-                                .font(.caption)
-                                .foregroundColor(apoio)
-                            Text(timerInterval: Date()...fim, countsDown: true)
-                                .font(.caption.weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundColor(apoio)
-                                .frame(maxWidth: 44, alignment: .leading)
-                        }
+                            .frame(maxWidth: 110, alignment: .leading)
                     }
                 }
                 Spacer(minLength: 0)

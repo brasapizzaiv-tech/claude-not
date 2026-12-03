@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notificação do treino aberta (TreinoAoVivoPlugin.java), do jeito do
-     cronômetro do celular: o tempo TOTAL grande, a VOLTA (descanso desde a
-     última série) embaixo, o descanso prescrito contando para trás e a barra. -->
+<!-- Notificação do treino aberta (TreinoAoVivoPlugin.java). Pedido do Rafael
+     (03/12/2026): EM CIMA e grande a VOLTA, contando para trás o descanso
+     programado do exercício; EMBAIXO o tempo total do treino; e a barra. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -15,8 +15,18 @@
         android:singleLine="true"
         android:textAppearance="@style/TextAppearance.Compat.Notification.Info" />
 
+    <TextView
+        android:id="@+id/volta_rotulo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:singleLine="true"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Info"
+        android:textStyle="bold" />
+
     <Chronometer
-        android:id="@+id/total"
+        android:id="@+id/volta"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
@@ -30,36 +40,19 @@
         android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/volta_rotulo"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
+            android:text="TOTAL"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Info"
             android:textStyle="bold" />
 
         <Chronometer
-            android:id="@+id/volta"
+            android:id="@+id/total"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
-            android:textSize="20sp" />
-
-        <TextView
-            android:id="@+id/descanso_rotulo"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:layout_marginEnd="4dp"
-            android:text="descanso"
-            android:textAppearance="@style/TextAppearance.Compat.Notification.Info"
-            android:visibility="gone" />
-
-        <Chronometer
-            android:id="@+id/descanso"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.Compat.Notification.Info"
-            android:visibility="gone" />
+            android:textSize="18sp" />
     </LinearLayout>
 
     <ProgressBar
