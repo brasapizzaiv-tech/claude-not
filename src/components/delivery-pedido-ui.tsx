@@ -4,7 +4,7 @@
 // Peças de montagem de pedido compartilhadas entre o painel do delivery
 // (/delivery/novo) e o app público do cliente (/pedir): modal de pizza
 // (tamanho, meio a meio, borda) e modal de complementos/combos.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LinhaPedido } from "@/lib/delivery-core";
 import { nomesDosSabores } from "@/lib/pizza-sabores";
 import { Icone } from "@/components/icone";
@@ -41,7 +41,47 @@ type Etapa = "tamanho" | "bordas" | "sabores" | "obs";
 const ROTULO_ETAPA: Record<Etapa, string> = { tamanho: "Tamanho", bordas: "Bordas", sabores: "Sabores", obs: "Observações" };
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial, comObs }: {
+/** Pizza já montada (pra editar): o que estava escolhido. */
+export type PizzaInicial = { tamanhoId: string; saborIds: string[]; bordaId: string | null; obs?: string };
+
+/** Lê de volta a pizza a partir do texto gravado ("Pizza Grande 35cm — 2/3 Calabresa / 1/3 Frango · borda Catupiry\nObs: ...").
+ *  Devolve null quando o tamanho ou algum sabor não existe mais no cardápio. */
+export function lerPizzaDaDescricao(descricao: string, pizza: PizzaData): PizzaInicial | null {
+  const mObs = descricao.match(/\nObs: ([\s\S]*)$/);
+  const corpo = (mObs ? descricao.slice(0, mObs.index) : descricao).trim();
+  const i = corpo.indexOf(" — ");
+  if (i < 0) return null;
+  const tam = pizza.tamanhos.find((t) => t.nome === corpo.slice(0, i));
+  if (!tam) return null;
+  let resto = corpo.slice(i + 3);
+  let bordaId: string | null = null;
+  const mBorda = resto.match(/ · borda (.+)$/);
+  if (mBorda) {
+    const b = pizza.bordas.find((x) => x.nome === mBorda[1]);
+    if (!b) return null;
+    bordaId = b.id;
+    resto = resto.slice(0, mBorda.index);
+  }
+  const partes = resto.split(" / ").map((p) => {
+    const m = p.match(/^(\d+)\/(\d+) (.+)$/);
+    return m ? { n: Number(m[1]), d: Number(m[2]), nome: m[3] } : { n: 1, d: 1, nome: p };
+  });
+  const mdc = (a: number, b: number): number => (b ? mdc(b, a % b) : a);
+  const total = partes.reduce((l, p) => (l * p.d) / mdc(l, p.d), 1);
+  const saborIds: string[] = [];
+  for (const p of partes) {
+    const sab = pizza.sabores.find((x) => x.nome === p.nome);
+    if (!sab) return null;
+    for (let k = 0; k < (p.n * total) / p.d; k++) saborIds.push(sab.id);
+  }
+  if (!saborIds.length) return null;
+  return { tamanhoId: tam.id, saborIds, bordaId, obs: mObs?.[1]?.trim() || undefined };
+}
+
+// Busca abre já com o cursor no computador; no celular o teclado só sobe quando a pessoa toca.
+const temMouse = () => typeof window !== "undefined" && window.matchMedia?.("(pointer: fine)").matches;
+
+export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial, comObs, inicial }: {
   pizza: PizzaData;
   onClose: () => void;
   onAdd: (l: CartLine) => void;
@@ -49,13 +89,15 @@ export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial
   /** Abre já com um sabor marcado (vitrine "Novidades" do app do cliente). */
   saborInicial?: string;
   comObs?: boolean;
+  /** Editar uma pizza que já está no pedido: abre com tudo marcado, direto nos sabores. */
+  inicial?: PizzaInicial;
 }) {
-  const [tamId, setTamId] = useState(tamanhoInicial ?? "");
-  const [sabIds, setSabIds] = useState<string[]>(saborInicial ? [saborInicial] : []);
-  const [bordaId, setBordaId] = useState<string>("");
-  const [obs, setObs] = useState("");
+  const [tamId, setTamId] = useState(inicial?.tamanhoId ?? tamanhoInicial ?? "");
+  const [sabIds, setSabIds] = useState<string[]>(inicial?.saborIds ?? (saborInicial ? [saborInicial] : []));
+  const [bordaId, setBordaId] = useState<string>(inicial?.bordaId ?? "");
+  const [obs, setObs] = useState(inicial?.obs ?? "");
   const [busca, setBusca] = useState("");
-  const [buscaOn, setBuscaOn] = useState(false);
+  const buscaRef = useRef<HTMLInputElement>(null);
   const tam = pizza.tamanhos.find((t) => t.id === tamId);
   const max = tam?.max_sabores ?? 1;
 
@@ -81,7 +123,8 @@ export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial
     "sabores",
     ...(comObs ? (["obs"] as Etapa[]) : []),
   ];
-  const [etapa, setEtapa] = useState<Etapa>(etapas[0]);
+  const [etapa, setEtapa] = useState<Etapa>(inicial ? "sabores" : etapas[0]);
+  useEffect(() => { if (etapa === "sabores" && temMouse()) buscaRef.current?.focus(); }, [etapa]);
   const idx = Math.max(0, etapas.indexOf(etapa));
   const ultima = idx === etapas.length - 1;
 
@@ -96,6 +139,8 @@ export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial
   }
   function maisSabor(id: string) {
     setSabIds((c) => (max === 1 ? (c[0] === id ? [] : [id]) : c.length < max ? [...c, id] : c));
+    // Achou pela busca e escolheu: limpa pra digitar o próximo sabor.
+    if (busca) { setBusca(""); if (temMouse()) buscaRef.current?.focus(); }
   }
   function menosSabor(id: string) {
     setSabIds((c) => { const i = c.lastIndexOf(id); return i < 0 ? c : [...c.slice(0, i), ...c.slice(i + 1)]; });
@@ -116,7 +161,6 @@ export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial
     if (etapa === "tamanho" && !tam) return;
     if (ultima) { adicionar(); return; }
     setEtapa(etapas[idx + 1]);
-    setBuscaOn(false);
     setBusca("");
   }
   function voltar() {
@@ -169,21 +213,24 @@ export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial
               {usados.length > 0 ? "✓ " : ""}{usados.length}/{max}
             </span>
           )}
-          {etapa === "sabores" && (
-            <button type="button" onClick={() => { setBuscaOn((v) => !v); setBusca(""); }} aria-label={buscaOn ? "Fechar busca" : "Buscar sabor"} className={`${redondo} text-texto-suave`}>
-              {buscaOn ? "✕" : <Icone nome="buscar" tamanho={22} titulo="Buscar sabor" />}
-            </button>
-          )}
         </div>
-        {etapa === "sabores" && buscaOn && (
+        {etapa === "sabores" && (
           <div className="px-4 pb-2">
-            <input aria-label="Buscar sabor"
-              autoFocus
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar sabor…"
-              className="min-h-11 w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 text-base text-texto"
-            />
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-texto-fraco"><Icone nome="buscar" tamanho={18} /></span>
+              <input aria-label="Buscar sabor"
+                ref={buscaRef}
+                type="search"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && listaSabores.length === 1) { e.preventDefault(); maisSabor(listaSabores[0].id); } }}
+                placeholder="Buscar sabor pelo nome…"
+                className="campo w-full pl-10 pr-11 text-base"
+              />
+              {busca && (
+                <button type="button" onClick={() => { setBusca(""); buscaRef.current?.focus(); }} aria-label="Limpar busca" className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-texto-suave">✕</button>
+              )}
+            </div>
           </div>
         )}
 
@@ -285,7 +332,7 @@ export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial
           <div className="grid grid-cols-2 gap-3">
             <button type="button" onClick={voltar} className="btn-secundario">{idx === 0 ? "Cancelar" : "Voltar"}</button>
             <button type="button" onClick={proximo} disabled={ultima ? !podeConfirmar : !podeAvancar} className="btn-principal">
-              {ultima ? "Confirmar" : "Próximo"}
+              {ultima ? (inicial ? "Salvar pizza" : "Confirmar") : "Próximo"}
             </button>
           </div>
         </div>
@@ -307,6 +354,15 @@ export function ComboModal({ item, grupos, opcoesDe, onClose, onAdd, comObs }: {
 }) {
   const [sel, setSel] = useState<Record<string, string[]>>({});
   const [obs, setObs] = useState("");
+  const [busca, setBusca] = useState("");
+  const buscaRef = useRef<HTMLInputElement>(null);
+  const totalOpcoes = grupos.reduce((n, g) => n + opcoesDe(g.id).length, 0);
+  const comBusca = totalOpcoes >= 10;
+  const qb = semAcento(busca.trim());
+  // Com busca: só as opções com o nome; as já escolhidas continuam à vista.
+  const visiveis = (g: Grupo) => !qb ? opcoesDe(g.id) : opcoesDe(g.id).filter((o) => (sel[g.id] ?? []).includes(o.id) || semAcento(o.nome).includes(qb));
+  const depoisDeEscolher = () => { if (busca) { setBusca(""); if (temMouse()) buscaRef.current?.focus(); } };
+  useEffect(() => { if (comBusca && temMouse()) buscaRef.current?.focus(); }, [comBusca]);
   const escolhidas = grupos.flatMap((g) => sel[g.id] ?? []);
   const opcaoById = useMemo(() => new Map(grupos.flatMap((g) => opcoesDe(g.id)).map((o) => [o.id, o])), [grupos, opcoesDe]);
   const preco = precoComEtapas(item.preco, grupos, Object.fromEntries(grupos.map((g) => [g.id, (sel[g.id] ?? []).map((id) => opcaoById.get(id)?.preco ?? 0)])));
@@ -321,9 +377,11 @@ export function ComboModal({ item, grupos, opcoesDe, onClose, onAdd, comObs }: {
       if (g.max > 0 && atual.length >= g.max) return c;
       return { ...c, [g.id]: [...atual, opId] };
     });
+    depoisDeEscolher();
   }
   function mais(g: Grupo, opId: string) {
     setSel((c) => { const atual = c[g.id] ?? []; return g.max > 0 && atual.length >= g.max ? c : { ...c, [g.id]: [...atual, opId] }; });
+    depoisDeEscolher();
   }
   function menos(g: Grupo, opId: string) {
     setSel((c) => { const atual = [...(c[g.id] ?? [])]; const i = atual.lastIndexOf(opId); if (i >= 0) atual.splice(i, 1); return { ...c, [g.id]: atual }; });
@@ -359,9 +417,21 @@ export function ComboModal({ item, grupos, opcoesDe, onClose, onAdd, comObs }: {
   return (
     <Overlay onClose={onClose} titulo={item.nome}>
       {item.descricao && <p className="-mt-2 mb-3 text-sm text-texto-suave">{item.descricao}</p>}
+      {comBusca && (
+        <div className="relative mb-3">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-texto-fraco"><Icone nome="buscar" tamanho={18} /></span>
+          <input aria-label="Buscar sabor ou opção" ref={buscaRef} type="search" value={busca} onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar sabor ou opção pelo nome…" className="campo w-full pl-10 pr-11 text-base" />
+          {busca && (
+            <button type="button" onClick={() => { setBusca(""); buscaRef.current?.focus(); }} aria-label="Limpar busca" className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-texto-suave">✕</button>
+          )}
+        </div>
+      )}
       <div className="max-h-[60vh] space-y-4 overflow-y-auto">
+        {qb && grupos.every((g) => visiveis(g).length === 0) && <p className="py-6 text-center text-sm text-texto-fraco">Nenhuma opção com “{busca}”.</p>}
         {grupos.map((g, gi) => {
           const n = (sel[g.id] ?? []).length;
+          if (qb && visiveis(g).length === 0) return null;
           return (
             <div key={g.id}>
               <div className="mb-1.5 flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-texto">
@@ -369,7 +439,7 @@ export function ComboModal({ item, grupos, opcoesDe, onClose, onAdd, comObs }: {
                 <span className={`text-xs font-normal ${n < g.min ? "text-texto-marca" : "text-texto-suave"}`}>({regra(g)}{g.max > 1 ? ` · ${n}/${g.max}` : ""}{g.media && g.max > 1 ? " · cobra a média dos sabores" : ""})</span>
               </div>
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                {opcoesDe(g.id).map((o) => {
+                {visiveis(g).map((o) => {
                   const qtd = (sel[g.id] ?? []).filter((x) => x === o.id).length;
                   const valor = combo ? (o.preco > 0 ? brl(o.preco) : "") : o.preco > 0 ? `+${brl(o.preco)}` : "";
                   if (g.permite_repetir && g.max !== 1) return (

@@ -8,7 +8,7 @@ import Link from "next/link";
 import { criarPedidoDelivery, buscarClientePorTelefone, buscarClientePorNome, calcularEntrega, editarPedidoDelivery } from "../actions";
 import {
   PizzaModal, ComboModal, brl, novoUid,
-  type Item, type Grupo, type Opcao, type PizzaData, type CartLine,
+  type Item, type Grupo, type Opcao, type PizzaData, type CartLine, type PizzaInicial, lerPizzaDaDescricao,
 } from "@/components/delivery-pedido-ui";
 import { tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 
@@ -115,6 +115,21 @@ export function NovoPedido({
   // ---- modais ----
   const [pzOpen, setPzOpen] = useState(false);
   const [comboItem, setComboItem] = useState<Item | null>(null);
+  // Editar pizza: do carrinho (uid) ou uma que já estava no pedido (existenteId).
+  const [pzEditar, setPzEditar] = useState<{ uid?: string; existenteId?: string; inicial: PizzaInicial } | null>(null);
+  function salvarPizzaEditada(l: CartLine) {
+    const ed = pzEditar;
+    setPzEditar(null);
+    if (!ed) return;
+    if (ed.uid) {
+      setCart((c) => c.map((x) => (x.uid === ed.uid ? { ...l, uid: x.uid, qtd: x.qtd } : x)));
+    } else if (ed.existenteId) {
+      // A que estava sai (uma unidade) e a nova entra no lugar.
+      const atual = existentes.find((x) => x.id === ed.existenteId);
+      if (atual) setQtdExistente(atual.id, atual.qtd - 1);
+      addLinha(l);
+    }
+  }
 
   function addLinha(l: CartLine) { setCart((c) => [...c, l]); }
   function setQtd(uid: string, q: number) { setCart((c) => c.map((l) => (l.uid === uid ? { ...l, qtd: q } : l)).filter((l) => l.qtd > 0)); }
@@ -332,6 +347,9 @@ export function NovoPedido({
                       <div className={`whitespace-pre-line text-sm font-medium leading-tight ${l.qtd === 0 ? "line-through" : ""}`}>{l.descricao}</div>
                       <div className="text-xs text-ok-texto">{l.qtd === 0 ? "vai sair do pedido" : brl(l.preco * l.qtd)}</div>
                     </div>
+                    {l.qtd > 0 && lerPizzaDaDescricao(l.descricao, pizza) && (
+                      <button type="button" onClick={() => setPzEditar({ existenteId: l.id, inicial: lerPizzaDaDescricao(l.descricao, pizza)! })} className="btn-mini shrink-0">Editar</button>
+                    )}
                     {l.qtd === 0 ? (
                       <button onClick={() => setQtdExistente(l.id, qtdOriginal.get(l.id) ?? 1)} className="btn-mini">Voltar</button>
                     ) : porKg(l.id) ? (
@@ -348,7 +366,6 @@ export function NovoPedido({
                     )}
                   </div>
                 ))}
-                <p className="text-xs text-texto-fraco">Pra trocar o sabor da pizza: tire a pizza (lixeira) e monte de novo em “Montar pizza”.</p>
               </div>
             )}
             {cart.length === 0 && existentes.length > 0 ? null : cart.length === 0 ? (
@@ -370,6 +387,9 @@ export function NovoPedido({
                         className="campo mt-1.5 w-full text-xs"
                       />
                     </div>
+                    {l.payload.kind === "pizza" && (
+                      <button type="button" onClick={() => { const p = l.payload; if (p.kind === "pizza") setPzEditar({ uid: l.uid, inicial: { tamanhoId: p.tamanhoId, saborIds: p.saborIds, bordaId: p.bordaId, obs: p.obs } }); }} className="btn-mini shrink-0">Editar</button>
+                    )}
                     <div className="flex items-center gap-1.5">
                       <button onClick={() => setQtd(l.uid, l.qtd - 1)} className="h-6 w-6 rounded border border-borda-forte">{l.qtd === 1 ? <Icone nome="lixeira" tamanho={13} titulo="Tirar do pedido" /> : "−"}</button>
                       <span className="w-4 text-center text-sm font-bold">{l.qtd}</span>
@@ -464,6 +484,7 @@ export function NovoPedido({
       </div>
 
       {pzOpen && <PizzaModal comObs pizza={pizza} onClose={() => setPzOpen(false)} onAdd={(l) => { addLinha(l); setPzOpen(false); }} />}
+      {pzEditar && <PizzaModal comObs pizza={pizza} inicial={pzEditar.inicial} onClose={() => setPzEditar(null)} onAdd={salvarPizzaEditada} />}
       {comboItem && <ComboModal comObs item={comboItem} grupos={gruposDe(comboItem.id)} opcoesDe={opcoesDe} onClose={() => setComboItem(null)} onAdd={(l) => { addLinha(l); setComboItem(null); }} />}
     </div>
   );
