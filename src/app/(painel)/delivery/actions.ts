@@ -1076,6 +1076,24 @@ export async function buscarClientePorTelefone(termo: string) {
   }[];
 }
 
+// Busca cliente pelo nome (pedido do Rafael, 04/12/2026): "joao silva" acha
+// "João da Silva" (acento e palavras do meio não atrapalham).
+export async function buscarClientePorNome(termo: string) {
+  await exigirAcesso("/delivery");
+  const t = termo.trim().toLowerCase().normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (t.length < 3) return [];
+  const VAR: Record<string, string> = { a: "[aáàâã]", e: "[eéê]", i: "[ií]", o: "[oóôõ]", u: "[uúü]", c: "[cç]" };
+  const padrao = [...t].map((ch) => (ch === " " ? ".*" : VAR[ch] ?? ch)).join("");
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("clientes")
+    .select("id, nome, telefone, logradouro, numero, complemento, bairro, municipio, cep")
+    .filter("nome", "imatch", padrao)
+    .order("nome")
+    .limit(8);
+  return (data ?? []) as Awaited<ReturnType<typeof buscarClientePorTelefone>>;
+}
+
 // Botão "Testar Pix" da config: cria uma cobrança de R$ 0,01 e mostra o resultado.
 export async function testarPixDelivery() {
   await exigirAcesso("/delivery");

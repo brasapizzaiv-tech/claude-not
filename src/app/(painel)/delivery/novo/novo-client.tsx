@@ -2,10 +2,10 @@
 
 import { Icone } from "@/components/icone";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { criarPedidoDelivery, buscarClientePorTelefone, calcularEntrega, editarPedidoDelivery } from "../actions";
+import { criarPedidoDelivery, buscarClientePorTelefone, buscarClientePorNome, calcularEntrega, editarPedidoDelivery } from "../actions";
 import {
   PizzaModal, ComboModal, brl, novoUid,
   type Item, type Grupo, type Opcao, type PizzaData, type CartLine,
@@ -140,7 +140,22 @@ export function NovoPedido({
   function escolherCliente(c: Awaited<ReturnType<typeof buscarClientePorTelefone>>[number]) {
     setClienteId(c.id); setNome(c.nome); setTelefone(c.telefone ?? "");
     setEnd({ logradouro: c.logradouro ?? "", numero: c.numero ?? "", complemento: c.complemento ?? "", bairro: c.bairro ?? "", cidade: c.municipio ?? "Ivoti", referencia: "", cep: c.cep ?? "" });
-    setSugestoes([]); setSemCadastro(false);
+    setSugestoes([]); setSemCadastro(false); setSugestoesNome([]);
+  }
+
+  // Busca pelo nome também (04/12/2026): quem não lembra o telefone do cliente.
+  const [sugestoesNome, setSugestoesNome] = useState<Awaited<ReturnType<typeof buscarClientePorNome>>>([]);
+  const buscaNomeSeq = useRef(0);
+  function digitarNome(v: string) {
+    setNome(v);
+    if (editar || clienteId) return;
+    const seq = ++buscaNomeSeq.current;
+    if (v.trim().length < 3) { setSugestoesNome([]); return; }
+    setTimeout(async () => {
+      if (seq !== buscaNomeSeq.current) return;
+      const r = await buscarClientePorNome(v);
+      if (seq === buscaNomeSeq.current) setSugestoesNome(r);
+    }, 300);
   }
 
   async function calcularTaxa() {
@@ -256,9 +271,19 @@ export function NovoPedido({
               <p className="mt-1.5"><span className="pilula">Cliente novo</span> <span className="text-xs text-texto-suave">Escreva o nome: ele fica cadastrado ao criar o pedido.</span></p>
             )}
           </div>
-          <div>
+          <div className="relative">
             <label className="text-xs font-semibold text-texto-suave">Nome</label>
-            <input aria-label="Nome do cliente" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome do cliente" className="campo w-full" />
+            <input aria-label="Nome do cliente" value={nome} onChange={(e) => digitarNome(e.target.value)} onBlur={() => setTimeout(() => setSugestoesNome([]), 200)} placeholder={editar ? "Nome do cliente" : "Nome do cliente (também busca no cadastro)"} className="campo w-full" />
+            {sugestoesNome.length > 0 && (
+              <div className="absolute z-10 mt-1 w-full rounded-controle border border-borda bg-painel-cartao dark:border-borda-forte">
+                {sugestoesNome.map((s) => (
+                  <button key={s.id} onClick={() => escolherCliente(s)} className="block min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-superficie-suave">
+                    <div className="font-medium">{s.nome}</div>
+                    <div className="text-xs text-texto-suave">{s.telefone ?? "sem telefone"} · {s.bairro ?? "sem bairro"}</div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Tipo */}
