@@ -11,6 +11,7 @@ import { dataBR, formatarCodigo, validadePadrao, type ValeCartao } from "@/lib/v
 import { cartaoValePng, desenharCartaoVale, imprimirCartaoVale } from "@/lib/vale-cartao-imagem";
 import { cancelarVale, estornarUsoVale, imprimirValeCaixa, prorrogarVale, venderValePresente } from "./actions";
 import { Janela } from "@/components/janela";
+import { buscarClientesCaixa } from "../../actions";
 
 export type ValeLinha = ValeCartao & {
   id: string;
@@ -213,9 +214,12 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
   const v = Math.round(num(valor) * 100) / 100;
   const tipo = formas.find((f) => f.nome === forma)?.tipo ?? "outro";
   const tef = tefDoTipo(tipo);
-  const pronto = v > 0 && !!forma;
+  // Saldo cliente: o vale vai pra conta do cliente (paga depois).
+  const fiado = tipo === "saldo";
+  const [cliente, setCliente] = useState<ClienteVale | null>(null);
+  const pronto = v > 0 && !!forma && (!fiado || !!cliente);
 
-  const dados = () => ({ valor: v, para, de, mensagem, telefone, validade, forma });
+  const dados = () => ({ valor: v, para, de, mensagem, telefone, validade, forma, clienteId: fiado ? cliente?.id ?? null : null });
   const cartao = (r: { id: string; codigo: string }) => ({
     id: r.id, codigo: r.codigo, valor: v, saldo: v, para: para.trim() || null, de: de.trim() || null, mensagem: mensagem.trim() || null, validade, telefone: telefone.replace(/\D/g, "") || null,
   });
@@ -273,6 +277,7 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
             </button>
           ))}
         </div>
+        {fiado && <EscolherCliente cliente={cliente} onEscolher={setCliente} valor={v} />}
 
         {erro && <p role="alert" className="mt-3 text-sm font-medium text-urgente-texto">{erro}</p>}
 
@@ -294,13 +299,68 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
             />
           ) : (
             <BotaoAcao aoClicar={vender} disabled={!pronto} className="flex min-h-12 w-full items-center justify-center rounded-controle bg-emerald-600 px-4 text-base font-bold text-white disabled:opacity-40">
-              {pronto ? `Recebi ${brl(v)} — gerar o vale` : "Informe o valor"}
+              {!pronto ? (v > 0 && fiado ? "Escolha o cliente" : "Informe o valor") : fiado ? `Lançar ${brl(v)} no saldo de ${cliente?.nome.split(" ")[0]} — gerar o vale` : `Recebi ${brl(v)} — gerar o vale`}
             </BotaoAcao>
           )}
-          <p className="mt-2 text-xs text-texto-fraco">O valor entra no caixa de hoje como venda. Quando o vale for usado, não conta de novo.</p>
+          <p className="mt-2 text-xs text-texto-fraco">
+            {fiado ? "O valor vai pra conta do cliente (Saldo cliente) e ele paga depois. Quando o vale for usado, não conta de novo." : "O valor entra no caixa de hoje como venda. Quando o vale for usado, não conta de novo."}
+          </p>
         </div>
       </div>
     </Janela>
+  );
+}
+
+type ClienteVale = Awaited<ReturnType<typeof buscarClientesCaixa>>[number];
+
+// Busca o cliente do Saldo cliente (no servidor, enquanto digita).
+function EscolherCliente({ cliente, onEscolher, valor }: { cliente: ClienteVale | null; onEscolher: (c: ClienteVale | null) => void; valor: number }) {
+  const [q, setQ] = useState("");
+  const [achados, setAchados] = useState<ClienteVale[]>([]);
+  useEffect(() => {
+    const t = q.trim();
+    let vivo = true;
+    const id = setTimeout(async () => {
+      const r = t.length >= 2 ? await buscarClientesCaixa(t).catch(() => []) : [];
+      if (vivo) setAchados(r);
+    }, t.length >= 2 ? 300 : 0);
+    return () => { vivo = false; clearTimeout(id); };
+  }, [q]);
+
+  if (cliente) {
+    const passa = cliente.limiteCredito != null && cliente.saldoFiado + valor > cliente.limiteCredito + 0.005;
+    return (
+      <div className="mt-3 rounded-controle bg-destaque px-3 py-2 text-sm">
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate font-semibold text-texto">{cliente.nome}</span>
+          <button type="button" onClick={() => onEscolher(null)} className="btn-mini">Trocar</button>
+        </div>
+        <p className="text-xs text-texto-suave">
+          Já deve {brl(cliente.saldoFiado)}{cliente.limiteCredito != null ? ` · limite ${brl(cliente.limiteCredito)}` : " · sem limite"}
+        </p>
+        {passa && <p className="mt-1 text-xs font-medium text-urgente-texto">Passa do limite de crédito: aumente o limite no cadastro ou receba de outra forma.</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="mt-3">
+      <label className="block text-xs text-texto-suave">De quem é a conta (Saldo cliente)
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome ou CPF do cliente" className={`${campo} mt-1`} />
+      </label>
+      {achados.length > 0 && (
+        <ul className="mt-1 divide-y divide-borda overflow-hidden rounded-controle border border-borda">
+          {achados.map((c) => (
+            <li key={c.id}>
+              <button type="button" onClick={() => onEscolher(c)} className="flex min-h-11 w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-superficie-suave">
+                <span className="min-w-0 flex-1 truncate text-texto">{c.nome}</span>
+                {c.saldoFiado > 0 && <span className="text-xs text-texto-suave">deve {brl(c.saldoFiado)}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {q.trim().length >= 2 && achados.length === 0 && <p className="mt-1 text-xs text-texto-suave">Nenhum cliente com esse nome. Cadastre em Clientes e volte aqui.</p>}
+    </div>
   );
 }
 

@@ -11,6 +11,7 @@ import { formasParaTipo } from "@/lib/formas-pagamento-server";
 import { camposTefDoMov, registrarTefDaVenda, type TefDaVenda } from "@/lib/tef-venda-server";
 import { dataBR, formatarCodigo, gerarCodigoVale, normalizarCodigo, validadePadrao, type ValeCartao } from "@/lib/vale-presente";
 import { explicarErro } from "@/lib/erro-amigavel";
+import { conferirFormasEspeciais, lancarFormasEspeciais } from "@/lib/pagamento-especial";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const hojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -28,6 +29,8 @@ export type DadosVenda = {
   telefone: string;
   validade: string;
   forma: string;
+  /** Saldo cliente: de quem é a conta. */
+  clienteId?: string | null;
   tef?: TefDaVenda | null;
 };
 
@@ -38,14 +41,21 @@ export async function venderValePresente(d: DadosVenda) {
   const valor = r2(Number(d.valor));
   if (!(valor > 0) || valor > 10000) return { ok: false as const, mensagem: "Informe o valor do vale." };
   if (!d.forma) return { ok: false as const, mensagem: "Escolha como o cliente pagou." };
-  const tipo = tipoDe(d.forma, await formasParaTipo());
-  if (naoEntraNoCaixa(tipo) || tipo === "saldo" || tipo === "equipe") {
+  const formasT = await formasParaTipo();
+  const tipo = tipoDe(d.forma, formasT);
+  if (naoEntraNoCaixa(tipo) || tipo === "equipe") {
     return { ok: false as const, mensagem: `O vale não pode ser pago com ${d.forma}.` };
   }
   const validade = /^\d{4}-\d{2}-\d{2}$/.test(d.validade) ? d.validade : validadePadrao();
   if (validade < hojeSP()) return { ok: false as const, mensagem: "A validade já passou." };
   const caixaId = await caixaAberto(supabase);
   if (!caixaId) return { ok: false as const, mensagem: "O caixa está fechado. Abra o caixa antes de vender o vale." };
+  // Saldo cliente (pedido do Rafael, 04/12/2026): confere cliente e limite antes de criar o vale.
+  const fiado = tipo === "saldo";
+  if (fiado) {
+    const conf = await conferirFormasEspeciais(supabase, { pagamentos: [{ forma: d.forma, valor }], clienteId: d.clienteId ?? null, formas: formasT });
+    if (!conf.ok) return { ok: false as const, mensagem: conf.mensagem };
+  }
 
   const limpo = (s: string, n: number) => (s || "").trim().slice(0, n) || null;
   let vale: { id: string; codigo: string } | null = null;
@@ -82,6 +92,14 @@ export async function venderValePresente(d: DadosVenda) {
     return { ok: false as const, mensagem: explicarErro(eMov) };
   }
   const movId = (mov as { id?: string } | null)?.id ?? null;
+  if (fiado) {
+    const esp = await lancarFormasEspeciais(supabase, { pagamentos: [{ forma: d.forma, valor }], clienteId: d.clienteId ?? null, rotulo: `vale-presente ${formatarCodigo(vale.codigo)}`, caixaId, formas: formasT });
+    if (!esp.ok) {
+      if (movId) await supabase.from("pdv_caixa_mov").delete().eq("id", movId);
+      await supabase.from("vales_presente").delete().eq("id", vale.id);
+      return { ok: false as const, mensagem: esp.mensagem };
+    }
+  }
   await supabase.from("vales_presente").update({ caixa_mov_id: movId }).eq("id", vale.id);
   const tefTransacaoId = tef ? await registrarTefDaVenda(supabase, { caixaId, movId, comandaIds: [], valor, tef }) : null;
 

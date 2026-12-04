@@ -47,8 +47,9 @@ export default async function ValesPage({ searchParams }: { searchParams: Promis
       .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm)),
   }));
 
-  // Formas que pagam um vale: as que entram no caixa (não cortesia/vale, não fiado/equipe).
-  const formas = formasCaixa.filter((f) => !naoEntraNoCaixa(f.tipo) && f.tipo !== "saldo" && f.tipo !== "equipe");
+  // Formas que pagam um vale: as que entram no caixa (não cortesia/vale, não equipe).
+  // Saldo cliente vale desde 04/12/2026: o vale vai pra conta do cliente (fiado).
+  const formas = formasCaixa.filter((f) => !naoEntraNoCaixa(f.tipo) && f.tipo !== "equipe");
 
   return (
     <div className="pagina">
