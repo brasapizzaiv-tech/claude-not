@@ -32,6 +32,8 @@ export type EditarPedido = {
   troco: number | null;
   obs: string;
   pago: boolean;
+  /** Horário marcado (AAAA-MM-DDTHH:MM, SP) ou vazio = pra agora. */
+  agendar?: string;
   /** Itens que já estão no pedido: dá pra mudar a quantidade ou tirar. */
   existentes: { id: string; descricao: string; qtd: number; preco: number }[];
   /** Pagamento dividido já combinado. */
@@ -75,7 +77,7 @@ export function NovoPedido({
   // forma até escolher (antes virava "Dinheiro" calado ao salvar).
   const [forma, setForma] = useState(editar ? editar.forma || "" : (formas[0]?.nome ?? "Dinheiro"));
   const [trocoPara, setTrocoPara] = useState(editar?.troco ? numTxt(editar.troco) : "");
-  const [agendar, setAgendar] = useState(""); // "YYYY-MM-DDTHH:MM" (horário de SP) ou vazio
+  const [agendar, setAgendar] = useState(editar?.agendar ?? ""); // "YYYY-MM-DDTHH:MM" (horário de SP) ou vazio
   const [origem, setOrigem] = useState<string>("whatsapp");
   const [obs, setObs] = useState(editar?.obs ?? "");
   // Cliente vai pagar em duas formas (ex.: parte em dinheiro, o resto no cartão).
@@ -124,16 +126,21 @@ export function NovoPedido({
     addLinha({ uid: novoUid(), descricao: i.nome, preco: i.preco, qtd: 1, payload: { kind: "item", itemId: i.id, qtd: 1 } });
   }
 
+  // Telefone completo que não está no cadastro: avisa que vai cadastrar.
+  const [semCadastro, setSemCadastro] = useState(false);
   async function buscarCliente(v: string) {
-    setTelefone(v); setClienteId(null);
+    setTelefone(v); setClienteId(null); setSemCadastro(false);
     const digs = v.replace(/\D/g, "");
-    if (digs.length >= 4) setSugestoes(await buscarClientePorTelefone(digs));
-    else setSugestoes([]);
+    if (digs.length >= 4) {
+      const achados = await buscarClientePorTelefone(digs);
+      setSugestoes(achados);
+      setSemCadastro(digs.length >= 10 && achados.length === 0);
+    } else setSugestoes([]);
   }
   function escolherCliente(c: Awaited<ReturnType<typeof buscarClientePorTelefone>>[number]) {
     setClienteId(c.id); setNome(c.nome); setTelefone(c.telefone ?? "");
     setEnd({ logradouro: c.logradouro ?? "", numero: c.numero ?? "", complemento: c.complemento ?? "", bairro: c.bairro ?? "", cidade: c.municipio ?? "Ivoti", referencia: "", cep: c.cep ?? "" });
-    setSugestoes([]);
+    setSugestoes([]); setSemCadastro(false);
   }
 
   async function calcularTaxa() {
@@ -166,6 +173,7 @@ export function NovoPedido({
           formaPagamento: forma, trocoPara: trocoN || null,
           observacao: obs,
           divisao: divisaoEnvio,
+          agendadoPara: agendar ? new Date(agendar + ":00-03:00").toISOString() : null,
           existentes: existentes.map((l) => ({ id: l.id, qtd: l.qtd })),
           novos: cart.map((l) => ({ ...l.payload, qtd: l.qtd })),
         });
@@ -242,6 +250,10 @@ export function NovoPedido({
                   </button>
                 ))}
               </div>
+            )}
+            {!editar && clienteId && <p className="mt-1 text-xs text-ok-texto">Cliente do cadastro: nome e endereço preenchidos.</p>}
+            {!editar && semCadastro && !clienteId && (
+              <p className="mt-1.5"><span className="pilula">Cliente novo</span> <span className="text-xs text-texto-suave">Escreva o nome: ele fica cadastrado ao criar o pedido.</span></p>
             )}
           </div>
           <div>
@@ -383,12 +395,16 @@ export function NovoPedido({
           {forma === "Dinheiro" && (
             <input aria-label="Troco para quanto? (opcional)" value={trocoPara} onChange={(e) => setTrocoPara(e.target.value)} inputMode="decimal" placeholder="Troco para quanto? (opcional)" className="campo w-full" />
           )}
-          {!editar && (
-            <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-texto-suave"><Icone nome="agenda" tamanho={13} /> Agendar pra (opcional — vazio = pra agora)</label>
-              <input type="datetime-local" value={agendar} onChange={(e) => setAgendar(e.target.value)} className="w-full rounded-controle border border-borda-forte bg-transparent px-3 py-2 text-sm " />
+          <div>
+            <label htmlFor="agendar" className="flex items-center gap-1.5 text-xs font-semibold text-texto-suave"><Icone nome="agenda" tamanho={13} /> {tipo === "retirada" ? "Horário de retirada" : "Horário de entrega"} (vazio = pra agora)</label>
+            <div className="flex gap-2">
+              <input id="agendar" type="datetime-local" value={agendar} onChange={(e) => setAgendar(e.target.value)} className="campo min-w-0 flex-1" />
+              {agendar && <button type="button" onClick={() => setAgendar("")} className="btn-mini">Pra agora</button>}
             </div>
-          )}
+            {editar && (editar.agendar ?? "") !== agendar && (
+              <p className="mt-1 text-xs text-texto-suave">Se o pedido já foi pra cozinha, ao salvar sai o papel de novo com o horário certo.</p>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-2">
             {tipo === "entrega" && (
               <div>

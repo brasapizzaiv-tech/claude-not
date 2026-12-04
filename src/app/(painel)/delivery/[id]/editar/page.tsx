@@ -13,7 +13,7 @@ export default async function EditarPedidoPage({ params }: { params: Promise<{ i
   const supabase = await createClient();
   const { data: ped } = await supabase
     .from("delivery_pedidos")
-    .select("id, numero_turno, status, comanda_id, cliente_id, nome, telefone, tipo, logradouro, numero, complemento, bairro, cidade, referencia, cep, taxa_entrega, desconto, desconto_motivo, forma_pagamento, pagamentos, troco_para, observacao, pago")
+    .select("id, numero_turno, status, comanda_id, cliente_id, nome, telefone, tipo, logradouro, numero, complemento, bairro, cidade, referencia, cep, taxa_entrega, desconto, desconto_motivo, forma_pagamento, pagamentos, troco_para, observacao, pago, agendado_para")
     .eq("id", id)
     .maybeSingle();
   if (!ped) notFound();
@@ -50,6 +50,8 @@ export default async function EditarPedidoPage({ params }: { params: Promise<{ i
     troco: p.troco_para != null ? Number(p.troco_para) : null,
     obs,
     pago: !!p.pago,
+    // Horário marcado no fuso de SP, no formato do campo (AAAA-MM-DDTHH:MM).
+    agendar: p.agendado_para ? new Date(Date.parse(p.agendado_para as string) - 3 * 3600 * 1000).toISOString().slice(0, 16) : "",
     pagamentos: lerPartes(p.pagamentos),
     // A observação do pedido vai colada no 1º item (é como sai na cozinha): aqui
     // ela aparece só no campo de observação.

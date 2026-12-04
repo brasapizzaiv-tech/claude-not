@@ -16,9 +16,9 @@ import { camposTefDoMov, registrarTefDaVenda, type TefDaVenda } from "@/lib/tef-
 import { FORMA_DIVIDIDA, contaDoMotoboy, formasDoMotoboy, pedidosComMotoboy } from "@/lib/caixa-motoboy";
 import { FORMA_PIX_APP, confirmarPixApp } from "@/lib/delivery-pix";
 import { cancelarCobrancaPix } from "@/lib/pix";
-import { foneDigitos } from "@/lib/telefone";
+import { foneCandidatos, foneDigitos } from "@/lib/telefone";
 import { perfilDaSessao } from "@/lib/sessao";
-import { lerTempos } from "@/lib/delivery-tempos";
+import { lerTempos, tempoDoTipo } from "@/lib/delivery-tempos";
 import { fimDoTurno } from "@/lib/delivery-so-retirada";
 import { fimDaFalta } from "@/lib/sabor-em-falta";
 import { COLUNAS_META } from "@/lib/meta-tv";
@@ -32,6 +32,13 @@ export async function criarPedidoDelivery(d: DadosPedidoDelivery) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   const uid = auth.user?.id ?? null;
+  // Cliente novo pelo telefone (pedido do Rafael, 04/12/2026): antes o pedido
+  // de quem não estava no cadastro saía sem cliente e, na próxima ligação,
+  // tinha que digitar tudo de novo. Agora acha pelo número (com ou sem o 9)
+  // ou cadastra; e guarda o endereço da entrega no cadastro.
+  if (d.nome.trim() && foneCandidatos(d.telefone).length) {
+    d = { ...d, clienteId: await garantirClienteDoPedido(supabase, d) };
+  }
   const r = await criarPedidoDeliveryCore(supabase, d, { status: "aceito", atendenteId: uid, criadoPor: uid });
   if (r.ok) {
     // Lançado pelo painel já nasce aceito: o cliente recebe o "confirmado" com
@@ -42,6 +49,33 @@ export async function criarPedidoDelivery(d: DadosPedidoDelivery) {
     revalidatePath("/delivery");
   }
   return r;
+}
+
+async function garantirClienteDoPedido(supabase: Awaited<ReturnType<typeof createClient>>, d: DadosPedidoDelivery): Promise<string | null> {
+  const e = d.tipo === "entrega" && (d.endereco?.logradouro || "").trim() ? d.endereco! : null;
+  const endereco = e ? {
+    logradouro: e.logradouro?.trim() || null, numero: e.numero?.trim() || null, complemento: e.complemento?.trim() || null,
+    bairro: e.bairro?.trim() || null, municipio: e.cidade?.trim() || null, cep: e.cep?.replace(/\D/g, "").slice(0, 8) || null,
+  } : null;
+  try {
+    let id = d.clienteId ?? null;
+    if (!id) {
+      const { data: cli } = await supabase.from("clientes").select("id").in("telefone_digitos", foneCandidatos(d.telefone)).limit(1).maybeSingle();
+      id = (cli as { id: string } | null)?.id ?? null;
+    }
+    if (id) {
+      // Endereço mais recente fica no cadastro (a próxima ligação já vem pronta).
+      if (endereco) await supabase.from("clientes").update(endereco).eq("id", id);
+      return id;
+    }
+    const { data: novo } = await supabase.from("clientes")
+      .insert({ nome: d.nome.trim().slice(0, 120), telefone: d.telefone.trim(), ...(endereco ?? {}) })
+      .select("id").single();
+    return (novo as { id: string } | null)?.id ?? null;
+  } catch {
+    // Cadastro não pode travar o pedido: sai sem cliente, como antes.
+    return d.clienteId ?? null;
+  }
 }
 
 // Editar o pedido depois de lançado (pedido do Rafael, 27/11/2026): itens
@@ -61,6 +95,8 @@ export async function editarPedidoDelivery(id: string, d: {
   trocoPara: number | null;
   observacao: string;
   divisao?: { forma2: string; valor1: number } | null;
+  /** Horário de entrega/retirada (ISO). Vazio = pra agora; sem o campo = não mexe. */
+  agendadoPara?: string | null;
   existentes: { id: string; qtd: number }[];
   novos: LinhaPedido[];
 }): Promise<{ ok: true } | { ok: false; mensagem: string }> {
@@ -175,18 +211,50 @@ export async function editarPedidoDelivery(id: string, d: {
   // Endereço mudou sem localizar de novo: tira o ponto velho do mapa (o
   // motoboy ia pro endereço antigo); a taxa/área ficam como o atendente deixou.
   else if (mudouEndereco) Object.assign(patch, { lat: null, lng: null, distancia_km: null });
+  // Horário de entrega/retirada (pedido do Rafael, 04/12/2026: esqueceu de
+  // pôr ao lançar e o Editar não tinha). Agendado vira a previsão.
+  const { data: cfg } = await supabase.from("delivery_config").select("tempo_preparo_min, config").limit(1).maybeSingle();
+  let mudouHorario = false;
+  if (d.agendadoPara !== undefined) {
+    const t = d.agendadoPara ? Date.parse(d.agendadoPara) : NaN;
+    if (d.agendadoPara && !Number.isFinite(t)) return { ok: false, mensagem: "Horário inválido. Escolha de novo." };
+    const novoAg = d.agendadoPara ? new Date(t).toISOString() : null;
+    // Compara no minuto (o campo da tela não tem segundos).
+    const min = (iso: string | null) => (iso ? Math.floor(Date.parse(iso) / 60000) : null);
+    mudouHorario = min(novoAg) !== min(ped.agendado_para);
+    if (mudouHorario) {
+      patch.agendado_para = novoAg;
+      patch.previsao_em = novoAg ?? new Date(Date.now() + tempoDoTipo(lerTempos(cfg as { tempo_preparo_min?: number; config?: unknown } | null), d.tipo) * 60000).toISOString();
+    }
+  }
   const mudouOutra = ["tipo", "logradouro", "numero", "complemento", "bairro", "cidade", "referencia", "forma_pagamento", "troco_para"]
     .some((k) => String((ped as Record<string, unknown>)[k] ?? "") !== String(patch[k] ?? ""))
-    || Math.abs(totalDepois - totalAntes) > 0.009 || obsAntes !== obsNova;
+    || Math.abs(totalDepois - totalAntes) > 0.009 || obsAntes !== obsNova || mudouHorario;
   // Já foi pra cozinha? Papel novo, marcado "PEDIDO ALTERADO". Antes de ir
   // (pendente, agendado guardado) não tem papel velho: não marca alterado.
-  const { data: cfg } = await supabase.from("delivery_config").select("config").limit(1).maybeSingle();
   const libera = lerLibera((cfg as { config?: unknown } | null)?.config);
   const naCozinha = ped.status === "em_preparo" || ped.status === "pronto"
     || (ped.status === "aceito" && (!ped.agendado_para || agendadoLiberado(ped.agendado_para, libera)));
   if (naCozinha && (itensMudaram || mudouOutra)) patch.alterado_em = new Date().toISOString();
+  // Já impresso e ganhou horário: sai de "aceito" pra rotina dos agendados não
+  // imprimir o mesmo pedido de novo na hora do turno.
+  if (naCozinha && mudouHorario && patch.agendado_para && ped.status === "aceito") {
+    Object.assign(patch, { status: "em_preparo", preparo_em: new Date().toISOString() });
+  }
   const { error: erroPed } = await supabase.from("delivery_pedidos").update(patch).eq("id", id);
   if (erroPed) return { ok: false, mensagem: explicarErroSimples(erroPed.message) };
+
+  // Agendado ainda guardado (não foi pra cozinha) e o horário mudou: se agora
+  // é "pra agora" ou o turno novo já liberou, vai pra cozinha na hora.
+  if (!naCozinha && mudouHorario && ped.status === "aceito" && ped.origem !== "convenio") {
+    if (patch.agendado_para) await imprimirAgendadoSeLiberado(supabase, id);
+    else {
+      const { data: pegou } = await supabase.from("delivery_pedidos")
+        .update({ status: "em_preparo", preparo_em: new Date().toISOString() })
+        .eq("id", id).eq("status", "aceito").select("id");
+      if (pegou && pegou.length) await imprimirComandaDoPedido(supabase, id);
+    }
+  }
 
   if (naCozinha && (itensMudaram || mudouOutra)) {
     // Convênio (Kern) só tem papel da cozinha, nunca via de entrega.
