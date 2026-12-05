@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LinhaPedido } from "@/lib/delivery-core";
 import { nomesDosSabores } from "@/lib/pizza-sabores";
+import { bordasDoTamanho } from "@/lib/pizza-borda";
 import { Icone } from "@/components/icone";
 import { precoComEtapas, problemaDasEscolhas } from "@/lib/combo-preco";
 import { Janela } from "@/components/janela";
@@ -105,9 +106,8 @@ export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial
   const precoBorda = (bid: string) => pizza.bordaPrecos.find((p) => p.borda_id === bid && p.tamanho_id === tamId)?.preco ?? 0;
   const temPrecoSabor = (sid: string) => pizza.saborPrecos.some((p) => p.sabor_id === sid && p.tamanho_id === tamId);
   const saboresDoTam = pizza.sabores.filter((s) => temPrecoSabor(s.id));
-  // Borda com preço cadastrado pro tamanho; se nenhuma tiver, mostra todas.
-  const bordasComPreco = pizza.bordas.filter((b) => pizza.bordaPrecos.some((p) => p.borda_id === b.id && p.tamanho_id === tamId));
-  const bordasDoTam = bordasComPreco.length ? bordasComPreco : pizza.bordas;
+  // Só as bordas com preço cadastrado pro tamanho (a Mini não tem borda).
+  const bordasDoTam = bordasDoTamanho(pizza.bordas, pizza.bordaPrecos, tamId);
   const usados = sabIds.filter((s) => temPrecoSabor(s));
   const media = usados.length ? usados.reduce((s, id) => s + precoSabor(id), 0) / usados.length : 0;
   const preco = Math.round((media + (bordaId ? precoBorda(bordaId) : 0)) * 100) / 100;
@@ -134,8 +134,8 @@ export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial
     // Sabor que não existe no tamanho novo sai; passa do máximo, corta.
     setSabIds((c) => c.filter((s) => pizza.saborPrecos.some((p) => p.sabor_id === s && p.tamanho_id === id)).slice(0, novo?.max_sabores ?? 1));
     setBordaId("");
-    const prox = etapas[etapas.indexOf("tamanho") + 1];
-    if (prox) setEtapa(prox);
+    // A etapa da borda depende do tamanho que acabou de ser escolhido.
+    setEtapa(bordasDoTamanho(pizza.bordas, pizza.bordaPrecos, id).length ? "bordas" : "sabores");
   }
   function maisSabor(id: string) {
     setSabIds((c) => (max === 1 ? (c[0] === id ? [] : [id]) : c.length < max ? [...c, id] : c));

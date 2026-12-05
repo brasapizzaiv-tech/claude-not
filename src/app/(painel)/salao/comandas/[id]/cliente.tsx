@@ -546,7 +546,7 @@ export function MontarPizza({
           >
             <option value="">Sem borda</option>
             {bordas
-              .filter((b) => b.precos[tamId] != null)
+              .filter((b) => (b.precos[tamId] ?? 0) > 0)
               .map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.nome} — {brl(b.precos[tamId] ?? 0)}

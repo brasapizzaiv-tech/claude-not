@@ -1047,6 +1047,72 @@ export async function desativarSabor(id: string) {
   revalidatePath("/salao/cardapio");
 }
 
+// ---------- bordas (05/12/2026) ----------
+// Mesmo formulário do sabor: um campo "preco_<id do tamanho>" por tamanho.
+// Vazio ou zero apaga a linha: a borda não é vendida naquele tamanho.
+async function salvarPrecosDaBorda(supabase: Awaited<ReturnType<typeof createClient>>, bordaId: string, formData: FormData) {
+  const com: { borda_id: string; tamanho_id: string; preco: number }[] = [];
+  const sem: string[] = [];
+  for (const [chave, valor] of formData.entries()) {
+    if (!chave.startsWith("preco_")) continue;
+    const tamanhoId = chave.slice("preco_".length);
+    if (!tamanhoId) continue;
+    const preco = precoDigitado(valor);
+    if (preco > 0) com.push({ borda_id: bordaId, tamanho_id: tamanhoId, preco });
+    else sem.push(tamanhoId);
+  }
+  if (com.length > 0) await supabase.from("pdv_pizza_borda_precos").upsert(com, { onConflict: "borda_id,tamanho_id" });
+  if (sem.length > 0) await supabase.from("pdv_pizza_borda_precos").delete().eq("borda_id", bordaId).in("tamanho_id", sem);
+}
+function revalidarBordas() {
+  revalidatePath("/salao/cardapio");
+  revalidatePath("/pedir");
+}
+
+export async function salvarBorda(formData: FormData) {
+  await exigirAcesso("/salao");
+  const supabase = await createClient();
+  const id = String(formData.get("id") ?? "");
+  const nome = String(formData.get("nome") ?? "").trim().slice(0, 80);
+  if (!id || !nome) return;
+  await supabase.from("pdv_pizza_bordas").update({ nome }).eq("id", id);
+  await salvarPrecosDaBorda(supabase, id, formData);
+  revalidarBordas();
+}
+
+export async function adicionarBorda(formData: FormData) {
+  await exigirAcesso("/salao");
+  const supabase = await createClient();
+  const nome = String(formData.get("nome") ?? "").trim().slice(0, 80);
+  if (!nome) return;
+  const { data: ultimo } = await supabase.from("pdv_pizza_bordas").select("ordem").order("ordem", { ascending: false }).limit(1).maybeSingle();
+  const ordem = (Number((ultimo as { ordem?: number } | null)?.ordem) || 0) + 1;
+  const { data: novo } = await supabase.from("pdv_pizza_bordas").insert({ nome, ordem, ativo: true }).select("id").single();
+  const id = (novo as { id?: string } | null)?.id;
+  if (id) await salvarPrecosDaBorda(supabase, id, formData);
+  revalidarBordas();
+}
+
+/** Liga/desliga a borda em todos os tamanhos (as pizzas já vendidas ficam). */
+export async function definirBordaAtiva(id: string, ativo: boolean) {
+  await exigirAcesso("/salao");
+  const supabase = await createClient();
+  if (!id) return { ok: false as const };
+  const { error } = await supabase.from("pdv_pizza_bordas").update({ ativo }).eq("id", id);
+  revalidarBordas();
+  return error ? { ok: false as const } : { ok: true as const };
+}
+
+/** Tira a borda de UM tamanho de todas as bordas de uma vez (ex.: a Mini não tem borda). */
+export async function tirarBordasDoTamanho(tamanhoId: string) {
+  await exigirAcesso("/salao");
+  const supabase = await createClient();
+  if (!tamanhoId) return { ok: false as const };
+  const { error } = await supabase.from("pdv_pizza_borda_precos").delete().eq("tamanho_id", tamanhoId);
+  revalidarBordas();
+  return error ? { ok: false as const } : { ok: true as const };
+}
+
 export async function salvarFatias(formData: FormData) {
   await exigirAcesso(["/delivery", "/salao"]);
   const supabase = await createClient();

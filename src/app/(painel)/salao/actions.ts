@@ -17,6 +17,7 @@ import { codigoDaForma, emiteNotaAuto, naoEntraNoCaixa, tipoDe, tipoDoMovimento 
 import { reimprimirNaCozinha, resolverCombo } from "@/lib/delivery-core";
 import { debitarVale, estornarBaixas, ligarBaixaAoMov, obsDaBaixa, type BaixaVale } from "@/lib/vale-presente-server";
 import { nomesDosSabores } from "@/lib/pizza-sabores";
+import { bordaNoTamanho } from "@/lib/pizza-borda";
 import { fmtKg } from "@/lib/peso-kg";
 import { aplicarJuntar, buffetJuntado, lerParaJuntar, podeSomar, type ModoJuntar, type PrecoBuffet } from "@/lib/juntar-comandas";
 import { contagemValida, valorDe, type Quantidades } from "@/lib/cofre";
@@ -881,17 +882,9 @@ export async function adicionarPizzaComanda(
   let bordaNome = "";
   let bordaPreco = 0;
   if (bordaId) {
-    const [{ data: b }, { data: bp }] = await Promise.all([
-      supabase.from("pdv_pizza_bordas").select("nome").eq("id", bordaId).single(),
-      supabase
-        .from("pdv_pizza_borda_precos")
-        .select("preco")
-        .eq("borda_id", bordaId)
-        .eq("tamanho_id", tamanhoId)
-        .single(),
-    ]);
-    if (b) bordaNome = b.nome;
-    bordaPreco = Number(bp?.preco ?? 0);
+    // Borda sem preço neste tamanho não é vendida nele: a pizza sai sem borda.
+    const b = await bordaNoTamanho(supabase, bordaId, tamanhoId);
+    if (b) { bordaNome = b.nome; bordaPreco = b.preco; }
   }
 
   const preco = Math.round((media + bordaPreco) * 100) / 100;

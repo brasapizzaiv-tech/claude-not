@@ -14,7 +14,7 @@ type ItemRow = {
 export default async function CardapioPage({ searchParams }: { searchParams: Promise<{ cat?: string }> }) {
   const sp = await searchParams;
   const supabase = await createClient();
-  const [{ data: cfg }, itens, { data: cats }, gruposRows, { data: tamanhos }, sabores, precos] = await Promise.all([
+  const [{ data: cfg }, itens, { data: cats }, gruposRows, { data: tamanhos }, sabores, precos, { data: bordas }, { data: bordaPrecos }] = await Promise.all([
     supabase.from("pdv_config").select("chave, valor"),
     // Em páginas: a busca da tela procura em todos os produtos (o banco corta em 1000).
     buscarTodas<ItemRow>((de, ate) =>
@@ -41,6 +41,9 @@ export default async function CardapioPage({ searchParams }: { searchParams: Pro
     buscarTodas<{ sabor_id: string; tamanho_id: string; preco: number }>((de, ate) =>
       supabase.from("pdv_pizza_sabor_precos").select("sabor_id, tamanho_id, preco").order("sabor_id").order("tamanho_id").range(de, ate),
     ),
+    // Bordas: as desligadas vêm junto, pra religar pela chave.
+    supabase.from("pdv_pizza_bordas").select("id, nome, ativo").order("ordem").order("nome"),
+    supabase.from("pdv_pizza_borda_precos").select("borda_id, tamanho_id, preco"),
   ]);
   const config: Record<string, string> = {};
   for (const r of cfg ?? []) config[r.chave] = r.valor;
@@ -63,6 +66,8 @@ export default async function CardapioPage({ searchParams }: { searchParams: Pro
         tamanhos={(tamanhos as { id: string; nome: string; max_sabores: number; fatias: number | null }[]) ?? []}
         sabores={sabores}
         precos={precos}
+        bordas={(bordas as { id: string; nome: string; ativo: boolean }[] | null) ?? []}
+        bordaPrecos={((bordaPrecos as { borda_id: string; tamanho_id: string; preco: number }[] | null) ?? []).map((p) => ({ ...p, preco: Number(p.preco) }))}
         catInicial={sp.cat}
       />
     </div>

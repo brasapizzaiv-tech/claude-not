@@ -7,6 +7,7 @@ import { geocodificarDetalhado, distanciaKm, temChaveMapa } from "@/lib/geo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { areaDoPonto, aplicarPromoTele, promosPossiveisHoje, type AreaEntrega, type PromoTele } from "@/lib/delivery-areas";
 import { nomesDosSabores } from "@/lib/pizza-sabores";
+import { bordaNoTamanho } from "@/lib/pizza-borda";
 import { fmtKg } from "@/lib/peso-kg";
 import { precoComEtapas, problemaDasEscolhas } from "@/lib/combo-preco";
 import { moedaBR } from "@/lib/format";
@@ -79,12 +80,9 @@ async function resolverPizza(db: Db, tamanhoId: string, saborIds: string[], bord
   const media = usados.reduce((s, id) => s + (precoDe.get(id) || 0), 0) / usados.length;
   let bordaNome = "", bordaPreco = 0;
   if (bordaId) {
-    const [{ data: b }, { data: bp }] = await Promise.all([
-      db.from("pdv_pizza_bordas").select("nome").eq("id", bordaId).single(),
-      db.from("pdv_pizza_borda_precos").select("preco").eq("borda_id", bordaId).eq("tamanho_id", tamanhoId).single(),
-    ]);
-    if (b) bordaNome = b.nome;
-    bordaPreco = Number(bp?.preco ?? 0);
+    // Borda sem preço neste tamanho não é vendida nele: a pizza sai sem borda.
+    const b = await bordaNoTamanho(db, bordaId, tamanhoId);
+    if (b) { bordaNome = b.nome; bordaPreco = b.preco; }
   }
   const preco = r2(media + bordaPreco);
   const nomes = nomesDosSabores(usados, (id) => nomeDe.get(id) || "?");

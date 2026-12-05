@@ -21,7 +21,7 @@ import {
   moverItem,
   excluirCategoria,
 } from "../actions";
-import { salvarFotoCardapio, removerFotoCardapio, salvarDetalheCardapio, salvarFatias, adicionarSabor, desativarSabor, definirSaborEmFalta } from "../../delivery/actions";
+import { salvarFotoCardapio, removerFotoCardapio, salvarDetalheCardapio, salvarFatias, adicionarSabor, desativarSabor, definirSaborEmFalta, salvarBorda, adicionarBorda, definirBordaAtiva, tirarBordasDoTamanho } from "../../delivery/actions";
 import { emFalta } from "@/lib/sabor-em-falta";
 import { resumoHorarios, disponivelAgora, type Horarios } from "@/lib/disponibilidade";
 import { comprimirFoto } from "@/lib/comprimir-foto";
@@ -54,12 +54,14 @@ type Tam = { id: string; nome: string; max_sabores: number; fatias: number | nul
 // Preço de um sabor num tamanho. Sabor sem linha num tamanho não é vendido
 // naquele tamanho — é assim que o montador de pizza lê a tabela.
 type PrecoSabor = { sabor_id: string; tamanho_id: string; preco: number };
+type Borda = { id: string; nome: string; ativo: boolean };
+type PrecoBorda = { borda_id: string; tamanho_id: string; preco: number };
 const precoTxt = (n?: number) => (n && n > 0 ? n.toFixed(2).replace(".", ",") : "");
 type Sabor = { id: string; nome: string; foto_url: string | null; descricao: string | null; tipo?: "salgada" | "doce" | null; rodizio?: boolean | null; em_falta_ate?: string | null };
 
 // Um campo de preço por tamanho (Broto, Média, Grande…). Serve pro sabor novo
 // e pra editar os que já existem; o nome do campo é "preco_<id do tamanho>".
-function PrecosPorTamanho({ tamanhos, valorDe }: { tamanhos: Tam[]; valorDe?: (tamanhoId: string) => number | undefined }) {
+function PrecosPorTamanho({ tamanhos, valorDe, oQue = "sabor" }: { tamanhos: Tam[]; valorDe?: (tamanhoId: string) => number | undefined; oQue?: "sabor" | "borda" }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {tamanhos.map((t) => (
@@ -70,7 +72,7 @@ function PrecosPorTamanho({ tamanhos, valorDe }: { tamanhos: Tam[]; valorDe?: (t
             defaultValue={precoTxt(valorDe?.(t.id))}
             inputMode="decimal"
             placeholder="—"
-            title={`Preço do sabor na ${t.nome}. Vazio = não vende nesse tamanho.`}
+            title={oQue === "borda" ? `Preço da borda na ${t.nome}. Vazio = esse tamanho não tem essa borda.` : `Preço do sabor na ${t.nome}. Vazio = não vende nesse tamanho.`}
             className={`${inputCls} w-24`}
           />
         </label>
@@ -216,8 +218,10 @@ type Selecao = { tipo: "categoria"; id: string } | { tipo: "extra"; nome: string
 const chaveSel = (s: Selecao) => (s.tipo === "categoria" ? `c:${s.id}` : s.tipo === "extra" ? `e:${s.nome}` : "pizzas");
 
 export function CardapioClient({
-  itens, categorias, comAdicionais, tamanhos, sabores, precos, config, catInicial,
+  itens, categorias, comAdicionais, tamanhos, sabores, precos, bordas, bordaPrecos, config, catInicial,
 }: {
+  bordas: Borda[];
+  bordaPrecos: PrecoBorda[];
   itens: Item[];
   categorias: Categoria[];
   comAdicionais: string[];
@@ -318,7 +322,7 @@ export function CardapioClient({
             {achados.length > 0 && <ListaItens itens={achados} mostrarCategoria comAdicionais={setAdic} onEditar={setEditando} editandoId={editandoAtual?.id} />}
           </div>
         ) : sel?.tipo === "pizzas" ? (
-          <PizzasPainel config={config} tamanhos={tamanhos} sabores={sabores} precos={precos} />
+          <PizzasPainel config={config} tamanhos={tamanhos} sabores={sabores} precos={precos} bordas={bordas} bordaPrecos={bordaPrecos} />
         ) : selCategoria ? (
           <PainelCategoria
             key={selCategoria.id}
@@ -803,7 +807,62 @@ function PainelEditar({ item, categorias, temAdicionais, onFechar }: { item: Ite
 }
 
 // ---------- pizzas ----------
-function PizzasPainel({ config, tamanhos, sabores, precos }: { config: Record<string, string>; tamanhos: Tam[]; sabores: Sabor[]; precos: PrecoSabor[] }) {
+// Bordas (05/12/2026, pedido do Rafael: "como eu desativo as bordas da mini
+// pizza?"). Um preço por tamanho, como no sabor: campo vazio = aquele tamanho
+// não tem essa borda. A chave desliga a borda em todos os tamanhos.
+function BordasPainel({ tamanhos, bordas, precos }: { tamanhos: Tam[]; bordas: Borda[]; precos: PrecoBorda[] }) {
+  const precoDe = new Map(precos.map((p) => [`${p.borda_id}|${p.tamanho_id}`, Number(p.preco)]));
+  const comBorda = (tid: string) => bordas.filter((b) => b.ativo && (precoDe.get(`${b.id}|${tid}`) ?? 0) > 0).length;
+  return (
+    <div>
+      <p className="rotulo mb-1">Bordas</p>
+      <p className="mb-2 text-xs text-texto-suave">
+        O preço da borda em cada tamanho. Campo vazio = aquele tamanho não tem essa borda. A chave desliga a borda em todos os tamanhos.
+      </p>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {tamanhos.map((t) => {
+          const n = comBorda(t.id);
+          return n > 0 ? (
+            <BotaoAcao
+              key={t.id}
+              className="btn-mini"
+              aoClicar={async () => {
+                if (!(await confirmar(`Tirar todas as bordas da ${t.nome}?`, { detalhe: `As ${n} bordas deixam de aparecer nesse tamanho no app, no garçom, no PDV e no delivery. Os outros tamanhos não mudam. Pra voltar, digite o preço de novo em cada borda.`, okTexto: "Tirar as bordas" }))) return;
+                await tirarBordasDoTamanho(t.id);
+              }}
+            >
+              {t.nome}: {n} borda{n > 1 ? "s" : ""} · tirar todas
+            </BotaoAcao>
+          ) : (
+            <span key={t.id} className="pilula pilula-neutra">{t.nome}: sem borda</span>
+          );
+        })}
+      </div>
+      <div className="space-y-2">
+        {bordas.map((b) => (
+          <form key={`${b.id}|${tamanhos.map((t) => precoDe.get(`${b.id}|${t.id}`) ?? 0).join("|")}`} action={salvarBorda} className={`rounded-cartao bg-superficie-suave p-3 ${b.ativo ? "" : "opacity-60"}`}>
+            <input type="hidden" name="id" value={b.id} />
+            <div className="flex flex-wrap items-center gap-2">
+              <input aria-label="Nome da borda" name="nome" required maxLength={80} defaultValue={b.nome} className={`${inputCls} min-w-48 flex-1`} />
+              <Chave ligado={b.ativo} rotulo="Vendendo" titulo="Desligue pra tirar essa borda de todos os tamanhos" aoMudar={(novo) => definirBordaAtiva(b.id, novo)} />
+              <Enviar className="btn-principal min-h-11 px-4 text-sm">Salvar</Enviar>
+            </div>
+            <div className="mt-2"><PrecosPorTamanho tamanhos={tamanhos} oQue="borda" valorDe={(tid) => precoDe.get(`${b.id}|${tid}`)} /></div>
+          </form>
+        ))}
+        {bordas.length === 0 && <p className="text-sm text-texto-fraco">Nenhuma borda cadastrada. Crie a primeira aqui embaixo.</p>}
+      </div>
+      <form action={adicionarBorda} className="mt-2 rounded-cartao border border-dashed border-borda-forte p-3">
+        <div className="mb-2 text-sm font-semibold text-texto">Nova borda</div>
+        <input aria-label="Nome da borda nova" name="nome" required maxLength={80} placeholder="Nome da borda" className={`${inputCls} w-64`} />
+        <div className="mt-2"><PrecosPorTamanho tamanhos={tamanhos} oQue="borda" /></div>
+        <Enviar className="btn-principal mt-2 min-h-11 px-4 text-sm">+ Criar borda</Enviar>
+      </form>
+    </div>
+  );
+}
+
+function PizzasPainel({ config, tamanhos, sabores, precos, bordas, bordaPrecos }: { config: Record<string, string>; tamanhos: Tam[]; sabores: Sabor[]; precos: PrecoSabor[]; bordas: Borda[]; bordaPrecos: PrecoBorda[] }) {
   const [buscaSabor, setBuscaSabor] = useState("");
   const pizzasCfg = lerConfigPizzas(config);
   const precoDe = new Map(precos.map((p) => [`${p.sabor_id}|${p.tamanho_id}`, Number(p.preco)]));
@@ -841,6 +900,8 @@ function PizzasPainel({ config, tamanhos, sabores, precos }: { config: Record<st
           ))}
         </div>
       </div>
+      <BordasPainel tamanhos={tamanhos} bordas={bordas} precos={bordaPrecos} />
+      <p className="rotulo">Sabores</p>
       {/* Sabor novo: nome, salgada ou doce, rodízio e o preço em cada tamanho. */}
       <form action={adicionarSabor} className="rounded-cartao border border-dashed border-borda-forte p-3">
         <div className="mb-2 text-sm font-semibold text-texto">Novo sabor</div>
