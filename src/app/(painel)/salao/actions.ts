@@ -968,6 +968,67 @@ export async function removerItemComanda(formData: FormData) {
   revalidatePath(`/garcom/comanda/${comandaId}`);
 }
 
+// Comanda aberta sem nada dentro some sozinha: nenhum item, nenhum buffet,
+// nunca recebeu dinheiro, não é de delivery e não tem cartão do pinpad ligado.
+// Em 05/12/2026 sete ficaram abertas depois do almoço: cinco cupons da balança
+// com o buffet excluído ("emitida errado") e dois cartões abertos sem lançar
+// nada. Com `motivo`, cada uma fica registrada em Cancelados; sem motivo não
+// registra (quem chamou já registrou o buffet excluído). Na dúvida (qualquer
+// consulta que falhe), não apaga nada. Devolve os números apagados.
+async function apagarComandasVazias(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  ids: string[],
+  motivo: string | null,
+) {
+  const apagadas: number[] = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const lote = ids.slice(i, i + 50);
+    const { data: coms, error: e0 } = await supabase
+      .from("pdv_comandas")
+      .select("id, numero, mesa, valor_buffet, buffet_pago, buffet_valor_pago, buffet_base_pago")
+      .in("id", lote)
+      .eq("status", "aberta");
+    if (e0) continue;
+    const semBuffet = ((coms ?? []) as { id: string; numero: number; mesa: string | null; valor_buffet: number | null; buffet_pago: boolean | null; buffet_valor_pago: number | null; buffet_base_pago: number | null }[])
+      .filter((c) => !(Number(c.valor_buffet ?? 0) > 0.005) && !c.buffet_pago && !(Number(c.buffet_valor_pago ?? 0) > 0.005) && !(Number(c.buffet_base_pago ?? 0) > 0.005));
+    if (semBuffet.length === 0) continue;
+    const cand = semBuffet.map((c) => c.id);
+    const [itens, dels, movs, movsVarias, tef] = await Promise.all([
+      supabase.from("pdv_comanda_itens").select("comanda_id").in("comanda_id", cand),
+      supabase.from("delivery_pedidos").select("comanda_id").in("comanda_id", cand),
+      supabase.from("pdv_caixa_mov").select("comanda_id").in("comanda_id", cand),
+      supabase.from("pdv_caixa_mov").select("comanda_ids").overlaps("comanda_ids", cand),
+      supabase.from("tef_transacoes").select("comanda_ids").overlaps("comanda_ids", cand),
+    ]);
+    if (itens.error || dels.error || movs.error || movsVarias.error || tef.error) continue;
+    const ocupadas = new Set<string>();
+    for (const l of [...(itens.data ?? []), ...(dels.data ?? []), ...(movs.data ?? [])]) if (l.comanda_id) ocupadas.add(l.comanda_id as string);
+    for (const l of [...(movsVarias.data ?? []), ...(tef.data ?? [])]) for (const id of (l.comanda_ids as string[] | null) ?? []) ocupadas.add(id);
+    const vazias = semBuffet.filter((c) => !ocupadas.has(c.id));
+    if (vazias.length === 0) continue;
+    // Só apaga se continuar aberta e sem buffet (alguém pode ter pesado agora).
+    const { data: sumiram } = await supabase
+      .from("pdv_comandas")
+      .delete()
+      .in("id", vazias.map((c) => c.id))
+      .eq("status", "aberta")
+      .eq("buffet_pago", false)
+      .or("valor_buffet.is.null,valor_buffet.eq.0")
+      .select("id");
+    const foram = new Set(((sumiram ?? []) as { id: string }[]).map((x) => x.id));
+    const ok = vazias.filter((c) => foram.has(c.id));
+    if (ok.length === 0) continue;
+    apagadas.push(...ok.map((c) => c.numero));
+    if (motivo) {
+      const { data: userData } = await supabase.auth.getUser();
+      await supabase.from("pdv_comandas_excluidas").insert(
+        ok.map((c) => ({ comanda_numero: c.numero, mesa: c.mesa ?? null, valor: 0, motivo, excluido_por: userData.user?.id ?? null })),
+      );
+    }
+  }
+  return apagadas;
+}
+
 // Exclui o buffet que sobrou em aberto na comanda. Na 334 de 05/11 o caixa cobrou
 // o produto "Buffet Livre" no lugar dele e a comanda ficou aberta, sem ter como
 // tirar. Buffet com pagamento não sai por aqui; o motivo fica em Cancelados.
@@ -1013,11 +1074,15 @@ export async function removerBuffetComanda(comandaId: string, motivo: string) {
 
   // Era o que faltava de uma comanda já paga: fecha.
   await fecharSeJaRecebeu(supabase, comandaId);
+  // Cupom da balança que ficou sem nada (peso errado, emitido sem querer) não
+  // tem por que ficar aberto: some. O buffet excluído já está em Cancelados.
+  // Comanda de mesa fica: o cliente está sentado e ainda pode pedir.
+  const apagada = c.mesa === "Balança" && (await apagarComandasVazias(supabase, [comandaId], null)).length > 0;
   revalidatePath("/salao");
   revalidatePath("/salao/caixa");
   revalidatePath("/salao/cancelados");
-  revalidatePath(`/salao/comandas/${comandaId}`);
-  return { ok: true as const };
+  if (!apagada) revalidatePath(`/salao/comandas/${comandaId}`);
+  return { ok: true as const, apagada };
 }
 
 
@@ -2277,6 +2342,26 @@ export async function fecharCaixaZ(caixaId: string, dinheiroContado: number, obs
       obs: obs || null,
     })
     .eq("id", caixaId);
+
+  // Caixa fechado: comanda aberta sem nada dentro há mais de meia hora (cartão
+  // aberto por engano, cupom que ficou vazio) não passa pro turno seguinte.
+  // Fica em Cancelados com valor zero. Se falhar, o fechamento vale igual.
+  try {
+    const { data: paradas } = await supabase
+      .from("pdv_comandas")
+      .select("id")
+      .eq("status", "aberta")
+      .lt("aberta_em", new Date(Date.now() - 30 * 60 * 1000).toISOString())
+      .or("valor_buffet.is.null,valor_buffet.eq.0")
+      .limit(300);
+    const idsParadas = ((paradas as { id: string }[]) ?? []).map((x) => x.id);
+    if (idsParadas.length > 0) {
+      await apagarComandasVazias(supabase, idsParadas, "Vazia: apagada ao fechar o caixa");
+      revalidatePath("/salao");
+    }
+  } catch {
+    // limpeza é um extra: não pode impedir o fechamento
+  }
 
   // Cupom do fechamento direto na impressora da NFC-e (Central de Impressões),
   // sem abrir a janela de impressão do navegador.

@@ -30,7 +30,9 @@ export function ExcluirBuffet({ comandaId, valor }: { comandaId: string; valor: 
           void avisar(r.mensagem);
           return;
         }
-        router.refresh();
+        // Cupom da balança que ficou vazio é apagado: volta pro caixa.
+        if (r.apagada) router.replace("/salao/caixa");
+        else router.refresh();
       }}
       aria-label="Excluir o buffet"
       className="flex h-11 w-11 items-center justify-center rounded-controle text-texto-fraco hover:bg-urgente-fundo hover:text-urgente-texto"
