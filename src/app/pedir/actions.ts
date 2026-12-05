@@ -123,7 +123,9 @@ export async function saldoCashbackPublico(telefone: string) {
   if (!c?.ativo || !(c.canais ?? []).includes("app")) return null;
   // SEC-08: saldo de outra pessoa não aparece (nem pode ser usado) noutro aparelho.
   if (!(await aparelhoReconhece(admin, empresaId, fone))) return null;
-  const { data: cli } = await admin.from("clientes").select("id").eq("empresa_id", empresaId).in("telefone_digitos", foneCandidatos(fone)).limit(1).maybeSingle();
+  const { data: cli } = await admin.from("clientes").select("id, sem_beneficios").eq("empresa_id", empresaId).in("telefone_digitos", foneCandidatos(fone)).limit(1).maybeSingle();
+  // Cliente sem benefícios (convênio): o app nem fala de cashback.
+  if ((cli as { sem_beneficios?: boolean } | null)?.sem_beneficios) return null;
   const base = { percentual: Number(c.percentual), maxResgate: c.max_resgate != null ? Number(c.max_resgate) : null };
   if (!cli?.id) return { ...base, saldo: 0, venceEm: null as string | null, venceValor: 0 };
   const { data: saldo } = await admin.rpc("cashback_saldo", { p_cliente: cli.id });
@@ -361,6 +363,13 @@ export async function enviarPedidoPublico(d: {
     if (!rc.ok) return { ok: false as const, mensagem: rc.mensagem };
     cupom = { codigo: rc.cupom.codigo, tipo: rc.cupom.tipo, valor: Number(rc.cupom.valor), minimo: rc.cupom.minimo != null ? Number(rc.cupom.minimo) : null };
     cupomId = rc.cupom.id;
+    // Cliente sem benefícios (convênio) não usa cupom (05/12/2026).
+    if (clienteId) {
+      const { data: sb } = await admin.from("clientes").select("sem_beneficios").eq("id", clienteId).maybeSingle();
+      if ((sb as { sem_beneficios?: boolean } | null)?.sem_beneficios) {
+        return { ok: false as const, mensagem: `O cupom ${rc.cupom.codigo} não vale para o seu cadastro. Tire o cupom e envie de novo.` };
+      }
+    }
     // DEL-11: "uma vez por cliente" (pelo telefone), sem contar pedido cancelado.
     if (rc.cupom.uma_vez_por_cliente) {
       const { count } = await admin.from("delivery_pedidos").select("id", { count: "exact", head: true })

@@ -7,6 +7,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { salvarCliente, excluirCliente } from "./actions";
 import { Janela } from "@/components/janela";
+import { CashbackJanela } from "./cashback-janela";
+
+const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const soDigitos = (s: string | null | undefined) => String(s ?? "").replace(/\D/g, "");
 
 export type Cliente = {
   id: string;
@@ -27,6 +31,8 @@ export type Cliente = {
   aceita_promocoes?: boolean | null;
   nascimento?: string | null;
   aceita_aniversario?: boolean;
+  sem_beneficios?: boolean;
+  sem_beneficios_motivo?: string | null;
 };
 
 const campo =
@@ -51,8 +57,13 @@ function F({
   );
 }
 
-export function ClientesClient({ clientes, buscaInicial = "" }: { clientes: Cliente[]; buscaInicial?: string }) {
+export function ClientesClient({ clientes, buscaInicial = "", saldos = {}, souDono = false }: { clientes: Cliente[]; buscaInicial?: string; saldos?: Record<string, number>; souDono?: boolean }) {
   const [busca, setBusca] = useState(buscaInicial);
+  const [filtro, setFiltro] = useState<"todos" | "cashback" | "sem">("todos");
+  const [cashbackDe, setCashbackDe] = useState<Cliente | null>(null);
+  const [saldoLocal, setSaldoLocal] = useState<Record<string, number>>({});
+  const saldoDe = (id: string) => saldoLocal[id] ?? saldos[id] ?? 0;
+  const [semBenef, setSemBenef] = useState(false);
   const [editando, setEditando] = useState<Cliente | null>(null);
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -71,11 +82,13 @@ export function ClientesClient({ clientes, buscaInicial = "" }: { clientes: Clie
   }
 
   const q = busca.trim().toLowerCase();
-  const filtrados = q
-    ? clientes.filter(
-        (c) => c.nome.toLowerCase().includes(q) || (c.cpf_cnpj ?? "").includes(q),
-      )
-    : clientes;
+  const qDig = soDigitos(q);
+  const nCashback = clientes.filter((c) => saldoDe(c.id) > 0).length;
+  const nSem = clientes.filter((c) => c.sem_beneficios).length;
+  const filtrados = clientes
+    .filter((c) => filtro === "todos" || (filtro === "cashback" ? saldoDe(c.id) > 0 : !!c.sem_beneficios))
+    .filter((c) => !q || c.nome.toLowerCase().includes(q) || (c.cpf_cnpj ?? "").includes(q) || (qDig.length >= 4 && soDigitos(c.telefone).includes(qDig)));
+  const abrir = (c: Cliente | null) => { setEditando(c); setSemBenef(!!c?.sem_beneficios); setAberto(true); };
 
   return (
     <div className="pagina">
@@ -83,25 +96,31 @@ export function ClientesClient({ clientes, buscaInicial = "" }: { clientes: Clie
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="titulo-pagina">Clientes</h1>
-          <p className="mt-1 text-sm text-texto-suave">Para emitir NF-e com o cliente (CNPJ/CPF).</p>
+          <p className="mt-1 text-sm text-texto-suave">Cadastro, cashback de cada um e quem fica sem benefícios (convênio).</p>
         </div>
         <button
-          onClick={() => {
-            setEditando(null);
-            setAberto(true);
-          }}
+          onClick={() => abrir(null)}
           className="btn-principal min-h-11 px-4 text-sm"
         >
           + Novo cliente
         </button>
       </div>
 
-      <input aria-label="Buscar por nome ou CNPJ/CPF"
-        value={busca}
-        onChange={(e) => setBusca(e.target.value)}
-        placeholder="Buscar por nome ou CNPJ/CPF..."
-        className={`${campo} mt-4 max-w-md`}
-      />
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <input aria-label="Buscar por nome, telefone ou CNPJ/CPF"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Buscar por nome, telefone ou CNPJ/CPF..."
+          className={`${campo} max-w-md flex-1`}
+        />
+        {([["todos", "Todos", clientes.length], ["cashback", "Com cashback", nCashback], ["sem", "Sem benefícios", nSem]] as const).map(([k, rot, n]) => (
+          <button key={k} type="button" onClick={() => setFiltro(k)} aria-pressed={filtro === k}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold ${filtro === k ? "bg-texto text-painel-cartao" : "bg-painel-cartao text-texto shadow-sm"}`}>
+            {rot}
+            <span className={`rounded-full px-2 py-0.5 text-xs font-numero ${filtro === k ? "bg-primaria text-marca-sobre-primaria" : "bg-superficie-suave text-texto-suave"}`}>{n}</span>
+          </button>
+        ))}
+      </div>
 
       <div className="mt-4 overflow-hidden rounded-cartao bg-painel-cartao">
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
@@ -110,21 +129,18 @@ export function ClientesClient({ clientes, buscaInicial = "" }: { clientes: Clie
               {filtrados.map((c) => (
                 <tr key={c.id} className="">
                   <td className="px-4 py-3">
-                    <div className="font-medium text-texto">{c.nome}</div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-texto">{c.nome}</span>
+                      {saldoDe(c.id) > 0 && <span className="pilula">Cashback {brl(saldoDe(c.id))}</span>}
+                      {c.sem_beneficios && <span className="pilula pilula-neutra" title={c.sem_beneficios_motivo ?? undefined}>Sem benefícios</span>}
+                    </div>
                     <div className="text-xs text-texto-fraco">
-                      {[c.cpf_cnpj, c.municipio, c.uf].filter(Boolean).join(" · ")}
+                      {[c.telefone, c.cpf_cnpj, c.municipio, c.uf].filter(Boolean).join(" · ")}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
-                    <button
-                      onClick={() => {
-                        setEditando(c);
-                        setAberto(true);
-                      }}
-                      className="btn-mini mr-1"
-                    >
-                      Editar
-                    </button>
+                    <button onClick={() => setCashbackDe(c)} className="btn-mini mr-1">Cashback</button>
+                    <button onClick={() => abrir(c)} className="btn-mini mr-1">Editar</button>
                     <BotaoAcao
                       className="btn-mini btn-perigo"
                       aoClicar={async () => {
@@ -153,6 +169,16 @@ export function ClientesClient({ clientes, buscaInicial = "" }: { clientes: Clie
           </table>
         </div>
       </div>
+
+      {cashbackDe && (
+        <CashbackJanela
+          cliente={{ id: cashbackDe.id, nome: cashbackDe.nome }}
+          souDono={souDono}
+          semBeneficios={!!cashbackDe.sem_beneficios}
+          onFechar={() => setCashbackDe(null)}
+          onMudou={(s) => setSaldoLocal((m) => ({ ...m, [cashbackDe.id]: s }))}
+        />
+      )}
 
       {aberto && (
         <Janela>
@@ -201,6 +227,18 @@ export function ClientesClient({ clientes, buscaInicial = "" }: { clientes: Clie
               <label className="flex items-center gap-2 self-end pb-3 text-sm">
                 <input type="checkbox" name="aceita_aniversario" defaultChecked={!!editando?.aceita_aniversario} className="h-4 w-4" /> Quer promoção de aniversário
               </label>
+            </div>
+            <div className={`mt-3 rounded-cartao p-3 ${semBenef ? "bg-destaque" : "bg-superficie-suave"}`}>
+              <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                <input type="checkbox" name="sem_beneficios" checked={semBenef} onChange={(e) => setSemBenef(e.target.checked)} className="h-5 w-5" style={{ accentColor: "var(--marca-primaria)" }} />
+                <span>
+                  <span className="block font-semibold text-texto">Sem benefícios {semBenef ? "(ligado)" : "(desligado)"}</span>
+                  <span className="block text-xs text-texto-suave">Para cliente de convênio: não recebe promoção pelo WhatsApp, não ganha nem usa cashback e não usa cupom no app.{editando && saldoDe(editando.id) > 0 && !editando.sem_beneficios ? ` Ao salvar, o saldo de ${brl(saldoDe(editando.id))} é zerado.` : ""}</span>
+                </span>
+              </label>
+              {semBenef && (
+                <input name="sem_beneficios_motivo" defaultValue={editando?.sem_beneficios_motivo ?? ""} maxLength={120} placeholder="Motivo (ex.: convênio Kern)" className={`${campo} mt-2`} />
+              )}
             </div>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <F nome="cep" label="CEP" def={editando?.cep} />

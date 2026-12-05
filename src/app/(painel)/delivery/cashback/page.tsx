@@ -18,8 +18,8 @@ type Config = {
   canais: string[]; formas_excluidas: string[]; sem_combos: boolean; sem_promos: boolean;
 };
 type Mov = {
-  id: string; tipo: "credito" | "resgate"; valor: number; restante: number | null; expira_em: string | null;
-  estornado_em: string | null; criado_em: string; pedido_id: string | null;
+  id: string; tipo: "credito" | "resgate" | "ajuste"; valor: number; restante: number | null; expira_em: string | null;
+  estornado_em: string | null; criado_em: string; pedido_id: string | null; obs: string | null; criado_por: string | null;
   clientes: { nome: string | null } | { nome: string | null }[] | null;
 };
 
@@ -32,7 +32,7 @@ export default async function CashbackPage() {
   const [{ data: cfgRow }, { data: movRows }, { data: ativos }, formasDelivery, formasApp] = await Promise.all([
     supabase.from("cashback_config").select("*").maybeSingle(),
     supabase.from("cashback_mov")
-      .select("id, tipo, valor, restante, expira_em, estornado_em, criado_em, pedido_id, clientes(nome)")
+      .select("id, tipo, valor, restante, expira_em, estornado_em, criado_em, pedido_id, obs, criado_por, clientes(nome)")
       .order("criado_em", { ascending: false }).limit(30),
     supabase.from("cashback_mov").select("cliente_id, restante")
       .eq("tipo", "credito").is("estornado_em", null).gt("restante", 0).gt("expira_em", agora),
@@ -140,8 +140,10 @@ export default async function CashbackPage() {
             {movs.map((m) => {
               const cli = Array.isArray(m.clientes) ? m.clientes[0] : m.clientes;
               const desc = m.tipo === "credito"
-                ? `Ganhou${m.expira_em ? ` · vale até ${new Date(m.expira_em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : ""}${m.estornado_em ? " · desfeito" : ""}`
-                : `Usou num pedido${m.estornado_em ? " · devolvido (cancelado)" : ""}`;
+                ? `${m.criado_por ? `Colocado à mão${m.obs ? `: ${m.obs}` : ""}` : "Ganhou"}${m.expira_em ? ` · vale até ${new Date(m.expira_em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : ""}${m.estornado_em ? " · desfeito" : ""}`
+                : m.tipo === "ajuste"
+                  ? `Tirado à mão${m.obs ? `: ${m.obs}` : ""}`
+                  : `Usou num pedido${m.estornado_em ? " · devolvido (cancelado)" : ""}`;
               return (
                 <tr key={m.id} className={m.estornado_em ? "opacity-50" : ""}>
                   <td className="px-3 py-2 text-texto-suave">{dataHora(m.criado_em)}</td>

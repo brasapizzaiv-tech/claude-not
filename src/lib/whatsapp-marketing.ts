@@ -91,6 +91,11 @@ export async function rodarDisparos() {
     const { count: hoje } = await admin.from("wpp_envios").select("id", { count: "exact", head: true })
       .eq("empresa_id", emp).in("status", ["enviada", "entregue", "lida"]).gte("enviado_em", inicioDoDiaSP());
     let restante = Math.min(POR_RODADA, Math.max(0, cfg.limite_dia - (hoje ?? 0)));
+    // Cliente "sem benefícios" (convênio) não recebe promoção (05/12/2026).
+    const bloqueados = new Set(
+      (await buscarTodas<{ id: string }>((de, ate) => admin.from("clientes").select("id").eq("empresa_id", emp).eq("sem_beneficios", true).order("id").range(de, ate)))
+        .map((x) => x.id),
+    );
 
     // ---------- gatilhos (primeiro: são respostas a algo que o cliente fez)
     if (restante > 0 && dentroDaJanela(cfg.auto_hora_ini, cfg.auto_hora_fim, hhmm)) {
@@ -103,6 +108,7 @@ export async function rodarDisparos() {
         const { data: cands } = await admin.rpc("wpp_candidatos", { p_empresa: emp, p_chave: g.chave, p_dias: g.dias ?? GATILHOS.find((x) => x.chave === g.chave)?.dias?.padrao ?? 0, p_intervalo: cfg.intervalo_auto_dias });
         for (const c of ((cands ?? []) as { cliente_id: string; nome: string; telefone: string; ref: string; extra: Record<string, unknown> | null }[])) {
           if (restante <= 0) break;
+          if (bloqueados.has(c.cliente_id)) continue;
           const { data: novo } = await admin.from("wpp_envios").insert({
             empresa_id: emp, gatilho: g.chave, ref: c.ref, cliente_id: c.cliente_id, telefone: c.telefone, nome: c.nome, modelo: g.modelo, status: "fila",
           }).select("id").maybeSingle();
@@ -134,7 +140,7 @@ export async function rodarDisparos() {
         const pub = await buscarTodas<{ cliente_id: string; nome: string; telefone: string }>((de, ate) =>
           admin.rpc("wpp_publico", { p_empresa: emp, p_tipo: c.publico?.tipo ?? "todos", p_dias: c.publico?.dias ?? null, p_min: c.publico?.min ?? null }).order("cliente_id").range(de, ate),
         );
-        const linhas = pub.map((p) => ({
+        const linhas = pub.filter((p) => !bloqueados.has(p.cliente_id)).map((p) => ({
           empresa_id: emp, campanha_id: c.id, cliente_id: p.cliente_id, telefone: p.telefone, nome: p.nome, modelo: c.modelo, status: "fila",
         }));
         // Índice único (campanha, cliente): se uma rodada anterior caiu no meio, o
@@ -146,6 +152,11 @@ export async function rodarDisparos() {
       const { data: fila } = await admin.from("wpp_envios").select("id, cliente_id, telefone, nome").eq("campanha_id", c.id).eq("status", "fila").limit(restante);
       const link = linkCardapio({ campanhaId: c.id, cupom: c.cupom });
       for (const e of (fila ?? []) as { id: string; cliente_id: string | null; telefone: string; nome: string | null }[]) {
+        // Marcado sem benefícios depois de a lista ser montada: pula.
+        if (e.cliente_id && bloqueados.has(e.cliente_id)) {
+          await admin.from("wpp_envios").update({ status: "pulada", erro: "cliente sem benefícios" }).eq("id", e.id);
+          continue;
+        }
         let saldo: number | null = null;
         if (c.variaveis.includes("cashback_saldo") && e.cliente_id) {
           const { data: s } = await admin.rpc("cashback_saldo", { p_cliente: e.cliente_id });

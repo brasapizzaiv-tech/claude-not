@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { ClientesClient, type Cliente } from "./client";
+import { perfilDaSessao } from "@/lib/sessao";
 
 export default async function ClientesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
@@ -14,5 +15,17 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
     todos.push(...lote);
     if (lote.length < 1000) break;
   }
-  return <ClientesClient clientes={todos} buscaInicial={(q ?? "").slice(0, 80)} />;
+  // Saldo de cashback de cada um (só os créditos em aberto — poucas linhas).
+  const saldos: Record<string, number> = {};
+  const agora = new Date().toISOString();
+  for (let de = 0; ; de += 1000) {
+    const { data } = await supabase.from("cashback_mov").select("cliente_id, restante")
+      .eq("tipo", "credito").is("estornado_em", null).gt("restante", 0).gt("expira_em", agora)
+      .order("id").range(de, de + 999);
+    const lote = (data as { cliente_id: string; restante: number }[]) ?? [];
+    for (const r of lote) saldos[r.cliente_id] = Math.round(((saldos[r.cliente_id] ?? 0) + Number(r.restante)) * 100) / 100;
+    if (lote.length < 1000) break;
+  }
+  const souDono = (await perfilDaSessao())?.papel === "dono";
+  return <ClientesClient clientes={todos} buscaInicial={(q ?? "").slice(0, 80)} saldos={saldos} souDono={souDono} />;
 }
