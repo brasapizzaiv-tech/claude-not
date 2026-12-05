@@ -1458,6 +1458,135 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
   return { ok: true as const, tefTransacaoId };
 }
 
+// Retirada paga em VÁRIAS formas (05/12/2026, pedido do Rafael): duas pessoas
+// dividem a conta e cada uma passa o seu cartão. A tela usa o mesmo painel de
+// pagamentos do caixa do salão, então cada parte pode ir pro pinpad (cartão ou
+// Pix na maquininha) e a forma com código (Juntos) leva o código na observação.
+// Um movimento no caixa por pagamento. Só RETIRADA: a entrega continua com o
+// motoboy e com o "Dividir em duas formas" de sempre.
+export type PagamentoVarios = {
+  forma: string;
+  valor: number;
+  bandeira?: string | null;
+  observacao?: string | null;
+  tef?: (TefDaVenda & { semContaId?: string | null }) | null;
+};
+export async function receberRetiradaVarios(id: string, lista: PagamentoVarios[]) {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const pagamentos = (Array.isArray(lista) ? lista : [])
+    .map((x) => ({
+      forma: String(x?.forma ?? "").trim(),
+      valor: r2(Number(x?.valor)),
+      bandeira: (x?.bandeira ?? "").toString().trim().slice(0, 30) || null,
+      observacao: (x?.observacao ?? "").toString().trim().slice(0, 200) || null,
+      tef: x?.tef ?? null,
+    }))
+    .filter((x) => x.forma && Number.isFinite(x.valor) && x.valor > 0);
+  if (pagamentos.length === 0) return { ok: false as const, mensagem: "Lance pelo menos um pagamento." };
+  if (pagamentos.length > 12) return { ok: false as const, mensagem: "Pagamentos demais numa conta só (máximo 12)." };
+
+  const formasT = await formasParaTipo();
+  for (const pg of pagamentos) {
+    const f = formasT.find((x) => x.nome === pg.forma);
+    if (!f) return { ok: false as const, mensagem: `Forma "${pg.forma}" não encontrada.` };
+    if (["saldo", "equipe", "cortesia", "vale_presente"].includes(f.tipo)) {
+      return { ok: false as const, mensagem: `"${pg.forma}" não entra no pagamento em várias formas. Receba inteiro nessa forma.` };
+    }
+    if (f.pedeCodigo && !pg.observacao) return { ok: false as const, mensagem: `Preencha o ${f.pedeCodigo.toLowerCase()} do ${pg.forma}.` };
+  }
+
+  const { data: ped } = await supabase
+    .from("delivery_pedidos")
+    .select("id, comanda_id, cliente_id, nome, tipo, desconto, pago, status, numero_turno, pdv_comandas(numero)")
+    .eq("id", id)
+    .maybeSingle();
+  if (!ped) return { ok: false as const, mensagem: `Pedido não encontrado.` };
+  const p = ped as { comanda_id: string | null; cliente_id: string | null; nome: string; tipo: string; desconto: number | null; pago: boolean; status: string; numero_turno: number | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
+  if (p.tipo !== "retirada") return { ok: false as const, mensagem: `Várias formas na maquininha é só pra retirada. Na entrega, use "Dividir em duas formas".` };
+  if (p.status === "cancelado") return { ok: false as const, mensagem: `Este pedido está cancelado.` };
+  if (p.pago) return { ok: false as const, mensagem: `Este pedido já está pago.` };
+  const com = Array.isArray(p.pdv_comandas) ? p.pdv_comandas[0] : p.pdv_comandas;
+  const numero = p.numero_turno ?? com?.numero ?? null;
+
+  const { data: itensRaw } = p.comanda_id
+    ? await supabase.from("pdv_comanda_itens").select("id, qtd, preco_unit, pago").eq("comanda_id", p.comanda_id)
+    : { data: [] as { id: string; qtd: number; preco_unit: number | null; pago: boolean }[] };
+  const itens = (itensRaw as { id: string; qtd: number; preco_unit: number | null; pago: boolean }[]) ?? [];
+  if (itens.some((i) => i.pago)) return { ok: false as const, mensagem: `Este pedido já tem item recebido no caixa do salão. Confira por lá.` };
+  const total = r2(itens.reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit || 0), 0) - Number(p.desconto ?? 0));
+  const soma = r2(pagamentos.reduce((s, x) => s + x.valor, 0));
+  if (Math.abs(soma - total) > 0.009) {
+    return { ok: false as const, mensagem: `Os pagamentos somam ${soma.toFixed(2).replace(".", ",")}, mas o pedido é ${total.toFixed(2).replace(".", ",")}. Atualize a tela e confira.` };
+  }
+
+  // "Recebido sem conta" usado aqui: ainda está livre? (Senão contaria o mesmo dinheiro duas vezes.)
+  const semContaIds = pagamentos.map((x) => x.tef?.semContaId).filter((x): x is string => !!x);
+  if (semContaIds.length > 0) {
+    const { data: livres } = await supabase.from("tef_transacoes").select("id").in("id", semContaIds).is("mov_id", null);
+    if (((livres as { id: string }[] | null) ?? []).length < new Set(semContaIds).size) {
+      return { ok: false as const, mensagem: "Um pagamento de \"Recebido sem conta\" já foi usado em outra venda. Tire ele desta conta e confira a lista." };
+    }
+  }
+
+  const { data: cx } = await supabase.from("pdv_caixas").select("id").eq("status", "aberto").order("aberto_em", { ascending: false }).limit(1).maybeSingle();
+  if (!cx?.id) return { ok: false as const, mensagem: `O caixa está fechado. Abra o caixa antes de receber.` };
+
+  // Mesma trava do receberDelivery: marca pago ANTES de lançar, só se ninguém marcou.
+  const { data: pegou } = await supabase.from("delivery_pedidos").update({ pago: true }).eq("id", id).eq("pago", false).select("id");
+  if (!pegou || pegou.length === 0) {
+    return { ok: false as const, mensagem: `Este pedido acabou de ser recebido (em outra tela?). Nada foi lançado de novo: atualize a tela.` };
+  }
+  // Um movimento por pagamento; se um falhar, sai tudo e o pedido volta a "não pago".
+  const movIds: string[] = [];
+  const desfazer = async () => {
+    if (movIds.length) await supabase.from("pdv_caixa_mov").delete().in("id", movIds);
+    await supabase.from("delivery_pedidos").update({ pago: false }).eq("id", id);
+  };
+  for (const pg of pagamentos) {
+    const { data: mov, error } = await supabase.from("pdv_caixa_mov").insert({
+      caixa_id: cx.id, tipo: "venda", descricao: `Delivery #${numero ?? "?"} · ${p.nome}`, forma_pagamento: pg.forma, valor: pg.valor, comanda_id: p.comanda_id,
+      ...(pg.observacao ? { observacao: pg.observacao } : {}),
+      ...(pg.tef ? camposTefDoMov(pg.tef, pg.bandeira) : pg.bandeira ? { bandeira: pg.bandeira } : {}),
+    }).select("id").maybeSingle();
+    if (error || !mov) {
+      await desfazer();
+      return { ok: false as const, mensagem: `Não consegui lançar no caixa. Confira a internet e tente de novo.` };
+    }
+    movIds.push((mov as { id: string }).id);
+  }
+
+  const tefRegistros: { idAgente: string; transacaoId: string }[] = [];
+  for (let i = 0; i < pagamentos.length; i++) {
+    const t = pagamentos[i].tef;
+    if (!t) continue;
+    const transacaoId = await registrarTefDaVenda(supabase, { caixaId: cx.id, movId: movIds[i], comandaIds: p.comanda_id ? [p.comanda_id] : [], valor: pagamentos[i].valor, tef: t });
+    if (transacaoId) tefRegistros.push({ idAgente: t.idAgente, transacaoId });
+  }
+  for (const i of itens) {
+    const v = r2(Number(i.qtd) * Number(i.preco_unit || 0));
+    await supabase.from("pdv_comanda_itens").update({ valor_pago: v, base_pago: v, pago: true }).eq("id", i.id);
+  }
+  // No pedido fica o resumo por forma (dois cartões de crédito = uma linha só).
+  const porForma = new Map<string, number>();
+  for (const pg of pagamentos) porForma.set(pg.forma, r2((porForma.get(pg.forma) ?? 0) + pg.valor));
+  const partes: Parte[] = [...porForma].map(([forma, valor]) => ({ forma, valor }));
+  const forma = nomesPartes(partes);
+  if (p.comanda_id) {
+    await supabase.from("pdv_comandas").update({
+      status: "fechada", fechada_em: new Date().toISOString(), forma_pagamento: forma, servico: 0,
+      ...(p.cliente_id ? { cliente_id: p.cliente_id } : {}),
+    }).eq("id", p.comanda_id);
+  }
+  await supabase.from("delivery_pedidos").update({ pago: true, forma_pagamento: forma, pagamentos: partes.length >= 2 ? partes : null }).eq("id", id);
+
+  revalidatePath("/delivery");
+  revalidatePath(`/delivery/${id}`);
+  revalidatePath("/salao/caixa");
+  return { ok: true as const, tefRegistros };
+}
+
 // Cashback (Etapa 6): configuração da empresa. Uma linha por empresa.
 export async function salvarCashback(formData: FormData) {
   await exigirAcesso("/delivery");

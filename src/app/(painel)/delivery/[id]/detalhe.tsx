@@ -10,6 +10,7 @@ import { adicionarItensRetirada, alterarTelefonePedido, buscarItensAvulsos, defi
 import { dividir, textoPartes, type Parte } from "@/lib/pagamento-dividido";
 import { codigoDaForma, formaPelaBandeira, tefDoTipo, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 import { CobrarPinpad, useAgenteTef } from "@/components/cobrar-pinpad";
+import { ReceberVarios } from "./receber-varios";
 import { emitirNfceComanda } from "../../salao/fiscal-actions";
 
 export type PedidoDetalhe = {
@@ -71,6 +72,10 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
   // Forma com código (Juntos) entra no dividido; o código é pedido embaixo.
   const formasDividir = formas.filter((f) => !["saldo", "equipe"].includes(f.tipo));
   const [dividirOn, setDividirOn] = useState(() => !!p.pagamentos);
+  // Retirada: o dividido abre o painel de pagamentos do caixa (várias formas,
+  // cada uma pode ir pro pinpad). Entrega segue com as duas formas de sempre.
+  const variosOn = dividirOn && p.tipo === "retirada";
+  const formasVarios = formas.filter((f) => !["saldo", "equipe", "cortesia", "vale_presente"].includes(f.tipo));
   const [forma2, setForma2] = useState(() => p.pagamentos?.[1]?.forma ?? formasDividir.find((f) => f.nome !== formaSel)?.nome ?? "");
   const [valor1, setValor1] = useState(() => (p.pagamentos?.[0]?.valor ? String(p.pagamentos[0].valor).replace(".", ",") : ""));
   const faltaQuem = (tipoSel === "equipe" && !colabId) || (tipoSel === "saldo" && !p.clienteId) || (!!pedeCodigo && !codigo.trim());
@@ -305,28 +310,35 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             ) : (
               <div className="space-y-2">
                 <div className="text-xs text-texto-suave">Cliente disse: <b>{p.pagamentos?.length ? textoPartes(p.pagamentos) : p.formaPagamento ?? "não informado"}</b>{tipoDe(p.formaPagamento, formas) === "dinheiro" && p.trocoPara ? ` · troco para ${brl(p.trocoPara)}` : ""}</div>
+                {!variosOn && (
                 <select value={formaSel} onChange={(e) => { setFormaSel(e.target.value); setColabId(""); }} className="campo w-full">
                   {formas.map((f) => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
                 </select>
-                {tipoSel === "equipe" && (
+                )}
+                {!variosOn && tipoSel === "equipe" && (
                   <select value={colabId} onChange={(e) => setColabId(e.target.value)} className="campo w-full">
                     <option value="">— funcionário (vai pra Compras internas) —</option>
                     {colaboradores.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
                   </select>
                 )}
-                {pedeCodigo && (
+                {!variosOn && pedeCodigo && (
                   <input value={codigo} onChange={(e) => setCodigo(e.target.value.slice(0, 120))} placeholder={`${pedeCodigo} (obrigatório)`} aria-label={pedeCodigo} className="campo w-full" />
                 )}
-                {tipoSel === "saldo" && !p.clienteId && (
+                {!variosOn && tipoSel === "saldo" && !p.clienteId && (
                   <p className="text-xs text-aviso-texto">Este pedido não está ligado a um cliente cadastrado. Receba no caixa do salão, vinculando o cliente.</p>
                 )}
                 {formasDividir.length > 1 && (
                   <label className="flex min-h-11 items-center gap-2 text-sm text-texto">
                     <input type="checkbox" checked={dividirOn} onChange={(e) => setDividirOn(e.target.checked)} className="h-5 w-5 accent-orange-600" />
-                    Dividir em duas formas (ex.: parte em dinheiro, parte no cartão)
+                    {p.tipo === "retirada"
+                      ? "Dividir o pagamento (várias formas ou pessoas; cartão e Pix vão pra maquininha)"
+                      : "Dividir em duas formas (ex.: parte em dinheiro, parte no cartão)"}
                   </label>
                 )}
-                {dividirOn && (() => {
+                {variosOn && (
+                  <ReceberVarios pedidoId={p.id} numero={p.numero} total={total} formas={formasVarios} aoReceber={() => router.refresh()} />
+                )}
+                {dividirOn && !variosOn && (() => {
                   const v1 = Number(valor1.replace(/\./g, "").replace(",", ".")) || 0;
                   const partes = dividir(total, formaSel, v1, forma2);
                   return (
