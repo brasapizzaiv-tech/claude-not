@@ -66,7 +66,7 @@ export default async function RecebimentoPage({ params }: { params: Promise<{ id
 
   return (
     <div className="pagina">
-      <Link href="/salao/caixa/movimentos" className="btn-mini">← Movimentações</Link>
+      <Link href={`/salao/caixa/movimentos?caixa=${mov.caixa_id}`} className="btn-mini">← Movimentações</Link>
       <h1 className="mt-2 titulo-pagina">Recebimento</h1>
       <p className="mb-4 mt-1 text-sm text-texto-suave">
         {mov.descricao ?? "Venda"} · {dataHora(mov.criado_em)}

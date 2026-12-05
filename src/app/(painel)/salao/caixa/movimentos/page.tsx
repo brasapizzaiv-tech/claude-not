@@ -47,7 +47,18 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
     .limit(15);
   type CaixaRow = { id: string; nome: string; saldo_inicial: number; aberto_em: string; fechado_em: string | null };
   const caixas = (caixasRows as CaixaRow[]) ?? [];
-  const caixa = (caixaParam ? caixas.find((c) => c.id === caixaParam) : undefined) ?? caixas.find((c) => !c.fechado_em) ?? caixas[0];
+  // O caixa pedido pode ser mais antigo que os 15 da lista (o "Detalhe" dos
+  // Fechamentos de 21/11 abria o caixa de hoje, 05/12/2026): busca ele pelo id.
+  let pedido = caixaParam ? caixas.find((c) => c.id === caixaParam) : undefined;
+  if (caixaParam && !pedido && /^[0-9a-f-]{36}$/i.test(caixaParam)) {
+    const { data: um } = await supabase
+      .from("pdv_caixas")
+      .select("id, nome, saldo_inicial, aberto_em, fechado_em")
+      .eq("id", caixaParam)
+      .maybeSingle();
+    pedido = (um as CaixaRow | null) ?? undefined;
+  }
+  const caixa = pedido ?? caixas.find((c) => !c.fechado_em) ?? caixas[0];
   if (!caixa) {
     return (
       <div className="p-4 md:p-6">
