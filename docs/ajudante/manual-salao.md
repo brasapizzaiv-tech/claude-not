@@ -76,7 +76,7 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
    - **Compra da equipe:** escolha o funcionário; vai para Compras internas.
    - **Vale-presente:** digite o código e "Conferir". Vale antigo de papel: "Vale antigo, sem código" e escreva o número no motivo.
    - **Cortesia:** fecha sem entrar dinheiro; motivo obrigatório.
-6. Clique em "Finalizar" (mostra o valor).
+6. Clique em "Finalizar" (mostra o valor). Se a conta tem cartão ou Pix da maquininha e o valor fechou, ela finaliza sozinha, sem o botão.
 7. A tela pergunta "O cliente quer nota fiscal?": "Sim, com CPF/CNPJ", "Sim, sem CPF" ou "Não precisa". Também tem "Imprimir recibo (sem valor fiscal)".
 
 ### Outras tarefas do caixa
@@ -103,7 +103,8 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
 - "Essa conta já tinha sido recebida (outro caixa?)": nada foi lançado de novo; atualize a tela.
 - Item já recebido (inteiro ou em parte) não pode ser dividido nem excluído.
 - Com o pinpad esperando o cliente, não dá para sair da conta: espere ou cancele na maquininha.
-- "Recebido na maquininha sem conta": o cliente pagou no pinpad mas a venda não foi lançada. Se for desta conta, "Usar nesta conta"; se já resolveu à mão, "Já resolvido"; se não é de nenhuma, cancele em Cartões (TEF) para devolver.
+- Com pagamento da maquininha aprovado na conta, não dá para excluir nem dividir item: finalize ou tire o pagamento da lista antes.
+- "Recebido na maquininha sem conta": o cliente pagou no pinpad mas a venda não foi lançada. A linha mostra em qual comanda foi cobrado; se a conta aberta for outra, a tela pergunta antes de usar. Se for desta conta, "Usar nesta conta"; se já resolveu à mão, "Já resolvido"; se não é de nenhuma, cancele em Cartões (TEF) para devolver.
 - Se a conexão cair ao gravar, o cartão é desfeito ("passe de novo quando a conexão voltar"). Cartão já confirmado no pinpad fica em Cartões (TEF) para cancelar lá.
 - "Este caixa já foi fechado. Recarregue a tela do caixa...": a aba estava aberta de antes do fechamento.
 - "Nenhuma impressora marcada pra NFC-e na Central de Impressões": marque uma na Central de impressões.

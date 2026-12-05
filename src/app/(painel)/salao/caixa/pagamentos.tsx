@@ -74,6 +74,12 @@ const BANDEIRAS: { tecla: string; nome: string }[] = [
   { tecla: "S", nome: "Outra" },
 ];
 
+/** A conta em que o pagamento "sem conta" foi cobrado (vem depois do " · " no motivo). */
+function contaDoSemConta(sc: TefSemConta): string | null {
+  const i = sc.motivo.indexOf(" · ");
+  return i >= 0 ? sc.motivo.slice(i + 3).trim() || null : null;
+}
+
 export function PainelPagamentos({
   formas,
   total,
@@ -383,10 +389,20 @@ export function PainelPagamentos({
 
   // Pagamento do pinpad que ficou sem conta entra nesta, já confirmado: a venda
   // liga aquela transação (não cobra de novo nem cria outra).
-  function usarSemConta(sc: TefSemConta) {
+  async function usarSemConta(sc: TefSemConta) {
     setAvisoSemConta(null);
     if (!ativo) { setAvisoSemConta("Escolha os itens da conta antes."); return; }
     if (sc.valor > falta + 0.005) { setAvisoSemConta(`Esse pagamento é de ${brl(sc.valor)} e nesta conta falta ${brl(falta)}.`); return; }
+    // Foi cobrado em outra conta: pergunta antes, pra não pagar a conta de um
+    // cliente com o cartão de outro (05/12/2026).
+    const era = contaDoSemConta(sc);
+    if (era && conta && era !== conta) {
+      const ok = await perguntarSeOk(`Esse pagamento foi feito na ${era}. Usar nesta conta (${conta})?`, {
+        detalhe: "Só use se for o mesmo cliente. Se não for, deixe na lista ou cancele em Cartões (TEF).",
+        okTexto: "Usar nesta conta",
+      });
+      if (!ok) return;
+    }
     const f = (sc.tef.tipo ? formas.find((x) => T.tef(x.nome) === sc.tef.tipo)?.nome : undefined) ?? (forma && T.tef(forma) ? forma : null);
     const tipo = sc.tef.tipo ?? (f ? T.tef(f) : null);
     if (!f || !tipo) { setAvisoSemConta("Não ficou anotado se foi Pix ou cartão: abra a forma certa (ex.: Pix na máquina) e toque de novo em Usar nesta conta."); return; }
@@ -468,7 +484,8 @@ export function PainelPagamentos({
                 <span className="min-w-0 flex-1 text-sm text-texto">
                   <span className="font-semibold">{nomeTef(sc.tef.tipo)}</span> · {horaCurta(sc.criadoEm)}
                   {sc.tef.nsu ? <span className="text-texto-fraco"> · NSU {sc.tef.nsu}</span> : null}
-                  {sc.motivo && <span className="block truncate text-mini text-texto-fraco" title={sc.motivo}>{sc.motivo}</span>}
+                  {contaDoSemConta(sc) && <span className="block text-xs font-semibold text-texto">Cobrado na {contaDoSemConta(sc)}</span>}
+                  {sc.motivo && <span className="block truncate text-mini text-texto-fraco" title={sc.motivo}>{sc.motivo.split(" · ")[0]}</span>}
                 </span>
                 <span className="font-numero font-semibold tabular-nums text-texto">{brl(sc.valor)}</span>
                 <button type="button" onClick={() => usarSemConta(sc)} disabled={!!tefEtapa} className="btn-principal !min-h-11 px-4 text-sm">

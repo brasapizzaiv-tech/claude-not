@@ -143,6 +143,17 @@ export function ReceberVarios({
     });
   }
 
+  // Trava (05/12/2026): pagamento do pinpad na conta e a conta fechou → recebe
+  // sozinho, sem depender do botão (igual ao caixa do salão).
+  const autoRecebidos = useRef(new Set<string>());
+  useEffect(() => {
+    if (proc || pinpadOcupado || Math.abs(falta) > 0.005) return;
+    const doPinpad = pagos.filter((x) => x.tef?.idAgente && !x.tef.semContaId);
+    if (doPinpad.length === 0 || doPinpad.every((x) => autoRecebidos.current.has(x.uid))) return;
+    for (const x of doPinpad) autoRecebidos.current.add(x.uid);
+    receber();
+  });
+
   return (
     <div className="space-y-3 rounded-controle bg-superficie-suave p-3">
       <p className="text-xs text-texto-suave">

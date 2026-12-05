@@ -121,9 +121,17 @@ export function ReceberComandas({
   // Excluir um item da comanda direto do caixa (pede o motivo, como na
   // exclusão de comanda). Some da lista na hora; o servidor confirma no refresh.
   const [excluidos, setExcluidos] = useState<Set<string>>(new Set());
+  // Com cartão ou Pix do pinpad já aprovado nesta conta, os itens não mudam:
+  // o valor cobrado deixaria de bater e a venda não fecharia (05/12/2026).
+  function cartaoNaConta() {
+    if (!pagosRef.current.some((x) => x.tef?.idAgente && !x.tef.semContaId)) return false;
+    void avisar("Tem pagamento da maquininha aprovado nesta conta.", "Finalize a conta, ou tire o pagamento da lista, antes de mexer nos itens.");
+    return true;
+  }
   // Dividir um item em partes (duas pessoas pagam metade cada): vira N linhas.
   async function dividirItem(l: Linha) {
     if (!l.itemId) return;
+    if (cartaoNaConta()) return;
     const resp = await perguntar(`Dividir "${l.nome}" em quantas partes?`, "2");
     if (resp == null) return;
     const partes = Number(resp);
@@ -138,6 +146,7 @@ export function ReceberComandas({
   }
   async function excluirItem(l: Linha) {
     if (!l.itemId) return;
+    if (cartaoNaConta()) return;
     const motivo = await perguntar(`Motivo da exclusão de "${l.nome}" (obrigatório):`, "", { perigo: true, okTexto: "Excluir o item", obrigatorio: true });
     if (motivo == null) return;
     if (motivo.trim().length < 3) { void avisar("Informe o motivo (pelo menos 3 caracteres)."); return; }
@@ -614,6 +623,7 @@ export function ReceberComandas({
           }
         }
         const presos = await desfazerTefs("sem conexão ao gravar a venda");
+        setPagos((l) => l.filter((x) => !x.tef?.idAgente || !!x.tef.semContaId));
         setMsg((comTef.length > 0
           ? "Sem conexão. A cobrança no cartão foi DESFEITA — passe de novo quando a conexão voltar."
           : "Sem conexão. Atualize a tela antes de tentar de novo (pode já ter recebido).") + presos);
@@ -623,6 +633,9 @@ export function ReceberComandas({
       if (!r.ok) {
         const presos = await desfazerTefs(("mensagem" in r && r.mensagem) || "a venda não foi aceita");
         if (presos) await avisar(presos.trim());
+        // O cartão foi desfeito no pinpad (ou guardado em Cartões): sai da lista,
+        // senão um segundo "Finalizar" gravava a venda com um cartão que já voltou.
+        setPagos((l) => l.filter((x) => !x.tef?.idAgente || !!x.tef.semContaId));
       }
       if (r.ok) {
         // Venda gravada → confirma cada cartão no pinpad e registra no sistema,
@@ -672,10 +685,27 @@ export function ReceberComandas({
         setEtapa("nota");
         router.refresh();
       } else {
-        setMsg(("mensagem" in r && r.mensagem) || "Não foi possível receber. Tente de novo.");
+        const desfez = comTef.some((x) => !x.tef!.semContaId && !x.tef!.confirmado);
+        setMsg((("mensagem" in r && r.mensagem) || "Não foi possível receber. Tente de novo.") + (desfez ? " A cobrança no cartão foi DESFEITA: passe de novo." : ""));
       }
     });
   }
+
+  // Trava (05/12/2026, pedido do Rafael): pagamento do pinpad na conta e a conta
+  // fechou → finaliza sozinho. Antes a venda só gravava no botão "Finalizar";
+  // esquecido (ou com F5), o cartão ficava aprovado sem venda e virava "Recebido
+  // sem conta" (R$ 117,13 das comandas 332 + 333 em 05/12). Espera o pinpad
+  // soltar: ele ainda pode avisar que desfez um cartão anterior desta conta.
+  const autoFinalizados = useRef(new Set<string>());
+  useEffect(() => {
+    if (etapa !== "pagamento" || proc || pinpadOcupado || !podeConfirmar) return;
+    // Só quando o que entrou bate com o total (conta zerada não fecha por aqui).
+    if (totalPagar < 0.005 || Math.abs(falta) >= 0.01) return;
+    const doPinpad = pagos.filter((x) => x.tef?.idAgente && !x.tef.semContaId);
+    if (doPinpad.length === 0 || doPinpad.every((x) => autoFinalizados.current.has(x.uid))) return;
+    for (const x of doPinpad) autoFinalizados.current.add(x.uid);
+    confirmar();
+  });
 
   // ---------- etapa da nota (logo depois de receber) ----------
   // Pagamento eletrônico já criou a pendência (fila dos minutos): emitir aqui é
