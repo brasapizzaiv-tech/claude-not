@@ -72,7 +72,7 @@ export const ABAS_RODIZIO: ConjuntoAbas = {
   nome: "Rodízio",
   abas: [
     { rotulo: "Relatório", href: "/cozinha/relatorio" },
-    { rotulo: "Recados da TV", href: "/cozinha/recados" },
+    { rotulo: "Recados e links da TV", href: "/cozinha/recados" },
   ],
 };
 
@@ -226,6 +226,7 @@ export const DESTINOS_SOLTOS: Destino[] = [
   { nome: "PDV balcão", area: "Operação", href: "/pdv", palavras: "balcao venda" },
   { nome: "Cardápio e config", area: "Operação", href: "/salao/cardapio", palavras: "produtos preços sabores pizza" },
   { nome: "Tablet da cozinha", area: "Cozinha", href: "/cozinha", palavras: "kds" },
+  { nome: "Links das TVs (cozinha e saída do rodízio)", area: "Cozinha", href: "/cozinha/recados", palavras: "tv link endereco saida rodizio mapa" },
   { nome: "Balança do buffet", area: "Cozinha", href: "/salao/balanca", palavras: "quilo peso" },
   { nome: "Fichas técnicas", area: "Cozinha", href: "/fichas-tecnicas", palavras: "receitas custo" },
   { nome: "Cotações", area: "Estoque e compras", href: "/cotacoes", palavras: "compras fornecedor preço" },
