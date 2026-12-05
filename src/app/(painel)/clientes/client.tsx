@@ -35,6 +35,9 @@ export type Cliente = {
   sem_beneficios_motivo?: string | null;
 };
 
+/** Compras de antes do sistema (Suitable): pedidos, total e a última data. */
+export type HistoricoDeFora = { pedidos: number; total: number; ultima: string | null };
+
 const campo =
   "campo w-full";
 
@@ -57,7 +60,7 @@ function F({
   );
 }
 
-export function ClientesClient({ clientes, buscaInicial = "", saldos = {}, souDono = false }: { clientes: Cliente[]; buscaInicial?: string; saldos?: Record<string, number>; souDono?: boolean }) {
+export function ClientesClient({ clientes, buscaInicial = "", saldos = {}, historico = {}, souDono = false }: { clientes: Cliente[]; buscaInicial?: string; saldos?: Record<string, number>; historico?: Record<string, HistoricoDeFora>; souDono?: boolean }) {
   const [busca, setBusca] = useState(buscaInicial);
   const [filtro, setFiltro] = useState<"todos" | "cashback" | "sem">("todos");
   const [cashbackDe, setCashbackDe] = useState<Cliente | null>(null);
@@ -137,6 +140,12 @@ export function ClientesClient({ clientes, buscaInicial = "", saldos = {}, souDo
                     <div className="text-xs text-texto-fraco">
                       {[c.telefone, c.cpf_cnpj, c.municipio, c.uf].filter(Boolean).join(" · ")}
                     </div>
+                    {historico[c.id] && historico[c.id].pedidos > 0 && (
+                      <div className="text-xs text-texto-fraco">
+                        No Suitable: {historico[c.id].pedidos} {historico[c.id].pedidos === 1 ? "pedido" : "pedidos"} · {brl(historico[c.id].total)}
+                        {historico[c.id].ultima ? ` · último em ${historico[c.id].ultima!.split("-").reverse().join("/")}` : ""}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <button onClick={() => setCashbackDe(c)} className="btn-mini mr-1">Cashback</button>
