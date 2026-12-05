@@ -1367,6 +1367,70 @@ export async function modelosWhatsappDelivery() {
 // funcionário pede com "Pix" e o operador recebe como "Compra da equipe"
 // (vai pra Compras internas); "Saldo cliente" usa o cliente ligado ao pedido.
 // Comanda que o caixa do salão já recebeu só ganha a marca de pago.
+/**
+ * Só ANOTA como o cliente vai pagar, sem receber (05/12/2026, pedido do
+ * Rafael): o cliente liga dizendo "metade em dinheiro, metade no cartão", o
+ * atendente salva e reimprime a via da entrega — o boy cobra na porta e o
+ * dinheiro só entra no caixa no acerto dele. Nada vai pro caixa aqui.
+ */
+export async function salvarFormasDelivery(id: string, dados: { forma: string; partes?: Parte[] | null; codigo?: string | null; trocoPara?: number | null }) {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const { data: ped } = await supabase
+    .from("delivery_pedidos")
+    .select("id, comanda_id, tipo, status, taxa_entrega, desconto, pago, forma_pagamento, pagamento_codigo, troco_para")
+    .eq("id", id)
+    .maybeSingle();
+  const p = ped as { comanda_id: string | null; tipo: string; status: string; taxa_entrega: number | null; desconto: number | null; pago: boolean; forma_pagamento: string | null; pagamento_codigo: string | null; troco_para: number | null } | null;
+  if (!p) return { ok: false as const, mensagem: "Pedido não encontrado." };
+  if (p.pago) return { ok: false as const, mensagem: "Este pedido já está pago." };
+  if (p.status === "cancelado") return { ok: false as const, mensagem: "Este pedido foi cancelado." };
+  // Esperando o Pix do app: se o cliente pagar o Pix depois, cobraria duas vezes.
+  if (p.forma_pagamento === FORMA_PIX_APP) return { ok: false as const, mensagem: "Este pedido está esperando o Pix do app. Se o cliente desistiu do Pix, receba o pedido na forma certa quando ele pagar." };
+
+  const tipos = await formasParaTipo();
+  const partes = lerPartes(dados.partes);
+  const nomes = partes ? partes.map((x) => x.forma) : [(dados.forma || "").trim()];
+  if (!nomes[0]) return { ok: false as const, mensagem: "Escolha a forma de pagamento." };
+  const codigo = ((dados.codigo ?? "").trim() || (p.pagamento_codigo ?? "").trim()).slice(0, 120);
+  let pede = false;
+  for (const n of nomes) {
+    const f = tipos.find((x) => x.nome === n);
+    if (!f) return { ok: false as const, mensagem: `Forma "${n}" não encontrada.` };
+    if (["saldo", "equipe"].includes(f.tipo)) return { ok: false as const, mensagem: `"${n}" não é cobrado na entrega: receba o pedido nessa forma.` };
+    if (f.pedeCodigo) {
+      pede = true;
+      if (!codigo) return { ok: false as const, mensagem: `Preencha o ${f.pedeCodigo.toLowerCase()} do ${n}.` };
+    }
+  }
+  if (partes) {
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const { data: itensRaw } = p.comanda_id
+      ? await supabase.from("pdv_comanda_itens").select("qtd, preco_unit").eq("comanda_id", p.comanda_id)
+      : { data: [] as { qtd: number; preco_unit: number | null }[] };
+    const subtotal = r2(((itensRaw as { qtd: number; preco_unit: number | null }[]) ?? []).reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit || 0), 0));
+    const total = r2(subtotal + (p.tipo === "retirada" ? 0 : Number(p.taxa_entrega ?? 0)) - Number(p.desconto ?? 0));
+    if (Math.abs(somaPartes(partes) - total) > 0.009) {
+      return { ok: false as const, mensagem: `As partes somam ${somaPartes(partes).toFixed(2).replace(".", ",")}, mas o pedido é ${total.toFixed(2).replace(".", ",")}. Confira os valores.` };
+    }
+  }
+  // Troco só faz sentido com dinheiro no meio; sem valor novo, fica o que já estava.
+  const temDinheiro = nomes.some((n) => tipoDe(n, tipos) === "dinheiro");
+  const trocoNovo = Number(dados.trocoPara);
+  const troco = !temDinheiro ? null : Number.isFinite(trocoNovo) && trocoNovo > 0 ? Math.round(trocoNovo * 100) / 100 : dados.trocoPara === null ? null : p.troco_para;
+
+  const { error } = await supabase
+    .from("delivery_pedidos")
+    .update({ forma_pagamento: nomes[0], pagamentos: partes ?? null, pagamento_codigo: pede ? codigo : null, troco_para: troco })
+    .eq("id", id)
+    .eq("pago", false);
+  if (error) return { ok: false as const, mensagem: "Não consegui salvar. Tente de novo." };
+  revalidatePath("/delivery");
+  revalidatePath(`/delivery/${id}`);
+  revalidatePath("/delivery/entregadores/caixa");
+  return { ok: true as const };
+}
+
 export async function receberDelivery(id: string, dados: { forma: string; colaboradorId?: string | null; tef?: TefDaVenda | null; valorTef?: number; codigo?: string | null; partes?: Parte[] | null }) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();

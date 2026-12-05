@@ -6,7 +6,7 @@ import { avisar, confirmar, perguntar } from "@/components/dialogo";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { adicionarItensRetirada, alterarTelefonePedido, buscarItensAvulsos, definirStatusDelivery, trocarParaRetirada, definirEntregador, desfazerRecebimentoDelivery, enviarStatusWhatsapp, receberDelivery, reimprimirDelivery } from "../actions";
+import { adicionarItensRetirada, alterarTelefonePedido, buscarItensAvulsos, definirStatusDelivery, trocarParaRetirada, definirEntregador, desfazerRecebimentoDelivery, enviarStatusWhatsapp, receberDelivery, reimprimirDelivery, salvarFormasDelivery } from "../actions";
 import { dividir, textoPartes, type Parte } from "@/lib/pagamento-dividido";
 import { codigoDaForma, formaPelaBandeira, tefDoTipo, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 import { CobrarPinpad, useAgenteTef } from "@/components/cobrar-pinpad";
@@ -102,6 +102,22 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
   const mapaUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.endereco.logradouro, p.endereco.numero, p.endereco.bairro, p.endereco.cidade].filter(Boolean).join(", "))}`;
 
   const act = (fn: () => Promise<unknown>) => start(async () => { const r = (await fn()) as { ok?: boolean; mensagem?: string; aviso?: string } | undefined; if (r && r.ok === false && r.mensagem) void avisar(r.mensagem); if (r?.ok && r.aviso) void avisar(r.aviso); router.refresh(); });
+  // Só anota como o cliente vai pagar, sem receber (05/12/2026): o boy cobra na
+  // entrega. Salvou → oferece reimprimir a via da entrega com as formas novas.
+  function soSalvar(partes: Parte[] | null) {
+    start(async () => {
+      const r = await salvarFormasDelivery(p.id, { forma: formaSel, partes, codigo: codigo || null });
+      if (!r.ok) { void avisar(r.mensagem); return; }
+      router.refresh();
+      const ok = await confirmar(`Salvo: ${partes ? textoPartes(partes) : formaSel}. Reimprimir a via da entrega pro boy?`, {
+        detalhe: "O pedido continua sem receber: o boy cobra na entrega e o valor entra no caixa no acerto dele.",
+        okTexto: "Reimprimir a via",
+      });
+      if (!ok) return;
+      const i = await reimprimirDelivery(p.id, "entrega");
+      if (!i.ok && i.mensagem) void avisar(i.mensagem);
+    });
+  }
   async function desfazerRecebimento() {
     if (!(await confirmar("Desfazer o recebimento? A venda sai do caixa e o pedido volta pra receber de novo, na forma certa.", { okTexto: "Desfazer recebimento" }))) return;
     act(() => desfazerRecebimentoDelivery(p.id));
@@ -369,6 +385,10 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
                       <button onClick={() => act(() => receberDelivery(p.id, { forma: formaSel, partes, codigo: codigo || null }))} disabled={proc || !partes || ((!!pedeCodigo || !!codigoDaForma(forma2, formas)) && !codigo.trim())} className="btn-principal w-full text-sm">
                         {proc ? "Recebendo..." : partes ? `Receber ${brl(partes[0].valor)} + ${brl(partes[1].valor)}` : "Preencha o valor da 1ª forma"}
                       </button>
+                      {/* O boy é quem cobra: só anota as duas formas e deixa o pedido sem receber. */}
+                      <button onClick={() => soSalvar(partes)} disabled={proc || !partes || ((!!pedeCodigo || !!codigoDaForma(forma2, formas)) && !codigo.trim())} className="btn-secundario min-h-11 w-full text-sm" title="Não lança nada no caixa. A via da entrega sai com as duas formas pro boy cobrar.">
+                        Só salvar as formas (o boy cobra na entrega)
+                      </button>
                     </div>
                   );
                 })()}
@@ -388,6 +408,12 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
                 ) : (
                   <button onClick={() => act(() => receberDelivery(p.id, { forma: formaSel, colaboradorId: colabId || null, codigo: codigo || null }))} disabled={proc || faltaQuem} className="btn-principal w-full text-sm">
                     {proc ? "Recebendo..." : `Receber ${brl(total)}`}
+                  </button>
+                )}
+                {/* Entrega: trocou a forma (ou desfez a divisão) e é o boy quem cobra. */}
+                {!dividirOn && p.tipo === "entrega" && !["saldo", "equipe"].includes(tipoSel ?? "") && (formaSel !== p.formaPagamento || !!p.pagamentos?.length) && (
+                  <button onClick={() => soSalvar(null)} disabled={proc || (!!pedeCodigo && !codigo.trim())} className="btn-secundario min-h-11 w-full text-sm" title="Não lança nada no caixa. A via da entrega sai com a forma nova pro boy cobrar.">
+                    Só salvar a forma (o boy cobra na entrega)
                   </button>
                 )}
               </div>

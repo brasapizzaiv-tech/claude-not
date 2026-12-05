@@ -47,6 +47,7 @@ Menu Operação. Precisa da permissão "Delivery".
 **Como fazer:**
 1. "Reimprimir" manda a comanda de novo. "NFC-e" emite a nota (pergunta o CPF; vazio = sem CPF).
 2. Receber: aparece "Cliente disse: …" (e o troco, se dinheiro). Escolha a forma (pode ser outra) e clique em "Receber R$ …". Cartão e Pix na maquininha vão pelo pinpad deste computador.
+   - *O boy é quem cobra (entrega):* marque "Dividir em duas formas", preencha o valor da 1ª e a forma do resto e clique em "Só salvar as formas (o boy cobra na entrega)". Nada entra no caixa; a tela oferece "Reimprimir a via" da entrega com as duas formas. Trocou só a forma (sem dividir): "Só salvar a forma (o boy cobra na entrega)". O valor entra no caixa no acerto do boy.
 3. "Compra da equipe": escolha o funcionário; vai para Compras internas. Forma que pede código: preencha o código.
 4. "desmarcar" tira só a etiqueta de pago; o que entrou no caixa fica.
 
