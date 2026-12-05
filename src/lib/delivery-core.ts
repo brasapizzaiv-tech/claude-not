@@ -139,7 +139,9 @@ export async function resolverCombo(db: Db, itemId: string, opcaoIds: string[], 
     }
   }
   const descricao = linhas.length ? `${item.nome}\n${linhas.map((n) => (n.startsWith("» ") ? n : `- ${n}`)).join("\n")}` : item.nome;
-  return { descricao, qtd: 1, preco, itemId, combo: true, promo: Number(item.promo_preco ?? 0) > 0 };
+  // combo = só o que é COMBO no cardápio: marmita avulsa também passa por aqui
+  // (tem etapas) e ficava sem cashback ("Combos ficam de fora") — 05/12/2026.
+  return { descricao, qtd: 1, preco, itemId, combo: !!(item as { combo?: boolean | null }).combo, promo: Number(item.promo_preco ?? 0) > 0 };
 }
 
 // "Escolhas seus pratos quentes" → "Pratos quentes"; "Deseja salada?" → "Salada".
