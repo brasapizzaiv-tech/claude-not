@@ -1304,6 +1304,10 @@ export async function modelosWhatsappDelivery() {
 export async function receberDelivery(id: string, dados: { forma: string; colaboradorId?: string | null; tef?: TefDaVenda | null; valorTef?: number; codigo?: string | null; partes?: Parte[] | null }) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
+  // Cupom com código que o cliente já deixou no pedido (app, 05/12/2026): vale
+  // quando a tela não mandou outro — o caixa dos motoboys nem tem onde digitar.
+  const { data: comCodigo } = await supabase.from("delivery_pedidos").select("pagamento_codigo").eq("id", id).maybeSingle();
+  const codigoInformado = (dados.codigo ?? "").trim() || ((comCodigo as { pagamento_codigo?: string | null } | null)?.pagamento_codigo ?? "").trim();
   // Pagamento dividido (dinheiro + cartão...): um movimento no caixa por parte.
   const partes = lerPartes(dados.partes);
   let tiposPartes: Awaited<ReturnType<typeof formasParaTipo>> = [];
@@ -1316,14 +1320,14 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
       if (!f) return { ok: false as const, mensagem: `Forma "${pt.forma}" não encontrada.` };
       if (["saldo", "equipe"].includes(f.tipo)) return { ok: false as const, mensagem: `"${pt.forma}" não entra em pagamento dividido. Receba inteiro nessa forma.` };
       // Forma com código (ex.: Juntos Sicredi): entra, mas o código é obrigatório.
-      if (f.pedeCodigo && !(dados.codigo ?? "").trim()) return { ok: false as const, mensagem: `Preencha o ${f.pedeCodigo.toLowerCase()} do ${pt.forma}.` };
+      if (f.pedeCodigo && !codigoInformado) return { ok: false as const, mensagem: `Preencha o ${f.pedeCodigo.toLowerCase()} do ${pt.forma}.` };
     }
   }
   const forma = partes ? nomesPartes(partes) : (dados.forma || "").trim();
   if (!forma) return { ok: false as const, mensagem: "Escolha a forma de pagamento." };
   // Forma que exige código (ex.: cupom do Juntos Sicredi).
   const pedeCodigo = codigoDaForma(forma, await formasParaTipo());
-  const codigo = (dados.codigo ?? "").trim().slice(0, 120);
+  const codigo = codigoInformado.slice(0, 120);
   if (pedeCodigo && !codigo) return { ok: false as const, mensagem: `Preencha o ${pedeCodigo.toLowerCase()}.` };
 
   const { data: ped } = await supabase
@@ -1636,20 +1640,29 @@ export async function fecharCaixaMotoboy(dados: { entregadorId: string; troco: n
   const dinheiroNome = formas.find((f) => f.tipo === "dinheiro")?.nome ?? "Dinheiro";
   const partesDe = new Map<string, Parte[]>();
   for (const p of escolhidos) {
-    if (dados.formas[p.id] !== FORMA_DIVIDIDA) continue;
+    if (dados.formas[p.id] !== FORMA_DIVIDIDA || p.total <= 0) continue;
     const dv = dados.divisoes?.[p.id];
     const partes = dv && nomes.has(dv.outra) && !ehDinheiro(dv.outra) ? dividir(p.total, dinheiroNome, dv.dinheiro, dv.outra) : null;
     if (!partes) return { ok: false as const, mensagem: `Pedido #${p.numero ?? "?"}: confira o valor em dinheiro do pagamento dividido (maior que zero e menor que o total).` };
     partesDe.set(p.id, partes);
   }
-  if (escolhidos.some((p) => !partesDe.has(p.id) && !nomes.has(dados.formas[p.id]))) return { ok: false as const, mensagem: "Forma de pagamento inválida." };
+  if (escolhidos.some((p) => p.total > 0 && !partesDe.has(p.id) && !nomes.has(dados.formas[p.id]))) return { ok: false as const, mensagem: "Forma de pagamento inválida." };
   const num = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.round(v * 100) / 100) : 0);
   const troco = num(dados.troco), contado = num(dados.contado), maquina = num(dados.maquina);
   const conta = contaDoMotoboy(troco, escolhidos.flatMap((p) => partesDe.get(p.id)?.map((pt) => ({ total: pt.valor, forma: pt.forma })) ?? [{ total: p.total, forma: dados.formas[p.id] }]), ehDinheiro, contado, maquina);
 
   const falhas: string[] = [];
   for (const p of escolhidos) {
-    const r = await receberDelivery(p.id, partesDe.has(p.id) ? { forma: dinheiroNome, partes: partesDe.get(p.id) } : { forma: dados.formas[p.id] });
+    // Com cupom de código (Juntos): a parte do cupom entra junto, na frente; o
+    // código é o que o cliente deixou no pedido.
+    const doBoy: Parte[] = partesDe.get(p.id) ?? (p.total > 0 ? [{ forma: dados.formas[p.id], valor: p.total }] : []);
+    const comVale = p.vale ? [p.vale, ...doBoy] : null;
+    const r = await receberDelivery(
+      p.id,
+      comVale
+        ? (comVale.length >= 2 ? { forma: comVale[0].forma, partes: comVale } : { forma: comVale[0].forma })
+        : partesDe.has(p.id) ? { forma: dinheiroNome, partes: partesDe.get(p.id) } : { forma: dados.formas[p.id] },
+    );
     if (!r.ok) falhas.push(`#${p.numero ?? "?"} ${p.nome}: ${r.mensagem}`);
   }
   const { data: authU } = await supabase.auth.getUser();

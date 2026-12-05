@@ -98,7 +98,17 @@ export function PedirClient({
   // Quando: "agora" (dentro do horário livre) ou "agendar" (horário exato).
   const [quando, setQuando] = useState<"agora" | "agendar">(aberto ? "agora" : "agendar");
   const [slot, setSlot] = useState<string>("");
-  const [forma, setForma] = useState(formas[0]?.nome ?? "Dinheiro");
+  // Forma com código (ex.: Juntos Sicredi) não é botão: é o cupom, com valor e código.
+  const formaVale = formas.find((f) => (f.pedeCodigo ?? "").trim()) ?? null;
+  const formasPagar = formas.filter((f) => !(f.pedeCodigo ?? "").trim());
+  const [forma, setForma] = useState(formasPagar[0]?.nome ?? "Dinheiro");
+  const [valeOn, setValeOn] = useState(false);
+  const [valeValor, setValeValor] = useState("");
+  const [valeCodigo, setValeCodigo] = useState("");
+  // Duas formas na entrega/retirada: quanto vai na 1ª e qual é a 2ª.
+  const [duasOn, setDuasOn] = useState(false);
+  const [valor1, setValor1] = useState("");
+  const [forma2, setForma2] = useState("");
   const [trocoPara, setTrocoPara] = useState("");
   const [obs, setObs] = useState("");
   const [cupomCodigo, setCupomCodigo] = useState("");
@@ -116,10 +126,10 @@ export function PedirClient({
   const [temAniversario, setTemAniversario] = useState(false);
   const [campanhaId, setCampanhaId] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [feito, setFeito] = useState<{ id: string; numero?: number; pix?: { copiaECola: string } | null } | null>(null);
+  const [feito, setFeito] = useState<{ id: string; numero?: number; pix?: { copiaECola: string; valor?: number } | null } | null>(null);
   const [pixPago, setPixPago] = useState(false);
   const [pixCopiado, setPixCopiado] = useState(false);
-  const FORMAS_LISTA = formas.map((f) => ({ id: f.nome, label: rotuloDa(f), icone: iconeDoTipo(f.tipo) }));
+  const FORMAS_LISTA = formasPagar.map((f) => ({ id: f.nome, label: rotuloDa(f), icone: iconeDoTipo(f.tipo) }));
   const FORMAS = pixAtivo ? [{ id: "Pix online", label: "Pix agora", icone: "rapido" as NomeIcone }, ...FORMAS_LISTA] : FORMAS_LISTA;
 
   const [pzTamanho, setPzTamanho] = useState<string | null>(null);
@@ -305,6 +315,19 @@ export function PedirClient({
     ? Math.round(Math.max(0, Math.min(cashback.saldo, cashback.maxResgate ?? Infinity, subtotal - descontoCupom)) * 100) / 100
     : 0;
   const total = Math.round((subtotal + taxaN - descontoCupom - cashbackUsado) * 100) / 100;
+  // Pagamento: cupom com código (paga uma parte ou tudo) e duas formas.
+  const lerValor = (t: string) => { const x = t.trim(); const v = Number(x.includes(",") ? x.replace(/\./g, "").replace(",", ".") : x); return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 0; };
+  const rotuloForma = (n: string) => FORMAS.find((f) => f.id === n)?.label ?? n;
+  const usaVale = !!formaVale && valeOn && total > 0;
+  const valeDigitado = usaVale ? lerValor(valeValor) : 0;
+  const valeN = Math.min(valeDigitado, total);
+  const restoVale = Math.round((total - valeN) * 100) / 100;
+  const cobreTudo = usaVale && valeN > 0 && restoVale <= 0;
+  const podeDuas = !usaVale && forma !== "Pix online" && formasPagar.length >= 2 && formasPagar.some((f) => f.nome === forma);
+  const usaDuas = podeDuas && duasOn;
+  const valor1N = usaDuas ? lerValor(valor1) : 0;
+  const forma2Ef = forma2 && forma2 !== forma && formasPagar.some((f) => f.nome === forma2) ? forma2 : (formasPagar.find((f) => f.nome !== forma)?.nome ?? "");
+  const temDinheiro = !cobreTudo && (tipoDe(forma, formas) === "dinheiro" || (usaDuas && tipoDe(forma2Ef, formas) === "dinheiro"));
 
   async function aplicarCupom() {
     if (!cupomCodigo.trim()) return;
@@ -423,12 +446,22 @@ export function PedirClient({
       setCupomMsg(`O cupom ${cupom.codigo} valia só por alguns minutos e venceu. Confira o total antes de enviar.`);
       return;
     }
-    const trocoN = tipoDe(forma, formas) === "dinheiro" ? Number(trocoPara.replace(",", ".")) || 0 : 0;
+    if (usaVale) {
+      if (!(valeDigitado > 0)) { setErro(`Informe o valor do cupom ${rotuloDa(formaVale!)}.`); return; }
+      if (valeCodigo.trim().length < 3) { setErro(`Informe o ${(formaVale!.pedeCodigo ?? "código").toLowerCase()} do ${rotuloDa(formaVale!)}. Sem ele não dá pra usar o cupom.`); return; }
+    }
+    if (usaDuas) {
+      if (!(valor1N > 0) || valor1N >= total) { setErro(`Informe quanto vai em ${rotuloForma(forma)}: mais que zero e menos que o total (${brl(total)}).`); return; }
+      if (!forma2Ef) { setErro("Escolha a segunda forma de pagamento."); return; }
+    }
+    const trocoN = temDinheiro ? Number(trocoPara.replace(",", ".")) || 0 : 0;
     start(async () => {
       const r = await enviarPedidoPublico({
         nome, telefone, tipo,
         endereco: tipo === "entrega" ? end : undefined,
         formaPagamento: forma, trocoPara: trocoN || null,
+        vale: usaVale ? { forma: formaVale!.nome, valor: valeDigitado, codigo: valeCodigo.trim() } : null,
+        segunda: usaDuas ? { forma: forma2Ef, valor1: valor1N } : null,
         observacao: obs,
         cupom: cupom?.codigo ?? null,
         usarCashback: cashbackUsado > 0,
@@ -494,7 +527,7 @@ export function PedirClient({
           </p>
           {feito.pix && !pixPago && (
             <div className="cartao mx-auto mt-6 max-w-sm p-5">
-              <p className="mb-3 flex items-center justify-center gap-1.5 font-bold"><Icone nome="rapido" tamanho={14} /> Pague agora com Pix</p>
+              <p className="mb-3 flex items-center justify-center gap-1.5 font-bold"><Icone nome="rapido" tamanho={14} /> Pague agora com Pix{feito.pix.valor ? <> · <span className="font-numero">{brl(feito.pix.valor)}</span></> : null}</p>
               <QrPix codigo={feito.pix.copiaECola} />
               <button
                 onClick={() => {
@@ -748,16 +781,72 @@ export function PedirClient({
           {etapa === 4 && (
             <>
               <h1 className={titulo}>Pagamento</h1>
-              <p className="mb-2 text-sm text-texto-suave">{tipo === "entrega" ? "Pague agora pelo Pix ou na entrega." : "Pague agora pelo Pix ou na retirada."}</p>
-              <div className="mb-3 grid grid-cols-3 gap-2">
-                {FORMAS.map((f) => (
-                  <button key={f.id} onClick={() => setForma(f.id)} className={`min-h-11 rounded-controle px-1 py-2.5 text-xs font-semibold ${forma === f.id ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}>
-                    <span className="inline-flex items-center justify-center gap-1"><Icone nome={f.icone} tamanho={13} /> {f.label}</span>
-                  </button>
-                ))}
-              </div>
-              {tipoDe(forma, formas) === "dinheiro" && (
-                <input aria-label="Troco para quanto? (opcional)" value={trocoPara} onChange={(e) => setTrocoPara(e.target.value)} inputMode="decimal" placeholder="Troco para quanto? (opcional)" className={`mb-3 ${campo}`} />
+              {/* Cupom com código (ex.: Juntos Sicredi): paga uma parte ou tudo; o código é obrigatório. */}
+              {formaVale && (
+                <div className={`mb-3 rounded-controle p-3 ${usaVale ? "bg-destaque" : "bg-painel-cartao shadow-controle"}`}>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                    <input type="checkbox" checked={valeOn} onChange={(e) => { setValeOn(e.target.checked); setErro(null); }} className="h-5 w-5" style={{ accentColor: "var(--marca-primaria)" }} />
+                    <span className="text-sm font-bold text-texto">Tenho cupom {rotuloDa(formaVale)}</span>
+                  </label>
+                  {usaVale && (
+                    <div className="mt-2 space-y-2">
+                      <div className="grid grid-cols-[130px_1fr] gap-2">
+                        <label className="block">
+                          <span className="mb-1 block text-xs text-texto-suave">Valor do cupom (R$)</span>
+                          <input value={valeValor} onChange={(e) => setValeValor(e.target.value)} inputMode="decimal" placeholder="0,00" className={`font-numero ${campo}`} />
+                        </label>
+                        <label className="block">
+                          <span className="mb-1 block text-xs text-texto-suave">{formaVale.pedeCodigo} (obrigatório)</span>
+                          <input value={valeCodigo} onChange={(e) => setValeCodigo(e.target.value.slice(0, 120))} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Como está no cupom" className={campo} />
+                        </label>
+                      </div>
+                      {valeN > 0 && (
+                        <p className="text-sm text-texto">
+                          {cobreTudo
+                            ? <>O cupom paga o pedido todo.{valeDigitado > total + 0.009 ? " O que sobrar do cupom não vira troco." : ""}</>
+                            : <>Cupom {brl(valeN)} · falta <b className="font-numero">{brl(restoVale)}</b>: escolha abaixo como pagar o resto.</>}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+              {!cobreTudo && (
+                <>
+                  <p className="mb-2 text-sm text-texto-suave">{usaVale ? "Como você paga o resto:" : tipo === "entrega" ? "Pague agora pelo Pix ou na entrega." : "Pague agora pelo Pix ou na retirada."}</p>
+                  <div className="mb-3 grid grid-cols-3 gap-2">
+                    {FORMAS.map((f) => (
+                      <button key={f.id} onClick={() => setForma(f.id)} className={`min-h-11 rounded-controle px-1 py-2.5 text-xs font-semibold ${forma === f.id ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}>
+                        <span className="inline-flex items-center justify-center gap-1"><Icone nome={f.icone} tamanho={13} /> {f.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {/* Duas formas (só o que se paga na entrega/retirada): parte numa, o resto na outra. */}
+                  {podeDuas && (
+                    <div className={`mb-3 rounded-controle p-3 ${usaDuas ? "bg-superficie-suave" : ""}`}>
+                      <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                        <input type="checkbox" checked={duasOn} onChange={(e) => { setDuasOn(e.target.checked); setErro(null); }} className="h-5 w-5" style={{ accentColor: "var(--marca-primaria)" }} />
+                        <span className="text-sm text-texto">Pagar em duas formas (ex.: parte em dinheiro, parte no cartão)</span>
+                      </label>
+                      {usaDuas && (
+                        <div className="mt-2 space-y-2 text-sm text-texto-suave">
+                          <label className="flex flex-wrap items-center gap-2">Em {rotuloForma(forma)}: R$
+                            <input aria-label={`Valor em ${rotuloForma(forma)}`} value={valor1} onChange={(e) => setValor1(e.target.value)} inputMode="decimal" placeholder="0,00" className={`!w-28 font-numero ${campo}`} />
+                          </label>
+                          <div className="flex flex-wrap items-center gap-2">
+                            Resto <b className="font-numero text-texto">{brl(Math.max(0, Math.round((total - Math.min(valor1N, total)) * 100) / 100))}</b> em
+                            <select aria-label="Forma do resto" value={forma2Ef} onChange={(e) => setForma2(e.target.value)} className={`!w-auto ${campo}`}>
+                              {formasPagar.filter((f) => f.nome !== forma).map((f) => <option key={f.nome} value={f.nome}>{rotuloDa(f)}</option>)}
+                            </select>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {temDinheiro && (
+                    <input aria-label="Troco para quanto? (opcional)" value={trocoPara} onChange={(e) => setTrocoPara(e.target.value)} inputMode="decimal" placeholder="Troco para quanto? (opcional)" className={`mb-3 ${campo}`} />
+                  )}
+                </>
               )}
               <div className="mb-3 flex gap-2">
                 <input aria-label="Cupom de desconto" autoComplete="off" autoCapitalize="characters" value={cupomCodigo} onChange={(e) => { setCupomCodigo(e.target.value.toUpperCase()); }} placeholder="Cupom de desconto" className={`flex-1 uppercase ${campo}`} />

@@ -6,14 +6,18 @@
 // também não — não é dinheiro com o boy, recebe na tela do pedido.
 import type { createClient } from "@/lib/supabase/server";
 import { formasParaTipo, listarFormas } from "@/lib/formas-pagamento-server";
-import { tipoDe } from "@/lib/formas-pagamento";
-import { lerPartes, type Parte } from "@/lib/pagamento-dividido";
+import { codigoDaForma, tipoDe } from "@/lib/formas-pagamento";
+import { lerPartes, parteDoVale, type Parte } from "@/lib/pagamento-dividido";
 export { FORMA_DIVIDIDA } from "@/lib/pagamento-dividido";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
 export type PedidoComBoy = {
-  id: string; entregadorId: string; numero: number | null; nome: string; total: number;
+  id: string; entregadorId: string; numero: number | null; nome: string;
+  /** O que está COM O BOY: o total do pedido menos o cupom com código (Juntos) que o cliente passou no app. */
+  total: number;
+  /** A parte paga com cupom de código (não é dinheiro com o boy; entra no caixa junto no fechamento). */
+  vale: Parte | null;
   formaBoy: string | null; // o que ele marcou no "Entreguei"
   valorBoy: number | null;
   formaPedido: string | null; // o que o cliente disse
@@ -47,11 +51,21 @@ export async function pedidosComMotoboy(supabase: Supa, entregadorId?: string): 
   }
   return rows.map((r) => {
     const c = Array.isArray(r.pdv_comandas) ? r.pdv_comandas[0] : r.pdv_comandas;
+    const totalPedido = r2((soma.get(r.comanda_id ?? "") ?? 0) + Number(r.taxa_entrega ?? 0) - Number(r.desconto ?? 0));
+    // Cupom com código (Juntos, 05/12/2026): essa parte o boy não cobrou.
+    const partes = lerPartes(r.pagamentos);
+    const valeParte = parteDoVale(partes, tipos);
+    const vale: Parte | null = valeParte
+      ? { forma: valeParte.forma, valor: Math.min(valeParte.valor, totalPedido) }
+      : !partes && r.forma_pagamento && codigoDaForma(r.forma_pagamento, tipos) ? { forma: r.forma_pagamento, valor: totalPedido } : null;
+    const resto = partes && valeParte ? partes.filter((x) => x !== valeParte) : partes;
     return {
       id: r.id, entregadorId: r.entregador_id, numero: r.numero_turno ?? c?.numero ?? null, nome: r.nome,
-      total: r2((soma.get(r.comanda_id ?? "") ?? 0) + Number(r.taxa_entrega ?? 0) - Number(r.desconto ?? 0)),
+      total: vale ? r2(Math.max(0, totalPedido - vale.valor)) : totalPedido,
+      vale,
       formaBoy: r.recebido_forma, valorBoy: r.recebido_valor != null ? Number(r.recebido_valor) : null,
-      formaPedido: r.forma_pagamento, partesPedido: lerPartes(r.pagamentos), entregueEm: r.entregue_em,
+      formaPedido: valeParte ? (resto?.[0]?.forma ?? null) : vale ? null : r.forma_pagamento,
+      partesPedido: resto && resto.length >= 2 ? resto : null, entregueEm: r.entregue_em,
     };
   });
 }

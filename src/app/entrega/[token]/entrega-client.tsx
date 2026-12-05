@@ -271,9 +271,10 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
           {p.observacao && <div className="flex items-start gap-1.5 text-sm text-texto-suave"><Icone nome="editar" tamanho={14} className="mt-0.5" /> {p.observacao}</div>}
         </div>
         <div className="text-right">
-          <div className="text-lg font-bold">{brl(p.total)}</div>
-          <div className={`text-xs font-semibold ${p.pago ? "text-emerald-400" : "text-amber-400"}`}>{p.pago ? "já pago" : `receber · ${p.forma_pagamento ?? "?"}`}</div>
-          {!p.pago && p.troco_para ? <div className="text-xs text-texto-suave">troco p/ {brl(p.troco_para)}</div> : null}
+          <div className="text-lg font-bold">{brl(p.pago ? p.total : p.cobrar)}</div>
+          <div className={`text-xs font-semibold ${p.pago || p.cobrar <= 0 ? "text-emerald-400" : "text-amber-400"}`}>{p.pago ? "já pago" : p.cobrar <= 0 ? "nada a receber" : `receber · ${p.cobrar_como ?? p.forma_pagamento ?? "?"}`}</div>
+          {!p.pago && p.cupom ? <div className="text-xs text-texto-suave">cupom {p.cupom}: não cobrar</div> : null}
+          {!p.pago && p.cobrar > 0 && p.troco_para ? <div className="text-xs text-texto-suave">troco p/ {brl(p.troco_para)}</div> : null}
         </div>
       </div>
       <div className="mt-2 flex flex-wrap gap-2 text-sm">
@@ -488,13 +489,14 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
 }
 
 function ModalEntregue({ p, proc, onFechar, onOk }: { p: EntregaBoy; proc: boolean; onFechar: () => void; onOk: (forma: string, valor: number) => void }) {
-  const [forma, setForma] = useState(p.pago ? "Já pago" : (p.forma_pagamento && ["Dinheiro", "Cartão", "Pix"].includes(p.forma_pagamento) ? p.forma_pagamento : "Dinheiro"));
-  const [valor, setValor] = useState(String(p.total.toFixed(2)).replace(".", ","));
+  const semCobrar = p.pago || p.cobrar <= 0; // pago antes, ou o cupom do app cobriu tudo
+  const [forma, setForma] = useState(semCobrar ? "Já pago" : (p.forma_pagamento && ["Dinheiro", "Cartão", "Pix"].includes(p.forma_pagamento) ? p.forma_pagamento : "Dinheiro"));
+  const [valor, setValor] = useState(String(p.cobrar.toFixed(2)).replace(".", ","));
   return (
     <div className="fixed inset-0 z-20 flex items-end bg-black/70" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }} onClick={onFechar}>
       <div className="w-full rounded-t-cartao bg-painel-cartao p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mb-1 text-lg font-bold">Entreguei #{p.numero} · {p.nome}</div>
-        <div className="mb-3 text-sm text-texto-suave">Total {brl(p.total)}{p.pago ? " · já estava pago" : ""}</div>
+        <div className="mb-3 text-sm text-texto-suave">Total {brl(p.total)}{p.pago ? " · já estava pago" : p.cupom ? ` · cupom ${p.cupom} · ${p.cobrar > 0 ? `receber ${brl(p.cobrar)}` : "nada a receber"}` : ""}</div>
         <div className="mb-3 grid grid-cols-2 gap-2">
           {["Dinheiro", "Cartão", "Pix", "Já pago"].map((f) => (
             <button key={f} onClick={() => setForma(f)} className={`rounded-cartao border py-3 font-semibold ${forma === f ? "border-emerald-500 bg-emerald-600 text-white" : "border-borda-forte text-texto-suave"}`}>{f}</button>
@@ -502,7 +504,7 @@ function ModalEntregue({ p, proc, onFechar, onOk }: { p: EntregaBoy; proc: boole
         </div>
         {/* SEC-19: "Já pago" num pedido que o sistema não tem como pago fecha com R$ 0 na mão dele;
             o caixa dos motoboys mostra "confira" no fechamento. Aqui só avisa antes. */}
-        {forma === "Já pago" && !p.pago && (
+        {forma === "Já pago" && !semCobrar && (
           <p role="alert" className="mb-3 rounded-controle bg-aviso-fundo px-3 py-2 text-sm font-semibold text-aviso-texto">
             O sistema não tem este pedido como pago. Só marque &quot;Já pago&quot; se o cliente pagou antes (Pix pelo app, fiado, convênio). O caixa vai conferir.
           </p>

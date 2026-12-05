@@ -49,7 +49,7 @@ export default async function CaixaMotoboysPage() {
             key={b.id}
             boy={{ id: b.id, nome: b.nome, troco: Number(b.troco_inicial ?? 63) }}
             formas={formas.map((f) => ({ nome: f.nome, dinheiro: f.tipo === "dinheiro" }))}
-            pedidos={peds.map((p) => { const dv = divididoDo(p, formas); return { id: p.id, numero: p.numero, nome: p.nome, total: p.total, formaBoy: p.formaBoy, valorBoy: p.valorBoy, sugerida: dv ? FORMA_DIVIDIDA : formaSugerida(p, formas), dividido: dv }; })}
+            pedidos={peds.map((p) => { const dv = divididoDo(p, formas); return { id: p.id, numero: p.numero, nome: p.nome, total: p.total, formaBoy: p.formaBoy, valorBoy: p.valorBoy, sugerida: dv ? FORMA_DIVIDIDA : formaSugerida(p, formas), dividido: dv, cupom: p.vale ? `${p.vale.forma} ${brl(p.vale.valor)}` : null }; })}
           />
         ))}
       </div>

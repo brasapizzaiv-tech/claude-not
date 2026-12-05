@@ -18,6 +18,8 @@ export type ViaEntrega = {
   alterado?: string | null;
   /** Pagamento dividido (ex.: dinheiro + cartão). */
   partes?: { forma: string; valor: number }[] | null;
+  /** Cupom com código (ex.: Juntos Sicredi) que o cliente passou no app: a forma e o código. Essa parte não se cobra. */
+  cupom?: { forma: string; codigo: string } | null;
   pedidoEm: string;            // "27/11 10:03"
   origem: string;
   nome: string;
@@ -76,7 +78,7 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
   const W = larguraMm * MM;
   const pad = 10; // margem maior: o caixa cortava a última letra da direita
   const cw = W - pad * 2;
-  let h = 330 + (d.qr ? 140 : 0) + (d.alterado ? 40 : 0) + (!d.pago && d.forma ? 18 : 0) + (d.partes?.length ? 34 : 0);
+  let h = 330 + (d.qr ? 140 : 0) + (d.alterado ? 40 : 0) + (!d.pago && d.forma ? 18 : 0) + (d.partes?.length ? 34 : 0) + (d.cupom ? 34 : 0);
   for (const it of d.itens) h += 24 + (linhasComSabores(it.descricao).length - 1) * 15;
   if (d.observacao) h += 30;
   // Duas passadas: mede numa folha comprida e gera com a altura exata (a conta
@@ -193,14 +195,21 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
   y += 2;
   if (d.partes?.length) for (const pt of d.partes) par(pt.forma, brl(pt.valor));
   else if (d.forma) par(d.forma, brl(total));
-  if (d.trocoPara && d.trocoPara > total) par(`Troco pra ${brl(d.trocoPara)}`, `levar ${brl(d.trocoPara - total)}`, true);
+  // Cupom com código: o código vai escrito (é com ele que a casa troca o cupom)
+  // e só o resto é pra cobrar.
+  const ehCupom = (f: string) => !!d.cupom && f.trim().toLowerCase() === d.cupom.forma.trim().toLowerCase();
+  const aCobrarPartes = (d.partes ?? []).filter((pt) => !ehCupom(pt.forma));
+  const tudoNoCupom = !!d.cupom && !d.partes?.length && !!d.forma && ehCupom(d.forma);
+  const aCobrar = d.cupom ? (tudoNoCupom ? 0 : aCobrarPartes.reduce((s, pt) => s + pt.valor, 0)) : total;
+  if (d.cupom) par("Código do cupom", d.cupom.codigo, true);
+  if (d.trocoPara && d.trocoPara > aCobrar && aCobrar > 0) par(`Troco pra ${brl(d.trocoPara)}`, `levar ${brl(d.trocoPara - aCobrar)}`, true);
   y += 2;
   // A receber: diz onde (entrega ou retirada) e COMO cobrar (28/11/2026 — o
   // "Pix" na entrega confundia com o Pix já pago pelo app).
   const cobrar = d.partes?.length
-    ? `\nCOBRAR: ${d.partes.map((pt) => `${pt.forma.toUpperCase()} ${brl(pt.valor)}`).join(" + ")}`
+    ? `\nCOBRAR: ${aCobrarPartes.map((pt) => `${pt.forma.toUpperCase()} ${brl(pt.valor)}`).join(" + ")}`
     : d.forma ? `\nCOBRAR: ${d.forma.toUpperCase()}` : "";
-  faixa(d.pago ? "PEDIDO PAGO" : `A RECEBER NA ${d.tipo === "retirada" ? "RETIRADA" : "ENTREGA"}${cobrar}`, 12);
+  faixa(d.pago ? "PEDIDO PAGO" : tudoNoCupom ? `PAGO COM CUPOM (${d.forma!.toUpperCase()})\nNÃO COBRAR` : `A RECEBER NA ${d.tipo === "retirada" ? "RETIRADA" : "ENTREGA"}${cobrar}`, 12);
   if (d.observacao) { doc.font("Helvetica-Bold").fontSize(11).text(`Obs.: ${d.observacao}`, pad, y, { width: cw }); y = doc.y + 4; }
 
   if (d.qr) {

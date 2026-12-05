@@ -19,7 +19,9 @@ function Dif({ v }: { v: number | null }) {
     : <span className="pilula pilula-urgente">{v > 0 ? "sobrando" : "faltando"} {brl(Math.abs(v))}</span>;
 }
 
-type Ped = { id: string; numero: number | null; nome: string; total: number; formaBoy: string | null; valorBoy: number | null; sugerida: string; dividido?: { dinheiro: number; outra: string } | null };
+type Ped = { id: string; numero: number | null; nome: string; total: number; formaBoy: string | null; valorBoy: number | null; sugerida: string; dividido?: { dinheiro: number; outra: string } | null;
+  /** "Juntos Sicredi R$ 44,00": parte paga com cupom no app (o total aqui já é só o que ficou com o boy). */
+  cupom?: string | null };
 
 // Conferência do caixa de um motoboy: forma de cada pedido (vem a que ele
 // marcou no app), dinheiro devolvido e comprovantes da maquininha, com a
@@ -31,6 +33,7 @@ export function FechamentoMotoboy({ boy, formas, pedidos }: { boy: { id: string;
   const outras = formas.filter((f) => !f.dinheiro).map((f) => f.nome);
   const [div, setDiv] = useState<Record<string, { dinheiro: string; outra: string }>>(() => Object.fromEntries(pedidos.map((p) => [p.id, { dinheiro: p.dividido ? String(p.dividido.dinheiro).replace(".", ",") : "", outra: p.dividido?.outra ?? outras[0] ?? "" }])));
   const partesDe = (p: Ped) => {
+    if (p.total <= 0) return []; // o cupom cobriu tudo: nada com o boy
     if (forma[p.id] !== FORMA_DIVIDIDA) return [{ valor: p.total, dinheiro: ehDinheiro(forma[p.id]) }];
     const d = Math.min(p.total, Math.max(0, lerValor(div[p.id]?.dinheiro ?? "")));
     return [{ valor: d, dinheiro: true }, { valor: r2(p.total - d), dinheiro: false }];
@@ -54,9 +57,9 @@ export function FechamentoMotoboy({ boy, formas, pedidos }: { boy: { id: string;
     if (naMaquina > 0 && !maquina.trim()) { setMsg("Some os comprovantes da maquininha e preencha."); return; }
     const avisos = [difD ? `dinheiro ${difD > 0 ? "sobrando" : "faltando"} ${brl(Math.abs(difD))}` : "", difM ? `máquina ${difM > 0 ? "sobrando" : "faltando"} ${brl(Math.abs(difM))}` : ""].filter(Boolean);
     if (avisos.length && !(await confirmar(`O caixa do ${boy.nome} não bateu: ${avisos.join(" e ")}. Fechar mesmo assim?`, { detalhe: "A diferença fica registrada.", okTexto: "Fechar mesmo assim" }))) return;
-    const ruim = pedidos.find((p) => forma[p.id] === FORMA_DIVIDIDA && !(lerValor(div[p.id]?.dinheiro ?? "") > 0 && lerValor(div[p.id]?.dinheiro ?? "") < p.total));
+    const ruim = pedidos.find((p) => p.total > 0 && forma[p.id] === FORMA_DIVIDIDA && !(lerValor(div[p.id]?.dinheiro ?? "") > 0 && lerValor(div[p.id]?.dinheiro ?? "") < p.total));
     if (ruim) { setMsg(`Pedido #${ruim.numero ?? "—"}: preencha quanto foi em dinheiro (menos que o total).`); return; }
-    const divisoes = Object.fromEntries(pedidos.filter((p) => forma[p.id] === FORMA_DIVIDIDA).map((p) => [p.id, { dinheiro: lerValor(div[p.id].dinheiro), outra: div[p.id].outra }]));
+    const divisoes = Object.fromEntries(pedidos.filter((p) => p.total > 0 && forma[p.id] === FORMA_DIVIDIDA).map((p) => [p.id, { dinheiro: lerValor(div[p.id].dinheiro), outra: div[p.id].outra }]));
     const r = await fecharCaixaMotoboy({ entregadorId: boy.id, troco: lerValor(troco), contado: lerValor(contado), maquina: lerValor(maquina), obs, formas: forma, divisoes });
     if (!r.ok) { setMsg(r.mensagem); router.refresh(); return; }
     router.refresh();
@@ -72,20 +75,22 @@ export function FechamentoMotoboy({ boy, formas, pedidos }: { boy: { id: string;
       <div className="rotulo mb-1">Pedidos</div>
       <ul className="mb-4 divide-y divide-borda">
         {pedidos.map((p) => {
-          const aviso = p.formaBoy === "Já pago" ? "ele marcou “já pago”, mas não consta pago: confira"
+          const aviso = p.total <= 0 ? null
+            : p.formaBoy === "Já pago" ? "ele marcou “já pago”, mas não consta pago: confira"
             : p.valorBoy != null && Math.abs(p.valorBoy - p.total) > 0.009 ? `ele marcou ${brl(p.valorBoy)}` : null;
           return (
             <li key={p.id} className="flex flex-wrap items-center gap-2 py-2">
               <div className="min-w-0 flex-1">
                 <div className="font-semibold text-texto">#{p.numero ?? "—"} · {p.nome}</div>
                 <div className="text-xs text-texto-suave">no app: {p.formaBoy ?? "—"}{aviso && <span role="status" className="ml-1 text-texto-marca">· {aviso}</span>}</div>
+                {p.cupom && <div className="text-xs text-texto-suave">cupom {p.cupom}, com o código do app: entra no caixa junto{p.total > 0 ? "; aqui é só o resto" : ""}</div>}
               </div>
-              <select aria-label={`Forma do pedido ${p.numero ?? ""}`} value={forma[p.id]} onChange={(e) => setForma({ ...forma, [p.id]: e.target.value })} className="min-h-11 rounded-controle border border-borda-forte bg-transparent px-2 text-sm">
+              {p.total <= 0 ? <span className="pilula pilula-ok">pago com cupom</span> : <select aria-label={`Forma do pedido ${p.numero ?? ""}`} value={forma[p.id]} onChange={(e) => setForma({ ...forma, [p.id]: e.target.value })} className="min-h-11 rounded-controle border border-borda-forte bg-transparent px-2 text-sm">
                 {formas.map((f) => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
                 {outras.length > 0 && <option value={FORMA_DIVIDIDA}>Dividido (dinheiro + outra)</option>}
-              </select>
+              </select>}
               <div className="w-24 text-right font-numero font-bold text-texto">{brl(p.total)}</div>
-              {forma[p.id] === FORMA_DIVIDIDA && (
+              {p.total > 0 && forma[p.id] === FORMA_DIVIDIDA && (
                 <div className="flex w-full flex-wrap items-center gap-2 rounded-controle bg-superficie-suave p-2 text-sm">
                   <label className="flex items-center gap-1.5 text-texto-suave">Dinheiro R$
                     <input aria-label={`Valor em dinheiro do pedido ${p.numero ?? ""}`} value={div[p.id]?.dinheiro ?? ""} onChange={(e) => setDiv({ ...div, [p.id]: { ...div[p.id], dinheiro: e.target.value } })} inputMode="decimal" placeholder="0,00" className="campo w-28 font-numero" />

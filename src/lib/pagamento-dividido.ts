@@ -33,3 +33,14 @@ export const textoPartes = (p: Parte[]) => p.map((x) => `${x.forma} ${brl(x.valo
 
 /** Nome curto pra etiqueta/resumo: "Dinheiro + Cartão de crédito" */
 export const nomesPartes = (p: Parte[]) => p.map((x) => x.forma).join(" + ");
+
+/**
+ * A parte paga com cupom de código (ex.: Juntos Sicredi) — a forma tem "pede
+ * código" no cadastro. O cliente já entregou o código no pedido: essa parte
+ * ninguém cobra na porta.
+ */
+export function parteDoVale<P extends Parte>(partes: P[] | null | undefined, formas: { nome: string; pedeCodigo?: string | null }[]): P | null {
+  if (!partes) return null;
+  const comCodigo = new Set(formas.filter((f) => (f.pedeCodigo ?? "").trim()).map((f) => f.nome.trim().toLowerCase()));
+  return partes.find((p) => comCodigo.has(p.forma.trim().toLowerCase())) ?? null;
+}

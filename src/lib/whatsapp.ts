@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { registrarErro } from "@/lib/saude";
 import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
+import { lerPartes } from "@/lib/pagamento-dividido";
 
 // WhatsApp oficial (Meta Cloud API). Fica "dormindo" até as variáveis existirem
 // na Vercel: WHATSAPP_TOKEN (token permanente do usuário do sistema),
@@ -136,10 +137,10 @@ const brlWpp = (n: number) => n.toLocaleString("pt-BR", { style: "currency", cur
 export async function resumoDoPedido(admin: ReturnType<typeof createAdminClient>, pedidoId: string, quando: string) {
   const { data } = await admin
     .from("delivery_pedidos")
-    .select("comanda_id, tipo, logradouro, numero, taxa_entrega, desconto, forma_pagamento, troco_para, pago")
+    .select("comanda_id, tipo, logradouro, numero, taxa_entrega, desconto, forma_pagamento, pagamentos, troco_para, pago")
     .eq("id", pedidoId)
     .maybeSingle();
-  const p = data as { comanda_id: string | null; tipo: string; logradouro: string | null; numero: string | null; taxa_entrega: number | null; desconto: number | null; forma_pagamento: string | null; troco_para: number | null; pago: boolean } | null;
+  const p = data as { comanda_id: string | null; tipo: string; logradouro: string | null; numero: string | null; taxa_entrega: number | null; desconto: number | null; forma_pagamento: string | null; pagamentos?: unknown; troco_para: number | null; pago: boolean } | null;
   if (!p?.comanda_id) return null;
   const { data: its } = await admin.from("pdv_comanda_itens").select("descricao, qtd, preco_unit").eq("comanda_id", p.comanda_id).order("criado_em");
   const lista = (its as { descricao: string; qtd: number; preco_unit: number }[] | null) ?? [];
@@ -153,7 +154,9 @@ export async function resumoDoPedido(admin: ReturnType<typeof createAdminClient>
   }).join(" ▪ ");
   const subtotal = lista.reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit), 0);
   const total = Math.max(0, Math.round((subtotal + Number(p.taxa_entrega ?? 0) - Number(p.desconto ?? 0)) * 100) / 100);
-  const forma = (p.forma_pagamento || "").trim();
+  // Duas formas ou cupom + resto: cada parte com o seu valor.
+  const partes = lerPartes(p.pagamentos);
+  const forma = partes ? partes.map((x) => `${x.forma} ${brlWpp(x.valor)}`).join(" + ") : (p.forma_pagamento || "").trim();
   const pagamento = p.pago ? `pago${forma ? ` (${forma})` : ""}` : forma ? `${forma}${Number(p.troco_para) > 0 ? `, troco pra ${brlWpp(Number(p.troco_para))}` : ""}` : "";
   const onde = p.tipo === "retirada"
     ? `Retirada no balcão · ${quando}`
@@ -264,8 +267,8 @@ export async function avisarPedido(pedidoId: string, evento: EventoPedido, opts?
     else if (evento === "pix" || evento === "pix_lembrete") {
       // Pix online esperando pagamento: avisa que só entra em produção quando
       // o Pix cair, com o copia e cola (a página de acompanhar não mostra o QR).
-      const { data: px } = await admin.from("delivery_pedidos").select("pix_copia_cola, pix_criado_em, pix_status, pago, status, taxa_entrega, desconto, comanda_id").eq("id", p.id).maybeSingle();
-      const pp = px as { pix_copia_cola: string | null; pix_criado_em: string | null; pix_status: string | null; pago: boolean; status: string; taxa_entrega: number | null; desconto: number | null; comanda_id: string | null } | null;
+      const { data: px } = await admin.from("delivery_pedidos").select("pix_copia_cola, pix_criado_em, pix_status, pago, status, taxa_entrega, desconto, comanda_id, pagamentos").eq("id", p.id).maybeSingle();
+      const pp = px as { pagamentos?: unknown; pix_copia_cola: string | null; pix_criado_em: string | null; pix_status: string | null; pago: boolean; status: string; taxa_entrega: number | null; desconto: number | null; comanda_id: string | null } | null;
       // Lembrete dos 5 min: só se o Pix ainda está esperando de verdade.
       if (evento === "pix_lembrete" && (!pp?.pix_copia_cola || !pp.pix_criado_em || pp.pago || pp.pix_status !== "aguardando" || pp.status !== "pendente")) return { ok: true };
       let total = 0;
@@ -274,6 +277,9 @@ export async function avisarPedido(pedidoId: string, evento: EventoPedido, opts?
         total = ((its as { qtd: number; preco_unit: number }[] | null) ?? []).reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit), 0);
       }
       total = Math.max(0, Math.round((total + Number(pp?.taxa_entrega ?? 0) - Number(pp?.desconto ?? 0)) * 100) / 100);
+      // Com cupom de código (Juntos) o Pix é só o resto: o valor da mensagem é o do QR.
+      const noPix = lerPartes(pp?.pagamentos)?.find((x) => x.forma === "Pix online")?.valor;
+      if (noPix && noPix > 0 && noPix < total) total = noPix;
       if (evento === "pix_lembrete") {
         // "Se o Pix não for feito até as HH:MM, o pedido é cancelado" (delivery-pix-prazo).
         const prazo = new Date(new Date(pp!.pix_criado_em!).getTime() + PIX_PRAZO_MIN * 60_000).toISOString();

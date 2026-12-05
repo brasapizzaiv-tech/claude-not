@@ -6,6 +6,9 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { avisarPedido } from "@/lib/whatsapp";
 import { acertoDoDia, type EntregaAcerto } from "@/lib/entregador-pagamento";
+import { formasParaTipo } from "@/lib/formas-pagamento-server";
+import { codigoDaForma } from "@/lib/formas-pagamento";
+import { lerPartes, parteDoVale, textoPartes } from "@/lib/pagamento-dividido";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const hojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -60,12 +63,18 @@ export type EntregaBoy = {
   endereco: string; referencia: string | null; lat: number | null; lng: number | null;
   status: string; forma_pagamento: string | null; troco_para: number | null; pago: boolean;
   total: number; taxa_entrega: number; taxa_motoboy: number | null;
+  /** Quanto ELE cobra na porta: o total menos o cupom com código (Juntos) que o cliente já passou no app. */
+  cobrar: number;
+  /** Como cobrar quando o pedido combinou duas formas ("Dinheiro R$ 50,00 + Cartão R$ 45,90"). */
+  cobrar_como: string | null;
+  /** "Juntos Sicredi R$ 44,00": parte paga com cupom, não é pra cobrar. */
+  cupom: string | null;
   previsao_em: string | null; agendado_para: string | null; saiu_em: string | null; entregue_em: string | null;
   observacao: string | null; recebido_forma: string | null; recebido_valor: number | null;
   entregador_id: string | null; area_nome: string | null;
 };
 
-const CAMPOS = "id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, lat, lng, status, forma_pagamento, troco_para, pago, taxa_entrega, taxa_motoboy, desconto, previsao_em, agendado_para, saiu_em, entregue_em, observacao, recebido_forma, recebido_valor, entregador_id, area_id, area_nome, numero_turno, pdv_comandas(numero)";
+const CAMPOS = "id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, lat, lng, status, forma_pagamento, pagamentos, pagamento_codigo, troco_para, pago, taxa_entrega, taxa_motoboy, desconto, previsao_em, agendado_para, saiu_em, entregue_em, observacao, recebido_forma, recebido_valor, entregador_id, area_id, area_nome, numero_turno, pdv_comandas(numero)";
 
 type Row = Record<string, unknown> & { comanda_id: string | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
 
@@ -79,11 +88,24 @@ async function montar(rows: Row[]): Promise<EntregaBoy[]> {
       soma.set(it.comanda_id, (soma.get(it.comanda_id) ?? 0) + Number(it.qtd) * Number(it.preco_unit || 0));
     }
   }
+  const formasCad = await formasParaTipo();
+  const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   return rows.map((r) => {
     const c = Array.isArray(r.pdv_comandas) ? r.pdv_comandas[0] : r.pdv_comandas;
     const sub = soma.get(r.comanda_id ?? "") ?? 0;
     const g = (k: string) => r[k];
+    // Cupom com código (Juntos): o cliente já passou o código no app, o boy
+    // cobra só o resto. Cupom cobrindo tudo: nada a cobrar.
+    const totalPed = r2(sub + Number(g("taxa_entrega") ?? 0) - Number(g("desconto") ?? 0));
+    const partes = lerPartes(g("pagamentos"));
+    const vale = parteDoVale(partes, formasCad);
+    const tudoNoCupom = !partes && !!codigoDaForma(g("forma_pagamento") as string | null, formasCad);
+    const resto = partes && vale ? partes.filter((x) => x !== vale) : partes;
+    const cobrar = g("pago") || tudoNoCupom ? 0 : vale ? r2(Math.max(0, totalPed - vale.valor)) : totalPed;
     return {
+      cobrar,
+      cobrar_como: resto && resto.length >= 2 ? textoPartes(resto) : vale && resto?.length === 1 ? resto[0].forma : null,
+      cupom: vale ? `${vale.forma} ${brl(vale.valor)}` : tudoNoCupom ? `${g("forma_pagamento")} ${brl(totalPed)}` : null,
       id: g("id") as string,
       numero: (r.numero_turno as number | null) ?? c?.numero ?? null,
       nome: g("nome") as string,
@@ -205,8 +227,8 @@ export async function marcarEntregue(token: string, id: string, recebido: { form
   const b = await boyDoToken(token);
   if (!b) return { ok: false as const, mensagem: "Link inválido." };
   const admin = createAdminClient();
-  const { data: p } = await admin.from("delivery_pedidos").select("id, status, entregador_id, comanda_id, pago").eq("id", id).maybeSingle();
-  const ped = p as { id: string; status: string; entregador_id: string | null; comanda_id: string | null; pago: boolean } | null;
+  const { data: p } = await admin.from("delivery_pedidos").select("id, status, entregador_id, comanda_id, pago, pagamentos, pagamento_codigo").eq("id", id).maybeSingle();
+  const ped = p as { id: string; status: string; entregador_id: string | null; comanda_id: string | null; pago: boolean; pagamentos: unknown; pagamento_codigo: string | null } | null;
   if (!ped || ped.entregador_id !== b.id) return { ok: false as const, mensagem: "Esse pedido não está com você." };
   if (ped.status === "entregue") return { ok: true as const };
   // DEL-09: com a tela velha o boy "entregava" pedido cancelado (e o cashback creditava).
@@ -217,7 +239,10 @@ export async function marcarEntregue(token: string, id: string, recebido: { form
   const { data: entregou } = await admin.from("delivery_pedidos").update({
     status: "entregue", entregue_em: agora, saiu_em: ped.status === "saiu" ? undefined : agora,
     recebido_forma: forma, recebido_valor: valor,
-    ...(forma !== "Já pago" && !ped.pago ? { forma_pagamento: forma } : {}),
+    // Pagamento combinado em partes ou com cupom de código: a forma do pedido
+    // fica como está (o que ele recebeu já está em recebido_forma) — trocar
+    // aqui desencontrava as partes na hora de receber no caixa.
+    ...(forma !== "Já pago" && !ped.pago && !lerPartes(ped.pagamentos) && !ped.pagamento_codigo ? { forma_pagamento: forma } : {}),
   }).eq("id", ped.id).neq("status", "cancelado").select("id"); // cancelado no meio-tempo não vira entregue
   if (!entregou || entregou.length === 0) return { ok: false as const, mensagem: "Este pedido foi cancelado pelo restaurante. Não entregue: ligue pra loja." };
   if (ped.comanda_id) await admin.from("pdv_comandas").update({ status: "fechada", fechada_em: agora }).eq("id", ped.comanda_id);

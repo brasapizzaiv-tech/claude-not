@@ -59,6 +59,7 @@ export default async function DeliveryDetalhePage({ params }: { params: Promise<
     origem: (p.origem as string) ?? "balcao",
     formaPagamento: (p.forma_pagamento as string) ?? null,
     pagamentos: lerPartes(p.pagamentos),
+    pagamentoCodigo: String(p.pagamento_codigo ?? "").trim() || null,
     trocoPara: (p.troco_para as number) ?? null,
     pago: !!p.pago,
     taxaEntrega: Number(p.taxa_entrega ?? 0),

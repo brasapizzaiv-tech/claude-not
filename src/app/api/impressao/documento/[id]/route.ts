@@ -289,11 +289,22 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       if (formato === "escpos") return new Response("via de entrega só em PDF", { status: 404 });
       const { data: ped } = await admin
         .from("delivery_pedidos")
-        .select("id, tipo, numero_turno, agendado_para, criado_em, origem, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, desconto, desconto_motivo, forma_pagamento, troco_para, pago, observacao, alterado_em, pagamentos")
+        .select("id, tipo, numero_turno, agendado_para, criado_em, origem, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, desconto, desconto_motivo, forma_pagamento, troco_para, pago, observacao, alterado_em, pagamentos, pagamento_codigo, empresa_id")
         .eq("comanda_id", itens[0].comanda_id)
         .maybeSingle();
       if (!ped) return new Response("sem pedido de delivery", { status: 404 });
       const pd = ped as Record<string, unknown> & { id: string; tipo: string };
+      // Cupom com código (ex.: Juntos Sicredi) que o cliente passou no app:
+      // acha qual parte do pagamento é o cupom (a forma que "pede código").
+      let cupomVia: { forma: string; codigo: string } | null = null;
+      const codigoCupom = String(pd.pagamento_codigo ?? "").trim();
+      if (codigoCupom) {
+        const { data: fcs } = await admin.from("formas_pagamento").select("nome, pede_codigo").eq("empresa_id", pd.empresa_id as string);
+        const comCodigo = ((fcs as { nome: string; pede_codigo: string | null }[] | null) ?? []).filter((x) => (x.pede_codigo ?? "").trim()).map((x) => x.nome);
+        const nomes = [...(lerPartes(pd.pagamentos) ?? []).map((x) => x.forma), String(pd.forma_pagamento ?? "")];
+        const formaCupom = nomes.find((n) => comCodigo.includes(n));
+        if (formaCupom) cupomVia = { forma: formaCupom, codigo: codigoCupom };
+      }
       const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
       const dd = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
       const end = [[pd.logradouro, pd.numero].filter(Boolean).join(", "), pd.complemento, pd.bairro, pd.cidade].filter(Boolean).join(" - ");
@@ -305,6 +316,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         agendadoPara: pd.agendado_para ? hhmm(pd.agendado_para as string) : null,
         alterado: pd.alterado_em ? hhmm(pd.alterado_em as string) : null,
         partes: lerPartes(pd.pagamentos),
+        cupom: cupomVia,
         pedidoEm: dd(pd.criado_em as string),
         origem: ORIG[pd.origem as string] ?? String(pd.origem ?? ""),
         nome: String(pd.nome ?? ""),

@@ -47,7 +47,13 @@ export type DadosPedidoDelivery = {
   areaNome?: string | null;
   /** Pagamento dividido combinado (painel): o valor na forma principal e a 2ª forma (fica com o resto). */
   divisao?: { forma2: string; valor1: number } | null;
+  /** Cupom com código (ex.: Juntos Sicredi) digitado no app: paga esse valor do
+   *  pedido; o resto fica na formaPagamento. Cobrindo tudo, vira a forma do pedido. */
+  vale?: { forma: string; valor: number; codigo: string } | null;
 };
+
+// O Pix pago no app (lib/delivery-pix.ts usa o mesmo nome pra achar os pedidos).
+const PIX_DO_APP = "Pix online";
 
 // combo/promo: pro cashback poder deixar de fora combos e itens em promoção.
 type Linha = { descricao: string; qtd: number; preco: number; itemId: string | null; combo?: boolean; promo?: boolean; saborSemPreco?: boolean };
@@ -466,6 +472,22 @@ export async function criarPedidoDeliveryCore(
   // Agendado: a previsão É o horário marcado.
   const previsaoEm = d.agendadoPara ? new Date(d.agendadoPara).toISOString() : new Date(Date.now() + preparoMin * 60000).toISOString();
 
+  // Como o pedido vai ser pago: uma forma, duas formas (divisao) ou cupom com
+  // código + o resto. O cupom fica na frente das partes, com o valor fixo — se
+  // o total mudar depois, é o resto que acompanha. Com Pix do app o Pix fica na
+  // frente (é pelo nome da forma que a rotina do Pix acha o pedido).
+  const pagamentoDe = (total: number) => {
+    const v = d.vale && d.vale.valor > 0 && total > 0 ? d.vale : null;
+    if (!v) return { forma: d.formaPagamento || null, partes: d.divisao ? dividir(total, d.formaPagamento, d.divisao.valor1, d.divisao.forma2) : null, codigo: null as string | null };
+    const codigo = v.codigo.trim().slice(0, 120);
+    const valor = r2(v.valor);
+    if (valor >= total - 0.009 || !d.formaPagamento) return { forma: v.forma, partes: null, codigo };
+    if (d.formaPagamento === PIX_DO_APP) return { forma: PIX_DO_APP, partes: dividir(total, PIX_DO_APP, r2(total - valor), v.forma), codigo };
+    return { forma: v.forma, partes: dividir(total, v.forma, valor, d.formaPagamento), codigo };
+  };
+  const pagInicial = pagamentoDe(r2(subtotalItens + taxaEntrega - desconto));
+  let pagFinal = pagInicial;
+
   const { data: ped } = await db
     .from("delivery_pedidos")
     .insert({
@@ -493,8 +515,9 @@ export async function criarPedidoDeliveryCore(
       desconto,
       desconto_motivo: descontoMotivo,
       cashback_base: cashbackBase,
-      forma_pagamento: d.formaPagamento || null,
-      pagamentos: d.divisao ? dividir(r2(subtotalItens + taxaEntrega - desconto), d.formaPagamento, d.divisao.valor1, d.divisao.forma2) : null,
+      forma_pagamento: pagInicial.forma,
+      pagamentos: pagInicial.partes,
+      pagamento_codigo: pagInicial.codigo,
       troco_para: d.trocoPara ?? null,
       origem: d.origem,
       status: opts.status,
@@ -520,7 +543,12 @@ export async function criarPedidoDeliveryCore(
     if (real !== cashbackDesejado) {
       desconto = r2(desconto - cashbackDesejado + real);
       if (real <= 0) descontoMotivo = (descontoMotivo ?? "").split(" · ").filter((m) => m !== "Cashback").join(" · ") || null;
-      await db.from("delivery_pedidos").update({ desconto, desconto_motivo: descontoMotivo, cashback_resgate: real }).eq("id", pedidoId);
+      // O total mudou: as partes do pagamento acompanham.
+      pagFinal = pagamentoDe(r2(subtotalItens + taxaEntrega - desconto));
+      await db.from("delivery_pedidos").update({
+        desconto, desconto_motivo: descontoMotivo, cashback_resgate: real,
+        forma_pagamento: pagFinal.forma, pagamentos: pagFinal.partes, pagamento_codigo: pagFinal.codigo,
+      }).eq("id", pedidoId);
     } else {
       await db.from("delivery_pedidos").update({ cashback_resgate: real }).eq("id", pedidoId);
     }
@@ -547,5 +575,8 @@ export async function criarPedidoDeliveryCore(
     desconto,
     cashbackUsado: cashbackDesejado,
     total: r2(subtotalLinhas + taxaFinal - desconto),
+    // Como ficou o pagamento (o app usa pra saber quanto cobrar no Pix).
+    forma: pagFinal.forma,
+    partes: pagFinal.partes,
   };
 }

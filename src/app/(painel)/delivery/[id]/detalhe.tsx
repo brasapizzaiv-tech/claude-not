@@ -27,6 +27,8 @@ export type PedidoDetalhe = {
   formaPagamento: string | null;
   /** Pagamento dividido (combinado ou recebido): [{forma, valor}]. */
   pagamentos?: Parte[] | null;
+  /** Código do cupom (ex.: Juntos Sicredi) que o cliente digitou no app. */
+  pagamentoCodigo?: string | null;
   trocoPara: number | null;
   pago: boolean;
   taxaEntrega: number;
@@ -62,10 +64,16 @@ const PROX: Record<string, string> = { pendente: "aceito", aceito: "em_preparo",
 export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = [] }: { pedido: PedidoDetalhe; entregadores: { id: string; nome: string }[]; formas?: FormaOpcao[]; colaboradores?: { id: string; nome: string }[] }) {
   // Recebimento: a forma que o cliente disse vem marcada; o operador pode trocar
   // (ex.: funcionário pediu pelo app → Compra da equipe).
-  const [formaSel, setFormaSel] = useState(() => (p.formaPagamento && formas.some((f) => f.nome === p.formaPagamento) ? p.formaPagamento : (formas[0]?.nome ?? "Dinheiro")));
+  // Com pagamento combinado em partes, quem manda é a 1ª parte (o motoboy pode
+  // ter trocado a forma do pedido no "Entreguei").
+  const [formaSel, setFormaSel] = useState(() => {
+    const combinada = p.pagamentos?.[0]?.forma ?? p.formaPagamento;
+    return combinada && formas.some((f) => f.nome === combinada) ? combinada : (formas[0]?.nome ?? "Dinheiro");
+  });
   const [colabId, setColabId] = useState("");
   // Forma que exige código (ex.: cupom do Juntos Sicredi).
-  const [codigo, setCodigo] = useState("");
+  // O que o cliente digitou no app já vem preenchido.
+  const [codigo, setCodigo] = useState(() => p.pagamentoCodigo ?? "");
   const tipoSel = tipoDe(formaSel, formas);
   const pedeCodigo = codigoDaForma(formaSel, formas);
   // Pagamento dividido (28/11/2026): parte numa forma, o resto noutra.
@@ -309,7 +317,10 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
               <div className="text-sm text-texto-suave">Pedido cancelado.</div>
             ) : (
               <div className="space-y-2">
-                <div className="text-xs text-texto-suave">Cliente disse: <b>{p.pagamentos?.length ? textoPartes(p.pagamentos) : p.formaPagamento ?? "não informado"}</b>{tipoDe(p.formaPagamento, formas) === "dinheiro" && p.trocoPara ? ` · troco para ${brl(p.trocoPara)}` : ""}</div>
+                <div className="text-xs text-texto-suave">Cliente disse: <b>{p.pagamentos?.length ? textoPartes(p.pagamentos) : p.formaPagamento ?? "não informado"}</b>{[p.formaPagamento, ...(p.pagamentos ?? []).map((x) => x.forma)].some((n) => tipoDe(n, formas) === "dinheiro") && p.trocoPara ? ` · troco para ${brl(p.trocoPara)}` : ""}</div>
+                {p.pagamentoCodigo && (
+                  <div className="rounded-controle bg-destaque px-3 py-2 text-sm text-texto">Código do cupom informado no app: <b className="font-numero select-all">{p.pagamentoCodigo}</b></div>
+                )}
                 {!variosOn && (
                 <select value={formaSel} onChange={(e) => { setFormaSel(e.target.value); setColabId(""); }} className="campo w-full">
                   {formas.map((f) => <option key={f.nome} value={f.nome}>{f.nome}</option>)}

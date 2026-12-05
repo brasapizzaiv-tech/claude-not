@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Icone, type NomeIcone } from "@/components/icone";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AutoRefresh } from "./auto-refresh";
+import { lerPartes, textoPartes } from "@/lib/pagamento-dividido";
 
 export const metadata = { title: "Seu pedido · Brasa" };
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function AcompanharPage({ params }: { params: Promise<{ id:
 
   const { data: ped } = await admin
     .from("delivery_pedidos")
-    .select("nome, tipo, status, taxa_entrega, desconto, criado_em, aceito_em, preparo_em, pronto_em, saiu_em, entregue_em, cancelado_em, previsao_em, agendado_para, cancelado_motivo, comanda_id, forma_pagamento, numero_turno, pdv_comandas(numero)")
+    .select("nome, tipo, status, taxa_entrega, desconto, criado_em, aceito_em, preparo_em, pronto_em, saiu_em, entregue_em, cancelado_em, previsao_em, agendado_para, cancelado_motivo, comanda_id, forma_pagamento, pagamentos, numero_turno, pdv_comandas(numero)")
     .eq("id", id)
     .maybeSingle();
   if (!ped) notFound();
@@ -108,7 +109,7 @@ export default async function AcompanharPage({ params }: { params: Promise<{ id:
           <div className="mt-2 space-y-1 border-t border-borda pt-2 text-sm">
             {!retirada && <div className="flex justify-between text-texto-suave"><span>Entrega</span><span>{brl(Number(p.taxa_entrega ?? 0))}</span></div>}
             <div className="flex justify-between text-base font-bold"><span>Total</span><span>{brl(total)}</span></div>
-            <div className="text-xs text-texto-fraco">Pagamento na {retirada ? "retirada" : "entrega"}: {(p.forma_pagamento as string) ?? "—"}</div>
+            <div className="text-xs text-texto-fraco">Pagamento na {retirada ? "retirada" : "entrega"}: {lerPartes(p.pagamentos) ? textoPartes(lerPartes(p.pagamentos)!) : ((p.forma_pagamento as string) ?? "—")}</div>
           </div>
         </div>
 

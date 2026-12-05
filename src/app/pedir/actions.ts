@@ -20,6 +20,9 @@ import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import { semCuringa } from "@/lib/format";
 import { foneCandidatos } from "@/lib/telefone";
 import { aparelhoReconhece, lembrarAparelho } from "@/lib/pedir-aparelho";
+import { listarFormas } from "@/lib/formas-pagamento-server";
+import { rotuloDa } from "@/lib/formas-pagamento";
+import { dividir } from "@/lib/pagamento-dividido";
 
 export type { LinhaPedido } from "@/lib/delivery-core";
 
@@ -191,6 +194,10 @@ export async function enviarPedidoPublico(d: {
   endereco?: { logradouro?: string; numero?: string; complemento?: string; bairro?: string; cidade?: string; referencia?: string; cep?: string };
   formaPagamento: string;
   trocoPara?: number | null;
+  /** Cupom com código (ex.: Juntos Sicredi): paga esse valor; o resto vai na formaPagamento. */
+  vale?: { forma: string; valor: number; codigo: string } | null;
+  /** Duas formas na entrega/retirada: valor na formaPagamento e o resto nesta. */
+  segunda?: { forma: string; valor1: number } | null;
   observacao?: string;
   cupom?: string | null;
   itens: LinhaPedido[];
@@ -216,6 +223,40 @@ export async function enviarPedidoPublico(d: {
   if (fone.length < 10) return { ok: false as const, mensagem: "Informe um telefone com DDD (ex.: 51 99999-9999)." };
   if (!Array.isArray(d.itens) || d.itens.length === 0) return { ok: false as const, mensagem: "Seu carrinho está vazio." };
   if (d.itens.length > 60) return { ok: false as const, mensagem: "Pedido muito grande — fale com a gente no WhatsApp." };
+
+  // Pagamento com cupom de código (Juntos) ou em duas formas (05/12/2026):
+  // tudo conferido aqui contra as formas ligadas pro app — o valor de cada
+  // parte é fechado no core, sobre o total real.
+  const PIX_APP = "Pix online";
+  const formasApp = await listarFormas("app");
+  const formaDoApp = (n: unknown) => formasApp.find((x) => x.nome === String(n ?? "")) ?? null;
+  const dinheiroN = (v: unknown) => Math.round((Number(v) || 0) * 100) / 100;
+  let vale: { forma: string; valor: number; codigo: string } | null = null;
+  if (d.vale) {
+    const fv = formaDoApp(d.vale.forma);
+    if (!fv?.pedeCodigo) return { ok: false as const, mensagem: "Esse cupom não está mais disponível. Atualize a página e confira o pagamento." };
+    const valor = dinheiroN(d.vale.valor);
+    const codigo = String(d.vale.codigo ?? "").trim().slice(0, 120);
+    if (!(valor > 0)) return { ok: false as const, mensagem: `Informe o valor do ${rotuloDa(fv)}.` };
+    if (codigo.length < 3) return { ok: false as const, mensagem: `Informe o ${fv.pedeCodigo.toLowerCase()} do ${rotuloDa(fv)}.` };
+    vale = { forma: fv.nome, valor, codigo };
+  } else if (formaDoApp(d.formaPagamento)?.pedeCodigo) {
+    return { ok: false as const, mensagem: "Informe o valor e o código do cupom." };
+  }
+  let divisao: { forma2: string; valor1: number } | null = null;
+  if (d.segunda) {
+    if (vale) return { ok: false as const, mensagem: "Com o cupom, escolha uma forma só pro resto." };
+    const f1 = formaDoApp(d.formaPagamento), f2 = formaDoApp(d.segunda.forma);
+    if (!f1 || !f2 || f1.nome === f2.nome || f1.pedeCodigo || f2.pedeCodigo) return { ok: false as const, mensagem: "Escolha duas formas de pagamento diferentes." };
+    const v1 = dinheiroN(d.segunda.valor1);
+    if (!(v1 > 0)) return { ok: false as const, mensagem: `Informe quanto vai em ${rotuloDa(f1)}.` };
+    divisao = { forma2: f2.nome, valor1: v1 };
+  }
+  if (vale) {
+    const resto = formaDoApp(d.formaPagamento);
+    const restoOk = (resto && !resto.pedeCodigo) || (d.formaPagamento === PIX_APP && pixConfigurado());
+    if (!restoOk) return { ok: false as const, mensagem: "Escolha como pagar o resto do pedido." };
+  }
 
   // Delivery ligado + dentro do horário (ou agendado num horário válido).
   const { data: cfg } = await admin.from("delivery_config").select("aberto, config").eq("empresa_id", empresaId).maybeSingle();
@@ -398,6 +439,8 @@ export async function enviarPedidoPublico(d: {
       desconto: 0,
       formaPagamento: d.formaPagamento,
       trocoPara: d.trocoPara ?? null,
+      divisao,
+      vale,
       origem: "app",
       observacao: d.observacao,
       itens: d.itens,
@@ -424,11 +467,15 @@ export async function enviarPedidoPublico(d: {
   // Virou pedido: o carrinho deste telefone não conta mais como abandonado.
   await admin.from("vitrine_carrinhos").update({ fechado_em: new Date().toISOString() }).eq("empresa_id", empresaId).eq("telefone", fone);
 
-  if (d.formaPagamento === "Pix online" && pixConfigurado() && (r.total ?? 0) > 0) {
+  // Com cupom de código, o Pix cobra só o resto (o cupom cobrindo tudo, não tem Pix).
+  const formaFinal = r.forma ?? d.formaPagamento;
+  const parteCupom = r.partes?.find((x) => x.forma !== PIX_APP) ?? null;
+  const valorPix = formaFinal === PIX_APP ? dinheiroN(r.partes?.find((x) => x.forma === PIX_APP)?.valor ?? r.total ?? 0) : 0;
+  if (formaFinal === PIX_APP && pixConfigurado() && valorPix > 0) {
     try {
       const cob = await criarCobrancaPix({
         txid: gerarTxid(),
-        valor: r.total!,
+        valor: valorPix,
         nomeDevedor: nome,
         // O QR vence junto com o prazo do pedido: depois de 15 min o pedido é
         // cancelado sozinho e o banco não aceita mais pagar por ele.
@@ -438,7 +485,7 @@ export async function enviarPedidoPublico(d: {
       // DEL-03: a cobrança do app fica junto das do caixa (lista de Pix e estorno).
       // Sem esse registro o Pix pago nunca acharia o valor pro caixa: cancela a
       // cobrança no banco e o pedido segue como Pix na entrega.
-      const registrou = await registrarCobrancaApp(admin, { empresaId, txid: cob.txid, valor: r.total!, copiaECola: cob.copiaECola, descricao: `Delivery #${r.numero ?? "?"} · ${nome} (app)` });
+      const registrou = await registrarCobrancaApp(admin, { empresaId, txid: cob.txid, valor: valorPix, copiaECola: cob.copiaECola, descricao: `Delivery #${r.numero ?? "?"} · ${nome} (app)` });
       if (!registrou) {
         try { await cancelarCobrancaPix(cob.txid); } catch { /* fica sem QR na tela de qualquer jeito */ }
         throw new Error("cobrança sem registro");
@@ -452,7 +499,12 @@ export async function enviarPedidoPublico(d: {
       pix = { copiaECola: cob.copiaECola };
     } catch {
       // Cobrança falhou (API fora/credencial) — pedido segue como Pix na entrega.
-      await admin.from("delivery_pedidos").update({ forma_pagamento: "Pix", pix_status: "erro" }).eq("id", r.id);
+      // (Com cupom: o cupom segue na frente e o resto vira Pix na entrega.)
+      await admin.from("delivery_pedidos").update(
+        parteCupom
+          ? { forma_pagamento: parteCupom.forma, pagamentos: dividir(r.total ?? 0, parteCupom.forma, parteCupom.valor, "Pix"), pix_status: "erro" }
+          : { forma_pagamento: "Pix", pix_status: "erro" },
+      ).eq("id", r.id);
     }
   }
 
@@ -463,7 +515,7 @@ export async function enviarPedidoPublico(d: {
   // Pix online esperando: a mensagem diz que só entra em produção quando o Pix cair.
   if (!aceitou) await avisarPedido(r.id, pix ? "pix" : "recebido");
 
-  return { ok: true as const, id: r.id, numero: r.numero, taxa: r.taxa ?? taxa, desconto: r.desconto ?? 0, total: r.total ?? 0, cashbackUsado: r.cashbackUsado ?? 0, pix };
+  return { ok: true as const, id: r.id, numero: r.numero, taxa: r.taxa ?? taxa, desconto: r.desconto ?? 0, total: r.total ?? 0, cashbackUsado: r.cashbackUsado ?? 0, pix: pix ? { ...pix, valor: valorPix } : null };
 }
 
 // Confere se o Pix do pedido caiu (o app do cliente consulta a cada poucos

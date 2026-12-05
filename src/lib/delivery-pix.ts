@@ -19,6 +19,7 @@ import { avisarPedido } from "@/lib/whatsapp";
 import { registrarErro } from "@/lib/saude";
 import { moedaBR } from "@/lib/format";
 import { aceiteAutomaticoLigado, aceitarPedidoAuto } from "@/lib/delivery-aceite";
+import { lerPartes } from "@/lib/pagamento-dividido";
 
 type Admin = ReturnType<typeof createAdminClient>;
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -32,8 +33,9 @@ type PedidoPix = {
   id: string; empresa_id: string; comanda_id: string | null; cliente_id: string | null; nome: string; tipo: string;
   taxa_entrega: number | null; desconto: number | null; numero_turno: number | null; status: string; pago: boolean;
   forma_pagamento: string | null; pix_txid: string | null; pix_status: string | null; pix_mov_id: string | null;
+  pagamentos: unknown; pagamento_codigo: string | null;
 };
-const CAMPOS = "id, empresa_id, comanda_id, cliente_id, nome, tipo, taxa_entrega, desconto, numero_turno, status, pago, forma_pagamento, pix_txid, pix_status, pix_mov_id";
+const CAMPOS = "id, empresa_id, comanda_id, cliente_id, nome, tipo, taxa_entrega, desconto, numero_turno, status, pago, forma_pagamento, pix_txid, pix_status, pix_mov_id, pagamentos, pagamento_codigo";
 
 /** Guarda a cobrança do app junto das do caixa (lista de Pix e estorno). false = não gravou (não mostrar o QR). */
 export async function registrarCobrancaApp(db: Admin, d: { empresaId: string; txid: string; valor: number; copiaECola: string; descricao: string }): Promise<boolean> {
@@ -93,6 +95,27 @@ export async function lancarPixAppNoCaixa(db: Admin, pedidoId: string): Promise<
     await db.from("pdv_caixa_mov").delete().eq("id", movId);
     return { ok: true };
   }
+  // Cupom com código junto do Pix (ex.: Juntos Sicredi, 05/12/2026): o cliente
+  // já deixou o código no pedido, então a parte do cupom entra no caixa agora,
+  // com o código na observação (é por ela que a casa troca o cupom depois).
+  const cupom = (lerPartes(p.pagamentos) ?? []).find((x) => x.forma !== FORMA_PIX_APP) ?? null;
+  if (cupom) {
+    const { data: fc } = await db.from("formas_pagamento").select("pede_codigo").eq("empresa_id", p.empresa_id).eq("nome", cupom.forma).maybeSingle();
+    const rotulo = ((fc as { pede_codigo?: string | null } | null)?.pede_codigo ?? "").trim() || "Código";
+    const { error: erroCupom } = await db.from("pdv_caixa_mov").insert({
+      empresa_id: p.empresa_id, caixa_id: cx.id, tipo: "venda", descricao: `Delivery #${numero} · ${p.nome} (cupom do app)`,
+      forma_pagamento: cupom.forma, valor: cupom.valor, comanda_id: p.comanda_id,
+      ...(p.pagamento_codigo ? { observacao: `${rotulo}: ${p.pagamento_codigo}` } : {}),
+    });
+    if (erroCupom) {
+      await registrarErro(
+        "delivery:pix-cupom",
+        `Pedido #${numero} (${p.nome}): o Pix entrou no caixa, mas a parte de ${moedaBR(cupom.valor)} em ${cupom.forma} não. Lance essa parte no caixa${p.pagamento_codigo ? ` (código ${p.pagamento_codigo})` : ""}.`,
+        { pedido: p.id },
+        p.empresa_id,
+      );
+    }
+  }
   if (p.comanda_id) {
     const { data: itens } = await db.from("pdv_comanda_itens").select("id, qtd, preco_unit, pago").eq("comanda_id", p.comanda_id);
     for (const i of (itens ?? []) as { id: string; qtd: number; preco_unit: number | null; pago: boolean }[]) {
@@ -100,7 +123,7 @@ export async function lancarPixAppNoCaixa(db: Admin, pedidoId: string): Promise<
       const v = r2(Number(i.qtd) * Number(i.preco_unit || 0));
       await db.from("pdv_comanda_itens").update({ valor_pago: v, base_pago: v, pago: true }).eq("id", i.id);
     }
-    await db.from("pdv_comandas").update({ forma_pagamento: FORMA_PIX_APP, servico: 0, ...(p.cliente_id ? { cliente_id: p.cliente_id } : {}) }).eq("id", p.comanda_id);
+    await db.from("pdv_comandas").update({ forma_pagamento: cupom ? `${FORMA_PIX_APP} + ${cupom.forma}` : FORMA_PIX_APP, servico: 0, ...(p.cliente_id ? { cliente_id: p.cliente_id } : {}) }).eq("id", p.comanda_id);
   }
   return { ok: true };
 }

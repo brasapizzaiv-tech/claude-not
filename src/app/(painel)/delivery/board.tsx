@@ -13,6 +13,7 @@ import { META_DELIVERY_MIN, pedidoAtrasado } from "@/lib/delivery-atraso";
 import { ListaPedidos } from "./lista";
 import { PIX_AVISO_MIN, PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { opcoesCom } from "@/lib/delivery-tempos";
+import { lerPartes, nomesPartes } from "@/lib/pagamento-dividido";
 
 // Alerta sonoro de pedido novo (WebAudio, sem arquivo). O navegador só toca
 // depois de um clique na página — por isso o botão de som no topo.
@@ -50,6 +51,8 @@ export type PedidoBoard = {
   status: string;
   origem: string;
   forma_pagamento: string | null;
+  /** Partes combinadas (duas formas, ou cupom com código + o resto). */
+  pagamentos?: unknown;
   pago: boolean;
   taxa_entrega: number;
   desconto: number;
@@ -167,7 +170,7 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
             {ORIGEM[p.origem] ? <><Icone nome={ORIGEM[p.origem].icone} tamanho={12} /> {ORIGEM[p.origem].label}</> : p.origem}
           </span>
           <span>·</span>
-          <span className="whitespace-nowrap">{p.forma_pagamento ?? "—"}</span>
+          <span className="whitespace-nowrap">{lerPartes(p.pagamentos) ? nomesPartes(lerPartes(p.pagamentos)!) : p.forma_pagamento ?? "—"}</span>
           {!p.pago && <span className="whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 font-semibold text-aviso-texto">{p.status === "entregue" && p.entregadorNome ? `com ${p.entregadorNome}` : "a receber"}</span>}
         </div>
         <div className="mt-1.5 text-sm">
