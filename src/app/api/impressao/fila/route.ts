@@ -45,7 +45,7 @@ export async function GET(req: Request) {
   const limite = new Date(Date.now() - 90_000).toISOString();
   const { data, error: eFila } = await admin
     .from("impressao_fila")
-    .select("id, tipo, solicitado_em, liberado_em, impressoras(nome, impressora_windows, etiqueta_config)")
+    .select("id, tipo, solicitado_em, liberado_em, impressoras(nome, impressora_windows, etiqueta_config, recebe_comandas, comanda_config)")
     .eq("empresa_id", empresaId)
     .is("impresso_em", null)
     .is("descartado_em", null)
@@ -60,7 +60,7 @@ export async function GET(req: Request) {
     return Response.json({ jobs: [], erro: "fila indisponível" }, { status: 500 });
   }
 
-  type Imp = { nome: string; impressora_windows: string | null; etiqueta_config: { largura?: number; altura?: number } | null };
+  type Imp = { nome: string; impressora_windows: string | null; etiqueta_config: { largura?: number; altura?: number } | null; recebe_comandas?: boolean | null; comanda_config?: { pdf?: boolean } | null };
   type Row = { id: string; tipo: string; solicitado_em: string | null; liberado_em: string | null; impressoras: Imp | Imp[] | null };
   const todas = (data as unknown as Row[]) ?? [];
   const velhaAntes = Date.now() - COMANDA_VELHA_MS;
@@ -90,7 +90,11 @@ export async function GET(req: Request) {
       // o cupom da balança). O agente 1.1.4+ pede "?formato=escpos" e manda os
       // bytes crus pro spooler; o agente antigo ignora e imprime o PDF.
       // O comprovante do cartão (tef) também: pelo PDF saía cinza (08/10/2026).
-      formato: e.tipo === "nfce" || e.tipo === "tef" || e.tipo === "vale" ? ("escpos" as const) : ("pdf" as const),
+      // Comanda da COZINHA também (05/12/2026): o PDF era cortado no limite de
+      // folha do driver (~297 mm) e sumia o fim do pedido grande. A via de
+      // entrega do caixa continua PDF. comanda_config.pdf = true volta pro PDF.
+      formato: e.tipo === "nfce" || e.tipo === "tef" || e.tipo === "vale" || (e.tipo === "comanda" && !!imp?.recebe_comandas && !imp?.comanda_config?.pdf)
+        ? ("escpos" as const) : ("pdf" as const),
     };
   });
   if (jobs.length > 0) {

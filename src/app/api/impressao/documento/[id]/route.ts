@@ -3,7 +3,8 @@ import { gerarViaEntregaPdf } from "@/lib/entrega-via-pdf";
 import { lerPartes } from "@/lib/pagamento-dividido";
 import { empresaDoAgente } from "@/lib/impressao-agente";
 import { gerarEtiquetaPdf, type EtiquetaConfig } from "@/lib/etiqueta-pdf";
-import { gerarComandaPdf, type ComandaConfig } from "@/lib/comanda-pdf";
+import { gerarComandaPdf, type ComandaConfig, type ComandaPdfDados } from "@/lib/comanda-pdf";
+import { gerarComandaEscPos } from "@/lib/comanda-escpos";
 import { gerarTestePdf } from "@/lib/teste-pdf";
 import { gerarMarmitaPdf } from "@/lib/marmita-pdf";
 import { gerarFechamentoPdf } from "@/lib/fechamento-pdf";
@@ -284,6 +285,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     // trocada pela via (ou nem saía, no salão) — revisão 29/11/2026.
     const impX = imp as { recebe_nfce?: boolean | null; recebe_comandas?: boolean | null } | null;
     if (impX?.recebe_nfce && !impX?.recebe_comandas) {
+      // A via de entrega só existe em PDF: recusa o ESC/POS e o agente cai pro PDF.
+      if (formato === "escpos") return new Response("via de entrega só em PDF", { status: 404 });
       const { data: ped } = await admin
         .from("delivery_pedidos")
         .select("id, tipo, numero_turno, agendado_para, criado_em, origem, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, desconto, desconto_motivo, forma_pagamento, troco_para, pago, observacao, alterado_em, pagamentos")
@@ -344,8 +347,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const hora = new Date(primeiro.criado_em).toLocaleTimeString("pt-BR", {
       timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit",
     });
-    pdf = await gerarComandaPdf(
-      {
+    const dados: ComandaPdfDados = {
         via: (imp?.nome as string) ?? null,
         mesa: (com?.mesa as string) || "Balcão",
         // Delivery sai com o nº do turno (o mesmo do painel e do cliente).
@@ -372,9 +374,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
           return `${alterado}PRA AGORA\nPREVISÃO ${h}`;
         })(),
         qrRotulo: entrega ? `ENTREGA #${(dp as { numero_turno?: number | null } | null)?.numero_turno ?? (com?.numero as number) ?? ""} — motoboy: leia no app pra pegar` : null,
-      },
-      config,
-    );
+    };
+    // Cozinha em ESC/POS: tira única do tamanho que for (o PDF era cortado no
+    // limite de folha do driver em pedido grande — 05/12/2026).
+    if (formato === "escpos") {
+      return new Response(new Uint8Array(gerarComandaEscPos(dados, config)), { headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
+    }
+    pdf = await gerarComandaPdf(dados, config);
   }
 
   return new Response(new Uint8Array(pdf), {
