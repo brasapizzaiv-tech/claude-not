@@ -85,6 +85,10 @@ export default async function ConfigCardapioPage({ searchParams }: { searchParam
                 <input name="qtd_mesas" inputMode="numeric" defaultValue={config.qtd_mesas ?? "40"} className="campo w-28" />
               </label>
               <label className="block">
+                <span className="mb-1 block text-sm text-texto-suave">Números que o salão pula</span>
+                <input name="mesas_puladas" inputMode="numeric" defaultValue={config.mesas_puladas ?? ""} placeholder="Ex.: 13" className="campo w-28" />
+              </label>
+              <label className="block">
                 <span className="mb-1 block text-sm text-texto-suave">Serviço (%)</span>
                 <input name="servico_percent" inputMode="decimal" defaultValue={config.servico_percent ?? "10"} className="campo w-24" />
               </label>

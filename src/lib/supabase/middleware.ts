@@ -76,6 +76,8 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/api/balanca/") ||
     // O mural do escritório numa TV: quem valida é a chave da própria página.
     path === "/tv/mural" ||
+    // TV da saída do rodízio (mapa do salão + pizzas): mesma chave da TV da cozinha.
+    path === "/tv/saida" ||
     path === "/tv" ||
     path.startsWith("/api/tv/") ||
     path.startsWith("/api/whatsapp/") ||

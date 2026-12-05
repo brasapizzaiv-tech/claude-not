@@ -1,7 +1,8 @@
 import { sessaoGarcom, destinoSemSessaoGarcom } from "@/lib/garcom-auth";
 import { redirect } from "next/navigation";
 import { GarcomPedido, type ItemMenu } from "./garcom-pedido";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodas } from "@/lib/supabase/todas";
+import { lerMesasPuladas, numerosDasMesas } from "@/lib/mesas";
 
 // (fora do componente por causa da regra de pureza do React)
 const trintaDiasAtras = () => new Date(Date.now() - 30 * 86400000).toISOString();
@@ -28,8 +29,8 @@ export default async function GarcomMesaPage({
     // Combo é só do delivery e do app (o garçom não monta etapas).
     supabase.from("pdv_itens").select("id, nome, categoria, preco, promo_preco, por_kg").eq("ativo", true).eq("canal_garcom", true).eq("disponivel", true).eq("combo", false).order("ordem", { nullsFirst: false }).order("nome"),
     supabase.from("pdv_categorias").select("nome, ordem, disponivel, canal_garcom").eq("disponivel", true).order("ordem"),
-    supabase.from("pdv_comandas").select("id, numero, valor_buffet").eq("mesa", mesa).eq("status", "aberta").order("numero"),
-    supabase.from("pdv_config").select("chave, valor").eq("chave", "qtd_mesas"),
+    supabase.from("pdv_comandas").select("id, numero, valor_buffet, obs_mesa, atencao_mesa").eq("mesa", mesa).eq("status", "aberta").order("numero"),
+    supabase.from("pdv_config").select("chave, valor").in("chave", ["qtd_mesas", "mesas_puladas"]),
     supabase.from("pdv_item_grupos").select("item_id"),
     supabase.from("pdv_pizza_tamanhos").select("id, nome, max_sabores, ordem").order("ordem"),
     supabase.from("pdv_pizza_sabores").select("id, nome, foto_url, descricao").eq("ativo", true).order("ordem"),
@@ -40,7 +41,7 @@ export default async function GarcomMesaPage({
     buscarTodas((de, ate) => supabase.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem").order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
     buscarTodas((de, ate) => supabase.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").eq("ativo", true).order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
   ]);
-  const comRaw = (comRows as { id: string; numero: number; valor_buffet: number | null }[]) ?? [];
+  const comRaw = (comRows as { id: string; numero: number; valor_buffet: number | null; obs_mesa: string | null; atencao_mesa: string | null }[]) ?? [];
 
   // Itens lançados de cada comanda (histórico) + total (itens + buffet).
   const comandaIds = comRaw.map((c) => c.id);
@@ -65,14 +66,17 @@ export default async function GarcomMesaPage({
       id: c.id,
       numero: c.numero,
       buffet: Number(c.valor_buffet ?? 0),
+      obsMesa: c.obs_mesa ?? null,
+      atencaoMesa: c.atencao_mesa ?? null,
       itens,
       total: totalItens + Number(c.valor_buffet ?? 0),
     };
   });
 
   // Lista de mesas para o "Trocar mesa" (todas, menos a atual).
-  const qtdMesas = Number((cfgRows as { valor: string }[] | null)?.[0]?.valor || 40);
-  const mesas = ["Balcão", ...Array.from({ length: qtdMesas }, (_, i) => `Mesa ${i + 1}`), "Balança"].filter(
+  const cfgMesas = new Map(((cfgRows as { chave: string; valor: string }[] | null) ?? []).map((r) => [r.chave, r.valor]));
+  const qtdMesas = Number(cfgMesas.get("qtd_mesas") || 40);
+  const mesas = ["Balcão", ...numerosDasMesas(qtdMesas, lerMesasPuladas(cfgMesas.get("mesas_puladas"))).map((n) => `Mesa ${n}`), "Balança"].filter(
     (m) => m !== mesa,
   );
 

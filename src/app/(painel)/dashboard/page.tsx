@@ -11,6 +11,7 @@ import { AvisoSaude } from "@/components/aviso-saude";
 import { empresaAtualId, modulosDaSessao } from "@/lib/empresa";
 import { empresaTem, type ModuloKey } from "@/lib/permissoes";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { lerMesasPuladas, numerosDasMesas } from "@/lib/mesas";
 
 // Tela inicial do painel (Etapa 4 do design).
 //
@@ -177,7 +178,10 @@ export default async function DashboardPage({
   const cfg: Record<string, string> = {};
   for (const r of (cfgRows as { chave: string; valor: string }[]) ?? []) cfg[r.chave] = r.valor;
   const qtdMesas = Math.max(1, Number(cfg.qtd_mesas || 40));
-  const grupos = lerGrupos(cfg.mesa_grupos, qtdMesas);
+  // A numeração pode pular números (o 13): a última mesa passa de qtd_mesas.
+  const puladas = lerMesasPuladas(cfg.mesas_puladas);
+  const ultimaMesa = numerosDasMesas(qtdMesas, puladas).at(-1) ?? qtdMesas;
+  const grupos = lerGrupos(cfg.mesa_grupos, ultimaMesa);
 
   // ---------- Faturamento: do dia, do mesmo dia da semana passada, e a série ----------
   type Mov = { tipo: string; valor: number; forma_pagamento: string | null; criado_em: string; caixa_id: string; recebe_fiado: boolean | null };
@@ -241,7 +245,8 @@ export default async function DashboardPage({
 
   const gruposMesas = grupos.map((g) => {
     const mesas: Mesa[] = [];
-    for (let n = g.de; n <= Math.min(g.ate, qtdMesas); n++) {
+    for (let n = g.de; n <= Math.min(g.ate, ultimaMesa); n++) {
+      if (puladas.has(n)) continue;
       const c = porMesa.get(n);
       mesas.push({
         numero: n,

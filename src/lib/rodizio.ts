@@ -21,7 +21,10 @@ export type PedidoRodizio = {
   garcom: string | null;
 };
 
-export const MESAS_MAX = 46;
+// 46 mesas, mas a numeração pula o 13 (ver src/lib/mesas.ts): vai até a 47.
+export const MESAS_MAX = 47;
+export const MESAS_PULADAS: readonly number[] = [13];
+export const mesaExiste = (n: number) => Number.isInteger(n) && n >= 1 && n <= MESAS_MAX && !MESAS_PULADAS.includes(n);
 export const ESPERA_ALERTA_MIN = 8;      // pendente há mais que isso fica vermelho
 export const PRONTO_SOME_SEG = 90;       // "pronto" some da TV depois disso
 export const CARDS_POR_COLUNA = 7;       // cabe na TV sem rolar (cartão medido em vh)

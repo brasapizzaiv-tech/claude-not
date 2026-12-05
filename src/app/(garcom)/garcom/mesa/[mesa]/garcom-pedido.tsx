@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { pareceVersaoVelha, recarregarUmaVez } from "@/components/vigia-versao";
-import { lancarPedidoGarcomLinhas, reimprimirPedidoGarcom, transferirComanda } from "../../actions";
+import { lancarPedidoGarcomLinhas, reimprimirPedidoGarcom, salvarObsMesa, transferirComanda } from "../../actions";
 import { BotaoAcao } from "@/components/enviar";
 import {
   PizzaModal, ComboModal, novoUid,
@@ -21,6 +21,10 @@ export type Comanda = {
   id: string;
   numero: number;
   buffet: number;
+  /** Observação da mesa ("vegetariana"): aparece na TV da saída do rodízio. */
+  obsMesa?: string | null;
+  /** Reclamação do cliente ("pouca pizza"): fica em vermelho na TV até tirar. */
+  atencaoMesa?: string | null;
   total: number;
   // lanc = o pedido (lançamento) que foi junto pra cozinha; hora = quando.
   itens: { descricao: string; qtd: number; preco: number; lanc: string | null; hora: string }[];
@@ -144,6 +148,43 @@ export function GarcomPedido({
   const [trocaOpen, setTrocaOpen] = useState(false);
   const [trocaComanda, setTrocaComanda] = useState<string>(comandas[0]?.id ?? "");
   const [trocaMesa, setTrocaMesa] = useState<string>("");
+  // Observação e ATENÇÃO da mesa (vão pro mapa da TV da saída do rodízio).
+  const [obsOpen, setObsOpen] = useState(false);
+  const [obsTipo, setObsTipo] = useState<"obs" | "atencao">("obs");
+  const [obsComanda, setObsComanda] = useState<string>(comandas[0]?.id ?? "");
+  const [obsTexto, setObsTexto] = useState("");
+  const obsDaMesa = comandas.filter((c) => c.obsMesa).map((c) => c.obsMesa as string);
+  const atencaoDaMesa = comandas.filter((c) => c.atencaoMesa).map((c) => c.atencaoMesa as string);
+  const textoDe = (c: Comanda | undefined, tipo: "obs" | "atencao") => (tipo === "atencao" ? c?.atencaoMesa : c?.obsMesa) ?? "";
+  function abrirObs(tipo: "obs" | "atencao") {
+    const c = comandas.find((x) => textoDe(x, tipo)) ?? comandas[0];
+    setObsTipo(tipo);
+    setObsComanda(c?.id ?? "");
+    setObsTexto(textoDe(c, tipo));
+    setObsOpen(true);
+  }
+  function gravarObs(texto: string) {
+    if (!obsComanda) return;
+    const atencao = obsTipo === "atencao";
+    start(async () => {
+      try {
+        const r = await salvarObsMesa(obsComanda, texto, obsTipo);
+        if (r.ok) {
+          setObsOpen(false);
+          setToast(r.obs ? (atencao ? "Atenção marcada na mesa!" : "Observação da mesa salva!") : (atencao ? "Atenção tirada." : "Observação tirada."));
+          setTimeout(() => setToast(null), 1500);
+          router.refresh();
+        } else {
+          setToast(r.mensagem || "Não foi possível salvar.");
+          setTimeout(() => setToast(null), 3000);
+        }
+      } catch (e) {
+        if (pareceVersaoVelha(e)) { recarregarUmaVez(); return; }
+        setToast("Não foi possível salvar. Confira a internet e tente de novo.");
+        setTimeout(() => setToast(null), 3000);
+      }
+    });
+  }
 
   const abas = [MAIS_PEDIDOS, ...categorias];
   const posicao = useMemo(() => new Map(maisPedidos.map((id, i) => [id, i])), [maisPedidos]);
@@ -275,6 +316,26 @@ export function GarcomPedido({
           <button onClick={() => { setTrocaComanda(comandas[0]?.id ?? ""); setTrocaMesa(""); setTrocaOpen(true); }} className="btn-mini">⇄ Trocar mesa</button>
         </div>
       </div>
+
+      {/* Observação e atenção da mesa: aparecem no mapa da TV da saída do rodízio */}
+      {comandas.length > 0 && (
+        <div className="flex gap-2 border-b border-borda px-3 py-2">
+          <button
+            onClick={() => abrirObs("obs")}
+            className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-controle px-3 text-left text-sm ${obsDaMesa.length ? "bg-destaque font-semibold text-texto" : "border border-borda-forte text-texto-suave"}`}
+          >
+            <Icone nome="editar" tamanho={14} />
+            <span className="min-w-0 flex-1 truncate">{obsDaMesa.length ? `Obs: ${obsDaMesa.join(" · ")}` : "Obs da mesa"}</span>
+          </button>
+          <button
+            onClick={() => abrirObs("atencao")}
+            className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-controle px-3 text-left text-sm ${atencaoDaMesa.length ? "pilula-urgente-solido font-semibold" : "border border-borda-forte text-texto-suave"}`}
+          >
+            <span aria-hidden>⚠</span>
+            <span className="min-w-0 flex-1 truncate">{atencaoDaMesa.length ? atencaoDaMesa.join(" · ") : "Atenção"}</span>
+          </button>
+        </div>
+      )}
 
       {/* Busca (quando ativa) */}
       {buscaOn && (
@@ -576,6 +637,66 @@ export function GarcomPedido({
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Observação / atenção da mesa */}
+      {obsOpen && (
+        <div className="area-segura fixed inset-0 z-[65] flex flex-col bg-painel-fundo">
+          <div className="flex items-center justify-between border-b border-borda p-3">
+            <span className="text-lg font-bold">{obsTipo === "atencao" ? "Atenção na mesa" : "Observação da mesa"}</span>
+            <button aria-label="Fechar" onClick={() => setObsOpen(false)} className="btn-icone">✕</button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-3">
+            <p className="mb-3 text-sm text-texto-suave">
+              {obsTipo === "atencao"
+                ? `Para quando o cliente reclamou de alguma coisa. A ${mesa} fica em vermelho na TV da saída do rodízio até alguém tirar.`
+                : `Aparece no mapa da TV da saída do rodízio, em cima da ${mesa}. Some sozinha quando a comanda é paga.`}
+            </p>
+            {comandas.length > 1 && (
+              <>
+                <p className="mb-1 text-xs text-texto-suave">Em qual comanda?</p>
+                <div className="mb-4 flex flex-wrap gap-2">
+                  {comandas.map((c) => (
+                    <button
+                      key={c.id}
+                      onClick={() => { setObsComanda(c.id); setObsTexto(textoDe(c, obsTipo)); }}
+                      className={`min-h-11 rounded-controle px-3 py-1.5 text-sm font-medium ${obsComanda === c.id ? "bg-blue-600 text-white" : "border border-borda-forte text-texto-suave"}`}
+                    >
+                      Comanda {c.numero}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <label className="block">
+              <span className="rotulo mb-1 block">{obsTipo === "atencao" ? "O que o cliente falou" : "O que avisar"}</span>
+              <input
+                value={obsTexto}
+                onChange={(e) => setObsTexto(e.target.value)}
+                maxLength={obsTipo === "atencao" ? 90 : 60}
+                placeholder={obsTipo === "atencao" ? "Ex.: reclamou de pouca pizza" : "Ex.: vegetariana"}
+                className="campo w-full"
+              />
+            </label>
+            <p className="mb-1 mt-4 text-xs text-texto-suave">Toque para preencher:</p>
+            <div className="flex flex-wrap gap-2">
+              {(obsTipo === "atencao"
+                ? ["Reclamou de pouca pizza", "Não veio a pizza que pediu: ", "Está demorando", "Pizza chegou fria", "Faltou grelhados", "Quer falar com o gerente"]
+                : ["Vegetariana", "Sem glúten", "Sem lactose", "Alergia a camarão", "Aniversário", "Criança pequena", "Só doces"]
+              ).map((s) => (
+                <button key={s} onClick={() => setObsTexto(s)} className="btn-mini">{s.replace(/: $/, "…")}</button>
+              ))}
+            </div>
+          </div>
+          <div className="flex gap-2 border-t border-borda p-3">
+            {textoDe(comandas.find((c) => c.id === obsComanda), obsTipo) && (
+              <button onClick={() => gravarObs("")} disabled={proc} className="btn-secundario min-h-11 px-4 text-sm">{obsTipo === "atencao" ? "Resolvido, tirar" : "Tirar"}</button>
+            )}
+            <button onClick={() => gravarObs(obsTexto)} disabled={proc || !obsComanda || !obsTexto.trim()} className="btn-principal flex-1 text-base">
+              {proc ? "Salvando..." : obsTipo === "atencao" ? "Marcar atenção" : "Salvar observação"}
+            </button>
+          </div>
         </div>
       )}
 

@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { MesasGrid, type Mesa, type ComandaMini } from "./mesas";
+import { lerMesasPuladas, numerosDasMesas } from "@/lib/mesas";
 
 export default async function SalaoPage() {
   const supabase = await createClient();
@@ -61,8 +62,8 @@ export default async function SalaoPage() {
   // monta a lista fixa de mesas: Balcão, Mesa 1..N, Balança
   const nomes: { nome: string; tipo: Mesa["tipo"] }[] = [
     { nome: "Balcão", tipo: "balcao" },
-    ...Array.from({ length: qtdMesas }, (_, i) => ({
-      nome: `Mesa ${i + 1}`,
+    ...numerosDasMesas(qtdMesas, lerMesasPuladas(cfg.mesas_puladas)).map((n) => ({
+      nome: `Mesa ${n}`,
       tipo: "mesa" as const,
     })),
     { nome: "Balança", tipo: "balanca" },

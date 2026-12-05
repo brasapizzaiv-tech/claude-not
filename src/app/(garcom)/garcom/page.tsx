@@ -3,6 +3,7 @@ import { Icone } from "@/components/icone";
 import { sessaoGarcom, destinoSemSessaoGarcom } from "@/lib/garcom-auth";
 import { redirect } from "next/navigation";
 import { BuscaComanda } from "./busca";
+import { lerMesasPuladas, numerosDasMesas } from "@/lib/mesas";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const quando = (iso: string) =>
@@ -58,7 +59,7 @@ export default async function GarcomPage() {
     porMesa.set(nome, [...(porMesa.get(nome) ?? []), c.numero]);
   }
 
-  const nomes = ["Balcão", ...Array.from({ length: qtdMesas }, (_, i) => `Mesa ${i + 1}`), "Balança"];
+  const nomes = ["Balcão", ...numerosDasMesas(qtdMesas, lerMesasPuladas(cfg.mesas_puladas)).map((n) => `Mesa ${n}`), "Balança"];
   for (const nome of porMesa.keys()) if (!nomes.includes(nome)) nomes.push(nome);
 
   // Histórico geral de lançamentos (agrupado por pedido), com quem lançou.

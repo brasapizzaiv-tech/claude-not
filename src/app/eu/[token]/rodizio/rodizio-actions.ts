@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { pinConfere } from "@/lib/pin-colaborador";
-import { MESAS_MAX, type PedidoRodizio, type FracaoRodizio } from "@/lib/rodizio";
+import { MESAS_MAX, mesaExiste, type PedidoRodizio, type FracaoRodizio } from "@/lib/rodizio";
 import { explicarErro } from "@/lib/erro-amigavel";
 
 // Garçom pelo app pessoal: colaborador ativo, com "faz garçom" e PIN batendo.
@@ -63,7 +63,7 @@ export async function lancarPedidoRodizio(
   if (!colab) return { ok: false as const, mensagem: "Entre com o PIN de novo." };
 
   const mesa = Math.round(Number(input.mesa));
-  if (!(mesa >= 1 && mesa <= MESAS_MAX)) return { ok: false as const, mensagem: `Mesa de 1 a ${MESAS_MAX}.` };
+  if (!mesaExiste(mesa)) return { ok: false as const, mensagem: `Essa mesa não existe. Mesa de 1 a ${MESAS_MAX}.` };
   const fracao: FracaoRodizio = (["inteira", "meia", "quarto"] as const).includes(input.fracao) ? input.fracao : "inteira";
   const quantidade = Math.max(1, Math.min(20, Math.round(Number(input.quantidade) || 1)));
 

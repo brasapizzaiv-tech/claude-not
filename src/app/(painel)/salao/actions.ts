@@ -25,6 +25,7 @@ import type { ItemCoberto } from "@/lib/fiscal/recebimento-nota";
 import { explicarErro } from "@/lib/erro-amigavel";
 import { moedaBR, numeroBR } from "@/lib/format";
 import { saldosFiado } from "@/lib/fiado-saldo";
+import { lerMesasPuladas } from "@/lib/mesas";
 
 // Só deixa mexer em comanda ABERTA (o caixa pode ter fechado enquanto a tela
 // do garçom ainda estava aberta).
@@ -46,6 +47,7 @@ export async function salvarConfigPdv(formData: FormData) {
   const linhas = [
     { chave: "nome_restaurante", valor: ((formData.get("nome_restaurante") as string) || "").trim() },
     { chave: "qtd_mesas", valor: String(Math.max(0, Math.round(valorNum(formData.get("qtd_mesas"))))) },
+    { chave: "mesas_puladas", valor: [...lerMesasPuladas(String(formData.get("mesas_puladas") ?? ""))].sort((a, b) => a - b).join(", ") },
     { chave: "tara_padrao", valor: String(numeroBR(String(formData.get("tara_padrao") ?? ""))) },
     { chave: "preco_kg", valor: String(valorNum(formData.get("preco_kg"))) },
     { chave: "buffet_livre", valor: String(valorNum(formData.get("buffet_livre"))) },

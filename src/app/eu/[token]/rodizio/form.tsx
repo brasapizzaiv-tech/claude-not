@@ -7,7 +7,7 @@ import { confirmar } from "@/components/dialogo";
 // observação, enviar. Depois de enviar limpa o pedido mas MANTÉM a mesa — o
 // mesmo garçom costuma lançar mais de um pedido da mesma mesa.
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { MESAS_MAX, FRACAO_ROTULO, STATUS_COR, normalizar, tempoEspera, type FracaoRodizio, type PedidoRodizio } from "@/lib/rodizio";
+import { MESAS_MAX, mesaExiste, FRACAO_ROTULO, STATUS_COR, normalizar, tempoEspera, type FracaoRodizio, type PedidoRodizio } from "@/lib/rodizio";
 import { cancelarPedidoRodizio, lancarPedidoRodizio, pedidosDaMesa, type SaborRodizio } from "./rodizio-actions";
 
 export function RodizioForm({ token, sabores }: { token: string; sabores: SaborRodizio[] }) {
@@ -24,7 +24,7 @@ export function RodizioForm({ token, sabores }: { token: string; sabores: SaborR
   const [agora, setAgora] = useState(() => Date.now());
 
   const mesaNum = Math.round(Number(mesa));
-  const mesaOk = mesaNum >= 1 && mesaNum <= MESAS_MAX;
+  const mesaOk = mesaExiste(mesaNum);
 
   // Pedidos abertos da mesa: carrega ao escolher a mesa e atualiza a cada 5 s
   // enquanto a tela está aberta (o app não tem sessão do Supabase, então é por
@@ -50,7 +50,7 @@ export function RodizioForm({ token, sabores }: { token: string; sabores: SaborR
 
   function enviar() {
     setMsg(null);
-    if (!mesaOk) { setMsg(`Mesa de 1 a ${MESAS_MAX}.`); return; }
+    if (!mesaOk) { setMsg(`Essa mesa não existe. Mesa de 1 a ${MESAS_MAX}.`); return; }
     if (!sabor) { setMsg("Escolha o sabor na lista."); return; }
     start(async () => {
       const r = await lancarPedidoRodizio(token, { mesa: mesaNum, saborId: sabor.id, fracao, quantidade: qtd, observacao: obs });
@@ -88,7 +88,7 @@ export function RodizioForm({ token, sabores }: { token: string; sabores: SaborR
           className={`${cx} text-center text-3xl font-black tabular-nums`}
           autoFocus
         />
-        {mesa && !mesaOk && <p className="mt-1 text-center text-xs text-urgente-texto">Mesa de 1 a {MESAS_MAX}</p>}
+        {mesa && !mesaOk && <p className="mt-1 text-center text-xs text-urgente-texto">Essa mesa não existe. Mesa de 1 a {MESAS_MAX}</p>}
       </div>
 
       {/* sabor */}

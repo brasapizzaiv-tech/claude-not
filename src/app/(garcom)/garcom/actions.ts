@@ -197,6 +197,31 @@ export async function transferirComanda(comandaId: string, novaMesa: string) {
   return { ok: true as const };
 }
 
+// Observação da mesa (05/12/2026): "vegetariana", "alergia a camarão"... O garçom
+// escreve aqui e ela aparece no mapa da TV da saída do rodízio (/tv/saida). Mora
+// na comanda: troca de mesa junto com ela e some quando a comanda é quitada.
+// tipo "atencao" = reclamação do cliente ("pouca pizza", "não veio a pizza
+// tal"): fica em vermelho na TV até alguém tirar.
+export async function salvarObsMesa(comandaId: string, texto: string, tipo: "obs" | "atencao" = "obs") {
+  const sessao = await sessaoGarcom();
+  if (!sessao) return { ok: false as const, mensagem: "Sem acesso. Abra o app de novo." };
+  const cid = (comandaId || "").trim();
+  if (!cid) return { ok: false as const, mensagem: "Escolha a comanda." };
+  const obs = (texto || "").replace(/\s+/g, " ").trim().slice(0, tipo === "atencao" ? 90 : 60);
+  const { data: mov, error } = await sessao.db
+    .from("pdv_comandas")
+    .update(tipo === "atencao"
+      ? { atencao_mesa: obs || null, atencao_mesa_em: obs ? new Date().toISOString() : null }
+      : { obs_mesa: obs || null })
+    .eq("id", cid)
+    .eq("status", "aberta")
+    .select("id");
+  if (error) return { ok: false as const, mensagem: explicarErro(error) };
+  if (!mov || mov.length === 0) return { ok: false as const, mensagem: "Essa comanda já foi fechada." };
+  revalidatePath("/garcom");
+  return { ok: true as const, obs: obs || null };
+}
+
 // "Reimprimir na cozinha" na Conta: manda de novo um pedido já lançado (a
 // impressora estava desligada, a via se perdeu...).
 export async function reimprimirPedidoGarcom(comandaId: string, lancamentoId: string | null) {
