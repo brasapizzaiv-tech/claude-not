@@ -22,8 +22,8 @@ async function vendasDepois(supabase: Supa, envios: EnvioBase[]): Promise<Map<st
   if (!enviados.length) return res;
   const desde = enviados.reduce((m, e) => ((e.enviado_em ?? e.criado_em) < m ? (e.enviado_em ?? e.criado_em) : m), enviados[0].enviado_em ?? enviados[0].criado_em);
   const clientes = [...new Set(enviados.map((e) => e.cliente_id!))];
-  const comandas = await buscarPorLotes<{ id: string; numero: number; cliente_id: string; aberta_em: string }>(clientes, (l) =>
-    supabase.from("pdv_comandas").select("id, numero, cliente_id, aberta_em").in("cliente_id", l).gte("aberta_em", desde).limit(1000),
+  const comandas = await buscarPorLotes<{ id: string; numero: number; cliente_id: string; aberta_em: string; valor_buffet: number | null }>(clientes, (l) =>
+    supabase.from("pdv_comandas").select("id, numero, cliente_id, aberta_em, valor_buffet").in("cliente_id", l).gte("aberta_em", desde).limit(1000),
   );
   if (!comandas.length) return res;
   const ids = comandas.map((c) => c.id);
@@ -37,10 +37,11 @@ async function vendasDepois(supabase: Supa, envios: EnvioBase[]): Promise<Map<st
   const somaItens = new Map<string, number>();
   for (const i of itens) somaItens.set(i.comanda_id, (somaItens.get(i.comanda_id) ?? 0) + Number(i.qtd) * Number(i.preco_unit ?? 0));
   const compras = comandas
-    .filter((c) => pedDe.get(c.id)?.status !== "cancelado")
+    // Cancelado não conta; convênio (Kern) entra sozinho toda semana, não veio da mensagem.
+    .filter((c) => { const p = pedDe.get(c.id); return p?.status !== "cancelado" && p?.origem !== "convenio"; })
     .map((c) => {
       const p = pedDe.get(c.id);
-      const valor = (somaItens.get(c.id) ?? 0) + (p ? Number(p.taxa_entrega ?? 0) - Number(p.desconto ?? 0) - Number(p.cashback_resgate ?? 0) : 0);
+      const valor = (somaItens.get(c.id) ?? 0) + Number(c.valor_buffet ?? 0) + (p ? Number(p.taxa_entrega ?? 0) - Number(p.desconto ?? 0) - Number(p.cashback_resgate ?? 0) : 0);
       const rotulo = p ? `pedido #${p.numero_turno ?? "?"}${p.turno ? ` ${p.turno}` : ""}${p.origem === "app" ? " pelo app" : ""}` : `comanda ${c.numero} no balcão`;
       return { cliente: c.cliente_id, em: c.aberta_em, numero: c.numero, rotulo, valor: Math.round(valor * 100) / 100 };
     })
@@ -130,7 +131,7 @@ export default async function GatilhosPage() {
       />
 
       <h2 className="mb-1 mt-8 font-semibold">Resultado (últimos 30 dias)</h2>
-      <p className="mb-2 text-sm text-texto-suave">Conta como venda quando o cliente comprou em até {JANELA_H / 24} dias depois de receber a mensagem (delivery, app ou balcão com o nome na comanda).</p>
+      <p className="mb-2 text-sm text-texto-suave">Conta como venda quando o cliente comprou em até {JANELA_H / 24} dias depois de receber a mensagem (delivery, app ou balcão com o nome na comanda). Pedido do convênio não conta.</p>
       <div className="mb-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-cartao bg-painel-fundo p-4"><div className="rotulo">Mensagens enviadas</div><div className="numero-grande text-3xl">{tot.enviadas}</div></div>
         <div className="rounded-cartao bg-destaque p-4"><div className="rotulo">Compraram depois</div><div className="numero-grande text-3xl">{tot.compraram}{tot.enviadas ? <span className="ml-2 text-base text-texto-suave">{Math.round((tot.compraram / tot.enviadas) * 100)}%</span> : null}</div></div>
