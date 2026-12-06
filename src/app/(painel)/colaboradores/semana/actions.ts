@@ -57,6 +57,28 @@ export async function marcarPresenca(colaboradorId: string, data: string, turno:
   return { ok: true };
 }
 
+// O que está marcado AGORA no banco: a semana e as noites de 10% de outra
+// semana que entram neste acerto. A tela chama ao abrir e quando volta a
+// aparecer, porque ela guarda as marcações na memória: voltar pelo navegador
+// trazia a cópia antiga e as marcações "sumiam" (Ana, 05/12/2026).
+export async function presencasDaSemana(segunda: string, datasFora: string[] = []) {
+  await exigirAcesso("/colaboradores");
+  const ymd = /^\d{4}-\d{2}-\d{2}$/;
+  if (!ymd.test(segunda)) return { erro: "Semana inválida." };
+  const supabase = await createClient();
+  const fim = somarDias(segunda, 6);
+  const fora = [...new Set(datasFora.filter((d) => ymd.test(d) && (d < segunda || d > fim)))].slice(0, 31);
+  type Linha = { colaborador_id: string; data: string; turno: Turno };
+  const [sem, ext] = await Promise.all([
+    supabase.from("presencas").select("colaborador_id, data, turno").gte("data", segunda).lte("data", fim),
+    fora.length
+      ? supabase.from("presencas").select("colaborador_id, data, turno").in("data", fora)
+      : Promise.resolve({ data: [] as Linha[], error: null }),
+  ]);
+  if (sem.error || ext.error) return { erro: explicarErro((sem.error ?? ext.error)!) };
+  return { ok: true as const, presencas: [...((sem.data ?? []) as Linha[]), ...((ext.data ?? []) as Linha[])] };
+}
+
 // Valor do 10% arrecadado na noite (digitado à mão por enquanto).
 // pagarEm = segunda da semana em que entra no acerto (padrão: semana seguinte).
 export async function salvarDezPorCento(data: string, valor: number, pagarEm?: string, origem: "manual" | "caixa" = "manual") {

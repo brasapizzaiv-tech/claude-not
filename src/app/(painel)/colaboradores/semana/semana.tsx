@@ -12,8 +12,9 @@ import { EnvelopeCofre } from "./envelope-cofre";
 import { ArquivoPix, type CandidatoPix } from "./arquivo-pix";
 import type { PagoConfirmado } from "./pix-lote-actions";
 import { descreverQuantidades, envelopeAceito, montarEnvelope, montarEnvelopes, tetoDoEnvelope, valorDe, valorDoEnvelope, type Quantidades } from "@/lib/cofre";
-import { criarEsporadico, excluirAdiantamento, excluirDezPorCento, lancarComplementoSemana, lancarPagamentosSemana, marcarPresenca, preencherEscalaFixa, registrarAdiantamento, salvarDescontoDez, tirarDoCofrePagos, salvarDezPorCento, salvarExtra, type Turno } from "./actions";
+import { criarEsporadico, excluirAdiantamento, excluirDezPorCento, lancarComplementoSemana, lancarPagamentosSemana, marcarPresenca, preencherEscalaFixa, presencasDaSemana, registrarAdiantamento, salvarDescontoDez, tirarDoCofrePagos, salvarDezPorCento, salvarExtra, type Turno } from "./actions";
 import { repartirDez } from "@/lib/dez-repartir";
+import { pareceVersaoVelha, recarregarUmaVez } from "@/components/vigia-versao";
 
 export type Pessoa = {
   id: string;
@@ -46,6 +47,10 @@ type Dez = { data: string; valor: number; pagar_em: string; origem?: string; des
 type DezLinha = { data: string; valor: string; pagar_em: string; origem?: string; desconto_pct: number; divisao?: Record<string, number> | null };
 
 const chave = (id: string, data: string, turno: Turno) => `${id}|${data}|${turno}`;
+// Recado guardado no navegador quando a tela recarrega no meio das marcações.
+const AVISO_MARCAS = "semana-aviso-marcas";
+// A própria tela mandou recarregar (versão nova): aí o navegador não pergunta "sair?".
+let recarregandoPorVersao = false;
 
 /** Dia fora da escala da pessoa no turno (sem escala cadastrada = nunca é "fora"). */
 function foraDaEscala(p: Pessoa, turno: Turno, dow: number) {
@@ -245,9 +250,29 @@ export function SemanaClient({
     for (const a of m.values()) a.sort((x, y) => (x < "05:00" ? "24" + x : x).localeCompare(y < "05:00" ? "24" + y : y));
     return m;
   }, [batidasPonto]);
-  const [marcadas, setMarcadas] = useState<Set<string>>(
+  // Marcações (revisão de 06/12/2026). Antes era UMA lista montada ao abrir a
+  // tela e nunca mais conferida: voltar pelo navegador trazia a cópia antiga da
+  // página e o que a Ana tinha marcado "sumia" (estava gravado, a tela é que
+  // mostrava o velho); o "Preencher com a escala fixa" também não aparecia.
+  // Agora são duas partes: o que o BANCO tem (conferido ao abrir, ao voltar pra
+  // aba e a cada resposta) e o que ainda está SALVANDO (por cima).
+  const [servidor, setServidor] = useState<Set<string>>(
     () => new Set(presencasIniciais.map((p) => chave(p.colaborador_id, p.data, p.turno))),
   );
+  const [salvandoMarca, setSalvandoMarca] = useState<Map<string, boolean>>(new Map());
+  const vezDaMarca = useRef(new Map<string, number>());
+  // A página mandou dados novos (router.refresh): passam a valer.
+  const [presVistas, setPresVistas] = useState(presencasIniciais);
+  if (presVistas !== presencasIniciais) {
+    setPresVistas(presencasIniciais);
+    setServidor(new Set(presencasIniciais.map((p) => chave(p.colaborador_id, p.data, p.turno))));
+  }
+  const marcadas = useMemo(() => {
+    if (salvandoMarca.size === 0) return servidor;
+    const n = new Set(servidor);
+    for (const [k, v] of salvandoMarca) { if (v) n.add(k); else n.delete(k); }
+    return n;
+  }, [servidor, salvandoMarca]);
   const [dez, setDez] = useState<DezLinha[]>(() =>
     dezIniciais.map((d) => ({ data: d.data, valor: Number(d.valor) ? fmtNum(Number(d.valor)) : "", pagar_em: d.pagar_em, origem: d.origem, desconto_pct: Number(d.desconto_pct) || 0, divisao: d.divisao ?? null })),
   );
@@ -386,16 +411,86 @@ export function SemanaClient({
     return { porNoite, noitesPagas, porPessoa, totalPool, totalArrecadado, totalCusto, totalDiarias, totalDez, totalExtras, totalDescontosSem, turnoDia, turnoNoite };
   }, [dias, dez, naGrade, pessoas, marcadas, segunda, extrasSem, inativos10, novos10]);
 
+  // Busca no banco o que está marcado e troca a lista da tela. O que ainda
+  // está salvando continua por cima, então nada pisca.
+  const datasForaRef = useRef<string[]>([]);
+  useEffect(() => {
+    const fim = somarDias(segunda, 6);
+    datasForaRef.current = dez.map((e) => e.data).filter((d) => d < segunda || d > fim);
+  }, [dez, segunda]);
+  const ultimaConferencia = useRef(0);
+  // Conta cada marcação que sai e que volta: uma conferência que cruzou com
+  // uma marcação é descartada (a resposta pode ser de antes dela).
+  const mexidas = useRef(0);
+  useEffect(() => {
+    let vivo = true;
+    const conferir = async () => {
+      if (document.visibilityState !== "visible" || Date.now() - ultimaConferencia.current < 5000) return;
+      ultimaConferencia.current = Date.now();
+      const antes = mexidas.current;
+      try {
+        const r = await presencasDaSemana(segunda, datasForaRef.current);
+        if (mexidas.current !== antes) { ultimaConferencia.current = 0; return; }
+        if (vivo && "presencas" in r && r.presencas) setServidor(new Set(r.presencas.map((x) => chave(x.colaborador_id, x.data, x.turno))));
+      } catch { /* sem rede ou versão velha: fica o que está na tela */ }
+    };
+    void conferir();
+    document.addEventListener("visibilitychange", conferir);
+    window.addEventListener("focus", conferir);
+    return () => {
+      vivo = false;
+      document.removeEventListener("visibilitychange", conferir);
+      window.removeEventListener("focus", conferir);
+    };
+  }, [segunda]);
+
+  // Sair (F5, fechar a aba) com marcação ainda salvando: o navegador pergunta.
+  const temMarcaSalvando = salvandoMarca.size > 0;
+  useEffect(() => {
+    if (!temMarcaSalvando) return;
+    const segurar = (e: BeforeUnloadEvent) => { if (!recarregandoPorVersao) e.preventDefault(); };
+    window.addEventListener("beforeunload", segurar);
+    return () => window.removeEventListener("beforeunload", segurar);
+  }, [temMarcaSalvando]);
+
+  // Recado deixado antes de recarregar por causa de versão nova (ver toggle).
+  const [avisoMarcas, setAvisoMarcas] = useState<string | null>(null);
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const a = sessionStorage.getItem(AVISO_MARCAS);
+        if (a) { sessionStorage.removeItem(AVISO_MARCAS); setAvisoMarcas(a); }
+      } catch { /* sem armazenamento */ }
+    });
+  }, []);
+
   function toggle(p: Pessoa, d: string, turno: Turno) {
     const k = chave(p.id, d, turno);
     const marcar = !marcadas.has(k);
-    setMarcadas((prev) => { const n = new Set(prev); if (marcar) n.add(k); else n.delete(k); return n; });
+    const vez = (vezDaMarca.current.get(k) ?? 0) + 1;
+    vezDaMarca.current.set(k, vez);
+    mexidas.current++;
+    setSalvandoMarca((prev) => new Map(prev).set(k, marcar));
     start(async () => {
-      const r = await marcarPresenca(p.id, d, turno, marcar);
-      if (r.erro) {
-        setErro(r.erro);
-        setMarcadas((prev) => { const n = new Set(prev); if (marcar) n.delete(k); else n.add(k); return n; });
+      let erroMarca: string | null = null;
+      try {
+        const r = await marcarPresenca(p.id, d, turno, marcar);
+        if (r.erro) erroMarca = r.erro;
+      } catch (e) {
+        if (pareceVersaoVelha(e)) {
+          // O sistema foi publicado com a tela aberta: esta marcação não entrou.
+          // Recarrega (como o resto do painel) e deixa o recado pra depois.
+          try { sessionStorage.setItem(AVISO_MARCAS, "O sistema foi atualizado enquanto você marcava e a tela recarregou. As últimas marcações (as que ainda estavam salvando) podem não ter entrado: confira a grade."); } catch { /* sem armazenamento */ }
+          recarregandoPorVersao = true;
+          recarregarUmaVez();
+        }
+        erroMarca = `Não gravou a marcação de ${p.nome.split(" ")[0]} (${rotuloDia(d)}). Confira a internet e marque de novo.`;
       }
+      mexidas.current++;
+      if (erroMarca) setErro(erroMarca);
+      else setServidor((prev) => { const n = new Set(prev); if (marcar) n.add(k); else n.delete(k); return n; });
+      // Só o último clique na mesma caixinha tira o "salvando" (clique duplo rápido).
+      if (vezDaMarca.current.get(k) === vez) setSalvandoMarca((prev) => { const n = new Map(prev); n.delete(k); return n; });
     });
   }
 
@@ -879,9 +974,17 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
             </div>
           </div>
         )}
-        {pending && <span className="text-xs text-texto-fraco">salvando…</span>}
+        {temMarcaSalvando
+          ? <span role="status" className="pilula pilula-info">Salvando {salvandoMarca.size} {salvandoMarca.size === 1 ? "marcação" : "marcações"}… não saia da tela</span>
+          : pending && <span className="text-xs text-texto-fraco">salvando…</span>}
         {erro && <span role="alert" className="text-xs text-urgente-texto">{erro}</span>}
       </div>
+      {avisoMarcas && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-cartao bg-destaque px-4 py-3 text-sm text-texto">
+          <span>{avisoMarcas}</span>
+          <button type="button" onClick={() => setAvisoMarcas(null)} className="btn-mini">Fechar</button>
+        </div>
+      )}
 
       {adiantAberto && (
         <div className="mb-4 rounded-cartao border border-orange-200 bg-orange-50/50 p-4 dark:border-orange-900 dark:bg-orange-950/20">
@@ -1138,6 +1241,8 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                   {dias.map((d) => {
                     const kd = marcadas.has(chave(p.id, d, "dia"));
                     const kn = marcadas.has(chave(p.id, d, "noite"));
+                    const sd = salvandoMarca.has(chave(p.id, d, "dia"));
+                    const sn = salvandoMarca.has(chave(p.id, d, "noite"));
                     const mostraDia = p.turno !== "noite" && turnoFiltro !== "noite";
                     const mostraNoite = p.turno !== "dia" && turnoFiltro !== "dia";
                     return (
@@ -1146,14 +1251,14 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                           <button
                             onClick={() => toggle(p, d, "dia")}
                             title="Trabalhou de dia"
-                            className={`h-8 w-8 rounded-controle border text-base ${kd ? "border-yellow-500 bg-yellow-400 text-texto" : "border-borda text-zinc-300 hover:border-yellow-400 "}  ${mostraDia ? "" : "opacity-30"}`}
+                            className={`h-8 w-8 rounded-controle border text-base ${kd ? "border-yellow-500 bg-yellow-400 text-texto" : "border-borda text-zinc-300 hover:border-yellow-400 "}  ${mostraDia ? "" : "opacity-30"} ${sd ? "animate-pulse" : ""}`}
                           >
                             <Icone nome="dia" tamanho={17} titulo="Trabalhou de dia" />
                           </button>
                           <button
                             onClick={() => toggle(p, d, "noite")}
                             title="Trabalhou de noite"
-                            className={`h-8 w-8 rounded-controle border text-base ${kn ? "border-info-texto bg-info-texto text-painel-cartao" : "border-borda text-zinc-300 hover:border-info-texto "}  ${mostraNoite ? "" : "opacity-30"}`}
+                            className={`h-8 w-8 rounded-controle border text-base ${kn ? "border-info-texto bg-info-texto text-painel-cartao" : "border-borda text-zinc-300 hover:border-info-texto "}  ${mostraNoite ? "" : "opacity-30"} ${sn ? "animate-pulse" : ""}`}
                           >
                             <Icone nome="noite" tamanho={17} titulo="Trabalhou de noite" />
                           </button>

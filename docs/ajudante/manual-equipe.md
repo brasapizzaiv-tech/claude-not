@@ -106,6 +106,8 @@ Marca quem trabalhou (dia ou noite), divide o 10% de cada noite e faz o acerto s
 1. Na visão "Grade", marque dia e noite de cada pessoa. Ou clique em "Preencher com a escala fixa": ele só acrescenta, não apaga o que já foi marcado, pula quem foi desmarcado à mão naquele dia e quem tem folga aprovada (folga de um turno tira só aquele turno).
 2. Free esporádico: clique em "+ Free esporádico" ("Trazer alguém pra esta semana"), busque em "Buscar quem já está cadastrado…" ou use "Ou cadastrar um free novo".
 3. Quem bate ponto tem a presença marcada pelas batidas do relógio.
+4. Cada marcação grava na hora. Enquanto grava, a caixinha pisca e aparece "Salvando N marcações… não saia da tela"; espere sumir antes de fechar ou atualizar a página (se tentar sair antes, o navegador pergunta).
+5. A tela confere sozinha com o que está gravado sempre que abre ou quando você volta pra ela (outra aba, outro aparelho, botão voltar). Se uma marcação "sumiu", ela não tinha sido gravada: marque de novo. Se aparecer o aviso de que o sistema foi atualizado enquanto você marcava, confira as últimas marcações.
 
 **Lançar o 10% de uma noite**: no quadro "10% da noite", escolha a data, "+ Adicionar noite", digite o "10% arrecadado" e confira o "Paga em". "Entra nesta semana" mostra o total a dividir.
 
