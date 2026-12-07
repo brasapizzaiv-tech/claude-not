@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/client";
 import { dataBR } from "@/lib/format";
 import { salvarPrecosPublico, removerItemPublico, urlParaFoto, type DadosCotacao } from "./actions";
 import { textoFalta, textoPrazo, venceu } from "@/lib/cotacao-prazo";
+import { compararComCompra, type Comprado } from "@/lib/cotacao-compra";
+import { custoComSt } from "@/lib/st";
 
 export type LinhaPreco = {
   produto_id: string;
@@ -37,6 +39,8 @@ export type LinhaPreco = {
   }[];
   /** O que ESTE fornecedor mandou na última cotação (migration 0337). */
   anterior?: Anterior | null;
+  /** Por quanto compramos o item de OUTRO fornecedor na última vez (migration 0346). */
+  comprado?: Comprado | null;
 };
 
 type Anterior = {
@@ -507,6 +511,31 @@ export function CotarPreencher({
       : { texto: `Baixou ${pctTxt}% (era R$ ${precoTexto(a.preco_unit)})`, classe: Math.abs(pct) >= 30 ? "pilula-urgente" : "pilula-info" };
   }
 
+  // Compara com o que pagamos a outro fornecedor na última compra (0346): o preço
+  // digitado ou, antes de digitar, o que ele mandou na última vez. Com a ST somada
+  // dos dois lados quando ela vem por fora.
+  function comparacaoCompra(p: LinhaPreco): { texto: string; classe: string } | null {
+    const c = p.comprado;
+    const pid = p.produto_id;
+    if (!c || indisp[pid]) return null;
+    const pago = custoComSt(Number(c.preco_unit), p.tem_st, c.st_inclusa, c.st_pct);
+    const bruto = precoDe(pid);
+    if (bruto) {
+      const meu = custoComSt(Number(bruto), p.tem_st, !!stInc[pid], Number(normNum(stPct[pid] ?? "")) || null);
+      const r = compararComCompra(meu, emb[pid], pago, c.embalagem);
+      if (!r) return null;
+      if (r.tipo === "embalagem") return { texto: "Embalagem diferente da que compramos", classe: "pilula-neutra" };
+      if (r.tipo === "igual") return { texto: "Igual ao que pagamos", classe: "pilula-neutra" };
+      return r.tipo === "acima"
+        ? { texto: `${r.pctTexto}% acima do que pagamos`, classe: "pilula-urgente" }
+        : { texto: `${r.pctTexto}% abaixo do que pagamos`, classe: "pilula-ok" };
+    }
+    const a = p.anterior;
+    if (!a) return null;
+    const r = compararComCompra(custoComSt(Number(a.preco_unit), p.tem_st, a.st_inclusa, a.st_pct), a.embalagem, pago, c.embalagem);
+    return r?.tipo === "acima" ? { texto: `Seu último preço: ${r.pctTexto}% acima`, classe: "pilula-urgente" } : null;
+  }
+
   const buscaOut = buscaOutros.trim().toLowerCase();
   const outrosFiltrados = buscaOut
     ? outrosDisponiveis.filter((o) => o.nome.toLowerCase().includes(buscaOut))
@@ -641,7 +670,7 @@ export function CotarPreencher({
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-controle bg-superficie-suave px-3 py-2">
                     <p className="text-xs text-texto-suave">
                       Última vez ({dataBR(p.anterior.data).slice(0, 5)}):{" "}
-                      <b className="font-numero text-texto">R$ {precoTexto(p.anterior.preco_unit)}</b>
+                      <b className="whitespace-nowrap font-numero text-texto">R$ {precoTexto(p.anterior.preco_unit)}</b>
                       {p.anterior.embalagem ? ` por ${p.anterior.embalagem.toLowerCase()}` : ""}
                       {p.anterior.tamanho_embalagem ? ` · ${p.anterior.tamanho_embalagem}` : ""}
                       {p.anterior.observacao ? <span className="block">Obs.: {p.anterior.observacao}</span> : null}
@@ -656,6 +685,26 @@ export function CotarPreencher({
                       comparacao(p) && (
                         <span className={`pilula ${comparacao(p)!.classe}`}>{comparacao(p)!.texto}</span>
                       )
+                    )}
+                  </div>
+                )}
+
+                {/* Última compra (0346): por quanto compramos de outro fornecedor */}
+                {p.comprado && !emFalta && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-controle bg-destaque px-3 py-2">
+                    <p className="text-xs text-texto-suave">
+                      Compramos de outro fornecedor ({dataBR(p.comprado.data).slice(0, 5)}):{" "}
+                      <b className="whitespace-nowrap font-numero text-texto">R$ {precoTexto(Number(p.comprado.preco_unit))}</b>
+                      {p.comprado.embalagem ? ` por ${p.comprado.embalagem.toLowerCase()}` : ""}
+                      {p.comprado.tamanho_embalagem ? ` · ${p.comprado.tamanho_embalagem}` : ""}
+                      {p.tem_st && p.comprado.st_inclusa === false && Number(p.comprado.st_pct) > 0
+                        ? ` + ST ${Number(p.comprado.st_pct).toLocaleString("pt-BR")}%`
+                        : p.tem_st && p.comprado.st_inclusa
+                          ? " (ST inclusa)"
+                          : ""}
+                    </p>
+                    {comparacaoCompra(p) && (
+                      <span className={`pilula ${comparacaoCompra(p)!.classe}`}>{comparacaoCompra(p)!.texto}</span>
                     )}
                   </div>
                 )}

@@ -1,5 +1,18 @@
 import { createClient } from "@/lib/supabase/server";
 import { CotarPreencher, type LinhaPreco } from "./preencher";
+import { compraSemDisputa } from "@/lib/cotacao-compra";
+import { custoComSt } from "@/lib/st";
+
+// "Compramos de outro por tanto" (0346) só aparece onde cria disputa: pra quem
+// na última vez já tinha preço igual ou menor que o pago, o valor não vai pra tela.
+function soOndeDisputa(l: LinhaPreco): LinhaPreco {
+  const c = l.comprado;
+  const a = l.anterior;
+  if (!c || !a) return l;
+  const meu = custoComSt(Number(a.preco_unit), l.tem_st, a.st_inclusa, a.st_pct);
+  const pago = custoComSt(Number(c.preco_unit), l.tem_st, c.st_inclusa, c.st_pct);
+  return compraSemDisputa(meu, a.embalagem, pago, c.embalagem) ? { ...l, comprado: null } : l;
+}
 
 export default async function CotarPublicoPage({
   params,
@@ -32,8 +45,8 @@ export default async function CotarPublicoPage({
     );
   }
 
-  const produtos = (data.produtos as LinhaPreco[]) ?? [];
-  const outros = (data.outros as LinhaPreco[]) ?? [];
+  const produtos = ((data.produtos as LinhaPreco[]) ?? []).map(soOndeDisputa);
+  const outros = ((data.outros as LinhaPreco[]) ?? []).map(soOndeDisputa);
   // Pedido mínimo e condição de pagamento da última resposta dele (0337).
   const ant = (data.anterior_condicoes ?? null) as { pedido_minimo?: number | null; condicao_pagamento?: string | null } | null;
   const pedidoMinimo = data.pedido_minimo ?? ant?.pedido_minimo ?? null;
