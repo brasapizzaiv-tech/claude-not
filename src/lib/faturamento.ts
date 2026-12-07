@@ -7,7 +7,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 //     planilha. Ela é o número fechado do Rafael e traz almoço E noite.
 //  2. Senão, vale o caixa do sistema (vendas do PDV/salão; migration 0220)
 //     MAIS o faturamento de fora (faturamento_externo, migration 0331): o
-//     delivery que rodou no Suitable de 01/10 a 26/11/2026, por turno.
+//     que rodou no Suitable de 01/09 a 26/11/2026, por turno (em setembro,
+//     o restaurante inteiro até 05/09 e depois a noite e o delivery; de
+//     outubro em diante, o delivery).
 //     O dia de trabalho vai das 06h às 06h (madrugada = noite de ontem).
 // Importar a planilha de um mês depois substitui o caixa naqueles dias.
 
