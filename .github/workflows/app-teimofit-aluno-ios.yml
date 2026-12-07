@@ -13,12 +13,13 @@ on:
 env:
   APP_ID: br.com.teimofit.aluno
   APP_NOME: TeimoFit
+  # 1.0.6 (07/12/2026): permissão do microfone (o "Me gravar" → Câmera fechava o app).
   # 1.0.5 (03/12/2026, branch teimofit-relogio): o app próprio do Apple Watch.
   # 1.0.4 (03/12/2026): o treino no app Saúde e os batimentos do relógio.
   # 1.0.3 (02/12/2026): logo novo, abertura nova e a academia guardada na
   # memória do app (o iPhone apagava e "caía o login"). 1.0.2: treino ao vivo.
   # Versão já aprovada não aceita build novo: cada envio, versão nova.
-  APP_VERSION_NAME: "1.0.5"
+  APP_VERSION_NAME: "1.0.6"
   # Conta Apple Developer (pessoa física) do Rafael.
   APPLE_TEAM_ID: NG2HMYU9Q7
   IOS_PROFILE_NAME: TeimoFit Aluno App Store

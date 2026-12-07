@@ -27,7 +27,12 @@ const chaves = {
   // 02/12/2026: a câmera também tira a foto da regulagem da máquina, que o
   // aluno guarda no exercício ("Minha regulagem") — o texto antigo dizia
   // que nenhuma foto era gravada.
-  NSCameraUsageDescription: "Para ler o QR code de entrada que a sua professora mostra e, se você quiser, tirar a foto da regulagem da máquina, que fica guardada no seu treino.",
+  // 07/12/2026: e grava o vídeo do "Me gravar" (o professor confere a execução).
+  NSCameraUsageDescription: "Para ler o QR code de entrada que a sua professora mostra e, se você quiser, tirar a foto da regulagem da máquina e gravar o vídeo do exercício (Me gravar) para o professor conferir a execução.",
+  // 07/12/2026: gravar vídeo pela câmera também liga o microfone. Sem este
+  // texto o iPhone fechava o app no "Me gravar" → Câmera (aviso do Rafael).
+  // Só o vídeo do celular usa: o som não sobe (só umas fotos do vídeo).
+  NSMicrophoneUsageDescription: "A câmera do iPhone grava o som junto com o vídeo do exercício (Me gravar). O som não é enviado: só algumas fotos do vídeo vão para o seu professor.",
   // 03/12/2026: o treino no app Saúde (SaudePlugin.swift). Sem estes dois
   // textos o iPhone fecha o app na hora de perguntar. A pergunta só aparece
   // quando o aluno toca em "Ligar o Saúde" no fim do treino.
