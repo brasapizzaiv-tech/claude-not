@@ -167,7 +167,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
 
         {/* lista */}
         <div className="divide-y divide-zinc-100 cartao dark:divide-zinc-800">
-          {areasIniciais.length === 0 && <p className="p-4 text-center text-sm text-texto-fraco">Nenhuma área ainda — a taxa segue por km.</p>}
+          {areasIniciais.length === 0 && <p className="p-4 text-center text-sm text-texto-fraco">Nenhuma área ainda. Desenhe a primeira no mapa.</p>}
           {areasIniciais.map((a) => (
             <div key={a.id} className={`flex items-center gap-2 p-2.5 ${a.ativo ? "" : "opacity-50"}`}>
               <span className="h-6 w-1.5 rounded" style={{ background: a.cor }} />

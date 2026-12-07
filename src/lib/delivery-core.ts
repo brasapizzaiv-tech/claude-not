@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { dividir } from "@/lib/pagamento-dividido";
 import { geocodificarDetalhado, distanciaKm, temChaveMapa } from "@/lib/geo";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { areaDoPonto, aplicarPromoTele, promosPossiveisHoje, type AreaEntrega, type PromoTele } from "@/lib/delivery-areas";
+import { areaDoPonto, aplicarPromoTele, lerModoTaxa, promosPossiveisHoje, type AreaEntrega, type PromoTele } from "@/lib/delivery-areas";
 import { nomesDosSabores } from "@/lib/pizza-sabores";
 import { bordaNoTamanho } from "@/lib/pizza-borda";
 import { fmtKg } from "@/lib/peso-kg";
@@ -180,19 +180,26 @@ export async function areasEPromos(db: Db) {
   };
 }
 
-// Taxa de entrega: por ÁREA desenhada no mapa quando houver áreas ativas
-// (fora de todas = não entregamos); sem áreas, pela distância até o
-// restaurante (config). Devolve também a promoção que pode valer hoje.
+// Taxa de entrega: por ÁREA desenhada no mapa (fora de todas = não
+// entregamos) OU pela distância até o restaurante, conforme o que o
+// restaurante escolheu na Config (lerModoTaxa) — nunca os dois misturados.
+// Devolve também a promoção que pode valer hoje.
 export async function calcularTaxaEntrega(db: Db, endereco: {
   logradouro?: string; numero?: string; bairro?: string; cidade?: string; cep?: string;
 }) {
   const { data: cfg } = await db
     .from("delivery_config")
-    .select("origem_lat, origem_lng, taxa_base, preco_km, raio_max_km")
+    .select("origem_lat, origem_lng, taxa_base, preco_km, raio_max_km, config")
     .maybeSingle();
-  const c = cfg as { origem_lat?: number; origem_lng?: number; taxa_base?: number; preco_km?: number; raio_max_km?: number } | null;
-  if (c?.origem_lat == null || c?.origem_lng == null) {
+  const c = cfg as { origem_lat?: number; origem_lng?: number; taxa_base?: number; preco_km?: number; raio_max_km?: number; config?: unknown } | null;
+  const { areas, promos } = await areasEPromos(db);
+  const modo = lerModoTaxa(c?.config, areas.length > 0);
+  // Por área não precisa do ponto do restaurante; pela distância, sim.
+  if (modo === "distancia" && (c?.origem_lat == null || c?.origem_lng == null)) {
     return { ok: false as const, mensagem: "Configure o endereço do restaurante em Delivery → Config." };
+  }
+  if (modo === "area" && areas.length === 0) {
+    return { ok: false as const, mensagem: "A entrega está por área, mas nenhuma área foi desenhada ainda (Delivery → Áreas de entrega)." };
   }
   const partes = [endereco.logradouro, endereco.numero, endereco.bairro, endereco.cidade || "Ivoti", "RS", endereco.cep]
     .map((x) => (x || "").trim()).filter(Boolean);
@@ -214,8 +221,7 @@ export async function calcularTaxaEntrega(db: Db, endereco: {
   }
   const destino = geo.coord;
 
-  const { areas, promos } = await areasEPromos(db);
-  if (areas.length > 0) {
+  if (modo === "area") {
     const area = areaDoPonto(areas, destino.lat, destino.lng);
     if (!area) {
       return { ok: true as const, distanciaKm: null, taxa: 0, foraDeArea: true, lat: destino.lat, lng: destino.lng, aproximado: !temChaveMapa(), areaId: null, areaNome: null, tempoMin: null, promosHoje: [] as PromoTele[] };
@@ -228,11 +234,11 @@ export async function calcularTaxaEntrega(db: Db, endereco: {
     };
   }
 
-  const km = await distanciaKm({ lat: Number(c.origem_lat), lng: Number(c.origem_lng) }, destino);
+  const km = await distanciaKm({ lat: Number(c!.origem_lat), lng: Number(c!.origem_lng) }, destino);
   if (km == null) return { ok: false as const, mensagem: "Não consegui medir a distância." };
 
-  const taxa = r2(Number(c.taxa_base ?? 0) + Number(c.preco_km ?? 0) * km);
-  const raio = Number(c.raio_max_km ?? 0);
+  const taxa = r2(Number(c!.taxa_base ?? 0) + Number(c!.preco_km ?? 0) * km);
+  const raio = Number(c!.raio_max_km ?? 0);
   return {
     ok: true as const,
     distanciaKm: km, taxa,

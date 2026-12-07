@@ -15,6 +15,8 @@ import { HorariosConfig } from "./horarios-form";
 import { TurnosNumeracao } from "./turnos-numeracao";
 import { empresaAtualId } from "@/lib/empresa";
 import { lerConfigHorarios } from "@/lib/delivery-horarios";
+import { lerModoTaxa } from "@/lib/delivery-areas";
+import { TaxaModoConfig } from "./taxa-modo";
 
 export const metadata = { title: "Config · Delivery" };
 
@@ -31,6 +33,8 @@ export default async function DeliveryConfigPage() {
     config?: unknown;
   };
   const horarios = lerConfigHorarios(c.config);
+  const { count: areasAtivas } = await supabase.from("delivery_areas").select("id", { count: "exact", head: true }).eq("ativo", true);
+  const modoTaxa = lerModoTaxa(c.config, (areasAtivas ?? 0) > 0);
   const temChave = temChaveMapa();
   const geocodificado = c.origem_lat != null && c.origem_lng != null;
   const pix = pixDiagnostico();
@@ -51,7 +55,7 @@ export default async function DeliveryConfigPage() {
   return (
     <div className="pagina">
       <h1 className="mb-1 flex items-center gap-2 titulo-pagina"><Icone nome="ajustes" tamanho={19} /> Config do delivery</h1>
-      <p className="mb-4 text-sm text-texto-suave">Taxa de entrega: por <Link href="/delivery/areas" className="link">áreas desenhadas no mapa</Link> quando houver áreas cadastradas; senão, pela distância até o restaurante (abaixo).</p>
+      <p className="mb-4 text-sm text-texto-suave">A taxa de entrega é cobrada de um jeito só: {modoTaxa === "area" ? <>por <Link href="/delivery/areas" className="link">área desenhada no mapa</Link></> : "pela distância até o restaurante"}. Dá pra trocar em “Como cobrar a entrega”, abaixo.</p>
 
       <div className={`mb-4 rounded-cartao px-4 py-3 text-sm ${temChave ? "bg-emerald-500/10 text-ok-texto dark:text-emerald-400" : "bg-amber-500/10 text-aviso-texto dark:text-amber-400"}`}>
         {temChave
@@ -93,22 +97,9 @@ export default async function DeliveryConfigPage() {
           )}
         </div>
 
+        <TaxaModoConfig modo={modoTaxa} taxaBase={Number(c.taxa_base ?? 0)} precoKm={Number(c.preco_km ?? 0)} raioMaxKm={Number(c.raio_max_km ?? 0)} areasAtivas={areasAtivas ?? 0} />
+
         <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="text-sm font-semibold">Taxa base (R$)</label>
-            <input name="taxa_base" defaultValue={c.taxa_base ?? 0} inputMode="decimal" className="campo mt-1 w-full" />
-            <p className="mt-1 text-xs text-texto-suave">Valor fixo somado a toda entrega.</p>
-          </div>
-          <div>
-            <label className="text-sm font-semibold">Valor por km (R$)</label>
-            <input name="preco_km" defaultValue={c.preco_km ?? 0} inputMode="decimal" className="campo mt-1 w-full" />
-            <p className="mt-1 text-xs text-texto-suave">Multiplicado pela distância.</p>
-          </div>
-          <div>
-            <label className="text-sm font-semibold">Raio máximo (km)</label>
-            <input name="raio_max_km" defaultValue={c.raio_max_km ?? 0} inputMode="decimal" className="campo mt-1 w-full" />
-            <p className="mt-1 text-xs text-texto-suave">0 = sem limite. Avisa se o endereço passar disso.</p>
-          </div>
           <div>
             <label className="text-sm font-semibold">Tempo de entrega (min)</label>
             <input name="tempo_preparo_min" defaultValue={c.tempo_preparo_min ?? 40} inputMode="numeric" className="campo mt-1 w-full" />
@@ -175,10 +166,6 @@ export default async function DeliveryConfigPage() {
             <span className="block text-xs text-texto-suave">O pedido já entra aceito: imprime na cozinha e o cliente recebe o “pedido confirmado”. Pix online só entra quando o Pix cair. Agendado imprime 40 min antes do horário.</span>
           </span>
         </label>
-
-        <div className="rounded-cartao bg-superficie-suave p-3 text-sm">
-          <b>Exemplo:</b> taxa base R$ 4,00 + R$ 1,50/km. Um endereço a 2 km fica <b>R$ 7,00</b>.
-        </div>
 
         <Enviar className="btn-principal">Salvar</Enviar>
       </form>

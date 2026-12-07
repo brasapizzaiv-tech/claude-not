@@ -5,7 +5,7 @@ import { garantirMarmitasDeHoje } from "@/lib/marmitas-do-cardapio";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { empresaAtualId } from "@/lib/empresa";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
-import type { PromoTele } from "@/lib/delivery-areas";
+import { lerModoTaxa, type PromoTele } from "@/lib/delivery-areas";
 
 // Cardápio e configurações da tela de pedido do delivery. "Novo pedido" e
 // "Editar pedido" usam os mesmos (27/11/2026).
@@ -31,7 +31,7 @@ export async function dadosDoPedido() {
     supabase.from("pdv_pizza_borda_precos").select("borda_id, tamanho_id, preco"),
     supabase.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem").order("ordem"),
     buscarTodas((de, ate) => supabase.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").eq("ativo", true).order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
-    supabase.from("delivery_config").select("taxa_base, preco_km, tempo_preparo_min").maybeSingle(),
+    supabase.from("delivery_config").select("taxa_base, preco_km, tempo_preparo_min, config").maybeSingle(),
     // Promoções da tele (grátis / desconto): a tela mostra o que o servidor vai
     // aplicar ao salvar (07/12/2026: a taxa só sumia depois do "Criar pedido").
     supabase.from("delivery_promocoes_tele").select("id, nome, tipo, valor, area_ids, pedido_minimo, dias, hora_ini, hora_fim, validade, ativo").eq("ativo", true),
@@ -74,8 +74,9 @@ export async function dadosDoPedido() {
       taxaBase: Number((cfg as { taxa_base?: number } | null)?.taxa_base ?? 0),
       precoKm: Number((cfg as { preco_km?: number } | null)?.preco_km ?? 0),
       tempoPreparo: Number((cfg as { tempo_preparo_min?: number } | null)?.tempo_preparo_min ?? 40),
-      // Com áreas desenhadas no mapa a taxa vem da área: não há "taxa padrão".
-      temAreas: (areasAtivas ?? 0) > 0,
+      // Cobrança por área (Config → Como cobrar a entrega): a taxa vem da área
+      // do endereço, não há "taxa padrão" pra nascer no campo.
+      porArea: lerModoTaxa((cfg as { config?: unknown } | null)?.config, (areasAtivas ?? 0) > 0) === "area",
     },
     promosTele: ((promosTele as unknown as PromoTele[]) ?? []).map((p) => ({ ...p, valor: Number(p.valor), pedido_minimo: p.pedido_minimo != null ? Number(p.pedido_minimo) : null })),
   };

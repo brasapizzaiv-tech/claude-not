@@ -82,14 +82,14 @@ Menu Operação. Precisa da permissão "Delivery".
 2. Nome, cor, "Taxa cliente (R$)", e opcionais "Motoboy (R$)" e "Tempo (min)". "Salvar área". Na lista: "Desligar"/"Ligar" ou lixeira.
 3. Promoção: nome, "Entrega grátis" / "Desconto em %" / "Desconto em R$", áreas e dias (nenhum = todos), mínimo, validade e horário. "Criar promoção".
 
-**Regras e avisos:** com uma área ativa, a taxa é pela área; sem nenhuma, vale o cálculo por km das Configurações. Erros: "Dê um nome pra área.", "Desenhe a área no mapa (pelo menos 3 pontos)."
+**Regras e avisos:** as áreas só valem quando a cobrança escolhida em Config → "Como cobrar a entrega" é "Por área de entrega"; se estiver "Pela distância", a tela avisa em amarelo que as áreas não estão valendo. Erros: "Dê um nome pra área.", "Desenhe a área no mapa (pelo menos 3 pontos)."
 
 ## Configurações do delivery (/delivery/config)
 
-**Para que serve:** endereço do restaurante, taxa por km, horários, aviso no app, abrir/fechar, turnos e testes de Pix e WhatsApp.
+**Para que serve:** endereço do restaurante, como cobrar a entrega (por área ou pela distância), horários, aviso no app, abrir/fechar, turnos e testes de Pix e WhatsApp.
 
 **Como fazer:**
-1. "Endereço do restaurante" (ao salvar, vira o ponto de partida no mapa; confira o pino), "Taxa base (R$)", "Valor por km (R$)", "Raio máximo (km)", "Tempo de preparo (min)".
+1. "Endereço do restaurante" (ao salvar, vira o ponto de partida no mapa; confira o pino) e "Tempo de entrega (min)". Em "Como cobrar a entrega" escolha UM jeito: "Por área de entrega" (o valor vem das áreas desenhadas em Áreas de entrega) ou "Pela distância" (aí aparecem "Taxa base (R$)", "Valor por km (R$)" e "Raio máximo (km)"). O sistema nunca mistura os dois; o Novo pedido e o app do cliente calculam a taxa sozinhos pelo jeito escolhido.
 2. "Aviso no app do cliente": faixa no topo do app; vazio não mostra.
 3. "Horários e agendamento": para Almoço e Noite, dias, "Agendamento abre", "Pedidos livres de" / "até"; também intervalo, pedidos por horário, antecedência e pedido mínimo (sem a taxa, vale na retirada).
 4. "Delivery ligado": desmarque para fechar na hora. Clique em "Salvar".

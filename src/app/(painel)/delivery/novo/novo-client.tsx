@@ -60,7 +60,7 @@ export function NovoPedido({
   comComplemento: string[];
   pizza: PizzaData;
   complementos: { grupos: Grupo[]; opcoes: Opcao[] };
-  cfg: { taxaBase: number; precoKm: number; tempoPreparo: number; temAreas: boolean };
+  cfg: { taxaBase: number; precoKm: number; tempoPreparo: number; porArea: boolean };
   formas: FormaOpcao[];
   promosTele: PromoTele[];
   editar?: EditarPedido;
@@ -80,9 +80,10 @@ export function NovoPedido({
   const [sugestoes, setSugestoes] = useState<Awaited<ReturnType<typeof buscarClientePorTelefone>>>([]);
   const [tipo, setTipo] = useState<"entrega" | "retirada">(editar?.tipo ?? "entrega");
   const [end, setEnd] = useState(editar?.end ?? { logradouro: "", numero: "", complemento: "", bairro: "", cidade: "Ivoti", referencia: "", cep: "" });
-  // Com áreas no mapa a taxa nasce vazia e vem do endereço (antes nascia com a
-  // "taxa base" e o total aparecia errado até alguém apertar calcular).
-  const [taxa, setTaxa] = useState<string>(editar ? numTxt(editar.taxa) : cfg.temAreas ? "" : String(cfg.taxaBase || ""));
+  // Cobrança por área: a taxa nasce vazia e vem do endereço (antes nascia com a
+  // "taxa base" da cobrança por distância, que nem estava valendo, e o total
+  // aparecia errado até alguém apertar calcular).
+  const [taxa, setTaxa] = useState<string>(editar ? numTxt(editar.taxa) : cfg.porArea ? "" : String(cfg.taxaBase || ""));
   // chave = o endereço que foi calculado: mudou o endereço, o ponto não vale mais.
   // Editando: começa com o ponto e a área que o pedido já tem.
   const [geo, setGeo] = useState<{ chave: string; km: number | null; lat: number; lng: number; aprox: boolean; fora: boolean; areaId: string | null; areaNome: string | null } | null>(
@@ -158,7 +159,7 @@ export function NovoPedido({
   const total = r2(subtotal + taxaFinal - descN);
   // Editando sem mexer na taxa: ela continua com o motivo gravado (ex.: "Entrega grátis — almoço").
   const motivoGravado = editar && !taxaCheia && taxaN === editar.taxa ? editar.taxaMotivo ?? "" : "";
-  const faltaCalcular = !editar && cfg.temAreas && tipo === "entrega" && !taxa.trim() && !geoAtual;
+  const faltaCalcular = !editar && cfg.porArea && tipo === "entrega" && !taxa.trim() && !geoAtual;
   const trocoN = tipoDe(forma, formas) === "dinheiro" ? Number(trocoPara.replace(",", ".")) || 0 : 0;
   const valor1N = Number(valor1.replace(",", ".")) || 0;
   const forma2Ok = forma2 && forma2 !== forma ? forma2 : (formasLista.find((f) => f.nome !== forma && !["saldo", "equipe"].includes(f.tipo))?.nome ?? "");

@@ -52,7 +52,7 @@ export type HorarioPedir = {
 };
 
 export function PedirClient({
-  itens, categorias, comComplemento, pizza, complementos, aberto, tempos, aviso, maisVendidos, pixAtivo, horario, taxaBase = 0, formas = FORMAS_PADRAO.app,
+  itens, categorias, comComplemento, pizza, complementos, aberto, tempos, aviso, maisVendidos, pixAtivo, horario, taxaMinima = 0, formas = FORMAS_PADRAO.app,
   vitrine = VITRINE_VAZIA, soRetiradaAte = null,
 }: {
   itens: Item[];
@@ -63,7 +63,8 @@ export function PedirClient({
   aberto: boolean;
   /** Tempo prometido (topo do Delivery): retirada e entrega separados. */
   tempos: { entrega: number; retirada: number };
-  taxaBase?: number;
+  /** Menor taxa de entrega, pelo jeito de cobrar escolhido (área mais barata ou taxa base). */
+  taxaMinima?: number;
   aviso: string | null;
   maisVendidos: string[];
   pixAtivo?: boolean;
@@ -374,10 +375,34 @@ export function PedirClient({
     addComSugestao({ uid: novoUid(), descricao: i.nome, preco: i.preco, qtd: 1, payload: { kind: "item", itemId: i.id, qtd: 1 } }, i.categoria);
   }
 
-  async function calcularTaxa() {
-    if (!end.logradouro.trim()) { setCalcMsg("Preencha a rua primeiro."); return; }
+  // A entrega calcula SOZINHA quando o endereço tem rua e número: ao sair do
+  // campo, ao chegar na etapa da entrega com o endereço da última vez, ou ao
+  // escolher "Entrega" (07/12/2026, igual ao painel). O botão continua pra
+  // endereço sem número e pra repetir.
+  const chaveDe = (e: typeof end) => [e.logradouro, e.numero, e.bairro, e.cidade].map((x) => (x || "").trim().toLowerCase()).join("|");
+  const tentada = useRef(""); // último endereço que já foi ao mapa
+  const calcSeq = useRef(0);  // cálculo que ainda vale (mexeu no endereço, o que estava a caminho é descartado)
+  function mudarEndereco(parte: Partial<typeof end>) {
+    calcSeq.current++;
+    setEnd({ ...end, ...parte }); setTaxa(null); setCalcMsg(null); setPromoDica(null); setPromosTele([]); setCalculando(false);
+  }
+  function calcularSeMudou(alvo: typeof end = end) {
+    if (!alvo.logradouro.trim() || !alvo.numero.trim()) return;
+    if (chaveDe(alvo) === tentada.current) return;
+    void calcularTaxa(alvo);
+  }
+  async function calcularTaxa(alvo: typeof end = end) {
+    if (!alvo.logradouro.trim()) { setCalcMsg("Preencha a rua primeiro."); return; }
+    const seq = ++calcSeq.current;
+    tentada.current = chaveDe(alvo);
     setCalculando(true); setCalcMsg(null);
-    const r = await calcularEntregaPublico({ logradouro: end.logradouro, numero: end.numero, bairro: end.bairro, cidade: end.cidade, cep: end.cep });
+    let r: Awaited<ReturnType<typeof calcularEntregaPublico>>;
+    try {
+      r = await calcularEntregaPublico({ logradouro: alvo.logradouro, numero: alvo.numero, bairro: alvo.bairro, cidade: alvo.cidade, cep: alvo.cep });
+    } catch {
+      r = { ok: false, mensagem: "Não consegui calcular a entrega. Confira a internet e toque em Calcular entrega." };
+    }
+    if (seq !== calcSeq.current) return;
     setCalculando(false);
     if (r.ok) {
       if (r.foraDeArea) { setTaxa(null); setCalcMsg("Esse endereço fica fora da nossa área de entrega."); return; }
@@ -414,7 +439,7 @@ export function PedirClient({
         setNome((n) => n.trim() ? n : d.nome);
         if (d.endereco) {
           setEnd((e) => e.logradouro.trim() ? e : d.endereco!);
-          setLembrado("Preenchi com o endereço do seu último pedido — confira antes de calcular a entrega.");
+          setLembrado("Preenchi com o endereço do seu último pedido. Confira se ainda é esse.");
         }
       } catch { /* sem rede */ }
     })();
@@ -631,9 +656,17 @@ export function PedirClient({
       return null;
     };
     const continuar = () => {
+      // Entrega ainda sem valor, mas o endereço está completo: calcula em vez de
+      // mandar o cliente achar o botão.
+      if (etapa === 3 && tipo === "entrega" && taxa == null && end.logradouro.trim()) {
+        if (calculando) { setErro("Calculando a entrega, só um instante."); return; }
+        if (chaveDe(end) !== tentada.current) { void calcularTaxa(); setErro("Estou calculando a entrega. Confira o valor e toque em Continuar de novo."); return; }
+      }
       const p = problemaDa(etapa);
       if (p) { setErro(p); return; }
       setErro(null);
+      // Chegando na etapa da entrega com o endereço da última vez: já calcula.
+      if (etapa === 2 && tipo === "entrega" && taxa == null) calcularSeMudou();
       setEtapa(etapa + 1);
       window.scrollTo({ top: 0 });
     };
@@ -727,7 +760,7 @@ export function PedirClient({
             <>
               <h1 className={titulo}>Como você quer receber?</h1>
               <div className="mb-4 grid grid-cols-2 gap-2">
-                <button onClick={() => { setTipo("entrega"); if (soRetiradaAte && horario.podeAgendar) setQuando("agendar"); }} disabled={!!soRetiradaAte && !horario.podeAgendar} className={`min-h-11 rounded-controle py-2.5 font-semibold disabled:opacity-50 ${tipo === "entrega" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="entrega" tamanho={15} /> Entrega</span><span className="block text-xs font-medium">{soRetiradaAte ? (horario.podeAgendar ? `só agendada, a partir das ${new Date(soRetiradaAte).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}` : "sem entrega agora") : `~${tempos.entrega} min`}</span></button>
+                <button onClick={() => { setTipo("entrega"); if (soRetiradaAte && horario.podeAgendar) setQuando("agendar"); if (taxa == null) calcularSeMudou(); }} disabled={!!soRetiradaAte && !horario.podeAgendar} className={`min-h-11 rounded-controle py-2.5 font-semibold disabled:opacity-50 ${tipo === "entrega" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="entrega" tamanho={15} /> Entrega</span><span className="block text-xs font-medium">{soRetiradaAte ? (horario.podeAgendar ? `só agendada, a partir das ${new Date(soRetiradaAte).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}` : "sem entrega agora") : `~${tempos.entrega} min`}</span></button>
                 <button onClick={() => setTipo("retirada")} className={`min-h-11 rounded-controle py-2.5 font-semibold ${tipo === "retirada" ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao text-texto-suave shadow-controle"}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="loja" tamanho={15} /> Retirar no balcão</span><span className="block text-xs font-medium">pronto em ~{tempos.retirada} min</span></button>
               </div>
 
@@ -735,19 +768,23 @@ export function PedirClient({
                 <div className="mb-4 space-y-2">
                   {lembrado && <p className="text-xs text-ok-texto">{lembrado}</p>}
                   <div className="grid grid-cols-3 gap-2">
-                    <input aria-label="Rua" autoComplete="address-line1" value={end.logradouro} onChange={(e) => { setEnd({ ...end, logradouro: e.target.value }); setTaxa(null); setCalcMsg(null); }} placeholder="Rua" className={`col-span-2 ${campo}`} />
-                    <input aria-label="Nº" inputMode="numeric" autoComplete="off" value={end.numero} onChange={(e) => { setEnd({ ...end, numero: e.target.value }); setTaxa(null); setCalcMsg(null); }} placeholder="Nº" className={campo} />
+                    <input aria-label="Rua" autoComplete="address-line1" value={end.logradouro} onChange={(e) => mudarEndereco({ logradouro: e.target.value })} onBlur={() => calcularSeMudou()} placeholder="Rua" className={`col-span-2 ${campo}`} />
+                    <input aria-label="Nº" inputMode="numeric" autoComplete="off" value={end.numero} onChange={(e) => mudarEndereco({ numero: e.target.value })} onBlur={() => calcularSeMudou()} placeholder="Nº" className={campo} />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <input aria-label="Bairro" autoComplete="address-level3" value={end.bairro} onChange={(e) => { setEnd({ ...end, bairro: e.target.value }); setTaxa(null); setCalcMsg(null); }} placeholder="Bairro" className={campo} />
-                    <input aria-label="Cidade" autoComplete="address-level2" value={end.cidade} onChange={(e) => { setEnd({ ...end, cidade: e.target.value }); setTaxa(null); setCalcMsg(null); }} placeholder="Cidade" className={campo} />
+                    <input aria-label="Bairro" autoComplete="address-level3" value={end.bairro} onChange={(e) => mudarEndereco({ bairro: e.target.value })} onBlur={() => calcularSeMudou()} placeholder="Bairro" className={campo} />
+                    <input aria-label="Cidade" autoComplete="address-level2" value={end.cidade} onChange={(e) => mudarEndereco({ cidade: e.target.value })} onBlur={() => calcularSeMudou()} placeholder="Cidade" className={campo} />
                   </div>
                   <input aria-label="Complemento (apto, casa...)" autoComplete="address-line2" value={end.complemento} onChange={(e) => setEnd({ ...end, complemento: e.target.value })} placeholder="Complemento (apto, casa...)" className={campo} />
                   <input aria-label="Ponto de referência (opcional)" value={end.referencia} onChange={(e) => setEnd({ ...end, referencia: e.target.value })} placeholder="Ponto de referência (opcional)" className={campo} />
-                  <button onClick={calcularTaxa} disabled={calculando} className="btn-secundario w-full text-sm">
-                    {calculando ? "Calculando..." : <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="local" tamanho={14} /> Calcular entrega</span>}
+                  <button onClick={() => void calcularTaxa()} disabled={calculando} className="btn-secundario w-full text-sm">
+                    {calculando ? "Calculando..." : <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="local" tamanho={14} /> {taxa != null ? "Calcular de novo" : "Calcular entrega"}</span>}
                   </button>
-                  {calcMsg && <p className="text-sm text-texto-suave">{calcMsg}</p>}
+                  <div aria-live="polite">
+                    {calcMsg
+                      ? <p className="text-sm text-texto-suave">{calcMsg}</p>
+                      : !calculando && taxa == null && <p className="text-xs text-texto-fraco">O valor da entrega aparece sozinho quando a rua e o número estão preenchidos.</p>}
+                  </div>
                   {promoDica && (
                     <p className="flex items-center gap-1.5 text-sm font-semibold text-ok-texto">
                       <Icone nome="etiqueta" tamanho={14} /> {promoDica}
@@ -917,7 +954,7 @@ export function PedirClient({
   const novidades = pizza.sabores.filter((s) => s.novo);
   const linhaInfo = [
     `entrega ~${tempos.entrega} · retirada ~${tempos.retirada} min`,
-    taxaBase > 0 ? `taxa a partir de ${brl(taxaBase)}` : "retirada sem taxa",
+    taxaMinima > 0 ? `taxa a partir de ${brl(taxaMinima)}` : "retirada sem taxa",
     aberto && horario.fechaEm ? `aberto até ${horario.fechaEm}` : null,
   ].filter(Boolean).join(" · ");
   return (

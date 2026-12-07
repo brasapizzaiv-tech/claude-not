@@ -28,6 +28,16 @@ export type PromoTele = {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+// Como o restaurante cobra a entrega: por ÁREA desenhada no mapa (valor fixo
+// de cada área) ou pela DISTÂNCIA (taxa base + valor por km). É um ou outro,
+// escolhido em Delivery → Config (delivery_config.config.taxaModo). Quem nunca
+// escolheu continua como era: por área se tem área ativa, senão pela distância.
+export type ModoTaxa = "area" | "distancia";
+export function lerModoTaxa(config: unknown, temAreaAtiva: boolean): ModoTaxa {
+  const m = (config as { taxaModo?: unknown } | null | undefined)?.taxaModo;
+  return m === "area" || m === "distancia" ? m : temAreaAtiva ? "area" : "distancia";
+}
+
 // Ponto dentro do polígono (ray casting). Polígono com < 3 pontos nunca contém.
 export function dentroDoPoligono(lat: number, lng: number, poligono: [number, number][]): boolean {
   if (!Array.isArray(poligono) || poligono.length < 3) return false;

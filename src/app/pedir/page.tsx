@@ -14,6 +14,7 @@ import { buscarTodas } from "@/lib/supabase/todas";
 import { garantirMarmitasDeHoje } from "@/lib/marmitas-do-cardapio";
 import { lerConfigPizzas, pizzasAgora } from "@/lib/pizzas-horario";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
+import { lerModoTaxa } from "@/lib/delivery-areas";
 
 export const metadata: Metadata = {
   title: "Peça online · Brasa Pizzaria e Restaurante",
@@ -59,6 +60,15 @@ export default async function PedirPage() {
     admin.from("delivery_config").select("aberto, tempo_preparo_min, aviso, config, taxa_base").eq("empresa_id", empresaId).maybeSingle(),
     admin.from("pdv_comanda_itens").select("item_id").not("item_id", "is", null).gte("criado_em", desde).order("criado_em", { ascending: false }).limit(1000).eq("empresa_id", empresaId),
   ]);
+
+  // "Taxa a partir de": pelo jeito de cobrar que o restaurante escolheu. Por
+  // área é a área mais barata; pela distância, a taxa base. (Antes mostrava
+  // sempre a taxa base, mesmo com a cobrança por área — 07/12/2026.)
+  const { data: areasRows } = await admin.from("delivery_areas").select("valor").eq("ativo", true).eq("empresa_id", empresaId);
+  const valoresArea = ((areasRows as { valor: number }[] | null) ?? []).map((a) => Number(a.valor)).filter((v) => Number.isFinite(v));
+  const taxaMinima = lerModoTaxa((cfg as { config?: unknown } | null)?.config, valoresArea.length > 0) === "area"
+    ? (valoresArea.length ? Math.min(...valoresArea) : 0)
+    : Number((cfg as { taxa_base?: number } | null)?.taxa_base ?? 0);
 
   // Horários de disponibilidade (categoria e item) — só o que está no horário
   // aparece pro cliente agora.
@@ -165,7 +175,7 @@ export default async function PedirPage() {
       horario={horario}
       tempos={lerTempos(cfg as { tempo_preparo_min?: number; config?: unknown } | null)}
       soRetiradaAte={soRetiradaAte((cfg as { config?: unknown } | null)?.config)}
-      taxaBase={Number((cfg as { taxa_base?: number } | null)?.taxa_base ?? 0)}
+      taxaMinima={taxaMinima}
       aviso={((cfg as { aviso?: string | null } | null)?.aviso || "").trim() || null}
       maisVendidos={maisVendidos}
       pixAtivo={pixConfigurado()}

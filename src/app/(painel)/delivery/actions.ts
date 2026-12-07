@@ -751,7 +751,7 @@ export async function alternarEntregador(formData: FormData) {
   revalidatePath("/delivery/entregadores");
 }
 
-// Calcula a taxa de entrega pela distância (endereço → restaurante).
+// Calcula a taxa de entrega do endereço (por área ou pela distância, conforme a Config).
 export async function calcularEntrega(endereco: {
   logradouro?: string; numero?: string; bairro?: string; cidade?: string; cep?: string;
 }) {
@@ -856,6 +856,8 @@ export async function salvarConfigDelivery(formData: FormData) {
     id: 1,
     config: {
       ...configAtual, horarios, aceitarAuto: formData.get("aceitar_auto") === "on",
+      // Como cobrar a entrega: por área OU pela distância (nunca os dois).
+      ...(["area", "distancia"].includes(String(formData.get("taxa_modo"))) ? { taxaModo: String(formData.get("taxa_modo")) } : {}),
       // Meta do painel do delivery na TV da cozinha (marmitas no almoço, pizzas à noite).
       // Metas do dia (TV da cozinha e mural): padrão + por dia da semana (0 = domingo).
       metaTv: {
@@ -866,9 +868,11 @@ export async function salvarConfigDelivery(formData: FormData) {
       tempos: { ...lerTempos({ tempo_preparo_min: Math.round(num("tempo_preparo_min")) || 40, config: configAtual }), entrega: Math.round(num("tempo_preparo_min")) || 40 },
     },
     origem_endereco: origemEndereco || null,
-    taxa_base: num("taxa_base"),
-    preco_km: num("preco_km"),
-    raio_max_km: num("raio_max_km"),
+    // Os campos da distância só vêm na tela quando a cobrança é pela distância:
+    // por área eles ficam guardados como estavam (não zera).
+    ...(formData.has("taxa_base") ? { taxa_base: num("taxa_base") } : {}),
+    ...(formData.has("preco_km") ? { preco_km: num("preco_km") } : {}),
+    ...(formData.has("raio_max_km") ? { raio_max_km: num("raio_max_km") } : {}),
     tempo_preparo_min: Math.round(num("tempo_preparo_min")) || 40,
     aberto: formData.get("aberto") === "on",
     aviso: String(formData.get("aviso") ?? "").trim() || null,
@@ -880,6 +884,8 @@ export async function salvarConfigDelivery(formData: FormData) {
   }
   await supabase.from("delivery_config").upsert(patch, { onConflict: "id" });
   revalidatePath("/delivery/config");
+  revalidatePath("/delivery/areas");
+  revalidatePath("/pedir");
 }
 
 // ---------- Cupons de desconto do app ----------
