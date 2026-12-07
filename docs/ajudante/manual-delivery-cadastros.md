@@ -64,7 +64,7 @@ Menu Operação. Precisa da permissão "Delivery".
 **Como fazer:**
 1. Toque nos produtos ("Buscar produto..."); pizza em "Montar pizza".
 2. Digite o telefone (cliente conhecido traz nome e endereço) e o "Nome".
-3. "Entrega" ou "Retirada". Na entrega, preencha o endereço e clique em "Calcular taxa pela distância" (ou digite a taxa).
+3. "Entrega" ou "Retirada". Na entrega, preencha o endereço: com rua e número a taxa aparece sozinha, e se houver promoção valendo (ex.: tele grátis) a tela já mostra "Tele grátis" e tira a taxa do total. Sem número, ou pra repetir, clique em "Calcular taxa de entrega" (ou digite a taxa).
 4. Escolha "Forma" e "Origem"; em dinheiro, "Troco para quanto?". Opcional: agendar, desconto com motivo, observação.
 5. "Criar pedido".
 

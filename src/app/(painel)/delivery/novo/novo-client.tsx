@@ -2,7 +2,7 @@
 
 import { Icone } from "@/components/icone";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { criarPedidoDelivery, buscarClientePorTelefone, buscarClientePorNome, calcularEntrega, editarPedidoDelivery } from "../actions";
@@ -11,10 +11,16 @@ import {
   type Item, type Grupo, type Opcao, type PizzaData, type CartLine, type PizzaInicial, lerPizzaDaDescricao,
 } from "@/components/delivery-pedido-ui";
 import { tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
+import { aplicarPromoTele, promoVale, type PromoTele } from "@/lib/delivery-areas";
 
 const ORIGENS: [string, string][] = [["whatsapp", "WhatsApp"], ["instagram", "Instagram"], ["telefone", "Telefone"], ["balcao", "Balcão"]];
 
 const numTxt = (n: number) => (n ? String(n).replace(".", ",") : "");
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+type Endereco = { logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; referencia: string; cep: string };
+// O que decide a taxa: rua, número, bairro e cidade (complemento e referência não).
+const chaveDe = (e: Endereco) => [e.logradouro, e.numero, e.bairro, e.cidade].map((x) => (x || "").trim().toLowerCase()).join("|");
 
 /** Pedido já lançado, aberto pra editar (itens e endereço — 27/11/2026). */
 export type EditarPedido = {
@@ -26,12 +32,18 @@ export type EditarPedido = {
   tipo: "entrega" | "retirada";
   end: { logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; referencia: string; cep: string };
   taxa: number;
+  /** Por que a taxa gravada é essa (ex.: "Entrega grátis — almoço"). */
+  taxaMotivo?: string | null;
+  /** Ponto e área já gravados no pedido (do cálculo de quando foi lançado). */
+  geo?: { km: number | null; lat: number; lng: number; areaId: string | null; areaNome: string | null } | null;
   desconto: number;
   descMotivo: string;
   forma: string;
   troco: number | null;
   obs: string;
   pago: boolean;
+  /** Cliente ainda vai pagar o Pix do app: o total não pode mudar. */
+  pixEsperando?: boolean;
   /** Horário marcado (AAAA-MM-DDTHH:MM, SP) ou vazio = pra agora. */
   agendar?: string;
   /** Itens que já estão no pedido: dá pra mudar a quantidade ou tirar. */
@@ -41,15 +53,16 @@ export type EditarPedido = {
 };
 
 export function NovoPedido({
-  itens, categorias, comComplemento, pizza, complementos, cfg, formas, editar,
+  itens, categorias, comComplemento, pizza, complementos, cfg, formas, promosTele, editar,
 }: {
   itens: Item[];
   categorias: string[];
   comComplemento: string[];
   pizza: PizzaData;
   complementos: { grupos: Grupo[]; opcoes: Opcao[] };
-  cfg: { taxaBase: number; precoKm: number; tempoPreparo: number };
+  cfg: { taxaBase: number; precoKm: number; tempoPreparo: number; temAreas: boolean };
   formas: FormaOpcao[];
+  promosTele: PromoTele[];
   editar?: EditarPedido;
 }) {
   const router = useRouter();
@@ -67,10 +80,30 @@ export function NovoPedido({
   const [sugestoes, setSugestoes] = useState<Awaited<ReturnType<typeof buscarClientePorTelefone>>>([]);
   const [tipo, setTipo] = useState<"entrega" | "retirada">(editar?.tipo ?? "entrega");
   const [end, setEnd] = useState(editar?.end ?? { logradouro: "", numero: "", complemento: "", bairro: "", cidade: "Ivoti", referencia: "", cep: "" });
-  const [taxa, setTaxa] = useState<string>(editar ? numTxt(editar.taxa) : String(cfg.taxaBase || ""));
-  const [geo, setGeo] = useState<{ km: number | null; lat: number; lng: number; aprox: boolean; fora: boolean; areaId: string | null; areaNome: string | null } | null>(null);
-  const [calcMsg, setCalcMsg] = useState<string | null>(null);
+  // Com áreas no mapa a taxa nasce vazia e vem do endereço (antes nascia com a
+  // "taxa base" e o total aparecia errado até alguém apertar calcular).
+  const [taxa, setTaxa] = useState<string>(editar ? numTxt(editar.taxa) : cfg.temAreas ? "" : String(cfg.taxaBase || ""));
+  // chave = o endereço que foi calculado: mudou o endereço, o ponto não vale mais.
+  // Editando: começa com o ponto e a área que o pedido já tem.
+  const [geo, setGeo] = useState<{ chave: string; km: number | null; lat: number; lng: number; aprox: boolean; fora: boolean; areaId: string | null; areaNome: string | null } | null>(
+    () => (editar?.geo ? { chave: chaveDe(editar.end), ...editar.geo, aprox: false, fora: false } : null),
+  );
+  const [calcMsg, setCalcMsg] = useState<{ chave: string; texto: string; ruim: boolean } | null>(
+    () => (editar?.geo?.areaNome ? { chave: chaveDe(editar.end), texto: `Área ${editar.geo.areaNome}`, ruim: false } : null),
+  );
   const [calculando, setCalculando] = useState(false);
+  // A taxa do campo é o preço cheio (a promoção da tele ainda entra)? Pedido
+  // novo: sempre, é o servidor que aplica ao criar. Editando: quando a taxa
+  // gravada não tem promoção nela (sem motivo), ou depois de calcular de novo;
+  // a que já tem promoção (ex.: metade do preço) não leva desconto duas vezes.
+  // O que se escreve à mão ao editar vale como está.
+  const [taxaCheia, setTaxaCheia] = useState(!editar || (!editar.taxaMotivo && editar.taxa > 0));
+  // Promoção tem dia e hora: a tela confere de novo a cada meio minuto.
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setAgora(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
   const [desconto, setDesconto] = useState(editar ? numTxt(editar.desconto) : "");
   const [descMotivo, setDescMotivo] = useState(editar?.descMotivo ?? "");
   // Editando pedido que ficou sem forma (ex.: aceito sem o Pix): continua sem
@@ -106,7 +139,26 @@ export function NovoPedido({
   const temItens = cart.length > 0 || existentes.some((l) => l.qtd > 0);
   const taxaN = tipo === "retirada" ? 0 : Number(taxa.replace(",", ".")) || 0;
   const descN = Number(desconto.replace(",", ".")) || 0;
-  const total = Math.round((subtotal + taxaN - descN) * 100) / 100;
+  // Tele grátis / desconto na tele: a MESMA conta que o servidor faz ao salvar
+  // (aplicarPromoTele), pra tela já mostrar o valor que o cliente vai pagar.
+  const chaveEnd = chaveDe(end);
+  const geoAtual = geo && geo.chave === chaveEnd ? geo : null;
+  const promoLigada = tipo === "entrega" && taxaCheia && !editar?.pago && !editar?.pixEsperando;
+  const ctxTele = { areaId: geoAtual?.areaId ?? null, subtotal: r2(subtotal), agora };
+  const tele = promoLigada && taxaN > 0 ? aplicarPromoTele(taxaN, promosTele, ctxTele) : null;
+  const promoTele = tele?.promo ?? null;
+  const taxaFinal = promoTele && tele ? tele.taxa : taxaN;
+  const nomeTele = promoTele ? (promoTele.tipo === "gratis" ? "Tele grátis" : "Desconto na tele") : "";
+  // Promoção que vale hoje pra este endereço, mas o pedido ainda não chegou no mínimo.
+  const quaseTele = promoLigada && taxaN > 0 && !promoTele
+    ? promosTele
+      .filter((p) => p.pedido_minimo != null && subtotal < p.pedido_minimo && promoVale(p, { ...ctxTele, subtotal: Number.MAX_SAFE_INTEGER }))
+      .sort((a, b) => Number(a.pedido_minimo) - Number(b.pedido_minimo))[0] ?? null
+    : null;
+  const total = r2(subtotal + taxaFinal - descN);
+  // Editando sem mexer na taxa: ela continua com o motivo gravado (ex.: "Entrega grátis — almoço").
+  const motivoGravado = editar && !taxaCheia && taxaN === editar.taxa ? editar.taxaMotivo ?? "" : "";
+  const faltaCalcular = !editar && cfg.temAreas && tipo === "entrega" && !taxa.trim() && !geoAtual;
   const trocoN = tipoDe(forma, formas) === "dinheiro" ? Number(trocoPara.replace(",", ".")) || 0 : 0;
   const valor1N = Number(valor1.replace(",", ".")) || 0;
   const forma2Ok = forma2 && forma2 !== forma ? forma2 : (formasLista.find((f) => f.nome !== forma && !["saldo", "equipe"].includes(f.tipo))?.nome ?? "");
@@ -154,8 +206,11 @@ export function NovoPedido({
   }
   function escolherCliente(c: Awaited<ReturnType<typeof buscarClientePorTelefone>>[number]) {
     setClienteId(c.id); setNome(c.nome); setTelefone(c.telefone ?? "");
-    setEnd({ logradouro: c.logradouro ?? "", numero: c.numero ?? "", complemento: c.complemento ?? "", bairro: c.bairro ?? "", cidade: c.municipio ?? "Ivoti", referencia: "", cep: c.cep ?? "" });
+    const doCadastro = { logradouro: c.logradouro ?? "", numero: c.numero ?? "", complemento: c.complemento ?? "", bairro: c.bairro ?? "", cidade: c.municipio ?? "Ivoti", referencia: "", cep: c.cep ?? "" };
+    setEnd(doCadastro);
     setSugestoes([]); setSemCadastro(false); setSugestoesNome([]);
+    // Endereço do cadastro: a taxa (e a tele grátis) já aparece, sem apertar nada.
+    if (tipo === "entrega") calcularSeMudou(doCadastro);
   }
 
   // Busca pelo nome também (04/12/2026): quem não lembra o telefone do cliente.
@@ -173,33 +228,86 @@ export function NovoPedido({
     }, 300);
   }
 
-  async function calcularTaxa() {
-    if (!end.logradouro.trim()) { setCalcMsg("Preencha a rua primeiro."); return; }
+  // Taxa pelo endereço. Calcula SOZINHA ao sair de um campo do endereço (ou ao
+  // escolher o cliente do cadastro) quando tem rua e número: pedido do Rafael,
+  // 07/12/2026. Antes dependia de apertar "calcular", e sem a área a tela não
+  // sabia da tele grátis: a taxa só sumia depois de criar o pedido.
+  const tentada = useRef(editar ? chaveDe(editar.end) : ""); // último endereço calculado (deu certo ou não)
+  const calcSeq = useRef(0);
+  const emCurso = useRef<{ chave: string; p: Promise<boolean> } | null>(null);
+  /** Devolve se a taxa saiu (false = endereço não achado, fora da área ou sem internet). */
+  function calcularTaxa(alvo: Endereco = end): Promise<boolean> {
+    if (!alvo.logradouro.trim()) { setCalcMsg({ chave: chaveDe(alvo), texto: "Preencha a rua primeiro.", ruim: true }); return Promise.resolve(false); }
+    const chave = chaveDe(alvo);
+    if (emCurso.current?.chave === chave) return emCurso.current.p;
+    const seq = ++calcSeq.current;
+    tentada.current = chave;
     setCalculando(true); setCalcMsg(null);
-    const r = await calcularEntrega({ logradouro: end.logradouro, numero: end.numero, bairro: end.bairro, cidade: end.cidade, cep: end.cep });
-    setCalculando(false);
-    if (r.ok) {
-      setTaxa(String(r.taxa));
-      setGeo({ km: r.distanciaKm, lat: r.lat, lng: r.lng, aprox: r.aproximado, fora: r.foraDeArea, areaId: r.areaId ?? null, areaNome: r.areaNome ?? null });
-      setCalcMsg(`${r.areaNome ? `área ${r.areaNome}` : `${r.distanciaKm} km${r.aproximado ? " (aprox.)" : ""}`}${r.foraDeArea ? " · fora da área!" : ""}`);
-    } else {
+    const p = (async () => {
+      let r: Awaited<ReturnType<typeof calcularEntrega>>;
+      try {
+        r = await calcularEntrega({ logradouro: alvo.logradouro, numero: alvo.numero, bairro: alvo.bairro, cidade: alvo.cidade, cep: alvo.cep });
+      } catch {
+        r = { ok: false, mensagem: "Não consegui calcular a taxa. Confira a internet e toque em Calcular taxa de entrega." };
+      }
+      if (seq !== calcSeq.current) return false; // o endereço mudou no meio: vale o cálculo mais novo
+      emCurso.current = null;
+      setCalculando(false);
+      if (r.ok) {
+        setGeo({ chave, km: r.distanciaKm, lat: r.lat, lng: r.lng, aprox: r.aproximado, fora: r.foraDeArea, areaId: r.areaId ?? null, areaNome: r.areaNome ?? null });
+        if (r.foraDeArea) {
+          setTaxa(""); setTaxaCheia(!editar);
+          setCalcMsg({ chave, texto: "Fora das áreas de entrega. Se for entregar, combine a taxa e escreva no campo Taxa entrega.", ruim: true });
+          return false;
+        } else {
+          setTaxa(numTxt(r.taxa)); setTaxaCheia(true);
+          setCalcMsg({ chave, texto: r.areaNome ? `Área ${r.areaNome}` : `${r.distanciaKm} km${r.aproximado ? " (aprox.)" : ""}`, ruim: false });
+          return true;
+        }
+      }
       setGeo(null);
-      setCalcMsg(r.mensagem ?? "Não consegui calcular.");
-    }
+      setCalcMsg({ chave, texto: r.mensagem ?? "Não consegui calcular a taxa.", ruim: true });
+      return false;
+    })();
+    emCurso.current = { chave, p };
+    return p;
   }
+  // Só gasta uma consulta ao mapa quando o endereço está completo e mudou.
+  function calcularSeMudou(alvo: Endereco = end) {
+    if (!alvo.logradouro.trim() || !alvo.numero.trim()) return;
+    if (chaveDe(alvo) === tentada.current) return;
+    void calcularTaxa(alvo);
+  }
+  const campoEndereco = {
+    onBlur: () => { if (tipo === "entrega") calcularSeMudou(); },
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter" && tipo === "entrega") calcularSeMudou(); },
+  };
 
-  function finalizar() {
+  async function finalizar() {
     if (!temItens) { setErro("Adicione itens ao pedido."); return; }
-    if (dividirOn && !divisaoEnvio) { setErro(`Pagamento dividido: preencha quanto vai em ${forma} (menos que o total) e escolha a outra forma.`); return; }
     if (!nome.trim()) { setErro("Informe o nome do cliente."); return; }
+    // Endereço completo que ainda não passou pelo mapa (ou está passando agora,
+    // porque o clique veio direto do campo): calcula antes e PARA, pra quem
+    // atende ver o total certo antes de confirmar com o cliente.
+    if (tipo === "entrega" && (emCurso.current || (end.logradouro.trim() && end.numero.trim() && chaveEnd !== tentada.current))) {
+      setErro(null);
+      const saiu = await (emCurso.current?.p ?? calcularTaxa());
+      const botao = editar ? "Salvar alterações" : "Criar pedido";
+      setErro(saiu
+        ? `Calculei a entrega agora. Confira a taxa e o total e toque de novo em ${botao}.`
+        : `Não consegui calcular a taxa desse endereço (veja o aviso no endereço). Confira a taxa e toque de novo em ${botao}.`);
+      return;
+    }
+    if (dividirOn && !divisaoEnvio) { setErro(`Pagamento dividido: preencha quanto vai em ${forma} (menos que o total) e escolha a outra forma.`); return; }
     setErro(null);
     if (editar) {
       start(async () => {
         const r = await editarPedidoDelivery(editar.id, {
           nome, tipo,
           endereco: tipo === "entrega" ? end : null,
-          geo: geo ? { distanciaKm: geo.km, lat: geo.lat, lng: geo.lng, areaId: geo.areaId, areaNome: geo.areaNome } : null,
-          taxaEntrega: taxaN, desconto: descN, descontoMotivo: descMotivo,
+          geo: geoAtual ? { distanciaKm: geoAtual.km, lat: geoAtual.lat, lng: geoAtual.lng, areaId: geoAtual.areaId, areaNome: geoAtual.areaNome } : null,
+          // taxaCheia: a taxa foi calculada de novo, o servidor aplica a tele grátis.
+          taxaEntrega: taxaN, taxaCheia: promoLigada, desconto: descN, descontoMotivo: descMotivo,
           formaPagamento: forma, trocoPara: trocoN || null,
           observacao: obs,
           divisao: divisaoEnvio,
@@ -216,8 +324,8 @@ export function NovoPedido({
       const r = await criarPedidoDelivery({
         clienteId, nome, telefone, tipo,
         endereco: tipo === "entrega" ? end : undefined,
-        distanciaKm: geo?.km ?? null, lat: geo?.lat ?? null, lng: geo?.lng ?? null,
-        areaId: geo?.areaId ?? null, areaNome: geo?.areaNome ?? null,
+        distanciaKm: geoAtual?.km ?? null, lat: geoAtual?.lat ?? null, lng: geoAtual?.lng ?? null,
+        areaId: geoAtual?.areaId ?? null, areaNome: geoAtual?.areaNome ?? null,
         taxaEntrega: taxaN, desconto: descN, descontoMotivo: descMotivo,
         formaPagamento: forma, trocoPara: trocoN || null,
         agendadoPara: agendar ? new Date(agendar + ":00-03:00").toISOString() : null,
@@ -303,7 +411,7 @@ export function NovoPedido({
 
           {/* Tipo */}
           <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => setTipo("entrega")} className={`rounded-controle border py-2 text-sm font-semibold ${tipo === "entrega" ? "border-emerald-500 bg-emerald-500/10 text-ok-texto" : "border-borda text-texto-suave "}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="entrega" tamanho={14} /> Entrega</span></button>
+            <button onClick={() => { setTipo("entrega"); calcularSeMudou(); }} className={`rounded-controle border py-2 text-sm font-semibold ${tipo === "entrega" ? "border-emerald-500 bg-emerald-500/10 text-ok-texto" : "border-borda text-texto-suave "}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="entrega" tamanho={14} /> Entrega</span></button>
             <button onClick={() => setTipo("retirada")} className={`rounded-controle border py-2 text-sm font-semibold ${tipo === "retirada" ? "border-emerald-500 bg-emerald-500/10 text-ok-texto" : "border-borda text-texto-suave "}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="loja" tamanho={14} /> Retirada</span></button>
           </div>
 
@@ -311,27 +419,34 @@ export function NovoPedido({
           {tipo === "entrega" && (
             <div className="space-y-2 rounded-cartao bg-superficie-suave p-2">
               <div className="grid grid-cols-3 gap-2">
-                <input aria-label="Rua" value={end.logradouro} onChange={(e) => setEnd({ ...end, logradouro: e.target.value })} placeholder="Rua" className="col-span-2 rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
-                <input aria-label="Nº" value={end.numero} onChange={(e) => setEnd({ ...end, numero: e.target.value })} placeholder="Nº" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
+                <input aria-label="Rua" value={end.logradouro} onChange={(e) => setEnd({ ...end, logradouro: e.target.value })} {...campoEndereco} placeholder="Rua" className="col-span-2 rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
+                <input aria-label="Nº" value={end.numero} onChange={(e) => setEnd({ ...end, numero: e.target.value })} {...campoEndereco} placeholder="Nº" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <input aria-label="Bairro" value={end.bairro} onChange={(e) => setEnd({ ...end, bairro: e.target.value })} placeholder="Bairro" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
-                <input aria-label="Cidade" value={end.cidade} onChange={(e) => setEnd({ ...end, cidade: e.target.value })} placeholder="Cidade" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
+                <input aria-label="Bairro" value={end.bairro} onChange={(e) => setEnd({ ...end, bairro: e.target.value })} {...campoEndereco} placeholder="Bairro" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
+                <input aria-label="Cidade" value={end.cidade} onChange={(e) => setEnd({ ...end, cidade: e.target.value })} {...campoEndereco} placeholder="Cidade" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
               </div>
               <input aria-label="Complemento (apto, casa...)" value={end.complemento} onChange={(e) => setEnd({ ...end, complemento: e.target.value })} placeholder="Complemento (apto, casa...)" className="w-full rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
               <input aria-label="Ponto de referência" value={end.referencia} onChange={(e) => setEnd({ ...end, referencia: e.target.value })} placeholder="Ponto de referência" className="w-full rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
-              <button type="button" onClick={calcularTaxa} disabled={calculando} className="w-full rounded-controle border border-emerald-500 py-1.5 text-sm font-semibold text-ok-texto disabled:opacity-50">{calculando ? "Calculando..." : <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="local" tamanho={14} /> Calcular taxa pela distância</span>}</button>
-              {calcMsg && (
-                <p className={`text-xs ${geo?.fora ? "text-rose-600" : "text-texto-suave"}`}>
-                  {calcMsg}
-                  {geo && (
-                    <>
-                      {" · "}
-                      <a href={`https://www.google.com/maps/search/?api=1&query=${geo.lat},${geo.lng}`} target="_blank" rel="noreferrer" className="link">conferir no mapa</a>
-                    </>
-                  )}
-                </p>
-              )}
+              {/* Um botão só (eram dois): a taxa calcula sozinha; este é pra repetir ou pra endereço sem número. */}
+              <button type="button" onClick={() => void calcularTaxa()} disabled={calculando} className="btn-mini w-full">{calculando ? "Calculando a taxa..." : <><Icone nome="local" tamanho={14} /> {geoAtual ? "Calcular a taxa de novo" : "Calcular taxa de entrega"}</>}</button>
+              <div aria-live="polite">
+                {calcMsg && calcMsg.chave === chaveEnd ? (
+                  <p className={`text-xs ${calcMsg.ruim ? "text-urgente-texto" : "text-texto-suave"}`}>
+                    {calcMsg.texto}
+                    {geoAtual && !geoAtual.fora && taxaN > 0 && <> · taxa <b className="font-numero text-texto">{brl(taxaN)}</b></>}
+                    {promoTele && tele && <> <span className="pilula pilula-ok ml-1">{nomeTele}</span> {promoTele.nome}{tele.taxa > 0 ? `: fica ${brl(tele.taxa)}` : ""}</>}
+                    {geoAtual && (
+                      <>
+                        {" · "}
+                        <a href={`https://www.google.com/maps/search/?api=1&query=${geoAtual.lat},${geoAtual.lng}`} target="_blank" rel="noreferrer" className="link">conferir no mapa</a>
+                      </>
+                    )}
+                  </p>
+                ) : !calculando && !geoAtual && (
+                  <p className="text-xs text-texto-fraco">A taxa aparece sozinha quando a rua e o número estão preenchidos.</p>
+                )}
+              </div>
             </div>
           )}
 
@@ -453,11 +568,9 @@ export function NovoPedido({
           <div className="grid grid-cols-2 gap-2">
             {tipo === "entrega" && (
               <div>
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-texto-suave">Taxa entrega</label>
-                  <button type="button" onClick={calcularTaxa} disabled={calculando} className="btn-mini">{calculando ? "..." : <span className="inline-flex items-center gap-1"><Icone nome="local" tamanho={12} /> calcular</span>}</button>
-                </div>
-                <input value={taxa} onChange={(e) => setTaxa(e.target.value)} inputMode="decimal" placeholder="0,00" className="campo w-full" />
+                <label htmlFor="taxa-entrega" className="text-xs font-semibold text-texto-suave">Taxa entrega</label>
+                {/* Editando, o que se escreve à mão vale como está (sem promoção por cima). */}
+                <input id="taxa-entrega" value={taxa} onChange={(e) => { setTaxa(e.target.value); if (editar) setTaxaCheia(false); }} inputMode="decimal" placeholder={calculando ? "calculando..." : "0,00"} className="campo w-full" />
               </div>
             )}
             <div>
@@ -465,6 +578,12 @@ export function NovoPedido({
               <input value={desconto} onChange={(e) => setDesconto(e.target.value)} inputMode="decimal" placeholder="0,00" className="campo w-full" />
             </div>
           </div>
+          {promoTele && tele && (
+            <p className="text-xs text-texto-suave"><span className="pilula pilula-ok mr-1">{nomeTele}</span>{promoTele.nome}: {tele.taxa > 0 ? `a entrega fica ${brl(tele.taxa)} (era ${brl(taxaN)})` : `os ${brl(taxaN)} da entrega não são cobrados`}.</p>
+          )}
+          {quaseTele && (
+            <p className="text-xs text-texto-suave">Faltam <b className="font-numero text-texto">{brl(r2(Number(quaseTele.pedido_minimo) - subtotal))}</b> em itens para {quaseTele.tipo === "gratis" ? "a tele sair grátis" : "o desconto na tele"} ({quaseTele.nome}).</p>
+          )}
           {descN > 0 && (
             <input aria-label="Motivo do desconto" value={descMotivo} onChange={(e) => setDescMotivo(e.target.value)} placeholder="Motivo do desconto" className="campo w-full" />
           )}
@@ -474,7 +593,16 @@ export function NovoPedido({
         {/* Rodapé */}
         <div className="border-t border-borda p-3">
           <div className="mb-1 flex justify-between text-sm text-texto-suave"><span>Subtotal</span><span>{brl(subtotal)}</span></div>
-          {tipo === "entrega" && <div className="mb-1 flex justify-between text-sm text-texto-suave"><span>Taxa</span><span>{brl(taxaN)}</span></div>}
+          {tipo === "entrega" && (
+            <div className="mb-1 flex justify-between gap-2 text-sm text-texto-suave">
+              <span>Taxa{promoTele ? ` · ${promoTele.nome}` : motivoGravado ? ` · ${motivoGravado}` : ""}</span>
+              {promoTele && tele ? (
+                <span><s className="mr-1.5 text-texto-fraco">{brl(taxaN)}</s><b className="text-ok-texto">{tele.taxa > 0 ? brl(tele.taxa) : "Grátis"}</b></span>
+              ) : (
+                <span>{calculando ? "calculando..." : faltaCalcular ? "a calcular" : brl(taxaN)}</span>
+              )}
+            </div>
+          )}
           {descN > 0 && <div className="mb-1 flex justify-between text-sm text-rose-500"><span>Desconto</span><span>− {brl(descN)}</span></div>}
           <div className="mb-2 flex justify-between text-lg font-bold"><span>Total</span><span>{brl(total)}</span></div>
           {forma === "Dinheiro" && trocoN > total && <div className="mb-2 flex justify-between text-sm text-aviso-texto"><span>Troco</span><span>{brl(Math.round((trocoN - total) * 100) / 100)}</span></div>}

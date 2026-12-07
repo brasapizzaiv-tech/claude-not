@@ -11,7 +11,8 @@ import { API as GRAPH, avisarPedido, enviarTemplate, enviarTexto, esquecerCredWp
 import { empresaAtualId } from "@/lib/empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { geocodificar } from "@/lib/geo";
-import { criarPedidoDeliveryCore, imprimirComandaDoPedido, enfileirarLancamento, calcularTaxaEntrega, resolverLinhas, type DadosPedidoDelivery, type LinhaPedido } from "@/lib/delivery-core";
+import { criarPedidoDeliveryCore, imprimirComandaDoPedido, enfileirarLancamento, calcularTaxaEntrega, resolverLinhas, areasEPromos, type DadosPedidoDelivery, type LinhaPedido } from "@/lib/delivery-core";
+import { aplicarPromoTele } from "@/lib/delivery-areas";
 import { camposTefDoMov, registrarTefDaVenda, type TefDaVenda } from "@/lib/tef-venda-server";
 import { FORMA_DIVIDIDA, contaDoMotoboy, formasDoMotoboy, pedidosComMotoboy } from "@/lib/caixa-motoboy";
 import { FORMA_PIX_APP, confirmarPixApp } from "@/lib/delivery-pix";
@@ -89,6 +90,8 @@ export async function editarPedidoDelivery(id: string, d: {
   endereco: { logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; referencia: string; cep?: string } | null;
   geo: { distanciaKm: number | null; lat: number; lng: number; areaId: string | null; areaNome: string | null } | null;
   taxaEntrega: number;
+  /** A taxa é o preço cheio da área (calculada de novo, ou gravada sem promoção): a promoção da tele entra, como no pedido novo. */
+  taxaCheia?: boolean;
   desconto: number;
   descontoMotivo: string;
   formaPagamento: string;
@@ -128,7 +131,20 @@ export async function editarPedidoDelivery(id: string, d: {
   const subAntes = r2(atuais.reduce((s, a) => s + Number(a.qtd) * Number(a.preco_unit ?? 0), 0));
   const subDepois = r2(ficam.reduce((s, a) => s + a.qtdNova * Number(a.preco_unit ?? 0), 0) + novas.reduce((s, l) => s + l.preco * l.qtd, 0));
   if (subDepois <= 0) return { ok: false, mensagem: "O pedido ficou sem itens. Para desistir dele, use Cancelar." };
-  const taxa = d.tipo === "retirada" ? 0 : r2(Math.max(0, Number(d.taxaEntrega) || 0));
+  let taxa = d.tipo === "retirada" ? 0 : r2(Math.max(0, Number(d.taxaEntrega) || 0));
+  // Pix do app ainda esperando (revisão 29/11/2026): o QR do cliente tem o
+  // valor antigo — mudar o total aqui faria ele pagar a menos (ou a mais).
+  const pixEsperando = !ped.pago && ped.pix_status === "aguardando";
+  // Taxa cheia (calculada de novo, ou gravada sem promoção): a tele grátis /
+  // desconto do dia entra aqui, com a mesma conta do pedido novo — a tela já
+  // mostrou esse valor (07/12/2026: editar devolvia a taxa num dia de tele
+  // grátis). Taxa escrita à mão, ou que já tem promoção nela, fica como veio.
+  let taxaMotivo: string | null | undefined; // undefined = promoção não foi olhada
+  if (d.taxaCheia && d.tipo === "entrega" && taxa > 0 && !ped.pago && !pixEsperando) {
+    const { promos } = await areasEPromos(supabase);
+    const ap = aplicarPromoTele(taxa, promos, { areaId: d.geo?.areaId ?? null, subtotal: subDepois, agora: Date.now() });
+    taxa = ap.taxa; taxaMotivo = ap.motivo;
+  }
   const desconto = r2(Math.max(0, Number(d.desconto) || 0));
   const totalAntes = r2(subAntes + Number(ped.taxa_entrega ?? 0) - Number(ped.desconto ?? 0));
   const totalDepois = r2(subDepois + taxa - desconto);
@@ -137,9 +153,6 @@ export async function editarPedidoDelivery(id: string, d: {
   if (ped.pago && Math.abs(totalDepois - totalAntes) > 0.009) {
     return { ok: false, mensagem: `Este pedido já foi pago (${ped.forma_pagamento ?? "recebido"}). O total mudaria de ${brlTxt(totalAntes)} para ${brlTxt(totalDepois)}: ajuste pra fechar no mesmo valor, ou cancele e lance outro.` };
   }
-  // Pix do app ainda esperando (revisão 29/11/2026): o QR do cliente tem o
-  // valor antigo — mudar o total aqui faria ele pagar a menos (ou a mais).
-  const pixEsperando = !ped.pago && ped.pix_status === "aguardando";
   if (pixEsperando && Math.abs(totalDepois - totalAntes) > 0.009) {
     return { ok: false, mensagem: `O cliente ainda vai pagar o Pix de ${brlTxt(totalAntes)} pelo app. Pra mudar o total, primeiro use "Aceitar sem o Pix" (cancela o QR) e depois edite.` };
   }
@@ -198,6 +211,8 @@ export async function editarPedidoDelivery(id: string, d: {
     bairro: e?.bairro?.trim() || null, cidade: e?.cidade?.trim() || null, referencia: e?.referencia?.trim() || null,
     cep: e?.cep?.replace(/\D/g, "").slice(0, 8) || null,
     taxa_entrega: taxa,
+    // Motivo da taxa: o da promoção aplicada agora; taxa trocada sem promoção perde o motivo antigo.
+    ...(taxaMotivo !== undefined ? { taxa_motivo: taxaMotivo } : Math.abs(taxa - Number(ped.taxa_entrega ?? 0)) > 0.009 ? { taxa_motivo: null } : {}),
     desconto,
     desconto_motivo: desconto > 0 ? (d.descontoMotivo || "").trim() || null : null,
     forma_pagamento: formaFinal,

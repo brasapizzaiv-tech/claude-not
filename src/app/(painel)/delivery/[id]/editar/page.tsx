@@ -13,7 +13,7 @@ export default async function EditarPedidoPage({ params }: { params: Promise<{ i
   const supabase = await createClient();
   const { data: ped } = await supabase
     .from("delivery_pedidos")
-    .select("id, numero_turno, status, comanda_id, cliente_id, nome, telefone, tipo, logradouro, numero, complemento, bairro, cidade, referencia, cep, taxa_entrega, desconto, desconto_motivo, forma_pagamento, pagamentos, troco_para, observacao, pago, agendado_para")
+    .select("id, numero_turno, status, comanda_id, cliente_id, nome, telefone, tipo, logradouro, numero, complemento, bairro, cidade, referencia, cep, taxa_entrega, taxa_motivo, lat, lng, distancia_km, area_id, area_nome, desconto, desconto_motivo, forma_pagamento, pagamentos, troco_para, observacao, pago, pix_status, agendado_para")
     .eq("id", id)
     .maybeSingle();
   if (!ped) notFound();
@@ -44,12 +44,17 @@ export default async function EditarPedidoPage({ params }: { params: Promise<{ i
       bairro: (p.bairro as string) ?? "", cidade: (p.cidade as string) ?? "", referencia: (p.referencia as string) ?? "", cep: (p.cep as string) ?? "",
     },
     taxa: Number(p.taxa_entrega ?? 0),
+    taxaMotivo: (p.taxa_motivo as string | null) ?? null,
+    geo: p.lat != null && p.lng != null
+      ? { km: p.distancia_km != null ? Number(p.distancia_km) : null, lat: Number(p.lat), lng: Number(p.lng), areaId: (p.area_id as string | null) ?? null, areaNome: (p.area_nome as string | null) ?? null }
+      : null,
     desconto: Number(p.desconto ?? 0),
     descMotivo: (p.desconto_motivo as string) ?? "",
     forma: (p.forma_pagamento as string) ?? "",
     troco: p.troco_para != null ? Number(p.troco_para) : null,
     obs,
     pago: !!p.pago,
+    pixEsperando: !p.pago && p.pix_status === "aguardando",
     // Horário marcado no fuso de SP, no formato do campo (AAAA-MM-DDTHH:MM).
     agendar: p.agendado_para ? new Date(Date.parse(p.agendado_para as string) - 3 * 3600 * 1000).toISOString().slice(0, 16) : "",
     pagamentos: lerPartes(p.pagamentos),

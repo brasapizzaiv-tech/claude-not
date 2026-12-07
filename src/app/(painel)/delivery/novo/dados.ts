@@ -5,6 +5,7 @@ import { garantirMarmitasDeHoje } from "@/lib/marmitas-do-cardapio";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { empresaAtualId } from "@/lib/empresa";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
+import type { PromoTele } from "@/lib/delivery-areas";
 
 // Cardápio e configurações da tela de pedido do delivery. "Novo pedido" e
 // "Editar pedido" usam os mesmos (27/11/2026).
@@ -18,6 +19,7 @@ export async function dadosDoPedido() {
     { data: itensRows }, { data: catRows }, { data: gruposItem },
     { data: tamanhos }, { data: sabores }, { data: saborPrecos }, { data: bordas }, { data: bordaPrecos },
     { data: grupos }, { data: opcoes }, { data: cfg },
+    { data: promosTele }, { count: areasAtivas },
   ] = await Promise.all([
     supabase.from("pdv_itens").select("id, nome, categoria, preco, promo_preco, combo").eq("ativo", true).eq("delivery", true).eq("disponivel", true).order("ordem", { nullsFirst: false }).order("nome"),
     supabase.from("pdv_categorias").select("nome, ordem, canal_app, disponivel").order("ordem"),
@@ -30,6 +32,10 @@ export async function dadosDoPedido() {
     supabase.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem").order("ordem"),
     buscarTodas((de, ate) => supabase.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").eq("ativo", true).order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
     supabase.from("delivery_config").select("taxa_base, preco_km, tempo_preparo_min").maybeSingle(),
+    // Promoções da tele (grátis / desconto): a tela mostra o que o servidor vai
+    // aplicar ao salvar (07/12/2026: a taxa só sumia depois do "Criar pedido").
+    supabase.from("delivery_promocoes_tele").select("id, nome, tipo, valor, area_ids, pedido_minimo, dias, hora_ini, hora_fim, validade, ativo").eq("ativo", true),
+    supabase.from("delivery_areas").select("id", { count: "exact", head: true }).eq("ativo", true),
   ]);
 
   // Categoria desligada pro canal App também some aqui (mesmo cardápio do app).
@@ -68,6 +74,9 @@ export async function dadosDoPedido() {
       taxaBase: Number((cfg as { taxa_base?: number } | null)?.taxa_base ?? 0),
       precoKm: Number((cfg as { preco_km?: number } | null)?.preco_km ?? 0),
       tempoPreparo: Number((cfg as { tempo_preparo_min?: number } | null)?.tempo_preparo_min ?? 40),
+      // Com áreas desenhadas no mapa a taxa vem da área: não há "taxa padrão".
+      temAreas: (areasAtivas ?? 0) > 0,
     },
+    promosTele: ((promosTele as unknown as PromoTele[]) ?? []).map((p) => ({ ...p, valor: Number(p.valor), pedido_minimo: p.pedido_minimo != null ? Number(p.pedido_minimo) : null })),
   };
 }
