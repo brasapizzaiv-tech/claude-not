@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import type { SituacaoLink } from "./actions";
 import type { Produto } from "@/lib/types";
 import { PreencherClient } from "./preencher";
 import type { Referencia } from "@/lib/contagem-referencia";
@@ -21,10 +23,30 @@ export default async function ContarPublicoPage({
   const { token } = await params;
   const supabase = await createClient();
 
-  const [{ data }, { data: ref }] = await Promise.all([
+  const [{ data }, { data: ref }, { data: sit }] = await Promise.all([
     supabase.rpc("contar_dados", { p_token: token }),
     supabase.rpc("contar_referencia", { p_token: token }),
+    supabase.rpc("contar_situacao", { p_token: token }),
   ]);
+
+  // Link de contagem antiga (0347): quem também está na contagem nova vai direto
+  // pra ela; quem não está fica sabendo antes de contar, e não depois.
+  const situacao = (sit as SituacaoLink | null) ?? null;
+  if (data && situacao?.antiga) {
+    if (situacao.nova_token) redirect(`/contar/${situacao.nova_token}`);
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-painel-fundo p-6">
+        <div className="cartao max-w-md p-8 text-center">
+          <h1 className="text-xl font-bold text-texto">Este link é de uma contagem antiga</h1>
+          <p className="mt-2 text-texto-suave">
+            Ele é da contagem <b>{data.contagem?.descricao ?? "anterior"}</b> e já existe uma mais nova
+            {situacao.nova_descricao ? <> (<b>{situacao.nova_descricao}</b>)</> : null}. Por este link nada é
+            gravado: peça o link da contagem nova a quem cuida das compras.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!data) {
     return (

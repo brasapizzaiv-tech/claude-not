@@ -87,6 +87,8 @@ Contar o estoque. A contagem finalizada é a base da cotação e do CMV.
 - Abaixo de cada item aparece "última: X · chegou: Y" e o consumo médio, para ajudar a conferir.
 - "Remover" só aparece em contagem em rascunho. Contagem finalizada não pode ser removida porque já entrou no CMV ("reabra antes"). Contagem ligada a uma cotação ou pedido também não pode ser removida.
 - "Essa contagem já foi finalizada. Reabra antes de mudar." aparece se alguém tenta salvar uma contagem já fechada.
+- **Link antigo não aceita contagem**: o link de cada pessoa vale para aquela contagem. Quando já existe uma contagem mais nova com as mesmas categorias, o link velho mostra "Este link é de uma contagem antiga" e não grava nada. Se a pessoa também está na contagem nova (e ela não foi finalizada), o link velho já abre a nova sozinho; se a aba estava aberta no celular, aparece o botão "Abrir a contagem nova", que leva junto o que já foi digitado. Se a pessoa não está na contagem nova, mande o link novo (Contagens → abrir a contagem → "Dividir por categoria" → "Links para enviar"). Uma avulsa de só uma parte das categorias não derruba o link de quem ainda está contando as outras. No app da equipe, "Você tem contagem para fazer" mostra só a contagem atual: a antiga que ficou em rascunho não aparece mais.
+- **Contagem que "não registrou"**: confira se a pessoa não contou por um link antigo. Antes de 07/12/2026 o link velho aceitava e gravava dentro da contagem antiga (em rascunho); olhe a lista de Contagens pelas datas anteriores.
 
 ## Agendamentos de contagem (/contagens/agendamentos)
 

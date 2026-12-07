@@ -2,11 +2,11 @@
 
 import { Icone } from "@/components/icone";
 
-import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import type { Produto } from "@/lib/types";
 import { EstoqueInput, calcular, normalizarCaixas, type Caixa } from "@/components/estoque-input";
 import { LeitorQr } from "@/components/leitor-qr";
-import { salvarContagemPublica, buscarProdutosContagem, consultarEtiquetaContagem, type EtiquetaContagem } from "./actions";
+import { salvarContagemPublica, buscarProdutosContagem, consultarEtiquetaContagem, situacaoLinkContagem, type EtiquetaContagem } from "./actions";
 import { mapaReferencia, suspeito, explicacao, textoConsumo, type Referencia } from "@/lib/contagem-referencia";
 import { ONDE_ROTULO, ehOnde, lerParcelas, type Parcela } from "@/lib/contagem-parcelas";
 
@@ -100,6 +100,33 @@ export function PreencherClient({
 
   const chaveRascunho = `contagem_rascunho_${token}`;
   const chaveConfirmados = `contagem_conferidos_${token}`;
+
+  // Link de contagem antiga (0347): a página já barra ao abrir; aqui é pra aba que
+  // ficou aberta no celular e volta pra frente dias depois. Avisa antes de contar.
+  const [antiga, setAntiga] = useState<{ nova: string | null; token: string | null } | null>(null);
+  const conferirLink = useCallback(async () => {
+    const s = await situacaoLinkContagem(token).catch(() => null);
+    if (s?.antiga) setAntiga({ nova: s.nova_descricao, token: s.nova_token });
+  }, [token]);
+  useEffect(() => {
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") void conferirLink();
+    };
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => document.removeEventListener("visibilitychange", aoVoltar);
+  }, [conferirLink]);
+  // Abre a contagem nova levando o que já foi digitado neste aparelho.
+  function abrirNova(novo: string) {
+    try {
+      for (const prefixo of ["contagem_rascunho_", "contagem_conferidos_"]) {
+        const daqui = localStorage.getItem(prefixo + token);
+        if (daqui && !localStorage.getItem(prefixo + novo)) localStorage.setItem(prefixo + novo, daqui);
+      }
+    } catch { /* sem storage */ }
+    // Carga completa de propósito: a tela nova lê o rascunho do aparelho ao abrir.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = `/contar/${novo}`;
+  }
   function confirmar(id: string, total: number) {
     setConfirmados((atual) => {
       const novo = { ...atual, [id]: total };
@@ -402,7 +429,10 @@ export function PreencherClient({
         try { localStorage.removeItem(chaveRascunho); localStorage.removeItem(chaveConfirmados); } catch { /* sem storage */ }
         setMsg(`Contagem enviada! ${r.gravados} de ${todosItens.length} itens gravados. Obrigado, ${colaborador}.`);
       } else {
-        setMsg(r.erro ?? "Não foi possível salvar. Tente de novo — o que você digitou está guardado neste aparelho.");
+        // Erro em vermelho (aparecia na faixa verde, com cara de "deu certo").
+        setMsg(null);
+        setErroEnvio(r.erro ?? "Não foi possível salvar. Tente de novo — o que você digitou está guardado neste aparelho.");
+        if (r.antiga) void conferirLink();
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
@@ -436,6 +466,23 @@ export function PreencherClient({
         {erroEnvio && (
           <div role="alert" className="mt-4 rounded-controle bg-red-50 px-4 py-3 text-sm font-medium text-urgente-texto dark:bg-red-950 dark:text-red-300">
             <Icone nome="alerta" tamanho={15} className="mr-1.5" /> {erroEnvio}
+          </div>
+        )}
+
+        {antiga && (
+          <div role="alert" className="mt-4 rounded-cartao bg-destaque p-4">
+            <p className="font-semibold text-texto">Este link é de uma contagem antiga</p>
+            <p className="mt-1 text-sm text-texto-suave">
+              Já existe uma contagem mais nova{antiga.nova ? ` (${antiga.nova})` : ""}. Por este link nada é gravado.{" "}
+              {antiga.token
+                ? "Abra a contagem nova: o que você já digitou aqui vai junto."
+                : "Peça o link da contagem nova a quem cuida das compras."}
+            </p>
+            {antiga.token && (
+              <button type="button" onClick={() => abrirNova(antiga.token!)} className="btn-principal mt-3 w-full">
+                Abrir a contagem nova
+              </button>
+            )}
           </div>
         )}
 
@@ -661,7 +708,7 @@ export function PreencherClient({
         )}
       </div>
 
-      {!finalizada && produtos.length > 0 && (
+      {!finalizada && !antiga && produtos.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 border-t border-borda bg-painel-cartao p-3">
           <div className="mx-auto max-w-xl">
             <div className="mb-1.5 text-center text-xs text-zinc-500">

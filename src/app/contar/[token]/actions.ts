@@ -56,5 +56,24 @@ export async function salvarContagemPublica(token: string, itens: Item[]) {
     p_itens: itens,
   });
   if (error) return { ok: false, erro: "Não foi possível salvar." };
-  return data as { ok: boolean; gravados?: number; erro?: string };
+  return data as { ok: boolean; gravados?: number; erro?: string; antiga?: boolean };
+}
+
+/** O link é de uma contagem antiga? (migration 0347) */
+export type SituacaoLink = {
+  antiga: boolean;
+  descricao: string | null;
+  /** A contagem mais nova que cobre os mesmos produtos. */
+  nova_descricao: string | null;
+  /** O link desta mesma pessoa na contagem nova, quando ela está lá e ainda dá pra contar. */
+  nova_token: string | null;
+};
+
+// Link antigo não grava: a tela pergunta ao abrir e quando a aba volta pra frente
+// (o Rodrigo contou tudo numa aba que estava aberta desde outubro, 07/12/2026).
+export async function situacaoLinkContagem(token: string): Promise<SituacaoLink | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("contar_situacao", { p_token: token });
+  if (error || !data) return null;
+  return data as SituacaoLink;
 }
