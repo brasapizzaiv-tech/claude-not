@@ -12,6 +12,7 @@ import {
 } from "@/components/delivery-pedido-ui";
 import { tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 import { aplicarPromoTele, promoVale, type PromoTele } from "@/lib/delivery-areas";
+import { cidadeDaLista, cidadePrincipal } from "@/lib/delivery-cidades";
 
 const ORIGENS: [string, string][] = [["whatsapp", "WhatsApp"], ["instagram", "Instagram"], ["telefone", "Telefone"], ["balcao", "Balcão"]];
 
@@ -60,7 +61,7 @@ export function NovoPedido({
   comComplemento: string[];
   pizza: PizzaData;
   complementos: { grupos: Grupo[]; opcoes: Opcao[] };
-  cfg: { taxaBase: number; precoKm: number; tempoPreparo: number; porArea: boolean };
+  cfg: { taxaBase: number; precoKm: number; tempoPreparo: number; porArea: boolean; cidades: string[] };
   formas: FormaOpcao[];
   promosTele: PromoTele[];
   editar?: EditarPedido;
@@ -79,7 +80,7 @@ export function NovoPedido({
   const [clienteId, setClienteId] = useState<string | null>(editar?.clienteId ?? null);
   const [sugestoes, setSugestoes] = useState<Awaited<ReturnType<typeof buscarClientePorTelefone>>>([]);
   const [tipo, setTipo] = useState<"entrega" | "retirada">(editar?.tipo ?? "entrega");
-  const [end, setEnd] = useState(editar?.end ?? { logradouro: "", numero: "", complemento: "", bairro: "", cidade: "Ivoti", referencia: "", cep: "" });
+  const [end, setEnd] = useState(editar?.end ?? { logradouro: "", numero: "", complemento: "", bairro: "", cidade: cidadePrincipal(cfg.cidades), referencia: "", cep: "" });
   // Cobrança por área: a taxa nasce vazia e vem do endereço (antes nascia com a
   // "taxa base" da cobrança por distância, que nem estava valendo, e o total
   // aparecia errado até alguém apertar calcular).
@@ -207,7 +208,7 @@ export function NovoPedido({
   }
   function escolherCliente(c: Awaited<ReturnType<typeof buscarClientePorTelefone>>[number]) {
     setClienteId(c.id); setNome(c.nome); setTelefone(c.telefone ?? "");
-    const doCadastro = { logradouro: c.logradouro ?? "", numero: c.numero ?? "", complemento: c.complemento ?? "", bairro: c.bairro ?? "", cidade: c.municipio ?? "Ivoti", referencia: "", cep: c.cep ?? "" };
+    const doCadastro = { logradouro: c.logradouro ?? "", numero: c.numero ?? "", complemento: c.complemento ?? "", bairro: c.bairro ?? "", cidade: cidadeDaLista(cfg.cidades, c.municipio) ?? (c.municipio || cidadePrincipal(cfg.cidades)), referencia: "", cep: c.cep ?? "" };
     setEnd(doCadastro);
     setSugestoes([]); setSemCadastro(false); setSugestoesNome([]);
     // Endereço do cadastro: a taxa (e a tele grátis) já aparece, sem apertar nada.
@@ -425,7 +426,15 @@ export function NovoPedido({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <input aria-label="Bairro" value={end.bairro} onChange={(e) => setEnd({ ...end, bairro: e.target.value })} {...campoEndereco} placeholder="Bairro" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
-                <input aria-label="Cidade" value={end.cidade} onChange={(e) => setEnd({ ...end, cidade: e.target.value })} {...campoEndereco} placeholder="Cidade" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
+                {cfg.cidades.length > 0 ? (
+                  // Cidades da Config: escolher em vez de escrever (o pedido de Lindolfo Collor saía como Ivoti).
+                  <select aria-label="Cidade" value={end.cidade} onChange={(e) => { const novo = { ...end, cidade: e.target.value }; setEnd(novo); calcularSeMudou(novo); }} className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm">
+                    {!end.cidade && <option value="">Cidade</option>}
+                    {(end.cidade && !cidadeDaLista(cfg.cidades, end.cidade) ? [...cfg.cidades, end.cidade] : cfg.cidades).map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                ) : (
+                  <input aria-label="Cidade" value={end.cidade} onChange={(e) => setEnd({ ...end, cidade: e.target.value })} {...campoEndereco} placeholder="Cidade" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
+                )}
               </div>
               <input aria-label="Complemento (apto, casa...)" value={end.complemento} onChange={(e) => setEnd({ ...end, complemento: e.target.value })} placeholder="Complemento (apto, casa...)" className="w-full rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
               <input aria-label="Ponto de referência" value={end.referencia} onChange={(e) => setEnd({ ...end, referencia: e.target.value })} placeholder="Ponto de referência" className="w-full rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />

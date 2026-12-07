@@ -13,6 +13,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { geocodificar } from "@/lib/geo";
 import { criarPedidoDeliveryCore, imprimirComandaDoPedido, enfileirarLancamento, calcularTaxaEntrega, resolverLinhas, areasEPromos, type DadosPedidoDelivery, type LinhaPedido } from "@/lib/delivery-core";
 import { aplicarPromoTele } from "@/lib/delivery-areas";
+import { cidadesDoTexto } from "@/lib/delivery-cidades";
 import { camposTefDoMov, registrarTefDaVenda, type TefDaVenda } from "@/lib/tef-venda-server";
 import { FORMA_DIVIDIDA, contaDoMotoboy, formasDoMotoboy, pedidosComMotoboy } from "@/lib/caixa-motoboy";
 import { FORMA_PIX_APP, confirmarPixApp } from "@/lib/delivery-pix";
@@ -107,10 +108,10 @@ export async function editarPedidoDelivery(id: string, d: {
   const supabase = await createClient();
   const { data: pedRaw } = await supabase
     .from("delivery_pedidos")
-    .select("id, status, pago, forma_pagamento, comanda_id, tipo, taxa_entrega, desconto, observacao, agendado_para, logradouro, numero, complemento, bairro, cidade, referencia, cep, troco_para, empresa_id, pix_status, origem")
+    .select("id, status, pago, forma_pagamento, comanda_id, cliente_id, tipo, taxa_entrega, desconto, observacao, agendado_para, logradouro, numero, complemento, bairro, cidade, referencia, cep, troco_para, empresa_id, pix_status, origem")
     .eq("id", id).maybeSingle();
   const ped = pedRaw as {
-    status: string; pago: boolean; forma_pagamento: string | null; comanda_id: string | null; tipo: string; taxa_entrega: number | null;
+    status: string; pago: boolean; forma_pagamento: string | null; comanda_id: string | null; cliente_id: string | null; tipo: string; taxa_entrega: number | null;
     desconto: number | null; observacao: string | null; agendado_para: string | null; logradouro: string | null; numero: string | null;
     complemento: string | null; bairro: string | null; cidade: string | null; referencia: string | null; cep: string | null; troco_para: number | null; empresa_id: string | null;
     pix_status: string | null; origem: string | null;
@@ -258,6 +259,14 @@ export async function editarPedidoDelivery(id: string, d: {
   }
   const { error: erroPed } = await supabase.from("delivery_pedidos").update(patch).eq("id", id);
   if (erroPed) return { ok: false, mensagem: explicarErroSimples(erroPed.message) };
+  // Endereço corrigido aqui também fica no cadastro, como no pedido novo
+  // (07/12/2026): senão a próxima ligação puxava de novo o endereço errado.
+  if (ped.cliente_id && e?.logradouro?.trim() && ["logradouro", "numero", "complemento", "bairro", "cidade"].some((k) => String((ped as Record<string, unknown>)[k] ?? "") !== String(patch[k] ?? ""))) {
+    await supabase.from("clientes").update({
+      logradouro: patch.logradouro, numero: patch.numero, complemento: patch.complemento, bairro: patch.bairro, municipio: patch.cidade, cep: patch.cep,
+      ...(String(ped.cidade ?? "").trim().toLowerCase() !== String(patch.cidade ?? "").trim().toLowerCase() ? { cod_municipio: null } : {}),
+    }).eq("id", ped.cliente_id);
+  }
 
   // Agendado ainda guardado (não foi pra cozinha) e o horário mudou: se agora
   // é "pra agora" ou o turno novo já liberou, vai pra cozinha na hora.
@@ -761,23 +770,115 @@ export async function calcularEntrega(endereco: {
 }
 
 // Salva a config do delivery e geocodifica o endereço do restaurante.
-// "Alterar telefone" no detalhe do pedido (cliente digitou errado no app).
-// Muda o do pedido e o do cadastro do cliente ligado; o WhatsApp pode ser
-// mandado de novo pelo "Enviar status no WhatsApp".
-export async function alterarTelefonePedido(id: string, telefone: string) {
+// "Alterar cliente" no detalhe do pedido (pedido do Rafael, 07/12/2026): nome,
+// telefone e endereço certos no pedido E no cadastro, em qualquer situação.
+// O pedido 7 saiu como Ivoti e era Lindolfo Collor; depois de entregue não
+// havia onde corrigir, e o app trazia o endereço errado de novo no pedido
+// seguinte. Aqui o dinheiro não muda: taxa, área e total ficam como foram
+// cobrados. Pedido que ainda não saiu troca o endereço pelo Editar pedido
+// (que refaz a taxa); por isso o endereço só é aceito aqui depois de sair.
+export async function alterarClientePedido(id: string, d: {
+  nome: string;
+  telefone: string;
+  endereco?: { logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; referencia: string } | null;
+  noCadastro: boolean;
+}): Promise<{ ok: true; aviso?: string } | { ok: false; mensagem: string }> {
   await exigirAcesso("/delivery");
-  let d = String(telefone ?? "").replace(/\D/g, ""); // era /D/: "(51) 9..." nunca passava
-  if ((d.length === 12 || d.length === 13) && d.startsWith("55")) d = d.slice(2);
-  if (d.length < 10 || d.length > 11) return { ok: false as const, mensagem: "Telefone com DDD, ex.: 51 99999-9999." };
+  const nome = String(d.nome ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!nome) return { ok: false, mensagem: "Informe o nome do cliente." };
+  let fone = String(d.telefone ?? "").replace(/\D/g, "");
+  if ((fone.length === 12 || fone.length === 13) && fone.startsWith("55")) fone = fone.slice(2);
+  if (fone.length < 10 || fone.length > 11) return { ok: false, mensagem: "Telefone com DDD, ex.: 51 99999-9999." };
+
   const supabase = await createClient();
-  const { data: ped } = await supabase.from("delivery_pedidos").select("cliente_id").eq("id", id).maybeSingle();
-  const { error } = await supabase.from("delivery_pedidos").update({ telefone: d }).eq("id", id);
-  if (error) return { ok: false as const, mensagem: "Não consegui salvar. Tente de novo." };
-  const cli = (ped as { cliente_id: string | null } | null)?.cliente_id;
-  if (cli) await supabase.from("clientes").update({ telefone: d }).eq("id", cli);
+  const { data: pedRaw } = await supabase.from("delivery_pedidos")
+    .select("id, status, tipo, cliente_id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, area_nome")
+    .eq("id", id).maybeSingle();
+  const ped = pedRaw as {
+    status: string; tipo: string; cliente_id: string | null; comanda_id: string | null; nome: string | null; telefone: string | null;
+    logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; referencia: string | null;
+    taxa_entrega: number | null; area_nome: string | null;
+  } | null;
+  if (!ped) return { ok: false, mensagem: "Pedido não encontrado." };
+
+  const limpo = (v: string | null | undefined, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max) || null;
+  const igual = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+  const jaSaiu = ["saiu", "entregue", "cancelado"].includes(ped.status);
+  const e = ped.tipo === "entrega" && jaSaiu && d.endereco ? {
+    logradouro: limpo(d.endereco.logradouro, 160), numero: limpo(d.endereco.numero, 20), complemento: limpo(d.endereco.complemento, 120),
+    bairro: limpo(d.endereco.bairro, 80), cidade: limpo(d.endereco.cidade, 60), referencia: limpo(d.endereco.referencia, 160),
+  } : null;
+  if (e && !e.logradouro) return { ok: false, mensagem: "Informe a rua do endereço." };
+
+  const patch: Record<string, unknown> = { nome, telefone: fone };
+  const avisos: string[] = [];
+  const mudouFone = foneDigitos(ped.telefone ?? "") !== fone;
+  const mudouLugar = !!e && (["logradouro", "numero", "bairro", "cidade"] as const).some((k) => !igual(e[k], ped[k]));
+  if (e) {
+    Object.assign(patch, e);
+    // Rua ou cidade nova: o CEP antigo levaria o mapa de volta pro lugar errado.
+    if (!igual(e.logradouro, ped.logradouro) || !igual(e.cidade, ped.cidade)) patch.cep = null;
+  }
+  if (mudouLugar && e) {
+    // Ponto novo no mapa (o motoboy na rua abre o endereço certo). A área e a
+    // taxa do pedido ficam: foi o que se cobrou e o que conta no acerto.
+    const r = await calcularTaxaEntrega(supabase, { logradouro: e.logradouro ?? "", numero: e.numero ?? "", bairro: e.bairro ?? "", cidade: e.cidade ?? "" });
+    const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const situacao = ped.status === "saiu" ? "já saiu pra entrega" : ped.status === "entregue" ? "já foi entregue" : "foi cancelado";
+    if (!r.ok) {
+      Object.assign(patch, { lat: null, lng: null, distancia_km: null });
+      avisos.push("Não achei o endereço novo no mapa; ficou salvo como você escreveu.");
+    } else {
+      Object.assign(patch, { lat: r.lat, lng: r.lng, distancia_km: r.distanciaKm });
+      const cobrado = Number(ped.taxa_entrega ?? 0);
+      if (r.foraDeArea) avisos.push("O endereço novo fica fora das áreas de entrega.");
+      else if (!igual(r.areaNome, ped.area_nome) || Math.abs(r.taxa - cobrado) > 0.009) {
+        avisos.push(`Pelo endereço novo a entrega ${r.areaNome ? `fica em "${r.areaNome}" e custa` : "custa"} ${brl(r.taxa)}. Este pedido ${situacao} cobrando ${cobrado > 0 ? brl(cobrado) : "tele grátis"}${ped.area_nome ? ` (área "${ped.area_nome}")` : ""}: o valor dele não muda.`);
+      }
+    }
+  }
+
+  const { error } = await supabase.from("delivery_pedidos").update(patch).eq("id", id);
+  if (error) return { ok: false, mensagem: "Não consegui salvar. Tente de novo." };
+  if (ped.comanda_id && !igual(nome, ped.nome)) {
+    await supabase.from("pdv_comandas").update({ mesa: `${nome.split(" ")[0]} · ${ped.tipo === "retirada" ? "RETIRADA" : "ENTREGA"}` }).eq("id", ped.comanda_id);
+  }
+
+  if (d.noCadastro) {
+    try {
+      let cliId = ped.cliente_id;
+      if (!cliId) {
+        const { data: achado } = await supabase.from("clientes").select("id").in("telefone_digitos", foneCandidatos(fone)).limit(1).maybeSingle();
+        cliId = (achado as { id: string } | null)?.id ?? null;
+      }
+      const endCad = e ? { logradouro: e.logradouro, numero: e.numero, complemento: e.complemento, bairro: e.bairro, municipio: e.cidade } : {};
+      let erroCad: unknown = null;
+      if (cliId) {
+        const { data: atual } = await supabase.from("clientes").select("logradouro, municipio").eq("id", cliId).maybeSingle();
+        const a = atual as { logradouro: string | null; municipio: string | null } | null;
+        // Nome e telefone só vão pro cadastro se foram mexidos aqui (o cadastro
+        // pode ter o nome completo e o pedido só o primeiro nome).
+        const cad: Record<string, unknown> = { ...(igual(nome, ped.nome) ? {} : { nome }), ...(mudouFone ? { telefone: fone } : {}), ...endCad };
+        if (e && !igual(e.cidade, a?.municipio)) Object.assign(cad, { cod_municipio: null, cep: null }); // código e CEP eram da cidade antiga
+        else if (e && !igual(e.logradouro, a?.logradouro)) cad.cep = null;
+        if (Object.keys(cad).length) erroCad = (await supabase.from("clientes").update(cad).eq("id", cliId)).error;
+      } else {
+        const { data: criado, error: erroNovo } = await supabase.from("clientes").insert({ nome, telefone: fone, ...endCad }).select("id").single();
+        erroCad = erroNovo;
+        cliId = (criado as { id: string } | null)?.id ?? null;
+      }
+      if (erroCad) avisos.push("O pedido foi corrigido, mas o cadastro do cliente não aceitou a mudança (pode já existir outro cliente com esse telefone). Confira em Clientes.");
+      else if (cliId && !ped.cliente_id) await supabase.from("delivery_pedidos").update({ cliente_id: cliId }).eq("id", id);
+    } catch {
+      avisos.push("O pedido foi corrigido, mas não consegui mexer no cadastro do cliente. Confira em Clientes.");
+    }
+  }
+  if (mudouFone) avisos.push("Telefone alterado. Use \"Enviar status no WhatsApp\" pra mandar a mensagem pro número certo.");
+
   revalidatePath(`/delivery/${id}`);
   revalidatePath("/delivery");
-  return { ok: true as const, aviso: "Telefone alterado. Use \"Enviar status no WhatsApp\" pra mandar a mensagem pro número certo." };
+  revalidatePath("/clientes");
+  return { ok: true, ...(avisos.length ? { aviso: avisos.join("\n\n") } : {}) };
 }
 
 // Botão "Fechar agora / Abrir o delivery" do topo do delivery (o mesmo
@@ -858,6 +959,8 @@ export async function salvarConfigDelivery(formData: FormData) {
       ...configAtual, horarios, aceitarAuto: formData.get("aceitar_auto") === "on",
       // Como cobrar a entrega: por área OU pela distância (nunca os dois).
       ...(["area", "distancia"].includes(String(formData.get("taxa_modo"))) ? { taxaModo: String(formData.get("taxa_modo")) } : {}),
+      // Cidades onde entrega (a 1ª é a principal); com mais de uma o app faz o cliente escolher.
+      ...(formData.has("cidades") ? { cidades: cidadesDoTexto(String(formData.get("cidades") ?? "")) } : {}),
       // Meta do painel do delivery na TV da cozinha (marmitas no almoço, pizzas à noite).
       // Metas do dia (TV da cozinha e mural): padrão + por dia da semana (0 = domingo).
       metaTv: {

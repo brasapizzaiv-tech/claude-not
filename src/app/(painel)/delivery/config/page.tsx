@@ -17,6 +17,7 @@ import { empresaAtualId } from "@/lib/empresa";
 import { lerConfigHorarios } from "@/lib/delivery-horarios";
 import { lerModoTaxa } from "@/lib/delivery-areas";
 import { TaxaModoConfig } from "./taxa-modo";
+import { lerCidades } from "@/lib/delivery-cidades";
 
 export const metadata = { title: "Config · Delivery" };
 
@@ -98,6 +99,15 @@ export default async function DeliveryConfigPage() {
         </div>
 
         <TaxaModoConfig modo={modoTaxa} taxaBase={Number(c.taxa_base ?? 0)} precoKm={Number(c.preco_km ?? 0)} raioMaxKm={Number(c.raio_max_km ?? 0)} areasAtivas={areasAtivas ?? 0} />
+
+        <div>
+          <label htmlFor="cidades-entrega" className="text-sm font-semibold">Cidades onde entrega</label>
+          <input id="cidades-entrega" name="cidades" defaultValue={lerCidades(c.config).join(", ")} placeholder="Ex.: Ivoti, Lindolfo Collor" autoComplete="off" className="campo mt-1 w-full" />
+          <p className="mt-1 text-xs text-texto-suave">
+            Separe por vírgula. A primeira é a que já vem escolhida no pedido lançado pelo painel. Com mais de uma cidade, o cliente do app precisa escolher a dele
+            antes de calcular a entrega (antes o campo vinha escrito sozinho e quem mora na outra cidade não trocava, e o pedido saía com a taxa e o endereço errados).
+          </p>
+        </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div>

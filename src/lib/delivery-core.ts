@@ -6,6 +6,7 @@ import { dividir } from "@/lib/pagamento-dividido";
 import { geocodificarDetalhado, distanciaKm, temChaveMapa } from "@/lib/geo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { areaDoPonto, aplicarPromoTele, lerModoTaxa, promosPossiveisHoje, type AreaEntrega, type PromoTele } from "@/lib/delivery-areas";
+import { cidadePrincipal, lerCidades } from "@/lib/delivery-cidades";
 import { nomesDosSabores } from "@/lib/pizza-sabores";
 import { bordaNoTamanho } from "@/lib/pizza-borda";
 import { fmtKg } from "@/lib/peso-kg";
@@ -201,7 +202,7 @@ export async function calcularTaxaEntrega(db: Db, endereco: {
   if (modo === "area" && areas.length === 0) {
     return { ok: false as const, mensagem: "A entrega está por área, mas nenhuma área foi desenhada ainda (Delivery → Áreas de entrega)." };
   }
-  const partes = [endereco.logradouro, endereco.numero, endereco.bairro, endereco.cidade || "Ivoti", "RS", endereco.cep]
+  const partes = [endereco.logradouro, endereco.numero, endereco.bairro, (endereco.cidade || "").trim() || cidadePrincipal(lerCidades(c?.config)), "RS", endereco.cep]
     .map((x) => (x || "").trim()).filter(Boolean);
   // CRN-02: endereço já calculado não vai de novo ao Google (cada chamada é paga).
   const chave = partes.join(", ").toLowerCase().replace(/\s+/g, " ").slice(0, 300);

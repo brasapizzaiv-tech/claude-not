@@ -15,6 +15,7 @@ import { registrarEventoVitrine, salvarCarrinhoPublico } from "./vitrine-actions
 import { ChaveDeOuro, CupomGatilho, DestaquesTopo, SheetQuerAdicionar, textoCupom } from "./vitrine-ui";
 import { moedaBR } from "@/lib/format";
 import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
+import { cidadeLembrada, cidadePrincipal, precisaEscolherCidade } from "@/lib/delivery-cidades";
 
 const VITRINE_VAZIA: VitrineApp = { destaques: [], sugestoesProduto: {}, sugestoesCarrinho: [], gatilhos: { boasVindas: null, parado: null, abandonado: null } };
 const lerLS = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -52,7 +53,7 @@ export type HorarioPedir = {
 };
 
 export function PedirClient({
-  itens, categorias, comComplemento, pizza, complementos, aberto, tempos, aviso, maisVendidos, pixAtivo, horario, taxaMinima = 0, formas = FORMAS_PADRAO.app,
+  itens, categorias, comComplemento, pizza, complementos, aberto, tempos, aviso, maisVendidos, pixAtivo, horario, taxaMinima = 0, cidades = [], formas = FORMAS_PADRAO.app,
   vitrine = VITRINE_VAZIA, soRetiradaAte = null,
 }: {
   itens: Item[];
@@ -65,6 +66,8 @@ export function PedirClient({
   tempos: { entrega: number; retirada: number };
   /** Menor taxa de entrega, pelo jeito de cobrar escolhido (área mais barata ou taxa base). */
   taxaMinima?: number;
+  /** Cidades onde o restaurante entrega (Config). Mais de uma = o cliente escolhe. */
+  cidades?: string[];
   aviso: string | null;
   maisVendidos: string[];
   pixAtivo?: boolean;
@@ -88,7 +91,12 @@ export function PedirClient({
   const [lembrado, setLembrado] = useState<string | null>(null); // "Endereço da última vez preenchido"
   const foneBuscado = useRef("");
   const [tipo, setTipo] = useState<"entrega" | "retirada">(soRetiradaAte ? "retirada" : "entrega");
-  const [end, setEnd] = useState({ logradouro: "", numero: "", complemento: "", bairro: "", cidade: "Ivoti", referencia: "", cep: "" });
+  // Cidade: com mais de uma atendida nasce vazia e o cliente ESCOLHE (antes
+  // vinha escrito "Ivoti" e quem mora em Lindolfo Collor não trocava: o pedido
+  // saía com a área, a taxa e o endereço errados — 07/12/2026).
+  const escolheCidade = precisaEscolherCidade(cidades);
+  const cidadesRef = useRef(cidades); // lida no efeito do telefone sem virar dependência dele
+  const [end, setEnd] = useState({ logradouro: "", numero: "", complemento: "", bairro: "", cidade: escolheCidade ? "" : cidadePrincipal(cidades), referencia: "", cep: "" });
   const [taxa, setTaxa] = useState<number | null>(null);
   const [calcMsg, setCalcMsg] = useState<string | null>(null);
   const [promoDica, setPromoDica] = useState<string | null>(null);
@@ -192,7 +200,9 @@ export function PedirClient({
       try {
         const salvo = JSON.parse(lerLS("pedir_carrinho") || "null") as { cart: CartLine[]; em: number } | null;
         if (salvo?.cart?.length && Date.now() - salvo.em < 24 * 3600000) {
-          setCart(salvo.cart);
+          // Numera de novo: o contador recomeça a cada abertura e o próximo item
+          // nascia com o mesmo número de um destes (mexer em um mexia nos dois).
+          setCart(salvo.cart.map((l) => ({ ...l, uid: novoUid() })));
           largadoHaMin = (Date.now() - salvo.em) / 60000;
         }
       } catch { /* carrinho inválido: ignora */ }
@@ -387,12 +397,13 @@ export function PedirClient({
     setEnd({ ...end, ...parte }); setTaxa(null); setCalcMsg(null); setPromoDica(null); setPromosTele([]); setCalculando(false);
   }
   function calcularSeMudou(alvo: typeof end = end) {
-    if (!alvo.logradouro.trim() || !alvo.numero.trim()) return;
+    if (!alvo.logradouro.trim() || !alvo.numero.trim() || !alvo.cidade.trim()) return;
     if (chaveDe(alvo) === tentada.current) return;
     void calcularTaxa(alvo);
   }
   async function calcularTaxa(alvo: typeof end = end) {
     if (!alvo.logradouro.trim()) { setCalcMsg("Preencha a rua primeiro."); return; }
+    if (!alvo.cidade.trim()) { setCalcMsg("Escolha a cidade primeiro."); return; }
     const seq = ++calcSeq.current;
     tentada.current = chaveDe(alvo);
     setCalculando(true); setCalcMsg(null);
@@ -438,7 +449,9 @@ export function PedirClient({
         if (!d) return;
         setNome((n) => n.trim() ? n : d.nome);
         if (d.endereco) {
-          setEnd((e) => e.logradouro.trim() ? e : d.endereco!);
+          // A cidade lembrada vale se ainda é uma das atendidas; senão o cliente escolhe.
+          const cidade = cidadeLembrada(cidadesRef.current, d.endereco.cidade);
+          setEnd((e) => e.logradouro.trim() ? e : { ...d.endereco!, cidade });
           setLembrado("Preenchi com o endereço do seu último pedido. Confira se ainda é esse.");
         }
       } catch { /* sem rede */ }
@@ -462,6 +475,7 @@ export function PedirClient({
     if (!nome.trim()) { setErro("Informe seu nome."); return; }
     if (telefone.replace(/\D/g, "").length < 10) { setErro("Informe seu telefone com DDD."); return; }
     if (tipo === "entrega" && !end.logradouro.trim()) { setErro("Informe o endereço de entrega."); return; }
+    if (tipo === "entrega" && !end.cidade.trim()) { setErro("Escolha a cidade da entrega."); return; }
     if (tipo === "entrega" && taxa == null) { setErro("Toque em \"Calcular entrega\" pra confirmar a taxa."); return; }
     if (horario.pedidoMinimo > 0 && subtotal < horario.pedidoMinimo) { setErro(`Pedido mínimo é ${brl(horario.pedidoMinimo)} (sem contar a entrega).`); return; }
     if (quando === "agendar" && !slot) { setErro("Escolha o horário do agendamento."); return; }
@@ -651,6 +665,7 @@ export function PedirClient({
         if (quando === "agora" && !aberto) return "Estamos fechados agora — agende um horário.";
         { const e = erroSoRetirada(); if (e) return e; }
         if (tipo === "entrega" && !end.logradouro.trim()) return "Informe o endereço de entrega.";
+        if (tipo === "entrega" && !end.cidade.trim()) return "Escolha a cidade da entrega.";
         if (tipo === "entrega" && taxa == null) return "Toque em \"Calcular entrega\" pra confirmar a taxa.";
       }
       return null;
@@ -658,7 +673,7 @@ export function PedirClient({
     const continuar = () => {
       // Entrega ainda sem valor, mas o endereço está completo: calcula em vez de
       // mandar o cliente achar o botão.
-      if (etapa === 3 && tipo === "entrega" && taxa == null && end.logradouro.trim()) {
+      if (etapa === 3 && tipo === "entrega" && taxa == null && end.logradouro.trim() && end.cidade.trim()) {
         if (calculando) { setErro("Calculando a entrega, só um instante."); return; }
         if (chaveDe(end) !== tentada.current) { void calcularTaxa(); setErro("Estou calculando a entrega. Confira o valor e toque em Continuar de novo."); return; }
       }
@@ -773,7 +788,14 @@ export function PedirClient({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <input aria-label="Bairro" autoComplete="address-level3" value={end.bairro} onChange={(e) => mudarEndereco({ bairro: e.target.value })} onBlur={() => calcularSeMudou()} placeholder="Bairro" className={campo} />
-                    <input aria-label="Cidade" autoComplete="address-level2" value={end.cidade} onChange={(e) => mudarEndereco({ cidade: e.target.value })} onBlur={() => calcularSeMudou()} placeholder="Cidade" className={campo} />
+                    {cidades.length > 0 ? (
+                      <select aria-label="Cidade" autoComplete="address-level2" value={end.cidade} onChange={(e) => { mudarEndereco({ cidade: e.target.value }); calcularSeMudou({ ...end, cidade: e.target.value }); }} className={`${campo} ${end.cidade ? "" : "text-texto-fraco"}`}>
+                        {!end.cidade && <option value="">Escolha a cidade</option>}
+                        {cidades.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    ) : (
+                      <input aria-label="Cidade" autoComplete="address-level2" value={end.cidade} onChange={(e) => mudarEndereco({ cidade: e.target.value })} onBlur={() => calcularSeMudou()} placeholder="Cidade" className={campo} />
+                    )}
                   </div>
                   <input aria-label="Complemento (apto, casa...)" autoComplete="address-line2" value={end.complemento} onChange={(e) => setEnd({ ...end, complemento: e.target.value })} placeholder="Complemento (apto, casa...)" className={campo} />
                   <input aria-label="Ponto de referência (opcional)" value={end.referencia} onChange={(e) => setEnd({ ...end, referencia: e.target.value })} placeholder="Ponto de referência (opcional)" className={campo} />
@@ -783,7 +805,7 @@ export function PedirClient({
                   <div aria-live="polite">
                     {calcMsg
                       ? <p className="text-sm text-texto-suave">{calcMsg}</p>
-                      : !calculando && taxa == null && <p className="text-xs text-texto-fraco">O valor da entrega aparece sozinho quando a rua e o número estão preenchidos.</p>}
+                      : !calculando && taxa == null && <p className="text-xs text-texto-fraco">O valor da entrega aparece sozinho quando a rua{escolheCidade ? ", o número e a cidade" : " e o número"} estão preenchidos.</p>}
                   </div>
                   {promoDica && (
                     <p className="flex items-center gap-1.5 text-sm font-semibold text-ok-texto">

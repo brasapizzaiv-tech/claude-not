@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { empresaAtualId } from "@/lib/empresa";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import { lerModoTaxa, type PromoTele } from "@/lib/delivery-areas";
+import { lerCidades } from "@/lib/delivery-cidades";
 
 // Cardápio e configurações da tela de pedido do delivery. "Novo pedido" e
 // "Editar pedido" usam os mesmos (27/11/2026).
@@ -77,6 +78,8 @@ export async function dadosDoPedido() {
       // Cobrança por área (Config → Como cobrar a entrega): a taxa vem da área
       // do endereço, não há "taxa padrão" pra nascer no campo.
       porArea: lerModoTaxa((cfg as { config?: unknown } | null)?.config, (areasAtivas ?? 0) > 0) === "area",
+      // Cidades onde entrega (Config): a 1ª já vem escolhida no campo Cidade.
+      cidades: lerCidades((cfg as { config?: unknown } | null)?.config),
     },
     promosTele: ((promosTele as unknown as PromoTele[]) ?? []).map((p) => ({ ...p, valor: Number(p.valor), pedido_minimo: p.pedido_minimo != null ? Number(p.pedido_minimo) : null })),
   };

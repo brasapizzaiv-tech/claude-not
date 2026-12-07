@@ -50,8 +50,10 @@ Menu Operação. Precisa da permissão "Delivery".
    - *O boy é quem cobra (entrega):* marque "Dividir em duas formas", preencha o valor da 1ª e a forma do resto e clique em "Só salvar as formas (o boy cobra na entrega)". Nada entra no caixa; a tela oferece "Reimprimir a via" da entrega com as duas formas. Trocou só a forma (sem dividir): "Só salvar a forma (o boy cobra na entrega)". O valor entra no caixa no acerto do boy.
 3. "Compra da equipe": escolha o funcionário; vai para Compras internas. Forma que pede código: preencha o código.
 4. "desmarcar" tira só a etiqueta de pago; o que entrou no caixa fica.
+5. "Alterar cliente" (ao lado do telefone): corrige nome e telefone do pedido. Em pedido que já saiu, foi entregue ou cancelado também corrige o endereço (rua, número, bairro, cidade, complemento, referência). Com "Corrigir também o cadastro do cliente" marcado, o cadastro fica igual e o próximo pedido já vem certo. Pedido que ainda não saiu troca o endereço em "Editar pedido" (que refaz a taxa e também guarda no cadastro).
 
 **Regras e avisos:**
+- "Alterar cliente" não mexe em dinheiro: em pedido que já saiu, a taxa de entrega, a área e o total ficam como foram cobrados. Se o endereço novo cai em outra área, a tela avisa quanto custaria. Trocou o telefone: use "Enviar status no WhatsApp" para mandar a mensagem ao número certo.
 - "O caixa está fechado. Abra o caixa antes de receber."
 - "Este pedido já está pago." / "Este pedido já foi recebido no caixa do salão."
 - "Saldo cliente" exige pedido ligado a cliente cadastrado; senão, receba no caixa do salão vinculando o cliente.
@@ -64,7 +66,7 @@ Menu Operação. Precisa da permissão "Delivery".
 **Como fazer:**
 1. Toque nos produtos ("Buscar produto..."); pizza em "Montar pizza".
 2. Digite o telefone (cliente conhecido traz nome e endereço) e o "Nome".
-3. "Entrega" ou "Retirada". Na entrega, preencha o endereço: com rua e número a taxa aparece sozinha, e se houver promoção valendo (ex.: tele grátis) a tela já mostra "Tele grátis" e tira a taxa do total. Sem número, ou pra repetir, clique em "Calcular taxa de entrega" (ou digite a taxa).
+3. "Entrega" ou "Retirada". Na entrega, preencha o endereço: com rua e número a taxa aparece sozinha, e se houver promoção valendo (ex.: tele grátis) a tela já mostra "Tele grátis" e tira a taxa do total. Sem número, ou pra repetir, clique em "Calcular taxa de entrega" (ou digite a taxa). A "Cidade" é escolhida na lista das cidades atendidas (Config → "Cidades onde entrega"); a primeira da lista já vem marcada, troque quando o cliente for de outra.
 4. Escolha "Forma" e "Origem"; em dinheiro, "Troco para quanto?". Opcional: agendar, desconto com motivo, observação.
 5. "Criar pedido".
 
@@ -89,7 +91,7 @@ Menu Operação. Precisa da permissão "Delivery".
 **Para que serve:** endereço do restaurante, como cobrar a entrega (por área ou pela distância), horários, aviso no app, abrir/fechar, turnos e testes de Pix e WhatsApp.
 
 **Como fazer:**
-1. "Endereço do restaurante" (ao salvar, vira o ponto de partida no mapa; confira o pino) e "Tempo de entrega (min)". Em "Como cobrar a entrega" escolha UM jeito: "Por área de entrega" (o valor vem das áreas desenhadas em Áreas de entrega) ou "Pela distância" (aí aparecem "Taxa base (R$)", "Valor por km (R$)" e "Raio máximo (km)"). O sistema nunca mistura os dois; o Novo pedido e o app do cliente calculam a taxa sozinhos pelo jeito escolhido.
+1. "Endereço do restaurante" (ao salvar, vira o ponto de partida no mapa; confira o pino) e "Tempo de entrega (min)". Em "Como cobrar a entrega" escolha UM jeito: "Por área de entrega" (o valor vem das áreas desenhadas em Áreas de entrega) ou "Pela distância" (aí aparecem "Taxa base (R$)", "Valor por km (R$)" e "Raio máximo (km)"). O sistema nunca mistura os dois; o Novo pedido e o app do cliente calculam a taxa sozinhos pelo jeito escolhido. Em "Cidades onde entrega" escreva as cidades separadas por vírgula (ex.: "Ivoti, Lindolfo Collor"): a primeira é a que já vem marcada no pedido do painel e, com mais de uma, o cliente do app precisa escolher a cidade antes de calcular a entrega (sem isso o campo vinha escrito sozinho e o pedido de outra cidade saía com o endereço e a taxa errados).
 2. "Aviso no app do cliente": faixa no topo do app; vazio não mostra.
 3. "Horários e agendamento": para Almoço e Noite, dias, "Agendamento abre", "Pedidos livres de" / "até"; também intervalo, pedidos por horário, antecedência e pedido mínimo (sem a taxa, vale na retirada).
 4. "Delivery ligado": desmarque para fechar na hora. Clique em "Salvar".

@@ -13,6 +13,7 @@ import { pixConfigurado, criarCobrancaPix, cancelarCobrancaPix, gerarTxid } from
 import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { confirmarPixApp, registrarCobrancaApp } from "@/lib/delivery-pix";
 import { estadoDelivery, lerConfigHorarios, slotsAgendamento } from "@/lib/delivery-horarios";
+import { lerCidades, precisaEscolherCidade } from "@/lib/delivery-cidades";
 import { entregaBloqueada } from "@/lib/delivery-so-retirada";
 import { avisarPedido } from "@/lib/whatsapp";
 import { aceiteAutomaticoLigado, aceitarPedidoAuto } from "@/lib/delivery-aceite";
@@ -65,7 +66,7 @@ export async function dadosClientePublico(telefone: string) {
   const ent = rows.find((r) => r.tipo === "entrega" && r.logradouro);
   return {
     nome: rows[0].nome,
-    endereco: ent ? { logradouro: ent.logradouro ?? "", numero: ent.numero ?? "", complemento: ent.complemento ?? "", bairro: ent.bairro ?? "", cidade: ent.cidade ?? "Ivoti", referencia: ent.referencia ?? "", cep: ent.cep ?? "" } : null,
+    endereco: ent ? { logradouro: ent.logradouro ?? "", numero: ent.numero ?? "", complemento: ent.complemento ?? "", bairro: ent.bairro ?? "", cidade: ent.cidade ?? "", referencia: ent.referencia ?? "", cep: ent.cep ?? "" } : null,
   };
 }
 
@@ -335,6 +336,10 @@ export async function enviarPedidoPublico(d: {
   let areaId: string | null = null, areaNome: string | null = null;
   if (d.tipo === "entrega") {
     if (!(d.endereco?.logradouro || "").trim()) return { ok: false as const, mensagem: "Informe o endereço de entrega." };
+    // Mais de uma cidade atendida: o pedido não entra sem a cidade (07/12/2026).
+    if (precisaEscolherCidade(lerCidades((cfg as { config?: unknown } | null)?.config)) && !(d.endereco?.cidade || "").trim()) {
+      return { ok: false as const, mensagem: "Escolha a cidade da entrega." };
+    }
     const calc = await calcularTaxaEntrega(admin, d.endereco ?? {});
     if (!calc.ok) return { ok: false as const, mensagem: calc.mensagem };
     if (calc.foraDeArea) return { ok: false as const, mensagem: "Esse endereço fica fora da nossa área de entrega." };

@@ -15,6 +15,7 @@ import { garantirMarmitasDeHoje } from "@/lib/marmitas-do-cardapio";
 import { lerConfigPizzas, pizzasAgora } from "@/lib/pizzas-horario";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import { lerModoTaxa } from "@/lib/delivery-areas";
+import { lerCidades } from "@/lib/delivery-cidades";
 
 export const metadata: Metadata = {
   title: "Peça online · Brasa Pizzaria e Restaurante",
@@ -176,6 +177,7 @@ export default async function PedirPage() {
       tempos={lerTempos(cfg as { tempo_preparo_min?: number; config?: unknown } | null)}
       soRetiradaAte={soRetiradaAte((cfg as { config?: unknown } | null)?.config)}
       taxaMinima={taxaMinima}
+      cidades={lerCidades((cfg as { config?: unknown } | null)?.config)}
       aviso={((cfg as { aviso?: string | null } | null)?.aviso || "").trim() || null}
       maisVendidos={maisVendidos}
       pixAtivo={pixConfigurado()}

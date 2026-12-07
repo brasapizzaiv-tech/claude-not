@@ -5,6 +5,7 @@ import { Detalhe, type PedidoDetalhe } from "./detalhe";
 import { listarFormas } from "@/lib/formas-pagamento-server";
 import { FORMAS_FIXAS_VENDA } from "@/lib/formas-pagamento";
 import { lerPartes } from "@/lib/pagamento-dividido";
+import { lerCidades } from "@/lib/delivery-cidades";
 
 export const metadata = { title: "Pedido · Delivery" };
 
@@ -22,13 +23,14 @@ export default async function DeliveryDetalhePage({ params }: { params: Promise<
   const p = ped as Record<string, unknown> & { comanda_id: string | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
 
   const tel = (p.telefone as string) ?? "___";
-  const [{ data: itensRaw }, { data: entregadores }, { data: colabRows }, { data: histRows, count: histCount }] = await Promise.all([
+  const [{ data: itensRaw }, { data: entregadores }, { data: colabRows }, { data: histRows, count: histCount }, { data: cfg }] = await Promise.all([
     p.comanda_id
       ? supabase.from("pdv_comanda_itens").select("descricao, qtd, preco_unit").eq("comanda_id", p.comanda_id).order("criado_em")
       : Promise.resolve({ data: [] as { descricao: string; qtd: number; preco_unit: number | null }[] }),
     supabase.from("entregadores").select("id, nome").eq("ativo", true).order("nome"),
     supabase.from("colaboradores").select("id, nome").eq("ativo", true).order("nome"),
     supabase.from("delivery_pedidos").select("id, criado_em, status, tipo, numero_turno, pdv_comandas(numero)", { count: "exact" }).eq("telefone", tel).neq("id", id).order("criado_em", { ascending: false }).limit(5),
+    supabase.from("delivery_config").select("config").limit(1).maybeSingle(),
   ]);
 
   const historico = ((histRows as unknown as { criado_em: string; status: string; tipo: string; numero_turno: number | null; pdv_comandas: { numero: number } | { numero: number }[] | null }[]) ?? []).map((h) => {
@@ -88,6 +90,7 @@ export default async function DeliveryDetalhePage({ params }: { params: Promise<
         entregadores={(entregadores ?? []) as { id: string; nome: string }[]}
         formas={[...(await listarFormas("delivery")), ...FORMAS_FIXAS_VENDA]}
         colaboradores={(colabRows ?? []) as { id: string; nome: string }[]}
+        cidades={lerCidades((cfg as { config?: unknown } | null)?.config)}
       />
     </div>
   );

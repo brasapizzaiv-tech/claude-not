@@ -6,11 +6,12 @@ import { avisar, confirmar, perguntar } from "@/components/dialogo";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { adicionarItensRetirada, alterarTelefonePedido, buscarItensAvulsos, definirStatusDelivery, trocarParaRetirada, definirEntregador, desfazerRecebimentoDelivery, enviarStatusWhatsapp, receberDelivery, reimprimirDelivery, salvarFormasDelivery } from "../actions";
+import { adicionarItensRetirada, buscarItensAvulsos, definirStatusDelivery, trocarParaRetirada, definirEntregador, desfazerRecebimentoDelivery, enviarStatusWhatsapp, receberDelivery, reimprimirDelivery, salvarFormasDelivery } from "../actions";
 import { dividir, textoPartes, type Parte } from "@/lib/pagamento-dividido";
 import { codigoDaForma, formaPelaBandeira, tefDoTipo, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 import { CobrarPinpad, useAgenteTef } from "@/components/cobrar-pinpad";
 import { ReceberVarios } from "./receber-varios";
+import { AlterarCliente } from "./alterar-cliente";
 import { emitirNfceComanda } from "../../salao/fiscal-actions";
 
 export type PedidoDetalhe = {
@@ -61,7 +62,8 @@ const ETAPAS: { key: string; label: string; carimbo: keyof PedidoDetalhe["carimb
 ];
 const PROX: Record<string, string> = { pendente: "aceito", aceito: "em_preparo", em_preparo: "pronto", pronto: "saiu", saiu: "entregue" };
 
-export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = [] }: { pedido: PedidoDetalhe; entregadores: { id: string; nome: string }[]; formas?: FormaOpcao[]; colaboradores?: { id: string; nome: string }[] }) {
+export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = [], cidades = [] }: { pedido: PedidoDetalhe; entregadores: { id: string; nome: string }[]; formas?: FormaOpcao[]; colaboradores?: { id: string; nome: string }[]; /** Cidades onde o restaurante entrega (Config). */ cidades?: string[] }) {
+  const [alterandoCliente, setAlterandoCliente] = useState(false);
   // Recebimento: a forma que o cliente disse vem marcada; o operador pode trocar
   // (ex.: funcionário pediu pelo app → Compra da equipe).
   // Com pagamento combinado em partes, quem manda é a 1ª parte (o motoboy pode
@@ -236,19 +238,21 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             </div>
             <div className="flex flex-wrap items-center gap-2 text-sm text-texto-suave">
               <span>{p.telefone}</span>
-              <button
-                type="button"
-                disabled={proc}
-                onClick={async () => {
-                  const novo = await perguntar("Telefone certo do cliente (com DDD):", p.telefone, { okTexto: "Salvar" });
-                  if (novo == null || !novo.trim()) return;
-                  act(() => alterarTelefonePedido(p.id, novo));
-                }}
-                className="btn-mini"
-              >
-                <Icone nome="editar" tamanho={13} /> Alterar telefone
-              </button>
+              {!alterandoCliente && (
+                <button type="button" disabled={proc} onClick={() => setAlterandoCliente(true)} className="btn-mini">
+                  <Icone nome="editar" tamanho={13} /> Alterar cliente
+                </button>
+              )}
             </div>
+            {alterandoCliente && (
+              <AlterarCliente
+                pedidoId={p.id} nome={p.nome} telefone={p.telefone} endereco={p.endereco} cidades={cidades}
+                entrega={p.tipo === "entrega"} temCadastro={!!p.clienteId}
+                jaSaiu={["saiu", "entregue", "cancelado"].includes(p.status)}
+                situacao={p.status === "saiu" ? "já saiu pra entrega" : p.status === "entregue" ? "já foi entregue" : "foi cancelado"}
+                aoFechar={() => setAlterandoCliente(false)}
+              />
+            )}
             {p.tipo === "entrega" ? (
               <div className="mt-2 text-sm">
                 <div className="flex items-start gap-1.5"><Icone nome="local" tamanho={14} className="mt-0.5" /> {[p.endereco.logradouro, p.endereco.numero].filter(Boolean).join(", ")}</div>
