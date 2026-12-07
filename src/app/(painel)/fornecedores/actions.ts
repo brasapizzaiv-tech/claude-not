@@ -3,7 +3,8 @@ import { exigirAcesso } from "@/lib/permissoes-server";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
+import { ativosPorProduto, soDeOutro } from "@/lib/fornecedor-unico";
 
 function dados(formData: FormData) {
   const get = (k: string) => {
@@ -30,6 +31,9 @@ function dados(formData: FormData) {
 // cotação usa). Categoria marcada: liga todos os produtos ativos dela.
 // Categoria desmarcada: desliga os produtos dela (os vínculos feitos produto a
 // produto em outras categorias ficam como estão).
+// Produto EXCLUSIVO não entra nem sai por aqui, e o que tem UM fornecedor só
+// (de outro) também não ganha este: o fornecedor desses só muda no cadastro do
+// produto (Rafael, 07/12/2026: "a opção de mudar é só se a gente quiser").
 async function sincronizarCategoriasFornecedor(
   supabase: Awaited<ReturnType<typeof createClient>>,
   fornecedorId: string,
@@ -39,14 +43,19 @@ async function sincronizarCategoriasFornecedor(
   const add = novas.filter((c) => !antigas.includes(c));
   const rem = antigas.filter((c) => !novas.includes(c));
   if (add.length) {
-    const { data: prods } = await buscarTodas<Record<string, unknown>>((de, ate) => supabase.from("produtos").select("id").in("categoria_id", add).eq("ativo", true).order("id").range(de, ate)).then((data) => ({ data }));
-    const linhas = ((prods as { id: string }[]) ?? []).map((p) => ({ fornecedor_id: fornecedorId, produto_id: p.id }));
+    const prods = await buscarTodas<{ id: string }>((de, ate) => supabase.from("produtos").select("id").in("categoria_id", add).eq("ativo", true).eq("exclusivo", false).order("id").range(de, ate));
+    const ids = prods.map((p) => p.id);
+    const vinc = await buscarPorLotes<{ produto_id: string; fornecedor_id: string }>(ids, (lote) => supabase.from("fornecedor_produto").select("produto_id, fornecedor_id").in("produto_id", lote), 40); // lote pequeno: a resposta não pode passar de 1000 vínculos
+    const fornIds = [...new Set(vinc.map((v) => v.fornecedor_id))];
+    const inativos = new Set((await buscarPorLotes<{ id: string }>(fornIds, (lote) => supabase.from("fornecedores").select("id").in("id", lote).eq("ativo", false))).map((f) => f.id));
+    const ativos = ativosPorProduto(vinc, inativos);
+    const linhas = ids.filter((pid) => !soDeOutro(ativos.get(pid), fornecedorId)).map((pid) => ({ fornecedor_id: fornecedorId, produto_id: pid }));
     for (let i = 0; i < linhas.length; i += 500) {
       await supabase.from("fornecedor_produto").upsert(linhas.slice(i, i + 500), { onConflict: "fornecedor_id,produto_id", ignoreDuplicates: true });
     }
   }
   if (rem.length) {
-    const { data: prods } = await buscarTodas<Record<string, unknown>>((de, ate) => supabase.from("produtos").select("id").in("categoria_id", rem).order("id").range(de, ate)).then((data) => ({ data }));
+    const { data: prods } = await buscarTodas<Record<string, unknown>>((de, ate) => supabase.from("produtos").select("id").in("categoria_id", rem).eq("exclusivo", false).order("id").range(de, ate)).then((data) => ({ data }));
     const ids = ((prods as { id: string }[]) ?? []).map((p) => p.id);
     for (let i = 0; i < ids.length; i += 500) {
       await supabase.from("fornecedor_produto").delete().eq("fornecedor_id", fornecedorId).in("produto_id", ids.slice(i, i + 500));

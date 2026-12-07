@@ -4,7 +4,7 @@
 
 1. **Contagem** (menu Estoque e compras → Contagem de estoque): a equipe conta o que tem. Ao finalizar, a contagem vira a base da compra e também do CMV.
 2. **Cotação** (Cotações): o sistema sugere quanto comprar (estoque ideal − o que foi contado, arredondado pra fechar fardos). Você ajusta as quantidades, convida os fornecedores e manda o link pelo WhatsApp. Cada fornecedor responde os preços pelo link.
-3. **Comparar preços e gerar pedidos**: na comparação você escolhe de quem comprar cada item e clica em "Gerar pedidos →". Sai um pedido por fornecedor, que você envia pelo WhatsApp em "Ver pedidos →". Produto com um fornecedor só (exclusivo) nem passa pela comparação: vai direto pro pedido dele.
+3. **Comparar preços e gerar pedidos**: na comparação você escolhe de quem comprar cada item e clica em "Gerar pedidos →". Sai um pedido por fornecedor, que você envia pelo WhatsApp em "Ver pedidos →". Produto com um fornecedor só (exclusivo) nem passa pela comparação: vai direto pro pedido dele, não aparece pros outros fornecedores no link da cotação e ninguém entra nele sozinho. O fornecedor desse produto só muda quando alguém muda no cadastro do produto (coluna "Fornecedores" em Produtos); comprar uma vez de outro, dar entrada na nota de outro ou editar o produto não mexe nisso. Fornecedor desativado não conta.
 4. **Chegada da mercadoria**: o app da equipe tem o cartão "Entregas esperadas" com todos os pedidos que estão para chegar. Quando o fornecedor chega, a pessoa toca nele ("Chegou — conferir") e conta o que recebeu, ou marca "Não veio". Depois das 15 h, se algo previsto para o dia ficou sem resposta, a lista abre sozinha uma vez, com o botão "Os outros ainda não chegaram" (pergunta de novo no dia seguinte). O que foi marcado "Não veio" continua na lista com "Chegou agora — conferir", para quando aparecer depois. O dia previsto de cada fornecedor sai da data remarcada, do prazo da cotação ou, sem eles, do histórico (quantos dias esse fornecedor costuma levar). No painel, a tela Conferência mostra o pedido para o escritório revisar e clicar em "Confirmar conferência".
 5. **Nota fiscal**: a nota do fornecedor entra em Notas de entrada e é ligada ao pedido. Assim o sistema compara pedido × recebido × nota e aponta as divergências.
 6. **Contas a pagar**: ao lançar a nota no financeiro ("Lançar no financeiro", na tela da nota) ela vira conta a pagar. Se o pedido foi conferido sem nota ligada, a própria conferência lança a compra no financeiro. Com nota ligada, a conta a pagar é a da nota (não lança duas vezes).
@@ -22,7 +22,7 @@ Lista de tudo que o restaurante compra e conta no estoque: unidade, estoque idea
 ### Como fazer
 - **Cadastrar**: clique em "+ Adicionar", preencha Nome, Categoria, Unidade, "Estoque ideal" e "Fardo (und por fardo)" e clique em "Salvar".
 - **Mudar ideal ou fardo rápido**: digite direto nas colunas "Ideal" e "Fardo" da lista. Salva ao apertar Enter ou Tab (aparece um ✓).
-- **Ligar fornecedores**: clique no botão da coluna "Fornecedores" ("sem fornecedor" ou "2 fornecedores", por exemplo), marque os fornecedores e salve. Marque "Fornecedor exclusivo" se o produto só vem de um (aí ele vai direto pro pedido desse fornecedor, sem cotação).
+- **Ligar fornecedores**: clique no botão da coluna "Fornecedores" ("sem fornecedor" ou "2 fornecedores", por exemplo), marque os fornecedores e salve. Marque "Fornecedor exclusivo" se o produto só vem de um (aí ele vai direto pro pedido desse fornecedor, sem cotação). Mesmo sem a caixinha, produto que tem um fornecedor só é tratado igual: pedido direto e fora da cotação dos outros. Para abrir o produto pra mais fornecedores, marque os outros aqui. Editar o produto (nome, estoque, validade) não muda os fornecedores; só trocar a categoria liga os fornecedores da categoria nova, e nunca no produto exclusivo ou de um fornecedor só.
 - **Vários de uma vez**: marque as caixinhas dos produtos. Aparece uma barra para "Vincular ao fornecedor", "Contagem: só “precisa comprar?”", "Contagem: quantidade" e, com exatamente 2 marcados, "Mesclar os 2".
 - **Mesclar**: para o mesmo produto cadastrado duas vezes. Você escolhe qual fica; todo o histórico do outro passa pra ele.
 - "Remover" tira o produto da lista (o histórico fica guardado).
@@ -63,7 +63,7 @@ Cadastro de quem vende para o restaurante, usado nas cotações, pedidos, notas 
 
 ### Como fazer
 - "+ Adicionar" abre o cadastro (nome, contato, telefone, WhatsApp etc.).
-- **"O que este fornecedor vende"**: marque as categorias de produto; ele fica ligado a todos os produtos delas, inclusive os novos.
+- **"O que este fornecedor vende"**: marque as categorias de produto; ele fica ligado a todos os produtos delas, inclusive os novos. Não entra em produto exclusivo nem em produto que hoje tem um fornecedor só (esses se ligam um a um, em Produtos), e desmarcar a categoria não tira o fornecedor do produto exclusivo.
 - **"Sempre convidar pras cotações"**: entra sozinho em toda cotação nova que tenha item dele (na lista: "Sempre convidar" / "Não convidar sempre").
 - **Padrão das notas**: "Categoria da despesa (DRE)" e "Tipo de nota", que já vêm preenchidos nas notas dele.
 - "Inativar" tira das cotações; na aba "Inativos" há "Reativar".

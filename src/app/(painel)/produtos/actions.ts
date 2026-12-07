@@ -65,7 +65,19 @@ export async function salvarProduto(formData: FormData) {
   };
 
   let produtoId = id;
+  // Produto novo: quem atende a categoria já fica ligado.
+  let ligarCategoria = true;
   if (id) {
+    // Editar não mexe em quem vende (07/12/2026): cada "Salvar" religava todos
+    // os fornecedores da categoria e o produto de um fornecedor só deixava de
+    // ser dele. Só religa quando a CATEGORIA mudou, e nunca no exclusivo nem
+    // no que tem um fornecedor só (esses mudam no botão de fornecedores).
+    const [{ data: antes }, { count: ativos }] = await Promise.all([
+      supabase.from("produtos").select("categoria_id, exclusivo").eq("id", id).maybeSingle(),
+      supabase.from("fornecedor_produto").select("fornecedor_id, fornecedores!inner(id)", { count: "exact", head: true }).eq("produto_id", id).eq("fornecedores.ativo", true),
+    ]);
+    const a = antes as { categoria_id: string | null; exclusivo: boolean | null } | null;
+    ligarCategoria = !!a && a.categoria_id !== categoria_id && !a.exclusivo && (ativos ?? 0) !== 1;
     await supabase.from("produtos").update(payload).eq("id", id);
   } else {
     const { data } = await supabase.from("produtos").insert(payload).select("id").single();
@@ -73,7 +85,7 @@ export async function salvarProduto(formData: FormData) {
   }
   // Fornecedores que atendem a categoria do produto já ficam vinculados
   // (cadastro do fornecedor → "o que ele vende"). Não tira vínculos existentes.
-  if (produtoId && categoria_id) {
+  if (ligarCategoria && produtoId && categoria_id) {
     const { data: forns } = await supabase
       .from("fornecedores")
       .select("id")

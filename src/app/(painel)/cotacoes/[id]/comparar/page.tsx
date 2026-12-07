@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
+import { ativosPorProduto, fornecedorUnico } from "@/lib/fornecedor-unico";
 import type { Cotacao } from "@/lib/types";
 import type { EstadoComparacao } from "../../actions";
 import { custoComSt } from "@/lib/st";
@@ -225,7 +226,7 @@ export default async function CompararPage({
 
   // Descobre quantos fornecedores cada produto tem (exclusividade).
   const produtoIds = produtos.map((p) => p.produto_id);
-  const supsPorProduto = new Map<string, string[]>();
+  let supsPorProduto = new Map<string, string[]>();
   const nomeForn = new Map<string, string>(fornecedores.map((f) => [f.id, f.nome]));
   if (produtoIds.length) {
     // Em páginas: cotação grande passa de 1000 vínculos (o banco corta em 1000).
@@ -251,6 +252,16 @@ export default async function CompararPage({
         .in("id", [...idsForaLista]);
       for (const n of nomes ?? []) nomeForn.set(n.id, n.nome);
     }
+    // Fornecedor desativado não conta (mesma regra do "Gerar pedidos
+    // exclusivos" e do link do fornecedor, 07/12/2026): produto ligado a um
+    // ativo e a um desativado é de um fornecedor só.
+    const todosForn = [...new Set(vinc.map((v) => v.fornecedor_id))];
+    const inativos = new Set(
+      todosForn.length
+        ? (await buscarPorLotes<{ id: string }>(todosForn, (lote) => supabase.from("fornecedores").select("id").in("id", lote).eq("ativo", false))).map((f) => f.id)
+        : [],
+    );
+    supsPorProduto = ativosPorProduto(vinc, inativos);
   }
 
   // Última compra de cada produto (pedidos anteriores), para comparar.
@@ -310,16 +321,16 @@ export default async function CompararPage({
   const exclusivos: ExclusivoLinha[] = [];
   const comparados: ProdutoLinha[] = [];
   for (const p of produtos) {
-    const sups = supsPorProduto.get(p.produto_id) ?? [];
-    if (sups.length === 1) {
+    const unico = fornecedorUnico(supsPorProduto.get(p.produto_id));
+    if (unico) {
       exclusivos.push({
         produto_id: p.produto_id,
         nome: p.nome,
         unidade: p.unidade,
         categoria: p.categoria,
         qtd: p.qtd,
-        fornecedorId: sups[0],
-        fornecedorNome: nomeForn.get(sups[0]) ?? "—",
+        fornecedorId: unico,
+        fornecedorNome: nomeForn.get(unico) ?? "—",
       });
     } else {
       comparados.push(p);
