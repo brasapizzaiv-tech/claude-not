@@ -25,6 +25,12 @@ import WatchKit
 //   - "Descanso": só começa o descanso da série da vez.
 //   - Aeróbico (esteira): "Iniciar" — só aí contam o tempo e a distância —
 //     e "Terminar", que deixa o aeróbico feito no iPhone.
+//
+// A TROCA DE MÁQUINA (08/12/2026, aviso do Rafael): feita a última série de
+// um exercício, o relógio não pula direto para o próximo como se já desse
+// para começar. Fica uma tela de troca: "A seguir: <próximo>", o descanso
+// da última série contando (ou o tempo andando, se ela não tem descanso) e
+// o botão ▶ "Começar", que o aluno toca quando chegou na máquina.
 
 /// O treino como o iPhone manda (mesmos nomes do TreinoAoVivoPlugin.swift).
 struct EstadoDoTreino: Equatable {
@@ -105,6 +111,12 @@ struct SerieDoPlano: Equatable {
     }
 }
 
+/// A troca de máquina: o exercício que acabou de ser feito.
+struct Troca: Equatable {
+    var exercicioId: String
+    var nome: String
+}
+
 /// A esteira (aeróbico): só conta a partir do toque em "Iniciar".
 struct Esteira: Equatable {
     var exercicioId: String
@@ -125,6 +137,11 @@ final class Treino: NSObject, ObservableObject {
     /// Séries já feitas aqui que o iPhone ainda não confirmou (por exercício).
     @Published private(set) var posLocal: [String: Int] = [:]
     @Published private(set) var sessaoRodando = false
+    /// Entre um exercício e o próximo (ver o topo do arquivo); nil = treinando.
+    @Published private(set) var troca: Troca?
+    /// O exercício cuja troca o aluno já fechou no ▶ (a confirmação do
+    /// iPhone, que chega depois, não abre a troca de novo).
+    private var trocaFechadaDe: String?
 
     private let saude = HKHealthStore()
     private var sessao: HKWorkoutSession?
@@ -159,15 +176,31 @@ final class Treino: NSObject, ObservableObject {
                    let doIphone = novo.serieIndex, doIphone >= local {
                     self.posLocal[id] = nil
                 }
+                // Terminou um exercício (no relógio ou no iPhone) e veio o
+                // próximo: tela de troca de máquina. Desmarcou: sai dela.
+                if let antes = self.estado, antes.sessaoId == novo.sessaoId {
+                    if novo.feitos > antes.feitos, novo.exercicioId != antes.exercicioId,
+                       novo.exercicioId != nil, !novo.aerobico, self.troca == nil,
+                       let id = antes.exercicioId, id != self.trocaFechadaDe {
+                        self.troca = Troca(exercicioId: id, nome: antes.atual ?? "")
+                    } else if novo.feitos < antes.feitos {
+                        self.troca = nil
+                    }
+                } else {
+                    self.troca = nil
+                }
                 // Mudou de exercício: o que era local do anterior já não vale.
                 self.posLocal = self.posLocal.filter { $0.key == novo.exercicioId }
                 if let est = self.esteira, est.exercicioId != novo.exercicioId { self.esteira = nil }
+                // A esteira tem o próprio "Iniciar": sem tela de troca.
+                if novo.aerobico { self.troca = nil }
                 self.estado = novo
                 // Treino aberto no iPhone: a sessão de treino liga aqui também
                 // (se o app está na frente; senão, quando o aluno abrir).
                 if self.sessao == nil { self.iniciarSessao() }
             } else {
                 self.estado = nil
+                self.troca = nil
                 Task { await self.encerrarSessao() }
             }
         }
@@ -230,6 +263,7 @@ final class Treino: NSObject, ObservableObject {
             self.distancia = 0
             self.esteira = nil
             self.posLocal = [:]
+            self.troca = nil
         }
         s.end()
         do {
@@ -272,11 +306,23 @@ final class Treino: NSObject, ObservableObject {
         e.fimDescanso = serie.descanso > 0 ? agora.addingTimeInterval(TimeInterval(serie.descanso)) : nil
         estado = e
         posLocal[id] = p + 1
+        // A última série do exercício e ainda tem outro: troca de máquina já
+        // aqui (o iPhone bloqueado só confirma quando a tela voltar).
+        if p + 1 >= e.plano.count, e.proximo != nil {
+            troca = Troca(exercicioId: id, nome: e.atual ?? "")
+        }
         WKInterfaceDevice.current().play(.success)
         enviar([
             "acao": "serieFeita", "id": UUID().uuidString, "sessaoId": e.sessaoId,
             "exercicioId": id, "i": serie.i, "d": serie.descanso,
         ])
+    }
+
+    /// "Começar": chegou na máquina, a tela volta a ser a do exercício.
+    func comecarProximo() {
+        trocaFechadaDe = troca?.exercicioId
+        troca = nil
+        WKInterfaceDevice.current().play(.start)
     }
 
     /// "Descanso": só começa o descanso da série da vez.

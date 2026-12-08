@@ -33,7 +33,8 @@ private let apoio = Color.white.opacity(0.7)
 // (a letra diminui se precisar), a linha da série tem uma, e o descanso, o
 // total e a linha de baixo não pulam. Embaixo, os botões: "Descanso" (à
 // esquerda) e "Próxima série" (à direita, também o toque duplo); no
-// aeróbico, "Iniciar"/"Terminar" a esteira.
+// aeróbico, "Iniciar"/"Terminar" a esteira. Na troca de máquina (08/12),
+// o nome é o do PRÓXIMO exercício e o botão da direita vira ▶ "Começar".
 struct TelaDoTreino: View {
     @EnvironmentObject private var treino: Treino
     @Environment(\.isLuminanceReduced) private var pulsoBaixo
@@ -42,7 +43,7 @@ struct TelaDoTreino: View {
         if let e = treino.estado {
             NavigationStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(e.atual ?? e.nome)
+                    Text(nomeNaTela(e))
                         .font(.system(size: 15, weight: .semibold))
                         .lineLimit(2)
                         .minimumScaleFactor(0.65)
@@ -62,7 +63,8 @@ struct TelaDoTreino: View {
                                 batimentos: treino.batimentos, calorias: treino.calorias,
                                 esteira: e.aerobico ? treino.esteira : nil,
                                 distancia: treino.distancia,
-                                feito: treino.exercicioFeitoAqui(e))
+                                feito: treino.exercicioFeitoAqui(e),
+                                troca: treino.troca != nil)
                     }
 
                     Text(linhaDeBaixo(e))
@@ -98,13 +100,22 @@ struct TelaDoTreino: View {
                             }
                             .accessibilityLabel("Começar o descanso")
                             Spacer()
-                            Button { treino.proximaSerie() } label: {
-                                Image(systemName: "checkmark")
+                            if treino.troca != nil {
+                                Button { treino.comecarProximo() } label: {
+                                    Image(systemName: "play.fill")
+                                }
+                                .tint(verde)
+                                .accessibilityLabel("Começar o próximo exercício")
+                                .modifier(ToqueDuplo())
+                            } else {
+                                Button { treino.proximaSerie() } label: {
+                                    Image(systemName: "checkmark")
+                                }
+                                .tint(verde)
+                                .disabled(treino.exercicioFeitoAqui(e) || e.plano.isEmpty)
+                                .accessibilityLabel("Próxima série")
+                                .modifier(ToqueDuplo())
                             }
-                            .tint(verde)
-                            .disabled(treino.exercicioFeitoAqui(e) || e.plano.isEmpty)
-                            .accessibilityLabel("Próxima série")
-                            .modifier(ToqueDuplo())
                         }
                     }
                 }
@@ -123,8 +134,27 @@ struct TelaDoTreino: View {
         }
     }
 
-    /// "Série 2 de 3 · 2x10 · 7 kg" (a série da vez, com o que foi feito aqui).
+    /// O exercício da vez; na troca, o próximo (com o iPhone bloqueado ele
+    /// ainda não mandou o próximo: aí o nome vem do "Depois").
+    private func nomeNaTela(_ e: EstadoDoTreino) -> String {
+        if let t = treino.troca {
+            let proximo = e.exercicioId == t.exercicioId ? e.proximo : e.atual
+            return proximo ?? e.nome
+        }
+        return e.atual ?? e.nome
+    }
+
+    /// "Série 2 de 3 · 2x10 · 7 kg"; na troca, "A seguir · Série 1 de 3 · ...".
     private func linhaDaSerie(_ e: EstadoDoTreino) -> String {
+        if let t = treino.troca {
+            if e.exercicioId == t.exercicioId { return "A seguir · vá para a máquina" }
+            return "A seguir · " + linhaDoExercicio(e)
+        }
+        return linhaDoExercicio(e)
+    }
+
+    /// A série da vez, com o que foi feito aqui.
+    private func linhaDoExercicio(_ e: EstadoDoTreino) -> String {
         if e.aerobico { return e.serieTexto ?? "Aeróbico" }
         if treino.exercicioFeitoAqui(e) { return "Todas as séries feitas" }
         if let p = treino.posDaVez(e), p < e.plano.count {
@@ -140,6 +170,7 @@ struct TelaDoTreino: View {
 
     /// "Exercício 9 de 12 · Depois: Remada".
     private func linhaDeBaixo(_ e: EstadoDoTreino) -> String {
+        if let t = treino.troca, !t.nome.isEmpty { return "Feito: " + t.nome }
         let n = "Exercício \(min(e.feitos + 1, max(e.total, 1))) de \(e.total)"
         if let proximo = e.proximo { return n + " · Depois: " + proximo }
         return n
@@ -156,6 +187,8 @@ private struct Numeros: View {
     let esteira: Esteira?
     let distancia: Double
     let feito: Bool
+    /// Entre um exercício e o próximo (troca de máquina).
+    let troca: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -198,6 +231,10 @@ private struct Numeros: View {
             guard let est = esteira else { return "TOQUE EM ▶ PARA COMEÇAR" }
             let km = max(0, distancia - est.distanciaAntes) / 1000
             return "ESTEIRA · " + String(format: "%.2f km", km).replacingOccurrences(of: ".", with: ",")
+        }
+        if troca {
+            guard let fim = estado.fimDescanso else { return "TROCA DE MÁQUINA" }
+            return fim > agora ? "DESCANSO · TROCA DE MÁQUINA" : "HORA DE COMEÇAR"
         }
         if let fim = estado.fimDescanso {
             if fim > agora { return "DESCANSO · VOLTA \(estado.volta)" }
