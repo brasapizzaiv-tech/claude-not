@@ -10,7 +10,7 @@
 // Mesmo desenho da comanda em PDF (comanda-pdf.ts): destaque do horário,
 // número grande, nome, etapas da marmita em destaque, borda da pizza, OBS.
 import { CupomEscPos, quebrarLinhas, qrBits } from "@/lib/escpos";
-import { ehLinhaDeBorda, linhasComSabores } from "@/lib/sabores-linhas";
+import { ehLinhaDeBorda, linhasComSabores, separarQtd } from "@/lib/sabores-linhas";
 import type { ComandaConfig, ComandaPdfDados } from "@/lib/comanda-pdf";
 
 const GS = 0x1d;
@@ -35,6 +35,20 @@ export function gerarComandaEscPos(d: ComandaPdfDados, cfg?: ComandaConfig | nul
   };
   // Marcador do sabor ("  • A"): o bullet não existe na página de código da térmica.
   const limpa = (l: string) => l.replace(/•/g, "-");
+  // Escolha em dobro ("2x Legumes"): a quantidade sai em letra dobrada, branca
+  // no fundo preto, pra ninguém montar uma porção só (08/12/2026).
+  const comQtd = (qtd: number, resto: string) => {
+    const recuo = "   ";
+    const marca = ` ${qtd}x `;
+    const usado = recuo.length + marca.length * 2 + 1;
+    const ls = quebrarLinhas(resto, Math.max(8, cols - usado));
+    p.negrito(true).tamanho(1, 2).texto(recuo);
+    p.tamanho(2, 2);
+    invertido(true).texto(marca);
+    invertido(false).tamanho(1, 2).linha(` ${ls[0] ?? ""}`);
+    for (const l of ls.slice(1)) p.linha(" ".repeat(usado) + l);
+    p.tamanho(1, 1).negrito(false);
+  };
 
   p.init().alinhar("c");
   if (d.destaque) {
@@ -67,6 +81,8 @@ export function gerarComandaEscPos(d: ComandaPdfDados, cfg?: ComandaConfig | nul
         bloco(`OBS: ${t.trim().replace(/^obs\.?:?\s*/i, "")}`, { h: 2, negrito: true, inv: true });
         continue;
       }
+      const q = separarQtd(t);
+      if (q) { comQtd(q.qtd, q.resto); continue; }
       bloco(t.trim(), { h: 2, negrito: true, recuo: "   " });
     }
     p.linha();

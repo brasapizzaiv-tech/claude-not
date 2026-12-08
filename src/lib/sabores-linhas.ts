@@ -52,4 +52,16 @@ export function linhasComSabores(descricao: string): string[] {
   return saida;
 }
 
+/**
+ * Linha de escolha com quantidade ("- 2× Legumes na manteiga", "• 3x Calabresa"):
+ * separa a quantidade do nome, pra cozinha ver o "2x" em destaque. Só a partir
+ * de 2 (uma só não leva número) e só com o "x" colado no número.
+ */
+export function separarQtd(linha: string): { qtd: number; resto: string } | null {
+  const m = String(linha ?? "").trim().match(/^(?:[-•]\s*)?(\d{1,2})\s*[×xX]\s+(\S.*)$/);
+  if (!m) return null;
+  const qtd = Number(m[1]);
+  return qtd >= 2 ? { qtd, resto: m[2].trim() } : null;
+}
+
 export const comSaboresQuebrados = (descricao: string) => linhasComSabores(descricao).join("\n");

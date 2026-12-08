@@ -1,6 +1,6 @@
 import PDFDocument from "pdfkit";
 import { desenharQr, ladoQr } from "@/lib/qr-pdf";
-import { ehLinhaDeBorda, linhasComSabores } from "@/lib/sabores-linhas";
+import { ehLinhaDeBorda, linhasComSabores, separarQtd } from "@/lib/sabores-linhas";
 
 const MM = 2.834645669;
 
@@ -143,6 +143,22 @@ export async function gerarComandaPdf(d: ComandaPdfDados, cfg?: ComandaConfig | 
         doc.rect(pad + 2, y, contentW - 4, hO).lineWidth(2.2).stroke("#000");
         doc.text(txt, pad + 8, y + 4, { width: contentW - 14 });
         y += hO + 4;
+        continue;
+      }
+      // Escolha em dobro ("2x Legumes"): a quantidade num quadro preto, letra
+      // branca, pra ninguém montar uma porção só (08/12/2026).
+      const q = separarQtd(obs);
+      if (q) {
+        const marca = `${q.qtd}x`;
+        doc.font("Helvetica-Bold").fontSize(14);
+        const wM = doc.widthOfString(marca) + 9;
+        const hM = 17;
+        const x0 = pad + 12;
+        y += 1;
+        doc.rect(x0, y, wM, hM).fill("#000");
+        doc.fillColor("#fff").text(marca, x0 + 4.5, y + 2.5, { lineBreak: false });
+        doc.fillColor("#000").font("Helvetica-Bold").fontSize(12.5).text(q.resto, x0 + wM + 5, y + 2.5, { width: contentW - 12 - wM - 5 });
+        y = Math.max(doc.y, y + hM) + 2;
         continue;
       }
       if (c.destObs) doc.font("Helvetica-Bold").fontSize(12).fillColor("#000").text(`  ${obs}`, pad, y, { width: contentW });

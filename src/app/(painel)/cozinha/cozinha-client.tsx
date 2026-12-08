@@ -13,6 +13,17 @@ import { filaVisivel, separarColunas, minutosDesde, type PedidoRodizio } from "@
 import { DELIVERY_ALERTA_MIN, horaAlvo, partesDoItem, separarDelivery, type PedidoCozinha } from "@/lib/cozinha-delivery";
 import { avancarRodizio, cancelarRodizio, deliveryPronto, deliveryVoltarPreparo, filaDeliveryCozinha, filaRodizio } from "./actions";
 import { TV } from "@/lib/tv-cores";
+import { separarQtd } from "@/lib/sabores-linhas";
+
+// Escolha em dobro ("2x Legumes"): a quantidade em destaque, igual ao papel.
+function EscolhaComQtd({ qtd, resto, tamanho }: { qtd: number; resto: string; tamanho: number }) {
+  return (
+    <div style={{ fontSize: tamanho, fontWeight: 800, color: TV.texto, lineHeight: 1.3, paddingLeft: 10, marginTop: 2 }}>
+      <span style={{ display: "inline-block", background: TV.laranja, color: TV.fundo, fontWeight: 900, fontSize: tamanho + 2, borderRadius: 8, padding: "0 8px", marginRight: 6 }}>{qtd}x</span>
+      {resto}
+    </div>
+  );
+}
 
 const ESCALA = 0.8; // tablet: um pouco menor que a TV, pra caber mais
 type Modo = "tudo" | "delivery" | "rodizio";
@@ -308,12 +319,16 @@ export function CozinhaClient({ inicial, inicialDelivery }: { inicial: PedidoRod
                     <div key={j} style={{ fontSize: 13, fontWeight: 900, letterSpacing: "0.1em", color: TV.areia, marginTop: 6, textTransform: "uppercase" }}>{l.texto}</div>
                   ) : l.tipo === "borda" ? (
                     <div key={j} style={{ display: "inline-block", fontSize: 18, fontWeight: 900, color: TV.laranja, border: `2px solid ${TV.laranja}`, borderRadius: 10, padding: "2px 10px", marginTop: 4, textTransform: "uppercase" }}>{l.texto}</div>
+                  ) : l.tipo === "sabor" && separarQtd(l.texto) ? (
+                    <EscolhaComQtd key={j} {...separarQtd(l.texto)!} tamanho={19} />
                   ) : l.tipo === "sabor" ? (
                     <div key={j} style={{ fontSize: 19, fontWeight: 800, color: TV.texto, lineHeight: 1.3, paddingLeft: 10 }}>• {l.texto}</div>
                   ) : l.tipo === "obs" ? (
                     <div key={j} style={{ fontSize: 17, fontWeight: 800, color: TV.atencao, background: TV.atencaoFundo, borderRadius: 10, padding: "4px 8px", marginTop: 4 }}>
                       <Icone nome="alerta" tamanho={16} className="mr-1.5" />{l.texto}
                     </div>
+                  ) : l.tipo === "escolha" && separarQtd(l.texto) ? (
+                    <EscolhaComQtd key={j} {...separarQtd(l.texto)!} tamanho={17} />
                   ) : (
                     <div key={j} style={{ fontSize: 17, color: TV.texto, lineHeight: 1.3, paddingLeft: 10 }}>• {l.texto}</div>
                   ),
