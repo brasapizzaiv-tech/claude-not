@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { gerarViaEntregaPdf } from "@/lib/entrega-via-pdf";
+import { FORMA_IFOOD } from "@/lib/ifood/pedido";
 import { lerPartes } from "@/lib/pagamento-dividido";
 import { empresaDoAgente } from "@/lib/impressao-agente";
 import { gerarEtiquetaPdf, type EtiquetaConfig } from "@/lib/etiqueta-pdf";
@@ -289,7 +290,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       if (formato === "escpos") return new Response("via de entrega só em PDF", { status: 404 });
       const { data: ped } = await admin
         .from("delivery_pedidos")
-        .select("id, tipo, numero_turno, agendado_para, criado_em, origem, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, desconto, desconto_motivo, forma_pagamento, troco_para, pago, observacao, alterado_em, pagamentos, pagamento_codigo, empresa_id")
+        .select("id, tipo, numero_turno, agendado_para, criado_em, origem, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, desconto, desconto_motivo, forma_pagamento, troco_para, pago, observacao, alterado_em, pagamentos, pagamento_codigo, empresa_id, ifood_numero, ifood")
         .eq("comanda_id", itens[0].comanda_id)
         .maybeSingle();
       if (!ped) return new Response("sem pedido de delivery", { status: 404 });
@@ -310,6 +311,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       const end = [[pd.logradouro, pd.numero].filter(Boolean).join(", "), pd.complemento, pd.bairro, pd.cidade].filter(Boolean).join(" - ");
       const ORIG: Record<string, string> = { app: "App", whatsapp: "WhatsApp", instagram: "Instagram", telefone: "Telefone", balcao: "Balcão", convenio: "Convênio" };
       const largE = (((imp?.comanda_config as { largura?: number } | null)?.largura) ?? 80);
+      const coletaIfood = (pd.ifood as { codigoColeta?: string | null } | null)?.codigoColeta ?? null;
       pdf = await gerarViaEntregaPdf({
         numero: (pd.numero_turno as number | null) ?? null,
         tipo: pd.tipo === "retirada" ? "retirada" : "entrega",
@@ -317,8 +319,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         alterado: pd.alterado_em ? hhmm(pd.alterado_em as string) : null,
         partes: lerPartes(pd.pagamentos),
         cupom: cupomVia,
+        // iFood: o que foi pago pelo app dele não se cobra na porta.
+        // Pedido do iFood em dinheiro/cartão na entrega NÃO leva a marca (senão
+        // a via sairia sem o valor a cobrar e sem o troco).
+        pagoNoApp: pd.origem === "ifood" && [String(pd.forma_pagamento ?? ""), ...(lerPartes(pd.pagamentos) ?? []).map((x) => x.forma)].includes(FORMA_IFOOD) ? { forma: FORMA_IFOOD } : null,
         pedidoEm: dd(pd.criado_em as string),
-        origem: ORIG[pd.origem as string] ?? String(pd.origem ?? ""),
+        origem: pd.origem === "ifood"
+          ? [`iFood nº ${pd.ifood_numero ?? "?"}`, coletaIfood ? `código de coleta ${coletaIfood}` : ""].filter(Boolean).join(" · ")
+          : ORIG[pd.origem as string] ?? String(pd.origem ?? ""),
         nome: String(pd.nome ?? ""),
         telefone: (pd.telefone as string) || null,
         endereco: pd.tipo === "entrega" ? end || null : null,

@@ -246,10 +246,12 @@ export async function avisarPedido(pedidoId: string, evento: EventoPedido, opts?
     const admin = createAdminClient();
     const { data } = await admin
       .from("delivery_pedidos")
-      .select("id, nome, telefone, tipo, previsao_em, agendado_para, wpp_avisos, entregador_id, numero_turno, pdv_comandas(numero), entregadores(nome)")
+      .select("id, nome, telefone, tipo, previsao_em, agendado_para, wpp_avisos, entregador_id, numero_turno, origem, pdv_comandas(numero), entregadores(nome)")
       .eq("id", pedidoId)
       .maybeSingle();
     if (!data) return { ok: false, erro: "Pedido não encontrado." };
+    // iFood: o telefone é mascarado (um 0800 com código) e quem avisa o cliente é o iFood.
+    if ((data as { origem?: string }).origem === "ifood") return { ok: false, erro: "Pedido do iFood: quem avisa o cliente é o iFood." };
     const p = data as {
       id: string; nome: string; telefone: string | null; tipo: string; previsao_em: string | null; agendado_para: string | null;
       wpp_avisos: Record<string, string> | null; pdv_comandas: { numero: number } | { numero: number }[] | null; entregadores: { nome: string } | { nome: string }[] | null;

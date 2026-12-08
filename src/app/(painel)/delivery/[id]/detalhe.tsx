@@ -13,6 +13,7 @@ import { TelaPagamento, type DadosPagamento } from "@/components/caixa/tela-paga
 import type { Convenio } from "@/lib/convenios";
 import { AlterarCliente } from "./alterar-cliente";
 import { emitirNfceComanda } from "../../salao/fiscal-actions";
+import { BlocoIfood, CancelarIfood, pagoNoIfood, type DadosIfood } from "../ifood-ui";
 
 export type PedidoDetalhe = {
   id: string;
@@ -52,10 +53,12 @@ export type PedidoDetalhe = {
   itens: { descricao: string; qtd: number; preco: number }[];
   historicoCliente: number;
   historico: { numero: number | null; criado_em: string; status: string; tipo: string }[];
+  /** Pedido que veio do iFood: o número de lá e o que o iFood mandou. */
+  ifood?: { numero: string | null; dados: DadosIfood } | null;
 };
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const ORIGEM: Record<string, string> = { app: "App", whatsapp: "WhatsApp", instagram: "Instagram", telefone: "Telefone", balcao: "Balcão" };
+const ORIGEM: Record<string, string> = { app: "App", whatsapp: "WhatsApp", instagram: "Instagram", telefone: "Telefone", balcao: "Balcão", convenio: "Convênio", ifood: "iFood" };
 const hhmm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—");
 
 const ETAPAS: { key: string; label: string; carimbo: keyof PedidoDetalhe["carimbos"] }[] = [
@@ -82,6 +85,11 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
   cidades?: string[];
 }) {
   const [alterandoCliente, setAlterandoCliente] = useState(false);
+  // Pedido do iFood: itens, valores e cliente são os de lá (não se edita aqui)
+  // e o cancelamento é pedido ao iFood, com um motivo da lista dele.
+  const doIfood = p.origem === "ifood";
+  const [cancelandoIfood, setCancelandoIfood] = useState(false);
+  const pagoIfood = doIfood ? pagoNoIfood(p.ifood?.dados) : 0;
   // Receber abre a tela de pagamento, a mesma do caixa do salão e do PDV
   // (08/12/2026): desconto, convênio, funcionário, várias formas, pinpad.
   const [pagando, setPagando] = useState(false);
@@ -167,11 +175,11 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             </select>
           )}
           {/* Editar itens (trocar sabor, tirar/pôr) e endereço enquanto não saiu. */}
-          {!["saiu", "entregue", "cancelado"].includes(p.status) && (
+          {!doIfood && !["saiu", "entregue", "cancelado"].includes(p.status) && (
             <Link href={`/delivery/${p.id}/editar`} className="btn-secundario text-sm"><span className="inline-flex items-center gap-1.5"><Icone nome="editar" tamanho={14} /> Editar pedido</span></Link>
           )}
           {/* O cliente ligou: vem buscar (03/12/2026). Tira taxa e motoboy num clique. */}
-          {p.tipo === "entrega" && !["saiu", "entregue", "cancelado"].includes(p.status) && (
+          {!doIfood && p.tipo === "entrega" && !["saiu", "entregue", "cancelado"].includes(p.status) && (
             <button
               onClick={async () => {
                 const msg = p.taxaEntrega > 0
@@ -187,7 +195,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
           )}
           <button onClick={() => act(() => reimprimirDelivery(p.id, "cozinha"))} disabled={proc} className="btn-secundario text-sm"><span className="inline-flex items-center gap-1.5"><Icone nome="imprimir" tamanho={14} /> Reimprimir cozinha</span></button>
           <button onClick={() => act(() => reimprimirDelivery(p.id, "entrega"))} disabled={proc} className="btn-secundario text-sm"><span className="inline-flex items-center gap-1.5"><Icone nome="imprimir" tamanho={14} /> Reimprimir via do caixa</span></button>
-          {!cancelado && (
+          {!cancelado && !doIfood && (
             <button onClick={() => act(() => enviarStatusWhatsapp(p.id))} disabled={proc} className="btn-secundario text-sm"><span className="inline-flex items-center gap-1.5"><Icone nome="zap" tamanho={14} /> Enviar status no WhatsApp</span></button>
           )}
           {p.comandaId && (
@@ -212,7 +220,10 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
               <Icone nome="cupom" tamanho={15} className="mr-1.5" /> NFC-e
             </button>
           )}
-          {!cancelado && p.status !== "entregue" && (
+          {doIfood && !cancelado && p.status !== "entregue" && (
+            <button type="button" onClick={() => setCancelandoIfood(true)} disabled={proc} className="btn-secundario text-sm !text-urgente-texto">Cancelar no iFood</button>
+          )}
+          {!doIfood && !cancelado && p.status !== "entregue" && (
             <button onClick={async () => { const m = await perguntar("Motivo do cancelamento (o cliente vai ver):", "", { perigo: true, okTexto: "Cancelar o pedido", obrigatorio: true }); if (m && m.trim()) act(async () => {
               // DEL-06: pedido já pago pede confirmação antes de cancelar.
               const r = await definirStatusDelivery(p.id, "cancelado", { motivo: m.trim() });
@@ -256,7 +267,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             </div>
             <div className="flex flex-wrap items-center gap-2 text-sm text-texto-suave">
               <span>{p.telefone}</span>
-              {!alterandoCliente && (
+              {!alterandoCliente && !doIfood && (
                 <button type="button" disabled={proc} onClick={() => setAlterandoCliente(true)} className="btn-mini">
                   <Icone nome="editar" tamanho={13} /> Alterar cliente
                 </button>
@@ -284,7 +295,9 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             )}
           </div>
 
-          {p.tipo === "entrega" && (
+          {doIfood && p.ifood && <BlocoIfood pedidoId={p.id} numero={p.ifood.numero} tipo={p.tipo} dados={p.ifood.dados} />}
+
+          {p.tipo === "entrega" && !(doIfood && p.ifood?.dados.entregaPor === "ifood") && (
             <div className="cartao p-5">
               <h2 className="mb-2 flex items-center gap-1.5 font-bold"><Icone nome="entrega" tamanho={15} /> Entregador</h2>
               <select value={p.entregadorId ?? ""} onChange={(e) => act(() => definirEntregador(p.id, e.target.value || null))} className="w-full rounded-controle border border-borda-forte bg-transparent px-3 py-2 text-sm">
@@ -328,7 +341,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             ))}
           </div>
           {/* Cliente que veio retirar quer levar mais (uma bebida): entra na mesma conta. */}
-          {p.tipo === "retirada" && !p.pago && !cancelado && <AdicionarItens pedidoId={p.id} aoAdicionar={() => router.refresh()} />}
+          {p.tipo === "retirada" && !p.pago && !cancelado && !doIfood && <AdicionarItens pedidoId={p.id} aoAdicionar={() => router.refresh()} />}
           <div className="mt-3 space-y-1 border-t border-borda pt-3 text-sm">
             <div className="flex justify-between"><span>Subtotal</span><span>{brl(subtotal)}</span></div>
             {p.tipo === "entrega" && <div className="flex justify-between"><span>Taxa de entrega</span><span>{brl(taxa)}</span></div>}
@@ -348,9 +361,9 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
                   ) : (
                     <div className="text-sm font-semibold">{p.formaPagamento ?? "—"}</div>
                   )}
-                  <div className="text-xs text-ok-texto">✓ Pago</div>
+                  <div className="text-xs text-ok-texto">✓ Pago{doIfood && p.formaPagamento === "iFood" ? " pelo app do iFood (não cobre do cliente; o dinheiro vem no repasse do iFood)" : ""}</div>
                 </div>
-                <button onClick={desfazerRecebimento} disabled={proc} className="btn-mini" title="Tira a venda do caixa e deixa o pedido pra receber de novo (ex.: lançou Dinheiro e era cartão).">Desfazer recebimento</button>
+                {!(doIfood && p.formaPagamento === "iFood") && <button onClick={desfazerRecebimento} disabled={proc} className="btn-mini" title="Tira a venda do caixa e deixa o pedido pra receber de novo (ex.: lançou Dinheiro e era cartão).">Desfazer recebimento</button>}
               </div>
             ) : cancelado ? (
               <div className="text-sm text-texto-suave">Pedido cancelado.</div>
@@ -361,6 +374,12 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
               </div>
             ) : (
               <div className="space-y-2">
+                {doIfood && pagoIfood > 0.005 && (
+                  <div className="rounded-controle bg-destaque px-3 py-2 text-sm text-texto">
+                    <b>{brl(Math.min(pagoIfood, total))} já {pagoIfood >= total - 0.005 ? "foram pagos" : "foi pago"} pelo app do iFood.</b>{" "}
+                    {pagoIfood >= total - 0.005 ? "Não cobre nada do cliente: o dinheiro vem no repasse do iFood." : `Cobre do cliente só ${brl(Math.max(0, total - pagoIfood))}.`}
+                  </div>
+                )}
                 <div className="text-xs text-texto-suave">Cliente disse: <b>{p.pagamentos?.length ? textoPartes(p.pagamentos) : p.formaPagamento ?? "não informado"}</b>{[p.formaPagamento, ...(p.pagamentos ?? []).map((x) => x.forma)].some((n) => tipoDe(n, formas) === "dinheiro") && p.trocoPara ? ` · troco para ${brl(p.trocoPara)}` : ""}</div>
                 {p.pagamentoCodigo && (
                   <div className="rounded-controle bg-destaque px-3 py-2 text-sm text-texto">Código do cupom informado no app: <b className="font-numero select-all">{p.pagamentoCodigo}</b></div>
@@ -378,6 +397,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
         </div>
       </div>
 
+      {cancelandoIfood && <CancelarIfood pedidoId={p.id} aoFechar={() => setCancelandoIfood(false)} />}
       {!p.pago && !cancelado && !p.recebidoNoSalao && (
         <TelaPagamento
           aberta={pagando}

@@ -85,7 +85,7 @@ export async function lerSaude(empresaId: string, opts?: { comErros?: boolean })
   const umMinAtras = new Date(agora - MIN).toISOString();
   const umDiaAtras = new Date(agora - 24 * HORA).toISOString();
 
-  const [imp, fila, bal, tef, sinais, sefaz, wpp, erros, modulos] = await Promise.all([
+  const [imp, fila, bal, tef, sinais, sefaz, wpp, erros, modulos, ifood] = await Promise.all([
     admin.from("impressao_config").select("hostname, visto_em, versao, rodada_em").eq("empresa_id", empresaId).maybeSingle(),
     admin
       .from("impressao_fila")
@@ -116,6 +116,7 @@ export async function lerSaude(empresaId: string, opts?: { comErros?: boolean })
       ? admin.from("erros_sistema").select("onde, mensagem, criado_em").or(`empresa_id.is.null,empresa_id.eq.${empresaId}`).gte("criado_em", umDiaAtras).order("criado_em", { ascending: false }).limit(30)
       : Promise.resolve({ data: [] }),
     modulosDaEmpresa(empresaId),
+    admin.from("ifood_lojas").select("id").eq("empresa_id", empresaId).eq("ativo", true).limit(1),
   ]);
   const imprime = usa(modulos, [...VENDA, "impressao", "etiquetas"]);
   const balanca = usa(modulos, ["salao"]);
@@ -279,6 +280,38 @@ export async function lerSaude(empresaId: string, opts?: { comErros?: boolean })
       detalhe: s.detalhe,
       quando: s.ultima_em,
     });
+  }
+  // iFood: só pra quem ligou uma loja. O iFood manda um "estou aqui" a cada
+  // 30 s; sem resposta nossa a loja aparece FECHADA no aplicativo do cliente.
+  if (avisoPedido && ((ifood.data as { id: string }[] | null) ?? []).length > 0) {
+    const p = sinalDe.get("ifood:presenca");
+    if (!p?.ultima_ok_em) {
+      itens.push({ chave: "ifood:presenca", nome: "iFood (loja aberta no aplicativo)", estado: "neutro", resumo: "iFood: ainda não recebemos nenhum sinal do iFood" });
+    } else {
+      // Fora do horário de serviço o silêncio não é problema (não dá pra
+      // afirmar que o iFood manda o sinal com a loja fechada).
+      const parou = agora - new Date(p.ultima_ok_em).getTime() > 3 * MIN;
+      itens.push({
+        chave: "ifood:presenca",
+        nome: "iFood (loja aberta no aplicativo)",
+        estado: !parou ? "ok" : servico ? "parado" : "neutro",
+        resumo: parou && !servico ? `Último sinal do iFood ${haQuanto(p.ultima_ok_em, agora)}` : parou ? `iFood: sem sinal ${haQuanto(p.ultima_ok_em, agora)} (a loja pode aparecer fechada no aplicativo)` : `Sinal do iFood ${haQuanto(p.ultima_ok_em, agora)}`,
+        quando: p.ultima_ok_em,
+      });
+    }
+    const r = sinalDe.get("rotina:ifood");
+    if (!r) itens.push({ chave: "rotina:ifood", nome: "Pedidos do iFood (entrada e aviso das etapas)", estado: "neutro", resumo: "Pedidos do iFood: sem registro ainda" });
+    else {
+      const atrasada = agora - new Date(r.ultima_em).getTime() > 10 * MIN;
+      itens.push({
+        chave: "rotina:ifood",
+        nome: "Pedidos do iFood (entrada e aviso das etapas)",
+        estado: !r.ok || atrasada ? "parado" : "ok",
+        resumo: !r.ok ? `Pedidos do iFood: falhou ${haQuanto(r.ultima_em, agora)}` : atrasada ? `Pedidos do iFood: a rotina não roda ${haQuanto(r.ultima_em, agora)}` : `Rodou ${haQuanto(r.ultima_em, agora)}`,
+        detalhe: r.detalhe,
+        quando: r.ultima_em,
+      });
+    }
   }
   // Kern: segunda a sábado às 08:35. Depois das 08:50, tem que ter rodado hoje.
   if (avisoPedido) {

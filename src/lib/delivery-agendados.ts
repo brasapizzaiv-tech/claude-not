@@ -8,6 +8,7 @@
 // As horas podem ser trocadas em delivery_config.config.imprimirAgendados
 // ({ almoco: "10:30", noite: "18:00" }).
 import { imprimirComandaDoPedido, type Db } from "@/lib/delivery-core";
+import { avisarIfoodDepois } from "@/lib/ifood/saida";
 
 export const LIBERA_PADRAO = { almoco: "10:30", noite: "18:00" };
 type Libera = typeof LIBERA_PADRAO;
@@ -54,6 +55,7 @@ async function soltarNaCozinha(db: Db, pedidoId: string) {
     .select("id");
   if (!pegou || pegou.length === 0) return false;
   await imprimirComandaDoPedido(db, pedidoId);
+  await avisarIfoodDepois(pedidoId); // agendado do iFood: "começou o preparo" (na hora que o iFood aceita)
   return true;
 }
 

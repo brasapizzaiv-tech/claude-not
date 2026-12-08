@@ -46,6 +46,10 @@
     {
       "path": "/api/cardapio/analisar",
       "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/ifood/processar",
+      "schedule": "* * * * *"
     }
   ]
 }

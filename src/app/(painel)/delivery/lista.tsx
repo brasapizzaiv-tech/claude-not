@@ -6,6 +6,7 @@ import { Icone } from "@/components/icone";
 import { perguntar } from "@/components/dialogo";
 import { minutosDoPedido, pedidoAtrasado } from "@/lib/delivery-atraso";
 import type { EntregadorOpt, PedidoBoard } from "./board";
+import { CancelarIfood } from "./ifood-ui";
 import { opcoesCom } from "@/lib/delivery-tempos";
 
 // Lista de pedidos do delivery com o painel do pedido ao lado (layout novo,
@@ -206,7 +207,10 @@ function PainelPedido({ p, nowMs, proc, entregadores, avancar, irPara, trocarEnt
     ? "Retirada no balcão"
     : [[p.logradouro, p.numero_casa].filter(Boolean).join(", "), p.bairro].filter(Boolean).join(" · ") || "Endereço no pedido";
 
+  // iFood: quem cancela é o iFood, com um motivo da lista dele.
+  const [cancelandoIfood, setCancelandoIfood] = useState(false);
   async function recusar() {
+    if (p.origem === "ifood") { setCancelandoIfood(true); return; }
     const motivo = await perguntar("Motivo pra recusar/cancelar este pedido (o cliente vai ver):", "", { perigo: true, okTexto: "Cancelar o pedido", obrigatorio: true });
     if (motivo && motivo.trim()) avancar({ ...p, status: "__cancelar" } as PedidoBoard, { motivo: motivo.trim() });
   }
@@ -331,6 +335,7 @@ function PainelPedido({ p, nowMs, proc, entregadores, avancar, irPara, trocarEnt
         )}
         <Link href={`/delivery/${p.id}`} className="btn-foco ml-auto">Abrir pedido</Link>
       </div>
+      {cancelandoIfood && <CancelarIfood pedidoId={p.id} aoFechar={() => setCancelandoIfood(false)} />}
     </div>
   );
 }

@@ -86,6 +86,8 @@ export async function updateSession(request: NextRequest) {
     path === "/api/fiscal/conferir" ||
     // Pix do app de pedidos (de 5 em 5 min, DEL-02): a rota confere o CRON_SECRET.
     path === "/api/delivery/pix" ||
+    // iFood: o webhook confere a assinatura do iFood; a rotina, o CRON_SECRET.
+    path.startsWith("/api/ifood/") ||
     // Agendados vão pra cozinha na hora certa (5/5 min): a rota confere o CRON_SECRET.
     path === "/api/delivery/agendados" ||
     // Sinal de vida do agente TEF: quem valida é o token do agente. Fora daqui o

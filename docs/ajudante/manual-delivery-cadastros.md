@@ -21,7 +21,7 @@
 
 Menu Operação. Precisa da permissão "Delivery".
 
-**Para que serve:** tocar os pedidos de entrega e retirada (app do cliente, WhatsApp, telefone, Instagram, balcão, convênio). Pedido novo do app toca som e aparece na hora.
+**Para que serve:** tocar os pedidos de entrega e retirada (app do cliente, iFood, WhatsApp, telefone, Instagram, balcão, convênio). Pedido novo do app toca som e aparece na hora.
 
 **Como fazer:**
 1. A tela abre em lista. "Ver em quadro" mostra colunas por etapa; "Ver no mapa" mostra pedidos e motoboys.
@@ -31,7 +31,7 @@ Menu Operação. Precisa da permissão "Delivery".
 5. O botão principal segue a etapa: "Mandar pra cozinha", "Marcar como pronto", "Saiu para entrega", "Marcar como entregue" (retirada: "Cliente retirou"). "Mudar etapa…" pula direto para qualquer etapa.
 6. Motoboy: escolha na caixa de entregador. Não é obrigatório para despachar.
 7. "Recusar" ou "Cancelar": o motivo é obrigatório e o cliente vê.
-8. "Pedido por telefone" (ou F9) abre o novo pedido. As outras telas ficam nas abas do topo: Pedidos, Novo pedido, Entregadores, Acerto, Caixa dos motoboys, Kern (pedido automático do convênio de marmitas), Relatórios, Config e Áreas de entrega. O que é venda pelo app fica na entrada "App do delivery" do menu, com as abas Vitrine do app, Cupons, Cashback, Campanhas, Gatilhos automáticos e WhatsApp. O botão "Cardápio" ao lado leva ao cardápio.
+8. "Pedido por telefone" (ou F9) abre o novo pedido. As outras telas ficam nas abas do topo: Pedidos, Novo pedido, Entregadores, Acerto, Caixa dos motoboys, Kern (pedido automático do convênio de marmitas), Relatórios, Config, Áreas de entrega e iFood. O que é venda pelo app fica na entrada "App do delivery" do menu, com as abas Vitrine do app, Cupons, Cashback, Campanhas, Gatilhos automáticos e WhatsApp. O botão "Cardápio" ao lado leva ao cardápio.
 
 **Regras e avisos:**
 - Pedido do app imprime na cozinha ao ser aceito; agendado só imprime ao ir para "em preparo".
@@ -61,6 +61,30 @@ Menu Operação. Precisa da permissão "Delivery".
 - "Este pedido já está pago." / "Este pedido já foi recebido no caixa do salão."
 - "Saldo cliente" exige pedido ligado a cliente cadastrado; senão, receba no caixa do salão vinculando o cliente.
 - No pinpad o valor é o total exato; se mudou: "O total do pedido mudou… Atualize a tela." Se a maquininha cobrou e o caixa falhou, anote o NSU.
+
+## Pedidos do iFood (no Delivery) e a aba iFood (/delivery/ifood)
+
+**Para que serve:** o pedido feito no aplicativo do iFood entra sozinho no Delivery, com a origem "iFood", toca o som e imprime como os outros. O que se faz aqui (aceitar, pronto, saiu) o iFood fica sabendo e avisa o cliente.
+
+**Como fazer:**
+1. Pedido novo do iFood aparece em "Novos" com a etiqueta "iFood nº …". Aceite em até 8 minutos, senão o iFood cancela sozinho. Na aba "iFood" dá para ligar "Aceitar pedido sozinho".
+2. Siga as etapas normalmente: "Mandar pra cozinha", "Marcar como pronto", "Saiu para entrega", "Marcar como entregue". Cada mudança é avisada ao iFood na hora. Se o iFood recusar, a etapa não muda e a tela mostra o motivo.
+3. O pedido aberto mostra o bloco "iFood": código de coleta (o entregador do iFood diz esse código), quem entrega (a casa ou o iFood), o localizador para ligar para o cliente, CPF/CNPJ na nota, pagamento, cupons (e quem paga cada um) e taxas.
+4. Cancelar: use "Cancelar no iFood" (ou "Recusar" no pedido novo). A tela mostra só os motivos que o iFood aceita naquele momento. O pedido sai do quadro quando o iFood confirmar (alguns segundos). Se o iFood recusar o cancelamento, o pedido continua e a tela avisa.
+   - Se aparecer "O iFood não deixa mais cancelar este pedido: lá ele já foi encerrado": se foi entregue, feche a janela e use "Marcar como entregue"; se o pedido não vale mais, use "Cancelar só aqui" (tira do quadro sem mandar nada ao iFood).
+5. Cliente pediu para cancelar pelo iFood: aparece o aviso no pedido com "Aceitar" e "Recusar" (recusar exige o motivo).
+6. Ligar a loja: aba "iFood" → cole o "ID da loja no iFood" (está no Portal do Parceiro do iFood) → "Ligar loja". A loja precisa ter autorizado o aplicativo antes. A chave "Receber pedidos aqui" desliga a entrada dos pedidos nesta tela (não fecha a loja no iFood).
+
+**Regras e avisos:**
+- Pedido do iFood não se edita aqui: itens, valores, endereço e cliente são os do iFood. Não tem "Editar pedido", "Trocar pra retirada", "Alterar cliente" nem "Adicionar itens".
+- O telefone que aparece é o número protegido do iFood (com o localizador); por isso o sistema não manda WhatsApp para esse cliente. Quem avisa o cliente é o iFood.
+- "Pago no iFood": o cliente já pagou tudo no aplicativo. O pedido já entra como pago (não tem "Receber" nem "Desfazer recebimento" e não trava o fechamento do caixa), a via da entrega sai como "PEDIDO PAGO" e o app do entregador não manda cobrar. Pagamento na entrega (dinheiro com troco, cartão) aparece no bloco "iFood" e o boy cobra normalmente.
+- "Entrega do iFood": quem leva é o entregador do iFood; o pedido vai até "pronto" e o iFood cuida do resto. Esse pedido não aparece para os motoboys da casa no app do entregador. Retirada também para em "pronto" até o cliente buscar.
+- Pedido agendado do iFood: o horário de começar o preparo aparece no bloco "iFood". Se o pedido for para a cozinha antes, o iFood só é avisado do preparo quando esse horário chegar.
+- "O sistema ainda está sem as chaves do aplicativo do iFood.": falta configurar as chaves no servidor (fale com o suporte).
+- "Esta loja ainda não autorizou o aplicativo.": autorize o aplicativo no Portal do Parceiro do iFood e tente de novo.
+- O valor pago no aplicativo do iFood NÃO entra no caixa nem no financeiro: o repasse do iFood é lançado à parte. "Marcar como entregue" funciona mesmo se o iFood estiver fora do ar.
+- Em Saúde do sistema aparecem "iFood (loja aberta no aplicativo)" e "Pedidos do iFood": se o sinal do iFood parar em horário de serviço, a loja pode aparecer fechada para o cliente.
 
 ## Novo pedido ("Pedido por telefone", /delivery/novo)
 

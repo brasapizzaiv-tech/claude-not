@@ -8,6 +8,7 @@ import { explicarErro } from "@/lib/erro-amigavel";
 import { DELIVERY_PRONTO_SOME_SEG, type PedidoCozinha } from "@/lib/cozinha-delivery";
 import { agendadoLiberado, lerLibera } from "@/lib/delivery-agendados";
 import { avisarPedido } from "@/lib/whatsapp";
+import { avisarIfoodDepois } from "@/lib/ifood/saida";
 
 const CAMPOS = "id, mesa, sabor, tipo, fracao, quantidade, observacao, status, criado_em, forno_em, pronto_em, garcom";
 
@@ -139,6 +140,8 @@ export async function deliveryPronto(id: string) {
   if (error) return { ok: false as const, mensagem: explicarErro(error) };
   if (!data || data.length === 0) return { ok: false as const, mensagem: "Este pedido já mudou de etapa." };
   await avisarPedido(id, "pronto").catch(() => null);
+  // Pedido do iFood: o iFood avisa o cliente (ou o entregador dele) que está pronto.
+  await avisarIfoodDepois(id);
   revalidatePath("/delivery");
   return { ok: true as const };
 }

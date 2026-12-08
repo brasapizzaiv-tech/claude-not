@@ -31,6 +31,7 @@ export const ABAS_DELIVERY: ConjuntoAbas[] = [
       { rotulo: "Relatórios", href: "/delivery/relatorios" },
       { rotulo: "Config", href: "/delivery/config" },
       { rotulo: "Áreas de entrega", href: "/delivery/areas" },
+      { rotulo: "iFood", href: "/delivery/ifood" },
     ],
   },
   {

@@ -20,6 +20,8 @@ export type ViaEntrega = {
   partes?: { forma: string; valor: number }[] | null;
   /** Cupom com código (ex.: Juntos Sicredi) que o cliente passou no app: a forma e o código. Essa parte não se cobra. */
   cupom?: { forma: string; codigo: string } | null;
+  /** Parte já paga pelo aplicativo de quem vendeu (iFood): a forma. Essa parte não se cobra. */
+  pagoNoApp?: { forma: string } | null;
   pedidoEm: string;            // "27/11 10:03"
   origem: string;
   nome: string;
@@ -197,10 +199,12 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
   else if (d.forma) par(d.forma, brl(total));
   // Cupom com código: o código vai escrito (é com ele que a casa troca o cupom)
   // e só o resto é pra cobrar.
-  const ehCupom = (f: string) => !!d.cupom && f.trim().toLowerCase() === d.cupom.forma.trim().toLowerCase();
+  const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const ehCupom = (f: string) => (!!d.cupom && igual(f, d.cupom.forma)) || (!!d.pagoNoApp && igual(f, d.pagoNoApp.forma));
   const aCobrarPartes = (d.partes ?? []).filter((pt) => !ehCupom(pt.forma));
-  const tudoNoCupom = !!d.cupom && !d.partes?.length && !!d.forma && ehCupom(d.forma);
-  const aCobrar = d.cupom ? (tudoNoCupom ? 0 : aCobrarPartes.reduce((s, pt) => s + pt.valor, 0)) : total;
+  const tudoNoCupom = (!!d.cupom || !!d.pagoNoApp) && !d.partes?.length && !!d.forma && ehCupom(d.forma);
+  const aCobrar = d.cupom || d.pagoNoApp ? (tudoNoCupom ? 0 : aCobrarPartes.reduce((s, pt) => s + pt.valor, 0)) : total;
+  const faixaSemCobrar = d.pagoNoApp && !d.cupom ? "PAGO PELO " + d.pagoNoApp.forma.toUpperCase() : "PAGO COM CUPOM (" + (d.forma ?? "").toUpperCase() + ")";
   if (d.cupom) par("Código do cupom", d.cupom.codigo, true);
   if (d.trocoPara && d.trocoPara > aCobrar && aCobrar > 0) par(`Troco pra ${brl(d.trocoPara)}`, `levar ${brl(d.trocoPara - aCobrar)}`, true);
   y += 2;
@@ -209,7 +213,7 @@ export async function gerarViaEntregaPdf(d: ViaEntrega, larguraMm = 80): Promise
   const cobrar = d.partes?.length
     ? `\nCOBRAR: ${aCobrarPartes.map((pt) => `${pt.forma.toUpperCase()} ${brl(pt.valor)}`).join(" + ")}`
     : d.forma ? `\nCOBRAR: ${d.forma.toUpperCase()}` : "";
-  faixa(d.pago ? "PEDIDO PAGO" : tudoNoCupom ? `PAGO COM CUPOM (${d.forma!.toUpperCase()})\nNÃO COBRAR` : `A RECEBER NA ${d.tipo === "retirada" ? "RETIRADA" : "ENTREGA"}${cobrar}`, 12);
+  faixa(d.pago ? "PEDIDO PAGO" : tudoNoCupom ? `${faixaSemCobrar}\nNÃO COBRAR` : `A RECEBER NA ${d.tipo === "retirada" ? "RETIRADA" : "ENTREGA"}${cobrar}`, 12);
   if (d.observacao) { doc.font("Helvetica-Bold").fontSize(11).text(`Obs.: ${d.observacao}`, pad, y, { width: cw }); y = doc.y + 4; }
 
   if (d.qr) {

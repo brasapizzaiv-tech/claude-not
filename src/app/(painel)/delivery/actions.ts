@@ -26,6 +26,16 @@ import { fimDoTurno } from "@/lib/delivery-so-retirada";
 import { fimDaFalta } from "@/lib/sabor-em-falta";
 import { COLUNAS_META } from "@/lib/meta-tv";
 import { dividir, lerPartes, nomesPartes, somaPartes, type Parte } from "@/lib/pagamento-dividido";
+import { avisarIfood, avisarIfoodDepois } from "@/lib/ifood/saida";
+import { FORMA_IFOOD } from "@/lib/ifood/pedido";
+
+// Pedido do iFood: itens, valores, endereço e cliente são os que o iFood
+// mandou (e é por eles que o iFood repassa o dinheiro). Não se edita aqui.
+const TRAVA_IFOOD = "Este pedido veio do iFood: itens, valores e endereço são os do iFood e não dá pra mudar por aqui. Se precisar, cancele o pedido (ou fale com o cliente pelo iFood).";
+async function ehDoIfood(supabase: Awaited<ReturnType<typeof createClient>>, id: string): Promise<boolean> {
+  const { data } = await supabase.from("delivery_pedidos").select("origem").eq("id", id).maybeSingle();
+  return (data as { origem?: string } | null)?.origem === "ifood";
+}
 
 export type { LinhaPedido, DadosPedidoDelivery } from "@/lib/delivery-core";
 
@@ -118,6 +128,7 @@ export async function editarPedidoDelivery(id: string, d: {
     pix_status: string | null; origem: string | null;
   } | null;
   if (!ped || !ped.comanda_id) return { ok: false, mensagem: "Pedido não encontrado." };
+  if (ped.origem === "ifood") return { ok: false, mensagem: TRAVA_IFOOD };
   if (["saiu", "entregue", "cancelado"].includes(ped.status)) return { ok: false, mensagem: "Este pedido já saiu (ou foi encerrado): não dá mais pra editar." };
   if (!d.nome.trim()) return { ok: false, mensagem: "Informe o nome do cliente." };
 
@@ -311,6 +322,7 @@ export async function trocarParaRetirada(id: string): Promise<{ ok: true } | { o
     desconto: number | null; comanda_id: string | null; pagamentos: unknown; agendado_para: string | null; nome: string | null;
   } | null;
   if (!ped) return { ok: false, mensagem: "Pedido não encontrado." };
+  if (await ehDoIfood(supabase, id)) return { ok: false, mensagem: TRAVA_IFOOD };
   if (ped.tipo === "retirada") return { ok: true };
   if (["saiu", "entregue", "cancelado"].includes(ped.status)) return { ok: false, mensagem: "Este pedido já saiu com o motoboy (ou foi encerrado): não dá mais pra trocar pra retirada." };
   const taxa = Number(ped.taxa_entrega ?? 0);
@@ -388,6 +400,7 @@ export async function adicionarItensRetirada(id: string, itens: { itemId: string
     .eq("id", id).maybeSingle();
   const ped = pedRaw as { status: string; tipo: string; pago: boolean; pix_status: string | null; comanda_id: string | null; pagamentos: unknown; desconto: number | null } | null;
   if (!ped || !ped.comanda_id) return { ok: false, mensagem: "Pedido não encontrado." };
+  if (await ehDoIfood(supabase, id)) return { ok: false, mensagem: TRAVA_IFOOD };
   if (ped.tipo !== "retirada") return { ok: false, mensagem: "Adicionar aqui é só pra retirada. Pedido de entrega: use Editar pedido." };
   if (ped.status === "cancelado") return { ok: false, mensagem: "Este pedido foi cancelado." };
   if (ped.pago) return { ok: false, mensagem: "Este pedido já foi pago. Lance o item novo numa venda no PDV." };
@@ -439,6 +452,20 @@ export async function definirStatusDelivery(id: string, status: string, extra?: 
   const { data: ped } = await supabase.from("delivery_pedidos").select("entregador_id, comanda_id, status, agendado_para, pago, forma_pagamento, cupom_id, origem").eq("id", id).single();
   // Motoboy não é mais obrigatório pra despachar (14/10/2026): convênio como o
   // Kern é levado por quem a casa mandar, sem entregador cadastrado.
+  const doIfood = ped?.origem === "ifood";
+  // iFood: o cancelamento é pedido ao iFood com um dos motivos que ELE aceita
+  // (cancelarPedidoIfood); o pedido só vira cancelado quando o iFood confirma.
+  if (doIfood && status === "cancelado") return { ok: false as const, mensagem: "Pedido do iFood: use \"Cancelar no iFood\" e escolha o motivo da lista." };
+  // iFood: primeiro o iFood fica sabendo (confirmado, em preparo, pronto,
+  // saiu). Se ele recusar, a etapa não muda aqui — senão o board mostraria
+  // aceito um pedido que o iFood vai cancelar sozinho em 8 minutos.
+  // "Entregue" nunca fica preso no iFood (quem conclui lá é o próprio iFood):
+  // avisa o que der e a rotina cobre o resto.
+  if (doIfood && status === "entregue") await avisarIfoodDepois(id);
+  else if (doIfood && status !== "pendente") {
+    const r = await avisarIfood(id, status);
+    if (!r.ok) return { ok: false as const, mensagem: r.mensagem };
+  }
   if (status === "cancelado" && !(extra?.motivo || "").trim()) return { ok: false as const, mensagem: "Informe o motivo do cancelamento." };
   // DEL-06: cancelar pedido JÁ RECEBIDO não devolve o dinheiro nem tira a venda
   // do caixa (nem o fiado/compra da equipe). Antes cancelava calado; agora a
@@ -519,6 +546,15 @@ export async function definirStatusDelivery(id: string, status: string, extra?: 
     const { data: passou } = await supabase.from("delivery_pedidos").update(patch).eq("id", id).in("status", ["pendente", "aceito"]).select("id");
     if (passou && passou.length > 0) await imprimirComandaDoPedido(supabase, id, ped.origem === "convenio" ? "cozinha" : "ambas");
     else await supabase.from("delivery_pedidos").update(patch).eq("id", id);
+  } else if (doIfood && status === "aceito" && ped?.status === "pendente") {
+    // O aviso de "confirmado" do próprio iFood pode chegar no mesmo instante e
+    // aceitar (e imprimir) antes: só segue quem fez a passagem.
+    const { data: passou } = await supabase.from("delivery_pedidos").update(patch).eq("id", id).eq("status", "pendente").select("id");
+    if (!passou || passou.length === 0) {
+      revalidatePath("/delivery");
+      revalidatePath(`/delivery/${id}`);
+      return { ok: true as const };
+    }
   } else {
     await supabase.from("delivery_pedidos").update(patch).eq("id", id);
   }
@@ -581,10 +617,12 @@ export async function definirEntregador(id: string, entregadorId: string | null)
 export async function desfazerRecebimentoDelivery(id: string) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
-  const { data: ped } = await supabase.from("delivery_pedidos").select("id, comanda_id, pago, pix_mov_id, desconto, desconto_caixa").eq("id", id).maybeSingle();
-  const p = ped as { comanda_id: string | null; pago: boolean; pix_mov_id: string | null; desconto: number | null; desconto_caixa: number | null } | null;
+  const { data: ped } = await supabase.from("delivery_pedidos").select("id, comanda_id, pago, pix_mov_id, desconto, desconto_caixa, origem, forma_pagamento").eq("id", id).maybeSingle();
+  const p = ped as { comanda_id: string | null; pago: boolean; pix_mov_id: string | null; desconto: number | null; desconto_caixa: number | null; origem: string | null; forma_pagamento: string | null } | null;
   if (!p) return { ok: false as const, mensagem: "Pedido não encontrado." };
   if (!p.pago) return { ok: false as const, mensagem: "Este pedido não está recebido. Atualize a tela." };
+  // Pago pelo app do iFood: não houve recebimento no caixa pra desfazer.
+  if (p.origem === "ifood" && p.forma_pagamento === FORMA_IFOOD) return { ok: false as const, mensagem: "Este pedido foi pago pelo app do iFood: não tem recebimento no caixa pra desfazer." };
   if (p.pix_mov_id) return { ok: false as const, mensagem: "Foi pago no Pix do app: esse dinheiro já caiu na conta e não dá pra desfazer aqui." };
   // O desconto dado na tela de pagamento sai junto: ele dependia da forma (5% do
   // dinheiro, funcionário 30% ou 20%) e o próximo recebimento pode ser em outra.
@@ -807,6 +845,7 @@ export async function alterarClientePedido(id: string, d: {
   if (fone.length < 10 || fone.length > 11) return { ok: false, mensagem: "Telefone com DDD, ex.: 51 99999-9999." };
 
   const supabase = await createClient();
+  if (await ehDoIfood(supabase, id)) return { ok: false, mensagem: TRAVA_IFOOD };
   const { data: pedRaw } = await supabase.from("delivery_pedidos")
     .select("id, status, tipo, cliente_id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, area_nome")
     .eq("id", id).maybeSingle();

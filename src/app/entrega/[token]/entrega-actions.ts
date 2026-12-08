@@ -5,6 +5,8 @@
 // pedidos de entrega que dizem respeito a ele.
 import { createAdminClient } from "@/lib/supabase/admin";
 import { avisarPedido } from "@/lib/whatsapp";
+import { avisarIfoodDepois } from "@/lib/ifood/saida";
+import { FORMA_IFOOD } from "@/lib/ifood/pedido";
 import { acertoDoDia, type EntregaAcerto } from "@/lib/entregador-pagamento";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
 import { codigoDaForma } from "@/lib/formas-pagamento";
@@ -74,7 +76,9 @@ export type EntregaBoy = {
   entregador_id: string | null; area_nome: string | null;
 };
 
-const CAMPOS = "id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, lat, lng, status, forma_pagamento, pagamentos, pagamento_codigo, troco_para, pago, taxa_entrega, taxa_motoboy, desconto, previsao_em, agendado_para, saiu_em, entregue_em, observacao, recebido_forma, recebido_valor, entregador_id, area_id, area_nome, numero_turno, pdv_comandas(numero)";
+const CAMPOS = "id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, lat, lng, status, forma_pagamento, pagamentos, pagamento_codigo, troco_para, pago, taxa_entrega, taxa_motoboy, desconto, previsao_em, agendado_para, saiu_em, entregue_em, observacao, recebido_forma, recebido_valor, entregador_id, area_id, area_nome, numero_turno, origem, ifood, pdv_comandas(numero)";
+// Entrega feita pelo entregador do iFood: não é corrida da casa.
+const entregaDoIfood = (r: Record<string, unknown>) => (r.ifood as { entregaPor?: string } | null | undefined)?.entregaPor === "ifood";
 
 type Row = Record<string, unknown> & { comanda_id: string | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
 
@@ -98,8 +102,11 @@ async function montar(rows: Row[]): Promise<EntregaBoy[]> {
     // cobra só o resto. Cupom cobrindo tudo: nada a cobrar.
     const totalPed = r2(sub + Number(g("taxa_entrega") ?? 0) - Number(g("desconto") ?? 0));
     const partes = lerPartes(g("pagamentos"));
-    const vale = parteDoVale(partes, formasCad);
-    const tudoNoCupom = !partes && !!codigoDaForma(g("forma_pagamento") as string | null, formasCad);
+    // iFood: o que o cliente pagou pelo app do iFood ninguém cobra na porta
+    // (vale como o cupom: tudo pago = nada a cobrar; pago em parte = cobra o resto).
+    const doIfood = g("origem") === "ifood";
+    const vale = (doIfood ? partes?.find((x) => x.forma === FORMA_IFOOD) : null) ?? parteDoVale(partes, formasCad);
+    const tudoNoCupom = !partes && (doIfood ? g("forma_pagamento") === FORMA_IFOOD : !!codigoDaForma(g("forma_pagamento") as string | null, formasCad));
     const resto = partes && vale ? partes.filter((x) => x !== vale) : partes;
     const cobrar = g("pago") || tudoNoCupom ? 0 : vale ? r2(Math.max(0, totalPed - vale.valor)) : totalPed;
     return {
@@ -149,7 +156,7 @@ export async function minhasEntregas(token: string) {
   return {
     boy: b,
     minhas: await montar((minhas as Row[]) ?? []),
-    disponiveis: await montar((livres as Row[]) ?? []),
+    disponiveis: await montar(((livres as Row[]) ?? []).filter((r) => !entregaDoIfood(r))),
     entreguesHoje: await montar((feitas as Row[]) ?? []),
   };
 }
@@ -200,12 +207,13 @@ export async function sairComEntregas(token: string, ids: string[]) {
   const admin = createAdminClient();
   const lista = (ids ?? []).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
   if (!lista.length) return { ok: false as const, mensagem: "Marque pelo menos uma entrega." };
-  const { data: peds } = await admin.from("delivery_pedidos").select("id, status, entregador_id, area_id, taxa_motoboy").in("id", lista);
+  const { data: peds } = await admin.from("delivery_pedidos").select("id, status, entregador_id, area_id, taxa_motoboy, ifood").in("id", lista);
   const agora = new Date().toISOString();
   let n = 0;
-  for (const p of (peds as { id: string; status: string; entregador_id: string | null; area_id: string | null; taxa_motoboy: number | null }[]) ?? []) {
+  for (const p of (peds as { id: string; status: string; entregador_id: string | null; area_id: string | null; taxa_motoboy: number | null; ifood: unknown }[]) ?? []) {
     if (p.entregador_id && p.entregador_id !== b.id) continue;
     if (!["aceito", "em_preparo", "pronto"].includes(p.status)) continue;
+    if (entregaDoIfood(p)) continue; // quem leva é o entregador do iFood
     let taxaBoy = p.taxa_motoboy != null ? Number(p.taxa_motoboy) : null;
     if (taxaBoy == null && p.area_id) {
       const { data: a } = await admin.from("delivery_areas").select("taxa_motoboy").eq("id", p.area_id).maybeSingle();
@@ -215,6 +223,7 @@ export async function sairComEntregas(token: string, ids: string[]) {
     if (taxaBoy == null) taxaBoy = b.valor_tele ?? 0;
     await admin.from("delivery_pedidos").update({ entregador_id: b.id, status: "saiu", saiu_em: agora, taxa_motoboy: taxaBoy }).eq("id", p.id);
     await avisarPedido(p.id, "saiu");
+    await avisarIfoodDepois(p.id); // pedido do iFood com entrega da casa: "saiu pra entrega"
     n++;
   }
   return { ok: true as const, n };

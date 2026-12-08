@@ -8,6 +8,7 @@ import { lerPartes } from "@/lib/pagamento-dividido";
 import { lerCidades } from "@/lib/delivery-cidades";
 import { conveniosDoCaixa, equipeDoCaixa, fiadoDoCliente } from "@/lib/caixa-dados-server";
 import { pixConfigurado } from "@/lib/pix";
+import type { DadosIfood } from "../ifood-ui";
 
 export const metadata = { title: "Pedido · Delivery" };
 
@@ -24,7 +25,8 @@ export default async function DeliveryDetalhePage({ params }: { params: Promise<
 
   const p = ped as Record<string, unknown> & { comanda_id: string | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
 
-  const tel = (p.telefone as string) ?? "___";
+  // iFood: o telefone é um 0800 igual pra todo mundo, não serve pra achar o histórico do cliente.
+  const tel = p.origem === "ifood" ? "___" : (p.telefone as string) ?? "___";
   const [{ data: itensRaw }, { data: entregadores }, colaboradores, { data: histRows, count: histCount }, { data: cfg }, convenios, fiado] = await Promise.all([
     p.comanda_id
       ? supabase.from("pdv_comanda_itens").select("descricao, qtd, preco_unit, pago").eq("comanda_id", p.comanda_id).order("criado_em")
@@ -89,6 +91,7 @@ export default async function DeliveryDetalhePage({ params }: { params: Promise<
     itens,
     historicoCliente: histCount ?? 0,
     historico,
+    ifood: p.origem === "ifood" ? { numero: (p.ifood_numero as string | null) ?? null, dados: ((p.ifood as DadosIfood | null) ?? {}) } : null,
   };
 
   return (

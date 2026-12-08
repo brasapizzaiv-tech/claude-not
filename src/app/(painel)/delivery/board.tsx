@@ -11,6 +11,7 @@ import { definirStatusDelivery, definirEntregador, reimprimirDelivery } from "./
 import { createClient } from "@/lib/supabase/client";
 import { META_DELIVERY_MIN, pedidoAtrasado } from "@/lib/delivery-atraso";
 import { ListaPedidos } from "./lista";
+import { CancelarIfood } from "./ifood-ui";
 import { PIX_AVISO_MIN, PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { opcoesCom } from "@/lib/delivery-tempos";
 import { lerPartes, nomesPartes } from "@/lib/pagamento-dividido";
@@ -73,6 +74,9 @@ export type PedidoBoard = {
   lat: number | null;
   lng: number | null;
   observacao?: string | null;
+  /** Pedido do iFood: o número de lá e o que a tela precisa do resumo. */
+  ifood_numero?: string | null;
+  ifood?: { codigoColeta?: string | null; entregaPor?: string | null } | null;
 };
 export type EntregadorOpt = { id: string; nome: string };
 
@@ -98,6 +102,7 @@ const ORIGEM: Record<string, { label: string; icone: NomeIcone }> = {
   telefone: { label: "Telefone", icone: "telefone" },
   balcao: { label: "Balcão", icone: "loja" },
   convenio: { label: "Convênio", icone: "empresa" },
+  ifood: { label: "iFood", icone: "viagem" },
 };
 // Cor do cartão por etapa (visão Cards, pedido do Rafael 27/11/2026: todos os
 // pedidos juntos e a etapa pela cor). Só tokens: fundo da faixa + contorno.
@@ -142,7 +147,11 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
   const etapaTxt = p.status === "pendente" && p.forma_pagamento === "Pix online" && !p.pago ? "Esperando o Pix" : p.status === "pronto" && p.tipo === "retirada" ? "Pronto pra retirar" : p.status === "entregue" && p.tipo === "retirada" ? "Retirado" : ROTULO_ETAPA[p.status] ?? st.label;
   // Começa no tempo do topo do Delivery (retirada ou entrega).
   const [tempo, setTempo] = useState(p.tempoPadrao ?? 40);
+  // iFood: quem cancela é o iFood, com um motivo da lista dele.
+  const doIfood = p.origem === "ifood";
+  const [cancelandoIfood, setCancelandoIfood] = useState(false);
   async function recusar() {
+    if (doIfood) { setCancelandoIfood(true); return; }
     const motivo = await perguntar("Motivo pra recusar/cancelar este pedido (o cliente vai ver):", "", { perigo: true, okTexto: "Cancelar o pedido", obrigatorio: true });
     if (motivo && motivo.trim()) avancar({ ...p, status: "__cancelar" } as PedidoBoard, { motivo: motivo.trim() });
   }
@@ -171,8 +180,17 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
           </span>
           <span>·</span>
           <span className="whitespace-nowrap">{lerPartes(p.pagamentos) ? nomesPartes(lerPartes(p.pagamentos)!) : p.forma_pagamento ?? "—"}</span>
-          {!p.pago && <span className="whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 font-semibold text-aviso-texto">{p.status === "entregue" && p.entregadorNome ? `com ${p.entregadorNome}` : "a receber"}</span>}
+          {doIfood && p.forma_pagamento === "iFood" && !lerPartes(p.pagamentos)
+            ? <span className="pilula pilula-ok whitespace-nowrap">pago no iFood</span>
+            : !p.pago && <span className="whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 font-semibold text-aviso-texto">{p.status === "entregue" && p.entregadorNome ? `com ${p.entregadorNome}` : "a receber"}</span>}
         </div>
+        {doIfood && (
+          <div className="mt-1.5 flex flex-wrap gap-1 text-xs">
+            <span className="pilula pilula-grafite font-numero">iFood nº {p.ifood_numero ?? "?"}</span>
+            {p.ifood?.codigoColeta && <span className="pilula font-numero">coleta {p.ifood.codigoColeta}</span>}
+            {p.ifood?.entregaPor === "ifood" && <span className="pilula pilula-info">entrega do iFood</span>}
+          </div>
+        )}
         <div className="mt-1.5 text-sm">
           {p.tipo === "retirada" ? (
             <span className="inline-flex items-center gap-1 font-medium text-texto-suave"><Icone nome="loja" tamanho={13} /> Retirada no balcão</span>
@@ -197,6 +215,7 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
           )}
       </Link>
 
+      {cancelandoIfood && <CancelarIfood pedidoId={p.id} aoFechar={() => setCancelandoIfood(false)} />}
       {/* Duas linhas: a ação principal inteira em cima (o texto não quebra numa
           coluna estreita) e etapa/motoboy/imprimir embaixo (27/11/2026). */}
       <div className="mt-2 space-y-1.5 border-t border-borda pt-2">
