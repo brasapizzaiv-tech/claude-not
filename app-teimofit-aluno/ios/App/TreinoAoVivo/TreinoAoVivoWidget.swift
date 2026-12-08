@@ -8,14 +8,15 @@ import WidgetKit
 // o descanso programado do exercício; EMBAIXO o tempo total do treino.
 //
 //   tela bloqueada:  [haltere] Treino A · 5 de 9 exercícios
-//                    DESCANSO · VOLTA 4                      ( Volta )
+//                    DESCANSO · DEPOIS SÉRIE 2 DE 3       ( Descanso )
 //                    0:45                 ← o descanso, para trás
 //                    TOTAL 32:10
 //                    ▓▓▓▓▓▓▓▓▓▓░░░░░░░░
 //
 //   - acabou o descanso: "HORA DA PRÓXIMA SÉRIE" e o tempo passado dele;
 //   - exercício sem descanso programado: a volta conta para a frente;
-//   - o botão "Volta" (iOS 17+) começa uma volta nova sem desbloquear.
+//   - o botão "Descanso" (iOS 17+) começa uma volta nova sem desbloquear.
+//   - desde 08/12/2026 o rótulo diz a SÉRIE ("SÉRIE 2 DE 3"), não "VOLTA 2".
 //
 //   Dynamic Island:  fechada = haltere + a volta (descanso) contando;
 //                    aberta (toque longo) = volta, total e o botão.
@@ -63,20 +64,30 @@ enum Fase {
         }
     }
 
+    /// "SÉRIE 2 DE 3" — no descanso, a série que vem depois dele. Era "VOLTA 2",
+    /// que o aluno não entendia (Rafael, 08/12/2026): o que ele conta é a série.
+    private static func serie(_ e: TreinoAtributos.ContentState) -> String? {
+        guard let n = e.serie else { return nil }
+        if let total = e.series { return "SÉRIE \(n) DE \(total)" }
+        return "SÉRIE \(n)"
+    }
+
     /// Para o relógio: cabe numa linha.
-    func rotuloCurto(_ volta: Int) -> String {
+    func rotuloCurto(_ e: TreinoAtributos.ContentState) -> String {
+        let s = Fase.serie(e)
         switch self {
-        case .descanso: return "DESCANSO · VOLTA \(volta)"
-        case .acabou: return "PRÓXIMA SÉRIE · VOLTA \(volta)"
-        case .livre: return "VOLTA \(volta)"
+        case .descanso: return s.map { "DESCANSO · \($0)" } ?? "DESCANSO"
+        case .acabou: return s.map { "HORA DA \($0)" } ?? "HORA DA PRÓXIMA SÉRIE"
+        case .livre: return s ?? "TEMPO DA SÉRIE"
         }
     }
 
-    func rotulo(_ volta: Int) -> String {
+    func rotulo(_ e: TreinoAtributos.ContentState) -> String {
+        let s = Fase.serie(e)
         switch self {
-        case .descanso: return "DESCANSO · VOLTA \(volta)"
-        case .acabou: return "HORA DA PRÓXIMA SÉRIE · VOLTA \(volta)"
-        case .livre: return "VOLTA \(volta)"
+        case .descanso: return s.map { "DESCANSO · DEPOIS \($0)" } ?? "DESCANSO"
+        case .acabou: return s.map { "HORA DA \($0)" } ?? "HORA DA PRÓXIMA SÉRIE"
+        case .livre: return s ?? "TEMPO DA SÉRIE"
         }
     }
 }
@@ -114,7 +125,7 @@ struct TreinoAoVivoWidget: Widget {
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(fase.rotulo(contexto.state.volta))
+                        Text(fase.rotulo(contexto.state))
                             .font(.caption2.weight(.semibold))
                             .foregroundColor(apoio)
                             .lineLimit(1)
@@ -220,7 +231,7 @@ struct Relogio: View {
                     .font(.caption2)
                     .foregroundColor(apoio)
                     .lineLimit(1)
-                Text(fase.rotuloCurto(estado.volta))
+                Text(fase.rotuloCurto(estado))
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundColor(apoio)
                     .lineLimit(1)
@@ -286,7 +297,7 @@ struct TelaBloqueada: View {
                     .font(.subheadline)
 
                     // Em cima e grande: a volta (o descanso, para trás).
-                    Text(fase.rotulo(estado.volta))
+                    Text(fase.rotulo(estado))
                         .font(.caption.weight(.semibold))
                         .foregroundColor(apoio)
                         .lineLimit(1)
@@ -331,7 +342,7 @@ struct Barra: View {
     }
 }
 
-/// O botão redondo "Volta", como o do cronômetro do iPhone. Só existe do
+/// O botão redondo "Descanso" (era "Volta" até 08/12/2026), como o do cronômetro do iPhone. Só existe do
 /// iOS 17 em diante (antes, a tela bloqueada não tinha botão).
 struct BotaoVolta: View {
     let tamanho: CGFloat
@@ -339,14 +350,16 @@ struct BotaoVolta: View {
     var body: some View {
         if #available(iOS 17.0, *) {
             Button(intent: NovaVoltaIntent()) {
-                Text("Volta")
-                    .font(.system(size: tamanho * 0.26, weight: .semibold))
+                Text("Descanso")
+                    .font(.system(size: tamanho * 0.2, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .foregroundColor(.white)
                     .frame(width: tamanho, height: tamanho)
                     .background(Circle().fill(Color.white.opacity(0.2)))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Nova volta")
+            .accessibilityLabel("Começar o descanso")
         }
     }
 }

@@ -31,10 +31,10 @@ import org.json.JSONObject;
  * o descanso programado do exercício; embaixo o tempo total:
  *
  *   Treino A · 5 de 9 exercícios
- *   DESCANSO · VOLTA 4
+ *   DESCANSO · DEPOIS SÉRIE 2 DE 3
  *   0:45                        ← o descanso, para trás (grande)
  *   TOTAL 32:10
- *   ▓▓▓▓▓▓▓▓░░░░░░             [ VOLTA ]  ← botão: volta nova sem abrir o app
+ *   ▓▓▓▓▓▓▓▓░░░░░░             [ DESCANSO ]  ← botão: volta nova sem abrir o app
  *
  * Acabou o descanso: "HORA DA PRÓXIMA SÉRIE" e o tempo passado dele.
  * Exercício sem descanso programado: a volta conta para a frente.
@@ -70,7 +70,7 @@ public class TreinoAoVivoPlugin extends Plugin {
     private final Handler relogio = new Handler(Looper.getMainLooper());
     private final Runnable fimDoDescanso = this::publicar;
 
-    /** O botão "Volta" da notificação chega aqui (só de dentro do app). */
+    /** O botão "Descanso" (era "Volta") da notificação chega aqui (só de dentro do app). */
     private final BroadcastReceiver botaoVolta = new BroadcastReceiver() {
         @Override
         public void onReceive(Context ctx, Intent intent) {
@@ -91,6 +91,10 @@ public class TreinoAoVivoPlugin extends Plugin {
     private long descansoSeg = 0;
     private int volta = 1;
     private long voltaInicio = 0;
+    /** A série da vez e quantas são (0 = não sabe). Desde 08/12/2026 o
+     *  rótulo diz "SÉRIE 2 DE 3", não "VOLTA 2" (o aluno conta séries). */
+    private int serie = 0;
+    private int series = 0;
     /** Quando o descanso desta volta acaba (ms; 0 = volta sem descanso). */
     private long fimDescanso = 0;
 
@@ -129,6 +133,8 @@ public class TreinoAoVivoPlugin extends Plugin {
         Object a = call.getData().opt("atual");
         atual = (a instanceof String && !((String) a).isEmpty()) ? (String) a : null;
         descansoSeg = Math.max(0, numero(call, "descansoSeg", 0));
+        serie = (int) Math.max(0, numero(call, "serie", 0));
+        series = (int) Math.max(0, numero(call, "series", 0));
         // Treino novo: volta 1, contando junto com o treino, sem descanso.
         if (!ativo || !sessao.equals(sessaoId)) {
             volta = 1;
@@ -237,16 +243,17 @@ public class TreinoAoVivoPlugin extends Plugin {
         boolean descansando = fimDescanso > agora;
         String rotulo;
         int relogioVolta = recurso("volta", "id");
+        String daSerie = serie <= 0 ? null : (series > 0 ? "SÉRIE " + serie + " DE " + series : "SÉRIE " + serie);
         if (descansando) {
-            rotulo = "DESCANSO · VOLTA " + volta;
+            rotulo = daSerie == null ? "DESCANSO" : "DESCANSO · DEPOIS " + daSerie;
             v.setChronometer(relogioVolta, base(fimDescanso), null, true);
             v.setChronometerCountDown(relogioVolta, true);
         } else if (fimDescanso > 0) {
-            rotulo = "HORA DA PRÓXIMA SÉRIE · VOLTA " + volta;
+            rotulo = daSerie == null ? "HORA DA PRÓXIMA SÉRIE" : "HORA DA " + daSerie;
             v.setChronometer(relogioVolta, base(fimDescanso), null, true);
             v.setChronometerCountDown(relogioVolta, false);
         } else {
-            rotulo = "VOLTA " + volta;
+            rotulo = daSerie == null ? "TEMPO DA SÉRIE" : daSerie;
             v.setChronometer(relogioVolta, base(voltaInicio), null, true);
             v.setChronometerCountDown(relogioVolta, false);
         }
@@ -292,7 +299,7 @@ public class TreinoAoVivoPlugin extends Plugin {
             .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(tela("notificacao_treino_pequena", false, titulo))
             .setCustomBigContentView(tela("notificacao_treino", true, titulo))
-            .addAction(new NotificationCompat.Action(0, "Volta", botao))
+            .addAction(new NotificationCompat.Action(0, "Descanso", botao))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)

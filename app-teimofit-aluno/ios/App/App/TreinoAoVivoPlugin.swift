@@ -104,7 +104,8 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
             atual: atualLimpo, serie: serieLimpa, series: seriesLimpa, descansoSeg: descansoLimpo,
             serieTexto: call.getString("serieTexto"), proximo: call.getString("proximo"),
             exercicioId: call.getString("exercicioId"), aerobico: call.getBool("aerobico") ?? false,
-            plano: call.getString("plano"), serieIndex: numero(call, "serieIndex").map { Int($0) }
+            plano: call.getString("plano"), serieIndex: numero(call, "serieIndex").map { Int($0) },
+            acessorio: call.getString("acessorio"), proximoAcessorio: call.getString("proximoAcessorio")
         )
 
         #if canImport(ActivityKit)
@@ -252,7 +253,7 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
     func mostrar(sessaoId: String, nome: String, inicio: Date, feitos: Int, total: Int,
                  atual: String?, serie: Int?, series: Int?, descansoSeg: Int?,
                  serieTexto: String?, proximo: String?, exercicioId: String?, aerobico: Bool,
-                 plano: String?, serieIndex: Int?) {
+                 plano: String?, serieIndex: Int?, acessorio: String?, proximoAcessorio: String?) {
         fila.async {
             let novo = (self.estado["sessaoId"] as? String) != sessaoId
             if novo {
@@ -275,6 +276,9 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
             self.estado["aerobico"] = aerobico
             self.estado["plano"] = plano ?? ""
             self.estado["serieIndex"] = serieIndex ?? -1
+            // O acessório do exercício ("barra neutra"), 08/12/2026.
+            self.estado["acessorio"] = acessorio ?? ""
+            self.estado["proximoAcessorio"] = proximoAcessorio ?? ""
             self.enviar()
             if novo { self.abrirNoRelogio() }
         }

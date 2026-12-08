@@ -26,15 +26,19 @@ final class Delegado: NSObject, WKApplicationDelegate {
 }
 
 private let verde = Color(red: 0xBE / 255, green: 0xF2 / 255, blue: 0x64 / 255)
+private let tintaNoVerde = Color(red: 0x0B / 255, green: 0x1A / 255, blue: 0x00 / 255)
+private let cinza = Color(white: 0.17)
 private let apoio = Color.white.opacity(0.7)
 
-// A tela do treino no relógio (3ª versão, fotos do Rafael de 03/12): TUDO NO
-// MESMO LUGAR em todo exercício — o nome tem sempre o espaço de duas linhas
-// (a letra diminui se precisar), a linha da série tem uma, e o descanso, o
-// total e a linha de baixo não pulam. Embaixo, os botões: "Descanso" (à
-// esquerda) e "Próxima série" (à direita, também o toque duplo); no
-// aeróbico, "Iniciar"/"Terminar" a esteira. Na troca de máquina (08/12),
-// o nome é o do PRÓXIMO exercício e o botão da direita vira ▶ "Começar".
+// A tela do treino no relógio (4ª versão, prévia aprovada pelo Rafael em
+// 08/12/2026): TUDO NO MESMO LUGAR em todo exercício — o nome com o espaço
+// de duas linhas (a letra diminui se precisar) e a linha da série com o
+// acessório; NO MEIO, o rótulo ("SÉRIE 1 DE 3"; era "VOLTA 1"), o
+// cronômetro grande e o total; EMBAIXO, dois botões grandes com nome
+// ("Descanso" e "Feito", que é também o toque duplo) — os redondos dos
+// cantos eram pequenos para acertar no treino. Na troca de máquina, o nome
+// é o do PRÓXIMO exercício, "Pegue: <acessório>" e um botão só, ▶ "Começar".
+// No aeróbico, "Iniciar"/"Terminar" a esteira.
 struct TelaDoTreino: View {
     @EnvironmentObject private var treino: Treino
     @Environment(\.isLuminanceReduced) private var pulsoBaixo
@@ -47,78 +51,33 @@ struct TelaDoTreino: View {
                         .font(.system(size: 15, weight: .semibold))
                         .lineLimit(2)
                         .minimumScaleFactor(0.65)
-                        .frame(maxWidth: .infinity, minHeight: 38, maxHeight: 38, alignment: .topLeading)
-                    Text(linhaDaSerie(e))
+                        .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36, alignment: .topLeading)
+                    linhaDaSerie(e)
                         .font(.system(size: 12))
                         .foregroundColor(apoio)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .frame(height: 15, alignment: .leading)
 
-                    // Os números são desenhados aqui, de segundo em segundo:
-                    // o estilo de timer do sistema vira "<1 minuto" com o
-                    // pulso baixo.
-                    TimelineView(.periodic(from: .now, by: 1)) { contexto in
+                    // Os números são desenhados aqui, de segundo em segundo, no
+                    // compasso do INÍCIO DO TREINO (ver Numeros): o estilo de
+                    // timer do sistema vira "<1 minuto" com o pulso baixo.
+                    TimelineView(.periodic(from: e.inicio, by: 1)) { contexto in
                         Numeros(estado: e, agora: contexto.date, pulsoBaixo: pulsoBaixo,
                                 batimentos: treino.batimentos, calorias: treino.calorias,
                                 esteira: e.aerobico ? treino.esteira : nil,
                                 distancia: treino.distancia,
                                 feito: treino.exercicioFeitoAqui(e),
-                                troca: treino.troca != nil)
+                                troca: treino.troca != nil,
+                                serie: serieDaVez(e))
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 2)
 
-                    Text(linhaDeBaixo(e))
-                        .font(.system(size: 11))
-                        .foregroundColor(apoio)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(height: 14, alignment: .leading)
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 2)
+                    botoes(e)
                 }
-                .toolbar {
-                    ToolbarItemGroup(placement: .bottomBar) {
-                        if e.aerobico {
-                            Spacer()
-                            if treino.esteira == nil {
-                                Button { treino.iniciarEsteira() } label: {
-                                    Image(systemName: "play.fill")
-                                }
-                                .tint(verde)
-                                .accessibilityLabel("Iniciar a esteira")
-                                .modifier(ToqueDuplo())
-                            } else {
-                                Button { treino.terminarEsteira() } label: {
-                                    Image(systemName: "stop.fill")
-                                }
-                                .tint(.red)
-                                .accessibilityLabel("Terminar a esteira")
-                                .modifier(ToqueDuplo())
-                            }
-                        } else {
-                            Button { treino.descanso() } label: {
-                                Image(systemName: "timer")
-                            }
-                            .accessibilityLabel("Começar o descanso")
-                            Spacer()
-                            if treino.troca != nil {
-                                Button { treino.comecarProximo() } label: {
-                                    Image(systemName: "play.fill")
-                                }
-                                .tint(verde)
-                                .accessibilityLabel("Começar o próximo exercício")
-                                .modifier(ToqueDuplo())
-                            } else {
-                                Button { treino.proximaSerie() } label: {
-                                    Image(systemName: "checkmark")
-                                }
-                                .tint(verde)
-                                .disabled(treino.exercicioFeitoAqui(e) || e.plano.isEmpty)
-                                .accessibilityLabel("Próxima série")
-                                .modifier(ToqueDuplo())
-                            }
-                        }
-                    }
-                }
+                .ignoresSafeArea(.container, edges: .bottom)
             }
         } else {
             VStack(spacing: 8) {
@@ -134,6 +93,32 @@ struct TelaDoTreino: View {
         }
     }
 
+    @ViewBuilder
+    private func botoes(_ e: EstadoDoTreino) -> some View {
+        HStack(spacing: 6) {
+            if e.aerobico {
+                if treino.esteira == nil {
+                    BotaoGrande(icone: "play.fill", texto: "Iniciar", fundo: verde, tinta: tintaNoVerde,
+                                descricao: "Iniciar a esteira", principal: true) { treino.iniciarEsteira() }
+                } else {
+                    BotaoGrande(icone: "stop.fill", texto: "Terminar", fundo: .red, tinta: .white,
+                                descricao: "Terminar a esteira", principal: true) { treino.terminarEsteira() }
+                }
+            } else if treino.troca != nil {
+                BotaoGrande(icone: "play.fill", texto: "Começar", fundo: verde, tinta: tintaNoVerde,
+                            descricao: "Começar o próximo exercício", principal: true) { treino.comecarProximo() }
+            } else {
+                BotaoGrande(icone: "timer", texto: "Descanso", fundo: cinza, tinta: .white,
+                            descricao: "Começar o descanso") { treino.descanso() }
+                let semSerie = treino.exercicioFeitoAqui(e) || e.plano.isEmpty
+                BotaoGrande(icone: "checkmark", texto: "Feito", fundo: verde, tinta: tintaNoVerde,
+                            descricao: "Série feita", principal: true) { treino.proximaSerie() }
+                    .disabled(semSerie)
+                    .opacity(semSerie ? 0.4 : 1)
+            }
+        }
+    }
+
     /// O exercício da vez; na troca, o próximo (com o iPhone bloqueado ele
     /// ainda não mandou o próximo: aí o nome vem do "Depois").
     private func nomeNaTela(_ e: EstadoDoTreino) -> String {
@@ -144,40 +129,85 @@ struct TelaDoTreino: View {
         return e.atual ?? e.nome
     }
 
-    /// "Série 2 de 3 · 2x10 · 7 kg"; na troca, "A seguir · Série 1 de 3 · ...".
-    private func linhaDaSerie(_ e: EstadoDoTreino) -> String {
+    /// "2x10 · 40 kg · barra neutra" (o acessório em verde); na troca,
+    /// "Pegue: triângulo" (ou "A seguir · 2x10 · 40 kg").
+    private func linhaDaSerie(_ e: EstadoDoTreino) -> Text {
         if let t = treino.troca {
-            if e.exercicioId == t.exercicioId { return "A seguir · vá para a máquina" }
-            return "A seguir · " + linhaDoExercicio(e)
+            let jaVeio = e.exercicioId != t.exercicioId
+            if let a = jaVeio ? e.acessorio : e.proximoAcessorio {
+                return Text("Pegue: ") + Text(a).foregroundColor(verde)
+            }
+            if !jaVeio { return Text("A seguir · vá para a máquina") }
+            return Text("A seguir · " + linhaDoExercicio(e))
         }
-        return linhaDoExercicio(e)
+        let base = linhaDoExercicio(e)
+        guard let a = e.acessorio else { return Text(base) }
+        return Text(base.isEmpty ? "" : base + " · ") + Text(a).foregroundColor(verde)
     }
 
-    /// A série da vez, com o que foi feito aqui.
+    /// A série da vez em texto ("2x10 · 7 kg"), com o que foi feito aqui.
     private func linhaDoExercicio(_ e: EstadoDoTreino) -> String {
         if e.aerobico { return e.serieTexto ?? "Aeróbico" }
         if treino.exercicioFeitoAqui(e) { return "Todas as séries feitas" }
-        if let p = treino.posDaVez(e), p < e.plano.count {
-            let texto = e.plano[p].texto
-            let serie = "Série \(p + 1) de \(e.plano.count)"
-            return texto.isEmpty ? serie : serie + " · " + texto
+        if let p = treino.posDaVez(e), p < e.plano.count, !e.plano[p].texto.isEmpty {
+            return e.plano[p].texto
         }
-        var partes: [String] = []
-        if let s = e.serie, let n = e.series { partes.append("Série \(s) de \(n)") }
-        if let t = e.serieTexto { partes.append(t) }
-        return partes.isEmpty ? "\(e.feitos) de \(e.total) exercícios" : partes.joined(separator: " · ")
+        if let t = e.serieTexto { return t }
+        return "Exercício \(min(e.feitos + 1, max(e.total, 1))) de \(e.total)"
     }
 
-    /// "Exercício 9 de 12 · Depois: Remada".
-    private func linhaDeBaixo(_ e: EstadoDoTreino) -> String {
-        if let t = treino.troca, !t.nome.isEmpty { return "Feito: " + t.nome }
-        let n = "Exercício \(min(e.feitos + 1, max(e.total, 1))) de \(e.total)"
-        if let proximo = e.proximo { return n + " · Depois: " + proximo }
-        return n
+    /// "SÉRIE 2 DE 3" — a da vez (no descanso, a que vem depois dele).
+    private func serieDaVez(_ e: EstadoDoTreino) -> String? {
+        if e.aerobico { return nil }
+        if let p = treino.posDaVez(e), !e.plano.isEmpty {
+            return "SÉRIE \(min(p + 1, e.plano.count)) DE \(e.plano.count)"
+        }
+        if let s = e.serie, let n = e.series { return "SÉRIE \(s) DE \(n)" }
+        return nil
     }
 }
 
-/// O descanso (ou a esteira) grande, o total, batimentos e calorias.
+/// Os botões de baixo: grandes, com o nome escrito (pedido do Rafael,
+/// 08/12/2026 — os redondos dos cantos eram difíceis de acertar).
+private struct BotaoGrande: View {
+    let icone: String
+    let texto: String
+    let fundo: Color
+    let tinta: Color
+    let descricao: String
+    /// O botão principal da tela: é ele que o toque duplo aperta.
+    var principal = false
+    let acao: () -> Void
+
+    var body: some View {
+        Button(action: acao) {
+            HStack(spacing: 4) {
+                Image(systemName: icone)
+                    .font(.system(size: 15, weight: .bold))
+                Text(texto)
+                    .font(.system(size: 15, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundColor(tinta)
+            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
+            .background(Capsule().fill(fundo))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(descricao)
+        .modifier(ToqueDuplo(ligado: principal))
+    }
+}
+
+/// O rótulo, o cronômetro grande (no meio), o total, batimentos e calorias.
+///
+/// OS SEGUNDOS (08/12/2026, aviso do Rafael: "dá umas puladas rápidas"): a
+/// tela era redesenhada de segundo em segundo a partir de "agora", e esse
+/// compasso recomeçava a cada batimento novo — um número ficava um instante
+/// e pulava. Agora o compasso é o do início do treino, e todo tempo é
+/// contado em segundos inteiros a partir dele: o total, a volta e o
+/// descanso mudam juntos, uma vez por segundo, sem pular nem repetir.
 private struct Numeros: View {
     let estado: EstadoDoTreino
     let agora: Date
@@ -189,23 +219,26 @@ private struct Numeros: View {
     let feito: Bool
     /// Entre um exercício e o próximo (troca de máquina).
     let troca: Bool
+    /// "SÉRIE 2 DE 3" (nil = não sabe).
+    let serie: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .center, spacing: 0) {
             Text(rotulo)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundColor(apoio)
                 .lineLimit(1)
-                .frame(height: 13, alignment: .leading)
+                .minimumScaleFactor(0.7)
+                .frame(height: 13)
             Text(grande)
-                .font(.system(size: 38, weight: .semibold, design: .rounded))
+                .font(.system(size: 40, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundColor(pulsoBaixo ? verde.opacity(0.6) : verde)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .frame(height: 44, alignment: .leading)
+                .frame(height: 44)
             HStack(spacing: 8) {
-                Text("TOTAL " + relogio(agora.timeIntervalSince(estado.inicio)))
+                Text("TOTAL " + relogio(total))
                     .font(.system(size: 12, weight: .semibold))
                     .monospacedDigit()
                 if let bpm = batimentos {
@@ -222,8 +255,24 @@ private struct Numeros: View {
             .labelStyle(.titleAndIcon)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .frame(height: 16, alignment: .leading)
+            .frame(height: 16)
         }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Segundos inteiros desde o início do treino (o compasso da tela).
+    private var total: Int {
+        max(0, Int((agora.timeIntervalSince(estado.inicio) + 0.05).rounded(.down)))
+    }
+
+    /// Uma hora qualquer no mesmo compasso: o segundo do treino em que caiu.
+    private func noCompasso(_ d: Date) -> Int {
+        Int(d.timeIntervalSince(estado.inicio).rounded())
+    }
+
+    /// Quanto falta do descanso (negativo = já acabou).
+    private var restaDoDescanso: Int? {
+        estado.fimDescanso.map { noCompasso($0) - total }
     }
 
     private var rotulo: String {
@@ -233,43 +282,45 @@ private struct Numeros: View {
             return "ESTEIRA · " + String(format: "%.2f km", km).replacingOccurrences(of: ".", with: ",")
         }
         if troca {
-            guard let fim = estado.fimDescanso else { return "TROCA DE MÁQUINA" }
-            return fim > agora ? "DESCANSO · TROCA DE MÁQUINA" : "HORA DE COMEÇAR"
+            guard let resta = restaDoDescanso else { return "TROCA DE MÁQUINA" }
+            return resta > 0 ? "DESCANSO · TROCA DE MÁQUINA" : "HORA DE COMEÇAR"
         }
-        if let fim = estado.fimDescanso {
-            if fim > agora { return "DESCANSO · VOLTA \(estado.volta)" }
-            return feito ? "EXERCÍCIO FEITO" : "HORA DA PRÓXIMA SÉRIE"
+        if feito { return "EXERCÍCIO FEITO" }
+        if let resta = restaDoDescanso {
+            if resta > 0 { return serie.map { "DESCANSO · DEPOIS \($0)" } ?? "DESCANSO" }
+            return serie.map { "HORA DA \($0)" } ?? "HORA DA PRÓXIMA SÉRIE"
         }
-        return feito ? "EXERCÍCIO FEITO" : "VOLTA \(estado.volta)"
+        return serie ?? "TEMPO DA SÉRIE"
     }
 
-    /// O descanso para trás; acabado, o tempo passado dele; sem descanso, a
-    /// volta. Na esteira, o tempo desde o "Iniciar".
+    /// O descanso para trás; acabado, o tempo passado dele; sem descanso, o
+    /// tempo da série. Na esteira, o tempo desde o "Iniciar".
     private var grande: String {
         if estado.aerobico {
             guard let est = esteira else { return "0:00" }
-            return relogio(agora.timeIntervalSince(est.inicio))
+            return relogio(total - noCompasso(est.inicio))
         }
-        if let fim = estado.fimDescanso {
-            let resta = fim.timeIntervalSince(agora)
-            return resta > 0 ? relogio(resta.rounded(.up)) : "+" + relogio(-resta)
+        if let resta = restaDoDescanso {
+            return resta > 0 ? relogio(resta) : "+" + relogio(-resta)
         }
-        return relogio(agora.timeIntervalSince(estado.voltaInicio))
+        return relogio(total - noCompasso(estado.voltaInicio))
     }
 }
 
 /// 75 -> "1:15"; 3725 -> "1:02:05".
-private func relogio(_ segundos: TimeInterval) -> String {
-    let s = max(0, Int(segundos))
+private func relogio(_ segundos: Int) -> String {
+    let s = max(0, segundos)
     let h = s / 3600, m = (s % 3600) / 60, r = s % 60
     return h > 0 ? String(format: "%d:%02d:%02d", h, m, r) : String(format: "%d:%02d", m, r)
 }
 
 /// O toque duplo (watchOS 11+) aperta o botão principal; antes disso, nada.
 private struct ToqueDuplo: ViewModifier {
+    let ligado: Bool
+
     func body(content: Content) -> some View {
         if #available(watchOS 11.0, *) {
-            content.handGestureShortcut(.primaryAction)
+            content.handGestureShortcut(.primaryAction, isEnabled: ligado)
         } else {
             content
         }

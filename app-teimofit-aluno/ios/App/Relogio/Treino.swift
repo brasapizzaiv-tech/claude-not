@@ -31,6 +31,16 @@ import WatchKit
 // para começar. Fica uma tela de troca: "A seguir: <próximo>", o descanso
 // da última série contando (ou o tempo andando, se ela não tem descanso) e
 // o botão ▶ "Começar", que o aluno toca quando chegou na máquina.
+//
+// OS SEGUNDOS QUE PULAVAM (08/12/2026, aviso do Rafael): o ✓ começava o
+// descanso aqui e, um ou dois segundos depois, chegava a volta do iPhone
+// com a hora DELE (ou um estado antigo, de antes da volta) e o descanso
+// pulava. Agora a volta que o relógio começou vale por 15 s contra o que o
+// iPhone mandar de igual ou mais velho (`voltaLocal`). O desenho dos
+// segundos está no RelogioApp.swift (contados a partir do início do treino).
+//
+// O ACESSÓRIO (08/12/2026): "barra neutra", "triângulo" — o professor marca
+// no exercício e o relógio mostra ("Pegue: triângulo" na troca de máquina).
 
 /// O treino como o iPhone manda (mesmos nomes do TreinoAoVivoPlugin.swift).
 struct EstadoDoTreino: Equatable {
@@ -50,6 +60,9 @@ struct EstadoDoTreino: Equatable {
     /// "2x10 · 7 kg" (a série da vez) e o próximo exercício.
     var serieTexto: String?
     var proximo: String?
+    /// O acessório do exercício da vez e o do próximo ("barra neutra").
+    var acessorio: String?
+    var proximoAcessorio: String?
     /// O exercício da vez, se é aeróbico (esteira), o plano das séries e a
     /// posição da série da vez nele.
     var exercicioId: String?
@@ -77,6 +90,8 @@ struct EstadoDoTreino: Equatable {
         atual = vazio(d["atual"])
         serieTexto = vazio(d["serieTexto"])
         proximo = vazio(d["proximo"])
+        acessorio = vazio(d["acessorio"])
+        proximoAcessorio = vazio(d["proximoAcessorio"])
         serie = positivo(d["serie"])
         series = positivo(d["series"])
         descansoSeg = positivo(d["descansoSeg"])
@@ -142,6 +157,8 @@ final class Treino: NSObject, ObservableObject {
     /// O exercício cuja troca o aluno já fechou no ▶ (a confirmação do
     /// iPhone, que chega depois, não abre a troca de novo).
     private var trocaFechadaDe: String?
+    /// A volta que o relógio começou (✓ ou Descanso) e quando: ver o topo.
+    private var voltaLocal: (inicio: Date, fim: Date?, quando: Date)?
 
     private let saude = HKHealthStore()
     private var sessao: HKWorkoutSession?
@@ -168,9 +185,20 @@ final class Treino: NSObject, ObservableObject {
     // O que vem do iPhone
     // ------------------------------------------------------------------
     fileprivate func receber(_ dados: [String: Any]) {
-        let novo = EstadoDoTreino(dados)
+        let recebido = EstadoDoTreino(dados)
         DispatchQueue.main.async {
-            if let novo, novo.ativo {
+            if var novo = recebido, novo.ativo {
+                // A volta começada aqui vale contra a do iPhone que chega
+                // logo depois (a mesma, com a hora dele, ou uma mais velha).
+                if let l = self.voltaLocal {
+                    if Date().timeIntervalSince(l.quando) < 15,
+                       novo.voltaInicio.timeIntervalSince(l.inicio) < 5 {
+                        novo.voltaInicio = l.inicio
+                        novo.fimDescanso = l.fim
+                    } else {
+                        self.voltaLocal = nil
+                    }
+                }
                 // O iPhone já confirmou o que foi feito aqui: vale o dele.
                 if let id = novo.exercicioId, let local = self.posLocal[id],
                    let doIphone = novo.serieIndex, doIphone >= local {
@@ -264,6 +292,7 @@ final class Treino: NSObject, ObservableObject {
             self.esteira = nil
             self.posLocal = [:]
             self.troca = nil
+            self.voltaLocal = nil
         }
         s.end()
         do {
@@ -305,6 +334,7 @@ final class Treino: NSObject, ObservableObject {
         e.voltaInicio = agora
         e.fimDescanso = serie.descanso > 0 ? agora.addingTimeInterval(TimeInterval(serie.descanso)) : nil
         estado = e
+        voltaLocal = (agora, e.fimDescanso, agora)
         posLocal[id] = p + 1
         // A última série do exercício e ainda tem outro: troca de máquina já
         // aqui (o iPhone bloqueado só confirma quando a tela voltar).
@@ -337,6 +367,7 @@ final class Treino: NSObject, ObservableObject {
         e.voltaInicio = agora
         e.fimDescanso = seg > 0 ? agora.addingTimeInterval(TimeInterval(seg)) : nil
         estado = e
+        voltaLocal = (agora, e.fimDescanso, agora)
         WKInterfaceDevice.current().play(.start)
         // O iPhone recomeça a volta na tela bloqueada e manda o estado de volta.
         enviar(["acao": "descanso", "sessaoId": e.sessaoId, "d": seg])
