@@ -46,9 +46,12 @@ Menu Operação. Precisa da permissão "Delivery".
 
 **Como fazer:**
 1. "Reimprimir" manda a comanda de novo. "NFC-e" emite a nota (pergunta o CPF; vazio = sem CPF).
-2. Receber: aparece "Cliente disse: …" (e o troco, se dinheiro). Escolha a forma (pode ser outra) e clique em "Receber R$ …". Cartão e Pix na maquininha vão pelo pinpad deste computador.
-   - *O boy é quem cobra (entrega):* marque "Dividir em duas formas", preencha o valor da 1ª e a forma do resto e clique em "Só salvar as formas (o boy cobra na entrega)". Nada entra no caixa; a tela oferece "Reimprimir a via" da entrega com as duas formas. Trocou só a forma (sem dividir): "Só salvar a forma (o boy cobra na entrega)". O valor entra no caixa no acerto do boy.
-3. "Compra da equipe": escolha o funcionário; vai para Compras internas. Forma que pede código: preencha o código.
+2. Receber: o botão "Receber R$ …" abre a tela "Pagamento", a mesma do caixa do salão e do PDV: botão de convênio, "Funcionário" (30% em dinheiro ou Compra da equipe, 20% em cartão ou Pix, em um item), "Desconto" (R$ ou %), "5% no dinheiro" (vem desligado) e várias formas de pagamento no mesmo pedido (dinheiro com troco, cartão e Pix pelo pinpad deste computador, QR Pix, Saldo cliente, Compra da equipe, Vale-presente com código, Cortesia com motivo). No alto aparece "Cliente disse: …" (a forma que ele escolheu e o troco). Lance as formas até fechar e clique em "Finalizar".
+   - O desconto dado nessa tela aparece no pedido como "Desconto no caixa", separado do desconto que já veio no pedido (cupom, cashback).
+   - *O boy é quem cobra (entrega):* lance a forma (ou duas formas, com o valor de cada) e clique em "Só salvar (o boy cobra na entrega)". Nada entra no caixa; o desconto digitado fica guardado no pedido e a tela oferece "Reimprimir a via" da entrega. O valor entra no caixa no acerto do boy. "Só salvar" não aceita cartão já passado no pinpad, Saldo cliente, Compra da equipe, Vale-presente nem Cortesia, nem mais de duas formas.
+3. Acréscimo não existe no delivery (o que soma no pedido é a taxa de entrega). Os 5% do dinheiro valem só sobre os itens, não sobre a taxa de entrega.
+   - Pedido que o cliente já pagou no caixa do salão (pela comanda): no lugar de "Receber" aparece "Marcar como pago", que só marca o pedido; nada entra no caixa de novo.
+   - "Desfazer recebimento" tira a venda do caixa e também o desconto que tinha sido dado na tela de pagamento (ele dependia da forma); o desconto do pedido (cupom, cashback) fica.
 4. "desmarcar" tira só a etiqueta de pago; o que entrou no caixa fica.
 5. "Alterar cliente" (ao lado do telefone): corrige nome e telefone do pedido. Em pedido que já saiu, foi entregue ou cancelado também corrige o endereço (rua, número, bairro, cidade, complemento, referência). Com "Corrigir também o cadastro do cliente" marcado, o cadastro fica igual e o próximo pedido já vem certo. Pedido que ainda não saiu troca o endereço em "Editar pedido" (que refaz a taxa e também guarda no cadastro).
 

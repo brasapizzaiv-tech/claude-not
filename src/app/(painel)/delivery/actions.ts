@@ -4,9 +4,10 @@ import { exigirAcesso } from "@/lib/permissoes-server";
 import { agendadoLiberado, imprimirAgendadoSeLiberado, lerLibera } from "@/lib/delivery-agendados";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { codigoDaForma, tipoDe } from "@/lib/formas-pagamento";
+import { FORMAS_FIXAS_VENDA, codigoDaForma, naoEntraNoCaixa, tipoDe, tipoDoMovimento } from "@/lib/formas-pagamento";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
-import { lancarFormasEspeciais } from "@/lib/pagamento-especial";
+import { conferirFormasEspeciais, lancarFormasEspeciais } from "@/lib/pagamento-especial";
+import { debitarVale, estornarBaixas, ligarBaixaAoMov, obsDaBaixa, type BaixaVale } from "@/lib/vale-presente-server";
 import { API as GRAPH, avisarPedido, enviarTemplate, enviarTexto, esquecerCredWpp, listarModelos, whatsappConfigurado } from "@/lib/whatsapp";
 import { empresaAtualId } from "@/lib/empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -216,6 +217,10 @@ export async function editarPedidoDelivery(id: string, d: {
     ...(taxaMotivo !== undefined ? { taxa_motivo: taxaMotivo } : Math.abs(taxa - Number(ped.taxa_entrega ?? 0)) > 0.009 ? { taxa_motivo: null } : {}),
     desconto,
     desconto_motivo: desconto > 0 ? (d.descontoMotivo || "").trim() || null : null,
+    // O desconto que o caixa tinha dado (0348) já veio somado no campo da tela
+    // de editar: daqui pra frente é tudo desconto do pedido.
+    desconto_caixa: 0,
+    desconto_caixa_motivo: null,
     forma_pagamento: formaFinal,
     troco_para: d.trocoPara && d.trocoPara > 0 ? r2(d.trocoPara) : null,
     observacao: obsNova || null,
@@ -576,13 +581,16 @@ export async function definirEntregador(id: string, entregadorId: string | null)
 export async function desfazerRecebimentoDelivery(id: string) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
-  const { data: ped } = await supabase.from("delivery_pedidos").select("id, comanda_id, pago, pix_mov_id").eq("id", id).maybeSingle();
-  const p = ped as { comanda_id: string | null; pago: boolean; pix_mov_id: string | null } | null;
+  const { data: ped } = await supabase.from("delivery_pedidos").select("id, comanda_id, pago, pix_mov_id, desconto, desconto_caixa").eq("id", id).maybeSingle();
+  const p = ped as { comanda_id: string | null; pago: boolean; pix_mov_id: string | null; desconto: number | null; desconto_caixa: number | null } | null;
   if (!p) return { ok: false as const, mensagem: "Pedido não encontrado." };
   if (!p.pago) return { ok: false as const, mensagem: "Este pedido não está recebido. Atualize a tela." };
   if (p.pix_mov_id) return { ok: false as const, mensagem: "Foi pago no Pix do app: esse dinheiro já caiu na conta e não dá pra desfazer aqui." };
+  // O desconto dado na tela de pagamento sai junto: ele dependia da forma (5% do
+  // dinheiro, funcionário 30% ou 20%) e o próximo recebimento pode ser em outra.
+  const semDescontoCaixa = { desconto: descontoComCaixa(p, 0).total, desconto_caixa: 0, desconto_caixa_motivo: null };
   if (!p.comanda_id) {
-    await supabase.from("delivery_pedidos").update({ pago: false, pagamentos: null }).eq("id", id);
+    await supabase.from("delivery_pedidos").update({ pago: false, pagamentos: null, ...semDescontoCaixa }).eq("id", id);
     revalidatePath(`/delivery/${id}`);
     return { ok: true as const };
   }
@@ -590,7 +598,8 @@ export async function desfazerRecebimentoDelivery(id: string) {
     .from("pdv_caixa_mov")
     .select("id, caixa_id, forma_pagamento, tef_nsu, descricao")
     .eq("comanda_id", p.comanda_id)
-    .eq("tipo", "venda");
+    // Cortesia e vale-presente têm movimento próprio (fora do caixa), mas são do mesmo recebimento.
+    .in("tipo", ["venda", "cortesia", "vale_presente"]);
   const movs = ((movsRaw as { id: string; caixa_id: string; forma_pagamento: string | null; tef_nsu: string | null; descricao: string | null }[]) ?? [])
     .filter((m) => (m.descricao ?? "").startsWith("Delivery #"));
   if (movs.length === 0) {
@@ -612,6 +621,9 @@ export async function desfazerRecebimentoDelivery(id: string) {
     return { ok: false as const, mensagem: "Já saiu nota fiscal desse recebimento. Cancele a nota antes (Fiscal → Notas emitidas)." };
   }
 
+  // Vale-presente com código usado neste recebimento: o saldo volta pro vale.
+  const { data: usosVale } = await supabase.from("vales_presente_usos").select("id").in("caixa_mov_id", movs.map((m) => m.id));
+
   // Trava: só um clique desfaz (duas telas juntas apagariam e marcariam duas vezes).
   const { data: pegou } = await supabase.from("delivery_pedidos").update({ pago: false, pagamentos: null }).eq("id", id).eq("pago", true).select("id");
   if (!pegou || pegou.length === 0) return { ok: false as const, mensagem: "Este pedido acabou de mudar (em outra tela?). Atualize a tela." };
@@ -630,6 +642,10 @@ export async function desfazerRecebimentoDelivery(id: string) {
     await supabase.from("delivery_pedidos").update({ pago: true }).eq("id", id);
     return { ok: false as const, mensagem: "Não consegui tirar a venda do caixa. Confira a internet e tente de novo." };
   }
+  for (const u of ((usosVale as { id: string }[] | null) ?? [])) {
+    await supabase.rpc("vale_presente_estornar", { p_uso: u.id, p_obs: "recebimento do delivery desfeito" });
+  }
+  await supabase.from("delivery_pedidos").update(semDescontoCaixa).eq("id", id);
   revalidatePath("/delivery");
   revalidatePath(`/delivery/${id}`);
   revalidatePath("/salao/caixa");
@@ -1497,15 +1513,19 @@ export async function modelosWhatsappDelivery() {
  * atendente salva e reimprime a via da entrega — o boy cobra na porta e o
  * dinheiro só entra no caixa no acerto dele. Nada vai pro caixa aqui.
  */
-export async function salvarFormasDelivery(id: string, dados: { forma: string; partes?: Parte[] | null; codigo?: string | null; trocoPara?: number | null }) {
+export async function salvarFormasDelivery(id: string, dados: {
+  forma: string; partes?: Parte[] | null; codigo?: string | null; trocoPara?: number | null;
+  /** Desconto dado na tela de pagamento (0348): troca o que estava salvo. Sem o campo, não mexe. */
+  descontoCaixa?: number; descontoMotivo?: string | null;
+}) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
   const { data: ped } = await supabase
     .from("delivery_pedidos")
-    .select("id, comanda_id, tipo, status, taxa_entrega, desconto, pago, forma_pagamento, pagamento_codigo, troco_para")
+    .select("id, comanda_id, tipo, status, taxa_entrega, desconto, desconto_caixa, desconto_caixa_motivo, pago, forma_pagamento, pagamento_codigo, troco_para")
     .eq("id", id)
     .maybeSingle();
-  const p = ped as { comanda_id: string | null; tipo: string; status: string; taxa_entrega: number | null; desconto: number | null; pago: boolean; forma_pagamento: string | null; pagamento_codigo: string | null; troco_para: number | null } | null;
+  const p = ped as { comanda_id: string | null; tipo: string; status: string; taxa_entrega: number | null; desconto: number | null; desconto_caixa: number | null; desconto_caixa_motivo: string | null; pago: boolean; forma_pagamento: string | null; pagamento_codigo: string | null; troco_para: number | null } | null;
   if (!p) return { ok: false as const, mensagem: "Pedido não encontrado." };
   if (p.pago) return { ok: false as const, mensagem: "Este pedido já está pago." };
   if (p.status === "cancelado") return { ok: false as const, mensagem: "Este pedido foi cancelado." };
@@ -1527,14 +1547,18 @@ export async function salvarFormasDelivery(id: string, dados: { forma: string; p
       if (!codigo) return { ok: false as const, mensagem: `Preencha o ${f.pedeCodigo.toLowerCase()} do ${n}.` };
     }
   }
-  if (partes) {
+  const dc = descontoComCaixa(p, dados.descontoCaixa);
+  if (partes || dados.descontoCaixa !== undefined) {
     const r2 = (n: number) => Math.round(n * 100) / 100;
     const { data: itensRaw } = p.comanda_id
       ? await supabase.from("pdv_comanda_itens").select("qtd, preco_unit").eq("comanda_id", p.comanda_id)
       : { data: [] as { qtd: number; preco_unit: number | null }[] };
     const subtotal = r2(((itensRaw as { qtd: number; preco_unit: number | null }[]) ?? []).reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit || 0), 0));
-    const total = r2(subtotal + (p.tipo === "retirada" ? 0 : Number(p.taxa_entrega ?? 0)) - Number(p.desconto ?? 0));
-    if (Math.abs(somaPartes(partes) - total) > 0.009) {
+    const total = r2(subtotal + (p.tipo === "retirada" ? 0 : Number(p.taxa_entrega ?? 0)) - dc.total);
+    if (dc.caixa > 0 && (total < 0.005 || dc.total > subtotal + 0.005)) {
+      return { ok: false as const, mensagem: "O desconto ficou maior que os itens do pedido. Desconto de 100% não fecha: se é por conta da casa, receba como Cortesia." };
+    }
+    if (partes && Math.abs(somaPartes(partes) - total) > 0.009) {
       return { ok: false as const, mensagem: `As partes somam ${somaPartes(partes).toFixed(2).replace(".", ",")}, mas o pedido é ${total.toFixed(2).replace(".", ",")}. Confira os valores.` };
     }
   }
@@ -1545,7 +1569,12 @@ export async function salvarFormasDelivery(id: string, dados: { forma: string; p
 
   const { error } = await supabase
     .from("delivery_pedidos")
-    .update({ forma_pagamento: nomes[0], pagamentos: partes ?? null, pagamento_codigo: pede ? codigo : null, troco_para: troco })
+    .update({
+      forma_pagamento: nomes[0], pagamentos: partes ?? null, pagamento_codigo: pede ? codigo : null, troco_para: troco,
+      ...(dados.descontoCaixa !== undefined
+        ? { desconto: dc.total, desconto_caixa: dc.caixa, desconto_caixa_motivo: dc.caixa > 0 ? ((dados.descontoMotivo ?? "").trim().slice(0, 80) || p.desconto_caixa_motivo || "Desconto no caixa") : null }
+        : {}),
+    })
     .eq("id", id)
     .eq("pago", false);
   if (error) return { ok: false as const, mensagem: "Não consegui salvar. Tente de novo." };
@@ -1716,12 +1745,9 @@ export async function receberDelivery(id: string, dados: { forma: string; colabo
   return { ok: true as const, tefTransacaoId };
 }
 
-// Retirada paga em VÁRIAS formas (05/12/2026, pedido do Rafael): duas pessoas
-// dividem a conta e cada uma passa o seu cartão. A tela usa o mesmo painel de
-// pagamentos do caixa do salão, então cada parte pode ir pro pinpad (cartão ou
-// Pix na maquininha) e a forma com código (Juntos) leva o código na observação.
-// Um movimento no caixa por pagamento. Só RETIRADA: a entrega continua com o
-// motoboy e com o "Dividir em duas formas" de sempre.
+// Um pagamento lançado na tela de pagamento (cada um pode ter ido pro pinpad).
+// Nasceu em 05/12/2026 com a retirada paga em várias formas; desde 08/12 a
+// tela é a mesma do caixa do salão e vale pra entrega também (receberDeliveryCaixa).
 export type PagamentoVarios = {
   forma: string;
   valor: number;
@@ -1729,42 +1755,92 @@ export type PagamentoVarios = {
   observacao?: string | null;
   tef?: (TefDaVenda & { semContaId?: string | null }) | null;
 };
-export async function receberRetiradaVarios(id: string, lista: PagamentoVarios[]) {
+// O caixa do salão já recebeu este pedido pela comanda (todos os itens pagos):
+// aqui é só marcar o pedido como pago. Nada entra no caixa de novo.
+export async function marcarDeliveryRecebidoNoSalao(id: string) {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const { data: ped } = await supabase.from("delivery_pedidos").select("id, comanda_id, pago, status, pdv_comandas(forma_pagamento)").eq("id", id).maybeSingle();
+  const p = ped as { comanda_id: string | null; pago: boolean; status: string; pdv_comandas: { forma_pagamento: string | null } | { forma_pagamento: string | null }[] | null } | null;
+  if (!p) return { ok: false as const, mensagem: "Pedido não encontrado." };
+  if (p.status === "cancelado") return { ok: false as const, mensagem: "Este pedido está cancelado." };
+  if (p.pago) return { ok: false as const, mensagem: "Este pedido já está pago." };
+  if (!p.comanda_id) return { ok: false as const, mensagem: "Este pedido não tem comanda. Receba pelo botão Receber." };
+  const { data: itensRaw } = await supabase.from("pdv_comanda_itens").select("pago").eq("comanda_id", p.comanda_id);
+  const itens = (itensRaw as { pago: boolean }[] | null) ?? [];
+  if (itens.length === 0 || !itens.every((i) => i.pago)) {
+    return { ok: false as const, mensagem: "A comanda deste pedido ainda tem item sem receber. Atualize a tela e use o botão Receber." };
+  }
+  const com = Array.isArray(p.pdv_comandas) ? p.pdv_comandas[0] : p.pdv_comandas;
+  const forma = (com?.forma_pagamento ?? "").trim();
+  await supabase.from("delivery_pedidos").update({ pago: true, pagamentos: null, ...(forma ? { forma_pagamento: forma } : {}) }).eq("id", id).eq("pago", false);
+  revalidatePath("/delivery");
+  revalidatePath(`/delivery/${id}`);
+  return { ok: true as const };
+}
+
+/**
+ * Desconto dado no caixa (0348). delivery_pedidos.desconto é o desconto TODO do
+ * pedido; desconto_caixa é a parte que a tela de pagamento deu. Trocar o do
+ * caixa = tirar o antigo e pôr o novo, sem mexer no desconto do pedido.
+ */
+function descontoComCaixa(p: { desconto?: number | null; desconto_caixa?: number | null }, novo: number | undefined) {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const antigo = r2(Math.max(0, Number(p.desconto_caixa ?? 0)));
+  const doPedido = r2(Math.max(0, Number(p.desconto ?? 0) - antigo));
+  const caixa = novo === undefined ? antigo : r2(Math.max(0, Number(novo) || 0));
+  return { doPedido, caixa, total: r2(doPedido + caixa) };
+}
+
+// Receber pela TELA DE PAGAMENTO, a mesma do caixa do salão e do PDV
+// (08/12/2026, pedido do Rafael: "o caixa tem que ser igual para todos").
+// Vale pra entrega e pra retirada: vários pagamentos (cada um pode ir pro
+// pinpad), Saldo cliente, Compra da equipe, vale-presente com código, cortesia
+// e o desconto dado na hora (R$, %, convênio, funcionário, 5% do dinheiro).
+// Um movimento no caixa por pagamento; se qualquer passo falhar, sai tudo e o
+// pedido volta a "não pago".
+export type PagamentoCaixaDelivery = PagamentoVarios & { valeCodigo?: string | null; colaboradorId?: string | null };
+export async function receberDeliveryCaixa(id: string, dados: { pagamentos: PagamentoCaixaDelivery[]; descontoCaixa: number; descontoMotivo?: string | null }) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
   const r2 = (n: number) => Math.round(n * 100) / 100;
-  const pagamentos = (Array.isArray(lista) ? lista : [])
+  const pagamentos = (Array.isArray(dados?.pagamentos) ? dados.pagamentos : [])
     .map((x) => ({
       forma: String(x?.forma ?? "").trim(),
       valor: r2(Number(x?.valor)),
       bandeira: (x?.bandeira ?? "").toString().trim().slice(0, 30) || null,
       observacao: (x?.observacao ?? "").toString().trim().slice(0, 200) || null,
       tef: x?.tef ?? null,
+      valeCodigo: (x?.valeCodigo ?? "").toString().trim() || null,
+      colaboradorId: (x?.colaboradorId ?? "").toString().trim() || null,
     }))
     .filter((x) => x.forma && Number.isFinite(x.valor) && x.valor > 0);
-  if (pagamentos.length === 0) return { ok: false as const, mensagem: "Lance pelo menos um pagamento." };
   if (pagamentos.length > 12) return { ok: false as const, mensagem: "Pagamentos demais numa conta só (máximo 12)." };
 
   const formasT = await formasParaTipo();
+  const tipo = (forma: string) => tipoDe(forma, formasT);
   for (const pg of pagamentos) {
     const f = formasT.find((x) => x.nome === pg.forma);
-    if (!f) return { ok: false as const, mensagem: `Forma "${pg.forma}" não encontrada.` };
-    if (["saldo", "equipe", "cortesia", "vale_presente"].includes(f.tipo)) {
-      return { ok: false as const, mensagem: `"${pg.forma}" não entra no pagamento em várias formas. Receba inteiro nessa forma.` };
+    if (!f && !FORMAS_FIXAS_VENDA.some((x) => x.nome === pg.forma)) return { ok: false as const, mensagem: `Forma "${pg.forma}" não encontrada.` };
+    if (f?.pedeCodigo && !pg.observacao) return { ok: false as const, mensagem: `Preencha o ${f.pedeCodigo.toLowerCase()} do ${pg.forma}.` };
+    // Cortesia e vale-presente sem código pedem o motivo (relatório de cortesias e vales).
+    if (naoEntraNoCaixa(tipo(pg.forma)) && !pg.observacao && !pg.valeCodigo) {
+      return { ok: false as const, mensagem: `Escreva na observação o motivo da ${pg.forma} (ex.: aniversário, nº do vale).` };
     }
-    if (f.pedeCodigo && !pg.observacao) return { ok: false as const, mensagem: `Preencha o ${f.pedeCodigo.toLowerCase()} do ${pg.forma}.` };
   }
 
   const { data: ped } = await supabase
     .from("delivery_pedidos")
-    .select("id, comanda_id, cliente_id, nome, tipo, desconto, pago, status, numero_turno, pdv_comandas(numero)")
+    .select("id, comanda_id, cliente_id, nome, tipo, taxa_entrega, desconto, desconto_caixa, desconto_caixa_motivo, pago, status, numero_turno, forma_pagamento, pdv_comandas(numero)")
     .eq("id", id)
     .maybeSingle();
-  if (!ped) return { ok: false as const, mensagem: `Pedido não encontrado.` };
-  const p = ped as { comanda_id: string | null; cliente_id: string | null; nome: string; tipo: string; desconto: number | null; pago: boolean; status: string; numero_turno: number | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
-  if (p.tipo !== "retirada") return { ok: false as const, mensagem: `Várias formas na maquininha é só pra retirada. Na entrega, use "Dividir em duas formas".` };
-  if (p.status === "cancelado") return { ok: false as const, mensagem: `Este pedido está cancelado.` };
-  if (p.pago) return { ok: false as const, mensagem: `Este pedido já está pago.` };
+  if (!ped) return { ok: false as const, mensagem: "Pedido não encontrado." };
+  const p = ped as {
+    comanda_id: string | null; cliente_id: string | null; nome: string; tipo: string; taxa_entrega: number | null; desconto: number | null; desconto_caixa: number | null; desconto_caixa_motivo: string | null;
+    pago: boolean; status: string; numero_turno: number | null; forma_pagamento: string | null; pdv_comandas: { numero: number } | { numero: number }[] | null;
+  };
+  if (p.status === "cancelado") return { ok: false as const, mensagem: "Este pedido está cancelado." };
+  if (p.pago) return { ok: false as const, mensagem: "Este pedido já está pago." };
   const com = Array.isArray(p.pdv_comandas) ? p.pdv_comandas[0] : p.pdv_comandas;
   const numero = p.numero_turno ?? com?.numero ?? null;
 
@@ -1772,11 +1848,23 @@ export async function receberRetiradaVarios(id: string, lista: PagamentoVarios[]
     ? await supabase.from("pdv_comanda_itens").select("id, qtd, preco_unit, pago").eq("comanda_id", p.comanda_id)
     : { data: [] as { id: string; qtd: number; preco_unit: number | null; pago: boolean }[] };
   const itens = (itensRaw as { id: string; qtd: number; preco_unit: number | null; pago: boolean }[]) ?? [];
-  if (itens.some((i) => i.pago)) return { ok: false as const, mensagem: `Este pedido já tem item recebido no caixa do salão. Confira por lá.` };
-  const total = r2(itens.reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit || 0), 0) - Number(p.desconto ?? 0));
+  if (itens.length > 0 && itens.every((i) => i.pago)) {
+    return { ok: false as const, mensagem: "Este pedido já foi recebido no caixa do salão (pela comanda). Atualize a tela e toque em \"Marcar como pago\"." };
+  }
+  if (itens.some((i) => i.pago)) return { ok: false as const, mensagem: "Este pedido já tem item recebido no caixa do salão. Confira por lá." };
+
+  const subtotal = r2(itens.reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit || 0), 0));
+  const taxa = p.tipo === "retirada" ? 0 : Number(p.taxa_entrega ?? 0);
+  const dc = descontoComCaixa(p, dados.descontoCaixa);
+  const total = r2(subtotal + taxa - dc.total);
+  // Desconto que zera a conta (100%) não fecha: conta dada é Cortesia, que pede o motivo (CX-06).
+  if (dc.caixa > 0 && (total < 0.005 || dc.total > subtotal + 0.005)) {
+    return { ok: false as const, mensagem: "O desconto ficou maior que os itens do pedido. Desconto de 100% não fecha a conta: se é por conta da casa, use a forma Cortesia (ela pede o motivo)." };
+  }
+  if (total < -0.005) return { ok: false as const, mensagem: "O desconto ficou maior que o pedido. Atualize a tela." };
   const soma = r2(pagamentos.reduce((s, x) => s + x.valor, 0));
-  if (Math.abs(soma - total) > 0.009) {
-    return { ok: false as const, mensagem: `Os pagamentos somam ${soma.toFixed(2).replace(".", ",")}, mas o pedido é ${total.toFixed(2).replace(".", ",")}. Atualize a tela e confira.` };
+  if (Math.abs(soma - Math.max(0, total)) > 0.009) {
+    return { ok: false as const, mensagem: `Os pagamentos somam ${soma.toFixed(2).replace(".", ",")}, mas o pedido é ${Math.max(0, total).toFixed(2).replace(".", ",")}. Atualize a tela e confira.` };
   }
 
   // "Recebido sem conta" usado aqui: ainda está livre? (Senão contaria o mesmo dinheiro duas vezes.)
@@ -1789,30 +1877,80 @@ export async function receberRetiradaVarios(id: string, lista: PagamentoVarios[]
   }
 
   const { data: cx } = await supabase.from("pdv_caixas").select("id").eq("status", "aberto").order("aberto_em", { ascending: false }).limit(1).maybeSingle();
-  if (!cx?.id) return { ok: false as const, mensagem: `O caixa está fechado. Abra o caixa antes de receber.` };
+  if (!cx?.id) return { ok: false as const, mensagem: "O caixa está fechado. Abra o caixa antes de receber." };
+
+  // Compra da equipe / Saldo cliente: confere ANTES de marcar qualquer coisa
+  // (funcionário escolhido, cliente ligado ao pedido, limite de crédito).
+  const conferencia = await conferirFormasEspeciais(supabase, { pagamentos, clienteId: p.cliente_id, formas: formasT });
+  if (!conferencia.ok) {
+    const semCliente = !p.cliente_id && pagamentos.some((x) => tipo(x.forma) === "saldo");
+    return { ok: false as const, mensagem: semCliente ? "Este pedido não está ligado a um cliente cadastrado: use Alterar cliente (ou receba de outra forma)." : conferencia.mensagem };
+  }
 
   // Mesma trava do receberDelivery: marca pago ANTES de lançar, só se ninguém marcou.
   const { data: pegou } = await supabase.from("delivery_pedidos").update({ pago: true }).eq("id", id).eq("pago", false).select("id");
   if (!pegou || pegou.length === 0) {
-    return { ok: false as const, mensagem: `Este pedido acabou de ser recebido (em outra tela?). Nada foi lançado de novo: atualize a tela.` };
+    return { ok: false as const, mensagem: "Este pedido acabou de ser recebido (em outra tela?). Nada foi lançado de novo: atualize a tela." };
   }
-  // Um movimento por pagamento; se um falhar, sai tudo e o pedido volta a "não pago".
   const movIds: string[] = [];
-  const desfazer = async () => {
+  const baixas = new Map<number, BaixaVale>();
+  const desfazer = async (motivo: string) => {
     if (movIds.length) await supabase.from("pdv_caixa_mov").delete().in("id", movIds);
+    await estornarBaixas(supabase, [...baixas.values()], motivo);
     await supabase.from("delivery_pedidos").update({ pago: false }).eq("id", id);
   };
-  for (const pg of pagamentos) {
+
+  // Baixa nos vales ANTES de lançar: sem saldo (ou vencido), nada entra.
+  for (const [i, pg] of pagamentos.entries()) {
+    if (!pg.valeCodigo || tipo(pg.forma) !== "vale_presente") continue;
+    const b = await debitarVale(supabase, pg.valeCodigo, pg.valor, "caixa", p.comanda_id);
+    if (!b.ok) {
+      await desfazer("pedido não fechou");
+      return { ok: false as const, mensagem: b.mensagem };
+    }
+    baixas.set(i, b.baixa);
+  }
+
+  // Um movimento por pagamento. O motivo do desconto vai junto na observação
+  // ("Convênio MBRF 10%", "Funcionário (Pizza grande)"), como no caixa do salão.
+  // Sem motivo novo e o mesmo valor que já estava guardado ("Só salvar" de antes): vale o motivo guardado.
+  const motivoGuardado = Math.abs(dc.caixa - Number(p.desconto_caixa ?? 0)) < 0.005 ? (p.desconto_caixa_motivo ?? "").trim() : "";
+  const motivo = dc.caixa > 0 ? ((dados.descontoMotivo ?? "").trim().slice(0, 80) || motivoGuardado || "Desconto no caixa") : "";
+  for (const [i, pg] of pagamentos.entries()) {
+    const baixa = baixas.get(i);
+    const observacao = [(baixa ? obsDaBaixa(baixa) : "") || pg.observacao || "", motivo].filter(Boolean).join(" · ").slice(0, 200) || null;
     const { data: mov, error } = await supabase.from("pdv_caixa_mov").insert({
-      caixa_id: cx.id, tipo: "venda", descricao: `Delivery #${numero ?? "?"} · ${p.nome}`, forma_pagamento: pg.forma, valor: pg.valor, comanda_id: p.comanda_id,
-      ...(pg.observacao ? { observacao: pg.observacao } : {}),
+      caixa_id: cx.id,
+      // Cortesia / vale-presente: movimento próprio, fora do caixa e do faturamento.
+      tipo: tipoDoMovimento(tipo(pg.forma)),
+      descricao: `Delivery #${numero ?? "?"} · ${p.nome}`,
+      forma_pagamento: pg.forma,
+      valor: pg.valor,
+      comanda_id: p.comanda_id,
+      ...(observacao ? { observacao } : {}),
       ...(pg.tef ? camposTefDoMov(pg.tef, pg.bandeira) : pg.bandeira ? { bandeira: pg.bandeira } : {}),
     }).select("id").maybeSingle();
     if (error || !mov) {
-      await desfazer();
-      return { ok: false as const, mensagem: `Não consegui lançar no caixa. Confira a internet e tente de novo.` };
+      await desfazer("pedido não fechou");
+      return { ok: false as const, mensagem: "Não consegui lançar no caixa. Confira a internet e tente de novo." };
     }
     movIds.push((mov as { id: string }).id);
+    if (baixa) await ligarBaixaAoMov(supabase, baixa, (mov as { id: string }).id);
+  }
+
+  // Fiado e compra da equipe DEPOIS do caixa: se o caixa falhar, tentar de novo
+  // não lança a conta da pessoa duas vezes.
+  const especiais = await lancarFormasEspeciais(supabase, {
+    pagamentos,
+    clienteId: p.cliente_id,
+    rotulo: `delivery #${numero ?? "?"} · ${p.nome}`,
+    comandaId: p.comanda_id,
+    caixaId: cx.id,
+    formas: formasT,
+  });
+  if (!especiais.ok) {
+    await desfazer("pedido não fechou");
+    return { ok: false as const, mensagem: especiais.mensagem };
   }
 
   const tefRegistros: { idAgente: string; transacaoId: string }[] = [];
@@ -1830,18 +1968,23 @@ export async function receberRetiradaVarios(id: string, lista: PagamentoVarios[]
   const porForma = new Map<string, number>();
   for (const pg of pagamentos) porForma.set(pg.forma, r2((porForma.get(pg.forma) ?? 0) + pg.valor));
   const partes: Parte[] = [...porForma].map(([forma, valor]) => ({ forma, valor }));
-  const forma = nomesPartes(partes);
+  const forma = partes.length ? nomesPartes(partes) : (p.forma_pagamento ?? "");
   if (p.comanda_id) {
     await supabase.from("pdv_comandas").update({
-      status: "fechada", fechada_em: new Date().toISOString(), forma_pagamento: forma, servico: 0,
+      status: "fechada", fechada_em: new Date().toISOString(), forma_pagamento: forma || null, servico: 0,
       ...(p.cliente_id ? { cliente_id: p.cliente_id } : {}),
     }).eq("id", p.comanda_id);
   }
-  await supabase.from("delivery_pedidos").update({ pago: true, forma_pagamento: forma, pagamentos: partes.length >= 2 ? partes : null }).eq("id", id);
+  // O desconto do caixa entra no desconto do pedido (é dele que saem a nota e os totais).
+  await supabase.from("delivery_pedidos").update({
+    pago: true, forma_pagamento: forma || null, pagamentos: partes.length >= 2 ? partes : null,
+    desconto: dc.total, desconto_caixa: dc.caixa, desconto_caixa_motivo: dc.caixa > 0 ? motivo : null,
+  }).eq("id", id);
 
   revalidatePath("/delivery");
   revalidatePath(`/delivery/${id}`);
   revalidatePath("/salao/caixa");
+  revalidatePath("/retiradas");
   return { ok: true as const, tefRegistros };
 }
 

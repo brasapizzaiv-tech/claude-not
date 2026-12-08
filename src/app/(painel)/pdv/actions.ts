@@ -4,11 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { lancarPedidoGarcomLinhas } from "@/app/(garcom)/garcom/actions";
 import type { LinhaPedido } from "@/lib/delivery-core";
 import { exigirAcesso } from "@/lib/permissoes-server";
-import { codigoDaForma, naoEntraNoCaixa, tipoDe, tipoDoMovimento } from "@/lib/formas-pagamento";
+import { FORMAS_FIXAS_VENDA, codigoDaForma, naoEntraNoCaixa, tipoDe, tipoDoMovimento } from "@/lib/formas-pagamento";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
-import { lancarFormasEspeciais } from "@/lib/pagamento-especial";
+import { conferirFormasEspeciais, lancarFormasEspeciais } from "@/lib/pagamento-especial";
 import { camposTefDoMov, registrarTefDaVenda, type TefDaVenda } from "@/lib/tef-venda-server";
-import { debitarVale, ligarBaixaAoMov, obsDaBaixa } from "@/lib/vale-presente-server";
+import { debitarVale, estornarBaixas, ligarBaixaAoMov, obsDaBaixa, type BaixaVale } from "@/lib/vale-presente-server";
+import { fiadoDoCliente } from "@/lib/caixa-dados-server";
 import { normalizarCodigo } from "@/lib/vale-presente";
 import { descontoValido } from "@/lib/desconto-pdv";
 
@@ -17,49 +18,113 @@ import { descontoValido } from "@/lib/desconto-pdv";
 // conferir o desconto antes de mandar pra cozinha; o preço que vale é o do servidor.
 type ItemVenda = (Extract<LinhaPedido, { kind: "item" }> | Extract<LinhaPedido, { kind: "combo" }>) & { preco: number };
 
+/** Um pagamento lançado na tela de pagamento (a mesma do caixa do salão e do delivery). */
+export type PagamentoPdv = {
+  forma: string;
+  valor: number;
+  bandeira?: string | null;
+  observacao?: string | null;
+  /** Já cobrado no pinpad (Pix na maquininha ou cartão), neste valor. */
+  tef?: (TefDaVenda & { semContaId?: string | null }) | null;
+  valeCodigo?: string | null;
+  colaboradorId?: string | null;
+};
+
 // Finaliza uma venda de balcão: cria a comanda "Balcão" + itens + manda pra
 // cozinha (reaproveita o garçom) e, se veio pagamento, cobra o valor cheio
 // (sem serviço de garçom), lança no caixa aberto e fecha a venda.
+// Desde 08/12/2026 o pagamento vem da tela única: VÁRIOS pagamentos (um
+// movimento no caixa por pagamento, cada cartão com o seu registro do pinpad),
+// desconto (digitado, convênio, funcionário, 5% do dinheiro) e acréscimo.
 // "Compra da equipe" pede o funcionário (vai pra Compras internas) e "Saldo
-// cliente" pede o cliente (vai pro fiado dele) — mesmo código do caixa.
+// cliente" pede o cliente (vai pro fiado dele): mesmo código do caixa.
 export async function finalizarVendaPdv(
   itens: ItemVenda[],
   obs: string,
-  // `tef`: já cobrado no pinpad (Pix na maquininha ou cartão), no valor `valorTef`.
-  pagamento: { forma: string; colaboradorId?: string | null; clienteId?: string | null; usarCashback?: boolean; tef?: TefDaVenda | null; valorTef?: number; observacao?: string | null; valeCodigo?: string | null; desconto?: number; descontoFuncionario?: boolean } | null,
+  pagamento: {
+    pagamentos: PagamentoPdv[];
+    clienteId?: string | null;
+    /** Cashback que a tela usou: o servidor confere o saldo e nunca passa disso. */
+    cashback?: number;
+    desconto?: number;
+    acrescimo?: number;
+    /** "Convênio MBRF 10%" ou "Funcionário (item)": vai na observação do caixa. */
+    rotuloDesconto?: string | null;
+  } | null,
   local: "aqui" | "viagem" = "aqui",
 ) {
   await exigirAcesso("/pdv");
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const dinheiro = (n: number) => n.toFixed(2).replace(".", ",");
   // Desconto em reais, conferido antes de mandar pra cozinha.
-  const desconto = Math.round(Number(pagamento?.desconto ?? 0) * 100) / 100;
-  const estimado = Math.round(itens.reduce((t, i) => t + Number(i.preco) * Number(i.qtd), 0) * 100) / 100;
+  const desconto = r2(Math.max(0, Number(pagamento?.desconto ?? 0)));
+  const acrescimo = r2(Math.max(0, Number(pagamento?.acrescimo ?? 0)));
+  const estimado = r2(itens.reduce((t, i) => t + r2(Number(i.preco) * Number(i.qtd)), 0));
   if (!descontoValido(estimado, desconto)) {
     return { ok: false as const, mensagem: "O desconto precisa ficar abaixo do total da venda. Pra dar de graça, use Cortesia." };
   }
   // O rótulo da "mesa" vira o cabeçalho grande da comanda na cozinha — então
   // "VIAGEM" aparece bem visível pra saberem que é pra embalar.
   const mesa = local === "viagem" ? "Balcão · VIAGEM" : "Balcão";
-  // Cortesia / vale-presente pedem o motivo antes de mandar pra cozinha.
-  if (pagamento && naoEntraNoCaixa(tipoDe(pagamento.forma, await formasParaTipo())) && !(pagamento.observacao ?? "").trim() && !(pagamento.valeCodigo ?? "").trim()) {
-    return { ok: false as const, mensagem: `Escreva o motivo da ${pagamento.forma} (ex.: aniversário, nº do vale).` };
-  }
-  // Forma que exige código (ex.: cupom do Juntos Sicredi).
-  if (pagamento && codigoDaForma(pagamento.forma, await formasParaTipo()) && !(pagamento.observacao ?? "").trim()) {
-    return { ok: false as const, mensagem: `Preencha o código do ${pagamento.forma}.` };
-  }
-  // Vale-presente com código: o saldo tem que cobrir a venda toda (no PDV é
-  // um pagamento só). Confere ANTES de mandar pra cozinha; dividir em duas
-  // formas é no caixa do salão.
-  if (pagamento && (pagamento.valeCodigo ?? "").trim()) {
+  const pagamentos = (pagamento?.pagamentos ?? [])
+    .map((x) => ({
+      forma: String(x?.forma ?? "").trim(),
+      valor: r2(Number(x?.valor)),
+      bandeira: (x?.bandeira ?? "").toString().trim().slice(0, 30) || null,
+      observacao: (x?.observacao ?? "").toString().trim().slice(0, 200) || null,
+      tef: x?.tef ?? null,
+      valeCodigo: (x?.valeCodigo ?? "").toString().trim() || null,
+      colaboradorId: (x?.colaboradorId ?? "").toString().trim() || null,
+    }))
+    .filter((x) => x.forma && Number.isFinite(x.valor) && x.valor > 0);
+  if (pagamentos.length > 12) return { ok: false as const, mensagem: "Pagamentos demais numa venda só (máximo 12)." };
+  const clienteId = pagamento?.clienteId ?? null;
+  const formasT = pagamento ? await formasParaTipo() : [];
+  const tipo = (forma: string) => tipoDe(forma, formasT);
+
+  // Tudo que dá pra conferir ANTES de mandar pra cozinha (senão a comanda vai
+  // e fica aberta): forma, motivo, código, vale, funcionário, cliente e limite.
+  if (pagamento) {
     const sb = await createClient();
-    const { data: vs } = await sb.from("vales_presente").select("saldo").eq("codigo", normalizarCodigo(pagamento.valeCodigo)).maybeSingle();
-    const saldoVale = Number((vs as { saldo?: number } | null)?.saldo ?? 0);
-    const aPagar = Math.round((estimado - desconto) * 100) / 100;
-    if (!vs) return { ok: false as const, mensagem: "Código de vale não encontrado." };
-    if (saldoVale < aPagar - 0.005) {
-      return { ok: false as const, mensagem: `O vale tem ${saldoVale.toFixed(2).replace(".", ",")} de saldo e a venda dá ${aPagar.toFixed(2).replace(".", ",")}. Pra usar o vale e pagar o resto de outro jeito, lance pelo caixa do salão.` };
+    for (const pg of pagamentos) {
+      const fo = formasT.find((x) => x.nome === pg.forma);
+      if (!fo && !FORMAS_FIXAS_VENDA.some((x) => x.nome === pg.forma)) return { ok: false as const, mensagem: `Forma "${pg.forma}" não encontrada.` };
+      // Cortesia / vale-presente pedem o motivo (o código do vale já é o registro).
+      if (naoEntraNoCaixa(tipo(pg.forma)) && !pg.observacao && !pg.valeCodigo) {
+        return { ok: false as const, mensagem: `Escreva o motivo da ${pg.forma} (ex.: aniversário, nº do vale).` };
+      }
+      // Forma que exige código (ex.: cupom do Juntos Sicredi).
+      if (codigoDaForma(pg.forma, formasT) && !pg.observacao) return { ok: false as const, mensagem: `Preencha o código do ${pg.forma}.` };
+      // Vale-presente com código: o saldo tem que cobrir a parte lançada nele.
+      if (pg.valeCodigo && tipo(pg.forma) === "vale_presente") {
+        const { data: vs } = await sb.from("vales_presente").select("saldo").eq("codigo", normalizarCodigo(pg.valeCodigo)).maybeSingle();
+        if (!vs) return { ok: false as const, mensagem: "Código de vale não encontrado." };
+        const saldoVale = Number((vs as { saldo?: number }).saldo ?? 0);
+        if (saldoVale < pg.valor - 0.005) return { ok: false as const, mensagem: `O vale tem ${dinheiro(saldoVale)} de saldo e foram lançados ${dinheiro(pg.valor)} nele. Tire esse pagamento e lance de novo.` };
+      }
+    }
+    const conferencia = await conferirFormasEspeciais(sb, { pagamentos, clienteId, formas: formasT });
+    if (!conferencia.ok) return { ok: false as const, mensagem: conferencia.mensagem };
+    // "Recebido sem conta" usado aqui: ainda está livre? (Senão contaria o mesmo dinheiro duas vezes.)
+    const semContaIds = pagamentos.map((x) => x.tef?.semContaId).filter((x): x is string => !!x);
+    if (semContaIds.length > 0) {
+      const { data: livres } = await sb.from("tef_transacoes").select("id").in("id", semContaIds).is("mov_id", null);
+      if (((livres as { id: string }[] | null) ?? []).length < new Set(semContaIds).size) {
+        return { ok: false as const, mensagem: "Um pagamento de \"Recebido sem conta\" já foi usado em outra venda. Tire ele desta venda e confira a lista." };
+      }
     }
   }
+
+  // E a conta da própria tela tem que fechar ANTES da cozinha: pagamento que
+  // sobrou (ex.: lançou dinheiro e depois o cashback cobriu) não vira comanda aberta.
+  if (pagamento) {
+    const esperado = r2(Math.max(0, estimado - desconto + acrescimo - Math.max(0, Number(pagamento.cashback ?? 0))));
+    const lancado = r2(pagamentos.reduce((s, x) => s + x.valor, 0));
+    if (Math.abs(lancado - esperado) > 0.009) {
+      return { ok: false as const, mensagem: `Os pagamentos somam ${dinheiro(lancado)}, mas a venda é ${dinheiro(esperado)}. Confira os pagamentos lançados.` };
+    }
+  }
+
   const linhas: LinhaPedido[] = itens
     .filter((i) => i.qtd > 0 && i.itemId)
     .map((i) => {
@@ -75,6 +140,10 @@ export async function finalizarVendaPdv(
   if (!pagamento) {
     return { ok: true as const, numero: r.numero, comandaId: r.comandaId, pago: false, semCaixa: false };
   }
+  // Daqui pra frente o pedido JÁ foi pra cozinha: o que falhar deixa a comanda
+  // aberta pra receber no caixa (`naCozinha` avisa a tela pra limpar o pedido,
+  // senão um segundo "Finalizar" mandaria tudo de novo).
+  const ficouAberta = (mensagem: string) => ({ ok: false as const, naCozinha: true as const, mensagem: `${mensagem} A comanda #${r.numero} foi pra cozinha e ficou aberta pra receber no caixa.` });
 
   const supabase = await createClient();
 
@@ -86,16 +155,14 @@ export async function finalizarVendaPdv(
   let total = 0;
   const payables: { id: string; payable: number }[] = [];
   for (const it of rows ?? []) {
-    const payable = Math.round(Number(it.qtd) * Number(it.preco_unit) * 100) / 100;
+    const payable = r2(Number(it.qtd) * Number(it.preco_unit));
     total += payable;
     payables.push({ id: it.id as string, payable });
   }
-  total = Math.round(total * 100) / 100;
+  total = r2(total);
   // O total do banco manda: preço que mudou no meio não pode virar venda de graça.
-  if (!descontoValido(total, desconto)) {
-    return { ok: false as const, mensagem: `O desconto ficou maior que o total. A comanda #${r.numero} foi pra cozinha e ficou aberta pra receber no caixa.` };
-  }
-  const aposDesconto = Math.round((total - desconto) * 100) / 100;
+  if (!descontoValido(total, desconto)) return ficouAberta("O desconto ficou maior que o total.");
+  const aposDesconto = r2(total - desconto + acrescimo);
 
   const { data: cx } = await supabase
     .from("pdv_caixas")
@@ -106,10 +173,8 @@ export async function finalizarVendaPdv(
     .maybeSingle();
 
   // Cashback (só com cliente vinculado — é opcional no balcão). O usado sai do
-  // valor cobrado; o ganho entra depois da venda fechar.
-  const r2 = (n: number) => Math.round(n * 100) / 100;
-  const clienteId = pagamento.clienteId ?? null;
-  const tipo = tipoDe(pagamento.forma, await formasParaTipo());
+  // valor cobrado; o ganho entra depois da venda fechar. Compra da equipe não usa.
+  const temEquipe = pagamentos.some((x) => tipo(x.forma) === "equipe");
   let cashbackUsado = 0;
   type CbCfg = { ativo: boolean; max_resgate: number | null; canais: string[]; sem_promos: boolean };
   let cbCfg: CbCfg | null = null;
@@ -118,99 +183,127 @@ export async function finalizarVendaPdv(
     cbCfg = (data as CbCfg | null) ?? null;
   }
   const cashbackNoPdv = !!(cbCfg?.ativo && (cbCfg.canais ?? []).includes("pdv"));
-  if (clienteId && cashbackNoPdv && pagamento.usarCashback && tipo !== "equipe") {
+  const cashbackPedido = r2(Math.max(0, Number(pagamento.cashback ?? 0)));
+  if (clienteId && cashbackNoPdv && cashbackPedido > 0 && !temEquipe) {
     const { data: saldo } = await supabase.rpc("cashback_saldo", { p_cliente: clienteId });
     const teto = cbCfg?.max_resgate != null ? Number(cbCfg.max_resgate) : Infinity;
-    const desejado = r2(Math.max(0, Math.min(Number(saldo ?? 0), teto, aposDesconto)));
+    const desejado = r2(Math.max(0, Math.min(Number(saldo ?? 0), teto, cashbackPedido, aposDesconto)));
     if (desejado > 0) {
       const { data: usado } = await supabase.rpc("cashback_resgatar_ref", { p_cliente: clienteId, p_pedido: null, p_comanda: r.comandaId, p_valor: desejado });
       cashbackUsado = r2(Number(usado ?? 0));
     }
   }
   const cobrar = r2(aposDesconto - cashbackUsado);
-
-  // Cobrado no pinpad por um valor diferente do que o servidor calculou (o
-  // cashback mudou no meio)? Não fecha: a tela desfaz a cobrança e a comanda
-  // fica aberta pra receber no caixa.
-  const tef = pagamento.tef ?? null;
-  if (tef && Math.abs(r2(Number(pagamento.valorTef ?? 0)) - cobrar) > 0.009) {
+  const baixas = new Map<number, BaixaVale>();
+  const voltar = async (motivo: string) => {
+    await estornarBaixas(supabase, [...baixas.values()], motivo);
     if (cashbackUsado > 0) await supabase.rpc("cashback_estornar_resgate_comanda", { p_comanda: r.comandaId });
-    return { ok: false as const, mensagem: `O valor mudou (agora ${cobrar.toFixed(2).replace(".", ",")}). A comanda #${r.numero} foi pra cozinha e ficou aberta pra receber no caixa.` };
+  };
+
+  // O que foi lançado (e cobrado no pinpad) tem que bater com o que o servidor
+  // calculou. Não bateu (preço ou cashback mudou no meio)? Não fecha: a tela
+  // desfaz a cobrança e a comanda fica aberta pra receber no caixa.
+  const soma = r2(pagamentos.reduce((s, x) => s + x.valor, 0));
+  if (Math.abs(soma - cobrar) > 0.009) {
+    await voltar("venda não fechou");
+    return ficouAberta(`O valor mudou (agora ${dinheiro(cobrar)}).`);
+  }
+
+  // Vale-presente com código: baixa no saldo antes de marcar pago.
+  for (const [i, pg] of pagamentos.entries()) {
+    if (!pg.valeCodigo || tipo(pg.forma) !== "vale_presente") continue;
+    const b = await debitarVale(supabase, pg.valeCodigo, pg.valor, "pdv", r.comandaId);
+    if (!b.ok) {
+      await voltar("venda não fechou");
+      return ficouAberta(b.mensagem);
+    }
+    baixas.set(i, b.baixa);
   }
 
   // Funcionário / cliente antes de marcar qualquer coisa como paga: se faltar
   // alguém, a comanda fica aberta e o caixa recebe depois.
-  if (tipo === "equipe" || tipo === "saldo") {
-    const esp = await lancarFormasEspeciais(supabase, {
-      pagamentos: [{ forma: pagamento.forma, valor: cobrar, colaboradorId: pagamento.colaboradorId ?? null }],
-      clienteId: pagamento.clienteId ?? null,
-      rotulo: `PDV Balcão #${r.numero}`,
-      comandaId: r.comandaId,
-      caixaId: cx?.id ?? null,
-    });
-    if (!esp.ok) {
-      if (cashbackUsado > 0) await supabase.rpc("cashback_estornar_resgate_comanda", { p_comanda: r.comandaId });
-      return { ok: false as const, mensagem: `${esp.mensagem} A comanda #${r.numero} ficou aberta pra receber no caixa.` };
-    }
-  }
-
-  // Vale-presente com código: baixa no saldo antes de marcar pago. Se não
-  // passar (saldo mudou entre a conferência e agora), a comanda fica aberta.
-  let baixaVale: Awaited<ReturnType<typeof debitarVale>> | null = null;
-  if (tipo === "vale_presente" && (pagamento.valeCodigo ?? "").trim()) {
-    baixaVale = await debitarVale(supabase, pagamento.valeCodigo!, cobrar, "pdv", r.comandaId);
-    if (!baixaVale.ok) {
-      if (cashbackUsado > 0) await supabase.rpc("cashback_estornar_resgate_comanda", { p_comanda: r.comandaId });
-      return { ok: false as const, mensagem: `${baixaVale.mensagem} A comanda #${r.numero} foi pra cozinha e ficou aberta pra receber no caixa.` };
-    }
+  const esp = await lancarFormasEspeciais(supabase, {
+    pagamentos,
+    clienteId,
+    rotulo: `PDV Balcão #${r.numero}`,
+    comandaId: r.comandaId,
+    caixaId: cx?.id ?? null,
+    formas: formasT,
+  });
+  if (!esp.ok) {
+    await voltar("venda não fechou");
+    return ficouAberta(esp.mensagem);
   }
 
   for (const p of payables) {
     await supabase.from("pdv_comanda_itens").update({ valor_pago: p.payable, base_pago: p.payable, pago: true }).eq("id", p.id);
   }
 
-  let movId: string | null = null;
-  if (cx?.id) {
-    const { data: mov } = await supabase.from("pdv_caixa_mov").insert({
-      caixa_id: cx.id,
-      tipo: tipoDoMovimento(tipo),
-      observacao: ((baixaVale?.ok ? obsDaBaixa(baixaVale.baixa) : "") || (pagamento.observacao ?? "").trim()).slice(0, 200) || null,
-      descricao: `PDV Balcão #${r.numero}${desconto > 0 ? ` · desconto ${pagamento.descontoFuncionario ? "funcionário " : ""}${desconto.toFixed(2).replace(".", ",")}` : ""}${cashbackUsado > 0 ? ` · cashback ${cashbackUsado.toFixed(2).replace(".", ",")}` : ""}`,
-      forma_pagamento: pagamento.forma,
-      valor: cobrar,
-      comanda_id: r.comandaId,
-      ...camposTefDoMov(tef),
-    }).select("id").maybeSingle();
-    movId = (mov as { id?: string } | null)?.id ?? null;
-    if (baixaVale?.ok) await ligarBaixaAoMov(supabase, baixaVale.baixa, movId);
+  // Um movimento no caixa por pagamento; cada cartão com o seu registro do pinpad.
+  const rotulo = (pagamento.rotuloDesconto ?? "").trim().slice(0, 60);
+  const descricao = `PDV Balcão #${r.numero}${desconto > 0 ? ` · desconto ${dinheiro(desconto)}` : ""}${acrescimo > 0 ? ` · acréscimo ${dinheiro(acrescimo)}` : ""}${cashbackUsado > 0 ? ` · cashback ${dinheiro(cashbackUsado)}` : ""}`;
+  const tefRegistros: { idAgente: string; transacaoId: string }[] = [];
+  for (const [i, pg] of pagamentos.entries()) {
+    const baixa = baixas.get(i);
+    let movId: string | null = null;
+    if (cx?.id) {
+      const { data: mov } = await supabase.from("pdv_caixa_mov").insert({
+        caixa_id: cx.id,
+        // Cortesia / vale-presente: movimento próprio, fora do caixa e do faturamento.
+        tipo: tipoDoMovimento(tipo(pg.forma)),
+        observacao: [(baixa ? obsDaBaixa(baixa) : "") || pg.observacao || "", rotulo].filter(Boolean).join(" · ").slice(0, 200) || null,
+        descricao,
+        forma_pagamento: pg.forma,
+        valor: pg.valor,
+        comanda_id: r.comandaId,
+        ...(pg.tef ? camposTefDoMov(pg.tef, pg.bandeira) : pg.bandeira ? { bandeira: pg.bandeira } : {}),
+      }).select("id").maybeSingle();
+      movId = (mov as { id?: string } | null)?.id ?? null;
+      if (baixa) await ligarBaixaAoMov(supabase, baixa, movId);
+    }
+    // Pinpad: a transação nasce "aprovada"; a tela confirma no pinpad e fecha.
+    if (pg.tef) {
+      const transacaoId = await registrarTefDaVenda(supabase, { caixaId: cx?.id ?? null, movId, comandaIds: [r.comandaId], valor: pg.valor, tef: pg.tef });
+      if (transacaoId) tefRegistros.push({ idAgente: pg.tef.idAgente, transacaoId });
+    }
   }
-  // Pinpad: a transação nasce "aprovada"; a tela confirma no pinpad e fecha.
-  const tefTransacaoId = tef ? await registrarTefDaVenda(supabase, { caixaId: cx?.id ?? null, movId, comandaIds: [r.comandaId], valor: cobrar, tef }) : null;
 
+  // Forma da comanda: uma só, ou "Dinheiro + Crédito" (cada forma uma vez).
+  const formasUsadas = [...new Set(pagamentos.map((x) => x.forma))];
+  const formaComanda = formasUsadas.join(" + ") || null;
   await supabase
     .from("pdv_comandas")
     .update({
       status: "fechada",
       fechada_em: new Date().toISOString(),
-      forma_pagamento: pagamento.forma,
+      forma_pagamento: formaComanda,
       servico: 0,
       // Sai na NFC-e (migration 0273): a nota fica no valor pago, não no cheio.
-      // Cashback usado também é desconto da loja (Rafael, 08/11/2026).
-      desconto_nota: r2(desconto + cashbackUsado),
-      ...(pagamento.clienteId ? { cliente_id: pagamento.clienteId } : {}),
+      // Cashback usado também é desconto da loja (Rafael, 08/11/2026). O
+      // acréscimo abate do desconto, como no caixa do salão.
+      desconto_nota: r2(Math.max(0, desconto - acrescimo) + cashbackUsado),
+      ...(clienteId ? { cliente_id: clienteId } : {}),
     })
     .eq("id", r.comandaId);
 
   // Cashback ganho nesta venda (SEC-09, migration 0312): o banco calcula pelos
   // itens da comanda fechada (sem os em promoção, se a config manda), tirando
-  // o desconto e o cashback usado. Nada do valor vem da tela.
+  // o desconto e o cashback usado. Nada do valor vem da tela. A forma que conta
+  // (a config pode excluir formas) é a do maior pagamento.
   let cashbackGanho = 0;
-  if (clienteId && cashbackNoPdv && tipo !== "equipe" && !naoEntraNoCaixa(tipo) && total > 0) {
-    const { data: ganho } = await supabase.rpc("cashback_creditar_venda", { p_cliente: clienteId, p_comanda: r.comandaId, p_base: null, p_forma: pagamento.forma });
+  const maior = [...pagamentos].sort((a, b) => b.valor - a.valor)[0];
+  if (clienteId && cashbackNoPdv && maior && !temEquipe && !pagamentos.every((x) => naoEntraNoCaixa(tipo(x.forma))) && total > 0) {
+    const { data: ganho } = await supabase.rpc("cashback_creditar_venda", { p_cliente: clienteId, p_comanda: r.comandaId, p_base: null, p_forma: maior.forma });
     cashbackGanho = r2(Number(ganho ?? 0));
   }
 
-  return { ok: true as const, numero: r.numero, comandaId: r.comandaId, pago: true, semCaixa: !cx?.id, total: cobrar, desconto, cashbackUsado, cashbackGanho, tefTransacaoId };
+  return { ok: true as const, numero: r.numero, comandaId: r.comandaId, pago: true, semCaixa: !cx?.id, total: cobrar, desconto, cashbackUsado, cashbackGanho, tefRegistros };
+}
+
+/** Cliente vinculado no balcão: quanto já deve e o limite (pro "Saldo cliente"). */
+export async function fiadoClientePdv(clienteId: string) {
+  await exigirAcesso("/pdv");
+  return fiadoDoCliente(await createClient(), clienteId);
 }
 
 // Saldo de cashback do cliente vinculado no balcão (pra mostrar e oferecer usar).

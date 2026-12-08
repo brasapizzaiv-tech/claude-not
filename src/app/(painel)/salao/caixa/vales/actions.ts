@@ -112,7 +112,7 @@ export type ValeConsulta = ValeCartao & { id: string; status: string; vencido: b
 
 /** Caixa/PDV: confere o código antes de usar. */
 export async function consultarVale(codigo: string): Promise<{ ok: true; vale: ValeConsulta } | { ok: false; mensagem: string }> {
-  await exigirAcesso(["/salao", "/pdv"]);
+  await exigirAcesso(["/salao", "/pdv", "/delivery"]);
   const cod = normalizarCodigo(codigo);
   if (cod.length < 4) return { ok: false, mensagem: "Digite o código do vale." };
   const supabase = await createClient();

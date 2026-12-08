@@ -92,6 +92,7 @@ export function PainelPagamentos({
   qrPix,
   colaboradores = [],
   fatorDinheiro = 1,
+  fatorDaForma,
   conta = "",
   onOcupado,
   comSemConta = false,
@@ -113,6 +114,10 @@ export function PainelPagamentos({
   /** Desconto do dinheiro (5% só no consumo, nunca nos 10%): o que falta, se
    *  for pago em dinheiro, é o "falta" × este fator. 1 = sem desconto. */
   fatorDinheiro?: number;
+  /** Desconto que depende da forma (funcionário: 30% dinheiro, 20% cartão/Pix): o
+   *  que falta, pago nesta forma, é o "falta" × este fator. Quando vem, vale no
+   *  lugar do fatorDinheiro (que fica só pra dica "no dinheiro"). */
+  fatorDaForma?: (forma: string) => number;
   /** De que conta é (ex.: "Comandas #238, #239"): vai junto se o pagamento ficar sem conta. */
   conta?: string;
   /** O pinpad está esperando o cliente: o dono da tela trava a saída. */
@@ -177,7 +182,8 @@ export function PainelPagamentos({
   const semContaFora = semConta.filter((sc) => !pagos.some((p) => p.tef?.idAgente === sc.tef.idAgente && p.tef?.nsu === sc.tef.nsu));
   const falta = cent(total - somaPagos);
   // No dinheiro o que falta já vem com o desconto (o caixa recalcula o resto).
-  const faltaNo = (f: string | null) => (f && T.dinheiro(f) ? cent(falta * fatorDinheiro) : falta);
+  const fatorDe = (f: string | null) => (!f ? 1 : fatorDaForma ? fatorDaForma(f) : T.dinheiro(f) ? fatorDinheiro : 1);
+  const faltaNo = (f: string | null) => (fatorDe(f) < 0.9999 ? cent(falta * fatorDe(f)) : falta);
   const trocoTotal = cent(pagos.reduce((s, p) => s + Math.max(0, (p.recebido ?? p.valor) - p.valor), 0));
 
   // Abre o passo de uma forma com o que falta já preenchido.
@@ -590,7 +596,7 @@ export function PainelPagamentos({
             onClick={() => cedula(faltaNo(forma), false)}
             className="mt-2 w-full rounded-controle border border-borda-forte px-3 py-2 text-sm text-texto-suave hover:border-orange-500"
           >
-            <b>{brl(faltaNo(forma))}</b> <span className="text-texto-fraco">(faltando{forma && T.dinheiro(forma) && fatorDinheiro < 0.9999 ? ", já com o desconto" : ""})</span>
+            <b>{brl(faltaNo(forma))}</b> <span className="text-texto-fraco">(faltando{fatorDe(forma) < 0.9999 ? ", já com o desconto" : ""})</span>
           </button>
 
           {T.dinheiro(forma) && (

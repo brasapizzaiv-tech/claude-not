@@ -1956,7 +1956,7 @@ export type TefSemConta = {
  * cancelados nem resolvidos à mão. Aparecem no Pagamento do caixa.
  */
 export async function listarTefSemConta(): Promise<TefSemConta[]> {
-  await exigirAcesso("/salao");
+  await exigirAcesso(["/salao", "/pdv", "/delivery"]);
   const supabase = await createClient();
   const { data } = await supabase
     .from("tef_transacoes")
@@ -1989,7 +1989,7 @@ export async function listarTefSemConta(): Promise<TefSemConta[]> {
 
 /** O caixa já acertou à mão (lançou sem o pinpad, ou o cliente não era daqui): sai da lista. */
 export async function resolverTefSemConta(id: string) {
-  await exigirAcesso("/salao");
+  await exigirAcesso(["/salao", "/pdv", "/delivery"]);
   const supabase = await createClient();
   const { data } = await supabase.from("tef_transacoes").select("mensagem").eq("id", id).is("mov_id", null).maybeSingle();
   if (!data) return { ok: false as const, mensagem: "Esse pagamento não está mais sem conta." };

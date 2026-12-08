@@ -6,6 +6,8 @@ import { listarFormas } from "@/lib/formas-pagamento-server";
 import { FORMAS_FIXAS_VENDA } from "@/lib/formas-pagamento";
 import { lerPartes } from "@/lib/pagamento-dividido";
 import { lerCidades } from "@/lib/delivery-cidades";
+import { conveniosDoCaixa, equipeDoCaixa, fiadoDoCliente } from "@/lib/caixa-dados-server";
+import { pixConfigurado } from "@/lib/pix";
 
 export const metadata = { title: "Pedido · Delivery" };
 
@@ -23,14 +25,17 @@ export default async function DeliveryDetalhePage({ params }: { params: Promise<
   const p = ped as Record<string, unknown> & { comanda_id: string | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
 
   const tel = (p.telefone as string) ?? "___";
-  const [{ data: itensRaw }, { data: entregadores }, { data: colabRows }, { data: histRows, count: histCount }, { data: cfg }] = await Promise.all([
+  const [{ data: itensRaw }, { data: entregadores }, colaboradores, { data: histRows, count: histCount }, { data: cfg }, convenios, fiado] = await Promise.all([
     p.comanda_id
-      ? supabase.from("pdv_comanda_itens").select("descricao, qtd, preco_unit").eq("comanda_id", p.comanda_id).order("criado_em")
+      ? supabase.from("pdv_comanda_itens").select("descricao, qtd, preco_unit, pago").eq("comanda_id", p.comanda_id).order("criado_em")
       : Promise.resolve({ data: [] as { descricao: string; qtd: number; preco_unit: number | null }[] }),
     supabase.from("entregadores").select("id, nome").eq("ativo", true).order("nome"),
-    supabase.from("colaboradores").select("id, nome").eq("ativo", true).order("nome"),
+    equipeDoCaixa(supabase),
     supabase.from("delivery_pedidos").select("id, criado_em, status, tipo, numero_turno, pdv_comandas(numero)", { count: "exact" }).eq("telefone", tel).neq("id", id).order("criado_em", { ascending: false }).limit(5),
     supabase.from("delivery_config").select("config").limit(1).maybeSingle(),
+    // Pra tela de pagamento (a mesma do caixa do salão): convênios e o fiado do cliente.
+    conveniosDoCaixa(supabase),
+    fiadoDoCliente(supabase, (p.cliente_id as string | null) ?? null),
   ]);
 
   const historico = ((histRows as unknown as { criado_em: string; status: string; tipo: string; numero_turno: number | null; pdv_comandas: { numero: number } | { numero: number }[] | null }[]) ?? []).map((h) => {
@@ -64,9 +69,13 @@ export default async function DeliveryDetalhePage({ params }: { params: Promise<
     pagamentoCodigo: String(p.pagamento_codigo ?? "").trim() || null,
     trocoPara: (p.troco_para as number) ?? null,
     pago: !!p.pago,
+    // O caixa do salão já recebeu a comanda inteira: aqui é só marcar o pedido.
+    recebidoNoSalao: !p.pago && ((itensRaw as { pago?: boolean }[] | null) ?? []).length > 0 && ((itensRaw as { pago?: boolean }[] | null) ?? []).every((i) => !!i.pago),
     taxaEntrega: Number(p.taxa_entrega ?? 0),
     desconto: Number(p.desconto ?? 0),
     descontoMotivo: (p.desconto_motivo as string) ?? null,
+    descontoCaixa: Number(p.desconto_caixa ?? 0),
+    descontoCaixaMotivo: (p.desconto_caixa_motivo as string) ?? null,
     observacao: (p.observacao as string) ?? null,
     entregadorId: (p.entregador_id as string) ?? null,
     previsaoEm: (p.previsao_em as string) ?? null,
@@ -89,7 +98,10 @@ export default async function DeliveryDetalhePage({ params }: { params: Promise<
         pedido={pedido}
         entregadores={(entregadores ?? []) as { id: string; nome: string }[]}
         formas={[...(await listarFormas("delivery")), ...FORMAS_FIXAS_VENDA]}
-        colaboradores={(colabRows ?? []) as { id: string; nome: string }[]}
+        colaboradores={colaboradores}
+        convenios={convenios}
+        fiado={fiado}
+        pixAtivo={pixConfigurado()}
         cidades={lerCidades((cfg as { config?: unknown } | null)?.config)}
       />
     </div>

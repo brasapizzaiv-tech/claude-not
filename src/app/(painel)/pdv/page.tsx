@@ -6,6 +6,7 @@ import { FORMAS_FIXAS_VENDA } from "@/lib/formas-pagamento";
 import { lerNfceAuto } from "../salao/fiscal-actions";
 import { buscarTodas, buscarPorLotes } from "@/lib/supabase/todas";
 import type { Grupo, Opcao } from "@/components/delivery-pedido-ui";
+import { conveniosDoCaixa, equipeDoCaixa } from "@/lib/caixa-dados-server";
 
 export const metadata = { title: "PDV" };
 
@@ -49,8 +50,9 @@ export default async function PdvPage() {
   const categorias = [...ordenadas, ...[...comItens].filter((c) => !ordenadas.includes(c)).sort()];
 
   const nfce = await lerNfceAuto();
-  // Funcionários pro "Compra da equipe"; Saldo cliente e Compra da equipe são fixos.
-  const { data: colabRows } = await supabase.from("colaboradores").select("id, nome").eq("ativo", true).order("nome");
+  // Pra tela de pagamento (a mesma do caixa do salão): funcionários com o que
+  // já devem (Compra da equipe) e os convênios. Saldo cliente e Compra da equipe são fixos.
+  const [colaboradores, convenios] = await Promise.all([equipeDoCaixa(supabase), conveniosDoCaixa(supabase)]);
   const formas = [...(await listarFormas("pdv")), ...FORMAS_FIXAS_VENDA];
-  return <PdvClient complementos={{ grupos, opcoes }} itens={itens} categorias={categorias} pixAtivo={pixConfigurado()} nfce={nfce} formas={formas} colaboradores={((colabRows ?? []) as { id: string; nome: string }[])} />;
+  return <PdvClient complementos={{ grupos, opcoes }} itens={itens} categorias={categorias} pixAtivo={pixConfigurado()} nfce={nfce} formas={formas} colaboradores={colaboradores} convenios={convenios} />;
 }

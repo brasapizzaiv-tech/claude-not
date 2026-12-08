@@ -6,11 +6,11 @@ import { avisar, confirmar, perguntar } from "@/components/dialogo";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { adicionarItensRetirada, buscarItensAvulsos, definirStatusDelivery, trocarParaRetirada, definirEntregador, desfazerRecebimentoDelivery, enviarStatusWhatsapp, receberDelivery, reimprimirDelivery, salvarFormasDelivery } from "../actions";
-import { dividir, textoPartes, type Parte } from "@/lib/pagamento-dividido";
-import { codigoDaForma, formaPelaBandeira, tefDoTipo, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
-import { CobrarPinpad, useAgenteTef } from "@/components/cobrar-pinpad";
-import { ReceberVarios } from "./receber-varios";
+import { adicionarItensRetirada, buscarItensAvulsos, definirStatusDelivery, trocarParaRetirada, definirEntregador, desfazerRecebimentoDelivery, enviarStatusWhatsapp, marcarDeliveryRecebidoNoSalao, receberDeliveryCaixa, reimprimirDelivery, salvarFormasDelivery } from "../actions";
+import { textoPartes, type Parte } from "@/lib/pagamento-dividido";
+import { codigoDaForma, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
+import { TelaPagamento, type DadosPagamento } from "@/components/caixa/tela-pagamento";
+import type { Convenio } from "@/lib/convenios";
 import { AlterarCliente } from "./alterar-cliente";
 import { emitirNfceComanda } from "../../salao/fiscal-actions";
 
@@ -33,8 +33,14 @@ export type PedidoDetalhe = {
   trocoPara: number | null;
   pago: boolean;
   taxaEntrega: number;
+  /** Desconto TODO do pedido (do pedido, cupom, cashback + o dado no caixa). */
   desconto: number;
   descontoMotivo: string | null;
+  /** A parte do desconto dada na tela de pagamento (migration 0348). */
+  descontoCaixa: number;
+  descontoCaixaMotivo: string | null;
+  /** A comanda já foi recebida inteira no caixa do salão. */
+  recebidoNoSalao: boolean;
   observacao: string | null;
   entregadorId: string | null;
   previsaoEm: string | null;
@@ -62,63 +68,75 @@ const ETAPAS: { key: string; label: string; carimbo: keyof PedidoDetalhe["carimb
 ];
 const PROX: Record<string, string> = { pendente: "aceito", aceito: "em_preparo", em_preparo: "pronto", pronto: "saiu", saiu: "entregue" };
 
-export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = [], cidades = [] }: { pedido: PedidoDetalhe; entregadores: { id: string; nome: string }[]; formas?: FormaOpcao[]; colaboradores?: { id: string; nome: string }[]; /** Cidades onde o restaurante entrega (Config). */ cidades?: string[] }) {
+export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = [], convenios = [], fiado = null, pixAtivo = false, cidades = [] }: {
+  pedido: PedidoDetalhe;
+  entregadores: { id: string; nome: string }[];
+  formas?: FormaOpcao[];
+  colaboradores?: { id: string; nome: string; aberto: number }[];
+  /** Convênios de empresa (o mesmo botão do caixa do salão). */
+  convenios?: Convenio[];
+  /** Cliente ligado ao pedido, pro "Saldo cliente": quanto já deve e o limite. */
+  fiado?: { nome: string; saldo: number; limite: number | null } | null;
+  pixAtivo?: boolean;
+  /** Cidades onde o restaurante entrega (Config). */
+  cidades?: string[];
+}) {
   const [alterandoCliente, setAlterandoCliente] = useState(false);
-  // Recebimento: a forma que o cliente disse vem marcada; o operador pode trocar
-  // (ex.: funcionário pediu pelo app → Compra da equipe).
-  // Com pagamento combinado em partes, quem manda é a 1ª parte (o motoboy pode
-  // ter trocado a forma do pedido no "Entreguei").
-  const [formaSel, setFormaSel] = useState(() => {
-    const combinada = p.pagamentos?.[0]?.forma ?? p.formaPagamento;
-    return combinada && formas.some((f) => f.nome === combinada) ? combinada : (formas[0]?.nome ?? "Dinheiro");
-  });
-  const [colabId, setColabId] = useState("");
-  // Forma que exige código (ex.: cupom do Juntos Sicredi).
-  // O que o cliente digitou no app já vem preenchido.
-  const [codigo, setCodigo] = useState(() => p.pagamentoCodigo ?? "");
-  const tipoSel = tipoDe(formaSel, formas);
-  const pedeCodigo = codigoDaForma(formaSel, formas);
-  // Pagamento dividido (28/11/2026): parte numa forma, o resto noutra.
-  // Forma com código (Juntos) entra no dividido; o código é pedido embaixo.
-  const formasDividir = formas.filter((f) => !["saldo", "equipe"].includes(f.tipo));
-  const [dividirOn, setDividirOn] = useState(() => !!p.pagamentos);
-  // Retirada: o dividido abre o painel de pagamentos do caixa (várias formas,
-  // cada uma pode ir pro pinpad). Entrega segue com as duas formas de sempre.
-  const variosOn = dividirOn && p.tipo === "retirada";
-  const formasVarios = formas.filter((f) => !["saldo", "equipe", "cortesia", "vale_presente"].includes(f.tipo));
-  const [forma2, setForma2] = useState(() => p.pagamentos?.[1]?.forma ?? formasDividir.find((f) => f.nome !== formaSel)?.nome ?? "");
-  const [valor1, setValor1] = useState(() => (p.pagamentos?.[0]?.valor ? String(p.pagamentos[0].valor).replace(".", ",") : ""));
-  const faltaQuem = (tipoSel === "equipe" && !colabId) || (tipoSel === "saldo" && !p.clienteId) || (!!pedeCodigo && !codigo.trim());
+  // Receber abre a tela de pagamento, a mesma do caixa do salão e do PDV
+  // (08/12/2026): desconto, convênio, funcionário, várias formas, pinpad.
+  const [pagando, setPagando] = useState(false);
   const router = useRouter();
   const [proc, start] = useTransition();
-  // Pinpad neste PC: Pix na maquininha e cartão passam direto (o cliente que
-  // vem retirar decide pagar no Pix na hora, mesmo tendo dito "dinheiro").
-  const agenteTef = useAgenteTef();
-  const tefSel = tefDoTipo(tipoSel);
 
   const subtotal = p.itens.reduce((s, i) => s + i.preco * i.qtd, 0);
   const taxa = p.tipo === "retirada" ? 0 : p.taxaEntrega;
   const total = Math.round((subtotal + taxa - p.desconto) * 100) / 100;
+  // O desconto que o caixa já deu fica à parte: a tela de pagamento abre com
+  // ele preenchido, pra trocar ou tirar.
+  const descPedido = Math.max(0, Math.round((p.desconto - p.descontoCaixa) * 100) / 100);
+  const antesDoCaixa = Math.round((subtotal + taxa - descPedido) * 100) / 100;
+  const consumoPedido = Math.max(0, Math.round((subtotal - descPedido) * 100) / 100);
+  // Motivo do desconto pro caixa: convênio e funcionário já vêm com nome; só os 5% do dinheiro ganha o dele.
+  const motivoDe = (dados: DadosPagamento) => dados.rotuloDesconto ?? (dados.descDinheiro > 0.005 && dados.descDigitado < 0.005 ? "5% no dinheiro" : null);
   const cancelado = p.status === "cancelado";
   const idxAtual = ETAPAS.findIndex((e) => e.key === p.status);
   const mapaUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.endereco.logradouro, p.endereco.numero, p.endereco.bairro, p.endereco.cidade].filter(Boolean).join(", "))}`;
 
   const act = (fn: () => Promise<unknown>) => start(async () => { const r = (await fn()) as { ok?: boolean; mensagem?: string; aviso?: string } | undefined; if (r && r.ok === false && r.mensagem) void avisar(r.mensagem); if (r?.ok && r.aviso) void avisar(r.aviso); router.refresh(); });
   // Só anota como o cliente vai pagar, sem receber (05/12/2026): o boy cobra na
-  // entrega. Salvou → oferece reimprimir a via da entrega com as formas novas.
-  function soSalvar(partes: Parte[] | null) {
-    start(async () => {
-      const r = await salvarFormasDelivery(p.id, { forma: formaSel, partes, codigo: codigo || null });
-      if (!r.ok) { void avisar(r.mensagem); return; }
-      router.refresh();
-      const ok = await confirmar(`Salvo: ${partes ? textoPartes(partes) : formaSel}. Reimprimir a via da entrega pro boy?`, {
-        detalhe: "O pedido continua sem receber: o boy cobra na entrega e o valor entra no caixa no acerto dele.",
-        okTexto: "Reimprimir a via",
-      });
-      if (!ok) return;
+  // entrega. Leva junto o desconto dado na tela. Salvou → oferece reimprimir a
+  // via da entrega com as formas novas.
+  async function soSalvar(dados: DadosPagamento) {
+    const porForma = new Map<string, number>();
+    for (const x of dados.pagamentos) porForma.set(x.forma, Math.round(((porForma.get(x.forma) ?? 0) + x.valor) * 100) / 100);
+    const lista: Parte[] = [...porForma].map(([forma, valor]) => ({ forma, valor }));
+    if (lista.length === 0) return { ok: false, mensagem: "Lance como o cliente vai pagar." };
+    if (lista.length > 2) return { ok: false, mensagem: "Pro boy cobrar, combine no máximo duas formas." };
+    // Forma com código (ex.: Juntos Sicredi): o painel guarda como "Código do cupom: XXXX".
+    const comCodigo = dados.pagamentos.find((x) => codigoDaForma(x.forma, formas));
+    const codigo = comCodigo?.observacao?.split(": ").slice(1).join(": ").trim() || null;
+    // Dinheiro com nota maior: é o "troco para" da via do boy.
+    const nota = dados.pagamentos.find((x) => tipoDe(x.forma, formas) === "dinheiro" && (x.recebido ?? 0) > x.valor + 0.005)?.recebido;
+    const r = await salvarFormasDelivery(p.id, {
+      forma: lista[0].forma,
+      partes: lista.length === 2 ? lista : null,
+      codigo,
+      ...(nota ? { trocoPara: nota } : {}),
+      descontoCaixa: dados.desconto,
+      descontoMotivo: motivoDe(dados),
+    });
+    if (!r.ok) return { ok: false, mensagem: r.mensagem };
+    setPagando(false);
+    router.refresh();
+    const ok = await confirmar(`Salvo: ${lista.length === 2 ? textoPartes(lista) : lista[0].forma}. Reimprimir a via da entrega pro boy?`, {
+      detalhe: "O pedido continua sem receber: o boy cobra na entrega e o valor entra no caixa no acerto dele.",
+      okTexto: "Reimprimir a via",
+    });
+    if (ok) {
       const i = await reimprimirDelivery(p.id, "entrega");
       if (!i.ok && i.mensagem) void avisar(i.mensagem);
-    });
+    }
+    return { ok: true };
   }
   async function desfazerRecebimento() {
     if (!(await confirmar("Desfazer o recebimento? A venda sai do caixa e o pedido volta pra receber de novo, na forma certa.", { okTexto: "Desfazer recebimento" }))) return;
@@ -314,7 +332,8 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
           <div className="mt-3 space-y-1 border-t border-borda pt-3 text-sm">
             <div className="flex justify-between"><span>Subtotal</span><span>{brl(subtotal)}</span></div>
             {p.tipo === "entrega" && <div className="flex justify-between"><span>Taxa de entrega</span><span>{brl(taxa)}</span></div>}
-            {p.desconto > 0 && <div className="flex justify-between text-rose-500"><span>Desconto {p.descontoMotivo ? `· ${p.descontoMotivo}` : ""}</span><span>− {brl(p.desconto)}</span></div>}
+            {descPedido > 0 && <div className="flex justify-between text-rose-500"><span>Desconto {p.descontoMotivo ? `· ${p.descontoMotivo}` : ""}</span><span>− {brl(descPedido)}</span></div>}
+            {p.descontoCaixa > 0 && <div className="flex justify-between text-rose-500"><span>Desconto no caixa {p.descontoCaixaMotivo ? `· ${p.descontoCaixaMotivo}` : ""}</span><span>− {brl(p.descontoCaixa)}</span></div>}
             <div className="flex justify-between pt-1 text-lg font-bold"><span>Total</span><span>{brl(total)}</span></div>
           </div>
           <div className="mt-3 border-t border-borda pt-3">
@@ -335,96 +354,79 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
               </div>
             ) : cancelado ? (
               <div className="text-sm text-texto-suave">Pedido cancelado.</div>
+            ) : p.recebidoNoSalao ? (
+              <div className="space-y-2">
+                <p className="text-sm text-texto">Este pedido já foi recebido no caixa do salão, pela comanda. Aqui é só marcar como pago: nada entra no caixa de novo.</p>
+                <button type="button" onClick={() => act(() => marcarDeliveryRecebidoNoSalao(p.id))} disabled={proc} className="btn-principal w-full text-sm">Marcar como pago</button>
+              </div>
             ) : (
               <div className="space-y-2">
                 <div className="text-xs text-texto-suave">Cliente disse: <b>{p.pagamentos?.length ? textoPartes(p.pagamentos) : p.formaPagamento ?? "não informado"}</b>{[p.formaPagamento, ...(p.pagamentos ?? []).map((x) => x.forma)].some((n) => tipoDe(n, formas) === "dinheiro") && p.trocoPara ? ` · troco para ${brl(p.trocoPara)}` : ""}</div>
                 {p.pagamentoCodigo && (
                   <div className="rounded-controle bg-destaque px-3 py-2 text-sm text-texto">Código do cupom informado no app: <b className="font-numero select-all">{p.pagamentoCodigo}</b></div>
                 )}
-                {!variosOn && (
-                <select value={formaSel} onChange={(e) => { setFormaSel(e.target.value); setColabId(""); }} className="campo w-full">
-                  {formas.map((f) => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
-                </select>
-                )}
-                {!variosOn && tipoSel === "equipe" && (
-                  <select value={colabId} onChange={(e) => setColabId(e.target.value)} className="campo w-full">
-                    <option value="">— funcionário (vai pra Compras internas) —</option>
-                    {colaboradores.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-                  </select>
-                )}
-                {!variosOn && pedeCodigo && (
-                  <input value={codigo} onChange={(e) => setCodigo(e.target.value.slice(0, 120))} placeholder={`${pedeCodigo} (obrigatório)`} aria-label={pedeCodigo} className="campo w-full" />
-                )}
-                {!variosOn && tipoSel === "saldo" && !p.clienteId && (
-                  <p className="text-xs text-aviso-texto">Este pedido não está ligado a um cliente cadastrado. Receba no caixa do salão, vinculando o cliente.</p>
-                )}
-                {formasDividir.length > 1 && (
-                  <label className="flex min-h-11 items-center gap-2 text-sm text-texto">
-                    <input type="checkbox" checked={dividirOn} onChange={(e) => setDividirOn(e.target.checked)} className="h-5 w-5 accent-orange-600" />
-                    {p.tipo === "retirada"
-                      ? "Dividir o pagamento (várias formas ou pessoas; cartão e Pix vão pra maquininha)"
-                      : "Dividir em duas formas (ex.: parte em dinheiro, parte no cartão)"}
-                  </label>
-                )}
-                {variosOn && (
-                  <ReceberVarios pedidoId={p.id} numero={p.numero} total={total} formas={formasVarios} aoReceber={() => router.refresh()} />
-                )}
-                {dividirOn && !variosOn && (() => {
-                  const v1 = Number(valor1.replace(/\./g, "").replace(",", ".")) || 0;
-                  const partes = dividir(total, formaSel, v1, forma2);
-                  return (
-                    <div className="space-y-2 rounded-controle bg-superficie-suave p-2">
-                      <label className="flex items-center gap-2 text-sm text-texto-suave">Em {formaSel}: R$
-                        <input aria-label={`Valor em ${formaSel}`} value={valor1} onChange={(e) => setValor1(e.target.value)} inputMode="decimal" placeholder="0,00" className="campo w-28 font-numero" />
-                      </label>
-                      <div className="flex flex-wrap items-center gap-2 text-sm text-texto-suave">
-                        Resto <b className="font-numero text-texto">{brl(Math.max(0, Math.round((total - v1) * 100) / 100))}</b> em
-                        <select aria-label="Forma do resto" value={forma2} onChange={(e) => setForma2(e.target.value)} className="campo w-auto">
-                          {formasDividir.filter((f) => f.nome !== formaSel).map((f) => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
-                        </select>
-                      </div>
-                      {!pedeCodigo && codigoDaForma(forma2, formas) && (
-                        <input value={codigo} onChange={(e) => setCodigo(e.target.value.slice(0, 120))} placeholder={`${codigoDaForma(forma2, formas)} (obrigatório)`} aria-label={codigoDaForma(forma2, formas) ?? "Código"} className="campo w-full" />
-                      )}
-                      <button onClick={() => act(() => receberDelivery(p.id, { forma: formaSel, partes, codigo: codigo || null }))} disabled={proc || !partes || ((!!pedeCodigo || !!codigoDaForma(forma2, formas)) && !codigo.trim())} className="btn-principal w-full text-sm">
-                        {proc ? "Recebendo..." : partes ? `Receber ${brl(partes[0].valor)} + ${brl(partes[1].valor)}` : "Preencha o valor da 1ª forma"}
-                      </button>
-                      {/* O boy é quem cobra: só anota as duas formas e deixa o pedido sem receber. */}
-                      <button onClick={() => soSalvar(partes)} disabled={proc || !partes || ((!!pedeCodigo || !!codigoDaForma(forma2, formas)) && !codigo.trim())} className="btn-secundario min-h-11 w-full text-sm" title="Não lança nada no caixa. A via da entrega sai com as duas formas pro boy cobrar.">
-                        Só salvar as formas (o boy cobra na entrega)
-                      </button>
-                    </div>
-                  );
-                })()}
-                {dividirOn ? null : tefSel && agenteTef ? (
-                  <CobrarPinpad
-                    tipo={tefSel}
-                    valor={total}
-                    agente={agenteTef}
-                    conta={`Pedido #${p.numero ?? "—"}`}
-                    desabilitado={proc}
-                    aoAprovar={async (tef) => {
-                      const r = await receberDelivery(p.id, { forma: formaPelaBandeira(formaSel, tef, formas), tef, valorTef: total });
-                      return r.ok ? { ok: true, transacaoId: "tefTransacaoId" in r ? r.tefTransacaoId : null } : { ok: false, mensagem: r.mensagem };
-                    }}
-                    aoTerminar={() => router.refresh()}
-                  />
-                ) : (
-                  <button onClick={() => act(() => receberDelivery(p.id, { forma: formaSel, colaboradorId: colabId || null, codigo: codigo || null }))} disabled={proc || faltaQuem} className="btn-principal w-full text-sm">
-                    {proc ? "Recebendo..." : `Receber ${brl(total)}`}
-                  </button>
-                )}
-                {/* Entrega: trocou a forma (ou desfez a divisão) e é o boy quem cobra. */}
-                {!dividirOn && p.tipo === "entrega" && !["saldo", "equipe"].includes(tipoSel ?? "") && (formaSel !== p.formaPagamento || !!p.pagamentos?.length) && (
-                  <button onClick={() => soSalvar(null)} disabled={proc || (!!pedeCodigo && !codigo.trim())} className="btn-secundario min-h-11 w-full text-sm" title="Não lança nada no caixa. A via da entrega sai com a forma nova pro boy cobrar.">
-                    Só salvar a forma (o boy cobra na entrega)
-                  </button>
-                )}
+                <button type="button" onClick={() => setPagando(true)} disabled={proc} className="btn-principal w-full text-sm">
+                  Receber {brl(total)}
+                </button>
+                <p className="text-xs text-texto-fraco">
+                  Abre o pagamento completo, igual ao do caixa: desconto em R$ ou %, convênio, funcionário, várias formas, cartão e Pix na maquininha.
+                  {p.tipo === "entrega" ? " Se é o boy quem vai cobrar, lance as formas lá e toque em “Só salvar”." : ""}
+                </p>
               </div>
             )}
           </div>
         </div>
       </div>
+
+      {!p.pago && !cancelado && !p.recebidoNoSalao && (
+        <TelaPagamento
+          aberta={pagando}
+          conta={{
+            conta: `Delivery #${p.numero ?? "—"} · ${p.nome}`,
+            subtitulo: `Pedido #${p.numero ?? "—"} · ${p.nome} · ${p.tipo === "retirada" ? "retirada" : "entrega"}`,
+            bruto: antesDoCaixa,
+            consumo: consumoPedido,
+            // A taxa de entrega é o "por fora" da conta (como o serviço no salão): os 5% do dinheiro não pegam nela.
+            servFrac: p.tipo === "entrega" && taxa > 0 && consumoPedido > 0 ? taxa / consumoPedido : 0,
+            linhas: [
+              ...(p.tipo === "entrega" && taxa > 0 ? [{ rotulo: "Taxa de entrega (inclusa)", valor: taxa }] : []),
+              ...(descPedido > 0 ? [{ rotulo: `Desconto do pedido${p.descontoMotivo ? ` · ${p.descontoMotivo}` : ""} (já tirado)`, valor: descPedido }] : []),
+            ],
+            itens: p.itens.map((i, idx) => ({ key: String(idx), nome: i.descricao, preco: i.preco })).filter((i) => i.preco > 0),
+          }}
+          formas={formas}
+          colaboradores={colaboradores}
+          convenios={convenios}
+          fiado={fiado}
+          avisoFiado="Saldo cliente: este pedido não está ligado a um cliente cadastrado. Volte e use Alterar cliente, ou receba de outra forma."
+          pix={pixAtivo ? { descricao: `Delivery #${p.numero ?? ""} ${p.nome}`.trim().slice(0, 120), origem: "caixa" } : null}
+          semAcrescimo
+          descontoInicial={p.descontoCaixa}
+          topo={
+            <div className="space-y-1 text-xs text-texto-suave">
+              <p>Cliente disse: <b className="text-texto">{p.pagamentos?.length ? textoPartes(p.pagamentos) : p.formaPagamento ?? "não informado"}</b>{p.trocoPara ? ` · troco para ${brl(p.trocoPara)}` : ""}</p>
+              {p.pagamentoCodigo && <p className="rounded-controle bg-destaque px-3 py-2 text-sm text-texto">Código do cupom informado no app: <b className="font-numero select-all">{p.pagamentoCodigo}</b></p>}
+            </div>
+          }
+          outraAcao={p.tipo === "entrega" ? {
+            rotulo: "Só salvar (o boy cobra na entrega)",
+            titulo: "Não lança nada no caixa. A via da entrega sai com as formas e o desconto pro boy cobrar.",
+            executar: soSalvar,
+          } : undefined}
+          receber={(dados) => receberDeliveryCaixa(p.id, {
+            pagamentos: dados.pagamentos.map((x) => ({ forma: x.forma, valor: x.valor, bandeira: x.bandeira, observacao: x.observacao, tef: x.tef, valeCodigo: x.valeCodigo, colaboradorId: x.colaboradorId })),
+            descontoCaixa: dados.desconto,
+            descontoMotivo: motivoDe(dados),
+          })}
+          aoReceber={(dados) => {
+            setPagando(false);
+            router.refresh();
+            if (dados.troco > 0.005) void avisar(`Recebido ${brl(dados.total)}. Troco: ${brl(dados.troco)}.`);
+          }}
+          aoVoltar={() => setPagando(false)}
+          aoAtualizar={() => { setPagando(false); router.refresh(); }}
+        />
+      )}
     </div>
   );
 }

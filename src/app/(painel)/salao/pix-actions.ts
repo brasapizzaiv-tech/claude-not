@@ -5,7 +5,8 @@ import { exigirAcesso } from "@/lib/permissoes-server";
 import { cancelarCobrancaPix, criarCobrancaPix, consultarCobrancaPix, devolverPix, gerarTxid, pixBanco, pixConfigurado } from "@/lib/pix";
 import { moedaBR } from "@/lib/format";
 
-const ROTAS = ["/salao", "/pdv"];
+// O delivery recebe pela mesma tela de pagamento (08/12/2026).
+const ROTAS = ["/salao", "/pdv", "/delivery"];
 
 // Gera uma cobrança Pix (QR na tela) pro valor informado. Usada pelo caixa do
 // salão e pelo PDV de balcão. Fica registrada em pix_cobrancas.

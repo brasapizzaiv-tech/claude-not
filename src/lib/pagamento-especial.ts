@@ -50,7 +50,19 @@ export async function conferirFormasEspeciais(
   return { ok: true };
 }
 
-export async function lancarFormasEspeciais(
+export async function lancarFormasEspeciais(supabase: Db, opts: OpcoesLancar): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+  // Compra da equipe já lançada e um passo seguinte falhou (o fiado, por
+  // exemplo): sai de novo. Quem chama desfaz a venda, e a pessoa não pode ficar
+  // devendo por uma venda que não fechou (nem em dobro na segunda tentativa).
+  const lancadasEq: string[] = [];
+  const r = await lancarSemDesfazer(supabase, opts, lancadasEq);
+  if (!r.ok && lancadasEq.length > 0) await createAdminClient().from("retiradas").delete().in("id", lancadasEq);
+  return r;
+}
+
+type OpcoesLancar = Parameters<typeof lancarSemDesfazer>[1];
+
+async function lancarSemDesfazer(
   supabase: Db,
   opts: {
     pagamentos: PagamentoEspecial[];
@@ -61,6 +73,7 @@ export async function lancarFormasEspeciais(
     caixaId?: string | null;
     formas?: FormaOpcao[];
   },
+  lancadasEq: string[],
 ): Promise<{ ok: true } | { ok: false; mensagem: string }> {
   const tipo = (f: string) => tipoDe(f, opts.formas);
   const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -84,7 +97,7 @@ export async function lancarFormasEspeciais(
     for (const p of daEquipe) {
       const { data: colab } = await supabase.from("colaboradores").select("nome, ativo").eq("id", p.colaboradorId!).maybeSingle();
       if (!colab || !colab.ativo) return { ok: false, mensagem: "Funcionário não encontrado (ou desligado)." };
-      const { error } = await adminEq.from("retiradas").insert({
+      const { data: nova, error } = await adminEq.from("retiradas").insert({
         empresa_id: empresaEq,
         colaborador_id: p.colaboradorId,
         nome: colab.nome as string,
@@ -94,8 +107,9 @@ export async function lancarFormasEspeciais(
         status: "aberto",
         observacao: (p.observacao || "").trim().slice(0, 200) || null,
         criado_por: userEq.user?.id ?? null,
-      });
+      }).select("id").maybeSingle();
       if (error) return { ok: false, mensagem: `Não lançou a compra da equipe: ${error.message}` };
+      if (nova?.id) lancadasEq.push(nova.id as string);
     }
   }
 

@@ -67,7 +67,7 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
    - "Pagar parte": divide o que falta por 2 a 12 pessoas ou por um valor digitado; cada parte escolhe "Considerar a taxa de serviço"; depois "Pagar esta parte". A comanda fica aberta com o resto.
    - Ícone de dividir: parte um item em 2 a 10 partes. Lixeira: exclui o item da comanda (pede motivo). "✕": tira desta conta, mas continua na comanda.
    - "Inserir produto" acrescenta um produto avulso. "Cobrar serviço (10%)" liga ou desliga o serviço neste pagamento.
-4. Enter (ou o botão) abre a tela "Pagamento": "Desconto" (R$ ou %), "Acréscimo (R$)" e "5% no dinheiro (só no consumo)", que vem ligado e pode ser desligado.
+4. Enter (ou o botão) abre a tela "Pagamento", que é a mesma no caixa do salão, no PDV balcão e no pedido do delivery. No alto ficam os descontos de um toque: o botão de cada convênio (ex.: "MBRF 10%") e "Funcionário" (30% em dinheiro ou Compra da equipe, 20% em cartão ou Pix, em UM item, que vem o mais caro e pode ser trocado). Depois: "Desconto" (R$ ou %), "Acréscimo (R$)", "5% no dinheiro (só no consumo)", que no salão vem ligado e pode ser desligado, e "Dividir por" (mostra quanto dá por pessoa). Convênio, Funcionário e desconto digitado não somam: vale um de cada vez, e convênio e Funcionário desligam os 5% do dinheiro.
 5. Em "Adicionar pagamento" escolha a forma (cada uma tem letra de atalho). O que falta vem preenchido. Lance várias formas até "Falta pagar" zerar.
    - **Dinheiro:** clique nas cédulas (Shift soma); o troco é calculado.
    - **Cartão:** "Passar no cartão" (crédito parcela; débito Banrisul pode ser pré-datado ou parcelado). Maquininha avulsa: "Lançar sem passar no pinpad" e escolha a bandeira.
@@ -154,17 +154,14 @@ Lista as sangrias e se viraram despesa no financeiro. Para classificar as antiga
 1. Toque nos produtos (abas de categoria ou "Buscar produto…"). Ajuste a quantidade com "+" e "−". Produto com adicionais (sabor da caipira, escolhas da marmita) abre a janela de escolha, igual à do garçom; cada escolha vira uma linha no pedido. Combo não aparece no PDV (é só do delivery e do app).
 2. Escolha "Comer aqui" ou "Viagem" e, se quiser, "Nome do cliente / obs (opcional)".
 3. Para cobrar: "Cobrar e finalizar". Para só mandar para a cozinha e receber depois no caixa: "Só enviar pra cozinha (pago no caixa)".
-4. Na cobrança: desconto em R$ ou %, ou o botão "Funcionário" (desconto da forma em um item, escolhido na tela); escolha a forma de pagamento.
-   - Dinheiro: "Valor recebido" para calcular o troco.
-   - Pix: QR na tela (fecha sozinho quando cai). Recebeu pela chave: "Recebi o Pix pela chave (sem QR) — concluir".
-   - Cartão no pinpad: passa pela maquininha.
-   - Saldo cliente: escolha o cliente. Compra da equipe: escolha o funcionário. Cortesia: motivo obrigatório. Vale-presente: código.
-   - Cliente opcional para cashback ("Usar cashback").
-5. "Confirmar e enviar pra cozinha". Depois, "Nova venda".
+4. Abre a tela "Pagamento", a mesma do caixa do salão (veja "Receber uma conta" no Caixa): convênio, "Funcionário", "Desconto" (R$ ou %), "Acréscimo (R$)", "5% no dinheiro" (no PDV vem desligado; ligue se for o caso) e várias formas de pagamento na mesma venda.
+   - No alto da tela: "Cliente" (opcional, por nome, telefone ou CPF). Serve para o cashback ("Usar cashback") e para a forma "Saldo cliente".
+   - Dinheiro: clique nas cédulas; o troco é calculado. Pix: "Gerar QR Code Pix" (entra sozinho quando cai). Cartão: "Passar no cartão" (pinpad) ou "Lançar sem passar no pinpad".
+   - Compra da equipe: escolha o funcionário. Cortesia: motivo obrigatório. Vale-presente: código e "Conferir"; se o saldo do vale for menor que a venda, complete com outra forma.
+5. "Finalizar" (mostra o valor) grava a venda e manda o pedido pra cozinha. Cartão no pinpad que fecha a conta finaliza sozinho. Depois, "Nova venda".
 
 **Regras e avisos**
 - "O desconto precisa ficar abaixo do total. Pra dar de graça, use Cortesia."
-- Vale com saldo menor que a venda: no PDV não dá para completar com outra forma; lance pelo caixa do salão.
 - "Nenhum caixa aberto — a venda foi registrada, mas não entrou no caixa."
 - Se a cobrança falhar depois do pedido ir para a cozinha, a comanda fica aberta para receber no caixa (a mensagem diz o número).
 - Combos não são vendidos no PDV nem no garçom.

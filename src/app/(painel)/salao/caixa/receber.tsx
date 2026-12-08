@@ -1,16 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { rotuloConvenio, type Convenio } from "@/lib/convenios";
+import type { Convenio } from "@/lib/convenios";
 import { avisar, confirmar as perguntarSeOk, perguntar } from "@/components/dialogo";
 import { useRouter } from "next/navigation";
-import { conferirVendaGravada, pagarSelecao, registrarTefAvulso, virarLivreComanda, removerItemCaixa, dividirItemCaixa, buscarClientesCaixa } from "../actions";
-import { confirmarVendaGravada, desfazerNoPinpad, guardarSemConta } from "@/lib/tef-guarda";
+import { pagarSelecao, virarLivreComanda, removerItemCaixa, dividirItemCaixa, buscarClientesCaixa } from "../actions";
 import { EmitirNotaCaixa } from "./emitir-nota-caixa";
 import { JuntarComandas } from "./juntar-comandas";
-import { PixQr } from "@/components/pix-qr";
 import { emiteNotaAuto, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
-import { PainelPagamentos, type ColabMini, type Pagamento } from "./pagamentos";
+import type { ColabMini } from "./pagamentos";
+import { TelaPagamento, type DadosPagamento, type RespostaReceber } from "@/components/caixa/tela-pagamento";
 import { Icone } from "@/components/icone";
 import { PagarParte, type ParteEscolhida } from "./pagar-parte";
 import { emitirNotaPendenteAgora } from "./pendentes-actions";
@@ -56,6 +55,7 @@ type Linha = {
   qtd: number;
   valor: number; // restante a pagar (já com serviço)
   valorSem: number; // o mesmo restante SEM o serviço
+  preco: number; // preço de UM (é sobre ele o desconto de funcionário)
 };
 
 export type ItemMenu = { id: string; nome: string; preco: number };
@@ -95,8 +95,6 @@ export function ReceberComandas({
   const alvo = autoAbrir ? comandas.find((c) => c.id === autoAbrir) : undefined;
 
   const [proc, start] = useTransition();
-  // Evita receber 2× (clique em Pagar no mesmo instante em que o Pix cai).
-  const confirmandoRef = useRef(false);
   const [sel, setSel] = useState<Set<string>>(alvo ? new Set([alvo.id]) : new Set());
   const [busca, setBusca] = useState("");
   // Leitor de código de barras/QR (USB, funciona como teclado): o QR do cupom
@@ -124,7 +122,7 @@ export function ReceberComandas({
   // Com cartão ou Pix do pinpad já aprovado nesta conta, os itens não mudam:
   // o valor cobrado deixaria de bater e a venda não fecharia (05/12/2026).
   function cartaoNaConta() {
-    if (!pagosRef.current.some((x) => x.tef?.idAgente && !x.tef.semContaId)) return false;
+    if (!infoPagos.pinpad) return false;
     void avisar("Tem pagamento da maquininha aprovado nesta conta.", "Finalize a conta, ou tire o pagamento da lista, antes de mexer nos itens.");
     return true;
   }
@@ -160,30 +158,9 @@ export function ReceberComandas({
       router.refresh();
     });
   }
-  const [desconto, setDesconto] = useState("");
-  const [descontoPct, setDescontoPct] = useState(false); // false = R$, true = %
-  // Convênio escolhido (ex.: MBRF 10%): preenche o desconto e não acumula com os 5% do dinheiro.
-  const [convenio, setConvenio] = useState<Convenio | null>(null);
-  function escolherConvenio(c: Convenio) {
-    if (convenio?.nome === c.nome) {
-      setConvenio(null);
-      setDesconto("");
-      setDescontoPct(false);
-      setDescDinheiroOn(true);
-      return;
-    }
-    setConvenio(c);
-    setDescontoPct(true);
-    setDesconto(String(c.pct).replace(".", ","));
-    setDescDinheiroOn(false);
-  }
-  // 5% de desconto no dinheiro: só na parte do consumo paga em dinheiro, nunca
-  // nos 10% dos garçons. Liga sozinho; o caixa desliga se não for o caso.
-  const [descDinheiroOn, setDescDinheiroOn] = useState(true);
-  const [acrescimo, setAcrescimo] = useState("");
-  // A conta aceita vários pagamentos até "Falta pagar" zerar.
-  const [pagos, setPagos] = useState<Pagamento[]>([]);
-  const [pessoas, setPessoas] = useState("");
+  // Os pagamentos lançados moram na tela de pagamento (a mesma do delivery e do
+  // PDV); aqui só interessa quantos são e se tem pinpad no meio.
+  const [infoPagos, setInfoPagos] = useState({ qtd: 0, pinpad: false });
   const [extras, setExtras] = useState<Extra[]>([]);
   const [novoProd, setNovoProd] = useState("");
   const [novoQtd, setNovoQtd] = useState("1");
@@ -225,38 +202,6 @@ export function ReceberComandas({
   const selComandas = comandas.filter((c) => sel.has(c.id));
   const contaTexto = selComandas.length > 0 ? `Comanda${selComandas.length > 1 ? "s" : ""} ${selComandas.map((c) => `#${c.numero}`).join(", ")}` : "";
 
-  // Guarda do pinpad (BUG-001, comanda 238 em 31/10): Pix/cartão aprovado que
-  // está na conta mas a venda ainda não gravou não pode sumir se o caixa sair
-  // da tela. Saiu → confirma no pinpad e guarda em "Recebido sem conta"; antes,
-  // o agente desfazia na venda seguinte e o cliente recebia o dinheiro de volta.
-  const [pinpadOcupado, setPinpadOcupado] = useState(false);
-  const montadoRef = useRef(true);
-  const pagosRef = useRef(pagos);
-  const contaRef = useRef(contaTexto);
-  useEffect(() => {
-    pagosRef.current = pagos;
-    contaRef.current = contaTexto;
-  }, [pagos, contaTexto]);
-  useEffect(() => {
-    montadoRef.current = true;
-    return () => {
-      montadoRef.current = false;
-      const conta = contaRef.current;
-      for (const x of pagosRef.current) {
-        if (x.tef?.idAgente) void guardarSemConta(x.tef, x.valor, `o caixa saiu da tela sem gravar a venda${conta ? ` · ${conta}` : ""}`);
-      }
-    };
-  }, []);
-  // Com pagamento do pinpad na conta (ou o pinpad esperando), fechar ou
-  // recarregar a aba pergunta antes.
-  const temTefNaConta = pinpadOcupado || pagos.some((x) => !!x.tef?.idAgente);
-  useEffect(() => {
-    if (!temTefNaConta) return;
-    const segurar = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", segurar);
-    return () => window.removeEventListener("beforeunload", segurar);
-  }, [temTefNaConta]);
-
   // Sugestões para adicionar comandas (as abertas ainda não escolhidas).
   // O número EXATO vem primeiro: digitando "1" com trezentas comandas da
   // balança abertas, a #1 ficava atrás de 321, 320, 319... e nunca aparecia
@@ -297,6 +242,7 @@ export function ReceberComandas({
           qtd: 1,
           valor: buffetRem,
           valorSem: buffetBase,
+          preco: buffetBase,
         });
       }
       for (const i of c.itens) {
@@ -314,6 +260,7 @@ export function ReceberComandas({
             qtd: i.qtd,
             valor: rem,
             valorSem: remBase,
+            preco: Math.min(i.preco, remBase),
           });
         }
       }
@@ -380,41 +327,25 @@ export function ReceberComandas({
   const servFrac = (parte ? parte.comServico : cobrarServico) ? servPercent / 100 : 0;
   // Consumo sem os 10%: é sobre ele que vale qualquer desconto.
   const consumoBase = parte ? Math.round((parte.valor / (1 + servFrac)) * 100) / 100 : baseCarrinho;
-  // Desconto digitado em % vale sobre o consumo, nunca sobre os 10%.
-  const desc = descontoPct ? Math.round(consumoBase * num(desconto)) / 100 : num(desconto);
-  const acr = num(acrescimo);
-  // Desconto do dinheiro, PROPORCIONAL: cada real em dinheiro paga consumo
-  // (com 5% a menos) + os 10% desse consumo. R$ 100 numa conta com serviço
-  // cobrem R$ 95,24 de consumo + R$ 9,52 de serviço → desconto R$ 4,76.
-  const PCT_DINHEIRO = 0.05;
-  const dDin = descDinheiroOn ? PCT_DINHEIRO : 0;
-  const fatorDinheiro = (1 - dDin + servFrac) / (1 + servFrac);
-  const pagoDinheiro = Math.round(pagos.filter((x) => tipoDe(x.forma, formas) === "dinheiro").reduce((s, x) => s + x.valor, 0) * 100) / 100;
-  const descDinheiroBruto = dDin > 0 ? Math.round(((pagoDinheiro * dDin) / (1 - dDin + servFrac)) * 100) / 100 : 0;
-  // Arredondamento: quando o dinheiro fecha a conta e sobra ±1–2 centavos, o
-  // desconto absorve (senão o "Pagar" não libera por um centavo).
-  const sobraCent = Math.round((subtotalBruto - desc - descDinheiroBruto + acr - pagos.reduce((s, x) => s + x.valor, 0)) * 100) / 100;
-  const descDinheiro = descDinheiroBruto > 0 && Math.abs(sobraCent) <= 0.02 ? Math.round((descDinheiroBruto + sobraCent) * 100) / 100 : descDinheiroBruto;
-  const totalPagar = Math.max(0, Math.round((subtotalBruto - desc - descDinheiro + acr) * 100) / 100);
-
-  const somaPagos = Math.round(pagos.reduce((s, x) => s + x.valor, 0) * 100) / 100;
-  const falta = Math.round((totalPagar - somaPagos) * 100) / 100;
-  const troco = Math.round(pagos.reduce((s, x) => s + Math.max(0, (x.recebido ?? x.valor) - x.valor), 0) * 100) / 100;
-  // "Saldo cliente" (fiado) precisa de cliente vinculado.
-  const usaSaldoCliente = pagos.some((x) => /saldo|fiado/i.test(x.forma));
   const pixDescricao = `Brasa comanda ${selComandas.map((c) => `#${c.numero}`).join(" ")}`.slice(0, 120);
   // Dados do fiado do cliente vinculado (saldo atual + limite de crédito).
   const fiadoCli = clienteSel
     ? { nome: clienteSel.nome, saldo: Number(clienteSel.saldoFiado ?? 0), limite: clienteSel.limiteCredito ?? null }
     : null;
-
-  const podeConfirmar =
-    temAlgo &&
-    selComandas.length > 0 &&
-    // Total zerado só fecha sem pagamento se não foi por desconto: desconto de
-    // 100% é Cortesia (o servidor recusa, CX-06).
-    ((totalPagar < 0.005 && !(desc > 0)) || (totalPagar >= 0.005 && Math.abs(falta) < 0.01)) &&
-    (!usaSaldoCliente || !!clienteSel);
+  // Itens que podem ganhar o desconto de funcionário (na "parte" não há itens).
+  const itensFuncionario = parte
+    ? []
+    : [
+        ...linhasCarrinho.map((l) => ({ key: l.key, nome: `${l.nome.split("\n")[0].trim()} · #${l.numero}`, preco: l.preco })),
+        ...extras.map((e) => ({ key: `extra|${e.uid}`, nome: e.nome, preco: e.preco })),
+      ].filter((i) => i.preco > 0);
+  const linhasResumo = parte
+    ? servPercent > 0
+      ? [{ rotulo: parte.comServico ? `Parte da conta · serviço (${servPercent}%) incluso` : "Parte da conta · sem o serviço", valor: parte.comServico ? servicoParte : null }]
+      : []
+    : servPercent > 0 && servicoCarrinho > 0.005
+      ? [{ rotulo: cobrarServico ? `Serviço (${servPercent}%) incluso` : `Sem o serviço (${servPercent}%)`, valor: servicoCarrinho, riscado: !cobrarServico }]
+      : [];
 
   // Busca no servidor enquanto digita (espera 300 ms pra não chamar a cada
   // tecla). A lista inteira não vem mais junto com a página.
@@ -513,14 +444,12 @@ export function ReceberComandas({
     setParte(null);
   }
 
-  function confirmar() {
-    if (!podeConfirmar) {
-      // Chamado pelo Pix (caiu) com a tela sem condição de fechar: avisa em vez de sumir.
-      setMsg("Pix recebido, mas a tela não está pronta pra fechar (confira valores/seleção) e clique em Pagar.");
-      return;
-    }
-    if (confirmandoRef.current) return;
-    confirmandoRef.current = true;
+  // O que o servidor respondeu no último recebimento e o total por comanda (recibo).
+  const ultimoRef = useRef<{ pendenteId: string | null; recebimentoId: string | null; porComanda: Map<string, { numero: number; total: number }> } | null>(null);
+
+  // Grava a venda. Confirmar ou desfazer o cartão é com a tela de pagamento,
+  // conforme o que voltar daqui (se a conexão cair, o erro sobe e ela confere).
+  async function receberConta(dados: DadosPagamento): Promise<RespostaReceber> {
     // agrupa as linhas do carrinho por comanda
     const porComanda = new Map<string, { itemIds: string[]; buffet: boolean }>();
     for (const l of linhasCarrinho) {
@@ -534,36 +463,6 @@ export function ReceberComandas({
       itemIds: g.itemIds,
       buffet: g.buffet,
     }));
-    const pagamentos = pagos
-      .filter((x) => x.valor > 0)
-      .map((x) => ({ forma: x.forma, valor: x.valor, bandeira: x.bandeira ?? null, observacao: x.observacao ?? null, tef: x.tef ?? null, valeCodigo: x.valeCodigo ?? null, colaboradorId: x.colaboradorId ?? null, colaboradorNome: x.colaboradorNome ?? null }));
-    const comTef = pagos.filter((x) => x.tef?.idAgente);
-    // Já confirmados no pinpad (o 1º de dois cartões, ou o que veio de
-    // "Recebido sem conta"): depois da venda não precisam do agente — num PC
-    // sem pinpad, mandar o CNF falhava e marcava como "desfeita".
-    const jaConfirmados = new Set(comTef.filter((x) => x.tef!.confirmado).map((x) => x.tef!.idAgente));
-    // Se a venda não gravar, o cartão NÃO pode ficar cobrado: desfaz no pinpad.
-    // Cartão que já foi CONFIRMADO (a conta tinha dois: o primeiro é confirmado
-    // antes de passar o segundo) não tem mais desfazer — só cancelamento. Ele
-    // fica registrado em Cartões (TEF) pra ser cancelado por lá, e o caixa
-    // fica sabendo pelo texto que volta daqui.
-    const desfazerTefs = async (motivo: string) => {
-      const presos: string[] = [];
-      for (const x of comTef) {
-        // Veio de "Recebido sem conta": continua lá, nada a fazer.
-        if (x.tef!.semContaId) continue;
-        if (x.tef!.confirmado) {
-          try { await registrarTefAvulso(x.tef!, x.valor, motivo); } catch { /* sem conexão: fica só no pinpad */ }
-          presos.push(`${x.tef!.nsu ?? "?"} (${brl(x.valor)})`);
-          continue;
-        }
-        await desfazerNoPinpad(x.tef!.idAgente, motivo);
-      }
-      return presos.length > 0
-        ? ` O cartão NSU ${presos.join(" e ")} já tinha sido confirmado no pinpad e continua cobrado: ficou em Cartões (TEF), cancele por lá.`
-        : "";
-    };
-
     // Produtos avulsos → vão para a primeira comanda selecionada.
     const comandaExtra = selComandas[0]?.id;
     const extrasPayload = comandaExtra
@@ -587,125 +486,58 @@ export function ReceberComandas({
     }
 
     setMsg(null);
-    start(async () => {
-      let r: Awaited<ReturnType<typeof pagarSelecao>>;
-      try {
-        r = await pagarSelecao(
-          payload,
-          pagamentos,
-          extrasPayload,
-          clienteSel?.id ?? null,
-          parte ? parte.comServico : cobrarServico,
-          partesPayload.map((p) => ({ comandaId: p.comandaId, valor: p.valor })),
-          // Sai na nota: desconto digitado + 5% do dinheiro, menos o acréscimo.
-          Math.max(0, Math.round((desc + descDinheiro - acr) * 100) / 100),
-          convenio && desc > 0 ? rotuloConvenio(convenio) : null,
-        );
-      } catch {
-        confirmandoRef.current = false;
-        // A resposta pode ter se perdido DEPOIS de gravar (CX-05): antes de desfazer
-        // o cartão, pergunta se a venda está lá (pelo NSU). Gravada → confirma o
-        // cartão. Sem conseguir perguntar, tenta mais 2 vezes antes de desfazer.
-        const aConferir = comTef.filter((x) => !x.tef!.semContaId && !x.tef!.confirmado);
-        if (aConferir.length > 0) {
-          for (let tentativa = 0; tentativa < 3; tentativa++) {
-            try {
-              const v = await conferirVendaGravada(aConferir.map((x) => ({ idAgente: x.tef!.idAgente, nsu: x.tef!.nsu ?? null })));
-              if (v.gravada) {
-                confirmarVendaGravada(v.tefRegistros.map((reg) => ({ ...reg, confirmado: jaConfirmados.has(reg.idAgente) })));
-                setMsg("A conexão caiu, mas a venda tinha sido gravada: o cartão foi confirmado. Atualize a tela pra ver a comanda fechada.");
-                return;
-              }
-              break; // respondeu que não gravou: pode desfazer
-            } catch {
-              await new Promise((res) => setTimeout(res, 2000));
-            }
-          }
-        }
-        const presos = await desfazerTefs("sem conexão ao gravar a venda");
-        setPagos((l) => l.filter((x) => !x.tef?.idAgente || !!x.tef.semContaId));
-        setMsg((comTef.length > 0
-          ? "Sem conexão. A cobrança no cartão foi DESFEITA — passe de novo quando a conexão voltar."
-          : "Sem conexão. Atualize a tela antes de tentar de novo (pode já ter recebido).") + presos);
-        return;
-      }
-      confirmandoRef.current = false;
-      if (!r.ok) {
-        const presos = await desfazerTefs(("mensagem" in r && r.mensagem) || "a venda não foi aceita");
-        if (presos) await avisar(presos.trim());
-        // O cartão foi desfeito no pinpad (ou guardado em Cartões): sai da lista,
-        // senão um segundo "Finalizar" gravava a venda com um cartão que já voltou.
-        setPagos((l) => l.filter((x) => !x.tef?.idAgente || !!x.tef.semContaId));
-      }
-      if (r.ok) {
-        // Venda gravada → confirma cada cartão no pinpad e registra no sistema,
-        // fora da tela: o caixa não espera os ~3,9 s do CNF (DES-010).
-        const registros = ("tefRegistros" in r ? r.tefRegistros : []) as { idAgente: string; transacaoId: string }[];
-        confirmarVendaGravada(registros.map((reg) => ({ ...reg, confirmado: jaConfirmados.has(reg.idAgente) })));
-        setMsg(
-          `✓ Recebido ${brl(totalPagar)} — comanda(s) ${r.numeros.map((n) => `#${n}`).join(", ")}.` +
-            (troco > 0.005 ? ` Troco: ${brl(troco)}.` : ""),
-        );
-        setRecibo({
-          itens: [...totPorCom.values()],
-          subtotal: subtotalBruto,
-          desconto: Math.round((desc + descDinheiro) * 100) / 100,
-          acrescimo: acr,
-          total: totalPagar,
-          pagamentos,
-          troco: troco > 0.005 ? troco : 0,
-          quando: new Date().toLocaleString("pt-BR"),
-          servico: parte ? servicoParte : cobrarServico ? servicoCarrinho : 0,
-          servicoTirado: parte ? 0 : cobrarServico ? 0 : servicoCarrinho,
-        });
-        setCobrarServico(true);
-        setParte(null);
-        const pagasAgora = [...totPorCom.entries()].map(([id, t]) => ({ id, numero: t.numero }));
-        setPagas(pagasAgora);
-        // Pix/cartão com o interruptor ligado → nota sai sozinha.
-        // Pix/cartão/vale com o interruptor ligado entram na FILA da nota
-        // automática (aparece no topo do caixa com o tempo pra digitar o CPF),
-        // então aqui não pedimos nada. A caixinha manual continua pro dinheiro.
-        setAutoNaFila(nfceAuto && pagamentos.some((p) => emiteNotaAuto(tipoDe(p.forma, formas))));
-        setAutoIds([]);
-        setCarrinho(new Set());
-        setExtras([]);
-        setClienteSel(null);
-        setDesconto("");
-        setDescontoPct(false);
-        setConvenio(null);
-        setDescDinheiroOn(true);
-        setAcrescimo("");
-        setPagos([]);
-        setPessoas("");
-        setPendenteId(("pendenteId" in r ? (r.pendenteId as string | null) : null) ?? null);
-        setRecebimentoId(("recebimentoId" in r ? (r.recebimentoId as string | null) : null) ?? null);
-        setDocNota("");
-        setNotaMsg(null);
-        setEtapa("nota");
-        router.refresh();
-      } else {
-        const desfez = comTef.some((x) => !x.tef!.semContaId && !x.tef!.confirmado);
-        setMsg((("mensagem" in r && r.mensagem) || "Não foi possível receber. Tente de novo.") + (desfez ? " A cobrança no cartão foi DESFEITA: passe de novo." : ""));
-      }
-    });
+    const r = await pagarSelecao(
+      payload,
+      dados.pagamentos,
+      extrasPayload,
+      clienteSel?.id ?? null,
+      parte ? parte.comServico : cobrarServico,
+      partesPayload.map((p) => ({ comandaId: p.comandaId, valor: p.valor })),
+      // Sai na nota: desconto (digitado, convênio ou funcionário) + 5% do dinheiro, menos o acréscimo.
+      Math.max(0, Math.round((dados.desconto - dados.acrescimo) * 100) / 100),
+      // Vai na observação do caixa: "Convênio MBRF 10%" ou "Funcionário (item)".
+      dados.rotuloDesconto,
+    );
+    if (!r.ok) return { ok: false, mensagem: ("mensagem" in r && r.mensagem) || null };
+    ultimoRef.current = { pendenteId: r.pendenteId ?? null, recebimentoId: r.recebimentoId ?? null, porComanda: totPorCom };
+    return { ok: true, tefRegistros: r.tefRegistros };
   }
 
-  // Trava (05/12/2026, pedido do Rafael): pagamento do pinpad na conta e a conta
-  // fechou → finaliza sozinho. Antes a venda só gravava no botão "Finalizar";
-  // esquecido (ou com F5), o cartão ficava aprovado sem venda e virava "Recebido
-  // sem conta" (R$ 117,13 das comandas 332 + 333 em 05/12). Espera o pinpad
-  // soltar: ele ainda pode avisar que desfez um cartão anterior desta conta.
-  const autoFinalizados = useRef(new Set<string>());
-  useEffect(() => {
-    if (etapa !== "pagamento" || proc || pinpadOcupado || !podeConfirmar) return;
-    // Só quando o que entrou bate com o total (conta zerada não fecha por aqui).
-    if (totalPagar < 0.005 || Math.abs(falta) >= 0.01) return;
-    const doPinpad = pagos.filter((x) => x.tef?.idAgente && !x.tef.semContaId);
-    if (doPinpad.length === 0 || doPinpad.every((x) => autoFinalizados.current.has(x.uid))) return;
-    for (const x of doPinpad) autoFinalizados.current.add(x.uid);
-    confirmar();
-  });
+  // Venda gravada: recibo, pergunta da nota e limpa a conta.
+  function contaRecebida(dados: DadosPagamento) {
+    const u = ultimoRef.current;
+    if (!u) return;
+    setRecibo({
+      itens: [...u.porComanda.values()],
+      subtotal: subtotalBruto,
+      desconto: dados.desconto,
+      acrescimo: dados.acrescimo,
+      total: dados.total,
+      pagamentos: dados.pagamentos.map((p) => ({ forma: p.forma, valor: p.valor })),
+      troco: dados.troco,
+      quando: new Date().toLocaleString("pt-BR"),
+      servico: parte ? servicoParte : cobrarServico ? servicoCarrinho : 0,
+      servicoTirado: parte ? 0 : cobrarServico ? 0 : servicoCarrinho,
+    });
+    setCobrarServico(true);
+    setParte(null);
+    setPagas([...u.porComanda.entries()].map(([id, t]) => ({ id, numero: t.numero })));
+    // Pix/cartão/vale com o interruptor ligado entram na FILA da nota
+    // automática (aparece no topo do caixa com o tempo pra digitar o CPF),
+    // então aqui não pedimos nada. A caixinha manual continua pro dinheiro.
+    setAutoNaFila(nfceAuto && dados.pagamentos.some((p) => emiteNotaAuto(tipoDe(p.forma, formas))));
+    setAutoIds([]);
+    setCarrinho(new Set());
+    setExtras([]);
+    setClienteSel(null);
+    setPendenteId(u.pendenteId);
+    setRecebimentoId(u.recebimentoId);
+    setDocNota("");
+    setNotaMsg(null);
+    setMsg(null);
+    setEtapa("nota");
+    router.refresh();
+  }
 
   // ---------- etapa da nota (logo depois de receber) ----------
   // Pagamento eletrônico já criou a pendência (fila dos minutos): emitir aqui é
@@ -865,7 +697,7 @@ export function ReceberComandas({
             </span>
           ))}
           {/* Mesma pessoa com vários cupons. Com pagamento na conta, não mexe. */}
-          {selComandas.length >= 2 && pagos.length === 0 && !parte && (
+          {selComandas.length >= 2 && infoPagos.qtd === 0 && !parte && (
             <JuntarComandas
               ids={selComandas.map((c) => c.id)}
               aoJuntar={(id, numero, valor) => {
@@ -916,6 +748,11 @@ export function ReceberComandas({
           </div>
         </div>
       </div>
+
+      {/* Recado da conta (comanda fechada, virou livre, cupom que não achou). */}
+      {msg && etapa !== "pagamento" && (
+        <p role="status" className="mb-3 rounded-controle bg-destaque px-3 py-2 text-sm text-texto">{msg}</p>
+      )}
 
       {selComandas.length === 0 ? (
         <p className="rounded-cartao bg-painel-cartao p-8 text-center text-sm text-texto-fraco">
@@ -1178,218 +1015,32 @@ export function ReceberComandas({
       )}
 
 
-      {/* ---------- Tela cheia: PAGAMENTO ---------- */}
-      {etapa === "pagamento" && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-3 sm:p-6">
-          <div className="w-full max-w-3xl rounded-cartao bg-painel-cartao">
-            <div className="flex items-center justify-between border-b border-borda px-4 py-3">
-              <div>
-                <p className="text-lg font-bold text-texto">Pagamento</p>
-                <p className="text-xs text-texto-suave">
-                  {selComandas.map((c) => `Comanda ${c.numero}`).join(" · ")}
-                  {clienteSel ? ` · ${clienteSel.nome}` : ""}
-                </p>
-              </div>
-              <button
-                onClick={() => setEtapa("conta")}
-                disabled={pinpadOcupado}
-                title={pinpadOcupado ? "O pinpad está esperando o cliente. Espere terminar, ou cancele na maquininha." : undefined}
-                className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm text-texto-suave disabled:opacity-40"
-              >
-                ← Voltar
-              </button>
-            </div>
-            <div className="p-4">
-            <div className="cartao flex min-h-[320px] flex-col p-4">
-              <p className={titulo}>Pagamento</p>
-  
-              {!temAlgo ? (
-                <p className="my-auto text-center text-sm text-texto-fraco">Nenhum item para pagamento.</p>
-              ) : (
-                <div className="mt-3 space-y-3">
-                  {convenios.length > 0 && (
-                    <div>
-                      <div className="flex flex-wrap gap-2">
-                        {convenios.map((c) => {
-                          const ativo = convenio?.nome === c.nome;
-                          return (
-                            <button
-                              key={c.nome}
-                              type="button"
-                              aria-pressed={ativo}
-                              onClick={() => escolherConvenio(c)}
-                              className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ${ativo ? "bg-texto text-painel-fundo" : "btn-secundario"}`}
-                            >
-                              <Icone nome={ativo ? "certo" : "cracha"} tamanho={15} /> {rotuloConvenio(c)}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {convenio && <p className="mt-1 text-xs font-semibold text-texto-marca">Confira o crachá {convenio.nome} antes de receber. Não acumula com os 5% do dinheiro.</p>}
-                    </div>
-                  )}
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <div className="mb-1 flex items-center justify-between">
-                        <label className="text-xs text-texto-suave">Desconto</label>
-                        <span className="flex overflow-hidden rounded-controle border border-borda-forte text-mini">
-                          <button type="button" onClick={() => { setDescontoPct(false); setConvenio(null); }} className={`px-2 py-0.5 ${!descontoPct ? "bg-orange-500 text-marca-sobre-primaria" : "text-texto-suave"}`}>R$</button>
-                          <button type="button" onClick={() => setDescontoPct(true)} className={`px-2 py-0.5 ${descontoPct ? "bg-orange-500 text-marca-sobre-primaria" : "text-texto-suave"}`}>%</button>
-                        </span>
-                      </div>
-                      <input
-                        inputMode="decimal"
-                        value={desconto}
-                        onChange={(e) => { setDesconto(e.target.value); setConvenio(null); }}
-                        placeholder={descontoPct ? "0" : "0,00"}
-                        className={`${inputCls} w-full text-right`}
-                      />
-                      <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-2 rounded-controle bg-superficie-suave px-2 text-xs text-texto">
-                        <input type="checkbox" checked={descDinheiroOn} onChange={(e) => setDescDinheiroOn(e.target.checked)} className="h-4 w-4 accent-[var(--marca-primaria)]" />
-                        <span className="inline-flex items-center gap-1.5"><Icone nome="dinheiro" tamanho={14} /> 5% no dinheiro (só no consumo)</span>
-                      </label>
-                      {descontoPct && desc > 0 && <p className="mt-0.5 text-right text-mini text-texto-suave">= {brl(desc)}</p>}
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs text-texto-suave">Acréscimo (R$)</label>
-                      <input
-                        inputMode="decimal"
-                        value={acrescimo}
-                        onChange={(e) => setAcrescimo(e.target.value)}
-                        placeholder="0,00"
-                        className={`${inputCls} w-full text-right`}
-                      />
-                    </div>
-                  </div>
-  
-                  <div className="rounded-controle bg-superficie-suave p-2">
-                    {parte ? (
-                      servPercent > 0 && (
-                        <div className="flex items-center justify-between text-sm text-texto-suave">
-                          <span>{parte.comServico ? `Parte da conta · serviço (${servPercent}%) incluso` : `Parte da conta · sem o serviço`}</span>
-                          <span>{parte.comServico ? brl(servicoParte) : ""}</span>
-                        </div>
-                      )
-                    ) : servPercent > 0 && servicoCarrinho > 0.005 && (
-                      <div className="flex items-center justify-between text-sm text-texto-suave">
-                        <span>{cobrarServico ? `Serviço (${servPercent}%) incluso` : `Sem o serviço (${servPercent}%)`}</span>
-                        <span className={cobrarServico ? "" : "line-through"}>{brl(servicoCarrinho)}</span>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between text-sm text-texto-suave">
-                      <span>Subtotal</span>
-                      <span>{brl(subtotalBruto)}</span>
-                    </div>
-                    {descDinheiro > 0.005 && (
-                      <div className="flex items-center justify-between text-sm text-texto-suave">
-                        <span>Desconto do dinheiro (5% do consumo pago em dinheiro)</span>
-                        <span>− {brl(descDinheiro)}</span>
-                      </div>
-                    )}
-                    <div className="mt-1 flex items-center justify-between text-lg font-black text-texto">
-                      <span>Total</span>
-                      <span>{brl(totalPagar)}</span>
-                    </div>
-                  </div>
-  
-                  {/* Dividir por pessoa (calculadora) */}
-                  <div className="flex items-center gap-2 text-xs text-texto-suave">
-                    <span>Dividir por</span>
-                    {[2, 3, 4].map((n) => (
-                      <button
-                        key={n}
-                        onClick={() => setPessoas(String(n))}
-                        className={`rounded px-2 py-0.5 font-medium ${
-                          num(pessoas) === n
-                            ? "bg-orange-500 text-marca-sobre-primaria"
-                            : "border border-borda-forte text-texto-suave  "
-                        }`}
-                      >
-                        {n}
-                      </button>
-                    ))}
-                    <input aria-label="nº"
-                      inputMode="numeric"
-                      value={pessoas}
-                      onChange={(e) => setPessoas(e.target.value)}
-                      placeholder="nº"
-                      className="w-12 rounded border border-borda-forte bg-painel-cartao px-1.5 py-0.5 text-center"
-                    />
-                    {num(pessoas) >= 2 && (
-                      <span className="font-bold text-zinc-800 dark:text-zinc-100">
-                        = {brl(Math.round((totalPagar / Math.round(num(pessoas))) * 100) / 100)}/pessoa
-                      </span>
-                    )}
-                  </div>
-  
-                  <PainelPagamentos
-                    formas={formas}
-                    total={totalPagar}
-                    pagos={pagos}
-                    onAdicionar={(x) => {
-                      if (!montadoRef.current) return false;
-                      setPagos((l) => [...l, x]);
-                      setMsg(null);
-                      return true;
-                    }}
-                    conta={contaTexto}
-                    onOcupado={setPinpadOcupado}
-                    comSemConta
-                    onRemover={(uid) => {
-                      const x = pagos.find((y) => y.uid === uid);
-                      if (x?.tef?.semContaId) {
-                        setMsg(`O ${x.forma} de ${brl(x.valor)} voltou pra "Recebido sem conta".`);
-                      } else if (x?.tef?.idAgente) {
-                        if (x.tef.confirmado) {
-                          // Já confirmado no pinpad (era o 1º de dois cartões): não
-                          // desfaz mais — fica em Cartões (TEF) pra cancelar por lá.
-                          registrarTefAvulso(x.tef, x.valor, "pagamento removido pelo caixa").catch(() => {});
-                          setMsg(`O cartão NSU ${x.tef.nsu ?? "?"} (${brl(x.valor)}) já tinha sido confirmado no pinpad e continua cobrado. Ficou em Cartões (TEF) — cancele por lá.`);
-                        } else {
-                          void desfazerNoPinpad(x.tef.idAgente, "pagamento removido pelo caixa");
-                        }
-                      }
-                      setPagos((l) => l.filter((y) => y.uid !== uid));
-                    }}
-                    onTefConfirmado={(uid) =>
-                      setPagos((l) => l.map((p) => (p.uid === uid && p.tef ? { ...p, tef: { ...p.tef, confirmado: true } } : p)))
-                    }
-                    ativo={temAlgo && selComandas.length > 0}
-                    fatorDinheiro={fatorDinheiro}
-                    fiado={fiadoCli}
-                    colaboradores={colaboradores}
-                    qrPix={
-                      pixAtivo
-                        ? (v, aoPagar) => (
-                            <PixQr valor={v} descricao={pixDescricao} origem="caixa" onPago={aoPagar} compacto />
-                          )
-                        : undefined
-                    }
-                  />
-  
-                  {usaSaldoCliente && !clienteSel && (
-                    <p className="text-xs text-aviso-texto">Saldo cliente: vincule o cliente (acima) pra conta ir pro fiado dele.</p>
-                  )}
-  
-                  <button
-                    onClick={confirmar}
-                    disabled={proc || !podeConfirmar}
-                    className="w-full rounded-controle bg-texto py-3 text-base font-semibold text-fundo hover:opacity-90 disabled:opacity-50"
-                  >
-                    {proc
-                      ? "Recebendo..."
-                      : falta > 0.005
-                        ? `Falta lançar ${brl(falta)}`
-                        : `Finalizar ${brl(totalPagar)}`}
-                  </button>
-                  {msg && <p role="status" className="text-center text-xs text-ok-texto dark:text-emerald-400">{msg}</p>}
-                </div>
-              )}
-            </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ---------- Tela cheia: PAGAMENTO (a mesma do delivery e do PDV) ---------- */}
+      <TelaPagamento
+        aberta={etapa === "pagamento"}
+        conta={{
+          conta: contaTexto,
+          subtitulo: [selComandas.map((c) => `Comanda ${c.numero}`).join(" · "), clienteSel?.nome].filter(Boolean).join(" · "),
+          bruto: subtotalBruto,
+          consumo: consumoBase,
+          servFrac,
+          linhas: linhasResumo,
+          itens: itensFuncionario,
+        }}
+        formas={formas}
+        colaboradores={colaboradores}
+        convenios={convenios}
+        fiado={fiadoCli}
+        avisoFiado="Saldo cliente: volte e vincule o cliente (no alto da conta) pra ir pro fiado dele."
+        pix={pixAtivo ? { descricao: pixDescricao, origem: "caixa" } : null}
+        dinheiro5Padrao
+        pronta={temAlgo && selComandas.length > 0}
+        receber={receberConta}
+        aoReceber={contaRecebida}
+        aoVoltar={() => setEtapa("conta")}
+        aoMudarPagos={setInfoPagos}
+        aoAtualizar={() => router.refresh()}
+      />
 
       {/* ---------- Tela cheia: NOTA FISCAL ---------- */}
       {etapa === "nota" && (
