@@ -60,7 +60,7 @@ export type PedidoDetalhe = {
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const ORIGEM: Record<string, string> = { app: "App", whatsapp: "WhatsApp", instagram: "Instagram", telefone: "Telefone", balcao: "Balcão", convenio: "Convênio", ifood: "iFood" };
-const hhmm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—");
+const hhmm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }) : "—");
 
 const ETAPAS: { key: string; label: string; carimbo: keyof PedidoDetalhe["carimbos"] }[] = [
   { key: "pendente", label: "Pendente", carimbo: "criado_em" },
@@ -157,7 +157,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
       {/* Cabeçalho + status */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="titulo-pagina">Pedido #{p.numero ?? "—"}</h1>
-        <span className="text-sm text-texto-suave">{ORIGEM[p.origem] ?? p.origem} · {new Date(p.carimbos.criado_em).toLocaleString("pt-BR")}</span>
+        <span className="text-sm text-texto-suave">{ORIGEM[p.origem] ?? p.origem} · {new Date(p.carimbos.criado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>
         <div className="ml-auto flex gap-2">
           {PROX[p.status] && !cancelado && (
             <button onClick={() => act(() => definirStatusDelivery(p.id, PROX[p.status]))} disabled={proc} className="btn-principal text-sm">→ {ETAPAS.find((e) => e.key === PROX[p.status])?.label}</button>

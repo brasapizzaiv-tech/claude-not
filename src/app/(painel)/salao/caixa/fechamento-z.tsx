@@ -102,7 +102,7 @@ export function FechamentoZ({
 
   const inputCls =
     "campo";
-  const agora = new Date().toLocaleString("pt-BR");
+  const agora = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
   return (
     <>

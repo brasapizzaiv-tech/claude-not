@@ -36,12 +36,16 @@ function faltam(iso: string, agora: number) {
   return `${m}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function NotasPendentes({ lista }: { lista: Pendente[] }) {
+export function NotasPendentes({ lista, agoraInicial }: {
+  lista: Pendente[];
+  /** O `Date.now()` que a página leu no servidor: a contagem nasce igual nos dois lados e o relógio de 1 s assume em seguida. */
+  agoraInicial: number;
+}) {
   const router = useRouter();
   const [proc, start] = useTransition();
   const [cpf, setCpf] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<Record<string, string>>({});
-  const [agora, setAgora] = useState(() => Date.now());
+  const [agora, setAgora] = useState(agoraInicial);
 
   // Relógio da contagem regressiva + recarga da lista de tempos em tempos.
   useEffect(() => {

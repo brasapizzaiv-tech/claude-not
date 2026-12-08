@@ -14,6 +14,7 @@ import { LigarPagamento, deOnde, sugestaoPara, type PagoFora, type QuemFalta } f
 import { desfazerLigacaoPagamento, ligarPagamentoFeito } from "./actions";
 import { BotaoAcao } from "@/components/enviar";
 import type { PagoConfirmado } from "./pix-lote-actions";
+import { useGuardado } from "@/lib/use-guardado";
 import { descreverQuantidades, envelopeAceito, montarEnvelope, montarEnvelopes, tetoDoEnvelope, valorDe, valorDoEnvelope, type Quantidades } from "@/lib/cofre";
 import { criarEsporadico, excluirAdiantamento, excluirDezPorCento, lancarComplementoSemana, lancarPagamentosSemana, marcarPresenca, preencherEscalaFixa, presencasDaSemana, registrarAdiantamento, salvarDescontoDez, tirarDoCofrePagos, salvarDezPorCento, salvarExtra, type Turno } from "./actions";
 import { repartirDez } from "@/lib/dez-repartir";
@@ -299,13 +300,10 @@ export function SemanaClient({
   const [turnoFiltro, setTurnoFiltro] = useState<"todos" | "dia" | "noite">("todos");
   // Ordem da tabela do Resumo: por nome (igual ao relatório impresso) ou pelo
   // maior valor. Fica lembrada neste computador.
-  const [ordemResumo, setOrdemResumoState] = useState<"nome" | "valor">(() => {
-    try { return typeof window !== "undefined" && localStorage.getItem("semana_ordem_resumo") === "valor" ? "valor" : "nome"; } catch { return "nome"; }
-  });
-  const setOrdemResumo = (o: "nome" | "valor") => {
-    setOrdemResumoState(o);
-    try { localStorage.setItem("semana_ordem_resumo", o); } catch {}
-  };
+  // (entra logo depois da primeira montagem, que sai igual à do servidor: ver use-guardado)
+  const [ordemGuardada, guardarOrdem] = useGuardado("semana_ordem_resumo");
+  const ordemResumo: "nome" | "valor" = ordemGuardada === "valor" ? "valor" : "nome";
+  const setOrdemResumo = (o: "nome" | "valor") => guardarOrdem(o);
   // Pessoas puxadas pro Resumo só pra receber um extra (ex.: CLT que fez algo a mais, sem contar como dia).
   const [soExtra, setSoExtra] = useState<Set<string>>(new Set());
   const [escolhendoExtra, setEscolhendoExtra] = useState("");
@@ -678,7 +676,7 @@ export function SemanaClient({
     const totalFiado = linhas.reduce((s, x) => s + fiadoDescDe(x.p.id, x.total), 0);
     const totalEmMaos = linhas.reduce((s, x) => s + emMaosDe(x.p.id, x.total), 0);
     const totalGeral = calc.totalDiarias + calc.totalDez + calc.totalExtras - calc.totalDescontosSem;
-    const agora = new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    const agora = new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
     const n = (v: number) => (v > 0.005 ? fmtNum(v) : "");
     const corpo = linhas
       .map((x) => {

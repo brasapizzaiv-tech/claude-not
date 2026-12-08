@@ -8,7 +8,7 @@ import { confirmar } from "@/components/dialogo";
 // toque só: "✓ Pronto".
 // Cada tablet escolhe o que mostra (Tudo / Delivery / Rodízio) e lembra.
 // Realtime do Supabase (usuário logado) + busca a cada 10 s como reserva.
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { RodizioCard } from "@/components/rodizio-card";
 import { ehMassa, filaVisivel, nomeDoPedido, separarColunas, minutosDesde, type PedidoRodizio } from "@/lib/rodizio";
@@ -16,6 +16,7 @@ import { DELIVERY_ALERTA_MIN, horaAlvo, partesDoItem, separarDelivery, type Pedi
 import { avancarRodizio, cancelarRodizio, deliveryPronto, deliveryVoltarPreparo, filaDeliveryCozinha, filaRodizio, massaPronta } from "./actions";
 import { TV } from "@/lib/tv-cores";
 import { separarQtd } from "@/lib/sabores-linhas";
+import { useGuardado } from "@/lib/use-guardado";
 
 // Escolha em dobro ("2x Legumes"): a quantidade em destaque, igual ao papel.
 function EscolhaComQtd({ qtd, resto, tamanho }: { qtd: number; resto: string; tamanho: number }) {
@@ -33,12 +34,14 @@ const MODOS: [Modo, string][] = [["tudo", "Tudo"], ["delivery", "Delivery"], ["r
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 
-function lerLocal(chave: string): string | null {
-  try { return localStorage.getItem(chave); } catch { return null; }
+// Tela cheia lida do navegador sem quebrar a hidratação: a primeira montagem
+// sai igual à do servidor ("não") e o valor de verdade entra em seguida.
+function assinarTelaCheia(avisar: () => void) {
+  document.addEventListener("fullscreenchange", avisar);
+  return () => document.removeEventListener("fullscreenchange", avisar);
 }
-function gravarLocal(chave: string, valor: string) {
-  try { localStorage.setItem(chave, valor); } catch { /* sem armazenamento */ }
-}
+const emTelaCheia = () => !!document.fullscreenElement || window.matchMedia?.("(display-mode: fullscreen)").matches === true;
+const semTelaCheia = () => false;
 
 // Alerta de pedido novo (WebAudio, sem arquivo). O navegador só toca depois de
 // um toque na página — por isso o botão de som no topo.
@@ -57,22 +60,26 @@ function tocarAlerta() {
   } catch { /* sem áudio */ }
 }
 
-export function CozinhaClient({ inicial, inicialDelivery }: { inicial: PedidoRodizio[]; inicialDelivery: PedidoCozinha[] }) {
+export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
+  inicial: PedidoRodizio[];
+  inicialDelivery: PedidoCozinha[];
+  /** O `Date.now()` que a página leu no servidor: a primeira montagem no navegador usa a mesma hora (o relógio de 1 s assume em seguida). */
+  agoraInicial: number;
+}) {
   const [pedidos, setPedidos] = useState<PedidoRodizio[]>(inicial);
   const [delivery, setDelivery] = useState<PedidoCozinha[]>(inicialDelivery);
-  const [agora, setAgora] = useState(() => Date.now());
+  const [agora, setAgora] = useState(agoraInicial);
   const [realtime, setRealtime] = useState(false);
   const [proc, start] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
   // Preferências deste tablet (o que mostra e o som), lembradas no aparelho.
-  const [modo, setModo] = useState<Modo>(() => {
-    const m = typeof window === "undefined" ? null : lerLocal("cozinha_modo");
-    return m === "delivery" || m === "rodizio" ? m : "tudo";
-  });
-  const [som, setSom] = useState(() => typeof window !== "undefined" && lerLocal("cozinha_som") === "1");
+  // (entram logo depois da primeira montagem, que sai igual à do servidor: ver use-guardado)
+  const [modoGuardado, guardarModo] = useGuardado("cozinha_modo");
+  const modo: Modo = modoGuardado === "delivery" || modoGuardado === "rodizio" ? modoGuardado : "tudo";
+  const [somGuardado, guardarSom] = useGuardado("cozinha_som");
+  const som = somGuardado === "1";
   // Tela cheia: some a barra do navegador. O app instalado já abre assim.
-  const [cheia, setCheia] = useState(() =>
-    typeof window !== "undefined" && (!!document.fullscreenElement || window.matchMedia?.("(display-mode: fullscreen)").matches === true));
+  const cheia = useSyncExternalStore(assinarTelaCheia, emTelaCheia, semTelaCheia);
   const buscando = useRef(false);
   const vistos = useRef<Set<string> | null>(null);
 
@@ -146,20 +153,14 @@ export function CozinhaClient({ inicial, inicialDelivery }: { inicial: PedidoRod
     vistos.current = new Set([...(vistos.current ?? []), ...ids]);
   }, [cozinha, fila, som, modo]);
 
-  useEffect(() => {
-    const mudou = () => setCheia(!!document.fullscreenElement || window.matchMedia?.("(display-mode: fullscreen)").matches === true);
-    document.addEventListener("fullscreenchange", mudou);
-    return () => document.removeEventListener("fullscreenchange", mudou);
-  }, []);
   function telaCheia() {
     document.documentElement.requestFullscreen?.().catch(() => setErro("Este navegador não deixa abrir em tela cheia. Use “Instalar app” no menu ⋮."));
   }
 
-  function escolherModo(m: Modo) { setModo(m); gravarLocal("cozinha_modo", m); }
+  function escolherModo(m: Modo) { guardarModo(m); }
   function alternarSom() {
     const v = !som;
-    setSom(v);
-    gravarLocal("cozinha_som", v ? "1" : "0");
+    guardarSom(v ? "1" : "0");
     if (v) tocarAlerta(); // toque de teste e libera o áudio no navegador
   }
 

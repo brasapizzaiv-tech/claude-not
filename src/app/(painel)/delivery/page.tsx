@@ -92,6 +92,7 @@ export default async function DeliveryPage() {
 
   return (
     <Board
+      agora={agora}
       pedidos={pedidos}
       entregadores={((entregadores ?? []) as { id: string; nome: string }[]).map((e) => ({ id: e.id, nome: e.nome })) as EntregadorOpt[]}
       boys={((entregadores ?? []) as { id: string; nome: string; ultima_lat: number | null; ultima_lng: number | null; ultima_pos_em: string | null }[])
@@ -102,7 +103,7 @@ export default async function DeliveryPage() {
       turnoAtual={turnoAtual}
       aviso={<>
         <AvisoSaude empresaId={await empresaAtualId()} />
-        <StatusLoja diasFechados={[...(await fechadosDoDelivery(supabase, empresaId, agora)).keys()]} horarios={lerConfigHorarios((cfgMapa as { config?: unknown } | null)?.config)} aberto={(cfgMapa as { aberto?: boolean } | null)?.aberto !== false} tempos={tempos} soRetiradaAte={soRetiradaAte((cfgMapa as { config?: unknown } | null)?.config)} />
+        <StatusLoja agora={agora} diasFechados={[...(await fechadosDoDelivery(supabase, empresaId, agora)).keys()]} horarios={lerConfigHorarios((cfgMapa as { config?: unknown } | null)?.config)} aberto={(cfgMapa as { aberto?: boolean } | null)?.aberto !== false} tempos={tempos} soRetiradaAte={soRetiradaAte((cfgMapa as { config?: unknown } | null)?.config)} />
         {semReceber.length > 0 && (
           <div role="alert" className="cartao mb-3 p-4">
             <p className="font-semibold text-urgente-texto">{semReceber.length === 1 ? "1 pedido entregue em outro dia ainda não foi recebido" : `${semReceber.length} pedidos entregues em outros dias ainda não foram recebidos`}</p>

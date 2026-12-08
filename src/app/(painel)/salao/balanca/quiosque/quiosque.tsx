@@ -1477,7 +1477,7 @@ export function QuiosqueBalanca({
             ) : (
               <CupomQR id={resultado.id} />
             )}
-            <div style={{ fontSize: "8pt", marginTop: "1mm" }}>{new Date().toLocaleString("pt-BR")}</div>
+            <div style={{ fontSize: "8pt", marginTop: "1mm" }}>{new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</div>
             {cupom.msg && <div role="status" style={{ fontSize: "9pt", marginTop: "1mm" }}>{cupom.msg}</div>}
 
             <div style={{ borderTop: "1px dashed #000", margin: "2mm 0" }} />

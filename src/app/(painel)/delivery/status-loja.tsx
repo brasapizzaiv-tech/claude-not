@@ -6,7 +6,7 @@
 // hora (o mesmo "Delivery ligado" da Config). Recalcula a cada 30 s.
 // Tempos de Retirada e Entrega ao lado (como o "Buscar/Entregar" do sistema
 // antigo): mudam na hora o que o app mostra e a previsão dos pedidos novos.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { estadoDelivery, type ConfigHorarios } from "@/lib/delivery-horarios";
 import { BotaoAcao } from "@/components/enviar";
@@ -14,8 +14,15 @@ import { confirmar, avisar } from "@/components/dialogo";
 import { definirDeliveryAberto, definirSoRetirada, definirTemposDelivery } from "./actions";
 import { hhmmSP } from "@/lib/delivery-so-retirada";
 import { opcoesCom, type TemposDelivery } from "@/lib/delivery-tempos";
+import { useAgora } from "@/lib/use-agora";
 
-export function StatusLoja({ horarios, aberto, tempos, soRetiradaAte = null, diasFechados = [] }: { /** Dias marcados "Fechado" em Feriados. */ diasFechados?: string[]; horarios: ConfigHorarios; aberto: boolean; tempos: TemposDelivery; soRetiradaAte?: string | null }) {
+export function StatusLoja({ horarios, aberto, tempos, soRetiradaAte = null, diasFechados = [], agora: agoraServidor }: {
+  horarios: ConfigHorarios; aberto: boolean; tempos: TemposDelivery; soRetiradaAte?: string | null;
+  /** Dias marcados "Fechado" em Feriados. */
+  diasFechados?: string[];
+  /** O `Date.now()` que a página leu no servidor (ver use-agora). */
+  agora: number;
+}) {
   const router = useRouter();
   const [t, setT] = useState(tempos);
   const [salvando, setSalvando] = useState(false);
@@ -28,11 +35,7 @@ export function StatusLoja({ horarios, aberto, tempos, soRetiradaAte = null, dia
     if (!r.ok) { setT(antes); return avisar(r.mensagem ?? "Não consegui salvar. Tente de novo."); }
     router.refresh();
   }
-  const [agora, setAgora] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setAgora(Date.now()), 30000);
-    return () => clearInterval(t);
-  }, []);
+  const agora = useAgora(agoraServidor);
   const e = estadoDelivery(horarios, agora, new Set(diasFechados));
 
   let pilula = "pilula-neutra";

@@ -34,6 +34,9 @@ type Mov = {
   recebe_fiado: boolean | null;
 };
 
+// (fora do componente por causa da regra de pureza do React)
+const agoraMs = () => Date.now();
+
 export default async function CaixaPage({
   searchParams,
 }: {
@@ -289,7 +292,7 @@ export default async function CaixaPage({
 
       <AvisoSaude empresaId={await empresaAtualId()} className="mb-4" sem={["whatsapp", "certificado", "rotina:avisos-manha", "rotina:kern-avisos", "rotina:entrega-limpar", "rotina:whatsapp-disparos", "rotina:delivery-pix", "rotina:delivery-agendados"]} />
 
-      <NotasPendentes lista={pendentes} />
+      <NotasPendentes lista={pendentes} agoraInicial={agoraMs()} />
 
       {/* Frente: receber comandas (buscar, somar várias, pagar) */}
       <div className="mb-4">

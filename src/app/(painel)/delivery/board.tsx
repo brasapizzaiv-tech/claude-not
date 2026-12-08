@@ -16,6 +16,8 @@ import { CancelarIfood } from "./ifood-ui";
 import { PIX_AVISO_MIN, PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { opcoesCom } from "@/lib/delivery-tempos";
 import { lerPartes, nomesPartes } from "@/lib/pagamento-dividido";
+import { useAgora } from "@/lib/use-agora";
+import { useGuardado } from "@/lib/use-guardado";
 
 // Alerta sonoro de pedido novo (WebAudio, sem arquivo). O navegador só toca
 // depois de um clique na página — por isso o botão de som no topo.
@@ -128,8 +130,9 @@ function haQuanto(iso: string, nowMs: number) {
   const h = Math.floor(min / 60);
   return `há ${h}h${min % 60 ? ` ${min % 60}min` : ""}`;
 }
+// Fuso fixo: a hora sai igual no servidor (UTC) e em qualquer computador.
 function hora(iso: string) {
-  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 }
 
 function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, trocarEntregador, imprimir }: {
@@ -304,7 +307,9 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
 
 export type BoyNoMapa = { id: string; nome: string; lat: number; lng: number; em: string };
 
-export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey = null, turnoAtual = null, aviso = null }: {
+export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey = null, turnoAtual = null, aviso = null, agora }: {
+  /** O `Date.now()` que a página leu no servidor: a primeira montagem no navegador usa a mesma hora (ver use-agora). */
+  agora: number;
   /** Faixa da Saúde do sistema (WhatsApp caído, impressão parada...), MSG-05. */
   aviso?: React.ReactNode;
   pedidos: PedidoBoard[];
@@ -317,18 +322,16 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
   const router = useRouter();
   const [proc, start] = useTransition();
   // Abre na LISTA (layout novo, out/2026); quadro de colunas e mapa ficam a um
-  // botão. A escolha fica lembrada neste navegador.
-  const [visao, setVisao] = useState<"lista" | "cards" | "kanban" | "mapa">(() => {
-    if (typeof window === "undefined") return "lista";
-    try {
-      const v = localStorage.getItem("delivery_visao2");
-      return v === "kanban" || v === "mapa" || v === "cards" ? v : "lista";
-    } catch { return "lista"; }
-  });
-  // O mapa também (Rafael, 18/12/2026: "não aparece o resto dos pedidos entregues").
+  // botão. A escolha fica lembrada neste navegador (entra logo depois da
+  // primeira montagem, que sai igual à do servidor: ver use-guardado).
+  const [visaoGuardada, guardarVisao] = useGuardado("delivery_visao2");
+  const visao: "lista" | "cards" | "kanban" | "mapa" = visaoGuardada === "kanban" || visaoGuardada === "mapa" || visaoGuardada === "cards" ? visaoGuardada : "lista";
   // Em Cards abre em "Todos" (como no sistema antigo: todos os pedidos do turno
   // em sequência, a cor do cartão diz a etapa); nas outras, "Em andamento".
-  const [fStatus, setFStatus] = useState<string>(() => (visao === "cards" || visao === "mapa" ? "todos" : "ativos"));
+  // O mapa também abre em "Todos" (Rafael, 18/12/2026: "não aparece o resto dos
+  // pedidos entregues"). Enquanto a pessoa não mexe, o filtro segue o jeito de ver.
+  const [fStatusEscolhido, setFStatus] = useState<string | null>(null);
+  const fStatus = fStatusEscolhido ?? (visao === "cards" || visao === "mapa" ? "todos" : "ativos");
   const [fTipo, setFTipo] = useState<string>("todos");
   const [fOrigem, setFOrigem] = useState<string>("todos");
   // Turno (numeração recomeça a cada um). O filtro SEGUE o turno de agora:
@@ -345,18 +348,16 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
   const setFTurno = (v: string) => setTurnoEscolhido(v === turnoAtual ? null : v);
   const nomeTurno = (k: string) => { const [d, t] = k.split("|"); return `${t} · ${d.slice(8, 10)}/${d.slice(5, 7)}${k === turnoAtual ? " (agora)" : ""}`; };
   const [busca, setBusca] = useState("");
-  const [nowMs, setNowMs] = useState(() => new Date().getTime());
+  // relógio p/ "há Xmin" e atraso (anda de 30 em 30 s)
+  const nowMs = useAgora(agora);
   // Som de pedido novo (lembrado neste navegador).
-  const [som, setSom] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    try { return localStorage.getItem("delivery_som") === "1"; } catch { return false; }
-  });
+  const [somGuardado, guardarSom] = useGuardado("delivery_som");
+  const som = somGuardado === "1";
   const somRef = useRef(som);
   useEffect(() => { somRef.current = som; }, [som]);
   function alternarSom() {
     const novo = !som;
-    setSom(novo);
-    try { localStorage.setItem("delivery_som", novo ? "1" : "0"); } catch { /* sem storage */ }
+    guardarSom(novo ? "1" : "0");
     if (novo) tocarAlerta(); // o clique libera o áudio e serve de teste
   }
 
@@ -378,20 +379,35 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
   // Título da aba avisa quando tem pedido esperando aceite.
   const pendentes = pedidos.filter((p) => p.status === "pendente").length;
   useEffect(() => {
-    const antes = document.title;
-    if (pendentes > 0) document.title = `🔔 (${pendentes}) pedido${pendentes > 1 ? "s" : ""} novo${pendentes > 1 ? "s" : ""} · Delivery`;
-    return () => { document.title = antes; };
+    if (pendentes <= 0) return;
+    const aviso = `🔔 (${pendentes}) pedido${pendentes > 1 ? "s" : ""} novo${pendentes > 1 ? "s" : ""} · Delivery`;
+    let antes = document.title;
+    document.title = aviso;
+    // O título da página vem do servidor em separado e pode ser escrito DEPOIS
+    // deste efeito, por cima do aviso (acontece quando a tela abre sem erro de
+    // hidratação). Se alguém trocar o título, o aviso volta.
+    const vigia = new MutationObserver(() => {
+      if (document.title === aviso) return;
+      antes = document.title;
+      document.title = aviso;
+    });
+    vigia.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => {
+      vigia.disconnect();
+      // Só devolve o título se ainda é o aviso (saindo da tela, o da tela nova já pode ter chegado).
+      if (document.title === aviso) document.title = antes;
+    };
   }, [pendentes]);
 
   function mudarVisao(v: "lista" | "cards" | "kanban" | "mapa") {
-    setVisao(v);
-    if (v === "cards" || v === "mapa") setFStatus("todos");
-    try { localStorage.setItem("delivery_visao2", v); } catch { /* sem storage */ }
+    guardarVisao(v);
+    // Cards e mapa abrem em "Todos"; nas outras o filtro fica onde estava.
+    setFStatus(v === "cards" || v === "mapa" ? "todos" : fStatus);
   }
 
-  // relógio p/ "há Xmin" e atraso, e auto-refresh do servidor
+  // auto-refresh do servidor (reserva do tempo real)
   useEffect(() => {
-    const t = setInterval(() => { setNowMs(new Date().getTime()); router.refresh(); }, 30000);
+    const t = setInterval(() => { router.refresh(); }, 30000);
     return () => clearInterval(t);
   }, [router]);
 

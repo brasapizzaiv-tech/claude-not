@@ -111,7 +111,7 @@ export function Mural({
   // e recarregar de 5 em 5 segundos só gastaria banco à toa.
   useEffect(() => {
     const marcar = () =>
-      setAtualizadoEm(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+      setAtualizadoEm(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }));
     marcar();
     const t = setInterval(() => {
       router.refresh();

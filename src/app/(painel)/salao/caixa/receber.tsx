@@ -567,7 +567,7 @@ export function ReceberComandas({
       total: dados.total,
       pagamentos: dados.pagamentos.map((p) => ({ forma: p.forma, valor: p.valor })),
       troco: dados.troco,
-      quando: new Date().toLocaleString("pt-BR"),
+      quando: new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }),
       servico: parte ? servicoParte : cobrarServico ? servicoCarrinho : 0,
       servicoTirado: parte ? 0 : cobrarServico ? 0 : servicoCarrinho,
     });

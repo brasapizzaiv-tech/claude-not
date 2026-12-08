@@ -22,6 +22,8 @@ const VITRINE_VAZIA: VitrineApp = { destaques: [], sugestoesProduto: {}, sugesto
 const lerLS = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const gravarLS = (k: string, v: string | null) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sem storage */ } };
 const hojeLocal = () => new Date().toLocaleDateString("en-CA");
+// (fora do componente por causa da regra de pureza do React)
+const lerRelogio = () => Date.now();
 
 // QR do Pix gerado na hora a partir do copia-e-cola.
 function QrPix({ codigo }: { codigo: string }) {
@@ -485,7 +487,7 @@ export function PedirClient({
   // turno — a mesma regra do servidor (entregaBloqueada). Antes o botão de
   // entrega ficava travado e não dava nem pra agendar pra noite (29/11/2026).
   function erroSoRetirada(): string | null {
-    if (!soRetiradaAte || tipo !== "entrega" || Date.now() >= Date.parse(soRetiradaAte)) return null;
+    if (!soRetiradaAte || tipo !== "entrega" || lerRelogio() >= Date.parse(soRetiradaAte)) return null;
     if (quando === "agendar" && slot && Date.parse(slot) >= Date.parse(soRetiradaAte)) return null;
     return `Agora só retirada no balcão. Pra entrega, agende a partir das ${new Date(soRetiradaAte).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}.`;
   }
@@ -502,7 +504,7 @@ export function PedirClient({
     if (horario.pedidoMinimo > 0 && subtotal < horario.pedidoMinimo) { setErro(`Pedido mínimo é ${brl(horario.pedidoMinimo)} (sem contar a entrega).`); return; }
     if (quando === "agendar" && !slot) { setErro("Escolha o horário do agendamento."); return; }
     if (quando === "agora" && !aberto) { setErro("Estamos fechados agora — agende um horário."); return; }
-    if (cupom && cupomAte && Date.now() > cupomAte) {
+    if (cupom && cupomAte && lerRelogio() > cupomAte) {
       setCupom(null); setCupomAte(null);
       setCupomMsg(`O cupom ${cupom.codigo} valia só por alguns minutos e venceu. Confira o total antes de enviar.`);
       return;
@@ -639,7 +641,7 @@ export function PedirClient({
               </div>
               <p className="mt-1 text-xs text-texto-suave">
                 Você ganha {String(histCashback.percentual).replace(".", ",")}% de volta em cada pedido entregue{histCashback.maxResgate != null ? ` e pode usar até ${brl(histCashback.maxResgate)} por pedido` : ""}.
-                {histCashback.venceEm && histCashback.venceValor > 0 ? ` ${brl(histCashback.venceValor)} vencem em ${new Date(histCashback.venceEm).toLocaleDateString("pt-BR")}.` : ""}
+                {histCashback.venceEm && histCashback.venceValor > 0 ? ` ${brl(histCashback.venceValor)} vencem em ${new Date(histCashback.venceEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}.` : ""}
               </p>
             </div>
           )}
@@ -653,7 +655,7 @@ export function PedirClient({
                       <span className="font-numero text-sm font-bold text-texto">{brl(h.total)}</span>
                     </div>
                     <div className="mt-0.5 flex items-center justify-between text-xs text-texto-suave">
-                      <span>{new Date(h.criadoEm).toLocaleDateString("pt-BR")} · {h.tipo === "retirada" ? "Retirada" : "Entrega"}</span>
+                      <span>{new Date(h.criadoEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} · {h.tipo === "retirada" ? "Retirada" : "Entrega"}</span>
                       <span>{STATUS_LABEL[h.status] ?? h.status}</span>
                     </div>
                   </a>
@@ -949,7 +951,7 @@ export function PedirClient({
                   <span className="text-sm">
                     <span className="font-bold">Usar meu cashback</span> — você tem {brl(cashback.saldo)}
                     {cashback.maxResgate != null && cashback.saldo > cashback.maxResgate ? ` (até ${brl(cashback.maxResgate)} por pedido)` : ""}.
-                    {cashback.venceEm && cashback.venceValor > 0 ? <span className="block text-xs text-texto-suave">{brl(cashback.venceValor)} vencem em {new Date(cashback.venceEm).toLocaleDateString("pt-BR")}.</span> : null}
+                    {cashback.venceEm && cashback.venceValor > 0 ? <span className="block text-xs text-texto-suave">{brl(cashback.venceValor)} vencem em {new Date(cashback.venceEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}.</span> : null}
                   </span>
                 </label>
               )}

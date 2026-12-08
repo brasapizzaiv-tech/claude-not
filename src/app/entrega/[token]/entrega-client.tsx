@@ -466,7 +466,7 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
             <div className="rounded-cartao bg-painel-cartao p-3"><div className="text-xs text-texto-fraco">Precisão</div><div className="font-bold">{gps?.precisao != null ? `${Math.round(gps.precisao)} m` : "—"}</div></div>
             <div className="rounded-cartao bg-painel-cartao p-3"><div className="text-xs text-texto-fraco">Latitude</div><div className="font-bold">{gps ? gps.lat.toFixed(5) : "—"}</div></div>
             <div className="rounded-cartao bg-painel-cartao p-3"><div className="text-xs text-texto-fraco">Longitude</div><div className="font-bold">{gps ? gps.lng.toFixed(5) : "—"}</div></div>
-            <div className="col-span-2 rounded-cartao bg-painel-cartao p-3"><div className="text-xs text-texto-fraco">Última atualização</div><div className="font-bold">{gps ? new Date(gps.em).toLocaleTimeString("pt-BR") : "—"}</div></div>
+            <div className="col-span-2 rounded-cartao bg-painel-cartao p-3"><div className="text-xs text-texto-fraco">Última atualização</div><div className="font-bold">{gps ? new Date(gps.em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"}</div></div>
           </div>
           {/* Voltar pra tela do código (celular emprestado, código errado). */}
           <div className="pt-4 text-center"><SairDoAparelho aoSair={async () => { ligarGps(false); await new Promise((r) => setTimeout(r, 800)); }} /></div>

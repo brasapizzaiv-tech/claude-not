@@ -23,7 +23,7 @@ export type DadosIfood = Partial<ResumoIfood> & {
 };
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const hhmm = (iso?: string | null) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "");
+const hhmm = (iso?: string | null) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }) : "");
 
 // Só o que diz alguma coisa pra quem lê ("DEFAULT" não diz).
 const MODO_ENTREGA: Record<string, string> = { EXPRESS: "Entrega expressa", ECONOMIC: "Entrega econômica", HIGH_DENSITY: "Entrega agrupada" };
