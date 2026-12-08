@@ -176,6 +176,52 @@ export function QuiosqueBalanca({
   const refPeso = useRef(0);
   const estavelDesde = useRef(0);
 
+  // UMA janela pesa por vez. Em 08/12/2026 o quiosque estava aberto em duas
+  // janelas no PC da balança: as duas liam o mesmo peso pelo agente e cada uma
+  // fechava a sua comanda — dois cupons iguais, números seguidos, 0,4 s de
+  // diferença. A trava do navegador (Web Locks) vale entre abas e janelas do
+  // mesmo Chrome: quem não tem a vez não pesa e mostra o aviso; quando a outra
+  // fecha, esta assume sozinha. "Usar esta janela" toma a vez da outra.
+  const [ativo, setAtivo] = useState(false);
+  const ativoRef = useRef(false);
+  const [outraJanela, setOutraJanela] = useState(false);
+  const pedirVez = useRef<(tomar: boolean) => void>(() => {});
+  useEffect(() => {
+    let vivo = true;
+    let soltar: (() => void) | null = null;
+    const marcar = (v: boolean) => { ativoRef.current = v; setAtivo(v); };
+    const locks = (navigator as Navigator & { locks?: LockManager }).locks;
+    if (!locks) {
+      // Navegador sem a trava: segue como antes.
+      queueMicrotask(() => { if (vivo) marcar(true); });
+      return () => { vivo = false; };
+    }
+    const pedir = (tomar: boolean) => {
+      locks
+        .request("brasa-quiosque-balanca", tomar ? { steal: true } : {}, () =>
+          new Promise<void>((liberar) => {
+            if (!vivo) { liberar(); return; }
+            soltar = liberar;
+            setOutraJanela(false);
+            marcar(true);
+          }),
+        )
+        .catch(() => {
+          // Outra janela tomou a vez: esta para de pesar e volta pra fila.
+          soltar = null;
+          if (!vivo) return;
+          marcar(false);
+          setOutraJanela(true);
+          pedir(false);
+        });
+    };
+    pedirVez.current = pedir;
+    pedir(false);
+    // Não ganhou a vez logo de cara: outra janela está com ela.
+    const t = setTimeout(() => { if (vivo && !ativoRef.current) setOutraJanela(true); }, 800);
+    return () => { vivo = false; clearTimeout(t); soltar?.(); };
+  }, []);
+
   const setEst = (v: typeof estado) => {
     estadoRef.current = v;
     setEstado(v);
@@ -656,6 +702,7 @@ export function QuiosqueBalanca({
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement | null)?.tagName === "INPUT") return;
+      if (!ativoRef.current) return; // o leitor QR também é da janela que pesa
       const agora = Date.now();
       if (agora - qrBuf.current.ts > 120) qrBuf.current.txt = "";
       qrBuf.current.ts = agora;
@@ -683,6 +730,7 @@ export function QuiosqueBalanca({
 
   // Processa cada leitura de peso (máquina de estados).
   function processar(bruto: number) {
+    if (!ativoRef.current) return; // outra janela é quem pesa
     setPesoBruto(bruto);
     const agora = Date.now();
     if (Math.abs(bruto - refPeso.current) > TOL_ESTAVEL) {
@@ -837,6 +885,26 @@ export function QuiosqueBalanca({
       : estado === "pesando" || estado === "processando"
         ? "bg-orange-500 text-marca-sobre-primaria"
         : "bg-marca-escuro text-white shadow-md";
+
+  // Esta janela não tem a vez: cobre a tela inteira (nada de tocar em Buffet
+  // livre, pesar ou ler QR aqui) e diz o que fazer.
+  if (!ativo && outraJanela) {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-[color-mix(in_srgb,var(--marca-primaria)_8%,white)] px-10 text-center text-marca-escuro">
+        <Icone nome="alerta" tamanho={72} className="text-orange-500" />
+        <p className="text-[clamp(1.75rem,5vw,3.5rem)] font-black leading-tight">O quiosque já está aberto em outra janela</p>
+        <p className="max-w-3xl text-[clamp(1.1rem,2.6vw,1.75rem)] text-marca-escuro/70">
+          Só uma janela pesa, senão sai comanda em dobro. Feche esta janela (Alt+F4) e use a outra, ou toque abaixo para pesar por aqui.
+        </p>
+        <button
+          onClick={() => pedirVez.current(true)}
+          className="rounded-controle bg-primaria px-10 py-4 text-2xl font-bold text-marca-sobre-primaria hover:brightness-110"
+        >
+          Usar esta janela
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[color-mix(in_srgb,var(--marca-primaria)_8%,white)] text-marca-escuro">
