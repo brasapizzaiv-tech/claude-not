@@ -135,7 +135,7 @@ export async function responderDisputaIfood(id: string, aceitar: boolean, motivo
 
 // ---------- ligar a loja ----------
 
-export type LojaLigada = { id: string; merchantId: string; nome: string | null; ativo: boolean; aceitarSozinho: boolean; situacao: SituacaoLoja | null; erro: string | null };
+export type LojaLigada = { id: string; merchantId: string; nome: string | null; ativo: boolean; aceitarSozinho: boolean; situacao: SituacaoLoja | null; semSituacao: boolean; erro: string | null };
 
 /** O que a tela "iFood" mostra: chaves no lugar? lojas ligadas e se estão abertas no iFood. */
 export async function dadosIfood(): Promise<{ configurado: boolean; lojas: LojaLigada[]; presencaEm: string | null }> {
@@ -147,10 +147,17 @@ export async function dadosIfood(): Promise<{ configurado: boolean; lojas: LojaL
   const lojas: LojaLigada[] = await Promise.all(linhas.map(async (l) => {
     let situacao: SituacaoLoja | null = null;
     let erro: string | null = null;
+    let semSituacao = false;
     if (configurado && l.ativo) {
-      try { situacao = await situacaoDaLoja(l.merchant_id); } catch (e) { erro = mensagemIfood(e); }
+      try { situacao = await situacaoDaLoja(l.merchant_id); } catch (e) {
+        // As chaves valem, mas o iFood não deixa este aplicativo consultar a
+        // loja: é o módulo "Loja" (Merchant), que o iFood libera à parte dos
+        // pedidos. Não é defeito: os pedidos entram do mesmo jeito.
+        if (e instanceof ErroIfood && (e.status === 401 || e.status === 403) && !e.naChave) semSituacao = true;
+        else erro = mensagemIfood(e);
+      }
     }
-    return { id: l.id, merchantId: l.merchant_id, nome: l.nome, ativo: l.ativo, aceitarSozinho: l.aceitar_sozinho, situacao, erro };
+    return { id: l.id, merchantId: l.merchant_id, nome: l.nome, ativo: l.ativo, aceitarSozinho: l.aceitar_sozinho, situacao, semSituacao, erro };
   }));
   const { data: sinal } = await createAdminClient().from("saude_sinais").select("ultima_ok_em").eq("chave", "ifood:presenca").maybeSingle();
   return { configurado, lojas, presencaEm: (sinal as { ultima_ok_em: string | null } | null)?.ultima_ok_em ?? null };
@@ -174,7 +181,7 @@ export async function ligarLojaIfood(merchantId: string): Promise<{ ok: true; no
   try {
     const lojas = await lojasDoAplicativo();
     const achada = lojas.find((l) => l.id.toLowerCase() === id);
-    if (!achada) return { ok: false, mensagem: "Esta loja ainda não autorizou o aplicativo. No Portal do Parceiro do iFood, autorize o aplicativo e tente de novo." };
+    if (!achada) return { ok: false, mensagem: "O iFood não mostrou esta loja entre as que autorizaram o aplicativo. Se ela ainda não autorizou, autorize no Portal do Parceiro do iFood e tente de novo. Se já autorizou, chame o suporte do sistema pra ligar a loja." };
     nome = achada.nome;
   } catch (e) {
     return { ok: false, mensagem: mensagemIfood(e) };

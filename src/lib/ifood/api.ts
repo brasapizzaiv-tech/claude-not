@@ -17,10 +17,13 @@ export const segredoIfood = () => process.env.IFOOD_CLIENT_SECRET ?? "";
 
 export class ErroIfood extends Error {
   status: number;
-  constructor(status: number, mensagem: string) {
+  /** A recusa foi nas chaves do aplicativo (e não numa loja ou num módulo). */
+  naChave: boolean;
+  constructor(status: number, mensagem: string, naChave = false) {
     super(mensagem);
     this.name = "ErroIfood";
     this.status = status;
+    this.naChave = naChave;
   }
 }
 
@@ -55,7 +58,7 @@ async function pedirToken(): Promise<{ token: string; venceEm: string }> {
   } catch {
     throw new ErroIfood(0, "sem resposta");
   }
-  if (!r.ok) throw new ErroIfood(r.status === 400 ? 401 : r.status, "chave de acesso recusada");
+  if (!r.ok) throw new ErroIfood(r.status === 400 ? 401 : r.status, "chave de acesso recusada", true);
   const j = (await r.json().catch(() => null)) as { accessToken?: string; expiresIn?: number } | null;
   if (!j?.accessToken) throw new ErroIfood(500, "resposta sem chave de acesso");
   // Um minuto de folga pra não usar a chave no último segundo.
@@ -67,7 +70,7 @@ async function pedirToken(): Promise<{ token: string; venceEm: string }> {
 let naMemoria: { token: string; venceEm: number } | null = null;
 
 async function tokenAtual(forcar = false): Promise<string> {
-  if (!ifoodConfigurado()) throw new ErroIfood(401, "aplicativo do iFood sem chaves");
+  if (!ifoodConfigurado()) throw new ErroIfood(401, "aplicativo do iFood sem chaves", true);
   if (!forcar && naMemoria && naMemoria.venceEm > Date.now()) return naMemoria.token;
   const admin = createAdminClient();
   if (!forcar) {

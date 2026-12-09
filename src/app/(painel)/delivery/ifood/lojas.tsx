@@ -61,6 +61,9 @@ export function LojasIfood({ lojas, configurado }: { lojas: LojaLigada[]; config
             {l.ativo && l.situacao && !l.situacao.aberta && (
               <p className="mt-1 text-sm text-urgente-texto">{l.situacao.titulo}{l.situacao.detalhes.length ? ` (${l.situacao.detalhes.join("; ")})` : ""}</p>
             )}
+            {l.ativo && l.semSituacao && (
+              <p className="mt-1 text-sm text-texto-suave">O iFood ainda não mostra pra este aplicativo se a loja está aberta ou fechada. Os pedidos entram aqui normalmente; pra ver se a loja está aberta, olhe no Portal do Parceiro do iFood.</p>
+            )}
             {l.erro && <p className="mt-1 text-sm text-urgente-texto">{l.erro}</p>}
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
               <Chave ligado={l.aceitarSozinho} rotulo="Aceitar pedido sozinho" aoMudar={(novo) => mudar(() => definirAceiteIfood(l.id, novo))} />
