@@ -34,10 +34,25 @@ export function pagoNoIfood(d: DadosIfood | null | undefined): number {
   return Math.round(((d?.pagamentos ?? []).filter((p) => p.online).reduce((s, p) => s + p.valor, 0)) * 100) / 100;
 }
 
-export function BlocoIfood({ pedidoId, numero, tipo, dados }: { pedidoId: string; numero: string | null; tipo: "entrega" | "retirada"; dados: DadosIfood }) {
+export function BlocoIfood({ pedidoId, numero, tipo, status, dados }: { pedidoId: string; numero: string | null; tipo: "entrega" | "retirada"; status: string; dados: DadosIfood }) {
   const router = useRouter();
   const d = dados;
   const disputa = d.disputa?.aberta ? d.disputa : null;
+  const encerrado = status === "cancelado" || status === "entregue";
+  // Cancelamento pedido e ainda sem resposta (o resultado chega por aviso do iFood).
+  const esperandoCancelar = !!d.cancelamento?.pedidoEm && !d.cancelamento.recusado && status !== "cancelado";
+
+  // A tela do pedido não ficava sabendo do que o iFood avisava (teste de
+  // 09/12/2026: cancelado no banco e a tela ainda em "Esperando a resposta").
+  // Enquanto o pedido está vivo ela se atualiza sozinha: rápido quando espera
+  // uma resposta, devagar no resto (entregador a caminho, cliente pedindo pra
+  // cancelar, etapa mudada por outro sistema).
+  const cadencia = encerrado ? 0 : esperandoCancelar || disputa ? 4000 : 20000;
+  useEffect(() => {
+    if (!cadencia) return;
+    const t = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, cadencia);
+    return () => clearInterval(t);
+  }, [cadencia, router]);
 
   async function responder(aceitar: boolean) {
     let motivo = "";
@@ -70,7 +85,7 @@ export function BlocoIfood({ pedidoId, numero, tipo, dados }: { pedidoId: string
           </div>
         </div>
       )}
-      {d.cancelamento?.pedidoEm && (
+      {d.cancelamento?.pedidoEm && status !== "cancelado" && (
         <div role="status" className={`mb-3 rounded-controle p-3 text-sm ${d.cancelamento.recusado ? "bg-urgente-fundo text-urgente-texto" : "bg-destaque text-texto"}`}>
           {d.cancelamento.recusado
             ? <>O iFood <b>recusou</b> o cancelamento pedido às {hhmm(d.cancelamento.pedidoEm)}: {d.cancelamento.recusado}. O pedido continua valendo.</>
@@ -83,7 +98,10 @@ export function BlocoIfood({ pedidoId, numero, tipo, dados }: { pedidoId: string
           <div className="rounded-controle bg-destaque p-3">
             <div className="rotulo">Código de coleta</div>
             <div className="numero-grande text-3xl">{d.codigoColeta}</div>
-            <div className="text-xs text-texto-suave">Confira com o código que o entregador do iFood disser.</div>
+            {/* Na entrega da casa ninguém vem buscar: o número fica sem a frase. */}
+            {tipo === "retirada"
+              ? <div className="text-xs text-texto-suave">Confira com o código que o cliente disser ao retirar.</div>
+              : d.entregaPor !== "loja" && <div className="text-xs text-texto-suave">Confira com o código que o entregador do iFood disser.</div>}
           </div>
         )}
         <div className="rounded-controle bg-superficie-suave p-3">

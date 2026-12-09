@@ -295,7 +295,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             )}
           </div>
 
-          {doIfood && p.ifood && <BlocoIfood pedidoId={p.id} numero={p.ifood.numero} tipo={p.tipo} dados={p.ifood.dados} />}
+          {doIfood && p.ifood && <BlocoIfood pedidoId={p.id} numero={p.ifood.numero} tipo={p.tipo} status={p.status} dados={p.ifood.dados} />}
 
           {p.tipo === "entrega" && !(doIfood && p.ifood?.dados.entregaPor === "ifood") && (
             <div className="cartao p-5">
