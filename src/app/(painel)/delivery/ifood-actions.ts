@@ -264,12 +264,13 @@ function semModuloLoja(e: unknown): boolean {
   return e instanceof ErroIfood && (e.status === 401 || e.status === 403) && !e.naChave;
 }
 const SEM_MODULO = "O iFood ainda não deixa este aplicativo mexer na loja. Faça pelo Portal do Parceiro do iFood.";
+const JA_TEM_PAUSA = "Já existe uma pausa da loja nesse período. Tire a pausa antiga ou escolha outro período.";
 
 /**
  * Fecha a loja no app do iFood por um período. `inicio` vazio = agora.
  * Enquanto a pausa vale ninguém consegue pedir; pedido que já entrou continua.
  */
-export async function pausarLojaIfood(lojaId: string, inicio: string | null, fim: string, motivo: string): Promise<{ ok: true } | Falha> {
+export async function pausarLojaIfood(lojaId: string, inicio: string | null, fim: string, motivo: string): Promise<{ ok: true; pausa: PausaLoja } | Falha> {
   await exigirAcesso("/delivery");
   const merchantId = await merchantDaLoja(lojaId);
   if (!merchantId) return { ok: false, mensagem: SEM_LOJA };
@@ -281,13 +282,18 @@ export async function pausarLojaIfood(lojaId: string, inicio: string | null, fim
   if (ate - de < 60_000) return { ok: false, mensagem: "O fim da pausa precisa ser depois do começo (pelo menos 1 minuto)." };
   if (ate - de > SETE_DIAS) return { ok: false, mensagem: "O iFood aceita pausa de no máximo 7 dias. Pra fechar por mais tempo, tire o dia do horário de funcionamento." };
   const texto = String(motivo ?? "").trim().slice(0, 255) || "Pausa pelo sistema";
+  // A pausa criada volta pra tela: a lista do iFood leva até uns dois minutos pra mostrar a pausa nova.
+  let pausa: PausaLoja;
   try {
-    await criarPausa(merchantId, texto, new Date(de), new Date(ate));
+    // Pausa em cima de pausa: o iFood recusa (409), mas nem sempre; aqui recusa sempre.
+    const ja = await pausasDaLoja(merchantId);
+    if (ja.some((p) => Date.parse(p.inicio) < ate && Date.parse(p.fim) > de)) return { ok: false, mensagem: JA_TEM_PAUSA };
+    pausa = await criarPausa(merchantId, texto, new Date(de), new Date(ate));
   } catch (e) {
     return { ok: false, mensagem: semModuloLoja(e) ? SEM_MODULO : mensagemIfood(e) };
   }
   revalidatePath("/delivery/ifood");
-  return { ok: true };
+  return { ok: true, pausa };
 }
 
 /** Tira uma pausa: se a loja estiver no horário, volta a receber pedido na hora. */

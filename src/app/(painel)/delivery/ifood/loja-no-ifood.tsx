@@ -8,6 +8,7 @@ import { BotaoAcao } from "@/components/enviar";
 import { Icone } from "@/components/icone";
 import { avisar, confirmar } from "@/components/dialogo";
 import { pausarLojaIfood, salvarHorariosIfood, tirarPausaIfood, type LojaLigada, type TurnoTela } from "../ifood-actions";
+import type { PausaLoja } from "@/lib/ifood/api";
 
 const DIAS = [
   { dia: "MONDAY", nome: "Segunda" },
@@ -44,7 +45,7 @@ const DURACOES = [
   { valor: "periodo", nome: "num período que eu escolho" },
 ];
 
-function Pausar({ loja, aoMudar }: { loja: LojaLigada; aoMudar: () => void }) {
+function Pausar({ loja, pausas, aoPausar }: { loja: LojaLigada; pausas: PausaLoja[]; aoPausar: (p: PausaLoja) => void }) {
   const [duracao, setDuracao] = useState("60");
   const [de, setDe] = useState("");
   const [ate, setAte] = useState("");
@@ -64,14 +65,20 @@ function Pausar({ loja, aoMudar }: { loja: LojaLigada; aoMudar: () => void }) {
     } else {
       fim = new Date(Date.now() + Number(duracao) * 60_000);
     }
+    // Pausa em cima de pausa não faz sentido (e o iFood recusa): avisa antes de mandar.
+    const comeca = inicio ? Date.parse(inicio) : Date.now();
+    if (pausas.some((p) => Date.parse(p.inicio) < fim.getTime() && Date.parse(p.fim) > comeca)) {
+      setErro("Já existe uma pausa da loja nesse período. Tire a pausa antiga ou escolha outro período.");
+      return;
+    }
     const nome = DURACOES.find((d) => d.valor === duracao)?.nome ?? "";
     const texto = duracao === "periodo" ? `de ${quando(de)} até ${quando(ate)}` : nome;
     if (!(await confirmar(`Pausar a loja no iFood ${texto}?`, { detalhe: "Durante a pausa a loja aparece fechada no app do iFood e ninguém consegue pedir. Pedido que já entrou continua normal.", okTexto: "Pausar loja" }))) return;
     const r = await pausarLojaIfood(loja.id, inicio, fim.toISOString(), motivo);
     if (!r.ok) { setErro(r.mensagem); return; }
     setMotivo(""); setDe(""); setAte("");
-    void avisar("Pausa marcada no iFood.", "O iFood pode levar uns dois minutos pra mostrar a pausa nesta tela. Pra reabrir antes da hora, toque em Tirar pausa.");
-    aoMudar();
+    void avisar("Pausa marcada no iFood.", "Pra reabrir antes da hora, toque em Tirar pausa. O iFood pode levar uns dois minutos pra mostrar a loja fechada: toque em Atualizar.");
+    aoPausar(r.pausa);
   }
 
   return (
@@ -119,11 +126,12 @@ function gradeDe(loja: LojaLigada): Grade {
   return g;
 }
 
-function Horarios({ loja, aoMudar }: { loja: LojaLigada; aoMudar: () => void }) {
+function Horarios({ loja, salvo, aoSalvar }: { loja: LojaLigada; salvo: Grade | null; aoSalvar: (g: Grade) => void }) {
   const [editando, setEditando] = useState(false);
-  const [grade, setGrade] = useState<Grade>(() => gradeDe(loja));
+  // O horário que acabou de ser salvo aqui vale até o iFood devolver o novo (ele demora uns dois minutos).
+  const atual = salvo ?? gradeDe(loja);
+  const [grade, setGrade] = useState<Grade>(atual);
   const [erro, setErro] = useState<string | null>(null);
-  const atual = gradeDe(loja);
 
   const mudar = (dia: string, fn: (linhas: Linha[]) => Linha[]) => { setErro(null); setGrade((g) => ({ ...g, [dia]: fn(g[dia] ?? []) })); };
 
@@ -134,8 +142,8 @@ function Horarios({ loja, aoMudar }: { loja: LojaLigada; aoMudar: () => void }) 
     const r = await salvarHorariosIfood(loja.id, turnos);
     if (!r.ok) { setErro(r.mensagem); return; }
     setEditando(false);
-    void avisar("Horário trocado no iFood.", "O iFood pode levar uns dois minutos pra mostrar o horário novo aqui.");
-    aoMudar();
+    void avisar("Horário trocado no iFood.", "Já vale no app do iFood. A situação da loja (aberta ou fechada) pode levar uns dois minutos pra acompanhar: toque em Atualizar.");
+    aoSalvar(grade);
   }
 
   if (!editando) {
@@ -143,7 +151,7 @@ function Horarios({ loja, aoMudar }: { loja: LojaLigada; aoMudar: () => void }) 
       <div>
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <span className="rotulo">Horário no app do iFood</span>
-          <button type="button" className="btn-mini" onClick={() => { setGrade(gradeDe(loja)); setErro(null); setEditando(true); }}>Mudar horário</button>
+          <button type="button" className="btn-mini" onClick={() => { setGrade(atual); setErro(null); setEditando(true); }}>Mudar horário</button>
         </div>
         <ul className="grid gap-x-4 gap-y-0.5 text-sm sm:grid-cols-2">
           {DIAS.map((d) => (
@@ -196,14 +204,27 @@ function Horarios({ loja, aoMudar }: { loja: LojaLigada; aoMudar: () => void }) 
 export function LojaNoIfood({ loja }: { loja: LojaLigada }) {
   const router = useRouter();
   const aoMudar = () => router.refresh();
+  // O iFood leva até uns dois minutos pra devolver o que acabou de mudar. A
+  // tela guarda o que foi feito aqui (pausa criada, pausa tirada, horário
+  // salvo) e mostra na hora; quando a resposta do iFood chega, vale a dele.
+  const [criadas, setCriadas] = useState<PausaLoja[]>([]);
+  const [tiradas, setTiradas] = useState<string[]>([]);
+  const [horarioSalvo, setHorarioSalvo] = useState<Grade | null>(null);
   const s = loja.situacao;
   if (!s) return null;
+
+  const doIfood = loja.pausas ?? [];
+  const pausas = [...doIfood, ...criadas.filter((c) => !doIfood.some((p) => p.id === c.id))]
+    .filter((p) => !tiradas.includes(p.id))
+    .sort((a, b) => a.inicio.localeCompare(b.inicio));
 
   async function tirar(pausaId: string, texto: string) {
     if (!(await confirmar("Tirar esta pausa?", { detalhe: `${texto}. Se a loja estiver no horário, ela volta a receber pedido na hora.`, okTexto: "Tirar pausa" }))) return;
     const r = await tirarPausaIfood(loja.id, pausaId);
     if (!r.ok) { void avisar(r.mensagem); return; }
-    void avisar("Pausa tirada.", "O iFood pode levar uns dois minutos pra sumir com ela desta tela.");
+    setTiradas((t) => [...t, pausaId]);
+    setCriadas((c) => c.filter((p) => p.id !== pausaId));
+    void avisar("Pausa tirada.", "O iFood pode levar uns dois minutos pra mostrar a loja aberta de novo: toque em Atualizar.");
     aoMudar();
   }
 
@@ -217,7 +238,10 @@ export function LojaNoIfood({ loja }: { loja: LojaLigada }) {
 
       {s.conferencias.length > 0 && (
         <div>
-          <span className="rotulo mb-1 block">O que o iFood confere pra loja abrir</span>
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+            <span className="rotulo">O que o iFood confere pra loja abrir</span>
+            <button type="button" className="btn-mini" onClick={aoMudar}>Atualizar</button>
+          </div>
           <ul className="space-y-1 text-sm">
             {s.conferencias.map((c, i) => (
               <li key={i} className="flex items-start gap-2">
@@ -231,13 +255,13 @@ export function LojaNoIfood({ loja }: { loja: LojaLigada }) {
 
       <div>
         <span className="rotulo mb-1 block">Pausas</span>
-        {loja.pausas === null ? (
+        {loja.pausas === null && pausas.length === 0 ? (
           <p className="text-sm text-texto-suave">Não consegui ler as pausas agora. Atualize a tela em um minuto.</p>
-        ) : loja.pausas.length === 0 ? (
+        ) : pausas.length === 0 ? (
           <p className="text-sm text-texto-suave">Nenhuma pausa marcada.</p>
         ) : (
           <ul className="space-y-1">
-            {loja.pausas.map((p) => {
+            {pausas.map((p) => {
               const texto = `De ${quando(p.inicio)} até ${quando(p.fim)}`;
               return (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -250,11 +274,11 @@ export function LojaNoIfood({ loja }: { loja: LojaLigada }) {
         )}
       </div>
 
-      <Pausar loja={loja} aoMudar={aoMudar} />
+      <Pausar key={pausas.map((p) => p.id).join(",")} loja={loja} pausas={pausas} aoPausar={(p) => { setCriadas((c) => [...c.filter((x) => x.id !== p.id), p]); setTiradas((t) => t.filter((id) => id !== p.id)); aoMudar(); }} />
 
       {loja.turnos === null
         ? <p className="text-sm text-texto-suave">Não consegui ler o horário da loja agora. Atualize a tela em um minuto.</p>
-        : <Horarios loja={loja} aoMudar={aoMudar} />}
+        : <Horarios loja={loja} salvo={horarioSalvo} aoSalvar={(g) => { setHorarioSalvo(g); aoMudar(); }} />}
     </div>
   );
 }
