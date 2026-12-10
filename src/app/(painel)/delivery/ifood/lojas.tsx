@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
 import { avisar, confirmar } from "@/components/dialogo";
 import { definirAceiteIfood, definirLojaIfoodAtiva, ligarLojaIfood, type LojaLigada } from "../ifood-actions";
+import { LojaNoIfood } from "./loja-no-ifood";
 
 // Interruptor com o nome escrito (o mesmo do Cardápio): verde = ligado.
 function Chave({ ligado, rotulo, aoMudar }: { ligado: boolean; rotulo: string; aoMudar: (novo: boolean) => Promise<unknown> }) {
@@ -54,12 +55,12 @@ export function LojasIfood({ lojas, configurado }: { lojas: LojaLigada[]; config
             <div className="flex flex-wrap items-center gap-2">
               <b>{l.nome ?? "Loja"}</b>
               {!l.ativo ? <span className="pilula pilula-neutra">desligada aqui</span>
-                : l.situacao ? <span className={`pilula ${l.situacao.aberta ? "pilula-ok" : "pilula-urgente"}`}>{l.situacao.aberta ? "aberta no iFood" : "fechada no iFood"}</span>
+                : l.situacao ? <span className={`pilula ${l.situacao.aberta ? "pilula-ok" : l.situacao.estado === "CLOSED" ? "pilula-neutra" : "pilula-urgente"}`}>{l.situacao.aberta ? "aberta no iFood" : "fechada no iFood"}</span>
                 : null}
             </div>
             <div className="font-numero text-xs text-texto-fraco select-all">{l.merchantId}</div>
             {l.ativo && l.situacao && !l.situacao.aberta && (
-              <p className="mt-1 text-sm text-urgente-texto">{l.situacao.titulo}{l.situacao.detalhes.length ? ` (${l.situacao.detalhes.join("; ")})` : ""}</p>
+              <p className={`mt-1 text-sm ${l.situacao.estado === "CLOSED" ? "text-texto-suave" : "text-urgente-texto"}`}>{l.situacao.titulo}</p>
             )}
             {l.ativo && l.semSituacao && (
               <p className="mt-1 text-sm text-texto-suave">O iFood ainda não mostra pra este aplicativo se a loja está aberta ou fechada. Os pedidos entram aqui normalmente; pra ver se a loja está aberta, olhe no Portal do Parceiro do iFood.</p>
@@ -71,12 +72,13 @@ export function LojasIfood({ lojas, configurado }: { lojas: LojaLigada[]; config
                 ligado={l.ativo}
                 rotulo="Receber pedidos aqui"
                 aoMudar={async (novo) => {
-                  if (!novo && !(await confirmar("Parar de receber aqui os pedidos desta loja?", { detalhe: "A loja continua aberta no app do iFood. Pedido que ninguém confirmar em 8 minutos o iFood cancela: pause a loja no iFood também.", okTexto: "Parar de receber" }))) return;
+                  if (!novo && !(await confirmar("Parar de receber aqui os pedidos desta loja?", { detalhe: "A loja continua aberta no app do iFood. Pedido que ninguém confirmar em 8 minutos o iFood cancela: pause a loja no iFood antes.", okTexto: "Parar de receber" }))) return;
                   await mudar(() => definirLojaIfoodAtiva(l.id, novo));
                 }}
               />
             </div>
             <p className="mt-1 text-xs text-texto-suave">{l.aceitarSozinho ? "Pedido novo já entra aceito e imprime na cozinha." : "Pedido novo entra como pendente: alguém aceita no board em até 8 minutos, senão o iFood cancela."}</p>
+            {l.ativo && l.situacao && <LojaNoIfood loja={l} />}
           </li>
         ))}
       </ul>

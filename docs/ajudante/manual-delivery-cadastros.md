@@ -74,6 +74,12 @@ Menu Operação. Precisa da permissão "Delivery".
    - Se aparecer "O iFood não deixa mais cancelar este pedido: lá ele já foi encerrado": se foi entregue, feche a janela e use "Marcar como entregue"; se o pedido não vale mais, use "Cancelar só aqui" (tira do quadro sem mandar nada ao iFood).
 5. Cliente pediu para cancelar pelo iFood: aparece o aviso no pedido com "Aceitar" e "Recusar" (recusar exige o motivo).
 6. Ligar a loja: aba "iFood" → cole o "ID da loja no iFood" (está no Portal do Parceiro do iFood) → "Ligar loja". A loja precisa ter autorizado o aplicativo antes. A chave "Receber pedidos aqui" desliga a entrada dos pedidos nesta tela (não fecha a loja no iFood).
+7. A loja no iFood (aba "iFood", dentro do cartão da loja): mostra se a loja está "aberta no iFood" ou "fechada no iFood" e a lista "O que o iFood confere pra loja abrir" (ligação com o sistema, horário, pausa), cada item com "ok" ou "falta".
+   - Pausar: em "Pausar a loja" escolha "por 30 minutos", "por 1 hora", "por 2 horas", "até o fim de hoje" ou "num período que eu escolho" (aí aparecem "Começa" e "Termina"), escreva o motivo se quiser e toque em "Pausar loja". Durante a pausa ninguém consegue pedir; pedido que já entrou continua. O iFood aceita pausa de no máximo 7 dias.
+   - Reabrir antes da hora: em "Pausas", toque em "Tirar pausa". Pausa criada há menos de um minuto o iFood ainda não deixa tirar: espere um minuto.
+   - Horário: "Horário no app do iFood" mostra os sete dias. "Mudar horário" → em cada dia, "Abrir neste dia" ou acerte as horas, "+ outro horário" para um segundo turno, ✕ para tirar → "Salvar horário". Dia sem horário fica fechado. Turno não passa da meia-noite: feche às 23:59 e abra outro no dia seguinte.
+   - O iFood pode levar uns dois minutos para mostrar nesta tela a pausa ou o horário que acabou de mudar (atualize a tela).
+   - Se aparecer "O iFood ainda não mostra pra este aplicativo se a loja está aberta ou fechada" (ou "O iFood ainda não deixa este aplicativo mexer na loja"), a pausa e o horário ainda se fazem no Portal do Parceiro do iFood.
 
 **Regras e avisos:**
 - Pedido do iFood não se edita aqui: itens, valores, endereço e cliente são os do iFood. Não tem "Editar pedido", "Trocar pra retirada", "Alterar cliente" nem "Adicionar itens".

@@ -1,15 +1,17 @@
 "use server";
 
 // Ações do iFood no painel: cancelar pedido (com os motivos que o iFood
-// aceita), responder pedido de cancelamento do cliente e ligar a loja.
+// aceita), responder pedido de cancelamento do cliente, ligar a loja e cuidar
+// dela no iFood (situação, pausar/reabrir e horário de funcionamento).
 import { revalidatePath } from "next/cache";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { empresaAtualId } from "@/lib/empresa";
 import {
-  ErroIfood, ifoodConfigurado, lojasDoAplicativo, mensagemIfood, motivosCancelamento, pedirCancelamento, responderDisputa, situacaoDaLoja,
-  type MotivoCancelamento, type SituacaoLoja,
+  criarPausa, detalheDaLoja, DIAS_IFOOD, ErroIfood, horariosDaLoja, ifoodConfigurado, lojasDoAplicativo, mensagemIfood, motivosCancelamento,
+  pausasDaLoja, pedirCancelamento, removerPausa, responderDisputa, salvarHorariosDaLoja, situacaoDaLoja,
+  type DetalheLoja, type DiaIfood, type MotivoCancelamento, type PausaLoja, type SituacaoLoja, type TurnoLoja,
 } from "@/lib/ifood/api";
 
 type Falha = { ok: false; mensagem: string };
@@ -135,7 +137,16 @@ export async function responderDisputaIfood(id: string, aceitar: boolean, motivo
 
 // ---------- ligar a loja ----------
 
-export type LojaLigada = { id: string; merchantId: string; nome: string | null; ativo: boolean; aceitarSozinho: boolean; situacao: SituacaoLoja | null; semSituacao: boolean; erro: string | null };
+export type LojaLigada = {
+  id: string; merchantId: string; nome: string | null; ativo: boolean; aceitarSozinho: boolean;
+  situacao: SituacaoLoja | null; semSituacao: boolean; erro: string | null;
+  /** Como a loja está cadastrada no iFood (null = o iFood não informou). */
+  detalhe: DetalheLoja | null;
+  /** Pausas em andamento e marcadas (null = não deu pra ler agora). */
+  pausas: PausaLoja[] | null;
+  /** Horário de funcionamento no app do iFood (null = não deu pra ler agora). */
+  turnos: TurnoLoja[] | null;
+};
 
 /** O que a tela "iFood" mostra: chaves no lugar? lojas ligadas e se estão abertas no iFood. */
 export async function dadosIfood(): Promise<{ configurado: boolean; lojas: LojaLigada[]; presencaEm: string | null }> {
@@ -148,16 +159,28 @@ export async function dadosIfood(): Promise<{ configurado: boolean; lojas: LojaL
     let situacao: SituacaoLoja | null = null;
     let erro: string | null = null;
     let semSituacao = false;
+    let detalhe: DetalheLoja | null = null;
+    let pausas: PausaLoja[] | null = null;
+    let turnos: TurnoLoja[] | null = null;
     if (configurado && l.ativo) {
-      try { situacao = await situacaoDaLoja(l.merchant_id); } catch (e) {
+      // As quatro consultas de uma vez; a situação decide o que a tela mostra.
+      const [st, de, pa, tu] = await Promise.allSettled([
+        situacaoDaLoja(l.merchant_id), detalheDaLoja(l.merchant_id), pausasDaLoja(l.merchant_id), horariosDaLoja(l.merchant_id),
+      ]);
+      if (st.status === "fulfilled") situacao = st.value;
+      else {
+        const e = st.reason;
         // As chaves valem, mas o iFood não deixa este aplicativo consultar a
         // loja: é o módulo "Loja" (Merchant), que o iFood libera à parte dos
         // pedidos. Não é defeito: os pedidos entram do mesmo jeito.
         if (e instanceof ErroIfood && (e.status === 401 || e.status === 403) && !e.naChave) semSituacao = true;
         else erro = mensagemIfood(e);
       }
+      if (de.status === "fulfilled") detalhe = de.value;
+      if (pa.status === "fulfilled") pausas = pa.value;
+      if (tu.status === "fulfilled") turnos = tu.value;
     }
-    return { id: l.id, merchantId: l.merchant_id, nome: l.nome, ativo: l.ativo, aceitarSozinho: l.aceitar_sozinho, situacao, semSituacao, erro };
+    return { id: l.id, merchantId: l.merchant_id, nome: l.nome, ativo: l.ativo, aceitarSozinho: l.aceitar_sozinho, situacao, semSituacao, erro, detalhe, pausas, turnos };
   }));
   const { data: sinal } = await createAdminClient().from("saude_sinais").select("ultima_ok_em").eq("chave", "ifood:presenca").maybeSingle();
   return { configurado, lojas, presencaEm: (sinal as { ultima_ok_em: string | null } | null)?.ultima_ok_em ?? null };
@@ -219,6 +242,105 @@ export async function definirAceiteIfood(lojaId: string, ligar: boolean): Promis
 export async function definirLojaIfoodAtiva(lojaId: string, ativo: boolean): Promise<{ ok: true } | Falha> {
   await exigirAcesso("/delivery");
   if (!(await mudarLoja(lojaId, { ativo: !!ativo }))) return { ok: false, mensagem: "Não consegui salvar. Confira a internet e tente de novo." };
+  revalidatePath("/delivery/ifood");
+  return { ok: true };
+}
+
+// ---------- a loja no iFood: pausar, reabrir e horário ----------
+
+// A loja do iFood desta empresa (nunca a de outro restaurante).
+async function merchantDaLoja(lojaId: string): Promise<string | null> {
+  const empresaId = await empresaAtualId();
+  if (!empresaId || !/^[0-9a-f-]{36}$/i.test(String(lojaId ?? ""))) return null;
+  const { data } = await createAdminClient().from("ifood_lojas").select("merchant_id").eq("id", lojaId).eq("empresa_id", empresaId).eq("ativo", true).maybeSingle();
+  return (data as { merchant_id: string } | null)?.merchant_id ?? null;
+}
+
+const SEM_LOJA = "Não achei esta loja entre as ligadas. Atualize a tela e tente de novo.";
+const SETE_DIAS = 7 * 24 * 60 * 60 * 1000;
+
+// O iFood respondeu que este aplicativo não pode mexer na loja (módulo Loja).
+function semModuloLoja(e: unknown): boolean {
+  return e instanceof ErroIfood && (e.status === 401 || e.status === 403) && !e.naChave;
+}
+const SEM_MODULO = "O iFood ainda não deixa este aplicativo mexer na loja. Faça pelo Portal do Parceiro do iFood.";
+
+/**
+ * Fecha a loja no app do iFood por um período. `inicio` vazio = agora.
+ * Enquanto a pausa vale ninguém consegue pedir; pedido que já entrou continua.
+ */
+export async function pausarLojaIfood(lojaId: string, inicio: string | null, fim: string, motivo: string): Promise<{ ok: true } | Falha> {
+  await exigirAcesso("/delivery");
+  const merchantId = await merchantDaLoja(lojaId);
+  if (!merchantId) return { ok: false, mensagem: SEM_LOJA };
+  const agora = Date.now();
+  const de = inicio ? Date.parse(inicio) : agora;
+  const ate = Date.parse(fim);
+  if (!Number.isFinite(de) || !Number.isFinite(ate)) return { ok: false, mensagem: "Escolha o começo e o fim da pausa." };
+  if (ate <= agora) return { ok: false, mensagem: "O fim da pausa já passou. Escolha uma hora mais pra frente." };
+  if (ate - de < 60_000) return { ok: false, mensagem: "O fim da pausa precisa ser depois do começo (pelo menos 1 minuto)." };
+  if (ate - de > SETE_DIAS) return { ok: false, mensagem: "O iFood aceita pausa de no máximo 7 dias. Pra fechar por mais tempo, tire o dia do horário de funcionamento." };
+  const texto = String(motivo ?? "").trim().slice(0, 255) || "Pausa pelo sistema";
+  try {
+    await criarPausa(merchantId, texto, new Date(de), new Date(ate));
+  } catch (e) {
+    return { ok: false, mensagem: semModuloLoja(e) ? SEM_MODULO : mensagemIfood(e) };
+  }
+  revalidatePath("/delivery/ifood");
+  return { ok: true };
+}
+
+/** Tira uma pausa: se a loja estiver no horário, volta a receber pedido na hora. */
+export async function tirarPausaIfood(lojaId: string, pausaId: string): Promise<{ ok: true } | Falha> {
+  await exigirAcesso("/delivery");
+  const merchantId = await merchantDaLoja(lojaId);
+  const id = String(pausaId ?? "").trim();
+  if (!merchantId || !id || id.length > 80) return { ok: false, mensagem: SEM_LOJA };
+  try {
+    await removerPausa(merchantId, id);
+  } catch (e) {
+    // Já não existe mais (venceu ou alguém tirou): o que se queria já aconteceu.
+    if (!(e instanceof ErroIfood && e.status === 404)) return { ok: false, mensagem: semModuloLoja(e) ? SEM_MODULO : mensagemIfood(e) };
+  }
+  revalidatePath("/delivery/ifood");
+  return { ok: true };
+}
+
+export type TurnoTela = { dia: DiaIfood; abre: string; fecha: string };
+
+const minutosDe = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+
+/**
+ * Troca o horário de funcionamento da loja no app do iFood (o horário inteiro:
+ * dia sem turno fica fechado). Turno é "abre às / fecha às" no mesmo dia.
+ */
+export async function salvarHorariosIfood(lojaId: string, turnos: TurnoTela[]): Promise<{ ok: true } | Falha> {
+  await exigirAcesso("/delivery");
+  const merchantId = await merchantDaLoja(lojaId);
+  if (!merchantId) return { ok: false, mensagem: SEM_LOJA };
+  const NOME: Record<DiaIfood, string> = { MONDAY: "segunda", TUESDAY: "terça", WEDNESDAY: "quarta", THURSDAY: "quinta", FRIDAY: "sexta", SATURDAY: "sábado", SUNDAY: "domingo" };
+  const limpos: TurnoLoja[] = [];
+  for (const t of Array.isArray(turnos) ? turnos.slice(0, 40) : []) {
+    const dia = t?.dia;
+    if (!(DIAS_IFOOD as readonly string[]).includes(dia)) return { ok: false, mensagem: "Horário inválido. Atualize a tela e tente de novo." };
+    const hora = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!hora.test(String(t.abre)) || !hora.test(String(t.fecha))) return { ok: false, mensagem: `Preencha a hora de abrir e de fechar de ${NOME[dia]}.` };
+    const ini = minutosDe(t.abre), fim = minutosDe(t.fecha);
+    if (fim <= ini) return { ok: false, mensagem: `Em ${NOME[dia]} a hora de fechar (${t.fecha}) precisa ser depois da de abrir (${t.abre}). Pra passar da meia-noite, feche às 23:59 e abra outro turno no dia seguinte.` };
+    limpos.push({ dia, inicio: t.abre, minutos: fim - ini });
+  }
+  if (limpos.length === 0) return { ok: false, mensagem: "O iFood não aceita horário sem nenhum dia aberto. Pra fechar a loja por uns dias, use Pausar loja." };
+  for (const dia of DIAS_IFOOD) {
+    const doDia = limpos.filter((t) => t.dia === dia).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    for (let i = 1; i < doDia.length; i++) {
+      if (minutosDe(doDia[i].inicio) < minutosDe(doDia[i - 1].inicio) + doDia[i - 1].minutos) return { ok: false, mensagem: `Dois turnos de ${NOME[dia]} se cruzam. Acerte as horas e salve de novo.` };
+    }
+  }
+  try {
+    await salvarHorariosDaLoja(merchantId, limpos);
+  } catch (e) {
+    return { ok: false, mensagem: semModuloLoja(e) ? SEM_MODULO : mensagemIfood(e) };
+  }
   revalidatePath("/delivery/ifood");
   return { ok: true };
 }
