@@ -39,6 +39,7 @@ const RECUSAS: Record<string, string> = {
   InvalidInterruption: "O iFood não aceitou a pausa: o fim precisa ser depois do começo.",
   RecentlyCreatedInterruption: "O iFood ainda está gravando esta pausa. Espere um minuto e tente tirar de novo.",
   InvalidOpeningHours: "O iFood não aceitou os horários. Confira se dois turnos do mesmo dia não se cruzam e se o fim é depois do começo.",
+  INAPPROPRIATE_CONTENT: "O iFood não aceitou o texto da resposta. Tire xingamento, dado do cliente (nome, telefone, endereço) ou link e tente de novo.",
 };
 
 /** Mensagem pra quem está na tela (sem código técnico). */
@@ -162,13 +163,17 @@ async function chamarUmaVez(metodo: Metodo, caminho: string, corpo?: unknown, ex
   let json: unknown = null;
   try { json = texto ? JSON.parse(texto) : null; } catch { json = null; }
   if (!r.ok) {
-    const e = json as { error?: { message?: string; code?: string }; message?: string; code?: string } | null;
+    // O iFood descreve o erro de três jeitos, conforme o módulo:
+    // { error: { code, message } }, { error: "texto", details: { reason } } e
+    // { errorType, errorMessage }.
+    const e = json as { error?: { message?: string; code?: string } | string; message?: string; code?: string; errorMessage?: string; details?: { reason?: string } } | null;
+    const erro = typeof e?.error === "object" && e.error ? e.error : null;
     const esperar = Number(r.headers.get("retry-after"));
     throw new ErroIfood(
       r.status,
-      String(e?.error?.message ?? e?.message ?? texto ?? "").slice(0, 200) || `erro ${r.status}`,
+      String((typeof e?.error === "string" ? e.error : erro?.message) ?? e?.message ?? e?.errorMessage ?? texto ?? "").slice(0, 200) || `erro ${r.status}`,
       false,
-      String(e?.error?.code ?? e?.code ?? "").slice(0, 60),
+      String(erro?.code ?? e?.code ?? e?.details?.reason ?? "").slice(0, 60),
       Number.isFinite(esperar) && esperar > 0 ? Math.ceil(esperar) : null,
     );
   }
@@ -354,4 +359,105 @@ export async function salvarHorariosDaLoja(merchantId: string, turnos: TurnoLoja
     storeId: merchantId,
     shifts: turnos.map((t) => ({ dayOfWeek: t.dia, start: `${t.inicio}:00`, duration: t.minutos })),
   });
+}
+
+// ---------- Avaliações dos clientes (módulo Review, versão 2) ----------
+
+export type RespostaAvaliacao = { texto: string; daLoja: boolean; em: string };
+export type Avaliacao = {
+  id: string;
+  /** CREATED, NOT_REPLIED (esperando a resposta da loja), REPLIED, PUBLISHED, INVALID, DISCARDED ou UNKNOWN. */
+  status: string;
+  /** Aparece pra todo mundo no app (PUBLIC) ou só pra loja (PRIVATE). */
+  publica: boolean;
+  nota: number | null;
+  comentario: string;
+  cliente: string;
+  criadaEm: string;
+  respostas: RespostaAvaliacao[];
+  pedido: { id: string; numero: string; em: string } | null;
+  /** O questionário que o cliente marcou ("Do que você gostou?" → Entrega, Sabor...). */
+  perguntas: { titulo: string; respostas: string[] }[];
+};
+
+type AvaliacaoCrua = {
+  id?: string; status?: string; visibility?: string; score?: number; comment?: string; customerName?: string; createdAt?: string;
+  replies?: { text?: string; from?: string; createdAt?: string }[];
+  order?: { id?: string; shortId?: string; createdAt?: string } | null;
+  questions?: { title?: string; answers?: { title?: string }[] }[];
+};
+
+function paraAvaliacao(a: AvaliacaoCrua): Avaliacao {
+  const nota = Number(a.score);
+  return {
+    id: String(a.id ?? ""),
+    status: String(a.status ?? "UNKNOWN").toUpperCase(),
+    publica: String(a.visibility ?? "").toUpperCase() !== "PRIVATE",
+    nota: Number.isFinite(nota) && nota > 0 ? nota : null,
+    comentario: String(a.comment ?? "").trim(),
+    cliente: String(a.customerName ?? "").trim(),
+    criadaEm: String(a.createdAt ?? ""),
+    respostas: (a.replies ?? [])
+      .filter((r) => String(r.text ?? "").trim())
+      .map((r) => ({ texto: String(r.text).trim(), daLoja: String(r.from ?? "").toUpperCase() !== "CUSTOMER", em: String(r.createdAt ?? "") })),
+    pedido: a.order?.id ? { id: String(a.order.id), numero: String(a.order.shortId ?? ""), em: String(a.order.createdAt ?? "") } : null,
+    perguntas: (a.questions ?? [])
+      .map((q) => ({ titulo: String(q.title ?? "").trim(), respostas: (q.answers ?? []).map((r) => String(r.title ?? "").trim()).filter(Boolean) }))
+      .filter((q) => q.titulo && q.respostas.length > 0),
+  };
+}
+
+/** O iFood não devolve mais que 50 avaliações por página. */
+export const AVALIACOES_POR_PAGINA = 20;
+
+export type PaginaAvaliacoes = { avaliacoes: Avaliacao[]; pagina: number; paginas: number; total: number };
+
+/** As avaliações da loja, da mais nova pra mais antiga, com filtro de período. */
+export async function avaliacoesDaLoja(merchantId: string, filtro: { pagina?: number; porPagina?: number; de?: Date | null; ate?: Date | null } = {}): Promise<PaginaAvaliacoes> {
+  const pagina = Math.max(1, Math.floor(filtro.pagina ?? 1));
+  const porPagina = Math.min(50, Math.max(1, Math.floor(filtro.porPagina ?? AVALIACOES_POR_PAGINA)));
+  const q = new URLSearchParams({ page: String(pagina), pageSize: String(porPagina), addCount: "true" });
+  if (filtro.de) q.set("dateFrom", filtro.de.toISOString());
+  if (filtro.ate) q.set("dateTo", filtro.ate.toISOString());
+  const r = await chamar("GET", `/review/v2.0/merchants/${encodeURIComponent(merchantId)}/reviews?${q}`);
+  const j = (r.json ?? {}) as { reviews?: AvaliacaoCrua[]; total?: number; pageCount?: number; page?: number };
+  const avaliacoes = (j.reviews ?? []).filter((a) => a.id).map(paraAvaliacao);
+  const total = Number.isFinite(Number(j.total)) ? Number(j.total) : avaliacoes.length;
+  const paginas = Number(j.pageCount) > 0 ? Number(j.pageCount) : Math.max(1, Math.ceil(total / porPagina));
+  return { avaliacoes, pagina, paginas, total };
+}
+
+/** Uma avaliação inteira (null = o iFood não achou). */
+export async function detalheAvaliacao(merchantId: string, avaliacaoId: string): Promise<Avaliacao | null> {
+  try {
+    const r = await chamar("GET", `/review/v2.0/merchants/${encodeURIComponent(merchantId)}/reviews/${encodeURIComponent(avaliacaoId)}`);
+    return r.json ? paraAvaliacao(r.json as AvaliacaoCrua) : null;
+  } catch (e) {
+    if (e instanceof ErroIfood && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** Texto da resposta: o iFood só aceita de 10 a 300 letras. */
+export const RESPOSTA_MIN = 10;
+export const RESPOSTA_MAX = 300;
+
+/** Responde a avaliação (só as que estão esperando resposta: NOT_REPLIED). */
+export async function responderAvaliacao(merchantId: string, avaliacaoId: string, texto: string): Promise<void> {
+  await chamar("POST", `/review/v2.0/merchants/${encodeURIComponent(merchantId)}/reviews/${encodeURIComponent(avaliacaoId)}/answers`, { text: texto });
+}
+
+export type ResumoAvaliacoes = { total: number; validas: number; nota: number | null };
+
+/** Nota da loja e quantas avaliações contam (null = a loja ainda não tem resumo). */
+export async function resumoAvaliacoes(merchantId: string): Promise<ResumoAvaliacoes | null> {
+  try {
+    const r = await chamar("GET", `/review/v2.0/merchants/${encodeURIComponent(merchantId)}/summary`);
+    const j = (r.json ?? {}) as { totalReviewsCount?: number; validReviewsCount?: number; score?: number };
+    const nota = Number(j.score);
+    return { total: Number(j.totalReviewsCount) || 0, validas: Number(j.validReviewsCount) || 0, nota: Number.isFinite(nota) && nota > 0 ? nota : null };
+  } catch (e) {
+    if (e instanceof ErroIfood && e.status === 404) return null;
+    throw e;
+  }
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Icone } from "@/components/icone";
 import { dadosIfood } from "../ifood-actions";
 import { LojasIfood } from "./lojas";
@@ -33,6 +34,10 @@ export default async function IfoodPage() {
               <span>{presenca ? `O iFood falou com o sistema pela última vez em ${presenca}.` : "O iFood ainda não chamou o sistema (o endereço do sistema precisa estar cadastrado no aplicativo, no portal do iFood)."}</span>
             </li>
           </ul>
+          <div className="mt-4 border-t border-borda pt-4">
+            <Link href="/delivery/ifood/avaliacoes" className="btn-secundario"><Icone nome="estrela" tamanho={16} /> Avaliações dos clientes</Link>
+            <p className="mt-2 text-xs text-texto-suave">Veja as notas e os comentários do iFood e responda daqui.</p>
+          </div>
         </div>
 
         <LojasIfood lojas={d.lojas} configurado={d.configurado} />

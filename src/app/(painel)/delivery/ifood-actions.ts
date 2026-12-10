@@ -9,9 +9,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { empresaAtualId } from "@/lib/empresa";
 import {
-  criarPausa, detalheDaLoja, DIAS_IFOOD, ErroIfood, horariosDaLoja, ifoodConfigurado, lojasDoAplicativo, mensagemIfood, motivosCancelamento,
-  pausasDaLoja, pedirCancelamento, removerPausa, responderDisputa, salvarHorariosDaLoja, situacaoDaLoja,
-  type DetalheLoja, type DiaIfood, type MotivoCancelamento, type PausaLoja, type SituacaoLoja, type TurnoLoja,
+  avaliacoesDaLoja, criarPausa, detalheAvaliacao, detalheDaLoja, DIAS_IFOOD, ErroIfood, horariosDaLoja, ifoodConfigurado, lojasDoAplicativo, mensagemIfood, motivosCancelamento,
+  pausasDaLoja, pedirCancelamento, removerPausa, responderAvaliacao, responderDisputa, RESPOSTA_MAX, RESPOSTA_MIN, resumoAvaliacoes, salvarHorariosDaLoja, situacaoDaLoja,
+  type Avaliacao, type DetalheLoja, type DiaIfood, type MotivoCancelamento, type PausaLoja, type ResumoAvaliacoes, type SituacaoLoja, type TurnoLoja,
 } from "@/lib/ifood/api";
 
 type Falha = { ok: false; mensagem: string };
@@ -342,5 +342,80 @@ export async function salvarHorariosIfood(lojaId: string, turnos: TurnoTela[]): 
     return { ok: false, mensagem: semModuloLoja(e) ? SEM_MODULO : mensagemIfood(e) };
   }
   revalidatePath("/delivery/ifood");
+  return { ok: true };
+}
+
+// ---------- avaliações dos clientes ----------
+
+export type TelaAvaliacoes = {
+  configurado: boolean;
+  /** As lojas ligadas (e ativas) desta empresa. */
+  lojas: { id: string; nome: string }[];
+  lojaId: string | null;
+  /** O iFood ainda não liberou as avaliações pra este aplicativo (módulo à parte). */
+  semModulo: boolean;
+  erro: string | null;
+  avaliacoes: Avaliacao[];
+  pagina: number;
+  paginas: number;
+  total: number;
+  resumo: ResumoAvaliacoes | null;
+};
+
+// "2026-12-01" (dia escolhido na tela, no horário de Brasília) → o momento exato.
+function diaDeBrasilia(dia: string, fim: boolean): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return null;
+  const d = new Date(`${dia}T${fim ? "23:59:59" : "00:00:00"}-03:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** O que a tela "Avaliações do iFood" mostra: nota da loja e a lista, por página e período. */
+export async function avaliacoesIfood(lojaId: string | null, pagina: number, de: string, ate: string): Promise<TelaAvaliacoes> {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const { data } = await supabase.from("ifood_lojas").select("id, nome").eq("ativo", true).order("criado_em");
+  const lojas = ((data as { id: string; nome: string | null }[] | null) ?? []).map((l) => ({ id: l.id, nome: l.nome ?? "Loja do iFood" }));
+  const escolhida = lojas.find((l) => l.id === lojaId) ?? lojas[0] ?? null;
+  const vazio: TelaAvaliacoes = { configurado: ifoodConfigurado(), lojas, lojaId: escolhida?.id ?? null, semModulo: false, erro: null, avaliacoes: [], pagina: 1, paginas: 1, total: 0, resumo: null };
+  if (!vazio.configurado || !escolhida) return vazio;
+  const merchant = await merchantDaLoja(escolhida.id);
+  if (!merchant) return vazio;
+  const [lista, resumo] = await Promise.allSettled([
+    avaliacoesDaLoja(merchant, { pagina: Number.isFinite(pagina) ? pagina : 1, de: diaDeBrasilia(de, false), ate: diaDeBrasilia(ate, true) }),
+    resumoAvaliacoes(merchant),
+  ]);
+  if (lista.status === "rejected") {
+    if (semModuloLoja(lista.reason)) return { ...vazio, semModulo: true };
+    return { ...vazio, erro: mensagemIfood(lista.reason) };
+  }
+  return { ...vazio, ...lista.value, resumo: resumo.status === "fulfilled" ? resumo.value : null };
+}
+
+/**
+ * Responde uma avaliação. O iFood só aceita resposta em avaliação que está
+ * esperando por ela (nota abaixo de 5 com comentário), com 10 a 300 letras.
+ */
+export async function responderAvaliacaoIfood(lojaId: string, avaliacaoId: string, texto: string): Promise<{ ok: true } | Falha> {
+  await exigirAcesso("/delivery");
+  const merchant = await merchantDaLoja(lojaId);
+  if (!merchant) return { ok: false, mensagem: SEM_LOJA };
+  const limpo = String(texto ?? "").trim();
+  if (limpo.length < RESPOSTA_MIN) return { ok: false, mensagem: `A resposta precisa ter pelo menos ${RESPOSTA_MIN} letras.` };
+  if (limpo.length > RESPOSTA_MAX) return { ok: false, mensagem: `A resposta passa de ${RESPOSTA_MAX} letras. Encurte o texto.` };
+  const JA_FOI = "Esta avaliação não aceita mais resposta: ela já foi respondida ou o iFood já publicou. Atualize a tela.";
+  try {
+    // Confere antes como ela está no iFood: evita mandar resposta pra avaliação que não espera por uma.
+    const atual = await detalheAvaliacao(merchant, String(avaliacaoId ?? ""));
+    if (!atual) return { ok: false, mensagem: "O iFood não achou esta avaliação. Atualize a tela." };
+    if (atual.status !== "NOT_REPLIED") return { ok: false, mensagem: JA_FOI };
+    await responderAvaliacao(merchant, atual.id, limpo);
+  } catch (e) {
+    if (e instanceof ErroIfood && e.status === 409) return { ok: false, mensagem: JA_FOI };
+    if (e instanceof ErroIfood && e.status === 404) return { ok: false, mensagem: "O iFood não achou esta avaliação. Atualize a tela." };
+    if (e instanceof ErroIfood && e.status === 422 && !e.codigo) return { ok: false, mensagem: "O iFood não aceitou o texto da resposta. Tire xingamento, dado do cliente (nome, telefone, endereço) ou link e tente de novo." };
+    if (semModuloLoja(e)) return { ok: false, mensagem: "O iFood ainda não deixa este aplicativo responder avaliações. Responda pelo Portal do Parceiro do iFood." };
+    return { ok: false, mensagem: mensagemIfood(e) };
+  }
+  revalidatePath("/delivery/ifood/avaliacoes");
   return { ok: true };
 }

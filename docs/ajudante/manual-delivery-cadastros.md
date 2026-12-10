@@ -80,6 +80,11 @@ Menu Operação. Precisa da permissão "Delivery".
    - Horário: "Horário no app do iFood" mostra os sete dias. "Mudar horário" → em cada dia, "Abrir neste dia" ou acerte as horas, "+ outro horário" para um segundo turno, ✕ para tirar → "Salvar horário". Dia sem horário fica fechado. Turno não passa da meia-noite: feche às 23:59 e abra outro no dia seguinte.
    - O iFood pode levar uns dois minutos para mostrar nesta tela a pausa ou o horário que acabou de mudar (atualize a tela).
    - Se aparecer "O iFood ainda não mostra pra este aplicativo se a loja está aberta ou fechada" (ou "O iFood ainda não deixa este aplicativo mexer na loja"), a pausa e o horário ainda se fazem no Portal do Parceiro do iFood.
+8. Avaliações dos clientes (aba "iFood" → "Avaliações dos clientes", /delivery/ifood/avaliacoes): mostra a "Nota da loja no iFood", quantas avaliações existem e quantas contam na nota, e a lista com nota, comentário, data e número do pedido. Em "Período" escolha "De" e "Até" e toque em "Filtrar"; "Ver todas" tira o filtro. "Mais novas" e "Mais antigas" trocam de página.
+   - Responder: só a avaliação com a etiqueta "esperando sua resposta" (nota abaixo de 5 com comentário) tem o botão "Responder". Escreva de 10 a 300 letras e toque em "Enviar resposta". O cliente vê a resposta no app do iFood e tem 5 dias para mudar a nota. Sem resposta em 6 dias, o iFood publica a avaliação sem ela.
+   - Nota 5 e nota sem comentário são publicadas na hora e não aceitam resposta. "descartada pelo iFood" e "invalidada pelo iFood" não contam na nota.
+   - "O iFood não aceitou o texto da resposta": tire xingamento, nome, telefone ou endereço do cliente e link, e envie de novo. "Esta avaliação não aceita mais resposta": ela já foi respondida ou publicada; atualize a tela.
+   - Se aparecer "O iFood ainda não liberou as avaliações para este aplicativo", veja e responda pelo Portal do Parceiro do iFood, em Avaliações. As regras completas estão no link "Política de Avaliações do iFood", na própria tela.
 
 **Regras e avisos:**
 - Pedido do iFood não se edita aqui: itens, valores, endereço e cliente são os do iFood. Não tem "Editar pedido", "Trocar pra retirada", "Alterar cliente" nem "Adicionar itens".
