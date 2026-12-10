@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { listarFormas } from "@/lib/formas-pagamento-server";
-import { naoEntraNoCaixa } from "@/lib/formas-pagamento";
+import { naoEntraNoCaixa, tipoDe } from "@/lib/formas-pagamento";
 import { ValesClient, type ValeLinha } from "./vales-client";
 
 // VALES-PRESENTE COM CÓDIGO (migration 0235)
@@ -39,6 +39,7 @@ export default async function ValesPage({ searchParams }: { searchParams: Promis
     telefone: r.telefone,
     validade: r.validade,
     forma: r.forma_pagamento,
+    cortesia: tipoDe(r.forma_pagamento, formasCaixa) === "cortesia",
     status: r.status,
     canceladoMotivo: r.cancelado_motivo,
     criadoEm: r.criado_em,
@@ -48,6 +49,7 @@ export default async function ValesPage({ searchParams }: { searchParams: Promis
   }));
 
   // Formas que pagam um vale: as que entram no caixa (não cortesia/vale, não equipe).
+  // A cortesia tem botão próprio na janela de vender (pede o motivo).
   // Saldo cliente vale desde 04/12/2026: o vale vai pra conta do cliente (fiado).
   const formas = formasCaixa.filter((f) => !naoEntraNoCaixa(f.tipo) && f.tipo !== "equipe");
 
@@ -56,7 +58,7 @@ export default async function ValesPage({ searchParams }: { searchParams: Promis
       <Link href="/salao/caixa" className="btn-mini">← Voltar ao caixa</Link>
       <h1 className="mt-2 titulo-pagina">Vales-presente</h1>
       <p className="mt-1 max-w-2xl text-sm text-texto-suave">
-        O cliente compra aqui (o dinheiro entra no caixa do dia) e recebe um código. Quando alguém usa, o caixa escolhe a forma
+        O cliente compra aqui (o dinheiro entra no caixa do dia) e recebe um código. Vale dado pela casa sai como <b>Cortesia</b>, com o motivo. Quando alguém usa, o caixa escolhe a forma
         <b> Vale-presente</b> e digita o código: a baixa sai do saldo, que pode ser usado aos poucos até a validade.
       </p>
       <ValesClient vales={vales} formas={formas} caixaAberto={!!cx} buscaInicial={sp.q ?? ""} />

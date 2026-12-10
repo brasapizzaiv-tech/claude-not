@@ -17,6 +17,8 @@ export type ValeLinha = ValeCartao & {
   id: string;
   telefone: string | null;
   forma: string | null;
+  /** Vale dado pela casa (ninguém pagou). */
+  cortesia: boolean;
   status: string;
   canceladoMotivo: string | null;
   criadoEm: string;
@@ -53,7 +55,10 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
 
   const emAberto = vales.filter(valendo).reduce((s, v) => s + v.saldo, 0);
   const mes = hoje.slice(0, 7);
-  const vendidosMes = vales.filter((v) => v.criadoEm.slice(0, 7) === mes && v.status === "ativo");
+  const doMes = vales.filter((v) => v.criadoEm.slice(0, 7) === mes && v.status === "ativo");
+  // Vale de cortesia não é venda: conta à parte.
+  const vendidosMes = doMes.filter((v) => !v.cortesia);
+  const cortesiasMes = doMes.filter((v) => v.cortesia);
   const usadoMes = vales.flatMap((v) => v.usos).filter((u) => u.criadoEm.slice(0, 7) === mes).reduce((s, u) => s + (u.tipo === "uso" ? u.valor : -u.valor), 0);
 
   return (
@@ -66,7 +71,10 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
         <div className="rounded-cartao bg-painel-cartao p-4">
           <p className="text-xs text-texto-suave">Vendidos este mês</p>
           <p className="mt-1 font-numero text-2xl font-semibold tracking-apertada text-texto">{brl(vendidosMes.reduce((s, v) => s + v.valor, 0))}</p>
-          <p className="text-xs text-texto-suave">{vendidosMes.length} vale(s)</p>
+          <p className="text-xs text-texto-suave">
+            {vendidosMes.length} vale(s)
+            {cortesiasMes.length > 0 && <> · mais {brl(cortesiasMes.reduce((s, v) => s + v.valor, 0))} em cortesia ({cortesiasMes.length})</>}
+          </p>
         </div>
         <div className="rounded-cartao bg-painel-cartao p-4">
           <p className="text-xs text-texto-suave">Usados este mês</p>
@@ -108,6 +116,7 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
                     <span className="min-w-0 flex-1 truncate text-sm text-texto-suave">
                       {v.para ? `Para ${v.para}` : "Sem nome"}{v.de ? ` · de ${v.de}` : ""}
                     </span>
+                    {v.cortesia && <span className="pilula">cortesia</span>}
                     <span className="text-sm text-texto-suave">válido até {dataBR(v.validade)}</span>
                     <span className="w-40 text-right">
                       {situacao ? (
@@ -167,7 +176,7 @@ function Detalhe({ v, hoje, onEntregar }: { v: ValeLinha; hoje: string; onEntreg
   return (
     <div className="space-y-3 bg-superficie-suave px-4 py-3 text-sm">
       <div className="grid gap-1 text-texto-suave sm:grid-cols-2">
-        <p>Vendido em {quando(v.criadoEm)}{v.forma ? ` · ${v.forma}` : ""} · {brl(v.valor)}</p>
+        <p>{v.cortesia ? "Dado como cortesia em" : "Vendido em"} {quando(v.criadoEm)}{!v.cortesia && v.forma ? ` · ${v.forma}` : ""} · {brl(v.valor)}</p>
         {v.telefone && <p>WhatsApp {v.telefone}</p>}
         {v.mensagem && <p role="status" className="italic sm:col-span-2">“{v.mensagem}”</p>}
         {v.status === "cancelado" && <p className="text-urgente-texto sm:col-span-2">Cancelado: {v.canceladoMotivo}</p>}
@@ -217,9 +226,15 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
   // Saldo cliente: o vale vai pra conta do cliente (paga depois).
   const fiado = tipo === "saldo";
   const [cliente, setCliente] = useState<ClienteVale | null>(null);
-  const pronto = v > 0 && !!forma && (!fiado || !!cliente);
+  // Cortesia: a casa dá o vale. Ninguém paga; pede o motivo.
+  const [cortesia, setCortesia] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const motivoOk = motivo.trim().length >= 3;
+  const pronto = cortesia ? v > 0 && motivoOk : v > 0 && !!forma && (!fiado || !!cliente);
 
-  const dados = () => ({ valor: v, para, de, mensagem, telefone, validade, forma, clienteId: fiado ? cliente?.id ?? null : null });
+  const dados = () => cortesia
+    ? { valor: v, para, de, mensagem, telefone, validade, forma: "", cortesia: true, motivo: motivo.trim() }
+    : { valor: v, para, de, mensagem, telefone, validade, forma, clienteId: fiado ? cliente?.id ?? null : null };
   const cartao = (r: { id: string; codigo: string }) => ({
     id: r.id, codigo: r.codigo, valor: v, saldo: v, para: para.trim() || null, de: de.trim() || null, mensagem: mensagem.trim() || null, validade, telefone: telefone.replace(/\D/g, "") || null,
   });
@@ -272,17 +287,25 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
         <label className="mt-3 block text-xs text-texto-suave">Como o cliente pagou</label>
         <div className="mt-1 flex flex-wrap gap-2">
           {formas.map((f) => (
-            <button key={f.nome} type="button" onClick={() => setForma(f.nome)} className={`min-h-11 rounded-controle border px-3 text-sm font-semibold ${forma === f.nome ? "border-emerald-500 bg-emerald-500/10 text-ok-texto dark:text-emerald-300" : "border-borda-forte text-texto-suave"}`}>
+            <button key={f.nome} type="button" aria-pressed={!cortesia && forma === f.nome} onClick={() => { setForma(f.nome); setCortesia(false); setErro(null); }} className={`min-h-11 rounded-controle border px-3 text-sm font-semibold ${!cortesia && forma === f.nome ? "border-emerald-500 bg-emerald-500/10 text-ok-texto dark:text-emerald-300" : "border-borda-forte text-texto-suave"}`}>
               {f.nome}
             </button>
           ))}
+          <button type="button" aria-pressed={cortesia} onClick={() => { setCortesia(true); setErro(null); }} className={`min-h-11 rounded-controle border px-3 text-sm font-semibold ${cortesia ? "border-primaria bg-destaque text-texto" : "border-borda-forte text-texto-suave"}`}>
+            Cortesia (a casa dá)
+          </button>
         </div>
-        {fiado && <EscolherCliente cliente={cliente} onEscolher={setCliente} valor={v} />}
+        {!cortesia && fiado && <EscolherCliente cliente={cliente} onEscolher={setCliente} valor={v} />}
+        {cortesia && (
+          <label className="mt-3 block text-xs text-texto-suave">Motivo da cortesia
+            <input value={motivo} onChange={(e) => { setMotivo(e.target.value.slice(0, 200)); setErro(null); }} placeholder="ex.: sorteio do Instagram, brinde de aniversário" className={`${campo} mt-1`} />
+          </label>
+        )}
 
         {erro && <p role="alert" className="mt-3 text-sm font-medium text-urgente-texto">{erro}</p>}
 
         <div className="mt-4">
-          {tef && agenteTef ? (
+          {!cortesia && tef && agenteTef ? (
             <CobrarPinpad
               tipo={tef}
               valor={v}
@@ -299,11 +322,11 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
             />
           ) : (
             <BotaoAcao aoClicar={vender} disabled={!pronto} className="flex min-h-12 w-full items-center justify-center rounded-controle bg-emerald-600 px-4 text-base font-bold text-white disabled:opacity-40">
-              {!pronto ? (v > 0 && fiado ? "Escolha o cliente" : "Informe o valor") : fiado ? `Lançar ${brl(v)} no saldo de ${cliente?.nome.split(" ")[0]} — gerar o vale` : `Recebi ${brl(v)} — gerar o vale`}
+              {cortesia ? (!(v > 0) ? "Informe o valor" : !motivoOk ? "Escreva o motivo da cortesia" : `Dar o vale de ${brl(v)} como cortesia`) : !pronto ? (v > 0 && fiado ? "Escolha o cliente" : "Informe o valor") : fiado ? `Lançar ${brl(v)} no saldo de ${cliente?.nome.split(" ")[0]} — gerar o vale` : `Recebi ${brl(v)} — gerar o vale`}
             </BotaoAcao>
           )}
           <p className="mt-2 text-xs text-texto-fraco">
-            {fiado ? "O valor vai pra conta do cliente (Saldo cliente) e ele paga depois. Quando o vale for usado, não conta de novo." : "O valor entra no caixa de hoje como venda. Quando o vale for usado, não conta de novo."}
+            {cortesia ? "Não entra dinheiro no caixa nem no faturamento. O vale fica registrado em Cortesias e vales, com o motivo." : fiado ? "O valor vai pra conta do cliente (Saldo cliente) e ele paga depois. Quando o vale for usado, não conta de novo." : "O valor entra no caixa de hoje como venda. Quando o vale for usado, não conta de novo."}
           </p>
         </div>
       </div>

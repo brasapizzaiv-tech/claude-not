@@ -134,6 +134,7 @@ Quem deve e quanto. Em cada cliente:
 
 ### Vales-presente (/salao/caixa/vales)
 - *Vender:* "Vender vale-presente" → valor, para quem, de quem, mensagem, validade e "Como o cliente pagou" → "Recebi R$ X — gerar o vale". Entra no caixa de hoje como venda (precisa do caixa aberto); quando usado, não conta de novo.
+- *Dar um vale de cortesia (a casa dá, ninguém paga):* "Vender vale-presente" → valor e nomes → em "Como o cliente pagou" toque em "Cortesia (a casa dá)" → escreva o "Motivo da cortesia" (ex.: sorteio, brinde) → "Dar o vale de R$ X como cortesia". Não entra dinheiro no caixa nem no faturamento; fica registrado em Cortesias e vales-presente e no fechamento do caixa, com o motivo. Precisa do caixa aberto. Na lista o vale aparece com a etiqueta "cortesia".
 - *Entregar:* "Cartão, imagem e cupom": imagem, "Abrir WhatsApp", "Imprimir na térmica do caixa", cartão A6 ou folha A4.
 - *Usar:* no caixa ou PDV, forma Vale-presente + código. O saldo pode ser usado aos poucos.
 - "Prorrogar validade", "Cancelar vale" (pede motivo) e "devolver" (desfaz uma baixa feita por engano). Vale vencido é recusado no caixa: prorrogue aqui.

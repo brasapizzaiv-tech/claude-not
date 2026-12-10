@@ -32,28 +32,41 @@ export type DadosVenda = {
   /** Saldo cliente: de quem é a conta. */
   clienteId?: string | null;
   tef?: TefDaVenda | null;
+  /** Vale dado pela casa: ninguém pagou. Pede o motivo e não entra no caixa. */
+  cortesia?: boolean;
+  motivo?: string;
 };
 
-/** Vende o vale: grava com código novo e entra no caixa do dia como venda. */
+/**
+ * Vende o vale: grava com código novo e entra no caixa do dia como venda.
+ * Cortesia (pedido do Rafael, 10/12/2026): a casa dá o vale. Não entra dinheiro
+ * nem faturamento; fica um movimento "cortesia" com o motivo, que aparece em
+ * Cortesias e vales e no fechamento, como a conta fechada em Cortesia.
+ */
 export async function venderValePresente(d: DadosVenda) {
   await exigirAcesso("/salao");
   const supabase = await createClient();
   const valor = r2(Number(d.valor));
   if (!(valor > 0) || valor > 10000) return { ok: false as const, mensagem: "Informe o valor do vale." };
-  if (!d.forma) return { ok: false as const, mensagem: "Escolha como o cliente pagou." };
+  const cortesia = d.cortesia === true;
+  const motivo = (d.motivo || "").trim().slice(0, 200);
+  if (cortesia && motivo.length < 3) return { ok: false as const, mensagem: "Escreva o motivo da cortesia (pelo menos 3 letras)." };
+  if (!cortesia && !d.forma) return { ok: false as const, mensagem: "Escolha como o cliente pagou." };
   const formasT = await formasParaTipo();
-  const tipo = tipoDe(d.forma, formasT);
-  if (naoEntraNoCaixa(tipo) || tipo === "equipe") {
-    return { ok: false as const, mensagem: `O vale não pode ser pago com ${d.forma}.` };
+  // Na cortesia a forma é a do cadastro (a de tipo Cortesia), não a que veio da tela.
+  const forma = cortesia ? formasT.find((f) => f.tipo === "cortesia")?.nome ?? "Cortesia" : d.forma;
+  const tipo = cortesia ? "cortesia" as const : tipoDe(forma, formasT);
+  if (!cortesia && (naoEntraNoCaixa(tipo) || tipo === "equipe")) {
+    return { ok: false as const, mensagem: `O vale não pode ser pago com ${forma}.` };
   }
   const validade = /^\d{4}-\d{2}-\d{2}$/.test(d.validade) ? d.validade : validadePadrao();
   if (validade < hojeSP()) return { ok: false as const, mensagem: "A validade já passou." };
   const caixaId = await caixaAberto(supabase);
-  if (!caixaId) return { ok: false as const, mensagem: "O caixa está fechado. Abra o caixa antes de vender o vale." };
+  if (!caixaId) return { ok: false as const, mensagem: cortesia ? "O caixa está fechado. Abra o caixa antes de dar o vale: a cortesia fica registrada no caixa do dia." : "O caixa está fechado. Abra o caixa antes de vender o vale." };
   // Saldo cliente (pedido do Rafael, 04/12/2026): confere cliente e limite antes de criar o vale.
   const fiado = tipo === "saldo";
   if (fiado) {
-    const conf = await conferirFormasEspeciais(supabase, { pagamentos: [{ forma: d.forma, valor }], clienteId: d.clienteId ?? null, formas: formasT });
+    const conf = await conferirFormasEspeciais(supabase, { pagamentos: [{ forma, valor }], clienteId: d.clienteId ?? null, formas: formasT });
     if (!conf.ok) return { ok: false as const, mensagem: conf.mensagem };
   }
 
@@ -69,7 +82,7 @@ export async function venderValePresente(d: DadosVenda) {
       mensagem: limpo(d.mensagem, 200),
       telefone: limpo((d.telefone || "").replace(/\D/g, ""), 15),
       validade,
-      forma_pagamento: d.forma,
+      forma_pagamento: forma,
       caixa_id: caixaId,
     }).select("id, codigo").single();
     if (data) vale = data as { id: string; codigo: string };
@@ -77,14 +90,16 @@ export async function venderValePresente(d: DadosVenda) {
   }
   if (!vale) return { ok: false as const, mensagem: "Não consegui gerar o código. Tente de novo." };
 
-  const tef = d.tef ?? null;
+  const tef = cortesia ? null : d.tef ?? null;
   const { data: mov, error: eMov } = await supabase.from("pdv_caixa_mov").insert({
     caixa_id: caixaId,
-    tipo: "venda",
+    // Cortesia: movimento próprio, fora do caixa e do faturamento (como a conta dada).
+    tipo: cortesia ? "cortesia" : "venda",
     descricao: `Vale-presente ${formatarCodigo(vale.codigo)}${d.para.trim() ? ` · ${d.para.trim().slice(0, 60)}` : ""}`,
-    forma_pagamento: d.forma,
+    forma_pagamento: forma,
     valor,
     comanda_id: null,
+    ...(cortesia ? { observacao: motivo } : {}),
     ...camposTefDoMov(tef),
   }).select("id").maybeSingle();
   if (eMov) {
@@ -93,7 +108,7 @@ export async function venderValePresente(d: DadosVenda) {
   }
   const movId = (mov as { id?: string } | null)?.id ?? null;
   if (fiado) {
-    const esp = await lancarFormasEspeciais(supabase, { pagamentos: [{ forma: d.forma, valor }], clienteId: d.clienteId ?? null, rotulo: `vale-presente ${formatarCodigo(vale.codigo)}`, caixaId, formas: formasT });
+    const esp = await lancarFormasEspeciais(supabase, { pagamentos: [{ forma, valor }], clienteId: d.clienteId ?? null, rotulo: `vale-presente ${formatarCodigo(vale.codigo)}`, caixaId, formas: formasT });
     if (!esp.ok) {
       if (movId) await supabase.from("pdv_caixa_mov").delete().eq("id", movId);
       await supabase.from("vales_presente").delete().eq("id", vale.id);
