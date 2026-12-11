@@ -2,7 +2,8 @@
 
 // Campo "código do vale-presente" do caixa e do PDV (migration 0235): digita
 // (ou lê o QR com o leitor), confere no servidor e mostra pra quem é, o saldo
-// e a validade. Vale de papel antigo, sem código, ainda passa pelo motivo.
+// e a validade. Vale de item (0351): mostra o item no lugar do saldo e avisa
+// que vale uma vez. Vale de papel antigo, sem código, ainda passa pelo motivo.
 import { useState } from "react";
 import { consultarVale, type ValeConsulta } from "@/app/(painel)/salao/caixa/vales/actions";
 import { dataBR, formatarCodigo } from "@/lib/vale-presente";
@@ -72,10 +73,17 @@ export function CampoVale({
       </label>
       {vale && (
         <div className="mt-2 rounded-controle border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
-          <div className="font-semibold">Vale {formatarCodigo(vale.codigo)} · saldo {brl(vale.saldo)}</div>
+          <div className="font-semibold">
+            Vale {formatarCodigo(vale.codigo)} · {vale.item ? `vale: ${vale.item}` : `saldo ${brl(vale.saldo)}`}
+          </div>
           <div className="text-xs">
             {vale.para ? `Para ${vale.para}` : "Sem nome"}{vale.de ? ` · de ${vale.de}` : ""} · válido até {dataBR(vale.validade)}
           </div>
+          {vale.item && (
+            <div className="mt-1 text-xs font-medium">
+              Este vale não tem valor escrito: digite no campo do valor quanto esse item custa nesta conta. Ele vale uma vez só.
+            </div>
+          )}
         </div>
       )}
       {erro && <p role="alert" className="mt-1 text-xs font-medium text-urgente-texto">{erro}</p>}

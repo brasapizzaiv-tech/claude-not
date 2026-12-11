@@ -5,7 +5,7 @@
 // marcas de corte). Proporção A6 deitado (148 × 105 mm). Cores da marca Brasa:
 // laranja #C78340, escuro #211915, branco.
 import QRCode from "qrcode";
-import { dataBR, formatarCodigo, type ValeCartao } from "@/lib/vale-presente";
+import { comoUsarVale, dataBR, formatarCodigo, type ValeCartao } from "@/lib/vale-presente";
 
 const W = 1480, H = 1050;
 const ESCURO = "#211915", LARANJA = "#C78340", CREME = "#efe4d6", APAGADO = "#a8927d";
@@ -65,14 +65,39 @@ export async function desenharCartaoVale(v: ValeCartao): Promise<HTMLCanvasEleme
   ctx.fillStyle = APAGADO; ctx.font = sans(26);
   ctx.fillText("Brasa Restaurante e Pizzaria", W - 92, 196);
 
-  // valor
+  // valor — ou, no vale de item, o que a pessoa ganhou (aí o valor não aparece)
   ctx.textAlign = "left";
   ctx.fillStyle = "#ffffff";
-  caber(ctx, valorCurto(v.valor), (px) => serif(px, "700"), 200, W - 190);
-  ctx.fillText(valorCurto(v.valor), 92, 450);
+  let y = 530;
+  if (v.item) {
+    // Numa linha se couber (letra de 132 até 88); senão em duas (104 até 64).
+    let px = 132;
+    let linhas: string[] = [v.item];
+    for (; px >= 88; px -= 4) { ctx.font = serif(px, "700"); if (ctx.measureText(v.item).width <= W - 190) break; }
+    if (px < 88) {
+      for (px = 104; px >= 64; px -= 4) { ctx.font = serif(px, "700"); linhas = quebrar(ctx, v.item, W - 190, 3); if (linhas.length <= 2) break; }
+      if (linhas.length > 2) { px = 64; ctx.font = serif(px, "700"); linhas = quebrar(ctx, v.item, W - 190, 2); }
+    }
+    // Duas linhas: divide perto do meio, pra não sobrar uma palavra sozinha embaixo.
+    if (linhas.length === 2) {
+      const p = v.item.split(/\s+/).filter(Boolean);
+      let melhor = Infinity;
+      for (let i = 1; i < p.length; i++) {
+        const a = p.slice(0, i).join(" "), b = p.slice(i).join(" ");
+        const la = ctx.measureText(a).width, lb = ctx.measureText(b).width;
+        if (la <= W - 190 && lb <= W - 190 && Math.abs(la - lb) < melhor) { melhor = Math.abs(la - lb); linhas = [a, b]; }
+      }
+    }
+    const alto = Math.round(px * 1.1);
+    let yi = linhas.length === 1 ? 450 : 400;
+    for (const l of linhas) { ctx.fillText(l, 92, yi); yi += alto; }
+    if (linhas.length > 1) y = yi - alto + 80;
+  } else {
+    caber(ctx, valorCurto(v.valor), (px) => serif(px, "700"), 200, W - 190);
+    ctx.fillText(valorCurto(v.valor), 92, 450);
+  }
 
   // para / de / recado
-  let y = 530;
   if (v.para) {
     ctx.fillStyle = CREME; caber(ctx, `Para ${v.para}`, (px) => serif(px, "400"), 52, W - 190);
     ctx.fillText(`Para ${v.para}`, 92, y); y += 52;
@@ -96,7 +121,7 @@ export async function desenharCartaoVale(v: ValeCartao): Promise<HTMLCanvasEleme
   ctx.fillStyle = LARANJA; ctx.font = mono(86);
   ctx.fillText(formatarCodigo(v.codigo), 88, topo + 152);
   ctx.fillStyle = CREME; ctx.font = sans(26);
-  ctx.fillText(`Válido até ${dataBR(v.validade)} · pode usar aos poucos até acabar o saldo`, 92, topo + 202);
+  ctx.fillText(`Válido até ${dataBR(v.validade)} · ${comoUsarVale(v)}`, 92, topo + 202);
   ctx.fillStyle = APAGADO; ctx.font = sans(20);
   ctx.fillText("Av. Presidente Lucena, 1243 · Ivoti/RS · apresente o código no caixa", 92, topo + 236);
 

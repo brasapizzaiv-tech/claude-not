@@ -44,4 +44,22 @@ export type ValeCartao = {
   de: string | null;
   mensagem: string | null;
   validade: string;
+  /**
+   * Vale de item (migration 0351, pedido do Rafael em 11/12/2026): o que a
+   * pessoa ganhou ("1 rodízio para 2 pessoas"). Com item, o vale NÃO mostra
+   * valor e vale uma vez só; `valor` guarda só o que foi pago na compra.
+   */
+  item?: string | null;
+  /** Vale de item: já foi usado. */
+  usado?: boolean;
 };
+
+export const ITEM_MAX = 80;
+
+/** O vale ainda tem o que usar? (de valor: saldo; de item: não foi usado). */
+export const valeTemUso = (v: { item?: string | null; usado?: boolean; saldo: number }) =>
+  v.item ? !v.usado : v.saldo > 0.005;
+
+/** Frase de como se usa, pro cartão e pro cupom. */
+export const comoUsarVale = (v: { item?: string | null }) =>
+  v.item ? "vale uma vez, pelo item escrito acima" : "pode usar aos poucos até acabar o saldo";

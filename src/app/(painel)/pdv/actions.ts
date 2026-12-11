@@ -97,10 +97,13 @@ export async function finalizarVendaPdv(
       if (codigoDaForma(pg.forma, formasT) && !pg.observacao) return { ok: false as const, mensagem: `Preencha o código do ${pg.forma}.` };
       // Vale-presente com código: o saldo tem que cobrir a parte lançada nele.
       if (pg.valeCodigo && tipo(pg.forma) === "vale_presente") {
-        const { data: vs } = await sb.from("vales_presente").select("saldo").eq("codigo", normalizarCodigo(pg.valeCodigo)).maybeSingle();
+        // Vale de item (0351) não tem saldo: vale uma vez, pelo valor lançado.
+        const { data: vs } = await sb.from("vales_presente").select("saldo, item, usado_em").eq("codigo", normalizarCodigo(pg.valeCodigo)).maybeSingle();
         if (!vs) return { ok: false as const, mensagem: "Código de vale não encontrado." };
-        const saldoVale = Number((vs as { saldo?: number }).saldo ?? 0);
-        if (saldoVale < pg.valor - 0.005) return { ok: false as const, mensagem: `O vale tem ${dinheiro(saldoVale)} de saldo e foram lançados ${dinheiro(pg.valor)} nele. Tire esse pagamento e lance de novo.` };
+        const valeItem = vs as { saldo?: number; item?: string | null; usado_em?: string | null };
+        if (valeItem.item && valeItem.usado_em) return { ok: false as const, mensagem: `O vale (${valeItem.item}) já foi usado. Tire esse pagamento e receba de outra forma.` };
+        const saldoVale = Number(valeItem.saldo ?? 0);
+        if (!valeItem.item && saldoVale < pg.valor - 0.005) return { ok: false as const, mensagem: `O vale tem ${dinheiro(saldoVale)} de saldo e foram lançados ${dinheiro(pg.valor)} nele. Tire esse pagamento e lance de novo.` };
       }
     }
     const conferencia = await conferirFormasEspeciais(sb, { pagamentos, clienteId, formas: formasT });

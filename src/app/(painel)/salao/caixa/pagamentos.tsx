@@ -436,12 +436,15 @@ export function PainelPagamentos({
 
   function salvar() {
     if (!forma) return;
-    if (!(aplica > 0.005)) { setAviso("Informe o valor."); return; }
+    if (!(aplica > 0.005)) {
+      setAviso(T.tipo(forma) === "vale_presente" && !valeSemCodigo && vale?.item ? `Digite quanto custa nesta conta o item do vale (${vale.item}).` : "Informe o valor.");
+      return;
+    }
     if (T.fiado(forma) && !fiado) { setAviso("Vincule o cliente antes de usar o Saldo cliente."); return; }
     if (T.equipe(forma) && !colabId) { setAviso("Escolha o funcionário."); return; }
     const comCodigo = T.tipo(forma) === "vale_presente" && !valeSemCodigo;
     if (comCodigo && !vale) { setAviso("Digite o código do vale e toque em Conferir."); return; }
-    if (comCodigo && vale && aplica > vale.saldo + 0.005) { setAviso(`O vale só tem ${brl(vale.saldo)}. Lance esse valor e o resto em outra forma.`); return; }
+    if (comCodigo && vale && !vale.item && aplica > vale.saldo + 0.005) { setAviso(`O vale só tem ${brl(vale.saldo)}. Lance esse valor e o resto em outra forma.`); return; }
     if (T.semDinheiro(forma) && !comCodigo && !obs.trim()) { setAviso("Escreva o motivo na observação (ex.: aniversário, nº do vale)."); return; }
     const pedeCodigo = T.codigo(forma);
     if (pedeCodigo && !obs.trim()) { setAviso(`Preencha o ${pedeCodigo.toLowerCase()}.`); return; }
@@ -773,7 +776,9 @@ export function PainelPagamentos({
           {T.tipo(forma) === "vale_presente" && (
             <CampoVale
               vale={vale}
-              onVale={(v) => { setVale(v); if (v) setValor(cent(Math.min(falta, v.saldo)).toFixed(2).replace(".", ",")); }}
+              // Vale de valor: já preenche o que dá pra usar. Vale de item: o caixa
+              // digita quanto o item custa nesta conta (campo fica vazio de propósito).
+              onVale={(v) => { setVale(v); if (v) setValor(v.item ? "" : cent(Math.min(falta, v.saldo)).toFixed(2).replace(".", ",")); }}
               semCodigo={valeSemCodigo}
               onSemCodigo={setValeSemCodigo}
               campoCls={campo}

@@ -9,7 +9,7 @@ import { exigirAcesso } from "@/lib/permissoes-server";
 import { naoEntraNoCaixa, tipoDe } from "@/lib/formas-pagamento";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
 import { camposTefDoMov, registrarTefDaVenda, type TefDaVenda } from "@/lib/tef-venda-server";
-import { dataBR, formatarCodigo, gerarCodigoVale, normalizarCodigo, validadePadrao, type ValeCartao } from "@/lib/vale-presente";
+import { dataBR, formatarCodigo, gerarCodigoVale, ITEM_MAX, normalizarCodigo, validadePadrao, type ValeCartao } from "@/lib/vale-presente";
 import { explicarErro } from "@/lib/erro-amigavel";
 import { conferirFormasEspeciais, lancarFormasEspeciais } from "@/lib/pagamento-especial";
 
@@ -35,6 +35,12 @@ export type DadosVenda = {
   /** Vale dado pela casa: ninguém pagou. Pede o motivo e não entra no caixa. */
   cortesia?: boolean;
   motivo?: string;
+  /**
+   * Vale de item (11/12/2026): o que a pessoa ganhou. No vale sai o item, sem
+   * valor, e ele vale uma vez só. `valor` é só o que o cliente pagou na compra;
+   * na cortesia de item não precisa de valor.
+   */
+  item?: string;
 };
 
 /**
@@ -42,13 +48,24 @@ export type DadosVenda = {
  * Cortesia (pedido do Rafael, 10/12/2026): a casa dá o vale. Não entra dinheiro
  * nem faturamento; fica um movimento "cortesia" com o motivo, que aparece em
  * Cortesias e vales e no fechamento, como a conta fechada em Cortesia.
+ * Vale de item (pedido do Rafael, 11/12/2026): quem dá o presente não quer o
+ * valor escrito, e sim o que a pessoa ganhou. O item vai no lugar do valor; na
+ * venda o valor continua sendo o que o cliente paga (entra no caixa), e na
+ * cortesia de item o valor fica zero.
  */
 export async function venderValePresente(d: DadosVenda) {
   await exigirAcesso("/salao");
   const supabase = await createClient();
-  const valor = r2(Number(d.valor));
-  if (!(valor > 0) || valor > 10000) return { ok: false as const, mensagem: "Informe o valor do vale." };
   const cortesia = d.cortesia === true;
+  const item = (d.item || "").replace(/\s+/g, " ").trim().slice(0, ITEM_MAX) || null;
+  if (d.item !== undefined && !item) return { ok: false as const, mensagem: "Escreva o que a pessoa ganha (ex.: 1 rodízio de pizza)." };
+  if (item && item.length < 3) return { ok: false as const, mensagem: "Escreva o que a pessoa ganha (pelo menos 3 letras)." };
+  // Cortesia de item não tem valor: ninguém pagou e o vale não mostra valor.
+  const semValor = cortesia && !!item;
+  const valor = semValor ? 0 : r2(Number(d.valor));
+  if (!semValor && (!(valor > 0) || valor > 10000)) {
+    return { ok: false as const, mensagem: item ? "Informe quanto o cliente paga pelo vale." : "Informe o valor do vale." };
+  }
   const motivo = (d.motivo || "").trim().slice(0, 200);
   if (cortesia && motivo.length < 3) return { ok: false as const, mensagem: "Escreva o motivo da cortesia (pelo menos 3 letras)." };
   if (!cortesia && !d.forma) return { ok: false as const, mensagem: "Escolha como o cliente pagou." };
@@ -77,6 +94,7 @@ export async function venderValePresente(d: DadosVenda) {
       codigo: gerarCodigoVale(),
       valor,
       saldo: valor,
+      item,
       para_nome: limpo(d.para, 80),
       de_nome: limpo(d.de, 80),
       mensagem: limpo(d.mensagem, 200),
@@ -95,7 +113,7 @@ export async function venderValePresente(d: DadosVenda) {
     caixa_id: caixaId,
     // Cortesia: movimento próprio, fora do caixa e do faturamento (como a conta dada).
     tipo: cortesia ? "cortesia" : "venda",
-    descricao: `Vale-presente ${formatarCodigo(vale.codigo)}${d.para.trim() ? ` · ${d.para.trim().slice(0, 60)}` : ""}`,
+    descricao: `Vale-presente ${formatarCodigo(vale.codigo)}${item ? ` · ${item}` : ""}${d.para.trim() ? ` · ${d.para.trim().slice(0, 60)}` : ""}`,
     forma_pagamento: forma,
     valor,
     comanda_id: null,
@@ -123,7 +141,7 @@ export async function venderValePresente(d: DadosVenda) {
   return { ok: true as const, id: vale.id, codigo: vale.codigo, tefTransacaoId };
 }
 
-export type ValeConsulta = ValeCartao & { id: string; status: string; vencido: boolean };
+export type ValeConsulta = ValeCartao & { id: string; status: string; vencido: boolean; item: string | null; usado: boolean };
 
 /** Caixa/PDV: confere o código antes de usar. */
 export async function consultarVale(codigo: string): Promise<{ ok: true; vale: ValeConsulta } | { ok: false; mensagem: string }> {
@@ -131,16 +149,19 @@ export async function consultarVale(codigo: string): Promise<{ ok: true; vale: V
   const cod = normalizarCodigo(codigo);
   if (cod.length < 4) return { ok: false, mensagem: "Digite o código do vale." };
   const supabase = await createClient();
-  const { data } = await supabase.from("vales_presente").select("id, codigo, valor, saldo, para_nome, de_nome, mensagem, validade, status").eq("codigo", cod).maybeSingle();
+  const { data } = await supabase.from("vales_presente").select("id, codigo, valor, saldo, para_nome, de_nome, mensagem, validade, status, item, usado_em").eq("codigo", cod).maybeSingle();
   if (!data) return { ok: false, mensagem: `Não achei o vale ${formatarCodigo(cod)}. Confira as letras.` };
-  const v = data as { id: string; codigo: string; valor: number; saldo: number; para_nome: string | null; de_nome: string | null; mensagem: string | null; validade: string; status: string };
+  const v = data as { id: string; codigo: string; valor: number; saldo: number; para_nome: string | null; de_nome: string | null; mensagem: string | null; validade: string; status: string; item: string | null; usado_em: string | null };
   const vale: ValeConsulta = {
     id: v.id, codigo: v.codigo, valor: Number(v.valor), saldo: Number(v.saldo), para: v.para_nome, de: v.de_nome, mensagem: v.mensagem,
-    validade: v.validade, status: v.status, vencido: v.validade < hojeSP(),
+    validade: v.validade, status: v.status, vencido: v.validade < hojeSP(), item: v.item, usado: !!v.usado_em,
   };
   if (vale.status !== "ativo") return { ok: false, mensagem: `O vale ${formatarCodigo(cod)} foi cancelado.` };
   if (vale.vencido) return { ok: false, mensagem: `O vale ${formatarCodigo(cod)} venceu em ${dataBR(vale.validade)}. Pra aceitar, prorrogue em Caixa → Vales-presente.` };
-  if (vale.saldo <= 0) return { ok: false, mensagem: `O vale ${formatarCodigo(cod)} já foi todo usado.` };
+  // Vale de item vale uma vez (não tem saldo); o de valor acaba quando o saldo zera.
+  if (vale.item) {
+    if (vale.usado) return { ok: false, mensagem: `O vale ${formatarCodigo(cod)} (${vale.item}) já foi usado em ${dataBR(new Date(v.usado_em!).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }))}.` };
+  } else if (vale.saldo <= 0) return { ok: false, mensagem: `O vale ${formatarCodigo(cod)} já foi todo usado.` };
   return { ok: true, vale };
 }
 

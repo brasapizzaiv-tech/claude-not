@@ -74,7 +74,7 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
    - **Pix:** "Gerar QR Code Pix" e mostre o QR; entra sozinho. Banco sem resposta e cliente com comprovante: "Vi que caiu, confirmar". Pela maquininha: "Mostrar QR na maquininha".
    - **Saldo cliente:** precisa do cliente vinculado; respeita o limite de crédito.
    - **Compra da equipe:** escolha o funcionário; vai para Compras internas.
-   - **Vale-presente:** digite o código e "Conferir". Vale antigo de papel: "Vale antigo, sem código" e escreva o número no motivo.
+   - **Vale-presente:** digite o código e "Conferir". Vale antigo de papel: "Vale antigo, sem código" e escreva o número no motivo. Vale de item (aparece "vale: 1 rodízio…" no lugar do saldo): o campo do valor fica vazio; digite quanto esse item custa nesta conta. Ele vale uma vez só.
    - **Cortesia:** fecha sem entrar dinheiro; motivo obrigatório.
 6. Clique em "Finalizar" (mostra o valor). Se a conta tem cartão ou Pix da maquininha e o valor fechou, ela finaliza sozinha, sem o botão.
 7. A tela pergunta "O cliente quer nota fiscal?": "Sim, com CPF/CNPJ", "Sim, sem CPF" ou "Não precisa". Também tem "Imprimir recibo (sem valor fiscal)".
@@ -135,9 +135,10 @@ Quem deve e quanto. Em cada cliente:
 ### Vales-presente (/salao/caixa/vales)
 - *Vender:* "Vender vale-presente" → valor, para quem, de quem, mensagem, validade e "Como o cliente pagou" → "Recebi R$ X — gerar o vale". Entra no caixa de hoje como venda (precisa do caixa aberto); quando usado, não conta de novo.
 - *Dar um vale de cortesia (a casa dá, ninguém paga):* "Vender vale-presente" → valor e nomes → em "Como o cliente pagou" toque em "Cortesia (a casa dá)" → escreva o "Motivo da cortesia" (ex.: sorteio, brinde) → "Dar o vale de R$ X como cortesia". Não entra dinheiro no caixa nem no faturamento; fica registrado em Cortesias e vales-presente e no fechamento do caixa, com o motivo. Precisa do caixa aberto. Na lista o vale aparece com a etiqueta "cortesia".
+- *Vale de um item, sem mostrar valor (ex.: "1 rodízio de pizza para 2 pessoas"):* em "Vender vale-presente", no topo, em "O presente é", toque em "Um item (sem mostrar valor)" → escreva "O que a pessoa ganha" → "Quanto o cliente paga por ele" (esse valor entra no caixa mas não aparece no vale) → forma de pagamento → "Recebi R$ X — gerar o vale". No cartão, na imagem e no cupom sai o item no lugar do valor. Se for cortesia de item ("Cortesia (a casa dá)"), não precisa de valor nenhum: só o item e o motivo → "Dar o vale deste item como cortesia". O vale de item vale uma vez: na hora de usar, o caixa digita quanto o item custa na conta. Na lista ele aparece com a etiqueta "vale o item".
 - *Entregar:* "Cartão, imagem e cupom": imagem, "Abrir WhatsApp", "Imprimir na térmica do caixa", cartão A6 ou folha A4.
-- *Usar:* no caixa ou PDV, forma Vale-presente + código. O saldo pode ser usado aos poucos.
-- "Prorrogar validade", "Cancelar vale" (pede motivo) e "devolver" (desfaz uma baixa feita por engano). Vale vencido é recusado no caixa: prorrogue aqui.
+- *Usar:* no caixa ou PDV, forma Vale-presente + código. O saldo pode ser usado aos poucos. Vale de item: digite o valor do item na conta; depois disso o vale fica "Usado".
+- "Prorrogar validade", "Cancelar vale" (pede motivo) e "devolver" (desfaz uma baixa feita por engano; no vale de item, ele volta a valer). Vale vencido é recusado no caixa: prorrogue aqui.
 
 ### Cortesias e vales-presente (/salao/caixa/cortesias)
 Contas fechadas sem entrar dinheiro (cortesias e vales usados), com o motivo que o caixa escreveu. Não contam no caixa nem no faturamento. Acesso pelo "Resumo do caixa" ou pelas Movimentações.
@@ -158,7 +159,7 @@ Lista as sangrias e se viraram despesa no financeiro. Para classificar as antiga
 4. Abre a tela "Pagamento", a mesma do caixa do salão (veja "Receber uma conta" no Caixa): convênio, "Funcionário", "Desconto" (R$ ou %), "Acréscimo (R$)", "5% no dinheiro" (no PDV vem desligado; ligue se for o caso) e várias formas de pagamento na mesma venda.
    - No alto da tela: "Cliente" (opcional, por nome, telefone ou CPF). Serve para o cashback ("Usar cashback") e para a forma "Saldo cliente".
    - Dinheiro: clique nas cédulas; o troco é calculado. Pix: "Gerar QR Code Pix" (entra sozinho quando cai). Cartão: "Passar no cartão" (pinpad) ou "Lançar sem passar no pinpad".
-   - Compra da equipe: escolha o funcionário. Cortesia: motivo obrigatório. Vale-presente: código e "Conferir"; se o saldo do vale for menor que a venda, complete com outra forma.
+   - Compra da equipe: escolha o funcionário. Cortesia: motivo obrigatório. Vale-presente: código e "Conferir"; se o saldo do vale for menor que a venda, complete com outra forma. Vale de item: digite quanto o item custa na conta e complete o resto com outra forma.
 5. "Finalizar" (mostra o valor) grava a venda e manda o pedido pra cozinha. Cartão no pinpad que fecha a conta finaliza sozinho. Depois, "Nova venda".
 
 **Regras e avisos**

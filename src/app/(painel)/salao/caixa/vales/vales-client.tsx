@@ -7,7 +7,7 @@ import { BotaoAcao } from "@/components/enviar";
 import { avisar, perguntar } from "@/components/dialogo";
 import { CobrarPinpad, useAgenteTef } from "@/components/cobrar-pinpad";
 import { tefDoTipo, type FormaOpcao } from "@/lib/formas-pagamento";
-import { dataBR, formatarCodigo, validadePadrao, type ValeCartao } from "@/lib/vale-presente";
+import { dataBR, formatarCodigo, ITEM_MAX, validadePadrao, valeTemUso, type ValeCartao } from "@/lib/vale-presente";
 import { cartaoValePng, desenharCartaoVale, imprimirCartaoVale } from "@/lib/vale-cartao-imagem";
 import { cancelarVale, estornarUsoVale, imprimirValeCaixa, prorrogarVale, venderValePresente } from "./actions";
 import { Janela } from "@/components/janela";
@@ -41,19 +41,21 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
   const [entrega, setEntrega] = useState<(ValeCartao & { id: string; telefone: string | null }) | null>(null);
   const hoje = hojeSP();
 
-  const valendo = (v: ValeLinha) => v.status === "ativo" && v.saldo > 0.005 && v.validade >= hoje;
+  const valendo = (v: ValeLinha) => v.status === "ativo" && valeTemUso(v) && v.validade >= hoje;
   const lista = useMemo(() => {
     const q = busca.trim().toLowerCase();
     const qc = q.toUpperCase().replace(/[^A-Z0-9]/g, "");
     return vales.filter((v) => {
       if (!todos && !q && !valendo(v)) return false;
       if (!q) return true;
-      return (qc.length >= 3 && v.codigo.includes(qc)) || [v.para, v.de, v.telefone].some((x) => (x ?? "").toLowerCase().includes(q));
+      return (qc.length >= 3 && v.codigo.includes(qc)) || [v.para, v.de, v.telefone, v.item].some((x) => (x ?? "").toLowerCase().includes(q));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vales, busca, todos]);
 
   const emAberto = vales.filter(valendo).reduce((s, v) => s + v.saldo, 0);
+  // Vale de item não tem saldo: conta à parte, por quantidade.
+  const itensAbertos = vales.filter((v) => !!v.item && valendo(v)).length;
   const mes = hoje.slice(0, 7);
   const doMes = vales.filter((v) => v.criadoEm.slice(0, 7) === mes && v.status === "ativo");
   // Vale de cortesia não é venda: conta à parte.
@@ -67,13 +69,16 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
         <div className="rounded-cartao bg-painel-cartao p-4">
           <p className="text-xs text-texto-suave">Saldo em aberto (a casa ainda deve)</p>
           <p className="mt-1 font-numero text-2xl font-semibold tracking-apertada text-texto">{brl(emAberto)}</p>
+          {itensAbertos > 0 && <p className="text-xs text-texto-suave">{itensAbertos === 1 ? "1 vale de item ainda sem usar" : `${itensAbertos} vales de item ainda sem usar`}</p>}
         </div>
         <div className="rounded-cartao bg-painel-cartao p-4">
           <p className="text-xs text-texto-suave">Vendidos este mês</p>
           <p className="mt-1 font-numero text-2xl font-semibold tracking-apertada text-texto">{brl(vendidosMes.reduce((s, v) => s + v.valor, 0))}</p>
           <p className="text-xs text-texto-suave">
             {vendidosMes.length} vale(s)
-            {cortesiasMes.length > 0 && <> · mais {brl(cortesiasMes.reduce((s, v) => s + v.valor, 0))} em cortesia ({cortesiasMes.length})</>}
+            {cortesiasMes.length > 0 && (cortesiasMes.some((c) => c.valor > 0)
+              ? <> · mais {brl(cortesiasMes.reduce((s, v) => s + v.valor, 0))} em cortesia ({cortesiasMes.length})</>
+              : <> · mais {cortesiasMes.length} de cortesia</>)}
           </p>
         </div>
         <div className="rounded-cartao bg-painel-cartao p-4">
@@ -92,7 +97,7 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
           <Icone nome="presente" tamanho={16} /> Vender vale-presente
         </button>
         {!caixaAberto && <span className="text-xs text-aviso-texto dark:text-amber-300">Abra o caixa pra vender (o dinheiro entra no caixa do dia).</span>}
-        <input aria-label="Buscar por código, nome ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por código, nome ou telefone" className={`${campo} ml-auto w-full sm:w-72`} />
+        <input aria-label="Buscar por código, nome, telefone ou item" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por código, nome, telefone ou item" className={`${campo} ml-auto w-full sm:w-72`} />
         <label className="flex min-h-11 items-center gap-2 text-sm text-texto-suave">
           <input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Mostrar usados, vencidos e cancelados
         </label>
@@ -107,13 +112,14 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
           <ul className="divide-y divide-borda">
             {lista.map((v) => {
               const vencido = v.validade < hoje;
-              const situacao = v.status === "cancelado" ? "Cancelado" : v.saldo <= 0.005 ? "Usado" : vencido ? "Vencido" : null;
+              const situacao = v.status === "cancelado" ? "Cancelado" : !valeTemUso(v) ? "Usado" : vencido ? "Vencido" : null;
               const aberto = abertoId === v.id;
               return (
                 <li key={v.id}>
                   <button type="button" onClick={() => setAbertoId(aberto ? null : v.id)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-superficie-suave">
                     <span className="font-mono text-base font-bold tracking-wider text-texto">{formatarCodigo(v.codigo)}</span>
                     <span className="min-w-0 flex-1 truncate text-sm text-texto-suave">
+                      {v.item && <b className="font-semibold text-texto">{v.item} · </b>}
                       {v.para ? `Para ${v.para}` : "Sem nome"}{v.de ? ` · de ${v.de}` : ""}
                     </span>
                     {v.cortesia && <span className="pilula">cortesia</span>}
@@ -121,10 +127,12 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
                     <span className="w-40 text-right">
                       {situacao ? (
                         <span className="text-sm font-semibold text-texto-fraco">{situacao}</span>
+                      ) : v.item ? (
+                        <span className="pilula">vale o item</span>
                       ) : (
                         <span className="font-numero text-base font-semibold text-texto">{brl(v.saldo)}</span>
                       )}
-                      {v.saldo < v.valor - 0.005 && <span className="block text-xs text-texto-fraco">de {brl(v.valor)}</span>}
+                      {!v.item && v.saldo < v.valor - 0.005 && <span className="block text-xs text-texto-fraco">de {brl(v.valor)}</span>}
                     </span>
                   </button>
                   {aberto && <Detalhe v={v} hoje={hoje} onEntregar={() => setEntrega(v)} />}
@@ -167,7 +175,7 @@ function Detalhe({ v, hoje, onEntregar }: { v: ValeLinha; hoje: string; onEntreg
     if (!r.ok) void avisar(r.mensagem); else router.refresh();
   }
   async function devolver(usoId: string, valor: number) {
-    const motivo = await perguntar(`Devolver ${brl(valor)} ao saldo do vale?`, "", { detalhe: "Use quando a baixa foi feita por engano. O movimento do caixa não muda. Escreva o motivo.", obrigatorio: true, okTexto: "Devolver ao vale" });
+    const motivo = await perguntar(v.item ? `Desfazer o uso do vale (${v.item})? Ele volta a valer.` : `Devolver ${brl(valor)} ao saldo do vale?`, "", { detalhe: "Use quando a baixa foi feita por engano. O movimento do caixa não muda. Escreva o motivo.", obrigatorio: true, okTexto: "Devolver ao vale" });
     if (!motivo) return;
     const r = await estornarUsoVale(usoId, motivo);
     if (!r.ok) void avisar(r.mensagem); else router.refresh();
@@ -176,7 +184,8 @@ function Detalhe({ v, hoje, onEntregar }: { v: ValeLinha; hoje: string; onEntreg
   return (
     <div className="space-y-3 bg-superficie-suave px-4 py-3 text-sm">
       <div className="grid gap-1 text-texto-suave sm:grid-cols-2">
-        <p>{v.cortesia ? "Dado como cortesia em" : "Vendido em"} {quando(v.criadoEm)}{!v.cortesia && v.forma ? ` · ${v.forma}` : ""} · {brl(v.valor)}</p>
+        <p>{v.cortesia ? "Dado como cortesia em" : "Vendido em"} {quando(v.criadoEm)}{!v.cortesia && v.forma ? ` · ${v.forma}` : ""}{v.valor > 0 ? ` · ${brl(v.valor)}` : ""}</p>
+        {v.item && <p className="sm:col-span-2">Vale de item: <b className="text-texto">{v.item}</b>. No vale não aparece valor, e ele vale uma vez só.</p>}
         {v.telefone && <p>WhatsApp {v.telefone}</p>}
         {v.mensagem && <p role="status" className="italic sm:col-span-2">“{v.mensagem}”</p>}
         {v.status === "cancelado" && <p className="text-urgente-texto sm:col-span-2">Cancelado: {v.canceladoMotivo}</p>}
@@ -188,7 +197,7 @@ function Detalhe({ v, hoje, onEntregar }: { v: ValeLinha; hoje: string; onEntreg
             <li key={u.id} className="flex flex-wrap items-center gap-x-3 rounded-controle bg-painel-cartao px-3 py-1.5">
               <span className="text-texto-suave">{quando(u.criadoEm)}</span>
               <span className="flex-1 text-texto">
-                {u.tipo === "uso" ? `Usado ${u.origem === "pdv" ? "no PDV" : "no caixa"}` : `Devolvido ao saldo${u.obs?.includes(" · ") ? ` (${u.obs.split(" · ").slice(1).join(" · ")})` : ""}`}
+                {u.tipo === "uso" ? `Usado ${u.origem === "pdv" ? "no PDV" : "no caixa"}` : `${v.item ? "Uso desfeito, voltou a valer" : "Devolvido ao saldo"}${u.obs?.includes(" · ") ? ` (${u.obs.split(" · ").slice(1).join(" · ")})` : ""}`}
               </span>
               <span className={`font-numero font-semibold ${u.tipo === "uso" ? "text-texto" : "text-ok-texto"}`}>{u.tipo === "uso" ? "−" : "+"} {brl(u.valor)}</span>
               {u.tipo === "uso" && ativo && !devolvidos.has(u.id) && (
@@ -211,6 +220,12 @@ const SUGESTOES = [50, 100, 150, 200];
 
 function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onFechar: () => void; onVendido: (v: ValeCartao & { id: string; telefone: string | null }) => void }) {
   const [valor, setValor] = useState("");
+  // Vale de item (11/12/2026): no vale sai o que a pessoa ganhou, sem valor.
+  const [modo, setModo] = useState<"valor" | "item">("valor");
+  const [item, setItem] = useState("");
+  const deItem = modo === "item";
+  const itemLimpo = item.replace(/\s+/g, " ").trim();
+  const itemOk = itemLimpo.length >= 3;
   const [para, setPara] = useState("");
   const [de, setDe] = useState("");
   const [mensagem, setMensagem] = useState("");
@@ -230,13 +245,25 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
   const [cortesia, setCortesia] = useState(false);
   const [motivo, setMotivo] = useState("");
   const motivoOk = motivo.trim().length >= 3;
-  const pronto = cortesia ? v > 0 && motivoOk : v > 0 && !!forma && (!fiado || !!cliente);
+  // Cortesia de item não tem valor (ninguém pagou e o vale não mostra valor).
+  const semValor = deItem && cortesia;
+  const vFinal = semValor ? 0 : v;
+  const valorOk = semValor || v > 0;
+  const pronto = (!deItem || itemOk) && valorOk && (cortesia ? motivoOk : !!forma && (!fiado || !!cliente));
+  // O que falta, na ordem em que a pessoa preenche (vira o texto do botão).
+  const falta = deItem && !itemOk ? "Escreva o que a pessoa ganha"
+    : !valorOk ? (deItem ? "Informe quanto o cliente paga" : "Informe o valor")
+    : cortesia && !motivoOk ? "Escreva o motivo da cortesia"
+    : !cortesia && fiado && !cliente ? "Escolha o cliente"
+    : null;
 
+  const comum = () => ({ valor: vFinal, para, de, mensagem, telefone, validade, ...(deItem ? { item: itemLimpo } : {}) });
   const dados = () => cortesia
-    ? { valor: v, para, de, mensagem, telefone, validade, forma: "", cortesia: true, motivo: motivo.trim() }
-    : { valor: v, para, de, mensagem, telefone, validade, forma, clienteId: fiado ? cliente?.id ?? null : null };
+    ? { ...comum(), forma: "", cortesia: true, motivo: motivo.trim() }
+    : { ...comum(), forma, clienteId: fiado ? cliente?.id ?? null : null };
   const cartao = (r: { id: string; codigo: string }) => ({
-    id: r.id, codigo: r.codigo, valor: v, saldo: v, para: para.trim() || null, de: de.trim() || null, mensagem: mensagem.trim() || null, validade, telefone: telefone.replace(/\D/g, "") || null,
+    id: r.id, codigo: r.codigo, valor: vFinal, saldo: vFinal, item: deItem ? itemLimpo : null, usado: false,
+    para: para.trim() || null, de: de.trim() || null, mensagem: mensagem.trim() || null, validade, telefone: telefone.replace(/\D/g, "") || null,
   });
 
   async function vender() {
@@ -254,15 +281,41 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
           <button type="button" onClick={onFechar} aria-label="Fechar" className="btn-icone">✕</button>
         </div>
 
-        <label className="block text-xs text-texto-suave">Valor do vale</label>
-        <div className="mt-1 flex flex-wrap gap-2">
-          {SUGESTOES.map((s) => (
-            <button key={s} type="button" onClick={() => setValor(String(s))} className={`min-h-11 rounded-controle border px-4 text-sm font-semibold ${v === s ? "border-primaria bg-primaria/10 text-texto" : "border-borda-forte text-texto-suave"}`}>
-              {brl(s).replace(",00", "")}
+        <p className="text-xs text-texto-suave">O presente é</p>
+        <div className="mt-1 grid grid-cols-2 gap-2">
+          {([["valor", "Um valor em reais"], ["item", "Um item (sem mostrar valor)"]] as const).map(([m, nome]) => (
+            <button key={m} type="button" aria-pressed={modo === m} onClick={() => { setModo(m); setErro(null); }} className={`min-h-11 rounded-controle border px-3 text-sm font-semibold ${modo === m ? "border-primaria bg-destaque text-texto" : "border-borda-forte text-texto-suave"}`}>
+              {nome}
             </button>
           ))}
-          <input aria-label="outro valor" value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" placeholder="outro valor" className={`${campo} w-32 flex-1 text-base`} />
         </div>
+
+        {deItem ? (
+          <>
+            <label className="mt-3 block text-xs text-texto-suave">O que a pessoa ganha (sai no vale, no lugar do valor)
+              <input value={item} onChange={(e) => { setItem(e.target.value.slice(0, ITEM_MAX)); setErro(null); }} placeholder="ex.: 1 rodízio de pizza para 2 pessoas" className={`${campo} mt-1 text-base`} />
+            </label>
+            {cortesia ? (
+              <p className="mt-2 text-xs text-texto-suave">Cortesia de item: não precisa de valor.</p>
+            ) : (
+              <label className="mt-3 block text-xs text-texto-suave">Quanto o cliente paga por ele (não aparece no vale)
+                <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" placeholder="ex.: 139,80" className={`${campo} mt-1 text-base`} />
+              </label>
+            )}
+          </>
+        ) : (
+          <>
+            <label className="mt-3 block text-xs text-texto-suave">Valor do vale</label>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {SUGESTOES.map((s) => (
+                <button key={s} type="button" onClick={() => setValor(String(s))} className={`min-h-11 rounded-controle border px-4 text-sm font-semibold ${v === s ? "border-primaria bg-primaria/10 text-texto" : "border-borda-forte text-texto-suave"}`}>
+                  {brl(s).replace(",00", "")}
+                </button>
+              ))}
+              <input aria-label="outro valor" value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" placeholder="outro valor" className={`${campo} w-32 flex-1 text-base`} />
+            </div>
+          </>
+        )}
 
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="block text-xs text-texto-suave">Para quem (sai no cartão)
@@ -295,7 +348,7 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
             Cortesia (a casa dá)
           </button>
         </div>
-        {!cortesia && fiado && <EscolherCliente cliente={cliente} onEscolher={setCliente} valor={v} />}
+        {!cortesia && fiado && <EscolherCliente cliente={cliente} onEscolher={setCliente} valor={vFinal} />}
         {cortesia && (
           <label className="mt-3 block text-xs text-texto-suave">Motivo da cortesia
             <input value={motivo} onChange={(e) => { setMotivo(e.target.value.slice(0, 200)); setErro(null); }} placeholder="ex.: sorteio do Instagram, brinde de aniversário" className={`${campo} mt-1`} />
@@ -322,10 +375,13 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
             />
           ) : (
             <BotaoAcao aoClicar={vender} disabled={!pronto} className="flex min-h-12 w-full items-center justify-center rounded-controle bg-emerald-600 px-4 text-base font-bold text-white disabled:opacity-40">
-              {cortesia ? (!(v > 0) ? "Informe o valor" : !motivoOk ? "Escreva o motivo da cortesia" : `Dar o vale de ${brl(v)} como cortesia`) : !pronto ? (v > 0 && fiado ? "Escolha o cliente" : "Informe o valor") : fiado ? `Lançar ${brl(v)} no saldo de ${cliente?.nome.split(" ")[0]} — gerar o vale` : `Recebi ${brl(v)} — gerar o vale`}
+              {falta ?? (cortesia
+                ? (semValor ? "Dar o vale deste item como cortesia" : `Dar o vale de ${brl(v)} como cortesia`)
+                : fiado ? `Lançar ${brl(v)} no saldo de ${cliente?.nome.split(" ")[0]} — gerar o vale` : `Recebi ${brl(v)} — gerar o vale`)}
             </BotaoAcao>
           )}
           <p className="mt-2 text-xs text-texto-fraco">
+            {deItem && "No vale sai o item, sem valor, e ele vale uma vez: quando for usado, o caixa lança quanto esse item custa na conta. "}
             {cortesia ? "Não entra dinheiro no caixa nem no faturamento. O vale fica registrado em Cortesias e vales, com o motivo." : fiado ? "O valor vai pra conta do cliente (Saldo cliente) e ele paga depois. Quando o vale for usado, não conta de novo." : "O valor entra no caixa de hoje como venda. Quando o vale for usado, não conta de novo."}
           </p>
         </div>
@@ -399,7 +455,7 @@ function EntregarVale({ v, onFechar }: { v: ValeCartao & { id: string; telefone:
   }, [v]);
 
   const nomeArquivo = `vale-presente-${formatarCodigo(v.codigo)}.png`;
-  const texto = `Olá${v.para ? `, ${v.para}` : ""}! Aqui está o seu vale-presente da Brasa: ${brl(v.valor)}, código ${formatarCodigo(v.codigo)}, válido até ${dataBR(v.validade)}. É só mostrar o código no caixa — dá pra usar aos poucos.`;
+  const texto = `Olá${v.para ? `, ${v.para}` : ""}! Aqui está o seu vale-presente da Brasa: ${v.item ? v.item : brl(v.valor)}, código ${formatarCodigo(v.codigo)}, válido até ${dataBR(v.validade)}. É só mostrar o código no caixa — ${v.item ? "vale uma vez" : "dá pra usar aos poucos"}.`;
   const zap = (v.telefone ?? "").replace(/\D/g, "");
   const zapNum = zap ? (zap.startsWith("55") ? zap : `55${zap}`) : "";
   const linkZap = `https://web.whatsapp.com/send?${zapNum ? `phone=${zapNum}&` : ""}text=${encodeURIComponent(texto)}`;
