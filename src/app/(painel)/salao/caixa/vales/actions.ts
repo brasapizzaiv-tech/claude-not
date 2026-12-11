@@ -9,7 +9,7 @@ import { exigirAcesso } from "@/lib/permissoes-server";
 import { naoEntraNoCaixa, tipoDe } from "@/lib/formas-pagamento";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
 import { camposTefDoMov, registrarTefDaVenda, type TefDaVenda } from "@/lib/tef-venda-server";
-import { dataBR, formatarCodigo, gerarCodigoVale, ITEM_MAX, normalizarCodigo, validadePadrao, type ValeCartao } from "@/lib/vale-presente";
+import { dataBR, formatarCodigo, gerarCodigoVale, ITEM_MAX, LOTE_MAX, normalizarCodigo, validadePadrao, type ValeCartao } from "@/lib/vale-presente";
 import { explicarErro } from "@/lib/erro-amigavel";
 import { conferirFormasEspeciais, lancarFormasEspeciais } from "@/lib/pagamento-especial";
 
@@ -41,6 +41,13 @@ export type DadosVenda = {
    * na cortesia de item não precisa de valor.
    */
   item?: string;
+  /**
+   * Vários vales iguais na mesma venda (11/12/2026): cada um com o seu código,
+   * um pagamento só pelo total. `valor` é o de CADA vale.
+   */
+  quantidade?: number;
+  /** O cartão sai com um espaço em branco pra escrever o nome à mão. */
+  nomeEmBranco?: boolean;
 };
 
 /**
@@ -52,6 +59,9 @@ export type DadosVenda = {
  * valor escrito, e sim o que a pessoa ganhou. O item vai no lugar do valor; na
  * venda o valor continua sendo o que o cliente paga (entra no caixa), e na
  * cortesia de item o valor fica zero.
+ * Lote (mesmo dia): `quantidade` vales iguais, um movimento só no caixa pelo
+ * total (ou um lançamento só no Saldo cliente). Se algo falhar no meio, não
+ * fica vale nem movimento.
  */
 export async function venderValePresente(d: DadosVenda) {
   await exigirAcesso("/salao");
@@ -66,6 +76,10 @@ export async function venderValePresente(d: DadosVenda) {
   if (!semValor && (!(valor > 0) || valor > 10000)) {
     return { ok: false as const, mensagem: item ? "Informe quanto o cliente paga pelo vale." : "Informe o valor do vale." };
   }
+  const qtd = Math.round(Number(d.quantidade ?? 1));
+  if (!(qtd >= 1) || qtd > LOTE_MAX) return { ok: false as const, mensagem: `Dá pra gerar de 1 a ${LOTE_MAX} vales por vez.` };
+  // O que entra no caixa (ou na conta do cliente): todos os vales juntos.
+  const total = r2(valor * qtd);
   const motivo = (d.motivo || "").trim().slice(0, 200);
   if (cortesia && motivo.length < 3) return { ok: false as const, mensagem: "Escreva o motivo da cortesia (pelo menos 3 letras)." };
   if (!cortesia && !d.forma) return { ok: false as const, mensagem: "Escolha como o cliente pagou." };
@@ -83,62 +97,75 @@ export async function venderValePresente(d: DadosVenda) {
   // Saldo cliente (pedido do Rafael, 04/12/2026): confere cliente e limite antes de criar o vale.
   const fiado = tipo === "saldo";
   if (fiado) {
-    const conf = await conferirFormasEspeciais(supabase, { pagamentos: [{ forma, valor }], clienteId: d.clienteId ?? null, formas: formasT });
+    const conf = await conferirFormasEspeciais(supabase, { pagamentos: [{ forma, valor: total }], clienteId: d.clienteId ?? null, formas: formasT });
     if (!conf.ok) return { ok: false as const, mensagem: conf.mensagem };
   }
 
   const limpo = (s: string, n: number) => (s || "").trim().slice(0, n) || null;
-  let vale: { id: string; codigo: string } | null = null;
-  for (let i = 0; i < 5 && !vale; i++) {
-    const { data, error } = await supabase.from("vales_presente").insert({
-      codigo: gerarCodigoVale(),
-      valor,
-      saldo: valor,
-      item,
-      para_nome: limpo(d.para, 80),
-      de_nome: limpo(d.de, 80),
-      mensagem: limpo(d.mensagem, 200),
-      telefone: limpo((d.telefone || "").replace(/\D/g, ""), 15),
-      validade,
-      forma_pagamento: forma,
-      caixa_id: caixaId,
-    }).select("id, codigo").single();
-    if (data) vale = data as { id: string; codigo: string };
-    else if (error && !/duplicate|unique/i.test(error.message)) return { ok: false as const, mensagem: explicarErro(error) };
+  const para = limpo(d.para, 80);
+  const lote = qtd > 1 ? crypto.randomUUID() : null;
+  const vales: { id: string; codigo: string }[] = [];
+  const desfazerVales = async () => { if (vales.length) await supabase.from("vales_presente").delete().in("id", vales.map((v) => v.id)); };
+  for (let n = 0; n < qtd; n++) {
+    let vale: { id: string; codigo: string } | null = null;
+    for (let i = 0; i < 5 && !vale; i++) {
+      const { data, error } = await supabase.from("vales_presente").insert({
+        codigo: gerarCodigoVale(),
+        valor,
+        saldo: valor,
+        item,
+        para_nome: para,
+        // Sem nome e com o espaço pedido: o cartão sai com "Para" e o lugar de escrever.
+        nome_em_branco: !para && d.nomeEmBranco === true,
+        lote,
+        de_nome: limpo(d.de, 80),
+        mensagem: limpo(d.mensagem, 200),
+        telefone: limpo((d.telefone || "").replace(/\D/g, ""), 15),
+        validade,
+        forma_pagamento: forma,
+        caixa_id: caixaId,
+      }).select("id, codigo").single();
+      if (data) vale = data as { id: string; codigo: string };
+      else if (error && !/duplicate|unique/i.test(error.message)) { await desfazerVales(); return { ok: false as const, mensagem: explicarErro(error) }; }
+    }
+    if (!vale) { await desfazerVales(); return { ok: false as const, mensagem: "Não consegui gerar o código. Tente de novo." }; }
+    vales.push(vale);
   }
-  if (!vale) return { ok: false as const, mensagem: "Não consegui gerar o código. Tente de novo." };
 
+  const primeiro = formatarCodigo(vales[0].codigo);
+  const rotulo = qtd > 1 ? `${qtd} vales-presente (${primeiro} e mais ${qtd - 1})` : `Vale-presente ${primeiro}`;
+  const complemento = `${item ? ` · ${item}` : ""}${para ? ` · ${para.slice(0, 60)}` : ""}${qtd > 1 && d.de?.trim() ? ` · de ${d.de.trim().slice(0, 40)}` : ""}`;
   const tef = cortesia ? null : d.tef ?? null;
   const { data: mov, error: eMov } = await supabase.from("pdv_caixa_mov").insert({
     caixa_id: caixaId,
     // Cortesia: movimento próprio, fora do caixa e do faturamento (como a conta dada).
     tipo: cortesia ? "cortesia" : "venda",
-    descricao: `Vale-presente ${formatarCodigo(vale.codigo)}${item ? ` · ${item}` : ""}${d.para.trim() ? ` · ${d.para.trim().slice(0, 60)}` : ""}`,
+    descricao: `${rotulo}${complemento}`.slice(0, 200),
     forma_pagamento: forma,
-    valor,
+    valor: total,
     comanda_id: null,
     ...(cortesia ? { observacao: motivo } : {}),
     ...camposTefDoMov(tef),
   }).select("id").maybeSingle();
   if (eMov) {
-    await supabase.from("vales_presente").delete().eq("id", vale.id);
+    await desfazerVales();
     return { ok: false as const, mensagem: explicarErro(eMov) };
   }
   const movId = (mov as { id?: string } | null)?.id ?? null;
   if (fiado) {
-    const esp = await lancarFormasEspeciais(supabase, { pagamentos: [{ forma, valor }], clienteId: d.clienteId ?? null, rotulo: `vale-presente ${formatarCodigo(vale.codigo)}`, caixaId, formas: formasT });
+    const esp = await lancarFormasEspeciais(supabase, { pagamentos: [{ forma, valor: total }], clienteId: d.clienteId ?? null, rotulo: rotulo.toLowerCase(), caixaId, formas: formasT });
     if (!esp.ok) {
       if (movId) await supabase.from("pdv_caixa_mov").delete().eq("id", movId);
-      await supabase.from("vales_presente").delete().eq("id", vale.id);
+      await desfazerVales();
       return { ok: false as const, mensagem: esp.mensagem };
     }
   }
-  await supabase.from("vales_presente").update({ caixa_mov_id: movId }).eq("id", vale.id);
-  const tefTransacaoId = tef ? await registrarTefDaVenda(supabase, { caixaId, movId, comandaIds: [], valor, tef }) : null;
+  await supabase.from("vales_presente").update({ caixa_mov_id: movId }).in("id", vales.map((v) => v.id));
+  const tefTransacaoId = tef ? await registrarTefDaVenda(supabase, { caixaId, movId, comandaIds: [], valor: total, tef }) : null;
 
   revalidatePath("/salao/caixa");
   revalidatePath("/salao/caixa/vales");
-  return { ok: true as const, id: vale.id, codigo: vale.codigo, tefTransacaoId };
+  return { ok: true as const, id: vales[0].id, codigo: vales[0].codigo, vales, lote, tefTransacaoId };
 }
 
 export type ValeConsulta = ValeCartao & { id: string; status: string; vencido: boolean; item: string | null; usado: boolean };
@@ -166,13 +193,15 @@ export async function consultarVale(codigo: string): Promise<{ ok: true; vale: V
 }
 
 /** Manda o cupom do vale pra térmica do caixa (a mesma da NFC-e). */
-export async function imprimirValeCaixa(id: string) {
+export async function imprimirValeCaixa(id: string | string[]) {
   await exigirAcesso("/salao");
+  const vales = (Array.isArray(id) ? id : [id]).slice(0, LOTE_MAX);
+  if (vales.length === 0) return { ok: false as const, mensagem: "Nenhum vale pra imprimir." };
   const supabase = await createClient();
   const { data: imps } = await supabase.from("impressoras").select("id").eq("ativo", true).eq("recebe_nfce", true);
   const ids = ((imps as { id: string }[]) ?? []).map((i) => i.id);
   if (ids.length === 0) return { ok: false as const, mensagem: "Nenhuma impressora do caixa (a que recebe NFC-e) marcada na Central de Impressões." };
-  const { error } = await supabase.from("impressao_fila").insert(ids.map((impressora_id) => ({ tipo: "vale", ref_id: id, impressora_id })));
+  const { error } = await supabase.from("impressao_fila").insert(vales.flatMap((ref_id) => ids.map((impressora_id) => ({ tipo: "vale", ref_id, impressora_id }))));
   if (error) return { ok: false as const, mensagem: explicarErro(error) };
   return { ok: true as const };
 }

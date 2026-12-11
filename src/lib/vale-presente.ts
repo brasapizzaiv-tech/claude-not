@@ -52,9 +52,13 @@ export type ValeCartao = {
   item?: string | null;
   /** Vale de item: já foi usado. */
   usado?: boolean;
+  /** Sem nome, com um espaço claro no cartão pra escrever à mão. */
+  nomeEmBranco?: boolean;
 };
 
 export const ITEM_MAX = 80;
+/** Quantos vales iguais dá pra gerar numa venda só. */
+export const LOTE_MAX = 60;
 
 /** O vale ainda tem o que usar? (de valor: saldo; de item: não foi usado). */
 export const valeTemUso = (v: { item?: string | null; usado?: boolean; saldo: number }) =>

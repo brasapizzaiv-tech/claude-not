@@ -191,7 +191,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   } else if (job.tipo === "vale") {
     // Vale-presente (ref_id = vales_presente.id), pra entregar em mãos.
     const [{ data: v }, { data: impV }] = await Promise.all([
-      admin.from("vales_presente").select("codigo, valor, saldo, para_nome, de_nome, mensagem, validade, item, usado_em").eq("id", job.ref_id).eq("empresa_id", empresaId).maybeSingle(),
+      admin.from("vales_presente").select("codigo, valor, saldo, para_nome, de_nome, mensagem, validade, item, usado_em, nome_em_branco").eq("id", job.ref_id).eq("empresa_id", empresaId).maybeSingle(),
       job.impressora_id
         ? admin.from("impressoras").select("comanda_config").eq("id", job.impressora_id).maybeSingle()
         : Promise.resolve({ data: null }),
@@ -207,6 +207,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       validade: v.validade as string,
       item: (v.item as string) || null,
       usado: !!v.usado_em,
+      nomeEmBranco: v.nome_em_branco === true,
     };
     const largV = larguraUtil(((impV as { comanda_config?: { largura?: number } | null } | null)?.comanda_config?.largura) ?? 80);
     if (formato === "escpos") {

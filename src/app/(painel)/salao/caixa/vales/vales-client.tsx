@@ -4,11 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icone } from "@/components/icone";
 import { BotaoAcao } from "@/components/enviar";
-import { avisar, perguntar } from "@/components/dialogo";
+import { avisar, confirmar, perguntar } from "@/components/dialogo";
 import { CobrarPinpad, useAgenteTef } from "@/components/cobrar-pinpad";
 import { tefDoTipo, type FormaOpcao } from "@/lib/formas-pagamento";
-import { dataBR, formatarCodigo, ITEM_MAX, validadePadrao, valeTemUso, type ValeCartao } from "@/lib/vale-presente";
-import { cartaoValePng, desenharCartaoVale, imprimirCartaoVale } from "@/lib/vale-cartao-imagem";
+import { dataBR, formatarCodigo, ITEM_MAX, LOTE_MAX, validadePadrao, valeTemUso, type ValeCartao } from "@/lib/vale-presente";
+import { cartaoValeImagem, imprimirCartoesVale, type PapelCartao } from "@/lib/vale-cartao-imagem";
 import { cancelarVale, estornarUsoVale, imprimirValeCaixa, prorrogarVale, venderValePresente } from "./actions";
 import { Janela } from "@/components/janela";
 import { buscarClientesCaixa } from "../../actions";
@@ -19,6 +19,8 @@ export type ValeLinha = ValeCartao & {
   forma: string | null;
   /** Vale dado pela casa (ninguém pagou). */
   cortesia: boolean;
+  /** Vários vales iguais gerados numa venda só (ex.: uma empresa que leva 20). */
+  lote: string | null;
   status: string;
   canceladoMotivo: string | null;
   criadoEm: string;
@@ -30,6 +32,8 @@ const num = (s: string) => Number(String(s).replace(/\./g, "").replace(",", ".")
 const hojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 const campo = "campo w-full";
+/** O que a janela de entregar precisa de cada vale. */
+type ValeEntrega = ValeCartao & { id: string; telefone: string | null };
 const btnLinha = "flex min-h-11 items-center justify-center gap-1.5 rounded-controle border border-borda-forte px-3 text-sm font-medium text-texto-suave transition hover:bg-superficie-suave";
 
 export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vales: ValeLinha[]; formas: FormaOpcao[]; caixaAberto: boolean; buscaInicial: string }) {
@@ -38,7 +42,7 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
   const [todos, setTodos] = useState(false);
   const [abertoId, setAbertoId] = useState<string | null>(null);
   const [vendendo, setVendendo] = useState(false);
-  const [entrega, setEntrega] = useState<(ValeCartao & { id: string; telefone: string | null }) | null>(null);
+  const [entrega, setEntrega] = useState<ValeEntrega[] | null>(null);
   const hoje = hojeSP();
 
   const valendo = (v: ValeLinha) => v.status === "ativo" && valeTemUso(v) && v.validade >= hoje;
@@ -120,7 +124,7 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
                     <span className="font-mono text-base font-bold tracking-wider text-texto">{formatarCodigo(v.codigo)}</span>
                     <span className="min-w-0 flex-1 truncate text-sm text-texto-suave">
                       {v.item && <b className="font-semibold text-texto">{v.item} · </b>}
-                      {v.para ? `Para ${v.para}` : "Sem nome"}{v.de ? ` · de ${v.de}` : ""}
+                      {v.para ? `Para ${v.para}` : v.nomeEmBranco ? "Nome à mão" : "Sem nome"}{v.de ? ` · de ${v.de}` : ""}
                     </span>
                     {v.cortesia && <span className="pilula">cortesia</span>}
                     <span className="text-sm text-texto-suave">válido até {dataBR(v.validade)}</span>
@@ -135,7 +139,7 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
                       {!v.item && v.saldo < v.valor - 0.005 && <span className="block text-xs text-texto-fraco">de {brl(v.valor)}</span>}
                     </span>
                   </button>
-                  {aberto && <Detalhe v={v} hoje={hoje} onEntregar={() => setEntrega(v)} />}
+                  {aberto && <Detalhe v={v} hoje={hoje} doLote={v.lote ? vales.filter((x) => x.lote === v.lote) : []} onEntregar={(vs) => setEntrega(vs)} />}
                 </li>
               );
             })}
@@ -147,15 +151,16 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
         <VenderVale
           formas={formas}
           onFechar={() => setVendendo(false)}
-          onVendido={(v) => { setVendendo(false); setEntrega(v); router.refresh(); }}
+          onVendido={(vs) => { setVendendo(false); setEntrega(vs); router.refresh(); }}
         />
       )}
-      {entrega && <EntregarVale v={entrega} onFechar={() => setEntrega(null)} />}
+      {entrega && entrega.length === 1 && <EntregarVale v={entrega[0]} onFechar={() => setEntrega(null)} />}
+      {entrega && entrega.length > 1 && <EntregarLote vales={entrega} onFechar={() => setEntrega(null)} />}
     </>
   );
 }
 
-function Detalhe({ v, hoje, onEntregar }: { v: ValeLinha; hoje: string; onEntregar: () => void }) {
+function Detalhe({ v, hoje, doLote, onEntregar }: { v: ValeLinha; hoje: string; doLote: ValeLinha[]; onEntregar: (vs: ValeEntrega[]) => void }) {
   const router = useRouter();
   const ativo = v.status === "ativo";
   const devolvidos = new Set(v.usos.filter((u) => u.tipo === "estorno").map((u) => (u.obs ?? "").match(/^uso:([0-9a-f-]{36})/)?.[1]).filter(Boolean));
@@ -186,6 +191,8 @@ function Detalhe({ v, hoje, onEntregar }: { v: ValeLinha; hoje: string; onEntreg
       <div className="grid gap-1 text-texto-suave sm:grid-cols-2">
         <p>{v.cortesia ? "Dado como cortesia em" : "Vendido em"} {quando(v.criadoEm)}{!v.cortesia && v.forma ? ` · ${v.forma}` : ""}{v.valor > 0 ? ` · ${brl(v.valor)}` : ""}</p>
         {v.item && <p className="sm:col-span-2">Vale de item: <b className="text-texto">{v.item}</b>. No vale não aparece valor, e ele vale uma vez só.</p>}
+        {doLote.length > 1 && <p className="sm:col-span-2">Faz parte de um lote de {doLote.length} vales iguais, gerados juntos.</p>}
+        {v.nomeEmBranco && !v.para && <p className="sm:col-span-2">Sem nome: o cartão sai com um espaço em branco pra escrever à mão.</p>}
         {v.telefone && <p>WhatsApp {v.telefone}</p>}
         {v.mensagem && <p role="status" className="italic sm:col-span-2">“{v.mensagem}”</p>}
         {v.status === "cancelado" && <p className="text-urgente-texto sm:col-span-2">Cancelado: {v.canceladoMotivo}</p>}
@@ -208,7 +215,12 @@ function Detalhe({ v, hoje, onEntregar }: { v: ValeLinha; hoje: string; onEntreg
         </ul>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onEntregar} className={btnLinha}><Icone nome="presente" tamanho={15} /> Cartão, imagem e cupom</button>
+        <button type="button" onClick={() => onEntregar([v])} className={btnLinha}><Icone nome="presente" tamanho={15} /> Cartão, imagem e cupom</button>
+        {doLote.length > 1 && (
+          <button type="button" onClick={() => onEntregar([...doLote].filter((x) => x.status === "ativo").sort((a, b) => a.criadoEm.localeCompare(b.criadoEm)))} className={btnLinha}>
+            <Icone nome="imprimir" tamanho={15} /> Imprimir o lote inteiro
+          </button>
+        )}
         {ativo && <BotaoAcao aoClicar={prorrogar} className={btnLinha}><Icone nome="agenda" tamanho={15} /> Prorrogar validade</BotaoAcao>}
         {ativo && <BotaoAcao aoClicar={cancelar} className={`${btnLinha} text-urgente-texto`}>Cancelar vale</BotaoAcao>}
       </div>
@@ -218,7 +230,7 @@ function Detalhe({ v, hoje, onEntregar }: { v: ValeLinha; hoje: string; onEntreg
 
 const SUGESTOES = [50, 100, 150, 200];
 
-function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onFechar: () => void; onVendido: (v: ValeCartao & { id: string; telefone: string | null }) => void }) {
+function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onFechar: () => void; onVendido: (vs: ValeEntrega[]) => void }) {
   const [valor, setValor] = useState("");
   // Vale de item (11/12/2026): no vale sai o que a pessoa ganhou, sem valor.
   const [modo, setModo] = useState<"valor" | "item">("valor");
@@ -234,8 +246,17 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
   const [forma, setForma] = useState(formas[0]?.nome ?? "");
   const [erro, setErro] = useState<string | null>(null);
   const agenteTef = useAgenteTef();
-  const vendido = useRef<{ id: string; codigo: string } | null>(null);
+  const vendido = useRef<{ id: string; codigo: string }[] | null>(null);
   const v = Math.round(num(valor) * 100) / 100;
+  // Vários vales iguais numa venda só (11/12/2026: uma empresa leva um lote
+  // pra dar aos clientes dela e escreve o nome de cada um depois).
+  const [qtd, setQtd] = useState("1");
+  const n = Math.min(LOTE_MAX, Math.max(1, Math.round(Number(qtd) || 1)));
+  const varios = n > 1;
+  // Espaço em branco pro nome: sem escolha, vem ligado no lote.
+  const [emBranco, setEmBranco] = useState<boolean | null>(null);
+  const semNome = !para.trim();
+  const brancoEf = semNome && (emBranco ?? varios);
   const tipo = formas.find((f) => f.nome === forma)?.tipo ?? "outro";
   const tef = tefDoTipo(tipo);
   // Saldo cliente: o vale vai pra conta do cliente (paga depois).
@@ -248,6 +269,9 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
   // Cortesia de item não tem valor (ninguém pagou e o vale não mostra valor).
   const semValor = deItem && cortesia;
   const vFinal = semValor ? 0 : v;
+  /** O que entra no caixa (ou na conta do cliente): todos os vales juntos. */
+  const total = Math.round(vFinal * n * 100) / 100;
+  const osVales = varios ? `os ${n} vales` : "o vale";
   const valorOk = semValor || v > 0;
   const pronto = (!deItem || itemOk) && valorOk && (cortesia ? motivoOk : !!forma && (!fiado || !!cliente));
   // O que falta, na ordem em que a pessoa preenche (vira o texto do botão).
@@ -257,20 +281,20 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
     : !cortesia && fiado && !cliente ? "Escolha o cliente"
     : null;
 
-  const comum = () => ({ valor: vFinal, para, de, mensagem, telefone, validade, ...(deItem ? { item: itemLimpo } : {}) });
+  const comum = () => ({ valor: vFinal, para, de, mensagem, telefone: varios ? "" : telefone, validade, quantidade: n, nomeEmBranco: brancoEf, ...(deItem ? { item: itemLimpo } : {}) });
   const dados = () => cortesia
     ? { ...comum(), forma: "", cortesia: true, motivo: motivo.trim() }
     : { ...comum(), forma, clienteId: fiado ? cliente?.id ?? null : null };
-  const cartao = (r: { id: string; codigo: string }) => ({
-    id: r.id, codigo: r.codigo, valor: vFinal, saldo: vFinal, item: deItem ? itemLimpo : null, usado: false,
-    para: para.trim() || null, de: de.trim() || null, mensagem: mensagem.trim() || null, validade, telefone: telefone.replace(/\D/g, "") || null,
-  });
+  const cartoes = (rs: { id: string; codigo: string }[]): ValeEntrega[] => rs.map((r) => ({
+    id: r.id, codigo: r.codigo, valor: vFinal, saldo: vFinal, item: deItem ? itemLimpo : null, usado: false, nomeEmBranco: brancoEf,
+    para: para.trim() || null, de: de.trim() || null, mensagem: mensagem.trim() || null, validade, telefone: varios ? null : telefone.replace(/\D/g, "") || null,
+  }));
 
   async function vender() {
     setErro(null);
     const r = await venderValePresente(dados());
     if (!r.ok) { setErro(r.mensagem); return; }
-    onVendido(cartao(r));
+    onVendido(cartoes(r.vales));
   }
 
   return (
@@ -317,21 +341,40 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
           </>
         )}
 
+        <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-1">
+          <label className="block text-xs text-texto-suave">Quantos vales iguais
+            <input type="number" min={1} max={LOTE_MAX} value={qtd} onChange={(e) => { setQtd(e.target.value); setErro(null); }} onBlur={() => setQtd(String(n))} inputMode="numeric" className={`${campo} mt-1 w-28 text-base`} />
+          </label>
+          <p className="min-w-0 flex-1 pb-2.5 text-xs text-texto-suave">
+            {varios
+              ? <>Cada um com o seu código.{total > 0 && <> Total: <b className="font-numero text-sm text-texto">{brl(total)}</b> ({n} × {brl(vFinal)}).</>}</>
+              : `Pra uma empresa que leva vários de uma vez, ponha a quantidade (até ${LOTE_MAX}).`}
+          </p>
+        </div>
+
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs text-texto-suave">Para quem (sai no cartão)
-            <input value={para} onChange={(e) => setPara(e.target.value.slice(0, 80))} placeholder="ex.: Ana Paula" className={`${campo} mt-1`} />
+          <label className="block text-xs text-texto-suave">{varios ? "Para quem (o mesmo nome em todos)" : "Para quem (sai no cartão)"}
+            <input value={para} onChange={(e) => setPara(e.target.value.slice(0, 80))} placeholder={varios ? "deixe vazio pra escrever depois" : "ex.: Ana Paula"} className={`${campo} mt-1`} />
           </label>
           <label className="block text-xs text-texto-suave">De quem
             <input value={de} onChange={(e) => setDe(e.target.value.slice(0, 80))} placeholder="ex.: João" className={`${campo} mt-1`} />
           </label>
         </div>
+        {semNome && (
+          <label className="mt-2 flex min-h-11 items-center gap-2 text-sm text-texto-suave">
+            <input type="checkbox" checked={brancoEf} onChange={(e) => setEmBranco(e.target.checked)} />
+            Deixar um espaço em branco no vale pra escrever o nome à mão
+          </label>
+        )}
         <label className="mt-3 block text-xs text-texto-suave">Recado (opcional)
           <input value={mensagem} onChange={(e) => setMensagem(e.target.value.slice(0, 200))} placeholder="ex.: Feliz aniversário!" className={`${campo} mt-1`} />
         </label>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs text-texto-suave">WhatsApp pra mandar (opcional)
-            <input value={telefone} onChange={(e) => setTelefone(e.target.value.slice(0, 20))} inputMode="tel" placeholder="(51) 99999-9999" className={`${campo} mt-1`} />
-          </label>
+          {!varios && (
+            <label className="block text-xs text-texto-suave">WhatsApp pra mandar (opcional)
+              <input value={telefone} onChange={(e) => setTelefone(e.target.value.slice(0, 20))} inputMode="tel" placeholder="(51) 99999-9999" className={`${campo} mt-1`} />
+            </label>
+          )}
           <label className="block text-xs text-texto-suave">Válido até
             <input type="date" value={validade} min={hojeSP()} onChange={(e) => setValidade(e.target.value)} className={`${campo} mt-1`} />
           </label>
@@ -348,7 +391,7 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
             Cortesia (a casa dá)
           </button>
         </div>
-        {!cortesia && fiado && <EscolherCliente cliente={cliente} onEscolher={setCliente} valor={vFinal} />}
+        {!cortesia && fiado && <EscolherCliente cliente={cliente} onEscolher={setCliente} valor={total} />}
         {cortesia && (
           <label className="mt-3 block text-xs text-texto-suave">Motivo da cortesia
             <input value={motivo} onChange={(e) => { setMotivo(e.target.value.slice(0, 200)); setErro(null); }} placeholder="ex.: sorteio do Instagram, brinde de aniversário" className={`${campo} mt-1`} />
@@ -361,23 +404,25 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
           {!cortesia && tef && agenteTef ? (
             <CobrarPinpad
               tipo={tef}
-              valor={v}
+              valor={total}
               agente={agenteTef}
-              conta="Venda de vale-presente"
+              conta={varios ? `Venda de ${n} vales-presente` : "Venda de vale-presente"}
               desabilitado={!pronto}
               aoAprovar={async (t) => {
                 const r = await venderValePresente({ ...dados(), tef: t });
                 if (!r.ok) return { ok: false, mensagem: r.mensagem };
-                vendido.current = { id: r.id, codigo: r.codigo };
+                vendido.current = r.vales;
                 return { ok: true, transacaoId: r.tefTransacaoId };
               }}
-              aoTerminar={() => { if (vendido.current) onVendido(cartao(vendido.current)); }}
+              aoTerminar={() => { if (vendido.current) onVendido(cartoes(vendido.current)); }}
             />
           ) : (
             <BotaoAcao aoClicar={vender} disabled={!pronto} className="flex min-h-12 w-full items-center justify-center rounded-controle bg-emerald-600 px-4 text-base font-bold text-white disabled:opacity-40">
               {falta ?? (cortesia
-                ? (semValor ? "Dar o vale deste item como cortesia" : `Dar o vale de ${brl(v)} como cortesia`)
-                : fiado ? `Lançar ${brl(v)} no saldo de ${cliente?.nome.split(" ")[0]} — gerar o vale` : `Recebi ${brl(v)} — gerar o vale`)}
+                ? (varios
+                  ? (semValor ? `Dar os ${n} vales deste item como cortesia` : `Dar os ${n} vales de ${brl(v)} como cortesia`)
+                  : (semValor ? "Dar o vale deste item como cortesia" : `Dar o vale de ${brl(v)} como cortesia`))
+                : fiado ? `Lançar ${brl(total)} no saldo de ${cliente?.nome.split(" ")[0]} — gerar ${osVales}` : `Recebi ${brl(total)} — gerar ${osVales}`)}
             </BotaoAcao>
           )}
           <p className="mt-2 text-xs text-texto-fraco">
@@ -450,18 +495,19 @@ function EntregarVale({ v, onFechar }: { v: ValeCartao & { id: string; telefone:
 
   useEffect(() => {
     let vivo = true;
-    desenharCartaoVale(v).then((cv) => { if (vivo) setImg(cv.toDataURL("image/png")); }).catch(() => {});
-    return () => { vivo = false; };
+    let url: string | null = null;
+    cartaoValeImagem(v).then((b) => { if (vivo) { url = URL.createObjectURL(b); setImg(url); } }).catch(() => {});
+    return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
   }, [v]);
 
-  const nomeArquivo = `vale-presente-${formatarCodigo(v.codigo)}.png`;
+  const nomeArquivo = `vale-presente-${formatarCodigo(v.codigo)}.jpg`;
   const texto = `Olá${v.para ? `, ${v.para}` : ""}! Aqui está o seu vale-presente da Brasa: ${v.item ? v.item : brl(v.valor)}, código ${formatarCodigo(v.codigo)}, válido até ${dataBR(v.validade)}. É só mostrar o código no caixa — ${v.item ? "vale uma vez" : "dá pra usar aos poucos"}.`;
   const zap = (v.telefone ?? "").replace(/\D/g, "");
   const zapNum = zap ? (zap.startsWith("55") ? zap : `55${zap}`) : "";
   const linkZap = `https://web.whatsapp.com/send?${zapNum ? `phone=${zapNum}&` : ""}text=${encodeURIComponent(texto)}`;
 
   async function baixar() {
-    const b = await cartaoValePng(v);
+    const b = await cartaoValeImagem(v);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(b);
     a.download = nomeArquivo;
@@ -469,7 +515,7 @@ function EntregarVale({ v, onFechar }: { v: ValeCartao & { id: string; telefone:
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
   async function compartilhar() {
-    const arq = new File([await cartaoValePng(v)], nomeArquivo, { type: "image/png" });
+    const arq = new File([await cartaoValeImagem(v)], nomeArquivo, { type: "image/jpeg" });
     if (navigator.canShare?.({ files: [arq] })) {
       try { await navigator.share({ files: [arq], text: texto }); } catch { /* desistiu */ }
     } else {
@@ -481,7 +527,7 @@ function EntregarVale({ v, onFechar }: { v: ValeCartao & { id: string; telefone:
     const w = window.open("", "_blank");
     if (!w) { setAviso("O navegador bloqueou a janela. Libere pop-ups pra este site."); return; }
     w.document.write('<p style="font-family:Arial;padding:20px">Montando o cartão…</p>');
-    void imprimirCartaoVale(v, papel, w);
+    void imprimirCartoesVale([v], papel, w);
   }
   async function cupom() {
     const r = await imprimirValeCaixa(v.id);
@@ -496,7 +542,7 @@ function EntregarVale({ v, onFechar }: { v: ValeCartao & { id: string; telefone:
           <button type="button" onClick={onFechar} aria-label="Fechar" className="btn-icone">✕</button>
         </div>
         <div className="overflow-hidden rounded-controle bg-[#211915]" style={{ aspectRatio: "1480 / 1050" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- imagem gerada no navegador (data URL) */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- imagem gerada no navegador */}
           {img ? <img src={img} alt={`Cartão do vale ${formatarCodigo(v.codigo)}`} className="h-full w-full" /> : <div className="flex h-full items-center justify-center text-sm text-white/60">Desenhando o cartão…</div>}
         </div>
 
@@ -510,6 +556,84 @@ function EntregarVale({ v, onFechar }: { v: ValeCartao & { id: string; telefone:
           <button type="button" onClick={baixar} className={btnLinha}><Icone nome="baixar" tamanho={15} /> Só baixar a imagem</button>
         </div>
         <p className="mt-2 text-xs text-texto-fraco">No WhatsApp Web, anexe a imagem baixada na conversa (o texto já vai com o código).</p>
+        {aviso && <p role="status" className="mt-2 text-sm font-medium text-texto">{aviso}</p>}
+      </div>
+    </Janela>
+  );
+}
+
+// Lote (vários vales iguais): os códigos, e a impressão de todos de uma vez.
+function EntregarLote({ vales, onFechar }: { vales: ValeEntrega[]; onFechar: () => void }) {
+  const [img, setImg] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const n = vales.length;
+  const v0 = vales[0];
+
+  useEffect(() => {
+    let vivo = true;
+    let url: string | null = null;
+    cartaoValeImagem(v0).then((b) => { if (vivo) { url = URL.createObjectURL(b); setImg(url); } }).catch(() => {});
+    return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
+  }, [v0]);
+
+  async function cartoes(papel: PapelCartao) {
+    const w = window.open("", "_blank");
+    if (!w) { setAviso("O navegador bloqueou a janela. Libere pop-ups pra este site."); return; }
+    w.document.write(`<p style="font-family:Arial;padding:20px">Montando os ${n} cartões… pode levar um instante.</p>`);
+    setAviso(`Desenhando os ${n} cartões…`);
+    try {
+      await imprimirCartoesVale(vales, papel, w);
+      setAviso("Os cartões abriram em outra aba, já na tela de imprimir.");
+    } catch {
+      setAviso("Não consegui montar os cartões. Tente de novo.");
+    }
+  }
+  async function cupons() {
+    if (!(await confirmar(`Imprimir ${n} cupons na térmica do caixa?`, { detalhe: "Sai um cupom pra cada vale, um atrás do outro.", okTexto: `Imprimir os ${n}` }))) return;
+    const r = await imprimirValeCaixa(vales.map((v) => v.id));
+    setAviso(r.ok ? `Mandei os ${n} cupons pra impressora do caixa.` : r.mensagem);
+  }
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(vales.map((v) => formatarCodigo(v.codigo)).join("\n"));
+      setAviso("Códigos copiados.");
+    } catch {
+      setAviso("Não consegui copiar. Selecione os códigos na lista.");
+    }
+  }
+
+  return (
+    <Janela escuro="bg-black/60">
+      <div className="my-6 w-full max-w-2xl rounded-cartao bg-painel-cartao p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-bold text-texto">{n} vales iguais</h2>
+          <button type="button" onClick={onFechar} aria-label="Fechar" className="btn-icone">✕</button>
+        </div>
+        <p className="text-sm text-texto-suave">
+          {v0.item ? <b className="text-texto">{v0.item}</b> : <b className="text-texto">{brl(v0.valor)} cada</b>}
+          {" · "}{v0.para ? `para ${v0.para}` : v0.nomeEmBranco ? "nome em branco, pra escrever à mão" : "sem nome"} · válidos até {dataBR(v0.validade)}
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-[1.5fr_1fr]">
+          <div className="overflow-hidden rounded-controle bg-[#211915]" style={{ aspectRatio: "1480 / 1050" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- imagem gerada no navegador */}
+            {img ? <img src={img} alt={`Cartão do vale ${formatarCodigo(v0.codigo)}`} className="h-full w-full" /> : <div className="flex h-full items-center justify-center text-sm text-white/60">Desenhando o cartão…</div>}
+          </div>
+          <div className="min-w-0">
+            <p className="rotulo">Códigos</p>
+            <ul className="mt-1 max-h-56 overflow-y-auto rounded-controle bg-superficie-suave px-3 py-2 font-mono text-sm font-bold tracking-wider text-texto">
+              {vales.map((v) => <li key={v.id}>{formatarCodigo(v.codigo)}</li>)}
+            </ul>
+          </div>
+        </div>
+
+        <p className="mt-3 text-xs text-texto-suave">Como entregar:</p>
+        <div className="mt-1 grid gap-2 sm:grid-cols-2">
+          <BotaoAcao aoClicar={() => cartoes("a4x4")} className={btnLinha}><Icone nome="documento" tamanho={15} /> Imprimir os cartões, 4 por folha A4</BotaoAcao>
+          <BotaoAcao aoClicar={() => cartoes("a6")} className={btnLinha}><Icone nome="presente" tamanho={15} /> Imprimir os cartões, um por folha (A6)</BotaoAcao>
+          <BotaoAcao aoClicar={cupons} className={btnLinha}><Icone nome="imprimir" tamanho={15} /> Imprimir os cupons na térmica</BotaoAcao>
+          <BotaoAcao aoClicar={copiar} className={btnLinha}>Copiar os códigos</BotaoAcao>
+        </div>
+        <p className="mt-2 text-xs text-texto-fraco">Cada vale continua na lista com o seu código: abrindo um deles dá pra mandar a imagem dele pelo WhatsApp ou imprimir o lote de novo.</p>
         {aviso && <p role="status" className="mt-2 text-sm font-medium text-texto">{aviso}</p>}
       </div>
     </Janela>

@@ -11,6 +11,15 @@
 alter table public.vales_presente add column if not exists item text;
 alter table public.vales_presente add column if not exists usado_em timestamptz;
 
+-- Vários vales de uma vez (mesmo dia, 11/12/2026): uma empresa leva um lote pra
+-- dar aos clientes dela e paga tudo junto (em geral no Saldo cliente). Todos os
+-- vales da mesma venda levam o mesmo `lote`, pra imprimir juntos depois.
+-- `nome_em_branco`: o cartão sai com um espaço claro escrito "Para", pra quem
+-- deu o presente escrever o nome à mão.
+alter table public.vales_presente add column if not exists lote uuid;
+alter table public.vales_presente add column if not exists nome_em_branco boolean not null default false;
+create index if not exists vales_presente_lote_idx on public.vales_presente (lote) where lote is not null;
+
 -- O valor só pode ser zero no vale de item (cortesia sem valor).
 alter table public.vales_presente drop constraint if exists vales_presente_valor_check;
 alter table public.vales_presente add constraint vales_presente_valor_check

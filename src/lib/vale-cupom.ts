@@ -31,6 +31,7 @@ export function gerarValeEscPos(d: ValeCartao, cols: 32 | 48 = 48, logo?: Buffer
   }
   c.pular(1);
   if (d.para) c.paragrafo(`Para: ${d.para}`);
+  else if (d.nomeEmBranco) c.pular(1).linha(`Para: ${"_".repeat(cols - 8)}`);
   if (d.de) c.paragrafo(`De: ${d.de}`);
   if (d.mensagem) { c.pular(1); c.paragrafo(`"${d.mensagem}"`); }
   c.pular(1).tracejada().linha("CÓDIGO").negrito(true).tamanho(2, 2).linha(formatarCodigo(d.codigo)).tamanho(1, 1).negrito(false);
@@ -59,6 +60,13 @@ function desenhar(doc: PDFKit.PDFDocument, d: ValeCartao, W: number, logo: Buffe
   y += 6;
   doc.font("Helvetica").fontSize(10);
   if (d.para) { doc.text(`Para: ${d.para}`, pad, y, { width: cw, align: "center" }); y = doc.y + 1; }
+  else if (d.nomeEmBranco) {
+    // Espaço pra escrever o nome à mão.
+    y += 8;
+    doc.text("Para:", pad, y, { lineBreak: false });
+    doc.moveTo(pad + 30, y + 10).lineTo(W - pad, y + 10).lineWidth(0.6).stroke("#000");
+    y += 16;
+  }
   if (d.de) { doc.text(`De: ${d.de}`, pad, y, { width: cw, align: "center" }); y = doc.y + 1; }
   if (d.mensagem) { doc.font("Helvetica-Oblique").fontSize(9).text(`"${d.mensagem}"`, pad, y + 4, { width: cw, align: "center" }); y = doc.y + 1; }
   y += 8;
