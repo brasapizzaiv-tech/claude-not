@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Motelli Vendas</string>
+    <string name="title_activity_main">Motelli Vendas</string>
+    <string name="package_name">br.com.motelli.vendas</string>
+    <string name="custom_url_scheme">br.com.motelli.vendas</string>
+</resources>
