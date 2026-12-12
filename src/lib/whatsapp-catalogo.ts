@@ -94,3 +94,22 @@ export const STATUS_CAMPANHA: Record<string, { rotulo: string; cor: string }> = 
   concluida: { rotulo: "Concluída", cor: "text-emerald-600" },
   cancelada: { rotulo: "Cancelada", cor: "text-texto-fraco" },
 };
+
+// Qual dado vai em cada {{n}} de um modelo, lendo o texto logo antes dele.
+// Em 12/12/2026 o modelo "brasa_volta_25" ("use o cupom {{2}}") ficou com
+// {{2}} = Link do cardápio, herdado do modelo escolhido antes: a mensagem saía
+// "use o cupom brasarestaurante.com.br/pedir no seu pedido".
+export function variavelPeloTexto(corpo: string, n: number): Variavel | null {
+  const pos = corpo.indexOf(`{{${n}}}`);
+  if (pos < 0) return null;
+  // Só o texto depois do {{n}} anterior: em "cupom {{2}}: {{3}}" o {{3}} não é cupom.
+  const antes = corpo.slice(Math.max(0, pos - 40), pos).toLowerCase().split("}}").pop() ?? "";
+  const perto = antes.slice(-16); // as últimas palavras antes do {{n}}
+  if (/cupom|c[óo]digo/.test(perto)) return "cupom";
+  if (/cashback/.test(antes) && /(vence|validade|at[ée])\s*(em|dia)?\s*$/.test(perto)) return "cashback_vence";
+  if (/cashback/.test(antes) && /(seus?|de|com|ganhou|tem)\s*$/.test(perto)) return "cashback_valor";
+  if (/h[áa]\s*$/.test(perto)) return "dias_sem";
+  if (/(link|aqui|card[áa]pio|pedir|acesse|pe[çc]a|site)\s*:?\s*$/.test(perto) || /:\s*$/.test(perto)) return "link";
+  if (n === 1 || /^\s*$/.test(antes) || /(oi|ol[áa]|e a[ií]|bom dia|boa tarde|boa noite),?\s*$/.test(perto)) return "nome";
+  return null;
+}

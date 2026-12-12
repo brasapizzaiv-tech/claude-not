@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import type { ModeloWpp } from "@/lib/whatsapp";
-import { VARIAVEIS, type Variavel } from "@/lib/whatsapp-catalogo";
+import { VARIAVEIS, variavelPeloTexto, type Variavel } from "@/lib/whatsapp-catalogo";
 import { enviarTeste, subirImagemCampanha } from "./actions";
 
 const inp = "campo";
@@ -35,16 +35,34 @@ export function SeletorModelo({
   function escolher(chave: string) {
     const [nome, idioma] = chave.split("|");
     const novo = aprovados.find((x) => x.nome === nome && x.idioma === idioma);
-    const vars = Array.from({ length: novo?.nVars ?? 0 }, (_, i) => valor.variaveis[i] ?? sugeridas[i] ?? "nome");
+    // Modelo novo = escolha nova: lê o texto do modelo antes de cada {{n}}
+    // (não herda o que estava no modelo anterior, que tinha outros {{n}}).
+    const vars = Array.from({ length: novo?.nVars ?? 0 }, (_, i) =>
+      (novo && variavelPeloTexto(novo.corpo, i + 1)) ?? sugeridas[i] ?? "nome");
     onChange({ modelo: nome ?? "", idioma: idioma || "pt_BR", variaveis: vars, imagemUrl: novo?.cabecalho === "IMAGE" ? valor.imagemUrl : null });
   }
 
   const previa = m
     ? m.corpo.replace(/\{\{(\d+)\}\}/g, (_, n) => {
         const k = valor.variaveis[Number(n) - 1] as Variavel | undefined;
-        return k === "cupom" && cupom ? cupom : k ? EXEMPLO[k] : `{{${n}}}`;
+        // Sem cupom escolhido o envio manda "-": a prévia mostra igual.
+        if (k === "cupom") return cupom || "-";
+        return k ? EXEMPLO[k] : `{{${n}}}`;
       })
     : "";
+
+  // Avisos do que vai sair esquisito na mensagem.
+  const avisos: string[] = [];
+  if (m) {
+    for (let i = 0; i < m.nVars; i++) {
+      const esperado = variavelPeloTexto(m.corpo, i + 1);
+      const atual = valor.variaveis[i] as Variavel | undefined;
+      if (esperado && atual && esperado !== atual && (esperado === "cupom" || atual === "cupom" || esperado === "link"))
+        avisos.push(`Pelo texto, o {{${i + 1}}} é "${VARIAVEIS[esperado]}", mas está como "${VARIAVEIS[atual]}".`);
+    }
+    if (valor.variaveis.slice(0, m.nVars).includes("cupom") && !cupom)
+      avisos.push("A mensagem usa o código do cupom, mas nenhum cupom foi escolhido: ele sairia como \"-\".");
+  }
 
   return (
     <div className="space-y-3">
@@ -77,6 +95,12 @@ export function SeletorModelo({
               </select>
             </label>
           ))}
+        </div>
+      )}
+
+      {avisos.length > 0 && (
+        <div role="status" className="space-y-1 rounded-controle bg-amber-500/10 px-3 py-2 text-sm text-aviso-texto dark:text-amber-400">
+          {avisos.map((a) => <p key={a}>{a}</p>)}
         </div>
       )}
 
