@@ -1204,6 +1204,21 @@ export async function alternarCupomUmaVez(formData: FormData) {
   revalidatePath("/delivery/cupons");
 }
 
+// Mudar a validade de um cupom que já existe (pedido do Rafael, 12/12/2026:
+// uma campanha saiu com um cupom vencido e a tela não deixava "reativar").
+// Data vazia = sem validade.
+export async function definirValidadeCupom(formData: FormData) {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const id = String(formData.get("id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  const validade = String(formData.get("validade") ?? "").trim();
+  if (validade && !/^\d{4}-\d{2}-\d{2}$/.test(validade)) return;
+  await supabase.from("cupons").update({ validade: validade || null }).eq("id", id);
+  revalidatePath("/delivery/cupons");
+  revalidatePath("/pedir");
+}
+
 export async function excluirCupom(formData: FormData) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();

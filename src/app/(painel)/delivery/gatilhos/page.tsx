@@ -5,6 +5,7 @@ import { listarModelosCompletos } from "@/lib/whatsapp";
 import { GATILHOS, explicarFalhaWpp } from "@/lib/whatsapp-catalogo";
 import { CartoesGatilhos, type GatilhoSalvo } from "./gatilhos-client";
 import { buscarTodas, buscarPorLotes } from "@/lib/supabase/todas";
+import { hojeSP } from "@/lib/etiqueta-vencimentos";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 type EnvioBase = { id: string; gatilho: string; cliente_id: string | null; enviado_em: string | null; criado_em: string; status: string };
@@ -70,7 +71,7 @@ export default async function GatilhosPage() {
   const [mods, { data: gRows }, { data: cupRows }, { data: cfg }, contagens, { data: ultimos }] = await Promise.all([
     listarModelosCompletos(),
     supabase.from("wpp_gatilhos").select("chave, ativo, modelo, idioma, variaveis, dias, cupom, imagem_url"),
-    supabase.from("cupons").select("codigo").eq("ativo", true).order("codigo"),
+    supabase.from("cupons").select("codigo, validade, max_usos, usos").eq("ativo", true).order("codigo"),
     supabase.from("wpp_config").select("intervalo_auto_dias, auto_hora_ini, auto_hora_fim").maybeSingle(),
     // Enviadas em 30 dias: só a contagem de cada gatilho. Antes baixava as
     // linhas (.limit(5000)), mas o banco corta em 1000 — o número travaria ali.
@@ -111,6 +112,12 @@ export default async function GatilhosPage() {
   const enviados30: Record<string, number> = Object.fromEntries(contagens.filter(([, n]) => n > 0));
   const c = cfg as { intervalo_auto_dias: number; auto_hora_ini: string; auto_hora_fim: string } | null;
   const titulo = Object.fromEntries(GATILHOS.map((g) => [g.chave, g.titulo]));
+  // Gatilho ligado mandando um cupom vencido ou esgotado: o cliente recebe um
+  // código que o app recusa (aconteceu numa campanha em 12/12/2026).
+  const hoje = hojeSP();
+  const cuponsSemUso = new Set(((cupRows as { codigo: string; validade: string | null; max_usos: number | null; usos: number }[] | null) ?? [])
+    .filter((x) => (x.validade != null && x.validade < hoje) || (x.max_usos != null && x.usos >= x.max_usos)).map((x) => x.codigo));
+  const gatilhosComCupomRuim = Object.entries(salvos).filter(([, g]) => g.ativo && g.cupom && cuponsSemUso.has(g.cupom));
 
   return (
     <div className="pagina">
@@ -123,6 +130,11 @@ export default async function GatilhosPage() {
       </p>
       {!mods.ok && <p className="mb-3 rounded-controle bg-red-500/10 px-3 py-2 text-sm text-urgente-texto">Não consegui ler os modelos na Meta: {mods.erro}</p>}
 
+      {gatilhosComCupomRuim.length > 0 && (
+        <p className="mb-3 rounded-controle bg-red-500/10 px-3 py-2 text-sm text-urgente-texto">
+          {gatilhosComCupomRuim.map(([chave, g]) => `“${titulo[chave] ?? chave}” está mandando o cupom ${g.cupom}, que está vencido ou esgotado`).join("; ")}: quem recebe não consegue usar. Mude a data em <Link href="/delivery/cupons" className="link">Cupons</Link> ou escolha outro cupom no gatilho.
+        </p>
+      )}
       <CartoesGatilhos
         modelos={mods.ok ? mods.modelos : []}
         salvos={salvos}

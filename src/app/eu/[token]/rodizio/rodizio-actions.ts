@@ -108,6 +108,18 @@ export async function massasRodizio(token: string): Promise<{ massas: OpcaoMassa
   return { massas: de("massa"), molhos: de("molho") };
 }
 
+// A massa também sai em papel na cozinha (12/12/2026): entra na fila de cada
+// impressora marcada com "Recebe as massas do rodízio". Falha aqui nunca
+// derruba o pedido: ele já está na TV e no tablet.
+async function imprimirMassa(admin: ReturnType<typeof createAdminClient>, pedidoId: string, empresaId: string | null) {
+  try {
+    if (!empresaId) return;
+    const { data } = await admin.from("impressoras").select("id").eq("empresa_id", empresaId).eq("ativo", true).eq("recebe_massas", true);
+    const jobs = ((data as { id: string }[] | null) ?? []).map((im) => ({ tipo: "rodizio", ref_id: pedidoId, impressora_id: im.id, empresa_id: empresaId }));
+    if (jobs.length) await admin.from("impressao_fila").insert(jobs);
+  } catch { /* sem papel, mas com o pedido no quadro */ }
+}
+
 export async function lancarMassaRodizio(
   token: string,
   input: { mesa: number; massaId: string; molhoId: string | null; quantidade: number; observacao: string },
@@ -128,7 +140,7 @@ export async function lancarMassaRodizio(
   if (molhos.length > 0 && !molho) return { ok: false as const, mensagem: "Escolha o molho na lista." };
 
   const admin = createAdminClient();
-  const { error } = await admin.from("pedidos_rodizio").insert({
+  const { data: criado, error } = await admin.from("pedidos_rodizio").insert({
     mesa,
     sabor: massa.nome,
     molho: molho?.nome ?? null,
@@ -138,8 +150,10 @@ export async function lancarMassaRodizio(
     colaborador_id: colab.id,
     garcom: colab.nome,
     ...(colab.empresaId ? { empresa_id: colab.empresaId } : {}),
-  });
+  }).select("id, empresa_id").single();
   if (error) return { ok: false as const, mensagem: explicarErro(error) };
+  const novo = criado as { id: string; empresa_id: string | null } | null;
+  if (novo) await imprimirMassa(admin, novo.id, novo.empresa_id);
   revalidatePath(`/eu/${token}/rodizio`);
   return { ok: true as const };
 }
@@ -154,8 +168,11 @@ export async function cancelarPedidoRodizio(token: string, id: string) {
     .update({ status: "cancelado", cancelado_em: new Date().toISOString() })
     .eq("id", id)
     .eq("status", "pendente")
-    .select("id");
+    .select("id, tipo, empresa_id");
   if (error) return { ok: false as const, mensagem: explicarErro(error) };
   if (!data || data.length === 0) return { ok: false as const, mensagem: "A cozinha já pegou este pedido. Fale com a cozinha." };
+  // Massa já tinha papel na cozinha: sai outro dizendo que foi cancelada.
+  const cancelado = data[0] as { id: string; tipo: string | null; empresa_id: string | null };
+  if (cancelado.tipo === "massa") await imprimirMassa(admin, cancelado.id, cancelado.empresa_id);
   return { ok: true as const };
 }

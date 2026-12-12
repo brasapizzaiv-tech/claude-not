@@ -3,7 +3,7 @@ import { Enviar } from "@/components/enviar";
 import { FormConfirmado } from "@/components/form-confirmado";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
-import { criarCupom, alternarCupom, alternarCupomUmaVez, excluirCupom } from "../actions";
+import { criarCupom, alternarCupom, alternarCupomUmaVez, definirValidadeCupom, excluirCupom } from "../actions";
 import { dataBR } from "@/lib/format";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 
@@ -25,7 +25,7 @@ export default async function CuponsPage() {
     <div className="pagina">
       <Link href="/delivery" className="btn-mini">← Voltar pro painel</Link>
       <h1 className="mb-1 mt-2 flex items-center gap-2 titulo-pagina"><Icone nome="etiqueta" tamanho={19} /> Cupons de desconto</h1>
-      <p className="mb-5 text-sm text-texto-suave">O cliente digita o código no carrinho do app (/pedir) e o desconto entra no pedido.</p>
+      <p className="mb-5 text-sm text-texto-suave">O cliente digita o código no carrinho do app (/pedir) e o desconto entra no pedido. Cupom vencido volta a valer quando você escolhe uma data nova em “Válido até” e toca em Reativar; data vazia é cupom sem validade.</p>
 
       <form action={criarCupom} className="mb-6 flex flex-wrap items-end gap-2 cartao p-4">
         <div>
@@ -63,12 +63,13 @@ export default async function CuponsPage() {
 
       <div className="overflow-hidden rounded-cartao bg-painel-cartao">
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-          <table className="min-w-[560px] w-full text-sm">
+          <table className="min-w-[860px] w-full text-sm">
             <thead className="rotulo text-left">
               <tr>
                 <th className="px-4 py-3">Código</th>
                 <th className="px-4 py-3">Desconto</th>
                 <th className="px-4 py-3">Regras</th>
+                <th className="px-4 py-3">Válido até</th>
                 <th className="px-4 py-3 text-right">Usos</th>
                 <th className="px-4 py-3 text-right"><span className="sr-only">Ações</span></th>
               </tr>
@@ -80,7 +81,7 @@ export default async function CuponsPage() {
                 return (
                   <tr key={c.id} className={`bg-painel-cartao ${!c.ativo || vencido || esgotado ? "opacity-50" : ""}`}>
                     <td className="px-4 py-2 font-bold">{c.codigo}
-                      {vencido && <span className="ml-2 text-mini text-rose-500">VENCIDO</span>}
+                      {vencido && <span className="pilula-urgente ml-2">Vencido</span>}
                       {esgotado && <span className="ml-2 text-mini text-rose-500">ESGOTADO</span>}
                     </td>
                     <td className="px-4 py-2">{c.tipo === "percent" ? `${Number(c.valor)}%` : brl(Number(c.valor))}</td>
@@ -89,6 +90,14 @@ export default async function CuponsPage() {
                       {c.validade ? ` · até ${dataBR(c.validade)}` : ""}
                       {c.max_usos != null ? ` · máx. ${c.max_usos} usos` : ""}
                       {c.uma_vez_por_cliente ? " · uma vez por cliente" : ""}
+                    </td>
+                    <td className="px-4 py-2">
+                      {/* Mudar a data reativa o cupom vencido; vazio = sem validade. */}
+                      <form action={definirValidadeCupom} className="flex items-center gap-2">
+                        <input type="hidden" name="id" value={c.id} />
+                        <input type="date" name="validade" defaultValue={c.validade ?? ""} aria-label={`Válido até (cupom ${c.codigo})`} className={`${inputCls} w-40`} />
+                        <Enviar className="btn-mini">{vencido ? "Reativar" : "Salvar"}</Enviar>
+                      </form>
                     </td>
                     <td className="px-4 py-2 text-right">{c.usos}</td>
                     <td className="px-4 py-2 text-right whitespace-nowrap">
@@ -100,7 +109,7 @@ export default async function CuponsPage() {
                       <form action={alternarCupom} className="inline">
                         <input type="hidden" name="id" value={c.id} />
                         <input type="hidden" name="ativo" value={c.ativo ? "0" : "1"} />
-                        <Enviar className="btn-mini mr-3">{c.ativo ? "Desativar" : "Reativar"}</Enviar>
+                        <Enviar className="btn-mini mr-3">{c.ativo ? "Desativar" : "Ativar"}</Enviar>
                       </form>
                       <FormConfirmado
                         action={excluirCupom}
@@ -117,7 +126,7 @@ export default async function CuponsPage() {
                 );
               })}
               {cupons.length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-8 text-center text-texto-fraco">Nenhum cupom ainda. Crie o primeiro acima — ex.: BRASA10 com 10%.</td></tr>
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-texto-fraco">Nenhum cupom ainda. Crie o primeiro acima — ex.: BRASA10 com 10%.</td></tr>
               )}
             </tbody>
           </table>

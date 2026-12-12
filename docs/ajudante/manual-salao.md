@@ -260,6 +260,7 @@ Menu Rodízio → aba "Massas". É a lista de massas e de molhos que a pessoa es
 - *Folha da mesa:* botão "Folha da mesa" → "Imprimir". Sai uma folha A4 deitada com duas cópias; corte no meio. Na janela de impressão: "Paisagem" e margens "Nenhuma". Mudou a lista? Imprima de novo.
 - *Como o garçom lança:* app da equipe → "Rodízio" → digite a mesa → toque em "Massa" → escolha a massa e o molho → "Porções" → "Enviar para a cozinha". Dá pra cancelar na lista da mesa enquanto a cozinha não marcou pronto. O botão "Massa" só aparece no app quando existe pelo menos uma massa ligada no cadastro.
 - A massa do rodízio não entra na comanda nem tem valor: faz parte do rodízio.
+- *Papel na cozinha:* cada massa lançada também sai impressa (mesa em letra grande, massa, molho, observação, hora e garçom) na impressora que tiver a caixinha "Recebe as massas do rodízio" marcada em Configurações → Estação de impressão. Sem nenhuma impressora marcada, a massa aparece só na TV e no tablet. Se o garçom cancela a massa, sai outro papel escrito "CANCELADA — NÃO FAZER". Pizza do rodízio continua sem papel.
 
 ## Recados da TV (/cozinha/recados)
 
@@ -311,7 +312,7 @@ Tela da recepção: reservas do dia com totais (reservas, pessoas, chegaram), "M
 **Como fazer**
 - Veja se o PC está "Recebendo as impressões normalmente". Se não, instale ou abra o Agente; enquanto isso nada é impresso.
 - Cadastre as impressoras detectadas no PC, ou digite o nome e "+ Adicionar impressora".
-- Em cada impressora: "testar", "renomear", "desativar"/"reativar", a impressora do Windows ("Salvar") e as caixinhas "Recebe comandas (cozinha/bar)" (com "Recebe as pizzas montadas", os produtos que imprime e o formato), "Etiquetas das marmitas" e "Imprime o cupom da NFC-e".
+- Em cada impressora: "testar", "renomear", "desativar"/"reativar", a impressora do Windows ("Salvar") e as caixinhas "Recebe comandas (cozinha/bar)" (com "Recebe as pizzas montadas", "Recebe as massas do rodízio", os produtos que imprime e o formato), "Etiquetas das marmitas" e "Imprime o cupom da NFC-e".
 - "Formato da etiqueta": tamanho, QR code, validade em barra preta, categoria e calibração (moldura saiu para baixo = vertical negativo; para a direita = horizontal negativo).
 - "Pedidos que não saem em nenhuma impressora de cozinha" lista produtos sem impressora (ignore se for de propósito, ex.: bebidas do bar).
 

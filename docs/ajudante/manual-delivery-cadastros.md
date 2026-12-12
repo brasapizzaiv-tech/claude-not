@@ -148,7 +148,9 @@ Menu Operação. Precisa da permissão "Delivery".
 
 **Para que serve:** códigos de desconto que o cliente digita no carrinho do app.
 
-**Como fazer:** preencha "Código", "Tipo" ("% do pedido" ou "R$ fixo"), "Valor", e se quiser "Pedido mínimo (R$)", "Válido até", "Limite de usos" e "Uma vez por cliente". "+ Criar cupom". Na tabela: "uma vez por cliente"/"liberar pra todo pedido", "desativar"/"reativar", "excluir".
+**Como fazer:** preencha "Código", "Tipo" ("% do pedido" ou "R$ fixo"), "Valor", e se quiser "Pedido mínimo (R$)", "Válido até", "Limite de usos" e "Uma vez por cliente". "+ Criar cupom". Na tabela: "uma vez por cliente"/"liberar pra todo pedido", "Desativar"/"Ativar", "Excluir".
+
+**Cupom vencido (reativar):** na coluna "Válido até" de cada cupom, escolha a data nova e toque em "Reativar" (ou "Salvar", se ele ainda não venceu). Data vazia = cupom sem validade. "Desativar"/"Ativar" é outra coisa: desliga o cupom sem mexer na data. Em Nova campanha, cupom vencido ou esgotado não aparece na lista (a tela diz qual ficou de fora); em Gatilhos, um aviso vermelho aparece quando um gatilho ligado está mandando cupom vencido ou esgotado.
 
 **Regras e avisos:** o código fica em maiúsculas, só letras e números. "excluir" apaga de vez; para só parar, "desativar". A tabela marca "VENCIDO" e "ESGOTADO".
 

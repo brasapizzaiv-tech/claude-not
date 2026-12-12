@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  criarImpressora, criarImpressoraDetectada, renomearImpressora, definirImpressoraAtiva, definirImpressoraWindows, definirRecebeComandas, definirRecebeMarmitas, definirComandaProdutos, definirComandaConfig, definirEtiquetaConfig, imprimirTeste, imprimirTesteEtiqueta, definirRecebeNfce, definirRecebePizzas } from "./actions";
+  criarImpressora, criarImpressoraDetectada, renomearImpressora, definirImpressoraAtiva, definirImpressoraWindows, definirRecebeComandas, definirRecebeMarmitas, definirComandaProdutos, definirComandaConfig, definirEtiquetaConfig, imprimirTeste, imprimirTesteEtiqueta, definirRecebeNfce, definirRecebePizzas, definirRecebeMassas } from "./actions";
 import { Icone } from "@/components/icone";
 
 export type ComandaConfig = { largura: number; precos: boolean; garcom: boolean; hora: boolean; agrupar: boolean; qtdCat: boolean; destObs: boolean };
 export type EtiquetaConfig = { largura: number; altura: number; margem: number; escala: number; qr: boolean; barraValidade?: boolean; categoria?: boolean; empresa?: string | null; deslocX?: number; deslocY?: number };
-export type Impressora = { id: string; nome: string; ativo: boolean; impressora_windows: string | null; recebe_comandas: boolean; recebe_marmitas?: boolean; recebe_nfce?: boolean; recebe_pizzas?: boolean; comanda_produtos: string[] | null; comanda_config: ComandaConfig | null; etiqueta_config: EtiquetaConfig | null };
+export type Impressora = { id: string; nome: string; ativo: boolean; impressora_windows: string | null; recebe_comandas: boolean; recebe_marmitas?: boolean; recebe_nfce?: boolean; recebe_pizzas?: boolean; recebe_massas?: boolean; comanda_produtos: string[] | null; comanda_config: ComandaConfig | null; etiqueta_config: EtiquetaConfig | null };
 export type Produto = { id: string; nome: string; categoria: string };
 
 export function CentralImpressao({
@@ -165,6 +165,12 @@ export function CentralImpressao({
                   <label className="mt-1 flex items-center gap-2 text-sm text-texto-suave">
                     <input type="checkbox" checked={!!im.recebe_pizzas} disabled={proc} onChange={(e) => run(() => definirRecebePizzas(im.id, e.target.checked))} />
                     <Icone nome="pizza" tamanho={14} className="mr-1.5 inline" />Recebe as pizzas montadas (meio a meio, borda) — elas não são item do cardápio, então não entram na lista de produtos abaixo
+                  </label>
+                )}
+                {im.recebe_comandas && (
+                  <label className="mt-1 flex items-center gap-2 text-sm text-texto-suave">
+                    <input type="checkbox" checked={!!im.recebe_massas} disabled={proc} onChange={(e) => run(() => definirRecebeMassas(im.id, e.target.checked))} />
+                    <Icone nome="panela" tamanho={14} className="mr-1.5 inline" />Recebe as massas do rodízio — cada massa que o garçom lança sai aqui (mesa, massa e molho), além da TV e do tablet
                   </label>
                 )}
                 {im.recebe_comandas && <ViaProdutos im={im} produtos={produtos} proc={proc} run={run} />}

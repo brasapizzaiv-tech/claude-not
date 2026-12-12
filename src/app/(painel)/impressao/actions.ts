@@ -53,6 +53,16 @@ export async function definirRecebeComandas(id: string, valor: boolean) {
   return { ok: true as const };
 }
 
+// Impressora que imprime as massas pedidas no rodízio (migration 0354).
+export async function definirRecebeMassas(id: string, valor: boolean) {
+  await exigirAcesso("/impressao");
+  const supabase = await createClient();
+  const { error } = await supabase.from("impressoras").update({ recebe_massas: valor }).eq("id", id);
+  if (error) return { ok: false as const, mensagem: "Não consegui salvar. Confira a internet e tente de novo." };
+  revalidatePath("/impressao");
+  return { ok: true as const };
+}
+
 // Impressora que imprime as etiquetas das marmitas do convênio (Kern).
 export async function definirRecebePizzas(id: string, valor: boolean) {
   await exigirAcesso("/impressao");

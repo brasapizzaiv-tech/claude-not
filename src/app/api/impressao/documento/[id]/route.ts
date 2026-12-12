@@ -16,6 +16,7 @@ import { gerarNfceCupomPdf } from "@/lib/nfce-cupom-pdf";
 import { gerarNfceCupomEscPos } from "@/lib/nfce-cupom-escpos";
 import { gerarValeEscPos, gerarValePdf } from "@/lib/vale-cupom";
 import { qrDaEntrega } from "@/lib/qr-pdf";
+import { rotuloMolho } from "@/lib/rodizio";
 
 export const runtime = "nodejs";
 
@@ -257,6 +258,37 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       },
       largura,
     );
+  } else if (job.tipo === "rodizio") {
+    // Massa do rodízio (ref_id = pedidos_rodizio.id): o mesmo papel da comanda
+    // da cozinha, com a mesa no lugar do número.
+    const [{ data: pr }, { data: impR }] = await Promise.all([
+      admin.from("pedidos_rodizio").select("mesa, sabor, molho, quantidade, observacao, garcom, status, criado_em").eq("id", job.ref_id).eq("empresa_id", empresaId).maybeSingle(),
+      job.impressora_id
+        ? admin.from("impressoras").select("nome, comanda_config").eq("id", job.impressora_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    if (!pr) return new Response("pedido do rodizio nao encontrado", { status: 404 });
+    const m = pr as { mesa: number; sabor: string; molho: string | null; quantidade: number | null; observacao: string | null; garcom: string | null; status: string; criado_em: string };
+    const cfgR = ((impR as { comanda_config?: ComandaConfig | null } | null)?.comanda_config) ?? null;
+    const dadosR: ComandaPdfDados = {
+      via: ((impR as { nome?: string } | null)?.nome) ?? null,
+      mesa: "MASSA DO RODÍZIO",
+      numero: m.mesa,
+      rotuloNumero: "MESA",
+      hora: new Date(m.criado_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }),
+      garcom: m.garcom,
+      observacao: null,
+      itens: [{
+        qtd: Math.max(1, Number(m.quantidade ?? 1)),
+        descricao: [m.sabor.trim(), m.molho ? `» ${rotuloMolho(m.molho)}` : "", m.observacao ? `Obs: ${m.observacao.trim()}` : ""].filter(Boolean).join("\n"),
+      }],
+      // Cancelada pelo garçom depois de o papel sair: este avisa a cozinha.
+      destaque: m.status === "cancelado" ? "CANCELADA\nNÃO FAZER" : null,
+    };
+    if (formato === "escpos") {
+      return new Response(new Uint8Array(gerarComandaEscPos(dadosR, cfgR)), { headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
+    }
+    pdf = await gerarComandaPdf(dadosR, cfgR);
   } else if (job.tipo === "teste") {
     const { data: imp } = await admin.from("impressoras").select("nome, comanda_config").eq("id", job.ref_id).maybeSingle();
     const largura = ((imp?.comanda_config as { largura?: number } | null)?.largura) ?? 80;

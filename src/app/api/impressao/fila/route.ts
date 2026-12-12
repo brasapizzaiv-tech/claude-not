@@ -64,7 +64,7 @@ export async function GET(req: Request) {
   type Row = { id: string; tipo: string; solicitado_em: string | null; liberado_em: string | null; impressoras: Imp | Imp[] | null };
   const todas = (data as unknown as Row[]) ?? [];
   const velhaAntes = Date.now() - COMANDA_VELHA_MS;
-  const retidas = todas.filter((e) => e.tipo === "comanda" && !e.liberado_em && e.solicitado_em && new Date(e.solicitado_em).getTime() < velhaAntes);
+  const retidas = todas.filter((e) => (e.tipo === "comanda" || e.tipo === "rodizio") && !e.liberado_em && e.solicitado_em && new Date(e.solicitado_em).getTime() < velhaAntes);
   if (retidas.length > 0) {
     await admin.from("impressao_fila").update({ retido_em: new Date().toISOString() }).in("id", retidas.map((e) => e.id));
   }
@@ -93,7 +93,7 @@ export async function GET(req: Request) {
       // Comanda da COZINHA também (05/12/2026): o PDF era cortado no limite de
       // folha do driver (~297 mm) e sumia o fim do pedido grande. A via de
       // entrega do caixa continua PDF. comanda_config.pdf = true volta pro PDF.
-      formato: e.tipo === "nfce" || e.tipo === "tef" || e.tipo === "vale" || (e.tipo === "comanda" && !!imp?.recebe_comandas && !imp?.comanda_config?.pdf)
+      formato: e.tipo === "nfce" || e.tipo === "tef" || e.tipo === "vale" || ((e.tipo === "comanda" || e.tipo === "rodizio") && !!imp?.recebe_comandas && !imp?.comanda_config?.pdf)
         ? ("escpos" as const) : ("pdf" as const),
     };
   });
