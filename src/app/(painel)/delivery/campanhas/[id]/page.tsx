@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
-import { PUBLICOS, STATUS_CAMPANHA, VARIAVEIS, explicarFalhaWpp, type FalhaWpp, type Variavel } from "@/lib/whatsapp-catalogo";
+import { GUARDADA_TETO, PUBLICOS, STATUS_CAMPANHA, VARIAVEIS, explicarFalhaWpp, type FalhaWpp, type Variavel } from "@/lib/whatsapp-catalogo";
 import { AcoesCampanha } from "./acoes";
+import { TetoCampanha } from "./teto";
 
 export const metadata = { title: "Campanha · Delivery" };
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", curren
 const dataHora = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 const NOME_DIA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const ROTULO_ENVIO: Record<string, string> = { fila: "Na fila", enviada: "Enviada", entregue: "Entregue", lida: "Lida", falha: "Falhou", pulada: "Não enviada" };
+const rotuloEnvio = (status: string, erro: string | null) => (status === "pulada" && erro === GUARDADA_TETO ? "Guardada (teto)" : ROTULO_ENVIO[status] ?? status);
 
 export default async function CampanhaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -22,6 +24,7 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
     id: string; nome: string; status: string; publico: { tipo?: string; dias?: number | null; min?: number | null };
     dias: number[]; hora_ini: string; hora_fim: string; cupom: string | null; modelo: string; variaveis: string[];
     imagem_url: string | null; total_clientes: number | null; criado_em: string; lancada_em: string | null; concluida_em: string | null;
+    max_envios: number | null;
   };
 
   // Contagem por situação: uma consulta "head" por status (a campanha pode ter milhares de linhas).
@@ -30,6 +33,9 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
     supabase.from("wpp_envios").select("id", { count: "exact", head: true }).eq("campanha_id", id).eq("status", s).then((r) => r.count ?? 0)));
   const n = Object.fromEntries(STATUS.map((s, i) => [s, contagens[i]])) as Record<(typeof STATUS)[number], number>;
   const saiu = n.enviada + n.entregue + n.lida;
+  // Guardadas pelo teto ("parar depois de N"): parte das "pulada".
+  const { count: guardadas } = await supabase.from("wpp_envios").select("id", { count: "exact", head: true })
+    .eq("campanha_id", id).eq("status", "pulada").eq("erro", GUARDADA_TETO);
 
   const [{ data: pedRows }, { data: recentes }, { data: falhas }] = await Promise.all([
     supabase.from("delivery_pedidos").select("id, comanda_id, tipo, taxa_entrega, desconto, status").eq("campanha_id", id),
@@ -92,6 +98,7 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
         <div><span className="text-texto-suave">Modelo: </span>{camp.modelo}</div>
         <div><span className="text-texto-suave">Cupom: </span>{camp.cupom ?? "sem cupom"}</div>
         <div className="sm:col-span-2"><span className="text-texto-suave">Variáveis: </span>{(camp.variaveis ?? []).map((v, i) => `{{${i + 1}}} ${VARIAVEIS[v as Variavel] ?? v}`).join(" · ") || "nenhuma"}</div>
+        <TetoCampanha id={camp.id} teto={camp.max_envios} saiu={saiu + n.falha} guardadas={guardadas ?? 0} podeMudar={camp.status !== "cancelada"} />
         <div><span className="text-texto-suave">Lançada: </span>{dataHora(camp.lancada_em)}</div>
         <div><span className="text-texto-suave">Concluída: </span>{dataHora(camp.concluida_em)}</div>
       </div>
@@ -127,7 +134,7 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
               <tr key={e.id}>
                 <td className="px-3 py-2">{e.nome ?? "—"}</td>
                 <td className="px-3 py-2 text-texto-suave">{e.telefone}</td>
-                <td className={`px-3 py-2 ${e.status === "falha" ? "text-urgente-texto" : ""}`} title={e.status === "falha" ? `${explicarFalhaWpp(e.erro).titulo}: ${explicarFalhaWpp(e.erro).explicacao}` : undefined}>{ROTULO_ENVIO[e.status] ?? e.status}{e.status === "falha" && <span className="block text-xs text-texto-suave">{explicarFalhaWpp(e.erro).titulo}</span>}</td>
+                <td className={`px-3 py-2 ${e.status === "falha" ? "text-urgente-texto" : ""}`} title={e.status === "falha" ? `${explicarFalhaWpp(e.erro).titulo}: ${explicarFalhaWpp(e.erro).explicacao}` : undefined}>{rotuloEnvio(e.status, e.erro)}{e.status === "falha" && <span className="block text-xs text-texto-suave">{explicarFalhaWpp(e.erro).titulo}</span>}</td>
                 <td className="px-3 py-2 text-texto-suave">{dataHora(e.enviado_em)}</td>
               </tr>
             ))}

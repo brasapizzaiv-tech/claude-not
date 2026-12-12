@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { empresaAtualId } from "@/lib/empresa";
 import { criarModeloWpp, enviarModeloWpp } from "@/lib/whatsapp";
-import { linkCardapio, resolverVariaveis, PUBLICOS, VARIAVEIS, type TipoPublico } from "@/lib/whatsapp-marketing";
+import { equilibrarTeto, linkCardapio, resolverVariaveis, PUBLICOS, VARIAVEIS, type TipoPublico } from "@/lib/whatsapp-marketing";
 import { explicarErro } from "@/lib/erro-amigavel";
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -55,6 +55,14 @@ export type CampanhaInput = {
   idioma: string;
   variaveis: string[];
   imagemUrl: string | null;
+  maxEnvios?: number | null; // "parar depois de N mensagens" (vazio = todos)
+};
+
+// Teto digitado: inteiro maior que zero, ou nada (manda pra todos).
+const teto = (v: unknown) => {
+  if (v == null || v === "") return null;
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n > 0 ? n : NaN;
 };
 
 export async function criarCampanha(input: CampanhaInput, lancar: boolean) {
@@ -66,6 +74,8 @@ export async function criarCampanha(input: CampanhaInput, lancar: boolean) {
   if (dias.length === 0) return { ok: false as const, mensagem: "Marque pelo menos um dia da semana." };
   if (!HORA.test(input.horaIni) || !HORA.test(input.horaFim)) return { ok: false as const, mensagem: "Confira o horário de envio." };
   if (!input.modelo) return { ok: false as const, mensagem: "Escolha o modelo da mensagem." };
+  const maxEnvios = teto(input.maxEnvios);
+  if (Number.isNaN(maxEnvios)) return { ok: false as const, mensagem: "O máximo de mensagens precisa ser um número maior que zero (ou fique vazio pra mandar a todos)." };
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   const { data, error } = await supabase.from("wpp_campanhas").insert({
@@ -76,6 +86,7 @@ export async function criarCampanha(input: CampanhaInput, lancar: boolean) {
     modelo: input.modelo, idioma: input.idioma || "pt_BR",
     variaveis: limpaVars(input.variaveis),
     imagem_url: input.imagemUrl || null,
+    max_envios: maxEnvios,
     status: lancar ? "agendada" : "rascunho",
     lancada_em: lancar ? new Date().toISOString() : null,
     criado_por: auth.user?.id ?? null,
@@ -100,6 +111,35 @@ export async function mudarCampanha(id: string, acao: "lancar" | "pausar" | "ret
   if (!novo) return { ok: false as const, mensagem: "Essa ação não vale pra situação atual da campanha." };
   await supabase.from("wpp_campanhas").update(novo).eq("id", id);
   if (acao === "cancelar") await supabase.from("wpp_envios").update({ status: "pulada" }).eq("campanha_id", id).eq("status", "fila");
+  revalidatePath("/delivery/campanhas");
+  revalidatePath(`/delivery/campanhas/${id}`);
+  return { ok: true as const };
+}
+
+// Muda o teto ("parar depois de N mensagens") de uma campanha já criada.
+// Teto maior (ou vazio) devolve pra fila quem tinha ficado guardado; teto que
+// já foi alcançado guarda quem ainda está na fila e encerra a campanha.
+export async function mudarTetoCampanha(id: string, valor: number | null) {
+  await exigirAcesso("/delivery");
+  const maxEnvios = teto(valor);
+  if (Number.isNaN(maxEnvios)) return { ok: false as const, mensagem: "Digite um número maior que zero, ou deixe vazio pra mandar a todos." };
+  const supabase = await createClient();
+  const { data: c } = await supabase.from("wpp_campanhas").select("status, montada_em").eq("id", id).maybeSingle();
+  const atual = c as { status: string; montada_em: string | null } | null;
+  if (!atual) return { ok: false as const, mensagem: "Campanha não encontrada." };
+  if (atual.status === "cancelada") return { ok: false as const, mensagem: "Campanha cancelada não muda mais." };
+  const { error } = await supabase.from("wpp_campanhas").update({ max_envios: maxEnvios }).eq("id", id);
+  if (error) return { ok: false as const, mensagem: explicarErro(error) };
+
+  if (atual.montada_em) {
+    const { fila, saiu } = await equilibrarTeto(supabase, id, maxEnvios);
+    if (fila > 0 && atual.status === "concluida") {
+      // Teto subiu: volta a enviar no próximo horário marcado.
+      await supabase.from("wpp_campanhas").update({ status: "enviando", concluida_em: null }).eq("id", id);
+    } else if (fila === 0 && maxEnvios != null && saiu >= maxEnvios && ["agendada", "enviando", "pausada"].includes(atual.status)) {
+      await supabase.from("wpp_campanhas").update({ status: "concluida", concluida_em: new Date().toISOString() }).eq("id", id);
+    }
+  }
   revalidatePath("/delivery/campanhas");
   revalidatePath(`/delivery/campanhas/${id}`);
   return { ok: true as const };

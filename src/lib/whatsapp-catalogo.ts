@@ -86,6 +86,12 @@ export const PUBLICOS = {
 export type TipoPublico = keyof typeof PUBLICOS;
 
 
+// Campanha com teto ("parar depois de N mensagens"): quem sobrou na fila fica
+// "pulada" com este texto e volta pra fila se o teto subir (migration 0355).
+export const GUARDADA_TETO = "Guardada: passou do teto da campanha";
+// O que conta pro teto: tudo o que saiu, inclusive o que falhou.
+export const STATUS_SAIU = ["enviada", "entregue", "lida", "falha"] as const;
+
 export const STATUS_CAMPANHA: Record<string, { rotulo: string; cor: string }> = {
   rascunho: { rotulo: "Rascunho", cor: "text-texto-suave" },
   agendada: { rotulo: "Aguardando horário", cor: "text-amber-600" },

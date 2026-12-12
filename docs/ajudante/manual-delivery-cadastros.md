@@ -169,13 +169,15 @@ Menu Operação. Precisa da permissão "Delivery".
 **Para que serve:** mensagens pelo WhatsApp oficial para grupos de clientes, em lotes, no horário marcado, com vendas e total vendido por campanha.
 
 **Como fazer:**
-1. "+ Campanha", 5 passos ("Próximo →"): nome; público (todos com WhatsApp, nunca comprou, comprou nos últimos X dias, não compra há X dias, comprou X vezes ou mais, tem saldo de cashback; "Quantos clientes?" conta); dias e horário; cupom opcional ("Anexar cupom ao link da campanha"); modelo aprovado com as variáveis ("Enviar teste" manda para o seu WhatsApp; mostra o custo estimado).
+1. "+ Campanha", 5 passos ("Próximo →"): nome; público (todos com WhatsApp, nunca comprou, comprou nos últimos X dias, não compra há X dias, comprou X vezes ou mais, tem saldo de cashback; "Quantos clientes?" conta; "Parar depois de ___ mensagens" é opcional, vazio = todos); dias e horário; cupom opcional ("Anexar cupom ao link da campanha"); modelo aprovado com as variáveis ("Enviar teste" manda para o seu WhatsApp; mostra o custo estimado).
 2. "Salvar rascunho" ou "Lançar". Dentro da campanha: "Lançar", "Pausar", "Retomar", "Cancelar"; mostra fila, enviadas, lidas, falhas e "Por que falhou".
 
 **Regras e avisos:**
 - Fica de fora quem respondeu SAIR ou não quer promoções. Fora do horário, espera o próximo dia marcado; público maior que o limite diário leva vários dias.
 - Erros: "Dê um nome pra campanha.", "Escolha o público.", "Marque pelo menos um dia da semana.", "Escolha o modelo da mensagem." Imagem só JPG ou PNG até 5 MB.
 - Cancelar: quem está na fila não recebe.
+- Parar depois de N mensagens (teto): contam todas as que saíram, inclusive as que falharam. Ao chegar no teto a campanha fica Concluída e quem sobrou na fila fica "Guardada (teto)". Na tela da campanha, linha "Parar depois de", botão "Mudar": número maior ou vazio devolve os guardados pra fila (campanha concluída volta a enviar no próximo horário); número que já foi alcançado encerra na hora. Serve pra testar uma campanha numa parte da lista antes de mandar pra todos.
+- Limite por dia (Delivery → WhatsApp, "Máximo de mensagens por dia") acompanha o limite que a Meta dá ao número (começa em 250; em 12/12/2026 a Meta liberou 2.000). Vale para campanhas e gatilhos somados.
 
 ## Gatilhos automáticos (/delivery/gatilhos, aba em App do delivery)
 

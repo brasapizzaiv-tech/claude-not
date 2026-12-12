@@ -5,13 +5,14 @@
 // A rotina /api/whatsapp/disparos roda a cada 5 minutos: dispara os gatilhos
 // (dentro da janela de horário dos automáticos) e manda as campanhas em lotes,
 // sem passar do limite diário do número na Meta.
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buscarTodas } from "@/lib/supabase/todas";
 import { enviarModeloWpp, whatsappConfigurado } from "@/lib/whatsapp";
 
 export const SITE = "https://www.brasarestaurante.com.br";
 
-import { GATILHOS, VARIAVEIS, PUBLICOS, type GatilhoDef, type Variavel, type TipoPublico } from "@/lib/whatsapp-catalogo";
+import { GATILHOS, VARIAVEIS, PUBLICOS, GUARDADA_TETO, STATUS_SAIU, type GatilhoDef, type Variavel, type TipoPublico } from "@/lib/whatsapp-catalogo";
 export { GATILHOS, VARIAVEIS, PUBLICOS, type GatilhoDef, type Variavel, type TipoPublico };
 
 // ------------------------------------------------------------------ helpers
@@ -64,6 +65,44 @@ export const dentroDaJanela = (ini: string, fim: string, hhmm: string) => (ini <
 function inicioDoDiaSP() {
   const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   return new Date(`${hoje}T00:00:00-03:00`).toISOString();
+}
+
+// ------------------------------------------------------------------ teto
+type Db = SupabaseClient<any, any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+// Campanha com teto ("parar depois de N mensagens", 0355): deixa na fila só
+// quem ainda cabe (teto − o que já saiu). O excesso fica "pulada" com o erro
+// GUARDADA_TETO; se sobrar vaga, guardados voltam pra fila. Sem teto, todos os
+// guardados voltam. A ordem é o id, então os mesmos ficam e os mesmos voltam.
+// Devolve quantos ficaram na fila e quantos já saíram.
+export async function equilibrarTeto(db: Db, campanhaId: string, max: number | null) {
+  const contar = async (status: string | readonly string[], erro?: string) => {
+    let q = db.from("wpp_envios").select("id", { count: "exact", head: true }).eq("campanha_id", campanhaId);
+    q = typeof status === "string" ? q.eq("status", status) : q.in("status", [...status]);
+    if (erro) q = q.eq("erro", erro);
+    const { count } = await q;
+    return count ?? 0;
+  };
+  const guardados = () => db.from("wpp_envios").update({ status: "fila", erro: null }).eq("campanha_id", campanhaId).eq("status", "pulada").eq("erro", GUARDADA_TETO);
+  const saiu = await contar(STATUS_SAIU);
+  if (max == null) {
+    await guardados();
+    return { fila: await contar("fila"), saiu };
+  }
+  const vaga = Math.max(0, max - saiu);
+  const fila = await contar("fila");
+  if (fila > vaga) {
+    // Corta pelo id: o (vaga+1)º da fila em diante fica guardado.
+    const { data: corte } = await db.from("wpp_envios").select("id").eq("campanha_id", campanhaId).eq("status", "fila").order("id").range(vaga, vaga);
+    const id = (corte as { id: string }[] | null)?.[0]?.id;
+    if (id) await db.from("wpp_envios").update({ status: "pulada", erro: GUARDADA_TETO }).eq("campanha_id", campanhaId).eq("status", "fila").gte("id", id);
+  } else if (fila < vaga) {
+    const falta = vaga - fila;
+    const { data: corte } = await db.from("wpp_envios").select("id").eq("campanha_id", campanhaId).eq("status", "pulada").eq("erro", GUARDADA_TETO).order("id").range(falta, falta);
+    const id = (corte as { id: string }[] | null)?.[0]?.id;
+    await (id ? guardados().lt("id", id) : guardados());
+  }
+  return { fila: await contar("fila"), saiu };
 }
 
 // ------------------------------------------------------------------ motor
@@ -131,6 +170,7 @@ export async function rodarDisparos() {
     for (const c of (camps ?? []) as {
       id: string; publico: { tipo?: string; dias?: number; min?: number }; dias: number[]; hora_ini: string; hora_fim: string;
       cupom: string | null; modelo: string; idioma: string; variaveis: string[]; imagem_url: string | null; montada_em: string | null;
+      max_envios: number | null;
     }[]) {
       if (!c.dias.includes(dow) || !dentroDaJanela(c.hora_ini, c.hora_fim, hhmm)) continue;
       if (!c.montada_em) {
@@ -147,9 +187,22 @@ export async function rodarDisparos() {
         // lote repetido só falha e segue — ninguém recebe duas vezes.
         for (let i = 0; i < linhas.length; i += 500) await admin.from("wpp_envios").insert(linhas.slice(i, i + 500));
         await admin.from("wpp_campanhas").update({ montada_em: new Date().toISOString(), total_clientes: linhas.length, status: "enviando" }).eq("id", c.id);
+        if (c.max_envios) await equilibrarTeto(admin, c.id, c.max_envios);
       }
       if (restante <= 0) continue;
-      const { data: fila } = await admin.from("wpp_envios").select("id, cliente_id, telefone, nome").eq("campanha_id", c.id).eq("status", "fila").limit(restante);
+      // Teto da campanha ("parar depois de N mensagens", 0355): conta tudo o que
+      // já saiu, inclusive o que falhou.
+      let cota = restante;
+      let saiuAntes = 0;
+      if (c.max_envios) {
+        const { count } = await admin.from("wpp_envios").select("id", { count: "exact", head: true }).eq("campanha_id", c.id).in("status", [...STATUS_SAIU]);
+        saiuAntes = count ?? 0;
+        cota = Math.min(cota, Math.max(0, c.max_envios - saiuAntes));
+      }
+      let saiuAgora = 0;
+      const { data: fila } = cota > 0
+        ? await admin.from("wpp_envios").select("id, cliente_id, telefone, nome").eq("campanha_id", c.id).eq("status", "fila").limit(cota)
+        : { data: [] };
       const link = linkCardapio({ campanhaId: c.id, cupom: c.cupom });
       for (const e of (fila ?? []) as { id: string; cliente_id: string | null; telefone: string; nome: string | null }[]) {
         // Marcado sem benefícios depois de a lista ser montada: pula.
@@ -165,8 +218,11 @@ export async function rodarDisparos() {
         const params = resolverVariaveis(c.variaveis, { nome: e.nome, link, cupom: c.cupom, saldo });
         const ok = await enviarUm(admin, e.id, e.telefone, c.modelo, c.idioma, params, c.imagem_url);
         restante--;
+        saiuAgora++;
         if (ok) resumo.campanhas++; else resumo.falhas++;
       }
+      // Chegou no teto: quem sobrou fica guardado (volta pra fila se o teto subir).
+      if (c.max_envios && saiuAntes + saiuAgora >= c.max_envios) await equilibrarTeto(admin, c.id, c.max_envios);
       const { count: faltam } = await admin.from("wpp_envios").select("id", { count: "exact", head: true }).eq("campanha_id", c.id).eq("status", "fila");
       if ((faltam ?? 0) === 0) await admin.from("wpp_campanhas").update({ status: "concluida", concluida_em: new Date().toISOString() }).eq("id", c.id);
     }

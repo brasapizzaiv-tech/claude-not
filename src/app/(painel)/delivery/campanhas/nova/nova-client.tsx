@@ -26,6 +26,7 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
   const [diasPub, setDiasPub] = useState("30");
   const [minPub, setMinPub] = useState("3");
   const [contagem, setContagem] = useState<number | null>(null);
+  const [maxEnvios, setMaxEnvios] = useState("");
   const [contando, startContar] = useTransition();
   const [dias, setDias] = useState<Set<number>>(new Set([1, 2, 3, 4, 5, 6]));
   const [horaIni, setHoraIni] = useState("10:00");
@@ -39,11 +40,15 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
   const modelo = modelos.find((m) => m.nome === msg.modelo && m.idioma === msg.idioma);
   const preco = modelo?.categoria === "UTILITY" ? precoUtilidade : precoMarketing;
   const cupomFinal = comCupom && cupom ? cupom : null;
+  const teto = Math.round(Number(maxEnvios)) > 0 ? Math.round(Number(maxEnvios)) : null;
+  const tetoInvalido = maxEnvios.trim() !== "" && teto == null;
+  // Quantas mensagens vão sair de fato: o público, ou o teto se for menor.
+  const vaoSair = contagem != null ? (teto != null ? Math.min(contagem, teto) : contagem) : null;
 
   function contar() {
     startContar(async () => setContagem(await contarPublico(tipo, PRECISA_DIAS.includes(tipo) ? Number(diasPub) || 30 : null, tipo === "frequentes" ? Number(minPub) || 3 : null)));
   }
-  const resumoPublico = `${PUBLICOS[tipo].replace("X dias", `${diasPub} dias`).replace("X vezes", `${minPub} vezes`)}${contagem != null ? ` · ${contagem} clientes` : ""}`;
+  const resumoPublico = `${PUBLICOS[tipo].replace("X dias", `${diasPub} dias`).replace("X vezes", `${minPub} vezes`)}${contagem != null ? ` · ${contagem} clientes` : ""}${teto != null ? ` · para em ${teto} mensagens` : ""}`;
   const resumoHorario = `${[...dias].sort().map((d) => NOME_DIA[d]).join(", ")} das ${horaIni} às ${horaFim}`;
 
   function salvar(lancar: boolean) {
@@ -51,7 +56,7 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
     startSalvar(async () => {
       const r = await criarCampanha({
         nome, publico: { tipo, dias: PRECISA_DIAS.includes(tipo) ? Number(diasPub) || 30 : null, min: tipo === "frequentes" ? Number(minPub) || 3 : null },
-        dias: [...dias], horaIni, horaFim, cupom: cupomFinal,
+        dias: [...dias], horaIni, horaFim, cupom: cupomFinal, maxEnvios: teto,
         modelo: msg.modelo, idioma: msg.idioma, variaveis: msg.variaveis, imagemUrl: msg.imagemUrl,
       }, lancar);
       if (!r.ok) { setErro(r.mensagem); return; }
@@ -109,12 +114,22 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
           {contagem != null && (
             <span>
               <b>{contagem}</b> clientes
-              {contagem > limiteDia ? ` · leva uns ${Math.ceil(contagem / limiteDia)} dias (limite de ${limiteDia} por dia)` : ""}
+              {vaoSair != null && vaoSair > limiteDia ? ` · leva uns ${Math.ceil(vaoSair / limiteDia)} dias (limite de ${limiteDia} por dia)` : ""}
             </span>
           )}
         </div>
         <p className="mt-2 text-xs text-texto-suave">Fica de fora quem respondeu SAIR ou marcou que não quer promoções.</p>
-        {navega()}
+        <label className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          Parar depois de
+          <input value={maxEnvios} onChange={(e) => setMaxEnvios(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="todos" aria-label="Parar depois de quantas mensagens" className={`${inp} w-24 text-right`} />
+          mensagens
+        </label>
+        <p className="mt-1 text-xs text-texto-suave">
+          {tetoInvalido ? "Digite um número maior que zero." : teto != null
+            ? `A campanha encerra quando sair a mensagem número ${teto} (as que falharem também contam). Quem sobrar fica guardado; dá pra aumentar depois na tela da campanha.`
+            : "Vazio = manda pra todos os clientes do público."}
+        </p>
+        {navega(!tetoInvalido)}
       </>)}
 
       {bloco(3, "Horário de envio", resumoHorario, <>
@@ -143,8 +158,8 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
 
       {bloco(5, "Mensagem", msg.modelo || "Escolha o modelo aprovado", <>
         <SeletorModelo modelos={modelos} valor={msg} onChange={setMsg} cupom={cupomFinal} />
-        {contagem != null && preco != null && msg.modelo && (
-          <p className="mt-3 text-sm text-texto-suave">Custo estimado na Meta: <b>{brl(contagem * preco)}</b> ({contagem} × {brl(preco)}).</p>
+        {vaoSair != null && preco != null && msg.modelo && (
+          <p className="mt-3 text-sm text-texto-suave">Custo estimado na Meta: <b>{brl(vaoSair * preco)}</b> ({vaoSair} × {brl(preco)}).</p>
         )}
         {erro && <p role="alert" className="mt-3 text-sm text-urgente-texto">{erro}</p>}
         <div className="mt-4 flex flex-wrap justify-between gap-2">
