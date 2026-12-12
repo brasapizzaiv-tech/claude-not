@@ -91,6 +91,20 @@ async function garantirClienteDoPedido(supabase: Awaited<ReturnType<typeof creat
   }
 }
 
+// O cashback que o pedido usou entra no desconto. Se o desconto do pedido não
+// cobre mais o que foi usado (alguém apagou o desconto no Editar), o usado volta
+// pro saldo do cliente (12/12/2026: o desconto saía e o cashback ficava gasto,
+// e o pedido continuava preso ao cliente). A devolução só o servidor faz (0312).
+// Se a segunda gravação falhar, a próxima chamada conserta: devolver de novo não
+// devolve duas vezes.
+async function devolverCashbackDoPedido(supabase: Awaited<ReturnType<typeof createClient>>, pedidoId: string): Promise<boolean> {
+  const { error } = await createAdminClient().rpc("cashback_estornar_resgate", { p_pedido: pedidoId });
+  if (error) return false;
+  const { error: erroPed } = await supabase.from("delivery_pedidos").update({ cashback_resgate: 0 }).eq("id", pedidoId);
+  return !erroPed;
+}
+const semCashbackNoMotivo = (motivo: string | null) => (motivo ?? "").split(" · ").filter((m) => m.trim().toLowerCase() !== "cashback").join(" · ") || null;
+
 // Editar o pedido depois de lançado (pedido do Rafael, 27/11/2026): itens
 // (quantidade, tirar, pôr; trocar sabor = tirar a pizza e montar de novo),
 // endereço/taxa, desconto, pagamento e observação. Se o pedido já foi pra
@@ -119,13 +133,13 @@ export async function editarPedidoDelivery(id: string, d: {
   const supabase = await createClient();
   const { data: pedRaw } = await supabase
     .from("delivery_pedidos")
-    .select("id, status, pago, forma_pagamento, comanda_id, cliente_id, tipo, taxa_entrega, desconto, observacao, agendado_para, logradouro, numero, complemento, bairro, cidade, referencia, cep, troco_para, empresa_id, pix_status, origem")
+    .select("id, status, pago, forma_pagamento, comanda_id, cliente_id, tipo, taxa_entrega, desconto, observacao, agendado_para, logradouro, numero, complemento, bairro, cidade, referencia, cep, troco_para, empresa_id, pix_status, origem, cashback_resgate")
     .eq("id", id).maybeSingle();
   const ped = pedRaw as {
     status: string; pago: boolean; forma_pagamento: string | null; comanda_id: string | null; cliente_id: string | null; tipo: string; taxa_entrega: number | null;
     desconto: number | null; observacao: string | null; agendado_para: string | null; logradouro: string | null; numero: string | null;
     complemento: string | null; bairro: string | null; cidade: string | null; referencia: string | null; cep: string | null; troco_para: number | null; empresa_id: string | null;
-    pix_status: string | null; origem: string | null;
+    pix_status: string | null; origem: string | null; cashback_resgate: number | null;
   } | null;
   if (!ped || !ped.comanda_id) return { ok: false, mensagem: "Pedido não encontrado." };
   if (ped.origem === "ifood") return { ok: false, mensagem: TRAVA_IFOOD };
@@ -159,6 +173,9 @@ export async function editarPedidoDelivery(id: string, d: {
     taxa = ap.taxa; taxaMotivo = ap.motivo;
   }
   const desconto = r2(Math.max(0, Number(d.desconto) || 0));
+  // O desconto ficou menor que o cashback usado: o cashback volta pro cliente.
+  const cashbackUsado = r2(Number(ped.cashback_resgate ?? 0));
+  const devolveCashback = cashbackUsado > 0.005 && desconto < cashbackUsado - 0.005;
   const totalAntes = r2(subAntes + Number(ped.taxa_entrega ?? 0) - Number(ped.desconto ?? 0));
   const totalDepois = r2(subDepois + taxa - desconto);
   if (totalDepois < 0) return { ok: false, mensagem: "O desconto ficou maior que o pedido." };
@@ -227,7 +244,7 @@ export async function editarPedidoDelivery(id: string, d: {
     // Motivo da taxa: o da promoção aplicada agora; taxa trocada sem promoção perde o motivo antigo.
     ...(taxaMotivo !== undefined ? { taxa_motivo: taxaMotivo } : Math.abs(taxa - Number(ped.taxa_entrega ?? 0)) > 0.009 ? { taxa_motivo: null } : {}),
     desconto,
-    desconto_motivo: desconto > 0 ? (d.descontoMotivo || "").trim() || null : null,
+    desconto_motivo: desconto > 0 ? (devolveCashback ? semCashbackNoMotivo((d.descontoMotivo || "").trim()) : (d.descontoMotivo || "").trim() || null) : null,
     // O desconto que o caixa tinha dado (0348) já veio somado no campo da tela
     // de editar: daqui pra frente é tudo desconto do pedido.
     desconto_caixa: 0,
@@ -275,6 +292,9 @@ export async function editarPedidoDelivery(id: string, d: {
   }
   const { error: erroPed } = await supabase.from("delivery_pedidos").update(patch).eq("id", id);
   if (erroPed) return { ok: false, mensagem: explicarErroSimples(erroPed.message) };
+  if (devolveCashback && !(await devolverCashbackDoPedido(supabase, id))) {
+    return { ok: false, mensagem: "O pedido foi salvo sem o desconto, mas não consegui devolver o cashback pro saldo do cliente. Abra o Editar pedido e salve de novo." };
+  }
   // Endereço corrigido aqui também fica no cadastro, como no pedido novo
   // (07/12/2026): senão a próxima ligação puxava de novo o endereço errado.
   if (ped.cliente_id && e?.logradouro?.trim() && ["logradouro", "numero", "complemento", "bairro", "cidade"].some((k) => String((ped as Record<string, unknown>)[k] ?? "") !== String(patch[k] ?? ""))) {
@@ -852,12 +872,13 @@ export async function alterarClientePedido(id: string, d: {
   const supabase = await createClient();
   if (await ehDoIfood(supabase, id)) return { ok: false, mensagem: TRAVA_IFOOD };
   const { data: pedRaw } = await supabase.from("delivery_pedidos")
-    .select("id, status, tipo, cliente_id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, area_nome, cashback_resgate, cashback_ganho")
+    .select("id, status, tipo, cliente_id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, area_nome, cashback_resgate, cashback_ganho, desconto, pago")
     .eq("id", id).maybeSingle();
   const ped = pedRaw as {
     status: string; tipo: string; cliente_id: string | null; comanda_id: string | null; nome: string | null; telefone: string | null;
     logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; referencia: string | null;
     taxa_entrega: number | null; area_nome: string | null; cashback_resgate: number | null; cashback_ganho: number | null;
+    desconto: number | null; pago: boolean | null;
   } | null;
   if (!ped) return { ok: false, mensagem: "Pedido não encontrado." };
 
@@ -882,10 +903,23 @@ export async function alterarClientePedido(id: string, d: {
     else clienteNovo = true;
   }
   const trocando = !!destino || clienteNovo;
+  const cashbackUsado = Number(ped.cashback_resgate ?? 0);
+  const temCashbackUsado = cashbackUsado > 0.005 && ped.status !== "cancelado";
+  const cashbackPreso = temCashbackUsado && Number(ped.desconto ?? 0) >= cashbackUsado - 0.005;
+  let cashbackDevolvido = false;
   if (trocando) {
     // O que já ficou na conta do cliente de antes não muda de dono sozinho.
-    if (Number(ped.cashback_resgate ?? 0) > 0.005 && ped.status !== "cancelado") {
-      return { ok: false, mensagem: `Este pedido usou ${dinheiro(Number(ped.cashback_resgate))} do cashback de ${ped.nome ?? "quem está nele"}: não dá pra passar pra outra pessoa. Cancele este pedido e lance de novo no nome certo.` };
+    // Cashback usado: enquanto o desconto dele está no pedido, o pedido é de
+    // quem gastou. Desconto já apagado no Editar = o usado volta mais abaixo.
+    if (cashbackPreso) {
+      const dono = ped.nome ?? "quem está nele";
+      const usado = dinheiro(Number(ped.cashback_resgate));
+      return {
+        ok: false,
+        mensagem: ped.pago || ["saiu", "entregue"].includes(ped.status)
+          ? `Este pedido usou ${usado} do cashback de ${dono} e já ${ped.pago ? "foi pago" : "saiu"}: não dá pra passar pra outra pessoa. Cancele este pedido e lance de novo no nome certo.`
+          : `Este pedido usou ${usado} do cashback de ${dono}. Pra passar pra outra pessoa: abra o Editar pedido, apague o desconto do cashback (ele volta pro saldo de ${dono}), salve e troque o cliente de novo.`,
+      };
     }
     if (ped.comanda_id) {
       const { data: fiado } = await supabase.from("cliente_fiado").select("id").eq("comanda_id", ped.comanda_id).eq("tipo", "debito").limit(1);
@@ -893,6 +927,15 @@ export async function alterarClientePedido(id: string, d: {
         return { ok: false, mensagem: `Este pedido foi recebido em Saldo cliente e está na conta de ${ped.nome ?? "quem está nele"}. Acerte a conta em Caixa → Saldo cliente antes de trocar o cliente.` };
       }
     }
+  }
+
+  // O desconto do cashback já tinha sido apagado e o usado ficou pra trás:
+  // devolve agora pro cliente de antes, antes de o pedido mudar de dono.
+  if (trocando && temCashbackUsado && !cashbackPreso) {
+    if (!(await devolverCashbackDoPedido(supabase, id))) {
+      return { ok: false, mensagem: `Não consegui devolver o cashback de ${ped.nome ?? "quem está no pedido"} antes de trocar. Confira a internet e tente de novo.` };
+    }
+    cashbackDevolvido = true;
   }
 
   const limpo = (v: string | null | undefined, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max) || null;
@@ -906,6 +949,7 @@ export async function alterarClientePedido(id: string, d: {
 
   const patch: Record<string, unknown> = { nome, telefone: fone };
   const avisos: string[] = [];
+  if (cashbackDevolvido) avisos.push(`O cashback de ${dinheiro(cashbackUsado)} que este pedido tinha usado voltou pro saldo de ${ped.nome ?? "quem estava nele"}.`);
   if (clienteNovo) {
     // Entra no cadastro antes de mexer no pedido: se o cadastro recusar, nada muda.
     const endNovo = ped.tipo === "entrega"
