@@ -37,7 +37,7 @@ export default async function FolhaMassasPage() {
         </p>
       ) : (
         <div className="mt-5 overflow-x-auto pb-2">
-          <FolhaMassas casa={casa} massas={massas} molhos={molhos} />
+          <FolhaMassas casa={casa} logoUrl={marca.logoUrl} massas={massas} molhos={molhos} />
         </div>
       )}
     </div>
