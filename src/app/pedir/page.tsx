@@ -112,7 +112,9 @@ export default async function PedirPage() {
   const ligado = (cfg as { aberto?: boolean } | null)?.aberto !== false;
   const hcfg = lerConfigHorarios((cfg as { config?: unknown } | null)?.config);
   const estado = estadoDelivery(hcfg, agora);
-  const slots = slotsAgendamento(hcfg, agora);
+  // A lista vai com a folga do tipo mais rápido; a tela filtra pelo tipo escolhido.
+  const temposHoje = lerTempos(cfg as { tempo_preparo_min?: number; config?: unknown } | null);
+  const slots = slotsAgendamento(hcfg, agora, Math.min(temposHoje.entrega, temposHoje.retirada));
   const ocupacao = new Map<string, number>();
   if (slots.length) {
     const { data: ags } = await admin
@@ -133,6 +135,8 @@ export default async function PedirPage() {
     podeAgendar: ligado && slots.length > 0,
     slots: slots.map((s) => ({ iso: s.iso, label: s.label, turno: s.turno, lotado: hcfg.maxPorHorario > 0 && (ocupacao.get(s.iso) ?? 0) >= hcfg.maxPorHorario })),
     pedidoMinimo: hcfg.pedidoMinimo,
+    antecedenciaMin: hcfg.antecedenciaMin,
+    agora,
   };
 
   // "Os mais vendidos": itens do cardápio mais lançados nos últimos 60 dias.
@@ -174,7 +178,7 @@ export default async function PedirPage() {
       }}
       aberto={horario.livre}
       horario={horario}
-      tempos={lerTempos(cfg as { tempo_preparo_min?: number; config?: unknown } | null)}
+      tempos={temposHoje}
       soRetiradaAte={soRetiradaAte((cfg as { config?: unknown } | null)?.config)}
       taxaMinima={taxaMinima}
       cidades={lerCidades((cfg as { config?: unknown } | null)?.config)}

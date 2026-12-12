@@ -61,6 +61,7 @@ export function HorariosConfig({ cfg }: { cfg: ConfigHorarios }) {
         <div>
           <label className="text-xs text-texto-suave">Antecedência mínima (min)</label>
           <input name="antecedencia_min" defaultValue={cfg.antecedenciaMin} inputMode="numeric" className={inp} />
+          <p className="mt-1 text-mini text-texto-fraco">O app usa o maior entre este e o tempo de entrega/retirada do topo do Delivery.</p>
         </div>
         <div>
           <label className="text-xs text-texto-suave">Pedido mínimo (R$)</label>

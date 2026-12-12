@@ -50,6 +50,10 @@ export type HorarioPedir = {
   podeAgendar: boolean;
   slots: { iso: string; label: string; turno: string; lotado: boolean }[];
   pedidoMinimo: number;
+  /** Antecedência mínima do agendamento (Config → Horários). */
+  antecedenciaMin: number;
+  /** Hora do servidor quando a página foi montada (ms). */
+  agora: number;
 };
 
 export function PedirClient({
@@ -106,7 +110,18 @@ export function PedirClient({
   const [calculando, setCalculando] = useState(false);
   // Quando: "agora" (dentro do horário livre) ou "agendar" (horário exato).
   const [quando, setQuando] = useState<"agora" | "agendar">(aberto ? "agora" : "agendar");
-  const [slot, setSlot] = useState<string>("");
+  const [slotEscolhido, setSlot] = useState<string>("");
+  // Agendar não fura a fila: o primeiro horário fica pelo menos o tempo de
+  // entrega/retirada de hoje à frente (12/12/2026). O relógio anda sozinho.
+  const [agoraMs, setAgoraMs] = useState(horario.agora);
+  useEffect(() => {
+    const t = setInterval(() => setAgoraMs(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
+  const folgaAgendar = Math.max(horario.antecedenciaMin, tipo === "retirada" ? tempos.retirada : tempos.entrega);
+  const slotsDoTipo = horario.slots.filter((s) => Date.parse(s.iso) >= agoraMs + folgaAgendar * 60000);
+  // Trocou o tipo (ou o tempo passou) e o horário escolhido não vale mais: volta a pedir.
+  const slot = slotsDoTipo.some((s) => s.iso === slotEscolhido) ? slotEscolhido : "";
   // Forma com código (ex.: Juntos Sicredi) não é botão: é o cupom, com valor e código.
   const formaVale = formas.find((f) => (f.pedeCodigo ?? "").trim()) ?? null;
   const formasPagar = formas.filter((f) => !(f.pedeCodigo ?? "").trim());
@@ -824,11 +839,13 @@ export function PedirClient({
                 <div className="mb-4">
                   <select value={slot} onChange={(e) => setSlot(e.target.value)} className={campo}>
                     <option value="">Escolha o horário…</option>
-                    {horario.slots.map((s) => (
+                    {slotsDoTipo.map((s) => (
                       <option key={s.iso} value={s.iso} disabled={s.lotado}>{s.turno} · {s.label}{s.lotado ? " — lotado" : ""}</option>
                     ))}
                   </select>
-                  <p className="mt-1 text-xs text-texto-suave">Horário em que o pedido {tipo === "entrega" ? "sai pra entrega" : "fica pronto pra retirar"}.</p>
+                  <p className="mt-1 text-xs text-texto-suave">Horário em que o pedido {tipo === "entrega" ? "sai pra entrega" : "fica pronto pra retirar"}. {slotsDoTipo.length === 0
+                    ? `Hoje não tem mais horário pra agendar ${tipo === "entrega" ? "a entrega" : "a retirada"}.`
+                    : `Hoje ${tipo === "entrega" ? "a entrega" : "a retirada"} está em ~${folgaAgendar} min: os horários começam daí.`}</p>
                 </div>
               )}
               {!aberto && !horario.podeAgendar && (

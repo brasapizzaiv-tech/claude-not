@@ -124,10 +124,18 @@ export function estadoDelivery(cfg: ConfigHorarios, agora = Date.now()): EstadoD
 
 export type SlotAgendamento = { iso: string; label: string; turno: string; ms: number };
 
+/** Quantos minutos à frente o primeiro horário de agendamento pode estar. */
+export const folgaAgendamento = (cfg: Pick<ConfigHorarios, "antecedenciaMin">, tempoDoTipoMin = 0) =>
+  Math.max(Number(cfg.antecedenciaMin) || 0, Number(tempoDoTipoMin) || 0);
+
 // Horários exatos que o cliente pode escolher AGORA: só do dia de hoje, dos
 // turnos cujo agendamento já abriu, dentro da janela livre, de intervaloMin em
 // intervaloMin, e com pelo menos antecedenciaMin de folga.
-export function slotsAgendamento(cfg: ConfigHorarios, agora = Date.now()): SlotAgendamento[] {
+// folgaMin: o tempo de entrega/retirada do dia (topo do Delivery). Vale o MAIOR
+// dos dois: com a entrega em 60 min, agendar pra daqui a 30 furava a fila
+// (aviso do Rafael, 12/12/2026).
+export function slotsAgendamento(cfg: ConfigHorarios, agora = Date.now(), folgaMin = 0): SlotAgendamento[] {
+  const folga = folgaAgendamento(cfg, folgaMin);
   const p = partesSP(agora);
   const out: SlotAgendamento[] = [];
   for (const t of cfg.turnos) {
@@ -135,7 +143,7 @@ export function slotsAgendamento(cfg: ConfigHorarios, agora = Date.now()): SlotA
     if (p.min < minutos(t.agendaAbre)) continue;
     for (let m = minutos(t.livreAbre); m <= minutos(t.livreFecha); m += cfg.intervaloMin) {
       const ms = msDeSP(p.iso, m);
-      if (ms < agora + cfg.antecedenciaMin * 60000) continue;
+      if (ms < agora + folga * 60000) continue;
       const label = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
       out.push({ iso: new Date(ms).toISOString(), label, turno: t.nome, ms });
     }

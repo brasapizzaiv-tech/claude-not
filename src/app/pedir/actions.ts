@@ -13,6 +13,7 @@ import { pixConfigurado, criarCobrancaPix, cancelarCobrancaPix, gerarTxid } from
 import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { confirmarPixApp, registrarCobrancaApp } from "@/lib/delivery-pix";
 import { estadoDelivery, lerConfigHorarios, slotsAgendamento } from "@/lib/delivery-horarios";
+import { lerTempos, tempoDoTipo } from "@/lib/delivery-tempos";
 import { lerCidades, precisaEscolherCidade } from "@/lib/delivery-cidades";
 import { entregaBloqueada } from "@/lib/delivery-so-retirada";
 import { avisarPedido } from "@/lib/whatsapp";
@@ -260,15 +261,18 @@ export async function enviarPedidoPublico(d: {
   }
 
   // Delivery ligado + dentro do horário (ou agendado num horário válido).
-  const { data: cfg } = await admin.from("delivery_config").select("aberto, config").eq("empresa_id", empresaId).maybeSingle();
+  const { data: cfg } = await admin.from("delivery_config").select("aberto, config, tempo_preparo_min").eq("empresa_id", empresaId).maybeSingle();
   if (cfg && cfg.aberto === false) return { ok: false as const, mensagem: "O delivery está fechado agora. Tente mais tarde!" };
   const hcfg = lerConfigHorarios((cfg as { config?: unknown } | null)?.config);
   const agoraMs = Date.now();
   let agendadoPara: string | null = null;
   if (d.agendadoPara) {
     const alvo = new Date(d.agendadoPara);
-    const slot = slotsAgendamento(hcfg, agoraMs).find((s) => s.ms === alvo.getTime());
-    if (!slot) return { ok: false as const, mensagem: "Esse horário não está mais disponível. Escolha outro." };
+    // O primeiro horário respeita o tempo de entrega/retirada de agora (com 5
+    // min de tolerância pra quem escolheu e demorou pra enviar).
+    const tempoTipo = tempoDoTipo(lerTempos(cfg as { tempo_preparo_min?: number | null; config?: unknown } | null), d.tipo);
+    const slot = slotsAgendamento(hcfg, agoraMs, tempoTipo - 5).find((s) => s.ms === alvo.getTime());
+    if (!slot) return { ok: false as const, mensagem: `Esse horário não está mais disponível: ${d.tipo === "retirada" ? "a retirada" : "a entrega"} está em ~${tempoTipo} min. Escolha outro horário.` };
     if (hcfg.maxPorHorario > 0) {
       const { count } = await admin.from("delivery_pedidos").select("id", { count: "exact", head: true }).eq("agendado_para", slot.iso).neq("status", "cancelado");
       if ((count ?? 0) >= hcfg.maxPorHorario) return { ok: false as const, mensagem: `O horário das ${slot.label} lotou. Escolha outro.` };
