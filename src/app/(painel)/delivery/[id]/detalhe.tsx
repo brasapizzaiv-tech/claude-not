@@ -275,7 +275,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             </div>
             {alterandoCliente && (
               <AlterarCliente
-                pedidoId={p.id} nome={p.nome} telefone={p.telefone} endereco={p.endereco} cidades={cidades}
+                pedidoId={p.id} clienteId={p.clienteId} nome={p.nome} telefone={p.telefone} endereco={p.endereco} cidades={cidades}
                 entrega={p.tipo === "entrega"} temCadastro={!!p.clienteId}
                 jaSaiu={["saiu", "entregue", "cancelado"].includes(p.status)}
                 situacao={p.status === "saiu" ? "já saiu pra entrega" : p.status === "entregue" ? "já foi entregue" : "foi cancelado"}

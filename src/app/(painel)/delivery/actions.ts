@@ -836,7 +836,12 @@ export async function alterarClientePedido(id: string, d: {
   telefone: string;
   endereco?: { logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; referencia: string } | null;
   noCadastro: boolean;
-}): Promise<{ ok: true; aviso?: string } | { ok: false; mensagem: string }> {
+  /**
+   * O pedido é de OUTRA pessoa (12/12/2026): passa pra um cliente do cadastro
+   * ou pra um cliente novo. O cadastro do cliente de antes não é mexido.
+   */
+  trocar?: { clienteId: string } | { novo: true } | null;
+}): Promise<{ ok: true; aviso?: string; trocou?: boolean } | { ok: false; mensagem: string }> {
   await exigirAcesso("/delivery");
   const nome = String(d.nome ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
   if (!nome) return { ok: false, mensagem: "Informe o nome do cliente." };
@@ -847,14 +852,48 @@ export async function alterarClientePedido(id: string, d: {
   const supabase = await createClient();
   if (await ehDoIfood(supabase, id)) return { ok: false, mensagem: TRAVA_IFOOD };
   const { data: pedRaw } = await supabase.from("delivery_pedidos")
-    .select("id, status, tipo, cliente_id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, area_nome")
+    .select("id, status, tipo, cliente_id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, area_nome, cashback_resgate, cashback_ganho")
     .eq("id", id).maybeSingle();
   const ped = pedRaw as {
     status: string; tipo: string; cliente_id: string | null; comanda_id: string | null; nome: string | null; telefone: string | null;
     logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; referencia: string | null;
-    taxa_entrega: number | null; area_nome: string | null;
+    taxa_entrega: number | null; area_nome: string | null; cashback_resgate: number | null; cashback_ganho: number | null;
   } | null;
   if (!ped) return { ok: false, mensagem: "Pedido não encontrado." };
+
+  // ---- Trocar por outro cliente ----
+  type Cad = { id: string; nome: string; telefone: string | null; logradouro: string | null; numero: string | null; bairro: string | null; municipio: string | null };
+  const CAD = "id, nome, telefone, logradouro, numero, bairro, municipio";
+  const dinheiro = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  let destino: Cad | null = null;
+  let clienteNovo = false;
+  let achadoPeloFone = false;
+  if (d.trocar && "clienteId" in d.trocar) {
+    const { data: c } = await supabase.from("clientes").select(CAD).eq("id", String(d.trocar.clienteId)).maybeSingle();
+    if (!c) return { ok: false, mensagem: "Não achei esse cliente no cadastro. Busque de novo." };
+    if ((c as Cad).id !== ped.cliente_id) destino = c as Cad;
+  } else if (d.trocar && "novo" in d.trocar) {
+    // Cliente novo: se o telefone já é de alguém do cadastro, é essa pessoa.
+    const { data: c } = await supabase.from("clientes").select(CAD).in("telefone_digitos", foneCandidatos(fone)).limit(1).maybeSingle();
+    if (c && (c as Cad).id === ped.cliente_id) {
+      return { ok: false, mensagem: `Esse telefone é de ${(c as Cad).nome}, que já é o cliente deste pedido. Pra passar o pedido pra outra pessoa, escreva o telefone dela.` };
+    }
+    if (c) { destino = c as Cad; achadoPeloFone = true; }
+    else clienteNovo = true;
+  }
+  const trocando = !!destino || clienteNovo;
+  if (trocando) {
+    // O que já ficou na conta do cliente de antes não muda de dono sozinho.
+    if (Number(ped.cashback_resgate ?? 0) > 0.005 && ped.status !== "cancelado") {
+      return { ok: false, mensagem: `Este pedido usou ${dinheiro(Number(ped.cashback_resgate))} do cashback de ${ped.nome ?? "quem está nele"}: não dá pra passar pra outra pessoa. Cancele este pedido e lance de novo no nome certo.` };
+    }
+    if (ped.comanda_id) {
+      const { data: fiado } = await supabase.from("cliente_fiado").select("id").eq("comanda_id", ped.comanda_id).eq("tipo", "debito").limit(1);
+      if (fiado && fiado.length) {
+        return { ok: false, mensagem: `Este pedido foi recebido em Saldo cliente e está na conta de ${ped.nome ?? "quem está nele"}. Acerte a conta em Caixa → Saldo cliente antes de trocar o cliente.` };
+      }
+    }
+  }
 
   const limpo = (v: string | null | undefined, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max) || null;
   const igual = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
@@ -867,6 +906,16 @@ export async function alterarClientePedido(id: string, d: {
 
   const patch: Record<string, unknown> = { nome, telefone: fone };
   const avisos: string[] = [];
+  if (clienteNovo) {
+    // Entra no cadastro antes de mexer no pedido: se o cadastro recusar, nada muda.
+    const endNovo = ped.tipo === "entrega"
+      ? { logradouro: e?.logradouro ?? ped.logradouro, numero: e?.numero ?? ped.numero, complemento: e?.complemento ?? ped.complemento, bairro: e?.bairro ?? ped.bairro, municipio: e?.cidade ?? ped.cidade }
+      : {};
+    const { data: criado, error: erroNovo } = await supabase.from("clientes").insert({ nome, telefone: fone, ...endNovo }).select(CAD).single();
+    if (erroNovo || !criado) return { ok: false, mensagem: "Não consegui cadastrar o cliente novo. Confira a internet e tente de novo." };
+    destino = criado as Cad;
+  }
+  if (destino) patch.cliente_id = destino.id;
   const mudouFone = foneDigitos(ped.telefone ?? "") !== fone;
   const mudouLugar = !!e && (["logradouro", "numero", "bairro", "cidade"] as const).some((k) => !igual(e[k], ped[k]));
   if (e) {
@@ -899,7 +948,27 @@ export async function alterarClientePedido(id: string, d: {
     await supabase.from("pdv_comandas").update({ mesa: `${nome.split(" ")[0]} · ${ped.tipo === "retirada" ? "RETIRADA" : "ENTREGA"}` }).eq("id", ped.comanda_id);
   }
 
-  if (d.noCadastro) {
+  if (destino) {
+    // Pedido já recebido: a compra aparece no histórico do cliente certo.
+    if (ped.comanda_id) await supabase.from("pdv_comandas").update({ cliente_id: destino.id }).eq("id", ped.comanda_id).not("cliente_id", "is", null);
+    // Cadastro sem telefone ganha o que foi escrito aqui; o resto do cadastro fica como está.
+    if (!clienteNovo && !foneDigitos(destino.telefone ?? "")) {
+      const { error: erroFone } = await supabase.from("clientes").update({ telefone: fone }).eq("id", destino.id);
+      if (erroFone) avisos.push(`Não consegui guardar o telefone no cadastro de ${destino.nome}. Confira em Clientes.`);
+    }
+    if (achadoPeloFone) avisos.push(`Esse telefone já estava no cadastro, no nome de ${destino.nome}: o pedido ficou ligado a esse cadastro.`);
+    const rua = (l: string | null, n: string | null) => [l, n].map((v) => (v ?? "").trim()).filter(Boolean).join(", ");
+    const ruaCad = rua(destino.logradouro, destino.numero);
+    if (!clienteNovo && ped.tipo === "entrega" && !jaSaiu && ruaCad && (!igual(destino.logradouro, ped.logradouro) || !igual(destino.numero, ped.numero))) {
+      avisos.push(`A entrega continua em ${rua(ped.logradouro, ped.numero) || "um endereço sem rua"}. No cadastro de ${destino.nome} o endereço é ${ruaCad}${destino.bairro ? ` (${destino.bairro})` : ""}. Se a entrega é lá, troque em Editar pedido, que refaz a taxa.`);
+    }
+    if (Number(ped.cashback_ganho ?? 0) > 0.005) {
+      avisos.push(`O cashback de ${dinheiro(Number(ped.cashback_ganho))} que este pedido gerou ficou com ${ped.nome ?? "o cliente de antes"}.`);
+    }
+    if (!igual(nome, ped.nome) && ["aceito", "em_preparo", "pronto"].includes(ped.status)) {
+      avisos.push("Se o papel do pedido já saiu com o nome de antes, use Reimprimir.");
+    }
+  } else if (d.noCadastro) {
     try {
       let cliId = ped.cliente_id;
       if (!cliId) {
@@ -933,7 +1002,14 @@ export async function alterarClientePedido(id: string, d: {
   revalidatePath(`/delivery/${id}`);
   revalidatePath("/delivery");
   revalidatePath("/clientes");
-  return { ok: true, ...(avisos.length ? { aviso: avisos.join("\n\n") } : {}) };
+  return { ok: true, ...(destino ? { trocou: true } : {}), ...(avisos.length ? { aviso: avisos.join("\n\n") } : {}) };
+}
+
+// Busca do "Alterar cliente": um campo só, por nome ou por telefone.
+export async function buscarClienteParaTroca(termo: string) {
+  const t = String(termo ?? "").trim();
+  const digitos = foneDigitos(t);
+  return digitos.length >= 4 && !/[a-zà-ú]/i.test(t) ? buscarClientePorTelefone(digitos) : buscarClientePorNome(t);
 }
 
 // Botão "Fechar agora / Abrir o delivery" do topo do delivery (o mesmo
