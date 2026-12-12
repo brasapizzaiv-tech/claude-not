@@ -8,6 +8,11 @@
 // cliente do cadastro (nome ou telefone) ou abre um cliente novo, e o pedido
 // passa pra ele sem mexer no cadastro de quem estava antes. Antes, escrever
 // outro nome aqui trocava o nome no cadastro do cliente errado.
+//
+// 12/12/2026 (noite): "Entregar no endereço do cadastro". Em pedido que ainda
+// não saiu, o endereço do cadastro (do cliente novo, ou de quem já está no
+// pedido) entra no pedido e a taxa é refeita; a tela mostra a taxa antes de
+// salvar. Antes era preciso trocar o cliente e depois abrir o Editar pedido.
 
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -15,15 +20,18 @@ import { useRouter } from "next/navigation";
 import { avisar } from "@/components/dialogo";
 import { BotaoAcao } from "@/components/enviar";
 import { cidadeDaLista } from "@/lib/delivery-cidades";
-import { alterarClientePedido, buscarClienteParaTroca } from "../actions";
+import { alterarClientePedido, buscarClienteParaTroca, previaEnderecoDoCadastro } from "../actions";
 
 type Endereco = { logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; referencia: string };
 type Achado = Awaited<ReturnType<typeof buscarClienteParaTroca>>[number];
 type Troca = { tipo: "cadastro"; c: Achado } | { tipo: "novo" } | null;
+type Previa = Extract<Awaited<ReturnType<typeof previaEnderecoDoCadastro>>, { ok: true }>;
+const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const taxaTxt = (n: number) => (n > 0 ? brl(n) : "grátis");
 
 const enderecoDe = (c: Achado) => [[c.logradouro, c.numero].map((v) => (v ?? "").trim()).filter(Boolean).join(", "), (c.bairro ?? "").trim()].filter(Boolean).join(" · ");
 
-export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, jaSaiu, situacao, endereco, cidades, temCadastro, aoFechar, buscar = buscarClienteParaTroca }: {
+export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, jaSaiu, situacao, endereco, cidades, temCadastro, aoFechar, buscar = buscarClienteParaTroca, previa = previaEnderecoDoCadastro }: {
   pedidoId: string;
   /** Cliente ligado ao pedido hoje (não aparece na busca de troca). */
   clienteId: string | null;
@@ -40,6 +48,8 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
   aoFechar: () => void;
   /** Busca no cadastro (a tela de verdade usa a do servidor). */
   buscar?: typeof buscarClienteParaTroca;
+  /** Conta do endereço do cadastro: endereço, área e taxa (a tela de verdade usa a do servidor). */
+  previa?: typeof previaEnderecoDoCadastro;
 }) {
   const router = useRouter();
   const [n, setN] = useState(nome);
@@ -48,6 +58,21 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
   const [end, setEnd] = useState<Endereco>(endDoPedido);
   const [noCadastro, setNoCadastro] = useState(true);
   const comEndereco = entrega && jaSaiu;
+  // Pedido que ainda não saiu: o endereço do cadastro entra no pedido com a taxa refeita.
+  const podePuxar = entrega && !jaSaiu;
+  const [puxar, setPuxar] = useState<Previa | null>(null);
+  const [puxarErro, setPuxarErro] = useState<string | null>(null);
+  async function verEnderecoDoCadastro(id: string | null) {
+    setPuxarErro(null);
+    if (!id) return;
+    try {
+      const r = await previa(pedidoId, id);
+      if (r.ok) setPuxar(r); else setPuxarErro(r.mensagem);
+    } catch {
+      setPuxarErro("Não consegui calcular a entrega agora. Confira a internet e tente de novo.");
+    }
+  }
+  const soltarEndereco = () => { setPuxar(null); setPuxarErro(null); };
   // Cidade que está no pedido e não é uma das cadastradas continua na lista.
   const opcoesCidade = end.cidade && !cidadeDaLista(cidades, end.cidade) ? [...cidades, end.cidade] : cidades;
 
@@ -79,6 +104,7 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
   }
   function limparBusca() { seq.current++; setBusca(""); setAchados([]); setBuscado(""); setFalhou(false); }
   function escolher(c: Achado) {
+    soltarEndereco();
     setTroca({ tipo: "cadastro", c });
     setN(c.nome);
     setFone(c.telefone ?? "");
@@ -88,12 +114,13 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
     // O que foi escrito na busca já vai pro campo certo.
     const t = busca.trim();
     const soNumero = /\d/.test(t) && !/[a-zà-ú]/i.test(t);
+    soltarEndereco();
     setTroca({ tipo: "novo" });
     setN(soNumero ? "" : t);
     setFone(soNumero ? t : "");
     limparBusca();
   }
-  function voltarProDeAntes() { setTroca(null); setN(nome); setFone(telefone); setEnd(endDoPedido()); }
+  function voltarProDeAntes() { soltarEndereco(); setTroca(null); setN(nome); setFone(telefone); setEnd(endDoPedido()); }
   const outros = achados.filter((c) => c.id !== clienteId);
   const soODeAgora = achados.length > 0 && outros.length === 0;
   const buscaPronta = !!buscado && buscado === busca.trim();
@@ -104,6 +131,7 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
       r = await alterarClientePedido(pedidoId, {
         nome: n, telefone: fone, endereco: comEndereco ? end : null, noCadastro,
         trocar: troca?.tipo === "cadastro" ? { clienteId: troca.c.id } : troca?.tipo === "novo" ? { novo: true } : null,
+        enderecoDoCadastro: podePuxar && !!puxar,
       });
     } catch {
       void avisar("Não consegui salvar agora.", "Confira a internet e tente de novo.");
@@ -173,6 +201,9 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
                 })}
               >Usar o endereço do cadastro</button>
             )}
+            {troca.tipo === "cadastro" && podePuxar && !puxar && !!(troca.c.logradouro ?? "").trim() && (
+              <BotaoAcao aoClicar={() => verEnderecoDoCadastro(troca.c.id)} className="btn-mini">Entregar no endereço do cadastro</BotaoAcao>
+            )}
             <button type="button" onClick={voltarProDeAntes} className="btn-mini">Voltar pro cliente de antes</button>
           </div>
         </div>
@@ -217,9 +248,31 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
         </>
       )}
 
-      {entrega && !jaSaiu && (
+      {podePuxar && puxar && (
+        <div className="rounded-controle bg-painel-cartao p-3 text-sm shadow-[inset_0_0_0_2px_var(--marca-primaria)]">
+          <p><strong>A entrega passa pra {puxar.texto}</strong>{puxar.areaNome ? ` (área "${puxar.areaNome}")` : ""}.</p>
+          <p className="mt-1 text-texto-suave">
+            {puxar.travado
+              ? `Este pedido já foi pago (ou está com o Pix do app esperando) cobrando ${taxaTxt(puxar.cobrada)} de entrega: o valor dele não muda.${Math.abs(puxar.taxaDoEndereco - puxar.cobrada) > 0.009 ? ` Pelo endereço novo sairia por ${taxaTxt(puxar.taxaDoEndereco)}.` : ""}`
+              : Math.abs(puxar.taxa - puxar.cobrada) > 0.009
+                ? `A taxa de entrega passa de ${taxaTxt(puxar.cobrada)} pra ${taxaTxt(puxar.taxa)}${puxar.taxaMotivo ? ` (${puxar.taxaMotivo})` : ""}. O total do pedido muda junto.`
+                : `A taxa de entrega continua ${taxaTxt(puxar.taxa)}.`}
+          </p>
+          <button type="button" onClick={soltarEndereco} className="btn-mini mt-2">Deixar no endereço do pedido</button>
+        </div>
+      )}
+      {puxarErro && <p role="alert" className="text-sm text-urgente-texto">{puxarErro}</p>}
+
+      {podePuxar && !puxar && !troca && temCadastro && clienteId && (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-texto-suave">
+          <span>A entrega é no endereço que está no cadastro de {nome || "quem está no pedido"}?</span>
+          <BotaoAcao aoClicar={() => verEnderecoDoCadastro(clienteId)} className="btn-mini">Entregar no endereço do cadastro</BotaoAcao>
+        </div>
+      )}
+
+      {entrega && !jaSaiu && !puxar && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-texto-suave">
-          <span>{troca ? "A entrega continua no endereço que está no pedido. Pra trocar o endereço, salve aqui e depois use o Editar pedido, que refaz a taxa de entrega." : "O endereço deste pedido se troca no Editar pedido, que refaz a taxa de entrega e já guarda no cadastro."}</span>
+          <span>{troca ? "A entrega continua no endereço que está no pedido. Pra escrever outro endereço, salve aqui e depois use o Editar pedido, que refaz a taxa de entrega." : "Pra escrever outro endereço, use o Editar pedido, que refaz a taxa de entrega e já guarda no cadastro."}</span>
           {!troca && <Link href={`/delivery/${pedidoId}/editar`} className="btn-mini">Editar pedido</Link>}
         </p>
       )}

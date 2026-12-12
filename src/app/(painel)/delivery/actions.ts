@@ -973,6 +973,65 @@ export async function calcularEntrega(endereco: {
 // seguinte. Aqui o dinheiro não muda: taxa, área e total ficam como foram
 // cobrados. Pedido que ainda não saiu troca o endereço pelo Editar pedido
 // (que refaz a taxa); por isso o endereço só é aceito aqui depois de sair.
+// "Entregar no endereço do cadastro" ao trocar o cliente (pedido do Rafael,
+// 12/12/2026): em pedido que ainda não saiu, o endereço do cadastro do cliente
+// novo entra no pedido e a taxa é refeita aqui, como no Editar pedido (área,
+// tele grátis do dia). Pedido pago ou com o Pix esperando muda o endereço e o
+// ponto no mapa, mas o valor fica como foi cobrado. A mesma conta serve a
+// prévia da tela e o salvar.
+type PedidoParaEndereco = { comanda_id: string | null; taxa_entrega: number | null; desconto: number | null; pago: boolean | null; pix_status: string | null };
+async function contaEnderecoDoCadastro(supabase: Awaited<ReturnType<typeof createClient>>, ped: PedidoParaEndereco, clienteId: string) {
+  const { data } = await supabase.from("clientes").select("nome, logradouro, numero, complemento, bairro, municipio, cep").eq("id", clienteId).maybeSingle();
+  const c = data as { nome: string; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; municipio: string | null; cep: string | null } | null;
+  if (!c) return { ok: false as const, mensagem: "Não achei esse cliente no cadastro. Busque de novo." };
+  const limpo = (v: string | null, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max) || null;
+  const end = {
+    logradouro: limpo(c.logradouro, 160), numero: limpo(c.numero, 20), complemento: limpo(c.complemento, 120),
+    bairro: limpo(c.bairro, 80), cidade: limpo(c.municipio, 60), cep: (c.cep ?? "").replace(/\D/g, "").slice(0, 8) || null,
+  };
+  if (!end.logradouro) return { ok: false as const, mensagem: `O cadastro de ${c.nome} não tem endereço. Troque o cliente e escreva o endereço no Editar pedido.` };
+  const texto = [[end.logradouro, end.numero].filter(Boolean).join(", "), end.bairro, end.cidade].filter(Boolean).join(" · ");
+  const r = await calcularTaxaEntrega(supabase, { logradouro: end.logradouro, numero: end.numero ?? "", bairro: end.bairro ?? "", cidade: end.cidade ?? "", cep: end.cep ?? "" });
+  if (!r.ok) return { ok: false as const, mensagem: `${r.mensagem} Endereço do cadastro: ${texto}. Se precisar, troque o cliente sem puxar o endereço e acerte no Editar pedido.` };
+  if (r.foraDeArea) return { ok: false as const, mensagem: `O endereço do cadastro (${texto}) fica fora das áreas de entrega. Troque o cliente sem puxar o endereço e combine a taxa no Editar pedido.` };
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const { data: its } = ped.comanda_id
+    ? await supabase.from("pdv_comanda_itens").select("qtd, preco_unit").eq("comanda_id", ped.comanda_id)
+    : { data: [] };
+  const subtotal = r2(((its as { qtd: number; preco_unit: number | null }[] | null) ?? []).reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit ?? 0), 0));
+  const cobrada = r2(Number(ped.taxa_entrega ?? 0));
+  // Total que não pode mudar: já recebido, ou o cliente vai pagar o Pix do app com o valor antigo.
+  const travado = !!ped.pago || ped.pix_status === "aguardando";
+  let taxa = r2(r.taxa);
+  let taxaMotivo: string | null = null;
+  if (!travado && taxa > 0) {
+    const { promos } = await areasEPromos(supabase);
+    const ap = aplicarPromoTele(taxa, promos, { areaId: r.areaId ?? null, subtotal, agora: Date.now() });
+    taxa = r2(ap.taxa); taxaMotivo = ap.motivo ?? null;
+  }
+  return {
+    ok: true as const, nome: c.nome, end, texto, subtotal, cobrada, travado,
+    /** Taxa que o pedido fica cobrando (travado = a que já estava). */
+    taxa: travado ? cobrada : taxa,
+    /** Taxa do endereço novo pela regra de hoje (pra avisar quando o valor não pode mudar). */
+    taxaDoEndereco: taxa, taxaMotivo,
+    geo: { lat: r.lat, lng: r.lng, distanciaKm: r.distanciaKm, areaId: r.areaId ?? null, areaNome: r.areaNome ?? null },
+  };
+}
+
+/** Prévia do "Entregar no endereço do cadastro": mostra o endereço e a taxa antes de salvar. Não grava nada. */
+export async function previaEnderecoDoCadastro(pedidoId: string, clienteId: string) {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const { data } = await supabase.from("delivery_pedidos").select("status, tipo, comanda_id, taxa_entrega, desconto, pago, pix_status").eq("id", pedidoId).maybeSingle();
+  const ped = data as (PedidoParaEndereco & { status: string; tipo: string }) | null;
+  if (!ped) return { ok: false as const, mensagem: "Pedido não encontrado." };
+  if (ped.tipo !== "entrega" || ["saiu", "entregue", "cancelado"].includes(ped.status)) return { ok: false as const, mensagem: "Este pedido não troca mais de endereço por aqui." };
+  const c = await contaEnderecoDoCadastro(supabase, ped, String(clienteId));
+  if (!c.ok) return c;
+  return { ok: true as const, texto: c.texto, areaNome: c.geo.areaNome, cobrada: c.cobrada, taxa: c.taxa, taxaDoEndereco: c.taxaDoEndereco, taxaMotivo: c.taxaMotivo, travado: c.travado };
+}
+
 export async function alterarClientePedido(id: string, d: {
   nome: string;
   telefone: string;
@@ -983,6 +1042,8 @@ export async function alterarClientePedido(id: string, d: {
    * ou pra um cliente novo. O cadastro do cliente de antes não é mexido.
    */
   trocar?: { clienteId: string } | { novo: true } | null;
+  /** Pedido que ainda não saiu: a entrega passa pro endereço do cadastro (do cliente novo, ou de quem já está no pedido) e a taxa é refeita. */
+  enderecoDoCadastro?: boolean;
 }): Promise<{ ok: true; aviso?: string; trocou?: boolean } | { ok: false; mensagem: string }> {
   await exigirAcesso("/delivery");
   const nome = String(d.nome ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
@@ -994,13 +1055,13 @@ export async function alterarClientePedido(id: string, d: {
   const supabase = await createClient();
   if (await ehDoIfood(supabase, id)) return { ok: false, mensagem: TRAVA_IFOOD };
   const { data: pedRaw } = await supabase.from("delivery_pedidos")
-    .select("id, status, tipo, cliente_id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, area_nome, cashback_resgate, cashback_ganho, desconto, pago")
+    .select("id, status, tipo, cliente_id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, taxa_entrega, area_nome, cashback_resgate, cashback_ganho, desconto, pago, pix_status, pagamentos, agendado_para")
     .eq("id", id).maybeSingle();
   const ped = pedRaw as {
     status: string; tipo: string; cliente_id: string | null; comanda_id: string | null; nome: string | null; telefone: string | null;
     logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; referencia: string | null;
     taxa_entrega: number | null; area_nome: string | null; cashback_resgate: number | null; cashback_ganho: number | null;
-    desconto: number | null; pago: boolean | null;
+    desconto: number | null; pago: boolean | null; pix_status: string | null; pagamentos: unknown; agendado_para: string | null;
   } | null;
   if (!ped) return { ok: false, mensagem: "Pedido não encontrado." };
 
@@ -1051,6 +1112,18 @@ export async function alterarClientePedido(id: string, d: {
     }
   }
 
+  // Entregar no endereço do cadastro do cliente novo: a conta (mapa, área e
+  // taxa) é feita antes de qualquer mudança; se o mapa não achar, nada muda.
+  const jaSaiu = ["saiu", "entregue", "cancelado"].includes(ped.status);
+  let puxado: Extract<Awaited<ReturnType<typeof contaEnderecoDoCadastro>>, { ok: true }> | null = null;
+  // Vale trocando de cliente (cadastro do novo) e também sem trocar (cadastro de quem já está no pedido).
+  const donoDoEndereco = clienteNovo ? null : destino?.id ?? ped.cliente_id;
+  if (d.enderecoDoCadastro && donoDoEndereco && ped.tipo === "entrega" && !jaSaiu) {
+    const c = await contaEnderecoDoCadastro(supabase, ped, donoDoEndereco);
+    if (!c.ok) return { ok: false, mensagem: c.mensagem };
+    puxado = c;
+  }
+
   // O desconto do cashback já tinha sido apagado e o usado ficou pra trás:
   // devolve agora pro cliente de antes, antes de o pedido mudar de dono.
   if (trocando && temCashbackUsado && !cashbackPreso) {
@@ -1062,7 +1135,6 @@ export async function alterarClientePedido(id: string, d: {
 
   const limpo = (v: string | null | undefined, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max) || null;
   const igual = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
-  const jaSaiu = ["saiu", "entregue", "cancelado"].includes(ped.status);
   const e = ped.tipo === "entrega" && jaSaiu && d.endereco ? {
     logradouro: limpo(d.endereco.logradouro, 160), numero: limpo(d.endereco.numero, 20), complemento: limpo(d.endereco.complemento, 120),
     bairro: limpo(d.endereco.bairro, 80), cidade: limpo(d.endereco.cidade, 60), referencia: limpo(d.endereco.referencia, 160),
@@ -1108,8 +1180,38 @@ export async function alterarClientePedido(id: string, d: {
     }
   }
 
+  let naCozinha = false;
+  if (puxado) {
+    const p = puxado;
+    Object.assign(patch, {
+      logradouro: p.end.logradouro, numero: p.end.numero, complemento: p.end.complemento, bairro: p.end.bairro, cidade: p.end.cidade, cep: p.end.cep,
+      referencia: null, // a referência era do endereço de antes
+      lat: p.geo.lat, lng: p.geo.lng, distancia_km: p.geo.distanciaKm, area_id: p.geo.areaId, area_nome: p.geo.areaNome,
+    });
+    const mudouTaxa = Math.abs(p.taxa - p.cobrada) > 0.009;
+    if (!p.travado) {
+      Object.assign(patch, { taxa_entrega: p.taxa, taxa_motivo: p.taxaMotivo });
+      // Dividido combinado: a 1ª parte fica, a 2ª acompanha o total novo.
+      const partes = lerPartes(ped.pagamentos);
+      if (partes && mudouTaxa) patch.pagamentos = dividir(Math.round((p.subtotal - Number(ped.desconto ?? 0) + p.taxa) * 100) / 100, partes[0].forma, partes[0].valor, partes[1].forma);
+    }
+    const { data: cfg } = await supabase.from("delivery_config").select("config").limit(1).maybeSingle();
+    naCozinha = ped.status === "em_preparo" || ped.status === "pronto"
+      || (ped.status === "aceito" && (!ped.agendado_para || agendadoLiberado(ped.agendado_para, lerLibera((cfg as { config?: unknown } | null)?.config))));
+    if (naCozinha) patch.alterado_em = new Date().toISOString();
+    const taxaTxt = (v: number) => (v > 0 ? dinheiro(v) : "grátis");
+    avisos.push(`A entrega passou pra ${p.texto}${p.geo.areaNome ? ` (área "${p.geo.areaNome}")` : ""}.`);
+    if (p.travado) {
+      if (Math.abs(p.taxaDoEndereco - p.cobrada) > 0.009) avisos.push(`Pelo endereço novo a entrega sairia por ${taxaTxt(p.taxaDoEndereco)}. Este pedido ${ped.pago ? "já foi pago" : "está com o Pix do app esperando"} cobrando ${taxaTxt(p.cobrada)}: o valor dele não muda.`);
+    } else if (mudouTaxa) {
+      avisos.push(`A taxa de entrega passou de ${taxaTxt(p.cobrada)} pra ${taxaTxt(p.taxa)}${p.taxaMotivo ? ` (${p.taxaMotivo})` : ""}. Total novo do pedido: ${dinheiro(Math.round((p.subtotal - Number(ped.desconto ?? 0) + p.taxa) * 100) / 100)}.`);
+    } else avisos.push(`A taxa de entrega continua ${taxaTxt(p.taxa)}.`);
+  }
+
   const { error } = await supabase.from("delivery_pedidos").update(patch).eq("id", id);
   if (error) return { ok: false, mensagem: "Não consegui salvar. Tente de novo." };
+  // Endereço novo com o pedido já na cozinha: sai a via de entrega nova (PEDIDO ALTERADO).
+  if (puxado && naCozinha) await imprimirComandaDoPedido(supabase, id, "entrega");
   if (ped.comanda_id && !igual(nome, ped.nome)) {
     await supabase.from("pdv_comandas").update({ mesa: `${nome.split(" ")[0]} · ${ped.tipo === "retirada" ? "RETIRADA" : "ENTREGA"}` }).eq("id", ped.comanda_id);
   }
@@ -1125,14 +1227,14 @@ export async function alterarClientePedido(id: string, d: {
     if (achadoPeloFone) avisos.push(`Esse telefone já estava no cadastro, no nome de ${destino.nome}: o pedido ficou ligado a esse cadastro.`);
     const rua = (l: string | null, n: string | null) => [l, n].map((v) => (v ?? "").trim()).filter(Boolean).join(", ");
     const ruaCad = rua(destino.logradouro, destino.numero);
-    if (!clienteNovo && ped.tipo === "entrega" && !jaSaiu && ruaCad && (!igual(destino.logradouro, ped.logradouro) || !igual(destino.numero, ped.numero))) {
-      avisos.push(`A entrega continua em ${rua(ped.logradouro, ped.numero) || "um endereço sem rua"}. No cadastro de ${destino.nome} o endereço é ${ruaCad}${destino.bairro ? ` (${destino.bairro})` : ""}. Se a entrega é lá, troque em Editar pedido, que refaz a taxa.`);
+    if (!puxado && !clienteNovo && ped.tipo === "entrega" && !jaSaiu && ruaCad && (!igual(destino.logradouro, ped.logradouro) || !igual(destino.numero, ped.numero))) {
+      avisos.push(`A entrega continua em ${rua(ped.logradouro, ped.numero) || "um endereço sem rua"}. No cadastro de ${destino.nome} o endereço é ${ruaCad}${destino.bairro ? ` (${destino.bairro})` : ""}. Se a entrega é lá, abra o Alterar cliente de novo e toque em "Entregar no endereço do cadastro".`);
     }
     if (Number(ped.cashback_ganho ?? 0) > 0.005) {
       avisos.push(`O cashback de ${dinheiro(Number(ped.cashback_ganho))} que este pedido gerou ficou com ${ped.nome ?? "o cliente de antes"}.`);
     }
     if (!igual(nome, ped.nome) && ["aceito", "em_preparo", "pronto"].includes(ped.status)) {
-      avisos.push("Se o papel do pedido já saiu com o nome de antes, use Reimprimir.");
+      avisos.push(puxado && naCozinha ? "A via de entrega saiu de novo com o nome e o endereço certos. O papel da cozinha continua com o nome de antes; se precisar, use Reimprimir." : "Se o papel do pedido já saiu com o nome de antes, use Reimprimir.");
     }
   } else if (d.noCadastro) {
     try {
