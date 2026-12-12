@@ -6,7 +6,7 @@ import { registrarErro } from "@/lib/saude";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { servicoAgora } from "./util";
-import { aplicarParte, faltasDaComanda, r2, servicoCobrado } from "@/lib/comanda-parte";
+import { aplicarParte, DIVIDIR_MAX, faltasDaComanda, r2, servicoCobrado } from "@/lib/comanda-parte";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { conferirFormasEspeciais, lancarFormasEspeciais } from "@/lib/pagamento-especial";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
@@ -2388,6 +2388,54 @@ export async function reimprimirFechamento(caixaId: string) {
   return { ok: true as const, total: ids.length };
 }
 
+// Caixa: separa algumas unidades de um item numa linha própria ("17× Rodízio"
+// vira "16×" e "1×"). Serve pra dar UMA unidade como cortesia (o rodízio do
+// aniversariante) sem mexer nas outras: a tela separa e fecha só a linha nova
+// na forma Cortesia. Só item inteiro (não o de quilo) e ainda não recebido.
+export async function separarItemCaixa(itemId: string, qtd: number) {
+  const supabase = await createClient();
+  await exigirAcesso("/salao");
+  const q = Number(qtd);
+  const { data: it } = await supabase
+    .from("pdv_comanda_itens")
+    .select("id, comanda_id, item_id, descricao, qtd, preco_unit, pago, valor_pago, lancamento_id, criado_por, criado_colab_id")
+    .eq("id", itemId)
+    .maybeSingle();
+  if (!it) return { ok: false as const, mensagem: "Esse item já não está mais na comanda." };
+  if (it.pago || Number(it.valor_pago ?? 0) > 0.005) return { ok: false as const, mensagem: "Esse item já foi recebido (inteiro ou em parte) e não pode ser separado." };
+  const total = Number(it.qtd);
+  if (!Number.isInteger(total) || !Number.isInteger(q) || q < 1 || q >= total) {
+    return { ok: false as const, mensagem: "A quantidade pra separar tem que ser menor que a da linha." };
+  }
+  // Primeiro diminui a linha (só se ela continua como a tela viu), depois cria a
+  // nova: se a criação falhar, a quantidade volta — a conta nunca fica maior.
+  const { data: mudou, error: e1 } = await supabase
+    .from("pdv_comanda_itens")
+    .update({ qtd: total - q })
+    .eq("id", itemId)
+    .eq("pago", false)
+    .eq("qtd", total)
+    .select("id");
+  if (e1) return { ok: false as const, mensagem: explicarErro(e1) };
+  if (!mudou?.length) return { ok: false as const, mensagem: "Esse item mudou agora há pouco (outro caixa?). Atualize a tela." };
+  const { data: novo, error: e2 } = await supabase
+    .from("pdv_comanda_itens")
+    .insert({
+      comanda_id: it.comanda_id, item_id: it.item_id, descricao: it.descricao, qtd: q, preco_unit: it.preco_unit,
+      lancamento_id: it.lancamento_id, criado_por: it.criado_por, criado_colab_id: it.criado_colab_id, pago: false, valor_pago: 0,
+    })
+    .select("id")
+    .maybeSingle();
+  if (e2 || !novo) {
+    await supabase.from("pdv_comanda_itens").update({ qtd: total }).eq("id", itemId).eq("qtd", total - q);
+    return { ok: false as const, mensagem: e2 ? explicarErro(e2) : "Não consegui separar o item. Tente de novo." };
+  }
+  revalidatePath("/salao/caixa");
+  revalidatePath(`/salao/comandas/${it.comanda_id}`);
+  revalidatePath(`/garcom/comanda/${it.comanda_id}`);
+  return { ok: true as const, novoId: (novo as { id: string }).id };
+}
+
 // Caixa: divide UM item em N partes iguais (viram N linhas na comanda, cada
 // uma com qtd/N e o mesmo preço) — assim duas pessoas pagam metade cada uma
 // pelo fluxo normal do caixa. Só item ainda não pago (nem em parte).
@@ -2395,7 +2443,9 @@ export async function dividirItemCaixa(itemId: string, partes: number) {
   const supabase = await createClient();
   await exigirAcesso("/salao");
   const n = Math.floor(Number(partes));
-  if (!(n >= 2 && n <= 10)) return { ok: false as const, mensagem: "Divida em 2 a 10 partes." };
+  // Até 50 (era 10): mesa grande de rodízio lança "17× Rodízio" numa linha só e
+  // cada pessoa paga o seu (pedido do Rafael, 11/12/2026).
+  if (!(n >= 2 && n <= DIVIDIR_MAX)) return { ok: false as const, mensagem: `Divida em 2 a ${DIVIDIR_MAX} partes.` };
   const { data: it } = await supabase
     .from("pdv_comanda_itens")
     .select("id, comanda_id, item_id, descricao, qtd, preco_unit, pago, valor_pago, lancamento_id, criado_por, criado_colab_id")

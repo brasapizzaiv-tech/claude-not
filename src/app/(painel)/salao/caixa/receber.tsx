@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { Convenio } from "@/lib/convenios";
+import { DIVIDIR_MAX } from "@/lib/comanda-parte";
 import { avisar, confirmar as perguntarSeOk, perguntar } from "@/components/dialogo";
 import { useRouter } from "next/navigation";
-import { pagarSelecao, virarLivreComanda, removerItemCaixa, dividirItemCaixa, buscarClientesCaixa } from "../actions";
+import { pagarSelecao, virarLivreComanda, removerItemCaixa, dividirItemCaixa, separarItemCaixa, buscarClientesCaixa } from "../actions";
 import { EmitirNotaCaixa } from "./emitir-nota-caixa";
 import { JuntarComandas } from "./juntar-comandas";
 import { emiteNotaAuto, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
@@ -130,15 +131,66 @@ export function ReceberComandas({
   async function dividirItem(l: Linha) {
     if (!l.itemId) return;
     if (cartaoNaConta()) return;
-    const resp = await perguntar(`Dividir "${l.nome}" em quantas partes?`, "2");
+    // "17× Rodízio": a sugestão já vem 17 (um pra cada pessoa).
+    const sugestao = Number.isInteger(l.qtd) && l.qtd >= 2 && l.qtd <= DIVIDIR_MAX ? String(l.qtd) : "2";
+    const resp = await perguntar(`Dividir "${l.nome.split("\n")[0].trim()}" em quantas partes?`, sugestao);
     if (resp == null) return;
     const partes = Number(resp);
-    if (!(partes >= 2 && partes <= 10)) { void avisar("Digite um número de 2 a 10."); return; }
+    if (!(Number.isInteger(partes) && partes >= 2 && partes <= DIVIDIR_MAX)) { void avisar(`Digite um número de 2 a ${DIVIDIR_MAX}.`); return; }
     const itemId = l.itemId;
     start(async () => {
       const r = await dividirItemCaixa(itemId, partes);
       if (!r.ok) { void avisar(r.mensagem); return; }
       setCarrinho((prev) => { const n = new Set(prev); n.delete(l.key); return n; });
+      router.refresh();
+    });
+  }
+  // Cortesia de um item (11/12/2026, pedido do Rafael): mesa com 17 rodízios e
+  // um é do aniversariante. Separa a unidade e fecha SÓ ela na forma Cortesia,
+  // com o motivo (fica em Cortesias e vales, fora do caixa e do faturamento,
+  // sem os 10%). O resto continua na conta, pra pagar junto ou dividir.
+  async function cortesiaItem(l: Linha) {
+    if (!l.itemId) return;
+    if (cartaoNaConta()) return;
+    const formaCortesia = formas.find((f) => f.tipo === "cortesia")?.nome;
+    if (!formaCortesia) { void avisar("Não há forma de pagamento do tipo Cortesia.", "Cadastre uma em Formas de pagamento."); return; }
+    const nome = l.nome.split("\n")[0].trim();
+    // Já entrou dinheiro nesta linha: a cortesia não tem como saber de qual pedaço.
+    if (Math.abs(l.valorSem - l.qtd * l.preco) > 0.01) { void avisar("Esse item já foi recebido em parte.", "A cortesia vale pra item que ainda não recebeu nada."); return; }
+    let q = l.qtd;
+    if (Number.isInteger(l.qtd) && l.qtd > 1) {
+      const resp = await perguntar(`Quantos "${nome}" são cortesia?`, "1", { detalhe: `A comanda tem ${l.qtd}. Os outros continuam na conta.`, obrigatorio: true, okTexto: "Continuar" });
+      if (resp == null) return;
+      q = Number(resp.trim());
+      if (!(Number.isInteger(q) && q >= 1 && q <= l.qtd)) { void avisar(`Digite um número de 1 a ${l.qtd}.`); return; }
+    }
+    const oQue = Number.isInteger(q) ? `${q}× ${nome}` : nome;
+    const valor = Math.round(q * l.preco * 100) / 100;
+    const motivo = await perguntar(`Motivo da cortesia de ${oQue} (${brl(valor)}):`, "Aniversário", { detalhe: "A casa dá este item: não entra dinheiro nem os 10%. Fica registrado em Cortesias e vales.", obrigatorio: true, okTexto: "Dar a cortesia" });
+    if (motivo == null) return;
+    if (motivo.trim().length < 3) { void avisar("Escreva o motivo (pelo menos 3 letras)."); return; }
+    const itemId = l.itemId;
+    start(async () => {
+      let id = itemId;
+      if (q < l.qtd) {
+        const s = await separarItemCaixa(itemId, q);
+        if (!s.ok) { void avisar(s.mensagem); router.refresh(); return; }
+        id = s.novoId;
+      }
+      const r = await pagarSelecao(
+        [{ comandaId: l.comandaId, itemIds: [id], buffet: false }],
+        [{ forma: formaCortesia, valor, observacao: `${motivo.trim()} · ${oQue}`.slice(0, 200) }],
+        [],
+        null,
+        false,
+      );
+      setCarrinho((prev) => { const n = new Set(prev); n.delete(l.key); return n; });
+      setParte(null);
+      if (!r.ok) {
+        void avisar(("mensagem" in r && r.mensagem) || "Não consegui lançar a cortesia.", q < l.qtd ? "O item ficou separado numa linha própria: adicione essa linha ao pagamento e escolha a forma Cortesia." : undefined);
+      } else {
+        setMsg(`✓ ${oQue} saiu como cortesia (${motivo.trim()}).`);
+      }
       router.refresh();
     });
   }
@@ -800,6 +852,16 @@ export function ReceberComandas({
                           className="rounded-controle px-1.5 text-xs font-bold text-info-texto hover:bg-blue-50 disabled:opacity-30 dark:hover:bg-blue-950/40"
                         >
                           ÷
+                        </button>
+                      )}
+                      {l.tipo === "item" && (
+                        <button
+                          onClick={() => cortesiaItem(l)}
+                          disabled={noCarrinho || proc}
+                          title="Cortesia: a casa dá este item (aniversário, brinde). Pede quantos e o motivo."
+                          className="rounded-controle px-1.5 text-texto-marca hover:bg-destaque disabled:opacity-30"
+                        >
+                          <Icone nome="presente" tamanho={15} titulo="Dar como cortesia" />
                         </button>
                       )}
                       {l.tipo === "item" && (

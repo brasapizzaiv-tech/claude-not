@@ -5,6 +5,9 @@ import type { ItemCoberto } from "@/lib/fiscal/recebimento-nota";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
+/** Em quantas partes o caixa pode dividir UM item (a tela e o servidor usam o mesmo teto). */
+export const DIVIDIR_MAX = 50;
+
 // Serviço que de fato foi cobrado: o dinheiro que entrou (valor_pago) menos
 // a parte do preço que ele cobriu (base_pago, migration 0238). No caixa cada
 // pagamento escolhe cobrar ou não os 10% (numa conta dividida um paga e o

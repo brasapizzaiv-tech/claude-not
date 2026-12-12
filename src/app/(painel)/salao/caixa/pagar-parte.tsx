@@ -1,7 +1,7 @@
 "use client";
 
 // "Pagar parte" do caixa (modelo do Suitable): divide o que falta da comanda
-// por pessoas (2 a 12) ou por um valor digitado, e cada parte escolhe se
+// por pessoas (botões de 2 a 12, ou outro número digitado) ou por um valor digitado, e cada parte escolhe se
 // considera a taxa de serviço — numa conta dividida um paga os 10% e o outro
 // não. A parte vai pro pagamento normal; a comanda fica aberta com o resto.
 import { useState } from "react";
@@ -79,6 +79,19 @@ export function PagarParte({
               {n}
             </button>
           ))}
+          {/* Mesa grande (17 no rodízio): digita quantas pessoas. */}
+          <input
+            aria-label="Outro número de pessoas"
+            inputMode="numeric"
+            placeholder="mais"
+            value={pessoas && pessoas > 12 ? String(pessoas) : ""}
+            onChange={(e) => {
+              const n = Math.floor(Number(e.target.value.replace(/\D/g, "")));
+              if (n >= 2 && n <= 99) dividir(n);
+              else { setPessoas(null); setValor(""); }
+            }}
+            className={`min-h-11 rounded-full border text-center font-numero text-base font-bold ${pessoas && pessoas > 12 ? "border-primaria bg-destaque text-texto" : "border-borda-forte bg-painel-cartao text-texto"}`}
+          />
         </div>
 
         <label className="mt-4 block">
