@@ -106,7 +106,7 @@ function TvSimples({ festa = false, delivery, pedidos, agora, semRede, recados, 
   const fila = filaVisivel(pedidos, agora);
   const ultimaMs = ultimaAtividade ? Date.parse(ultimaAtividade) : 0;
   const mostrarFila = fila.length > 0 || (ultimaMs > 0 && agora - ultimaMs < TV_SEM_PEDIDO_MIN * 60000);
-  const { salgadas, doces } = separarColunas(fila);
+  const { salgadas, doces, massas } = separarColunas(fila);
   const totalPaginas = totalPaginasTv(apontamentos);
   // Fixo na janela de pedidos; alternando antes dela (ou com pedido sobrando).
   const comDelivery = !!delivery?.ativo && delivery.modo !== "nao";
@@ -143,7 +143,7 @@ function TvSimples({ festa = false, delivery, pedidos, agora, semRede, recados, 
           <p style={{ fontSize: "5.2vh", fontWeight: 800, color: TV.fraco }}>Nenhum pedido</p>
         </div>
       ) : (
-        <QuadroRodizio salgadas={salgadas} doces={doces} agora={agora} />
+        <QuadroRodizio salgadas={salgadas} doces={doces} massas={massas} agora={agora} />
       )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 24px 14px", fontSize: "1.9vh", color: TV.fraco }}>
         <span style={{ display: "flex", alignItems: "center", gap: 16 }}>Brasa · Rodízio{(() => { const s = (delivery?.metas ?? []).find((m) => m.chave === "rodizio" || m.chave === "buffet"); return s ? <span style={{ color: s.meta != null && s.contador >= s.meta ? TV.ok : TV.laranja, fontWeight: 800 }}>{s.chave === "buffet" ? "buffet" : "rodízio"} hoje {s.contador}{s.meta != null ? ` / meta ${s.meta}` : " pessoas"}</span> : null; })()} {!mostrarFila && <TvPontos pagina={pagina} total={totalPaginas} />}</span>

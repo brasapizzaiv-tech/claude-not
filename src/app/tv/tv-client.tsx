@@ -199,7 +199,7 @@ export function TvClient({ chave, inicial, agoraInicial, recadosInicial, tempera
   // última mexida, fica na fila; senão roda as páginas de cardápio.
   const ultimaMs = ultimaAtividade ? Date.parse(ultimaAtividade) : 0;
   const mostrarFila = fila.length > 0 || (ultimaMs > 0 && agora - ultimaMs < TV_SEM_PEDIDO_MIN * 60000);
-  const { salgadas, doces } = separarColunas(fila);
+  const { salgadas, doces, massas } = separarColunas(fila);
   const totalPaginas = totalPaginasTv(apontamentos);
   // Com delivery no turno, a TV alterna: cardápio, delivery, cardápio...
   // Fixo na janela de pedidos; alternando antes dela (ou com pedido sobrando).
@@ -231,7 +231,7 @@ export function TvClient({ chave, inicial, agoraInicial, recadosInicial, tempera
           <p style={{ fontSize: "5.2vh", fontWeight: 800, color: TV.fraco }}>Nenhum pedido</p>
         </div>
       ) : (
-        <QuadroRodizio salgadas={salgadas} doces={doces} agora={agora} />
+        <QuadroRodizio salgadas={salgadas} doces={doces} massas={massas} agora={agora} />
       )}
 
       {/* rodapé: relógio + conexão */}

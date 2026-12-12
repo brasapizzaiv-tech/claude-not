@@ -4,13 +4,17 @@
 
 export type StatusRodizio = "pendente" | "forno" | "pronto" | "cancelado";
 export type FracaoRodizio = "inteira" | "meia" | "quarto";
-export type TipoSabor = "salgada" | "doce";
+// "massa" (12/12/2026): porção pequena de massa com molho, pedida pela folha da
+// mesa. Entra no mesmo quadro das pizzas; o nome da massa vai em "sabor".
+export type TipoSabor = "salgada" | "doce" | "massa";
 
 export type PedidoRodizio = {
   id: string;
   mesa: number;
   sabor: string;
   tipo: TipoSabor;
+  /** Só na massa: o molho escolhido. */
+  molho?: string | null;
   fracao: FracaoRodizio;
   quantidade: number;
   observacao: string | null;
@@ -72,9 +76,30 @@ export function filaVisivel(pedidos: PedidoRodizio[], agora = Date.now()): Pedid
 
 export function separarColunas(fila: PedidoRodizio[]) {
   return {
-    salgadas: fila.filter((p) => p.tipo !== "doce"),
+    salgadas: fila.filter((p) => p.tipo !== "doce" && p.tipo !== "massa"),
     doces: fila.filter((p) => p.tipo === "doce"),
+    massas: fila.filter((p) => p.tipo === "massa"),
   };
+}
+
+export const ehMassa = (p: Pick<PedidoRodizio, "tipo">) => p.tipo === "massa";
+
+/** O pedido escrito numa linha: "Calabresa" ou "Penne · molho Bolonhesa". */
+export function nomeDoPedido(p: Pick<PedidoRodizio, "sabor" | "tipo" | "molho">): string {
+  const molho = (p.molho ?? "").trim();
+  return ehMassa(p) && molho ? `${p.sabor.trim()} · ${rotuloMolho(molho)}` : p.sabor.trim();
+}
+
+/** "Bolonhesa" → "molho Bolonhesa"; "Molho branco" e "Na manteiga" ficam como estão. */
+export function rotuloMolho(molho: string): string {
+  const m = molho.trim();
+  return /^(molho|ao |à |a |na |no |com |sem )/i.test(m) ? m : `molho ${m}`;
+}
+
+/** A palavra do estado: a massa não vai pro forno, então não usa "NO FORNO". */
+export function rotuloStatus(p: Pick<PedidoRodizio, "status" | "tipo">): string {
+  if (ehMassa(p) && p.status === "forno") return "FAZENDO";
+  return STATUS_COR[p.status].rotulo;
 }
 
 // Normaliza texto pra busca (sem acento, minúsculo).

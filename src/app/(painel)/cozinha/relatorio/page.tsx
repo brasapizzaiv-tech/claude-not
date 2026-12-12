@@ -3,6 +3,7 @@ import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import { buscarTodas } from "@/lib/supabase/todas";
+import { nomeDoPedido, type TipoSabor } from "@/lib/rodizio";
 
 export const metadata = { title: "Rodízio · relatório" };
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 const brT = (iso: string) => iso.split("-").reverse().join("/");
 
 type Linha = {
-  mesa: number; sabor: string; tipo: string; fracao: string; quantidade: number;
+  mesa: number; sabor: string; tipo: TipoSabor; molho: string | null; fracao: string; quantidade: number;
   status: string; criado_em: string; pronto_em: string | null; garcom: string | null;
 };
 
@@ -25,21 +26,24 @@ export default async function RelatorioRodizioPage({ searchParams }: { searchPar
   const supabase = await createClient();
   const { data } = await buscarTodas<Record<string, unknown>>((de, ate) => supabase
     .from("pedidos_rodizio")
-    .select("mesa, sabor, tipo, fracao, quantidade, status, criado_em, pronto_em, garcom")
+    .select("mesa, sabor, tipo, molho, fracao, quantidade, status, criado_em, pronto_em, garcom")
     .gte("criado_em", `${de}T00:00:00-03:00`)
     .lte("criado_em", `${ate}T23:59:59-03:00`)
     .order("criado_em").order("id").range(de, ate)).then((data) => ({ data }));
   const linhas = (data as Linha[]) ?? [];
   const validas = linhas.filter((l) => l.status !== "cancelado");
 
-  const total = validas.reduce((s, l) => s + l.quantidade, 0);
+  // Massa (porção da folha da mesa) conta à parte: não é pizza.
+  const massas = validas.filter((l) => l.tipo === "massa").reduce((s, l) => s + l.quantidade, 0);
+  const total = validas.reduce((s, l) => s + l.quantidade, 0) - massas;
   const cancelados = linhas.length - validas.length;
 
   const porSabor = new Map<string, number>();
   const porMesa = new Map<number, number>();
   let somaMin = 0, nMin = 0;
   for (const l of validas) {
-    porSabor.set(l.sabor, (porSabor.get(l.sabor) ?? 0) + l.quantidade);
+    const nome = l.tipo === "massa" ? `Massa: ${nomeDoPedido(l)}` : l.sabor;
+    porSabor.set(nome, (porSabor.get(nome) ?? 0) + l.quantidade);
     porMesa.set(l.mesa, (porMesa.get(l.mesa) ?? 0) + l.quantidade);
     if (l.pronto_em) { somaMin += (new Date(l.pronto_em).getTime() - new Date(l.criado_em).getTime()) / 60000; nMin++; }
   }
@@ -67,10 +71,11 @@ export default async function RelatorioRodizioPage({ searchParams }: { searchPar
         <button className="rounded-controle bg-zinc-800 px-4 py-2 text-sm font-semibold text-white dark:bg-zinc-700">Ver</button>
       </form>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
         {[
           ["Pizzas pedidas", String(total)],
           ["Doces", String(doces)],
+          ["Massas", String(massas)],
           ["Tempo médio até pronto", mediaMin != null ? `${mediaMin.toFixed(1)} min` : "—"],
           ["Cancelados", String(cancelados)],
         ].map(([r, v]) => (
@@ -84,7 +89,7 @@ export default async function RelatorioRodizioPage({ searchParams }: { searchPar
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-cartao bg-painel-cartao">
-          <p className="border-b border-borda px-4 py-2 text-sm font-semibold">Sabores mais pedidos</p>
+          <p className="border-b border-borda px-4 py-2 text-sm font-semibold">Sabores e massas mais pedidos</p>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
             <table className="w-full text-sm">
               <tbody className="divide-y divide-borda">

@@ -21,7 +21,7 @@ export async function filaTv(): Promise<PedidoRodizio[]> {
   const abertoDesde = new Date(Date.now() - PEDIDO_ABERTO_MAX_H * 3600 * 1000).toISOString();
   const { data, error } = await admin
     .from("pedidos_rodizio")
-    .select("id, mesa, sabor, tipo, fracao, quantidade, observacao, status, criado_em, forno_em, pronto_em, garcom")
+    .select("id, mesa, sabor, tipo, molho, fracao, quantidade, observacao, status, criado_em, forno_em, pronto_em, garcom")
     .or(`and(status.in.(pendente,forno),criado_em.gte.${abertoDesde}),and(status.eq.pronto,pronto_em.gte.${desde})`)
     .order("criado_em", { ascending: true })
     .limit(200);

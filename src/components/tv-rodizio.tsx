@@ -14,43 +14,46 @@ import { CARDS_POR_COLUNA, type PedidoRodizio } from "@/lib/rodizio";
 // preta enquanto o outro lado espremia seis cartões. Agora, quando só um tipo
 // tem fila, ele toma a tela toda e se abre em duas colunas de cartões: cabe o
 // dobro, com a letra do mesmo tamanho.
+//
+// MASSAS (12/12/2026) é o terceiro grupo: a porção pequena pedida pela folha da
+// mesa. A regra continua a mesma — só aparece a coluna que tem pedido. Com os
+// três ao mesmo tempo, as colunas ficam mais estreitas e o cartão um pouco
+// menor (o nome quebra a linha, nunca abrevia).
 
 export function QuadroRodizio({
   salgadas,
   doces,
+  massas = [],
   agora,
 }: {
   salgadas: PedidoRodizio[];
   doces: PedidoRodizio[];
+  massas?: PedidoRodizio[];
   agora: number;
 }) {
-  const soSalgadas = doces.length === 0;
-  const soDoces = salgadas.length === 0;
+  const grupos = ([
+    { titulo: "SALGADAS", cor: TV.laranja, lista: salgadas },
+    { titulo: "DOCES", cor: TV.rosa, lista: doces },
+    { titulo: "MASSAS", cor: TV.areia, lista: massas },
+  ] as const).filter((g) => g.lista.length > 0);
 
-  if (soSalgadas || soDoces) {
-    const lista = soDoces ? doces : salgadas;
+  if (grupos.length <= 1) {
+    const g = grupos[0] ?? { titulo: "SALGADAS", cor: TV.laranja, lista: salgadas };
     return (
       <div style={{ flex: 1, minHeight: 0, padding: "20px 24px 0" }}>
-        <Coluna
-          titulo={soDoces ? "DOCES" : "SALGADAS"}
-          cor={soDoces ? TV.rosa : TV.laranja}
-          lista={lista}
-          agora={agora}
-          cabem={CARDS_POR_COLUNA * 2}
-          duasColunas
-        />
+        <Coluna titulo={g.titulo} cor={g.cor} lista={g.lista} agora={agora} cabem={CARDS_POR_COLUNA * 2} duasColunas />
       </div>
     );
   }
 
+  const tres = grupos.length === 3;
   return (
-    <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 24, padding: "20px 24px 0" }}>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <Coluna titulo="SALGADAS" cor={TV.laranja} lista={salgadas} agora={agora} cabem={CARDS_POR_COLUNA} />
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <Coluna titulo="DOCES" cor={TV.rosa} lista={doces} agora={agora} cabem={CARDS_POR_COLUNA} />
-      </div>
+    <div style={{ flex: 1, minHeight: 0, display: "flex", gap: tres ? 18 : 24, padding: "20px 24px 0" }}>
+      {grupos.map((g) => (
+        <div key={g.titulo} style={{ flex: 1, minWidth: 0 }}>
+          <Coluna titulo={g.titulo} cor={g.cor} lista={g.lista} agora={agora} cabem={CARDS_POR_COLUNA} escala={tres ? 0.8 : 1} />
+        </div>
+      ))}
     </div>
   );
 }
@@ -62,6 +65,7 @@ function Coluna({
   agora,
   cabem,
   duasColunas = false,
+  escala = 1,
 }: {
   titulo: string;
   cor: string;
@@ -69,6 +73,7 @@ function Coluna({
   agora: number;
   cabem: number;
   duasColunas?: boolean;
+  escala?: number;
 }) {
   const visiveis = lista.slice(0, cabem);
   const resto = lista.length - visiveis.length;
@@ -87,7 +92,7 @@ function Coluna({
       >
         {visiveis.map((p) => (
           <div key={p.id} style={duasColunas ? { width: "calc(50% - 6px)" } : undefined}>
-            <RodizioCard p={p} agora={agora} tv />
+            <RodizioCard p={p} agora={agora} tv escala={escala} />
           </div>
         ))}
       </div>

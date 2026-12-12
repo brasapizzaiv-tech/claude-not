@@ -19,7 +19,7 @@ export async function dadosSaida(): Promise<DadosSaida> {
 
   const [{ data: ped, error }, { data: com }, { data: rod }] = await Promise.all([
     admin.from("pedidos_rodizio")
-      .select("id, mesa, sabor, tipo, fracao, quantidade, observacao, status, criado_em, forno_em, pronto_em, garcom")
+      .select("id, mesa, sabor, tipo, molho, fracao, quantidade, observacao, status, criado_em, forno_em, pronto_em, garcom")
       .or(`and(status.in.(pendente,forno),criado_em.gte.${abertoDesde}),and(status.eq.pronto,pronto_em.gte.${prontoDesde})`)
       .order("criado_em", { ascending: true })
       .limit(200),

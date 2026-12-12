@@ -65,6 +65,7 @@ export function exemploSaida(agora = Date.now()): DadosSaida {
       p(4, 28, "Strogonoff de Carne", "forno", 240, { observacao: "sem cebola" }),
       p(5, 44, "Banoffe", "pendente", 150, { tipo: "doce" }),
       p(6, 19, "Frango com Catupiry", "pendente", 60, { fracao: "meia" }),
+      p(7, 8, "Penne", "pendente", 45, { tipo: "massa", molho: "Bolonhesa" }),
     ],
     mesas: [
       m(3, 4, 0, ["Criança pequena", "Sem lactose"]), m(5, 0, 3), m(8, 2, 2, ["Vegetariana"]), m(12, 0, 4), m(15, 6, 0), m(19, 0, 2, ["Alergia a camarão"]),

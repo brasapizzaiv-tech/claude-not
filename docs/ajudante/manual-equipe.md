@@ -397,7 +397,7 @@ Enquanto não decidir, a data fica "Ainda não decidido" e as telas mostram "a d
 - **Cobrar as entregas no app** (logo abaixo): desmarcado, a lista não abre sozinha pra pessoa (ela ainda vê e confere pelo cartão "Entregas esperadas") e ela não recebe o aviso "Chega hoje" no celular.
 - **Faz etiquetas**: etiquetas e "Vencimentos das etiquetas".
 - **Contas a pagar** (gerencial): ver boletos e dar baixa.
-- **Garçom**: "Modo garçom" (mesas, pedidos e conta) e "Rodízio".
+- **Garçom**: "Modo garçom" (mesas, pedidos e conta) e "Rodízio" (pedir pizza pra mesa; com massas cadastradas, também "Massa": uma massa + um molho).
 - **Editar cardápio do dia**: "Cardápio do dia" (buffet, saladas, marmitas).
 - **Cofre**: ver saldo, guardar dinheiro e pagar contas.
 - **Recepção**: "Reservas de hoje" (marcar quem chegou e a mesa).

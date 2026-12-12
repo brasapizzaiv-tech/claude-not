@@ -243,12 +243,23 @@ Tela do tablet da cozinha, em tela cheia. No topo, escolha o que este tablet mos
 
 - **Delivery:** cada pedido que já foi pra cozinha aparece num cartão com o número, ENTREGA ou RETIRADA, a hora ("Entrega às"/"Retira às" no agendado, "Previsão" no pedido pra agora) e os itens do jeito que saem no papel (etapas da marmita, sabores da pizza, observações em destaque). Quando ficar pronto, toque "✓ Pronto": o pedido passa a Pronto no Delivery e, se for retirada, o cliente recebe o aviso no WhatsApp. Tocou errado? "Toquei errado: voltar" aparece por 2 minutos. Cartão com contorno vermelho = passou da hora. "Mais tarde" lista os agendados que ainda não foram liberados pra cozinha (almoço 10:30, noite 18:00). Pedidos do convênio (Kern) não aparecem: saem por etiqueta.
 - **Rodízio:** fila das pizzas que o garçom lança. Em cada pedido: "No forno", depois "✓ Pronto"; ou cancelar ("Cancelar o pedido").
+- **Massas do rodízio:** a massa que o garçom lança (uma massa + um molho, porção pequena) aparece na coluna "MASSAS", com o selo "MASSA", o nome da massa e o molho embaixo. É um toque só: "✓ Pronto" (massa não tem "No forno"). A coluna só aparece quando tem massa pedida. O mesmo pedido aparece na TV da cozinha (coluna MASSAS) e na TV da saída (lista "PIZZAS E MASSAS", com a mesa).
 
 Atualiza sozinho. "Este pedido já mudou de etapa/status." = outra tela já mexeu.
 
 ## Rodízio · relatório (/cozinha/relatorio)
 
-Escolha o período e clique em "Ver": pizzas pedidas, doces, tempo médio até pronto, cancelados, sabores mais pedidos e pedidos por mesa.
+Escolha o período e clique em "Ver": pizzas pedidas, doces, massas, tempo médio até pronto, cancelados, sabores e massas mais pedidos e pedidos por mesa.
+
+## Massas do rodízio (/cozinha/massas)
+
+Menu Rodízio → aba "Massas". É a lista de massas e de molhos que a pessoa escolhe na folha da mesa: uma massa + um molho, e vem uma porção pequena. A mesma lista vale pra folha, pro app do garçom e pro que a cozinha lê.
+
+- *Cadastrar:* em "Massas" (ou "Molhos"), escreva o nome e toque em "+ Adicionar".
+- *Em cada linha:* a chave "Na folha" / "Fora da folha" (desligada sai da folha e do app do garçom, mas fica guardada: use quando acabou a massa hoje); "↑" e "↓" mudam a ordem; "Renomear"; a lixeira exclui de vez.
+- *Folha da mesa:* botão "Folha da mesa" → "Imprimir". Sai uma folha A4 deitada com duas cópias; corte no meio. Na janela de impressão: "Paisagem" e margens "Nenhuma". Mudou a lista? Imprima de novo.
+- *Como o garçom lança:* app da equipe → "Rodízio" → digite a mesa → toque em "Massa" → escolha a massa e o molho → "Porções" → "Enviar para a cozinha". Dá pra cancelar na lista da mesa enquanto a cozinha não marcou pronto. O botão "Massa" só aparece no app quando existe pelo menos uma massa ligada no cadastro.
+- A massa do rodízio não entra na comanda nem tem valor: faz parte do rodízio.
 
 ## Recados da TV (/cozinha/recados)
 

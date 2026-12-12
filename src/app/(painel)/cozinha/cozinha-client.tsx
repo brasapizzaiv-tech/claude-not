@@ -4,14 +4,16 @@ import { confirmar } from "@/components/dialogo";
 
 // Tablet da cozinha (KDS): pedidos do DELIVERY (o que já foi impresso, com o
 // botão "Pronto") e o quadro do RODÍZIO (No forno → Pronto), na mesma tela.
+// A MASSA do rodízio (porção da folha da mesa) entra no mesmo quadro, com um
+// toque só: "✓ Pronto".
 // Cada tablet escolhe o que mostra (Tudo / Delivery / Rodízio) e lembra.
 // Realtime do Supabase (usuário logado) + busca a cada 10 s como reserva.
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { RodizioCard } from "@/components/rodizio-card";
-import { filaVisivel, separarColunas, minutosDesde, type PedidoRodizio } from "@/lib/rodizio";
+import { ehMassa, filaVisivel, nomeDoPedido, separarColunas, minutosDesde, type PedidoRodizio } from "@/lib/rodizio";
 import { DELIVERY_ALERTA_MIN, horaAlvo, partesDoItem, separarDelivery, type PedidoCozinha } from "@/lib/cozinha-delivery";
-import { avancarRodizio, cancelarRodizio, deliveryPronto, deliveryVoltarPreparo, filaDeliveryCozinha, filaRodizio } from "./actions";
+import { avancarRodizio, cancelarRodizio, deliveryPronto, deliveryVoltarPreparo, filaDeliveryCozinha, filaRodizio, massaPronta } from "./actions";
 import { TV } from "@/lib/tv-cores";
 import { separarQtd } from "@/lib/sabores-linhas";
 
@@ -125,7 +127,7 @@ export function CozinhaClient({ inicial, inicialDelivery }: { inicial: PedidoRod
   }, []);
 
   const fila = filaVisivel(pedidos, agora);
-  const { salgadas, doces } = separarColunas(fila);
+  const { salgadas, doces, massas } = separarColunas(fila);
   const { cozinha, depois } = separarDelivery(delivery, agora);
   const abertosDelivery = cozinha.filter((p) => p.status !== "pronto").length;
   const abertosRodizio = fila.filter((p) => p.status !== "pronto").length;
@@ -171,15 +173,31 @@ export function CozinhaClient({ inicial, inicialDelivery }: { inicial: PedidoRod
   }
 
   // ── Rodízio ────────────────────────────────────────────────────────────
-  const botaoRodizio = (p: PedidoRodizio, estreito = false) => {
-    const larg = estreito ? 112 : 150;
-    const letra = estreito ? 19 : 22;
+  // "embaixo": três colunas no tablet — o botão vira uma linha inteira embaixo
+  // do cartão, pro nome da pizza não ficar espremido ao lado dele.
+  const botaoRodizio = (p: PedidoRodizio, estreito = false, embaixo = false) => {
+    const larg = embaixo ? 0 : estreito ? 112 : 150;
+    const letra = estreito || embaixo ? 19 : 22;
+    const alto = embaixo ? 56 : 72;
+    const cheio = embaixo ? { flex: 1 } : {};
+    // Massa: não tem forno. Um toque e saiu.
+    if (ehMassa(p) && (p.status === "pendente" || p.status === "forno")) {
+      return (
+        <button
+          onClick={() => agir(() => massaPronta(p.id))}
+          disabled={proc}
+          style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, padding: "0 18px" }}
+        >
+          ✓ Pronto
+        </button>
+      );
+    }
     if (p.status === "pendente") {
       return (
         <button
           onClick={() => agir(() => avancarRodizio(p.id, "forno"))}
           disabled={proc}
-          style={{ minHeight: 72, minWidth: larg, borderRadius: 14, background: TV.info, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, padding: "0 18px" }}
+          style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.info, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, padding: "0 18px" }}
         >
           <Icone nome="fogo" tamanho={16} className="mr-1.5" /> No forno
         </button>
@@ -190,21 +208,21 @@ export function CozinhaClient({ inicial, inicialDelivery }: { inicial: PedidoRod
         <button
           onClick={() => agir(() => avancarRodizio(p.id, "pronto"))}
           disabled={proc}
-          style={{ minHeight: 72, minWidth: larg, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, padding: "0 18px" }}
+          style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, padding: "0 18px" }}
         >
           ✓ Pronto
         </button>
       );
     }
-    return <div style={{ minWidth: larg, textAlign: "center", fontSize: 20, fontWeight: 800, color: TV.ok }}>saiu</div>;
+    return <div style={{ ...cheio, minWidth: larg, textAlign: embaixo ? "right" : "center", fontSize: 20, fontWeight: 800, color: TV.ok }}>saiu</div>;
   };
 
-  const acoesRodizio = (p: PedidoRodizio, estreito = false) => (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6 }}>
-      {botaoRodizio(p, estreito)}
+  const acoesRodizio = (p: PedidoRodizio, estreito = false, embaixo = false) => (
+    <div style={embaixo ? { display: "flex", alignItems: "center", gap: 8 } : { display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6 }}>
+      {botaoRodizio(p, estreito, embaixo)}
       {(p.status === "pendente" || p.status === "forno") && (
         <button
-          onClick={async () => { if (await confirmar(`Cancelar ${p.sabor} da mesa ${p.mesa}?`, { perigo: true, okTexto: "Cancelar o pedido" })) agir(() => cancelarRodizio(p.id)); }}
+          onClick={async () => { if (await confirmar(`Cancelar ${nomeDoPedido(p)} da mesa ${p.mesa}?`, { perigo: true, okTexto: "Cancelar o pedido" })) agir(() => cancelarRodizio(p.id)); }}
           disabled={proc}
           style={{ fontSize: 14, color: TV.fraco, background: "transparent", border: 0, textDecoration: "underline", padding: 6, minHeight: 44 }}
         >
@@ -228,7 +246,7 @@ export function CozinhaClient({ inicial, inicialDelivery }: { inicial: PedidoRod
 
   // Rodízio em duas colunas (tela só dele) ou numa só (dividindo com o delivery).
   const blocoRodizio = (estreito: boolean) => {
-    if (fila.length === 0) return vazio("Nenhuma pizza do rodízio", !estreito);
+    if (fila.length === 0) return vazio("Nenhum pedido do rodízio", !estreito);
     if (estreito) {
       return (
         <div>
@@ -239,13 +257,19 @@ export function CozinhaClient({ inicial, inicialDelivery }: { inicial: PedidoRod
         </div>
       );
     }
+    // Salgadas e doces sempre (são os dois fornos); a coluna das massas só
+    // aparece quando tem massa pedida — e aí os cartões encolhem um pouco pra
+    // caber as três.
+    const grupos: [string, string, PedidoRodizio[]][] = [["SALGADAS", TV.laranja, salgadas], ["DOCES", TV.rosa, doces]];
+    if (massas.length > 0) grupos.push(["MASSAS", TV.areia, massas]);
+    const tres = grupos.length === 3;
     return (
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-        {([["SALGADAS", TV.laranja, salgadas], ["DOCES", TV.rosa, doces]] as const).map(([t, cor, lista]) => (
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${grupos.length}, minmax(0, 1fr))`, gap: tres ? 12 : 16 }}>
+        {grupos.map(([t, cor, lista]) => (
           <div key={t}>
             {titulo(t, cor, lista.length)}
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {lista.map((p) => <RodizioCard key={p.id} p={p} agora={agora} escala={ESCALA} acoes={acoesRodizio(p)} />)}
+              {lista.map((p) => <RodizioCard key={p.id} p={p} agora={agora} escala={tres ? 0.7 : ESCALA} acoes={acoesRodizio(p, false, tres)} acoesEmbaixo={tres} />)}
             </div>
           </div>
         ))}
@@ -403,7 +427,7 @@ export function CozinhaClient({ inicial, inicialDelivery }: { inicial: PedidoRod
     const temD = cozinha.length > 0 || depois.length > 0;
     const temR = fila.length > 0;
     if (!temD && !temR) return vazio("Nenhum pedido");
-    if (temD && !temR) return <>{blocoDelivery(300)}<p style={{ marginTop: 14, color: TV.fraco, fontSize: 15 }}>Rodízio: nenhuma pizza agora.</p></>;
+    if (temD && !temR) return <>{blocoDelivery(300)}<p style={{ marginTop: 14, color: TV.fraco, fontSize: 15 }}>Rodízio: nenhum pedido agora.</p></>;
     if (!temD && temR) return <>{blocoRodizio(false)}<p style={{ marginTop: 14, color: TV.fraco, fontSize: 15 }}>Delivery: nenhum pedido na cozinha.</p></>;
     return (
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)", gap: 18, alignItems: "start" }}>

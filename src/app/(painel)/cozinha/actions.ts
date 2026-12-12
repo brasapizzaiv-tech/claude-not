@@ -10,7 +10,7 @@ import { agendadoLiberado, lerLibera } from "@/lib/delivery-agendados";
 import { avisarPedido } from "@/lib/whatsapp";
 import { avisarIfoodDepois } from "@/lib/ifood/saida";
 
-const CAMPOS = "id, mesa, sabor, tipo, fracao, quantidade, observacao, status, criado_em, forno_em, pronto_em, garcom";
+const CAMPOS = "id, mesa, sabor, tipo, molho, fracao, quantidade, observacao, status, criado_em, forno_em, pronto_em, garcom";
 
 // Fila atual (pendentes + no forno + prontos recentes) pro tablet.
 export async function filaRodizio(): Promise<PedidoRodizio[]> {
@@ -37,6 +37,25 @@ export async function avancarRodizio(id: string, para: "forno" | "pronto") {
     .update({ status: para, ...carimbo })
     .eq("id", id)
     .eq("status", de) // se outro tablet já avançou, não volta nem repete
+    .select("id");
+  if (error) return { ok: false as const, mensagem: explicarErro(error) };
+  if (!data || data.length === 0) return { ok: false as const, mensagem: "Este pedido já mudou de status." };
+  revalidatePath("/cozinha");
+  return { ok: true as const };
+}
+
+// Massa do rodízio (porção da folha da mesa): não passa pelo forno, então é um
+// toque só — de "pendente" direto pra "pronto". O filtro por tipo garante que
+// este atalho não pula o "No forno" de uma pizza.
+export async function massaPronta(id: string) {
+  await exigirAcesso("/cozinha");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("pedidos_rodizio")
+    .update({ status: "pronto", pronto_em: new Date().toISOString() })
+    .eq("id", id)
+    .eq("tipo", "massa")
+    .in("status", ["pendente", "forno"]) // outro tablet já marcou: não repete
     .select("id");
   if (error) return { ok: false as const, mensagem: explicarErro(error) };
   if (!data || data.length === 0) return { ok: false as const, mensagem: "Este pedido já mudou de status." };

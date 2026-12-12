@@ -73,6 +73,7 @@ export const ABAS_RODIZIO: ConjuntoAbas = {
   nome: "Rodízio",
   abas: [
     { rotulo: "Relatório", href: "/cozinha/relatorio" },
+    { rotulo: "Massas", href: "/cozinha/massas" },
     { rotulo: "Recados e links da TV", href: "/cozinha/recados" },
   ],
 };

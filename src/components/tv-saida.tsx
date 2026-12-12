@@ -1,14 +1,15 @@
 // TV da SAÍDA DO RODÍZIO (05/12/2026): fica do lado de fora da cozinha, pros
 // garçons que passam pizza e grelhados. Mostra o MAPA DO SALÃO (qual mesa tem
 // grelhados, qual tem observação, pra qual mesa está saindo pizza) e, ao lado,
-// as PIZZAS pedidas com a mesa de cada uma.
+// as PIZZAS pedidas com a mesa de cada uma. As MASSAS do rodízio (porção da
+// folha da mesa, 12/12/2026) entram na mesma lista, na cor de areia.
 //
 // Mesmas regras das outras TVs (src/lib/tv-cores.ts): estilo colado no
 // elemento, medida em vh/vw sobre um projeto de 1920×1080, nada de CSS moderno
 // (sem grid, sem gap) — o aparelho pode ser antigo. Sem estado: serve pra
 // versão que se atualiza sozinha e pra versão simples (página que recarrega).
 import { TV } from "@/lib/tv-cores";
-import { FRACAO_ROTULO, tempoEspera, type PedidoRodizio } from "@/lib/rodizio";
+import { FRACAO_ROTULO, ehMassa, tempoEspera, type PedidoRodizio } from "@/lib/rodizio";
 import { MAPA_SALAO, lugarNaArea, type AreaMapa } from "@/lib/salao-mapa";
 import { pizzasDaSaida, type DadosSaida, type MesaSaida } from "@/lib/saida-rodizio";
 
@@ -72,9 +73,15 @@ const PIZZA: Record<TamanhoPizza, { passo: number; alt: number; nome: number; me
 };
 
 function Pizza({ p, agora, tamanho }: { p: PedidoRodizio; agora: number; tamanho: TamanhoPizza }) {
-  const s = STATUS[p.status] ?? STATUS.pendente;
+  const massa = ehMassa(p);
+  const base = STATUS[p.status] ?? STATUS.pendente;
+  // Massa não vai pro forno: "FAZENDO" no lugar de "NO FORNO".
+  const s = massa && p.status === "forno" ? { ...base, rotulo: "FAZENDO" } : base;
   const t = PIZZA[tamanho];
-  const fr = p.fracao === "inteira" ? "" : `${FRACAO_ROTULO[p.fracao]} `;
+  // Em duas colunas (fila grande) a palavra "MASSA" sai: a cor de areia já diz.
+  const fr = massa ? (tamanho === "duas" ? "" : "MASSA ") : p.fracao === "inteira" ? "" : `${FRACAO_ROTULO[p.fracao]} `;
+  // Aqui a linha é curta: "Penne · Bolonhesa", sem a palavra "molho".
+  const nome = massa && (p.molho ?? "").trim() ? `${p.sabor.trim()} · ${(p.molho ?? "").trim()}` : p.sabor;
   const qtd = p.quantidade > 1 ? `${p.quantidade}× ` : "";
   const grande = tamanho === "g";
   return (
@@ -83,8 +90,8 @@ function Pizza({ p, agora, tamanho }: { p: PedidoRodizio; agora: number; tamanho
         {tamanho !== "duas" && <span style={{ fontSize: "1.5vh", color: TV.suave, marginRight: "0.3vw", letterSpacing: "0.06em" }}>MESA</span>}{p.mesa}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: `${t.nome}vh`, fontWeight: 700, color: p.tipo === "doce" ? TV.rosa : TV.texto, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.15 }}>
-          {qtd}{fr}{p.sabor}
+        <div style={{ fontSize: `${t.nome}vh`, fontWeight: 700, color: massa ? TV.areia : p.tipo === "doce" ? TV.rosa : TV.texto, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.15 }}>
+          {qtd}{fr}{nome}
           {p.observacao && !grande && <span style={{ color: TV.aviso, fontWeight: 600 }}> · {p.observacao}</span>}
         </div>
         {p.observacao && grande && <div style={{ fontSize: "1.6vh", color: TV.aviso, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.observacao}</div>}
@@ -118,6 +125,7 @@ const LARGURA_TEXTO: Record<number, number> = { 1: 34, 2: 14.5 };
 export function QuadroSaida({ dados, agora, conectado = true }: { dados: DadosSaida; agora: number; conectado?: boolean }) {
   const mesas = new Map(dados.mesas.map((m) => [m.mesa, m]));
   const fila = pizzasDaSaida(dados.pedidos, agora);
+  const temMassa = fila.some(ehMassa);
   const pizzasPorMesa = new Map<number, PizzaDaMesa>();
   for (const p of fila) {
     const x = pizzasPorMesa.get(p.mesa) ?? { pronta: 0, forno: 0, pedida: 0 };
@@ -179,7 +187,7 @@ export function QuadroSaida({ dados, agora, conectado = true }: { dados: DadosSa
           <Legenda cor="transparent" borda={`0.2vh solid ${TV.borda}`} texto="Livre" />
           <Legenda cor={TV.aviso} borda="none" texto="Observação" />
           <Legenda cor={TV.atraso} borda="none" texto="Atenção" />
-          <Legenda cor="transparent" borda={`0.5vh solid ${TV.ok}`} texto="Pizza pronta" />
+          <Legenda cor="transparent" borda={`0.5vh solid ${TV.ok}`} texto={temMassa ? "Pronto pra mesa" : "Pizza pronta"} />
         </div>
       </div>
 
@@ -194,7 +202,7 @@ export function QuadroSaida({ dados, agora, conectado = true }: { dados: DadosSa
           </span>
         </div>
 
-        <div style={titulo}>PIZZAS{fila.length > 0 ? ` · ${fila.length}` : ""}</div>
+        <div style={titulo}>{temMassa ? "PIZZAS E MASSAS" : "PIZZAS"}{fila.length > 0 ? ` · ${fila.length}` : ""}</div>
         <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
           {fila.length === 0 ? (
             <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: TV.bloco, borderRadius: "1.6vh", color: TV.fraco, fontSize: "2.8vh", fontWeight: 700 }}>Nenhuma pizza pedida</div>

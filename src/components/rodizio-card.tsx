@@ -4,7 +4,7 @@ import { Icone } from "@/components/icone";
 // Card de um pedido do rodízio — o mesmo desenho na TV (só leitura) e no
 // tablet da cozinha (com botões). Feito pra ser lido de longe: mesa e sabor
 // grandes, selo colorido da fração, tempo de espera.
-import { FRACAO_ROTULO, STATUS_COR, ESPERA_ALERTA_MIN, minutosDesde, tempoEspera, type PedidoRodizio } from "@/lib/rodizio";
+import { FRACAO_ROTULO, STATUS_COR, ESPERA_ALERTA_MIN, ehMassa, minutosDesde, rotuloMolho, rotuloStatus, tempoEspera, type PedidoRodizio } from "@/lib/rodizio";
 import { TV } from "@/lib/tv-cores";
 
 export function RodizioCard({
@@ -13,12 +13,14 @@ export function RodizioCard({
   escala = 1,
   tv = false,
   acoes,
+  acoesEmbaixo = false,
 }: {
   p: PedidoRodizio;
   agora: number;
   escala?: number;          // 1 = TV; 0.85 = tablet (mais cards na tela)
   tv?: boolean;             // na TV o cartão mede pela ALTURA da tela
   acoes?: React.ReactNode;  // botões do tablet
+  acoesEmbaixo?: boolean;   // coluna estreita (3 colunas no tablet): botões numa linha embaixo, pro nome não espremer
 }) {
   const cor = STATUS_COR[p.status];
   const esperaMin = minutosDesde(p.criado_em, agora);
@@ -35,6 +37,10 @@ export function RodizioCard({
   // em quantas linhas precisar ("Bacon com Cebola Caramelizada" tem que caber).
   const nome = p.sabor.trim();
   const tamSabor = nome.length > 30 ? 24 : nome.length > 20 ? 28 : 34;
+  // Massa (porção da folha da mesa): selo "MASSA" no lugar da fração e o molho
+  // numa linha própria, pra cozinha ler as duas escolhas separadas.
+  const massa = ehMassa(p);
+  const molho = massa ? (p.molho ?? "").trim() : "";
 
   return (
     <div
@@ -45,6 +51,7 @@ export function RodizioCard({
         padding: `${px(14)} ${px(18)}`,
         display: "flex",
         alignItems: "center",
+        flexWrap: acoesEmbaixo ? "wrap" : undefined,
         gap: px(18),
         minHeight: px(96),
         boxShadow: atrasado ? `0 0 0 3px ${TV.atraso} inset` : undefined,
@@ -66,16 +73,16 @@ export function RodizioCard({
               letterSpacing: "0.08em",
               padding: `${px(3)} ${px(10)}`,
               borderRadius: px(8),
-              background: p.fracao === "inteira" ? TV.texto : p.fracao === "meia" ? TV.aviso : TV.rosa,
+              background: massa ? TV.areia : p.fracao === "inteira" ? TV.texto : p.fracao === "meia" ? TV.aviso : TV.rosa,
               color: "#111",
             }}
           >
-            {FRACAO_ROTULO[p.fracao]}
+            {massa ? "MASSA" : FRACAO_ROTULO[p.fracao]}
           </span>
           {p.quantidade > 1 && (
             <span style={{ fontSize: px(22), fontWeight: 900, color: "#fff" }}>{p.quantidade}×</span>
           )}
-          <span style={{ fontSize: px(12), fontWeight: 700, color: cor.borda, letterSpacing: "0.1em" }}>{cor.rotulo}</span>
+          <span style={{ fontSize: px(12), fontWeight: 700, color: cor.borda, letterSpacing: "0.1em" }}>{rotuloStatus(p)}</span>
         </div>
         <div
           style={{
@@ -89,6 +96,9 @@ export function RodizioCard({
         >
           {nome}
         </div>
+        {molho && (
+          <div style={{ fontSize: px(24), lineHeight: 1.15, fontWeight: 800, color: TV.areia, marginTop: px(2), overflowWrap: "anywhere" }}>{rotuloMolho(molho)}</div>
+        )}
         {p.observacao && (
           <div style={{ fontSize: px(20), color: TV.aviso, fontWeight: 700, marginTop: px(2) }}><Icone nome="alerta" tamanho={18} className="mr-1.5" /> {p.observacao}</div>
         )}
@@ -109,7 +119,7 @@ export function RodizioCard({
         {p.garcom && <div style={{ fontSize: px(13), color: cor.texto, opacity: 0.7 }}>{p.garcom.split(" ")[0]}</div>}
       </div>
 
-      {acoes}
+      {acoes && acoesEmbaixo ? <div style={{ flexBasis: "100%" }}>{acoes}</div> : acoes}
     </div>
   );
 }

@@ -340,7 +340,7 @@ export default async function AppColaboradorPage({
           className="cartao mb-3 flex min-h-[64px] items-center justify-between gap-3 p-4 font-semibold text-texto transition hover:bg-superficie-suave"
         >
           <span className="inline-flex items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-controle bg-destaque text-texto-marca-pilula"><Icone nome="pizza" tamanho={18} /></span> Rodízio</span>
-          <span className="text-xs font-normal text-texto-suave">pedir pizza pra mesa →</span>
+          <span className="text-xs font-normal text-texto-suave">pedir pizza ou massa pra mesa →</span>
         </Link>
       )}
       {fazEtiquetas && contagemEtq && (

@@ -6,11 +6,17 @@ import { confirmar } from "@/components/dialogo";
 // Aba Rodízio do app do garçom: mesa, sabor (busca), fração, quantidade,
 // observação, enviar. Depois de enviar limpa o pedido mas MANTÉM a mesa — o
 // mesmo garçom costuma lançar mais de um pedido da mesma mesa.
+// Quando a casa tem massas cadastradas (Rodízio → Massas), aparece a escolha
+// "Pizza | Massa": na massa é uma massa + um molho, sem fração.
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { MESAS_MAX, mesaExiste, FRACAO_ROTULO, STATUS_COR, normalizar, tempoEspera, type FracaoRodizio, type PedidoRodizio } from "@/lib/rodizio";
-import { cancelarPedidoRodizio, lancarPedidoRodizio, pedidosDaMesa, type SaborRodizio } from "./rodizio-actions";
+import { MESAS_MAX, mesaExiste, FRACAO_ROTULO, STATUS_COR, ehMassa, nomeDoPedido, normalizar, rotuloMolho, rotuloStatus, tempoEspera, type FracaoRodizio, type PedidoRodizio } from "@/lib/rodizio";
+import { cancelarPedidoRodizio, lancarMassaRodizio, lancarPedidoRodizio, pedidosDaMesa, type OpcaoMassa, type SaborRodizio } from "./rodizio-actions";
 
-export function RodizioForm({ token, sabores }: { token: string; sabores: SaborRodizio[] }) {
+export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { token: string; sabores: SaborRodizio[]; massas?: OpcaoMassa[]; molhos?: OpcaoMassa[] }) {
+  const temMassas = massas.length > 0;
+  const [modo, setModo] = useState<"pizza" | "massa">("pizza");
+  const [massa, setMassa] = useState<OpcaoMassa | null>(null);
+  const [molho, setMolho] = useState<OpcaoMassa | null>(null);
   const [mesa, setMesa] = useState("");
   const [busca, setBusca] = useState("");
   const [sabor, setSabor] = useState<SaborRodizio | null>(null);
@@ -48,7 +54,27 @@ export function RodizioForm({ token, sabores }: { token: string; sabores: SaborR
     return { salgadas: base.filter((s) => s.tipo === "salgada").slice(0, 12), doces: base.filter((s) => s.tipo === "doce").slice(0, 8) };
   }, [sabores, q]);
 
+  const ehModoMassa = temMassas && modo === "massa";
+  const massaPronta = !!massa && (molhos.length === 0 || !!molho);
+
+  function enviarMassa() {
+    setMsg(null);
+    if (!mesaOk) { setMsg(`Essa mesa não existe. Mesa de 1 a ${MESAS_MAX}.`); return; }
+    if (!massa) { setMsg("Escolha a massa."); return; }
+    if (molhos.length > 0 && !molho) { setMsg("Escolha o molho."); return; }
+    start(async () => {
+      try {
+        const r = await lancarMassaRodizio(token, { mesa: mesaNum, massaId: massa.id, molhoId: molho?.id ?? null, quantidade: qtd, observacao: obs });
+        if (!r.ok) { setMsg(r.mensagem); return; }
+      } catch { setMsg("Não consegui enviar. Confira a internet e tente de novo."); return; }
+      setMsg(`✓ Mesa ${mesaNum}: ${massa.nome}${molho ? ` (${rotuloMolho(molho.nome)})` : ""} enviada pra cozinha.`);
+      setMassa(null); setMolho(null); setQtd(1); setObs("");
+      try { setCarregada({ mesa: mesaNum, itens: await pedidosDaMesa(mesaNum) }); } catch { /* ok */ }
+    });
+  }
+
   function enviar() {
+    if (ehModoMassa) { enviarMassa(); return; }
     setMsg(null);
     if (!mesaOk) { setMsg(`Essa mesa não existe. Mesa de 1 a ${MESAS_MAX}.`); return; }
     if (!sabor) { setMsg("Escolha o sabor na lista."); return; }
@@ -73,6 +99,8 @@ export function RodizioForm({ token, sabores }: { token: string; sabores: SaborR
   const cx = "w-full rounded-cartao border border-borda-forte bg-white px-3 py-3 text-base text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-900 dark:text-zinc-50";
   const btnFr = (f: FracaoRodizio) =>
     `rounded-cartao py-3 text-base font-bold ${fracao === f ? "bg-orange-500 text-marca-sobre-primaria" : "bg-superficie-suave text-texto-suave  "}`;
+  const btnOpcao = (ligado: boolean) =>
+    `min-h-12 rounded-controle px-2 py-2 text-left text-sm font-semibold ${ligado ? "bg-orange-500 text-marca-sobre-primaria" : "bg-superficie-suave text-zinc-800 dark:text-zinc-100"}`;
 
   return (
     <div className="space-y-3">
@@ -91,8 +119,50 @@ export function RodizioForm({ token, sabores }: { token: string; sabores: SaborR
         {mesa && !mesaOk && <p className="mt-1 text-center text-xs text-urgente-texto">Essa mesa não existe. Mesa de 1 a {MESAS_MAX}</p>}
       </div>
 
+      {/* pizza ou massa: só quando a casa tem massas cadastradas */}
+      {temMassas && (
+        <div role="tablist" aria-label="O que a mesa pediu" className="grid grid-cols-2 gap-2">
+          {(["pizza", "massa"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={modo === m}
+              onClick={() => { setModo(m); setMsg(null); }}
+              className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-cartao text-base font-bold ${modo === m ? "bg-texto text-fundo" : "bg-painel-cartao text-texto-suave"}`}
+            >
+              <Icone nome={m === "pizza" ? "pizza" : "panela"} tamanho={16} /> {m === "pizza" ? "Pizza" : "Massa"}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* massa + molho */}
+      {ehModoMassa && (
+        <>
+          <div className="cartao p-3">
+            <p className="mb-2 text-xs font-semibold text-texto-fraco">Massa</p>
+            <div className="grid grid-cols-2 gap-2">
+              {massas.map((m) => (
+                <button key={m.id} type="button" aria-pressed={massa?.id === m.id} onClick={() => setMassa(m)} className={btnOpcao(massa?.id === m.id)}>{m.nome}</button>
+              ))}
+            </div>
+          </div>
+          {molhos.length > 0 && (
+            <div className="cartao p-3">
+              <p className="mb-2 text-xs font-semibold text-texto-fraco">Molho</p>
+              <div className="grid grid-cols-2 gap-2">
+                {molhos.map((m) => (
+                  <button key={m.id} type="button" aria-pressed={molho?.id === m.id} onClick={() => setMolho(m)} className={btnOpcao(molho?.id === m.id)}>{m.nome}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
       {/* sabor */}
-      <div className="cartao p-3">
+      {!ehModoMassa && <div className="cartao p-3">
         <label className="mb-1 block text-xs font-semibold text-texto-fraco">Sabor</label>
         {sabor ? (
           <div className="flex items-center justify-between rounded-cartao bg-orange-500 px-3 py-3 text-marca-sobre-primaria">
@@ -134,27 +204,29 @@ export function RodizioForm({ token, sabores }: { token: string; sabores: SaborR
             </div>
           </>
         )}
-      </div>
+      </div>}
 
-      {/* fração + quantidade + obs */}
+      {/* fração (só pizza) + quantidade + obs */}
       <div className="cartao p-3">
-        <div className="grid grid-cols-3 gap-2">
-          <button type="button" onClick={() => setFracao("inteira")} className={btnFr("inteira")}>Inteira</button>
-          <button type="button" onClick={() => setFracao("meia")} className={btnFr("meia")}>Meia</button>
-          <button type="button" onClick={() => setFracao("quarto")} className={btnFr("quarto")}>1/4</button>
-        </div>
-        <div className="mt-3 flex items-center justify-between">
-          <span className="text-sm text-texto-suave">Quantidade</span>
+        {!ehModoMassa && (
+          <div className="mb-3 grid grid-cols-3 gap-2">
+            <button type="button" onClick={() => setFracao("inteira")} className={btnFr("inteira")}>Inteira</button>
+            <button type="button" onClick={() => setFracao("meia")} className={btnFr("meia")}>Meia</button>
+            <button type="button" onClick={() => setFracao("quarto")} className={btnFr("quarto")}>1/4</button>
+          </div>
+        )}
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-texto-suave">{ehModoMassa ? "Porções" : "Quantidade"}</span>
           <div className="flex items-center gap-3">
             <button aria-label="Menos um" type="button" onClick={() => setQtd((n) => Math.max(1, n - 1))} className="h-11 w-11 rounded-cartao bg-superficie-suave text-2xl font-bold text-texto-suave">−</button>
             <span className="w-8 text-center text-2xl font-black tabular-nums text-texto">{qtd}</span>
             <button aria-label="Mais um" type="button" onClick={() => setQtd((n) => Math.min(20, n + 1))} className="h-11 w-11 rounded-cartao bg-superficie-suave text-2xl font-bold text-texto-suave">+</button>
           </div>
         </div>
-        <input aria-label="Observação (ex.: sem cebola)"
+        <input aria-label={ehModoMassa ? "Observação (ex.: sem queijo)" : "Observação (ex.: sem cebola)"}
           value={obs}
           onChange={(e) => setObs(e.target.value.slice(0, 120))}
-          placeholder="Observação (ex.: sem cebola)"
+          placeholder={ehModoMassa ? "Observação (ex.: sem queijo)" : "Observação (ex.: sem cebola)"}
           className={`${cx} mt-3`}
         />
       </div>
@@ -162,7 +234,7 @@ export function RodizioForm({ token, sabores }: { token: string; sabores: SaborR
       <button
         type="button"
         onClick={enviar}
-        disabled={proc || !mesaOk || !sabor}
+        disabled={proc || !mesaOk || (ehModoMassa ? !massaPronta : !sabor)}
         className="w-full rounded-cartao bg-texto py-4 text-lg font-bold text-fundo hover:opacity-90 disabled:opacity-40"
       >
         {proc ? "Enviando…" : "Enviar para a cozinha"}
@@ -181,9 +253,9 @@ export function RodizioForm({ token, sabores }: { token: string; sabores: SaborR
                 const cor = STATUS_COR[p.status];
                 return (
                   <li key={p.id} className="flex items-center gap-2 rounded-cartao px-2.5 py-2 text-sm" style={{ background: `${cor.borda}22` }}>
-                    <span className="rounded px-1.5 py-0.5 text-mini font-black" style={{ background: cor.borda, color: "#fff" }}>{cor.rotulo}</span>
+                    <span className="rounded px-1.5 py-0.5 text-mini font-black" style={{ background: cor.borda, color: "#fff" }}>{rotuloStatus(p)}</span>
                     <span className="min-w-0 flex-1 truncate font-medium text-zinc-800 dark:text-zinc-100">
-                      {p.quantidade > 1 ? `${p.quantidade}× ` : ""}{p.sabor} <span className="text-texto-suave">· {FRACAO_ROTULO[p.fracao]}</span>
+                      {p.quantidade > 1 ? `${p.quantidade}× ` : ""}{nomeDoPedido(p)} <span className="text-texto-suave">· {ehMassa(p) ? "MASSA" : FRACAO_ROTULO[p.fracao]}</span>
                     </span>
                     <span className="text-xs text-texto-suave">{tempoEspera(p.criado_em, agora)}</span>
                     {p.status === "pendente" && (

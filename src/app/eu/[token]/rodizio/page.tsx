@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icone } from "@/components/icone";
-import { colabRodizio, saboresRodizio } from "./rodizio-actions";
+import { colabRodizio, massasRodizio, saboresRodizio } from "./rodizio-actions";
 import { RodizioForm } from "./form";
 
 export const metadata = { title: "Rodízio" };
@@ -18,7 +18,7 @@ export default async function RodizioColabPage({ params }: { params: Promise<{ t
     );
   }
 
-  const sabores = await saboresRodizio();
+  const [sabores, { massas, molhos }] = await Promise.all([saboresRodizio(), massasRodizio(token)]);
 
   return (
     <div className="mx-auto min-h-screen max-w-md bg-superficie-suave p-4 pb-16">
@@ -26,8 +26,8 @@ export default async function RodizioColabPage({ params }: { params: Promise<{ t
         <Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>
         <span className="text-xs text-texto-fraco">{colab.nome.split(" ")[0]}</span>
       </div>
-      <h1 className="mt-2 mb-3 text-xl font-bold text-texto"><Icone nome="pizza" tamanho={18} className="mr-2" /> Rodízio · pedir sabor</h1>
-      <RodizioForm token={token} sabores={sabores} />
+      <h1 className="mt-2 mb-3 text-xl font-bold text-texto"><Icone nome="pizza" tamanho={18} className="mr-2" /> Rodízio · {massas.length > 0 ? "pedir pra mesa" : "pedir sabor"}</h1>
+      <RodizioForm token={token} sabores={sabores} massas={massas} molhos={molhos} />
     </div>
   );
 }
