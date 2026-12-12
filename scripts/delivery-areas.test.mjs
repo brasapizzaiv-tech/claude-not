@@ -2,7 +2,7 @@
 // Rode: node --test scripts/delivery-areas.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dentroDoPoligono, areaDoPonto, aplicarPromoTele, promoVale } from "../src/lib/delivery-areas.ts";
+import { dentroDoPoligono, areaDoPonto, distanciaAteBordaM, aplicarPromoTele, promoVale } from "../src/lib/delivery-areas.ts";
 
 const sp = (iso, hhmm) => Date.parse(`${iso}T${hhmm}:00-03:00`);
 // quadrado em volta do centro de Ivoti
@@ -20,6 +20,16 @@ test("areaDoPonto: acha a área certa; fora de todas → null; área inativa nã
   assert.equal(areaDoPonto([centro, longe], -29.63, -51.17)?.nome, "Longe");
   assert.equal(areaDoPonto([centro, longe], -29.9, -51.9), null);
   assert.equal(areaDoPonto([{ ...centro, ativo: false }], -29.5906, -51.1606), null);
+});
+test("areaDoPonto: logo fora da borda (até 150 m) conta como da área mais perto", () => {
+  // 1° de latitude ≈ 111 km: 0.0003 ≈ 33 m; 0.002 ≈ 222 m.
+  assert.equal(areaDoPonto([centro, longe], -29.6003, -51.160)?.nome, "Centro", "33 m abaixo do Centro");
+  assert.equal(areaDoPonto([centro, longe], -29.602, -51.160), null, "222 m: fora de verdade");
+  // na fresta entre as duas (Centro termina em -29.600, Longe começa em -29.620): ganha a mais perto
+  assert.equal(areaDoPonto([centro, longe], -29.6195, -51.165)?.nome, "Longe", "55 m do Longe");
+  assert.equal(areaDoPonto([{ ...centro, ativo: false }], -29.6003, -51.160), null, "área inativa não pega");
+  // a distância até a borda sai em metros (33 m aqui)
+  assert.ok(distanciaAteBordaM(-29.6003, -51.160, centro.poligono) > 30 && distanciaAteBordaM(-29.6003, -51.160, centro.poligono) < 36);
 });
 
 const quartaGratis = { id: "p1", nome: "Quarta grátis", tipo: "gratis", valor: 0, area_ids: null, pedido_minimo: null, dias: [3], hora_ini: null, hora_fim: null, validade: null, ativo: true };

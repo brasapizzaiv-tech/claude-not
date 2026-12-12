@@ -50,10 +50,40 @@ export function dentroDoPoligono(lat: number, lng: number, poligono: [number, nu
   return dentro;
 }
 
-// Primeira área ativa (na ordem cadastrada) que contém o ponto.
+// Distância (metros) do ponto até a borda do polígono. Conta plana local:
+// serve pra distâncias curtas, que é o que importa aqui.
+export function distanciaAteBordaM(lat: number, lng: number, poligono: [number, number][]): number {
+  if (!Array.isArray(poligono) || poligono.length < 2) return Infinity;
+  const mLat = 111_320, mLng = 111_320 * Math.cos((lat * Math.PI) / 180);
+  const xy = ([la, ln]: [number, number]) => ({ x: (ln - lng) * mLng, y: (la - lat) * mLat });
+  let min = Infinity;
+  for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
+    const a = xy(poligono[i]), b = xy(poligono[j]);
+    const dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+    const t = len > 0 ? Math.max(0, Math.min(1, -(a.x * dx + a.y * dy) / len)) : 0;
+    min = Math.min(min, Math.hypot(a.x + t * dx, a.y + t * dy));
+  }
+  return min;
+}
+
+// Endereço que o mapa põe logo fora da borda ainda conta como da área: o ponto
+// do mapa num número de avenida longa erra uns 100 m, e duas áreas desenhadas
+// à mão deixam frestas entre si. Caso de 12/12/2026: Av. Presidente Lucena,
+// divisa com Estância Velha, caiu 29 m fora de "Ivoti central" (cliente de
+// sempre recebeu "fora da nossa área de entrega").
+export const TOLERANCIA_BORDA_M = 150;
+
+// Primeira área ativa (na ordem cadastrada) que contém o ponto; se nenhuma
+// contém, a área ativa mais perto, desde que a até TOLERANCIA_BORDA_M da borda.
 export function areaDoPonto(areas: AreaEntrega[], lat: number, lng: number): AreaEntrega | null {
   for (const a of areas) if (a.ativo && dentroDoPoligono(lat, lng, a.poligono)) return a;
-  return null;
+  let perto: AreaEntrega | null = null, menor = TOLERANCIA_BORDA_M;
+  for (const a of areas) {
+    if (!a.ativo || !Array.isArray(a.poligono) || a.poligono.length < 3) continue;
+    const d = distanciaAteBordaM(lat, lng, a.poligono);
+    if (d <= menor) { menor = d; perto = a; }
+  }
+  return perto;
 }
 
 function partesSP(ms: number) {
