@@ -177,6 +177,7 @@ Menu Operação. Precisa da permissão "Delivery".
 - Erros: "Dê um nome pra campanha.", "Escolha o público.", "Marque pelo menos um dia da semana.", "Escolha o modelo da mensagem." Imagem só JPG ou PNG até 5 MB.
 - Cancelar: quem está na fila não recebe.
 - Parar depois de N mensagens (teto): contam todas as que saíram, inclusive as que falharam. Ao chegar no teto a campanha fica Concluída e quem sobrou na fila fica "Guardada (teto)". Na tela da campanha, linha "Parar depois de", botão "Mudar": número maior ou vazio devolve os guardados pra fila (campanha concluída volta a enviar no próximo horário); número que já foi alcançado encerra na hora. Serve pra testar uma campanha numa parte da lista antes de mandar pra todos.
+- Valeu a pena? (tela da campanha, e colunas Compraram, Vendas, Custo e Retorno na lista de campanhas e no Resultado dos Gatilhos): Custo na Meta = mensagens enviadas × o preço por mensagem de marketing informado em Modelos e limites (sem o preço aparece "—" e um aviso). Compraram depois = quem recebeu e fez a 1ª compra em até 3 dias (delivery, app ou balcão com o nome na comanda; pelo link ou não; pedido ainda aberto já conta; cancelado e convênio não). Retorno "R$ 1 → R$ X" = vendas dessas pessoas pra cada real gasto. Parte delas compraria mesmo sem a mensagem.
 - Limite por dia (Delivery → WhatsApp, "Máximo de mensagens por dia") acompanha o limite que a Meta dá ao número (começa em 250; em 12/12/2026 a Meta liberou 2.000). Vale para campanhas e gatilhos somados.
 
 ## Gatilhos automáticos (/delivery/gatilhos, aba em App do delivery)

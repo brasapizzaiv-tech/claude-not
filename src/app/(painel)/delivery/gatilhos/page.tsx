@@ -4,56 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { listarModelosCompletos } from "@/lib/whatsapp";
 import { GATILHOS, explicarFalhaWpp } from "@/lib/whatsapp-catalogo";
 import { CartoesGatilhos, type GatilhoSalvo } from "./gatilhos-client";
-import { buscarTodas, buscarPorLotes } from "@/lib/supabase/todas";
+import { buscarTodas } from "@/lib/supabase/todas";
+import { JANELA_H, retorno, textoRetorno, vendasDepois, type EnvioRetorno } from "@/lib/wpp-retorno";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 
-type Supa = Awaited<ReturnType<typeof createClient>>;
-type EnvioBase = { id: string; gatilho: string; cliente_id: string | null; enviado_em: string | null; criado_em: string; status: string };
-type Venda = { numero: number; rotulo: string; valor: number; em: string };
-
-// Quanto tempo depois da mensagem a compra ainda conta como "veio dela".
-const JANELA_H = 72;
+type EnvioBase = EnvioRetorno & { gatilho: string };
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
-// Pra cada mensagem enviada: a 1ª compra do cliente nas 72 h seguintes
-// (delivery, app ou balcão com o cliente na comanda; pedido cancelado não conta).
-async function vendasDepois(supabase: Supa, envios: EnvioBase[]): Promise<Map<string, Venda>> {
-  const res = new Map<string, Venda>();
-  const enviados = envios.filter((e) => e.cliente_id && ["enviada", "entregue", "lida"].includes(e.status));
-  if (!enviados.length) return res;
-  const desde = enviados.reduce((m, e) => ((e.enviado_em ?? e.criado_em) < m ? (e.enviado_em ?? e.criado_em) : m), enviados[0].enviado_em ?? enviados[0].criado_em);
-  const clientes = [...new Set(enviados.map((e) => e.cliente_id!))];
-  const comandas = await buscarPorLotes<{ id: string; numero: number; cliente_id: string; aberta_em: string; valor_buffet: number | null }>(clientes, (l) =>
-    supabase.from("pdv_comandas").select("id, numero, cliente_id, aberta_em, valor_buffet").in("cliente_id", l).gte("aberta_em", desde).limit(1000),
-  );
-  if (!comandas.length) return res;
-  const ids = comandas.map((c) => c.id);
-  const [itens, peds] = await Promise.all([
-    buscarPorLotes<{ comanda_id: string; qtd: number; preco_unit: number | null }>(ids, (l) =>
-      supabase.from("pdv_comanda_itens").select("comanda_id, qtd, preco_unit").in("comanda_id", l).limit(1000), 100),
-    buscarPorLotes<{ comanda_id: string; status: string; taxa_entrega: number | null; desconto: number | null; cashback_resgate: number | null; numero_turno: number | null; turno: string | null; origem: string | null }>(ids, (l) =>
-      supabase.from("delivery_pedidos").select("comanda_id, status, taxa_entrega, desconto, cashback_resgate, numero_turno, turno, origem").in("comanda_id", l)),
-  ]);
-  const pedDe = new Map(peds.map((p) => [p.comanda_id, p]));
-  const somaItens = new Map<string, number>();
-  for (const i of itens) somaItens.set(i.comanda_id, (somaItens.get(i.comanda_id) ?? 0) + Number(i.qtd) * Number(i.preco_unit ?? 0));
-  const compras = comandas
-    // Cancelado não conta; convênio (Kern) entra sozinho toda semana, não veio da mensagem.
-    .filter((c) => { const p = pedDe.get(c.id); return p?.status !== "cancelado" && p?.origem !== "convenio"; })
-    .map((c) => {
-      const p = pedDe.get(c.id);
-      const valor = (somaItens.get(c.id) ?? 0) + Number(c.valor_buffet ?? 0) + (p ? Number(p.taxa_entrega ?? 0) - Number(p.desconto ?? 0) - Number(p.cashback_resgate ?? 0) : 0);
-      const rotulo = p ? `pedido #${p.numero_turno ?? "?"}${p.turno ? ` ${p.turno}` : ""}${p.origem === "app" ? " pelo app" : ""}` : `comanda ${c.numero} no balcão`;
-      return { cliente: c.cliente_id, em: c.aberta_em, numero: c.numero, rotulo, valor: Math.round(valor * 100) / 100 };
-    })
-    .sort((a, b) => a.em.localeCompare(b.em));
-  for (const e of enviados) {
-    const t0 = Date.parse(e.enviado_em ?? e.criado_em);
-    const v = compras.find((c) => c.cliente === e.cliente_id && Date.parse(c.em) > t0 && Date.parse(c.em) <= t0 + JANELA_H * 3600000);
-    if (v) res.set(e.id, { numero: v.numero, rotulo: v.rotulo, valor: v.valor, em: v.em });
-  }
-  return res;
-}
 
 export const metadata = { title: "Gatilhos automáticos · Delivery" };
 export const dynamic = "force-dynamic";
@@ -72,7 +28,7 @@ export default async function GatilhosPage() {
     listarModelosCompletos(),
     supabase.from("wpp_gatilhos").select("chave, ativo, modelo, idioma, variaveis, dias, cupom, imagem_url"),
     supabase.from("cupons").select("codigo, validade, max_usos, usos").eq("ativo", true).order("codigo"),
-    supabase.from("wpp_config").select("intervalo_auto_dias, auto_hora_ini, auto_hora_fim").maybeSingle(),
+    supabase.from("wpp_config").select("intervalo_auto_dias, auto_hora_ini, auto_hora_fim, preco_marketing").maybeSingle(),
     // Enviadas em 30 dias: só a contagem de cada gatilho. Antes baixava as
     // linhas (.limit(5000)), mas o banco corta em 1000 — o número travaria ali.
     Promise.all(
@@ -110,7 +66,9 @@ export default async function GatilhosPage() {
   const salvos: Record<string, GatilhoSalvo> = {};
   for (const g of (gRows ?? []) as (GatilhoSalvo & { chave: string })[]) salvos[g.chave] = g;
   const enviados30: Record<string, number> = Object.fromEntries(contagens.filter(([, n]) => n > 0));
-  const c = cfg as { intervalo_auto_dias: number; auto_hora_ini: string; auto_hora_fim: string } | null;
+  const c = cfg as { intervalo_auto_dias: number; auto_hora_ini: string; auto_hora_fim: string; preco_marketing: number | null } | null;
+  const preco = c?.preco_marketing != null ? Number(c.preco_marketing) : null;
+  const rTot = retorno(tot.enviadas, tot.valor, preco);
   const titulo = Object.fromEntries(GATILHOS.map((g) => [g.chave, g.titulo]));
   // Gatilho ligado mandando um cupom vencido ou esgotado: o cliente recebe um
   // código que o app recusa (aconteceu numa campanha em 12/12/2026).
@@ -144,15 +102,18 @@ export default async function GatilhosPage() {
 
       <h2 className="mb-1 mt-8 font-semibold">Resultado (últimos 30 dias)</h2>
       <p className="mb-2 text-sm text-texto-suave">Conta como venda quando o cliente comprou em até {JANELA_H / 24} dias depois de receber a mensagem (delivery, app ou balcão com o nome na comanda). Pedido do convênio não conta.</p>
-      <div className="mb-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mb-2 grid grid-cols-2 gap-3 sm:grid-cols-5">
         <div className="rounded-cartao bg-painel-fundo p-4"><div className="rotulo">Mensagens enviadas</div><div className="numero-grande text-3xl">{tot.enviadas}</div></div>
-        <div className="rounded-cartao bg-destaque p-4"><div className="rotulo">Compraram depois</div><div className="numero-grande text-3xl">{tot.compraram}{tot.enviadas ? <span className="ml-2 text-base text-texto-suave">{Math.round((tot.compraram / tot.enviadas) * 100)}%</span> : null}</div></div>
+        <div className="rounded-cartao bg-painel-fundo p-4"><div className="rotulo">Compraram depois</div><div className="numero-grande text-3xl">{tot.compraram}{tot.enviadas ? <span className="ml-2 text-base text-texto-suave">{Math.round((tot.compraram / tot.enviadas) * 100)}%</span> : null}</div></div>
         <div className="rounded-cartao bg-painel-fundo p-4"><div className="rotulo">Vendas</div><div className="numero-grande text-3xl">{brl(tot.valor)}</div></div>
+        <div className="rounded-cartao bg-painel-fundo p-4"><div className="rotulo">Custo na Meta</div><div className="numero-grande text-3xl">{rTot ? brl(rTot.custo) : "—"}</div></div>
+        <div className="rounded-cartao bg-destaque p-4"><div className="rotulo">Retorno</div><div className="numero-grande text-3xl">{rTot ? textoRetorno(rTot.porReal) : "—"}</div></div>
       </div>
+      {preco == null && <p className="mb-2 text-sm text-texto-suave">Pra ver o custo e o retorno, informe o preço por mensagem em <Link href="/delivery/whatsapp" className="link">Modelos e limites</Link>.</p>}
       {linhasResumo.length > 0 && (
         <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Resultado por gatilho">
-          <table className="w-full min-w-[480px] text-sm">
-            <thead className="rotulo text-left"><tr><th className="px-3 py-2">Gatilho</th><th className="px-3 py-2 text-right">Enviadas</th><th className="px-3 py-2 text-right">Compraram</th><th className="px-3 py-2 text-right">Vendas</th></tr></thead>
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="rotulo text-left"><tr><th className="px-3 py-2">Gatilho</th><th className="px-3 py-2 text-right">Enviadas</th><th className="px-3 py-2 text-right">Compraram</th><th className="px-3 py-2 text-right">Vendas</th><th className="px-3 py-2 text-right">Custo</th><th className="px-3 py-2 text-right">Retorno</th></tr></thead>
             <tbody className="divide-y divide-borda">
               {linhasResumo.map(([g, r]) => (
                 <tr key={g}>
@@ -160,6 +121,10 @@ export default async function GatilhosPage() {
                   <td className="px-3 py-2 text-right font-numero">{r.enviadas}</td>
                   <td className="px-3 py-2 text-right font-numero">{r.compraram}{r.enviadas ? <span className="text-texto-suave"> · {Math.round((r.compraram / r.enviadas) * 100)}%</span> : null}</td>
                   <td className="px-3 py-2 text-right font-numero">{brl(r.valor)}</td>
+                  {(() => { const x = retorno(r.enviadas, r.valor, preco); return <>
+                    <td className="px-3 py-2 text-right font-numero">{x ? brl(x.custo) : "—"}</td>
+                    <td className="px-3 py-2 text-right font-numero">{x ? textoRetorno(x.porReal) : "—"}</td>
+                  </>; })()}
                 </tr>
               ))}
             </tbody>

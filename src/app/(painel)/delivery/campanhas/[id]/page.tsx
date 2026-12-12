@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { GUARDADA_TETO, PUBLICOS, STATUS_CAMPANHA, VARIAVEIS, explicarFalhaWpp, type FalhaWpp, type Variavel } from "@/lib/whatsapp-catalogo";
 import { AcoesCampanha } from "./acoes";
 import { TetoCampanha } from "./teto";
+import { buscarTodas } from "@/lib/supabase/todas";
+import { JANELA_H, SAIU_OK, retorno, textoRetorno, vendasDepois, type EnvioRetorno } from "@/lib/wpp-retorno";
 
 export const metadata = { title: "Campanha · Delivery" };
 export const dynamic = "force-dynamic";
@@ -37,11 +39,21 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
   const { count: guardadas } = await supabase.from("wpp_envios").select("id", { count: "exact", head: true })
     .eq("campanha_id", id).eq("status", "pulada").eq("erro", GUARDADA_TETO);
 
-  const [{ data: pedRows }, { data: recentes }, { data: falhas }] = await Promise.all([
+  const [{ data: pedRows }, { data: recentes }, { data: falhas }, { data: cfg }, enviosOk] = await Promise.all([
     supabase.from("delivery_pedidos").select("id, comanda_id, tipo, taxa_entrega, desconto, status").eq("campanha_id", id),
     supabase.from("wpp_envios").select("id, nome, telefone, status, enviado_em, erro").eq("campanha_id", id).neq("status", "fila").order("enviado_em", { ascending: false, nullsFirst: false }).limit(30),
     supabase.from("wpp_envios").select("erro").eq("campanha_id", id).eq("status", "falha").limit(500),
+    supabase.from("wpp_config").select("preco_marketing").maybeSingle(),
+    // Quem recebeu (pode passar de 1000: em páginas).
+    buscarTodas<EnvioRetorno>((de, ate) =>
+      supabase.from("wpp_envios").select("id, cliente_id, enviado_em, criado_em, status").eq("campanha_id", id).in("status", [...SAIU_OK]).order("id").range(de, ate)),
   ]);
+  // Valeu a pena? Custo na Meta × o que compraram depois quem recebeu.
+  const vendasDepoisDe = await vendasDepois(supabase, enviosOk);
+  const compraram = vendasDepoisDe.size;
+  const vendidoDepois = [...vendasDepoisDe.values()].reduce((t, v) => t + v.valor, 0);
+  const preco = (cfg as { preco_marketing: number | null } | null)?.preco_marketing;
+  const ret = retorno(saiu, vendidoDepois, preco != null ? Number(preco) : null);
   const pedidos = ((pedRows ?? []) as { id: string; comanda_id: string | null; tipo: string; taxa_entrega: number; desconto: number; status: string }[]).filter((p) => p.status === "entregue");
   const comandas = pedidos.map((p) => p.comanda_id).filter(Boolean) as string[];
   const soma = new Map<string, number>();
@@ -90,6 +102,19 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
         {num("Falharam", n.falha)}
         {num("Pedidos", pedidos.length, "Pedidos entregues que vieram pelo link desta campanha")}
         {num("Total vendido", brl(vendido))}
+      </div>
+
+      <div className="mb-4 rounded-cartao bg-painel-cartao p-4 text-sm">
+        <p className="font-semibold">Valeu a pena?</p>
+        <p className="mb-3 text-texto-suave">Quanto a campanha custou na Meta × quanto compraram, em até {JANELA_H / 24} dias depois de receber, as pessoas que receberam (delivery, app ou balcão com o nome na comanda; pelo link ou não).</p>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-cartao bg-painel-fundo p-3"><div className="rotulo">Custo na Meta</div><div className="font-numero text-xl font-semibold">{ret ? brl(ret.custo) : "—"}</div>{ret && <div className="text-xs text-texto-suave">{saiu} × {brl(Number(preco))}</div>}</div>
+          <div className="rounded-cartao bg-painel-fundo p-3"><div className="rotulo">Compraram depois</div><div className="font-numero text-xl font-semibold">{compraram}{saiu ? <span className="ml-1 text-sm text-texto-suave">{Math.round((compraram / saiu) * 100)}%</span> : null}</div></div>
+          <div className="rounded-cartao bg-painel-fundo p-3"><div className="rotulo">Vendas dessas pessoas</div><div className="font-numero text-xl font-semibold">{brl(vendidoDepois)}</div>{ret && compraram > 0 && <div className="text-xs text-texto-suave">custo por venda {brl(ret.custo / compraram)}</div>}</div>
+          <div className="rounded-cartao bg-destaque p-3"><div className="rotulo">Retorno</div><div className="font-numero text-xl font-semibold">{ret ? textoRetorno(ret.porReal) : "—"}</div><div className="text-xs text-texto-suave">vendas pra cada real gasto</div></div>
+        </div>
+        {ret == null && <p className="mt-2 text-texto-suave">Pra ver o custo e o retorno, informe o preço por mensagem de marketing em <Link href="/delivery/whatsapp" className="link">Modelos e limites</Link>.</p>}
+        <p className="mt-2 text-xs text-texto-suave">Parte dessas pessoas compraria mesmo sem a mensagem; os pedidos que vieram pelo link da campanha estão nos números de cima.</p>
       </div>
 
       <div className="mb-4 grid gap-3 rounded-cartao bg-painel-cartao p-4 text-sm sm:grid-cols-2">
