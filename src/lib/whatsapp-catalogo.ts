@@ -113,3 +113,48 @@ export function variavelPeloTexto(corpo: string, n: number): Variavel | null {
   if (n === 1 || /^\s*$/.test(antes) || /(oi|ol[áa]|e a[ií]|bom dia|boa tarde|boa noite),?\s*$/.test(perto)) return "nome";
   return null;
 }
+
+// O motivo da falha que a Meta devolve (em inglês, às vezes só o título) em
+// português, com o que fazer. Agrupa pelo `titulo`. Pedido do Rafael em
+// 12/12/2026: "tinha que fazer um jeito que eu consiga entender".
+export type FalhaWpp = { titulo: string; explicacao: string; acao: string; nossa: boolean };
+const FALHAS: { teste: RegExp; f: FalhaWpp }[] = [
+  { teste: /undeliverable|not a valid whatsapp|recipient.*(not|isn).*whatsapp|131026/i,
+    f: { titulo: "Número sem WhatsApp", nossa: false,
+      explicacao: "O número não tem WhatsApp, mudou de dono, usa uma versão muito velha do aplicativo ou bloqueou a Brasa.",
+      acao: "Se for um cliente que você conhece, confira o telefone no cadastro dele." } },
+  { teste: /healthy ecosystem|ecosystem engagement|131049/i,
+    f: { titulo: "A Meta segurou: a pessoa já recebeu muita propaganda", nossa: false,
+      explicacao: "A Meta limita quantas propagandas cada pessoa recebe de todas as empresas juntas. Essa pessoa já tinha recebido muitas nos últimos dias.",
+      acao: "Não é erro nosso. Numa próxima campanha, daqui a alguns dias, ela pode receber." } },
+  { teste: /experiment|130472/i,
+    f: { titulo: "A Meta deixou a pessoa de fora (teste da Meta)", nossa: false,
+      explicacao: "A Meta escolhe alguns números ao acaso que não recebem propaganda de nenhuma empresa, pra medir o efeito das mensagens.",
+      acao: "Não tem o que fazer. Não é erro nosso." } },
+  { teste: /re-?engagement|24 hours|131047/i,
+    f: { titulo: "Conversa fechada há mais de 24 horas", nossa: true,
+      explicacao: "Só dá pra mandar texto solto até 24 horas depois da última mensagem do cliente. Depois disso, só modelo aprovado.",
+      acao: "Mande usando um modelo aprovado." } },
+  { teste: /rate limit|spam|too many|131048|131056|130429/i,
+    f: { titulo: "Mensagens rápidas demais", nossa: true,
+      explicacao: "A Meta freou porque saíram muitas mensagens em pouco tempo, ou muita gente marcou como spam.",
+      acao: "O sistema tenta de novo nas próximas rodadas. Se repetir muito, diminua o limite por dia." } },
+  { teste: /template.*(not exist|does not exist|paused|disabled|rejected)|132001|132015|132016/i,
+    f: { titulo: "Modelo da mensagem com problema", nossa: true,
+      explicacao: "O modelo escolhido foi pausado, desativado ou apagado na Meta (às vezes a Meta pausa por reclamação de clientes).",
+      acao: "Confira o modelo em Campanhas, Modelos e limites, e escolha outro aprovado." } },
+  { teste: /parameter|132000|131008|131009/i,
+    f: { titulo: "Dado da mensagem errado", nossa: true,
+      explicacao: "Algum {{n}} da mensagem foi vazio ou não combinou com o modelo.",
+      acao: "Confira os dados de cada {{n}} na campanha e mande um teste antes." } },
+  { teste: /payment|billing|131042/i,
+    f: { titulo: "Pagamento da conta da Meta", nossa: true,
+      explicacao: "A Meta não aceitou cobrar a mensagem: cartão da conta do WhatsApp recusado ou sem forma de pagamento.",
+      acao: "Confira a forma de pagamento no Gerenciador do WhatsApp da Meta." } },
+];
+export function explicarFalhaWpp(erro: string | null | undefined): FalhaWpp {
+  const t = (erro ?? "").trim();
+  const achou = FALHAS.find((x) => x.teste.test(t));
+  if (achou) return achou.f;
+  return { titulo: "Outro motivo", nossa: true, explicacao: t ? `A Meta respondeu: "${t.slice(0, 120)}"` : "A Meta não disse o motivo.", acao: "Se repetir muito, me mande um print desta tela." };
+}

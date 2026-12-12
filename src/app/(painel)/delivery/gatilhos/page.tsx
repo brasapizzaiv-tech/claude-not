@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import { listarModelosCompletos } from "@/lib/whatsapp";
-import { GATILHOS } from "@/lib/whatsapp-catalogo";
+import { GATILHOS, explicarFalhaWpp } from "@/lib/whatsapp-catalogo";
 import { CartoesGatilhos, type GatilhoSalvo } from "./gatilhos-client";
 import { buscarTodas, buscarPorLotes } from "@/lib/supabase/todas";
 
@@ -164,7 +164,7 @@ export default async function GatilhosPage() {
               <tr key={e.id}>
                 <td className="px-3 py-2">{titulo[e.gatilho] ?? e.gatilho}</td>
                 <td className="px-3 py-2">{e.nome ?? e.telefone}</td>
-                <td className={`px-3 py-2 ${e.status === "falha" ? "text-urgente-texto" : ""}`} title={e.erro ?? undefined}>{ROTULO_ENVIO[e.status] ?? e.status}</td>
+                <td className={`px-3 py-2 ${e.status === "falha" ? "text-urgente-texto" : ""}`} title={e.status === "falha" ? `${explicarFalhaWpp(e.erro).titulo}: ${explicarFalhaWpp(e.erro).explicacao}` : undefined}>{ROTULO_ENVIO[e.status] ?? e.status}{e.status === "falha" && <span className="block text-xs text-texto-suave">{explicarFalhaWpp(e.erro).titulo}</span>}</td>
                 <td className="px-3 py-2 text-texto-suave">{dataHora(e.enviado_em ?? e.criado_em)}</td>
                 <td className="px-3 py-2">
                   {(() => {

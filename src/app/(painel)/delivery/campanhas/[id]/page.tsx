@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
-import { PUBLICOS, STATUS_CAMPANHA, VARIAVEIS, type Variavel } from "@/lib/whatsapp-catalogo";
+import { PUBLICOS, STATUS_CAMPANHA, VARIAVEIS, explicarFalhaWpp, type FalhaWpp, type Variavel } from "@/lib/whatsapp-catalogo";
 import { AcoesCampanha } from "./acoes";
 
 export const metadata = { title: "Campanha · Delivery" };
@@ -45,9 +45,16 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
   }
   const vendido = pedidos.reduce((s, p) => s + (soma.get(p.comanda_id ?? "") ?? 0) + (p.tipo === "retirada" ? 0 : Number(p.taxa_entrega || 0)) - Number(p.desconto || 0), 0);
 
-  // Motivos de falha agrupados (o mais comum primeiro).
-  const motivos = new Map<string, number>();
-  for (const f of (falhas ?? []) as { erro: string | null }[]) { const k = (f.erro || "sem detalhe").slice(0, 120); motivos.set(k, (motivos.get(k) ?? 0) + 1); }
+  // Motivos de falha em português, agrupados (o mais comum primeiro).
+  const motivos = new Map<string, { f: FalhaWpp; n: number }>();
+  for (const f of (falhas ?? []) as { erro: string | null }[]) {
+    const ex = explicarFalhaWpp(f.erro);
+    const k = ex.titulo === "Outro motivo" ? `${ex.titulo}|${f.erro ?? ""}` : ex.titulo;
+    const atual = motivos.get(k);
+    if (atual) atual.n++; else motivos.set(k, { f: ex, n: 1 });
+  }
+  const totalFalhas = [...motivos.values()].reduce((s, m) => s + m.n, 0);
+  const falhasDaMeta = [...motivos.values()].filter((m) => !m.f.nossa).reduce((s, m) => s + m.n, 0);
 
   const st = STATUS_CAMPANHA[camp.status] ?? { rotulo: camp.status, cor: "" };
   const publico = (PUBLICOS[(camp.publico?.tipo ?? "todos") as keyof typeof PUBLICOS] ?? "—")
@@ -90,10 +97,23 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
       </div>
 
       {motivos.size > 0 && (
-        <div className="mb-4 rounded-cartao border border-red-500/30 p-4 text-sm">
-          <p className="mb-2 font-semibold">Por que falhou</p>
-          <ul className="space-y-1">
-            {[...motivos.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([m, q]) => <li key={m}><b>{q}×</b> {m}</li>)}
+        <div className="mb-4 rounded-cartao bg-painel-cartao p-4 text-sm">
+          <p className="font-semibold">Por que {totalFalhas === 1 ? "1 mensagem não chegou" : `${totalFalhas} mensagens não chegaram`}</p>
+          {falhasDaMeta === totalFalhas ? (
+            <p className="mb-3 text-texto-suave">Nenhuma foi erro do sistema: foi o número do cliente ou uma regra da própria Meta.</p>
+          ) : (
+            <p className="mb-3 text-texto-suave">Os itens com etiqueta vermelha dependem de nós; os outros são do número do cliente ou regra da Meta.</p>
+          )}
+          <ul className="space-y-3">
+            {[...motivos.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 8).map(([k, { f, n }]) => (
+              <li key={k}>
+                <p>
+                  <b className="font-numero">{n}×</b> <b>{f.titulo}</b>{" "}
+                  <span className={`pilula ${f.nossa ? "pilula-urgente" : "pilula-neutra"}`}>{f.nossa ? "vale conferir" : "não é erro nosso"}</span>
+                </p>
+                <p className="text-texto-suave">{f.explicacao} {f.acao}</p>
+              </li>
+            ))}
           </ul>
         </div>
       )}
@@ -107,7 +127,7 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
               <tr key={e.id}>
                 <td className="px-3 py-2">{e.nome ?? "—"}</td>
                 <td className="px-3 py-2 text-texto-suave">{e.telefone}</td>
-                <td className={`px-3 py-2 ${e.status === "falha" ? "text-urgente-texto" : ""}`} title={e.erro ?? undefined}>{ROTULO_ENVIO[e.status] ?? e.status}</td>
+                <td className={`px-3 py-2 ${e.status === "falha" ? "text-urgente-texto" : ""}`} title={e.status === "falha" ? `${explicarFalhaWpp(e.erro).titulo}: ${explicarFalhaWpp(e.erro).explicacao}` : undefined}>{ROTULO_ENVIO[e.status] ?? e.status}{e.status === "falha" && <span className="block text-xs text-texto-suave">{explicarFalhaWpp(e.erro).titulo}</span>}</td>
                 <td className="px-3 py-2 text-texto-suave">{dataHora(e.enviado_em)}</td>
               </tr>
             ))}
