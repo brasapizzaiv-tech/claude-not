@@ -28,6 +28,8 @@ import { COLUNAS_META } from "@/lib/meta-tv";
 import { dividir, lerPartes, nomesPartes, somaPartes, type Parte } from "@/lib/pagamento-dividido";
 import { avisarIfood, avisarIfoodDepois } from "@/lib/ifood/saida";
 import { FORMA_IFOOD } from "@/lib/ifood/pedido";
+import { hojeSP } from "@/lib/etiqueta-vencimentos";
+import { descontoDoCupom, type CupomAplicado } from "@/lib/cupom";
 
 // Pedido do iFood: itens, valores, endereço e cliente são os que o iFood
 // mandou (e é por eles que o iFood repassa o dinheiro). Não se edita aqui.
@@ -40,7 +42,58 @@ async function ehDoIfood(supabase: Awaited<ReturnType<typeof createClient>>, id:
 export type { LinhaPedido, DadosPedidoDelivery } from "@/lib/delivery-core";
 
 // Cria o pedido pelo painel (atendente): já nasce "aceito" e imprime na cozinha.
-export async function criarPedidoDelivery(d: DadosPedidoDelivery) {
+// Cupom lançado pelo painel (pedido do Rafael, 12/12/2026: o cliente não
+// conseguiu usar o cupom no app e a tela de editar só tinha o desconto à mão).
+// As mesmas regras do app: ativo, validade, limite de usos, pedido mínimo,
+// cliente sem benefícios e "uma vez por cliente" (pelo telefone).
+type CupomLido = CupomAplicado & { id: string };
+async function cupomParaPedido(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  codigo: string,
+  ctx: { telefone: string; clienteId: string | null; subtotal: number | null; pedidoId?: string | null },
+): Promise<{ ok: true; cupom: CupomLido } | { ok: false; mensagem: string }> {
+  const cod = String(codigo ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!cod) return { ok: false, mensagem: "Digite o código do cupom." };
+  const { data } = await supabase.from("cupons")
+    .select("id, codigo, tipo, valor, minimo, validade, max_usos, usos, ativo, uma_vez_por_cliente")
+    .ilike("codigo", cod).limit(1).maybeSingle();
+  const c = data as { id: string; codigo: string; tipo: "percent" | "valor"; valor: number; minimo: number | null; validade: string | null; max_usos: number | null; usos: number; ativo: boolean; uma_vez_por_cliente: boolean } | null;
+  if (!c) return { ok: false, mensagem: `Não achei o cupom ${cod}. Confira o código em Delivery → Cupons.` };
+  if (!c.ativo) return { ok: false, mensagem: `O cupom ${c.codigo} está desativado. Pra usar, toque em Ativar em Delivery → Cupons.` };
+  if (c.validade && c.validade < hojeSP()) {
+    return { ok: false, mensagem: `O cupom ${c.codigo} venceu em ${c.validade.split("-").reverse().join("/")}. Pra voltar a valer, mude a data em Delivery → Cupons.` };
+  }
+  if (c.max_usos != null && c.usos >= c.max_usos) return { ok: false, mensagem: `O cupom ${c.codigo} esgotou (${c.max_usos} usos).` };
+  const dinheiro = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  if (ctx.subtotal != null && c.minimo != null && ctx.subtotal < Number(c.minimo)) {
+    return { ok: false, mensagem: `O cupom ${c.codigo} vale só pra pedidos a partir de ${dinheiro(Number(c.minimo))} em itens.` };
+  }
+  if (ctx.clienteId) {
+    const { data: sb } = await supabase.from("clientes").select("sem_beneficios").eq("id", ctx.clienteId).maybeSingle();
+    if ((sb as { sem_beneficios?: boolean } | null)?.sem_beneficios) return { ok: false, mensagem: `O cupom ${c.codigo} não vale pra este cliente (cadastro sem benefícios).` };
+  }
+  const fones = foneCandidatos(ctx.telefone);
+  if (c.uma_vez_por_cliente && fones.length) {
+    let q = supabase.from("delivery_pedidos").select("id", { count: "exact", head: true })
+      .eq("cupom_id", c.id).neq("status", "cancelado").in("telefone", fones.flatMap((f) => [f, `55${f}`]));
+    if (ctx.pedidoId) q = q.neq("id", ctx.pedidoId);
+    const { count } = await q;
+    if ((count ?? 0) > 0) return { ok: false, mensagem: `Este cliente já usou o cupom ${c.codigo}. Ele vale uma vez por cliente.` };
+  }
+  return { ok: true, cupom: { id: c.id, codigo: c.codigo, tipo: c.tipo, valor: Number(c.valor), minimo: c.minimo != null ? Number(c.minimo) : null } };
+}
+
+/** Botão "Aplicar" do cupom no Novo pedido e no Editar pedido: confere e devolve a regra do desconto. */
+export async function conferirCupomPainel(codigo: string, ctx: { telefone: string; clienteId: string | null; subtotal: number; pedidoId?: string | null }) {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const r = await cupomParaPedido(supabase, codigo, { telefone: String(ctx.telefone ?? ""), clienteId: ctx.clienteId ?? null, subtotal: Number(ctx.subtotal) || 0, pedidoId: ctx.pedidoId ?? null });
+  if (!r.ok) return r;
+  const cupom: CupomAplicado = { codigo: r.cupom.codigo, tipo: r.cupom.tipo, valor: r.cupom.valor, minimo: r.cupom.minimo };
+  return { ok: true as const, cupom };
+}
+
+export async function criarPedidoDelivery(d: DadosPedidoDelivery & { cupom?: string | null }) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -52,7 +105,24 @@ export async function criarPedidoDelivery(d: DadosPedidoDelivery) {
   if (d.nome.trim() && foneCandidatos(d.telefone).length) {
     d = { ...d, clienteId: await garantirClienteDoPedido(supabase, d) };
   }
-  const r = await criarPedidoDeliveryCore(supabase, d, { status: "aceito", atendenteId: uid, criadoPor: uid });
+  // Cupom: conferido de novo aqui e o uso é somado ANTES do pedido (como no
+  // app); o desconto é calculado no core, sobre os itens resolvidos no servidor.
+  let cupomLido: CupomLido | null = null;
+  if (String(d.cupom ?? "").trim()) {
+    const rc = await cupomParaPedido(supabase, String(d.cupom), { telefone: d.telefone, clienteId: d.clienteId ?? null, subtotal: null });
+    if (!rc.ok) return { ok: false as const, mensagem: rc.mensagem };
+    const { data: reservou } = await createAdminClient().rpc("cupom_usar", { p_cupom: rc.cupom.id });
+    if (reservou !== true) return { ok: false as const, mensagem: `O cupom ${rc.cupom.codigo} esgotou.` };
+    cupomLido = rc.cupom;
+  }
+  const r = await criarPedidoDeliveryCore(supabase, d, {
+    status: "aceito", atendenteId: uid, criadoPor: uid,
+    cupom: cupomLido ? { codigo: cupomLido.codigo, tipo: cupomLido.tipo, valor: cupomLido.valor, minimo: cupomLido.minimo } : null,
+  });
+  if (cupomLido) {
+    if (r.ok) await supabase.from("delivery_pedidos").update({ cupom_id: cupomLido.id }).eq("id", r.id);
+    else await createAdminClient().rpc("cupom_devolver", { p_cupom: cupomLido.id });
+  }
   if (r.ok) {
     // Lançado pelo painel já nasce aceito: o cliente recebe o "confirmado" com
     // o resumo (antes não ia nada — pedido da Nelsi, 27/11/2026).
@@ -126,6 +196,12 @@ export async function editarPedidoDelivery(id: string, d: {
   divisao?: { forma2: string; valor1: number } | null;
   /** Horário de entrega/retirada (ISO). Vazio = pra agora; sem o campo = não mexe. */
   agendadoPara?: string | null;
+  /**
+   * Código do cupom do pedido (vazio/null = sem cupom). Com este campo, o
+   * "desconto" é só o dado à mão: o do cupom é calculado aqui. Sem o campo
+   * (tela antiga aberta), o desconto vem inteiro e o cupom não é mexido.
+   */
+  cupom?: string | null;
   existentes: { id: string; qtd: number }[];
   novos: LinhaPedido[];
 }): Promise<{ ok: true } | { ok: false; mensagem: string }> {
@@ -133,13 +209,13 @@ export async function editarPedidoDelivery(id: string, d: {
   const supabase = await createClient();
   const { data: pedRaw } = await supabase
     .from("delivery_pedidos")
-    .select("id, status, pago, forma_pagamento, comanda_id, cliente_id, tipo, taxa_entrega, desconto, observacao, agendado_para, logradouro, numero, complemento, bairro, cidade, referencia, cep, troco_para, empresa_id, pix_status, origem, cashback_resgate")
+    .select("id, status, pago, forma_pagamento, comanda_id, cliente_id, tipo, taxa_entrega, desconto, observacao, agendado_para, logradouro, numero, complemento, bairro, cidade, referencia, cep, troco_para, empresa_id, pix_status, origem, cashback_resgate, cupom_id, telefone")
     .eq("id", id).maybeSingle();
   const ped = pedRaw as {
     status: string; pago: boolean; forma_pagamento: string | null; comanda_id: string | null; cliente_id: string | null; tipo: string; taxa_entrega: number | null;
     desconto: number | null; observacao: string | null; agendado_para: string | null; logradouro: string | null; numero: string | null;
     complemento: string | null; bairro: string | null; cidade: string | null; referencia: string | null; cep: string | null; troco_para: number | null; empresa_id: string | null;
-    pix_status: string | null; origem: string | null; cashback_resgate: number | null;
+    pix_status: string | null; origem: string | null; cashback_resgate: number | null; cupom_id: string | null; telefone: string | null;
   } | null;
   if (!ped || !ped.comanda_id) return { ok: false, mensagem: "Pedido não encontrado." };
   if (ped.origem === "ifood") return { ok: false, mensagem: TRAVA_IFOOD };
@@ -172,10 +248,42 @@ export async function editarPedidoDelivery(id: string, d: {
     const ap = aplicarPromoTele(taxa, promos, { areaId: d.geo?.areaId ?? null, subtotal: subDepois, agora: Date.now() });
     taxa = ap.taxa; taxaMotivo = ap.motivo;
   }
-  const desconto = r2(Math.max(0, Number(d.desconto) || 0));
-  // O desconto ficou menor que o cashback usado: o cashback volta pro cliente.
+  // O desconto escrito na tela (com o campo do cupom, é só o dado à mão).
+  const descontoEscrito = r2(Math.max(0, Number(d.desconto) || 0));
+  let desconto = descontoEscrito;
+  // Cupom: o desconto dele é calculado aqui, sobre os itens como ficaram.
+  let motivoCupom: string | null = null;
+  let cupomIdNovo: string | null | undefined; // undefined = não mexe no cupom do pedido
+  let cupomAReservar: string | null = null;    // cupom novo: o uso é somado antes de gravar
+  if (d.cupom !== undefined) {
+    const cod = String(d.cupom ?? "").trim().toUpperCase();
+    let atual: CupomLido | null = null;
+    if (ped.cupom_id) {
+      const { data: ca } = await supabase.from("cupons").select("id, codigo, tipo, valor, minimo").eq("id", ped.cupom_id).maybeSingle();
+      const x = ca as { id: string; codigo: string; tipo: "percent" | "valor"; valor: number; minimo: number | null } | null;
+      if (x) atual = { id: x.id, codigo: x.codigo, tipo: x.tipo, valor: Number(x.valor), minimo: x.minimo != null ? Number(x.minimo) : null };
+    }
+    if (!cod) cupomIdNovo = null;
+    else if (atual && atual.codigo.toUpperCase() === cod) {
+      // O cupom que já estava no pedido: só refaz a conta (não confere validade de novo).
+      if (atual.minimo != null && subDepois < atual.minimo) {
+        return { ok: false, mensagem: `O cupom ${atual.codigo} vale só pra pedidos a partir de ${brlTxt(atual.minimo)} em itens. Tire o cupom ou ajuste os itens.` };
+      }
+      desconto = r2(desconto + descontoDoCupom(atual, subDepois));
+      motivoCupom = `Cupom ${atual.codigo}`;
+      cupomIdNovo = atual.id;
+    } else {
+      const rc = await cupomParaPedido(supabase, cod, { telefone: ped.telefone ?? "", clienteId: ped.cliente_id, subtotal: subDepois, pedidoId: id });
+      if (!rc.ok) return { ok: false, mensagem: rc.mensagem };
+      desconto = r2(desconto + descontoDoCupom(rc.cupom, subDepois));
+      motivoCupom = `Cupom ${rc.cupom.codigo}`;
+      cupomIdNovo = rc.cupom.id;
+      cupomAReservar = rc.cupom.id;
+    }
+  }
+  // O desconto à mão ficou menor que o cashback usado: o cashback volta pro cliente.
   const cashbackUsado = r2(Number(ped.cashback_resgate ?? 0));
-  const devolveCashback = cashbackUsado > 0.005 && desconto < cashbackUsado - 0.005;
+  const devolveCashback = cashbackUsado > 0.005 && descontoEscrito < cashbackUsado - 0.005;
   const totalAntes = r2(subAntes + Number(ped.taxa_entrega ?? 0) - Number(ped.desconto ?? 0));
   const totalDepois = r2(subDepois + taxa - desconto);
   if (totalDepois < 0) return { ok: false, mensagem: "O desconto ficou maior que o pedido." };
@@ -186,6 +294,13 @@ export async function editarPedidoDelivery(id: string, d: {
   if (pixEsperando && Math.abs(totalDepois - totalAntes) > 0.009) {
     return { ok: false, mensagem: `O cliente ainda vai pagar o Pix de ${brlTxt(totalAntes)} pelo app. Pra mudar o total, primeiro use "Aceitar sem o Pix" (cancela o QR) e depois edite.` };
   }
+  // Cupom novo: soma o uso agora (confere o limite no banco). Se algo falhar
+  // daqui pra frente, o uso é devolvido.
+  if (cupomAReservar) {
+    const { data: reservou } = await createAdminClient().rpc("cupom_usar", { p_cupom: cupomAReservar });
+    if (reservou !== true) return { ok: false, mensagem: "Esse cupom esgotou." };
+  }
+  const desfazCupom = async () => { if (cupomAReservar) await createAdminClient().rpc("cupom_devolver", { p_cupom: cupomAReservar }); };
   // Forma de pagamento: pedido pago fica com a forma em que foi recebido (é o
   // que está no caixa); Pix esperando continua Pix até aceitar sem ele.
   const formaFinal = ped.pago || pixEsperando ? ped.forma_pagamento : (d.formaPagamento || ped.forma_pagamento);
@@ -200,18 +315,18 @@ export async function editarPedidoDelivery(id: string, d: {
   // Tira primeiro: se falhar, nada foi acrescentado (o total não sobe calado).
   if (tirar.length) {
     const { error } = await supabase.from("pdv_comanda_itens").delete().in("id", tirar);
-    if (error) return { ok: false, mensagem: "Não consegui tirar os itens. Confira a internet e tente de novo." };
+    if (error) { await desfazCupom(); return { ok: false, mensagem: "Não consegui tirar os itens. Confira a internet e tente de novo." }; }
   }
   if (novas.length) {
     const { error } = await supabase.from("pdv_comanda_itens").insert(novas.map((l) => ({
       comanda_id: ped.comanda_id, item_id: l.itemId, descricao: l.descricao, qtd: l.qtd, preco_unit: l.preco, criado_por: auth.user?.id ?? null, lancamento_id: lanc,
       ...pagoItem(l.preco * l.qtd),
     })));
-    if (error) return { ok: false, mensagem: "Não consegui gravar os itens novos. Confira a internet e tente de novo." };
+    if (error) { await desfazCupom(); return { ok: false, mensagem: "Não consegui gravar os itens novos. Confira a internet e tente de novo." }; }
   }
   for (const a of ficam.filter((x) => x.qtdNova > 0 && x.qtdNova !== Number(x.qtd))) {
     const { error } = await supabase.from("pdv_comanda_itens").update({ qtd: a.qtdNova, ...pagoItem(a.qtdNova * Number(a.preco_unit ?? 0)) }).eq("id", a.id);
-    if (error) return { ok: false, mensagem: "Não consegui mudar a quantidade. Confira a internet e tente de novo." };
+    if (error) { await desfazCupom(); return { ok: false, mensagem: "Não consegui mudar a quantidade. Confira a internet e tente de novo." }; }
   }
 
   // Observação do pedido: ela também vai no fim do 1º item (é assim que sai na
@@ -244,7 +359,10 @@ export async function editarPedidoDelivery(id: string, d: {
     // Motivo da taxa: o da promoção aplicada agora; taxa trocada sem promoção perde o motivo antigo.
     ...(taxaMotivo !== undefined ? { taxa_motivo: taxaMotivo } : Math.abs(taxa - Number(ped.taxa_entrega ?? 0)) > 0.009 ? { taxa_motivo: null } : {}),
     desconto,
-    desconto_motivo: desconto > 0 ? (devolveCashback ? semCashbackNoMotivo((d.descontoMotivo || "").trim()) : (d.descontoMotivo || "").trim() || null) : null,
+    desconto_motivo: desconto > 0
+      ? [devolveCashback ? semCashbackNoMotivo((d.descontoMotivo || "").trim()) : (d.descontoMotivo || "").trim() || null, motivoCupom].filter(Boolean).join(" · ") || null
+      : null,
+    ...(cupomIdNovo !== undefined ? { cupom_id: cupomIdNovo } : {}),
     // O desconto que o caixa tinha dado (0348) já veio somado no campo da tela
     // de editar: daqui pra frente é tudo desconto do pedido.
     desconto_caixa: 0,
@@ -266,7 +384,7 @@ export async function editarPedidoDelivery(id: string, d: {
   let mudouHorario = false;
   if (d.agendadoPara !== undefined) {
     const t = d.agendadoPara ? Date.parse(d.agendadoPara) : NaN;
-    if (d.agendadoPara && !Number.isFinite(t)) return { ok: false, mensagem: "Horário inválido. Escolha de novo." };
+    if (d.agendadoPara && !Number.isFinite(t)) { await desfazCupom(); return { ok: false, mensagem: "Horário inválido. Escolha de novo." }; }
     const novoAg = d.agendadoPara ? new Date(t).toISOString() : null;
     // Compara no minuto (o campo da tela não tem segundos).
     const min = (iso: string | null) => (iso ? Math.floor(Date.parse(iso) / 60000) : null);
@@ -291,7 +409,11 @@ export async function editarPedidoDelivery(id: string, d: {
     Object.assign(patch, { status: "em_preparo", preparo_em: new Date().toISOString() });
   }
   const { error: erroPed } = await supabase.from("delivery_pedidos").update(patch).eq("id", id);
-  if (erroPed) return { ok: false, mensagem: explicarErroSimples(erroPed.message) };
+  if (erroPed) { await desfazCupom(); return { ok: false, mensagem: explicarErroSimples(erroPed.message) }; }
+  // O cupom que estava no pedido saiu (tirado ou trocado por outro): devolve o uso dele.
+  if (cupomIdNovo !== undefined && ped.cupom_id && ped.cupom_id !== cupomIdNovo) {
+    await createAdminClient().rpc("cupom_devolver", { p_cupom: ped.cupom_id });
+  }
   if (devolveCashback && !(await devolverCashbackDoPedido(supabase, id))) {
     return { ok: false, mensagem: "O pedido foi salvo sem o desconto, mas não consegui devolver o cashback pro saldo do cliente. Abra o Editar pedido e salve de novo." };
   }

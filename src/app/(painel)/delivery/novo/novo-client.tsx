@@ -5,7 +5,9 @@ import { Icone } from "@/components/icone";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { criarPedidoDelivery, buscarClientePorTelefone, buscarClientePorNome, calcularEntrega, editarPedidoDelivery } from "../actions";
+import { criarPedidoDelivery, buscarClientePorTelefone, buscarClientePorNome, calcularEntrega, editarPedidoDelivery, conferirCupomPainel } from "../actions";
+import { BotaoAcao } from "@/components/enviar";
+import { descontoDoCupom, type CupomAplicado } from "@/lib/cupom";
 import {
   PizzaModal, ComboModal, brl, novoUid,
   type Item, type Grupo, type Opcao, type PizzaData, type CartLine, type PizzaInicial, lerPizzaDaDescricao,
@@ -37,8 +39,11 @@ export type EditarPedido = {
   taxaMotivo?: string | null;
   /** Ponto e área já gravados no pedido (do cálculo de quando foi lançado). */
   geo?: { km: number | null; lat: number; lng: number; areaId: string | null; areaNome: string | null } | null;
+  /** Desconto dado à mão (sem a parte do cupom). */
   desconto: number;
   descMotivo: string;
+  /** Cupom que já está no pedido. */
+  cupom?: CupomAplicado | null;
   forma: string;
   troco: number | null;
   obs: string;
@@ -108,6 +113,11 @@ export function NovoPedido({
   }, []);
   const [desconto, setDesconto] = useState(editar ? numTxt(editar.desconto) : "");
   const [descMotivo, setDescMotivo] = useState(editar?.descMotivo ?? "");
+  // Cupom (12/12/2026): o desconto dele é calculado sobre os itens e soma com
+  // o desconto dado à mão. O servidor confere tudo de novo ao salvar.
+  const [cupom, setCupom] = useState<CupomAplicado | null>(editar?.cupom ?? null);
+  const [cupomTxt, setCupomTxt] = useState("");
+  const [cupomErro, setCupomErro] = useState<string | null>(null);
   // Editando pedido que ficou sem forma (ex.: aceito sem o Pix): continua sem
   // forma até escolher (antes virava "Dinheiro" calado ao salvar).
   const [forma, setForma] = useState(editar ? editar.forma || "" : (formas[0]?.nome ?? "Dinheiro"));
@@ -141,6 +151,19 @@ export function NovoPedido({
   const temItens = cart.length > 0 || existentes.some((l) => l.qtd > 0);
   const taxaN = tipo === "retirada" ? 0 : Number(taxa.replace(",", ".")) || 0;
   const descN = Number(desconto.replace(",", ".")) || 0;
+  const cupomDesc = cupom ? descontoDoCupom(cupom, r2(subtotal)) : 0;
+  // Pedido já pago (ou com o Pix do app esperando): o total não pode mudar.
+  const totalTravado = !!editar?.pago || !!editar?.pixEsperando;
+  async function aplicarCupom() {
+    setCupomErro(null);
+    try {
+      const r = await conferirCupomPainel(cupomTxt, { telefone, clienteId: clienteId ?? null, subtotal: r2(subtotal), pedidoId: editar?.id ?? null });
+      if (r.ok) { setCupom(r.cupom); setCupomTxt(""); }
+      else setCupomErro(r.mensagem);
+    } catch {
+      setCupomErro("Não consegui conferir o cupom. Confira a internet e tente de novo.");
+    }
+  }
   // Tele grátis / desconto na tele: a MESMA conta que o servidor faz ao salvar
   // (aplicarPromoTele), pra tela já mostrar o valor que o cliente vai pagar.
   const chaveEnd = chaveDe(end);
@@ -157,7 +180,7 @@ export function NovoPedido({
       .filter((p) => p.pedido_minimo != null && subtotal < p.pedido_minimo && promoVale(p, { ...ctxTele, subtotal: Number.MAX_SAFE_INTEGER }))
       .sort((a, b) => Number(a.pedido_minimo) - Number(b.pedido_minimo))[0] ?? null
     : null;
-  const total = r2(subtotal + taxaFinal - descN);
+  const total = r2(subtotal + taxaFinal - descN - cupomDesc);
   // Editando sem mexer na taxa: ela continua com o motivo gravado (ex.: "Entrega grátis — almoço").
   const motivoGravado = editar && !taxaCheia && taxaN === editar.taxa ? editar.taxaMotivo ?? "" : "";
   const faltaCalcular = !editar && cfg.porArea && tipo === "entrega" && !taxa.trim() && !geoAtual;
@@ -309,7 +332,7 @@ export function NovoPedido({
           endereco: tipo === "entrega" ? end : null,
           geo: geoAtual ? { distanciaKm: geoAtual.km, lat: geoAtual.lat, lng: geoAtual.lng, areaId: geoAtual.areaId, areaNome: geoAtual.areaNome } : null,
           // taxaCheia: a taxa foi calculada de novo, o servidor aplica a tele grátis.
-          taxaEntrega: taxaN, taxaCheia: promoLigada, desconto: descN, descontoMotivo: descMotivo,
+          taxaEntrega: taxaN, taxaCheia: promoLigada, desconto: descN, descontoMotivo: descN > 0 ? descMotivo : "", cupom: cupom?.codigo ?? null,
           formaPagamento: forma, trocoPara: trocoN || null,
           observacao: obs,
           divisao: divisaoEnvio,
@@ -328,7 +351,7 @@ export function NovoPedido({
         endereco: tipo === "entrega" ? end : undefined,
         distanciaKm: geoAtual?.km ?? null, lat: geoAtual?.lat ?? null, lng: geoAtual?.lng ?? null,
         areaId: geoAtual?.areaId ?? null, areaNome: geoAtual?.areaNome ?? null,
-        taxaEntrega: taxaN, desconto: descN, descontoMotivo: descMotivo,
+        taxaEntrega: taxaN, desconto: descN, descontoMotivo: descMotivo, cupom: cupom?.codigo ?? null,
         formaPagamento: forma, trocoPara: trocoN || null,
         agendadoPara: agendar ? new Date(agendar + ":00-03:00").toISOString() : null,
         origem: origem as "app" | "whatsapp" | "instagram" | "telefone" | "balcao",
@@ -588,6 +611,30 @@ export function NovoPedido({
               <input value={desconto} onChange={(e) => setDesconto(e.target.value)} inputMode="decimal" placeholder="0,00" className="campo w-full" />
             </div>
           </div>
+          <div>
+            <label htmlFor="cupom-codigo" className="text-xs font-semibold text-texto-suave">Cupom</label>
+            {cupom ? (
+              <div className="flex items-center justify-between gap-2 rounded-controle bg-superficie-suave px-3 py-1.5 text-sm text-texto">
+                <span><b>{cupom.codigo}</b> · {cupom.tipo === "percent" ? `${String(cupom.valor).replace(".", ",")}%` : brl(cupom.valor)} <span className="text-texto-suave">(− {brl(cupomDesc)})</span></span>
+                {!totalTravado && <button type="button" onClick={() => { setCupom(null); setCupomErro(null); }} className="btn-mini shrink-0">Tirar cupom</button>}
+              </div>
+            ) : totalTravado ? (
+              <p className="text-xs text-texto-suave">Pedido já pago (ou com o Pix esperando): não dá pra pôr cupom.</p>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  id="cupom-codigo" value={cupomTxt} autoCapitalize="characters" autoComplete="off" placeholder="Código do cupom" className="campo w-full"
+                  onChange={(e) => { setCupomTxt(e.target.value.toUpperCase()); setCupomErro(null); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" && cupomTxt.trim()) { e.preventDefault(); void aplicarCupom(); } }}
+                />
+                <BotaoAcao aoClicar={aplicarCupom} disabled={!cupomTxt.trim()} className="btn-secundario shrink-0">Aplicar</BotaoAcao>
+              </div>
+            )}
+            {cupomErro && <p role="alert" className="mt-1 text-xs text-urgente-texto">{cupomErro}</p>}
+            {cupom && cupom.minimo != null && subtotal < cupom.minimo && (
+              <p role="alert" className="mt-1 text-xs text-urgente-texto">O cupom {cupom.codigo} vale só pra pedidos a partir de {brl(cupom.minimo)} em itens. Do jeito que está, o pedido não salva.</p>
+            )}
+          </div>
           {promoTele && tele && (
             <p className="text-xs text-texto-suave"><span className="pilula pilula-ok mr-1">{nomeTele}</span>{promoTele.nome}: {tele.taxa > 0 ? `a entrega fica ${brl(tele.taxa)} (era ${brl(taxaN)})` : `os ${brl(taxaN)} da entrega não são cobrados`}.</p>
           )}
@@ -614,6 +661,7 @@ export function NovoPedido({
             </div>
           )}
           {descN > 0 && <div className="mb-1 flex justify-between text-sm text-rose-500"><span>Desconto</span><span>− {brl(descN)}</span></div>}
+          {cupom && cupomDesc > 0 && <div className="mb-1 flex justify-between text-sm text-rose-500"><span>Cupom {cupom.codigo}</span><span>− {brl(cupomDesc)}</span></div>}
           <div className="mb-2 flex justify-between text-lg font-bold"><span>Total</span><span>{brl(total)}</span></div>
           {forma === "Dinheiro" && trocoN > total && <div className="mb-2 flex justify-between text-sm text-aviso-texto"><span>Troco</span><span>{brl(Math.round((trocoN - total) * 100) / 100)}</span></div>}
           {erro && <p role="alert" className="mb-2 text-sm text-urgente-texto">{erro}</p>}

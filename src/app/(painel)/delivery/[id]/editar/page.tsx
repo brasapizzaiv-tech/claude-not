@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { NovoPedido, type EditarPedido } from "../../novo/novo-client";
 import { dadosDoPedido } from "../../novo/dados";
 import { lerPartes } from "@/lib/pagamento-dividido";
+import { descontoDoCupom, type CupomAplicado } from "@/lib/cupom";
 
 export const metadata = { title: "Editar pedido · Delivery" };
 
@@ -13,7 +14,7 @@ export default async function EditarPedidoPage({ params }: { params: Promise<{ i
   const supabase = await createClient();
   const { data: ped } = await supabase
     .from("delivery_pedidos")
-    .select("id, numero_turno, status, comanda_id, cliente_id, nome, telefone, tipo, logradouro, numero, complemento, bairro, cidade, referencia, cep, taxa_entrega, taxa_motivo, lat, lng, distancia_km, area_id, area_nome, desconto, desconto_motivo, forma_pagamento, pagamentos, troco_para, observacao, pago, pix_status, agendado_para")
+    .select("id, numero_turno, status, comanda_id, cliente_id, nome, telefone, tipo, logradouro, numero, complemento, bairro, cidade, referencia, cep, taxa_entrega, taxa_motivo, lat, lng, distancia_km, area_id, area_nome, desconto, desconto_motivo, forma_pagamento, pagamentos, troco_para, observacao, pago, pix_status, agendado_para, cupom_id")
     .eq("id", id)
     .maybeSingle();
   if (!ped) notFound();
@@ -32,6 +33,19 @@ export default async function EditarPedidoPage({ params }: { params: Promise<{ i
     ? await supabase.from("pdv_comanda_itens").select("id, descricao, qtd, preco_unit").eq("comanda_id", p.comanda_id).order("criado_em").order("id")
     : { data: [] };
   const obs = ((p.observacao as string) ?? "").trim();
+  // Cupom do pedido: na tela ele aparece separado do desconto dado à mão. A
+  // parte dele sai do desconto gravado (a mesma conta de quando foi aplicado).
+  const { data: cupRaw } = p.cupom_id
+    ? await supabase.from("cupons").select("codigo, tipo, valor, minimo").eq("id", p.cupom_id as string).maybeSingle()
+    : { data: null };
+  const cup = cupRaw as { codigo: string; tipo: "percent" | "valor"; valor: number; minimo: number | null } | null;
+  const cupom: CupomAplicado | null = cup ? { codigo: cup.codigo, tipo: cup.tipo, valor: Number(cup.valor), minimo: cup.minimo != null ? Number(cup.minimo) : null } : null;
+  const subItens = ((itensRaw as { qtd: number; preco_unit: number | null }[] | null) ?? []).reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit ?? 0), 0);
+  const descontoGravado = Number(p.desconto ?? 0);
+  const parteCupom = cupom ? Math.min(descontoGravado, descontoDoCupom(cupom, subItens)) : 0;
+  const motivoSemCupom = cupom
+    ? ((p.desconto_motivo as string) ?? "").split(" · ").filter((m) => m.trim().toLowerCase() !== `cupom ${cupom.codigo}`.toLowerCase()).join(" · ")
+    : ((p.desconto_motivo as string) ?? "");
   const editar: EditarPedido = {
     id,
     numero: (p.numero_turno as number | null) ?? null,
@@ -48,8 +62,9 @@ export default async function EditarPedidoPage({ params }: { params: Promise<{ i
     geo: p.lat != null && p.lng != null
       ? { km: p.distancia_km != null ? Number(p.distancia_km) : null, lat: Number(p.lat), lng: Number(p.lng), areaId: (p.area_id as string | null) ?? null, areaNome: (p.area_nome as string | null) ?? null }
       : null,
-    desconto: Number(p.desconto ?? 0),
-    descMotivo: (p.desconto_motivo as string) ?? "",
+    desconto: Math.round((descontoGravado - parteCupom) * 100) / 100,
+    descMotivo: motivoSemCupom,
+    cupom,
     forma: (p.forma_pagamento as string) ?? "",
     troco: p.troco_para != null ? Number(p.troco_para) : null,
     obs,
