@@ -357,7 +357,7 @@ Controlar o dinheiro em espécie guardado, nota por nota e moeda por moeda. Prec
 - **Primeiro passo**: "Começar a contagem". Conte tudo o que tem no cofre; isso vira o saldo inicial.
 - **"Esperando entrar ou sair do cofre"**: troco para abrir o caixa, dinheiro dos caixas fechados e sangrias. Use "Guardar no cofre", "Contar e guardar", "Contar e tirar" ou "Corrigir".
 - **Botões**: "Pagar uma conta", "Troco pro motoboy", "Depósito no banco", "Chegou troco", "Trocar notas", "Mínimo e máximo" e "Conferir cofre".
-- **Pagar uma conta**: busque a conta em aberto ("Pagar e dar baixa" dá baixa no Contas a Pagar). Se não está lá, preencha descrição e categoria e use "Pagar e lançar no financeiro".
+- **Pagar uma conta**: busque a conta em aberto ("Pagar e dar baixa" dá baixa no Contas a Pagar). Se não está lá, preencha descrição e categoria e use "Pagar e lançar no financeiro". O pagamento da semana de um funcionário é feito na tela Semana e 10% (ela tira o envelope do cofre); se foi pago por aqui, ligue depois a semana a esse pagamento em Semana e 10% → "Já foi pago".
 - **Trocar notas**: o que sai e o que entra têm que dar o mesmo valor.
 - **Mínimo e máximo** (em quantidade de notas/moedas): abaixo do mínimo aparece "encomendar troco" → "Marcar como encomendado"; acima do máximo, para depositar. 0 e 0 = não controlar.
 - O histórico das movimentações tem "Desfazer".

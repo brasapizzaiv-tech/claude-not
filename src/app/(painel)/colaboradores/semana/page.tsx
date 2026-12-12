@@ -5,7 +5,7 @@ import { SemanaClient, type Pessoa } from "./semana";
 import { descontoDezPadrao, sincronizarDezDoCaixa } from "@/lib/dez-caixa";
 import { cofreIniciado, saldoAtual } from "@/lib/cofre-core";
 import { empresaAtualId } from "@/lib/empresa";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
       .select("data, valor, pagar_em, origem, desconto_pct, divisao")
       .or(`pagar_em.eq.${segunda},and(data.gte.${segunda},data.lte.${fim})`)
       .order("data"),
-    supabase.from("semana_pagamentos").select("colaborador_id, valor, lancamento_id, desconto").eq("segunda", segunda),
+    supabase.from("semana_pagamentos").select("id, colaborador_id, valor, lancamento_id, desconto").eq("segunda", segunda),
     // Fiado em aberto (compras internas) — pra poder descontar no acerto.
     buscarTodas<Record<string, unknown>>((de, ate) => supabase.from("retiradas").select("colaborador_id, valor").eq("status", "aberto").order("id").range(de, ate)).then((data) => ({ data })),
     supabase.from("semana_extras").select("colaborador_id, valor, motivo, turno, desconto, desconto_motivo").eq("segunda", segunda),
@@ -45,26 +45,66 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
   const empresaCofre = await empresaAtualId();
   const ctxCofre = empresaCofre ? { db: supabase, empresaId: empresaCofre, quem: null } : null;
   const cofreSaldo = ctxCofre && (await cofreIniciado(ctxCofre)) ? await saldoAtual(ctxCofre) : null;
+  // As contas dos acertos desta semana: de onde vieram e como foram pagas.
+  const psComConta = ((pagos ?? []) as { id: string; colaborador_id: string; lancamento_id: string | null }[]).filter((p) => p.lancamento_id);
+  const idsContas = psComConta.map((p) => p.lancamento_id as string);
+  type ContaAcerto = { id: string; pago: boolean; forma_pagamento: string | null; origem: string | null; data: string };
+  const contas = idsContas.length
+    ? await buscarPorLotes<ContaAcerto>(idsContas, (lote) => supabase.from("lancamentos").select("id, pago, forma_pagamento, origem, data").in("id", lote))
+    : [];
+  const contaDe = new Map(contas.map((l) => [l.id, l]));
+  // Acerto LIGADO a um pagamento que já tinha saído do caixa ou do cofre (dá pra soltar).
+  const ligados = psComConta
+    .map((p) => ({ p, l: contaDe.get(p.lancamento_id as string) }))
+    .filter((x) => x.l && (x.l.origem === "caixa" || x.l.origem === "cofre"))
+    .map((x) => ({ pagamentoId: x.p.id, colaborador_id: x.p.colaborador_id, origem: x.l!.origem as "caixa" | "cofre", data: String(x.l!.data).slice(0, 10) }));
   // Semana já paga em dinheiro sem ter saído do cofre: dá pra tirar agora.
+  // (O que saiu do caixa não entra: o dinheiro veio da gaveta.)
   let pagosParaCofre: string[] = [];
-  if (cofreSaldo) {
-    const ps = ((pagos ?? []) as { colaborador_id: string; lancamento_id: string | null }[]).filter((p) => p.lancamento_id);
-    const ids = ps.map((p) => p.lancamento_id as string);
-    if (ids.length) {
-      const [{ data: ls }, { data: movs }] = await Promise.all([
-        supabase.from("lancamentos").select("id, pago, forma_pagamento").in("id", ids),
-        supabase.from("cofre_movimentos").select("lancamento_id").in("lancamento_id", ids),
-      ]);
-      const noCofre = new Set(((movs ?? []) as { lancamento_id: string }[]).map((m) => m.lancamento_id));
-      const dinheiro = new Map(((ls ?? []) as { id: string; pago: boolean; forma_pagamento: string | null }[]).map((l) => [l.id, l.pago && l.forma_pagamento === "Dinheiro"]));
-      const porPessoa = new Map<string, boolean>();
-      for (const p of ps) {
-        const ok = !!dinheiro.get(p.lancamento_id as string) && !noCofre.has(p.lancamento_id as string);
-        porPessoa.set(p.colaborador_id, (porPessoa.get(p.colaborador_id) ?? true) && ok);
-      }
-      pagosParaCofre = [...porPessoa].filter(([, ok]) => ok).map(([id]) => id);
+  if (cofreSaldo && idsContas.length) {
+    const movs = await buscarPorLotes<{ lancamento_id: string }>(idsContas, (lote) => supabase.from("cofre_movimentos").select("lancamento_id").in("lancamento_id", lote));
+    const noCofre = new Set(movs.map((m) => m.lancamento_id));
+    const porPessoa = new Map<string, boolean>();
+    for (const p of psComConta) {
+      const l = contaDe.get(p.lancamento_id as string);
+      const ok = !!l && l.pago && l.forma_pagamento === "Dinheiro" && l.origem !== "caixa" && !noCofre.has(l.id);
+      porPessoa.set(p.colaborador_id, (porPessoa.get(p.colaborador_id) ?? true) && ok);
     }
+    pagosParaCofre = [...porPessoa].filter(([, ok]) => ok).map(([id]) => id);
   }
+
+  // Pagamentos que já saíram do caixa (sangria) ou do cofre (Pagar conta) a
+  // partir desta semana e ainda não estão ligados a acerto nenhum: quem pagou
+  // por lá em vez de lançar aqui liga a semana a um deles ("Já foi pago?").
+  type PagoFora = { id: string; data: string; descricao: string | null; valor: number; origem: string | null; dre_categorias: { nome: string } | { nome: string }[] | null };
+  const { data: foraRows } = await supabase
+    .from("lancamentos")
+    .select("id, data, descricao, valor, origem, dre_categorias(nome)")
+    .eq("pago", true)
+    .in("origem", ["caixa", "cofre"])
+    .gte("data", segunda)
+    .lte("data", somarDias(segunda, 27))
+    .order("data", { ascending: false })
+    .order("id")
+    .limit(400);
+  const fora = (foraRows ?? []) as PagoFora[];
+  const jaLigados = fora.length
+    ? new Set((await buscarPorLotes<{ lancamento_id: string }>(fora.map((l) => l.id), (lote) => supabase.from("semana_pagamentos").select("lancamento_id").in("lancamento_id", lote))).map((x) => x.lancamento_id))
+    : new Set<string>();
+  const pagosFora = fora
+    .filter((l) => !jaLigados.has(l.id) && Number(l.valor) > 0)
+    .map((l) => {
+      const cat = Array.isArray(l.dre_categorias) ? l.dre_categorias[0] : l.dre_categorias;
+      return {
+        id: l.id,
+        data: String(l.data).slice(0, 10),
+        // Só o que a pessoa escreveu ("Pago pelo cofre: " já está na etiqueta).
+        descricao: String(l.descricao ?? "").replace(/^Pago (pelo cofre|no caixa): /, ""),
+        valor: Number(l.valor),
+        origem: l.origem as "caixa" | "cofre",
+        categoria: cat?.nome ?? null,
+      };
+    });
 
   // Presenças da semana + das noites de 10% que entram neste acerto (podem ser de outra semana).
   const datasExtras = ((dez ?? []) as { data: string }[]).map((d) => d.data).filter((d) => d < segunda || d > fim);
@@ -145,6 +185,8 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
       key={segunda}
       cofreSaldo={cofreSaldo}
       pagosParaCofre={pagosParaCofre}
+      ligados={ligados}
+      pagosFora={pagosFora}
       segunda={segunda}
       dias={dias}
       pessoas={pessoasDaSemana}
@@ -152,7 +194,7 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
       dezIniciais={(dez ?? []) as { data: string; valor: number; pagar_em: string; origem?: string; desconto_pct?: number; divisao?: Record<string, number> | null }[]}
       servicoCaixa={servicoCaixa}
       descontoDezPadrao={await descontoDezPadrao(supabase)}
-      pagos={(pagos ?? []) as { colaborador_id: string; valor: number; lancamento_id: string | null; desconto: number }[]}
+      pagos={(pagos ?? []) as { id: string; colaborador_id: string; valor: number; lancamento_id: string | null; desconto: number }[]}
       fiadoPor={fiadoPor}
       extrasIniciais={(extras ?? []) as { colaborador_id: string; valor: number; motivo: string | null; turno: "dia" | "noite"; desconto: number; desconto_motivo: string | null }[]}
       adiantamentos={(adiantamentos ?? []) as { id: string; colaborador_id: string; nome: string; valor: number; data: string; motivo: string | null }[]}

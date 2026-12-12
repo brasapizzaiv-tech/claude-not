@@ -50,7 +50,9 @@ export default async function PagamentosColabPage({ params }: { params: Promise<
   const linhas = ((pagos as Linha[]) ?? []).map((l) => {
     const lanc = Array.isArray(l.lancamentos) ? l.lancamentos[0] : l.lancamentos;
     // Descrição vem como "Semana dd/mm a dd/mm — Nome (2 dias, 2 noites, 10% 180,00) · fiado…" → fica só o miolo.
-    const detalhe = (lanc?.descricao ?? "").replace(/^Semana .*? — [^(]*/, "").trim();
+    // Semana ligada a um pagamento do caixa/cofre termina em " · Pago pelo cofre: <o que o caixa escreveu>":
+    // pra pessoa aparece só de onde saiu.
+    const detalhe = (lanc?.descricao ?? "").replace(/^Semana .*? — [^(]*/, "").replace(/ · Pago (pelo cofre|no caixa): .*$/, " · pago $1").trim();
     return {
       segunda: l.segunda,
       valor: Number(l.valor),
@@ -95,7 +97,7 @@ export default async function PagamentosColabPage({ params }: { params: Promise<
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-semibold text-texto">Semana {rotuloSemana(l.segunda)}</div>
-                  {l.detalhe && <div className="mt-0.5 text-xs text-texto-suave">{l.detalhe.replace(/^\(|\)$/g, "")}</div>}
+                  {l.detalhe && <div className="mt-0.5 text-xs text-texto-suave">{l.detalhe.replace(/^\(([^)]*)\)/, "$1")}</div>}
                 </div>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${l.pago ? "bg-emerald-100 text-ok-texto dark:bg-emerald-900/40 dark:text-emerald-300" : "bg-amber-100 text-aviso-texto dark:bg-amber-900/40 dark:text-amber-300"}`}>
                   {l.pago ? `pago${l.pagoEm ? ` ${fData(l.pagoEm)}` : ""} ✓` : "aguardando pagamento"}

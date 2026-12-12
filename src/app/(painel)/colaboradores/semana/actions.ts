@@ -436,8 +436,10 @@ export async function tirarDoCofrePagos(segunda: string, itens: { colaboradorId:
     const linhas = ((sps ?? []) as { valor: number; desconto: number | null; lancamento_id: string | null }[]).filter((x) => x.lancamento_id);
     if (!linhas.length) return { erro: `${it.nome} não tem pagamento lançado nesta semana.` };
     const ids = linhas.map((x) => x.lancamento_id as string);
-    const { data: ls } = await supabase.from("lancamentos").select("id, pago, forma_pagamento, valor, descricao").in("id", ids);
-    const lancs = (ls ?? []) as { id: string; pago: boolean; forma_pagamento: string | null; valor: number; descricao: string | null }[];
+    const { data: ls } = await supabase.from("lancamentos").select("id, pago, forma_pagamento, valor, descricao, origem").in("id", ids);
+    const lancs = (ls ?? []) as { id: string; pago: boolean; forma_pagamento: string | null; valor: number; descricao: string | null; origem: string | null }[];
+    // Ligado a uma saída do caixa (sangria): o dinheiro saiu da gaveta, não do cofre.
+    if (lancs.some((l) => l.origem === "caixa")) return { erro: `O pagamento de ${it.nome} saiu do caixa, não do cofre.` };
     if (lancs.some((l) => !l.pago || l.forma_pagamento !== "Dinheiro")) return { erro: `O pagamento de ${it.nome} não está como pago em Dinheiro. Só dá pra tirar do cofre o que foi pago em dinheiro.` };
     const { data: ja } = await supabase.from("cofre_movimentos").select("id").in("lancamento_id", ids).limit(1);
     if (ja?.length) return { erro: `O pagamento de ${it.nome} já saiu do cofre.` };
@@ -563,5 +565,79 @@ export async function salvarDescontoDez(pct: number, segunda: string) {
   const mudar = ((noites as { data: string; pagar_em: string }[]) ?? []).filter((n) => (conta.get(String(n.pagar_em).slice(0, 10)) ?? 0) <= 3).map((n) => n.data);
   if (mudar.length) await supabase.from("dez_por_cento_noites").update({ desconto_pct: pct }).in("data", mudar);
   revalidatePath("/colaboradores/semana");
+  return { ok: true };
+}
+
+// Pagamento que já saiu do caixa (sangria com categoria) ou do cofre (Pagar
+// conta) SEM passar por esta tela: a pessoa recebeu, a despesa está no
+// financeiro, mas a semana dela continua "a pagar" (Vitória, 04 e 11/12/2026:
+// a Luana pagou pelo cofre). Aqui a semana é ligada à conta que JÁ existe:
+// nada é lançado de novo, então não conta duas vezes. Vale também como
+// complemento de quem já tem acerto (o "restante da semana" pago no caixa).
+const PAGO_FORA = / · (Pago pelo cofre: |Pago no caixa: )/;
+
+export async function ligarPagamentoFeito(segunda: string, colaboradorId: string, lancamentoId: string, detalhe: string) {
+  await exigirAcesso("/colaboradores");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(segunda) || segundaDe(segunda) !== segunda) return { erro: "Não reconheci a semana. Atualize a tela e tente de novo." };
+  const supabase = await createClient();
+  const [{ data: colab }, { data: lanc }, { data: usado }, { data: jaTem }] = await Promise.all([
+    supabase.from("colaboradores").select("id, nome").eq("id", colaboradorId).maybeSingle(),
+    supabase.from("lancamentos").select("id, valor, pago, origem, descricao").eq("id", lancamentoId).maybeSingle(),
+    supabase.from("semana_pagamentos").select("id").eq("lancamento_id", lancamentoId).limit(1),
+    supabase.from("semana_pagamentos").select("id").eq("segunda", segunda).eq("colaborador_id", colaboradorId).limit(1),
+  ]);
+  if (!colab) return { erro: "Não achei essa pessoa. Atualize a tela e tente de novo." };
+  const l = lanc as { id: string; valor: number; pago: boolean; origem: string | null; descricao: string | null } | null;
+  if (!l) return { erro: "Não achei esse pagamento. Atualize a tela e tente de novo." };
+  if (!l.pago || (l.origem !== "caixa" && l.origem !== "cofre")) return { erro: "Só dá pra ligar um pagamento já feito pelo caixa ou pelo cofre." };
+  if ((usado ?? []).length) return { erro: "Esse pagamento já está ligado a um acerto. Atualize a tela." };
+  const valor = Math.round(Number(l.valor) * 100) / 100;
+  if (!(valor > 0)) return { erro: "Esse pagamento está sem valor." };
+
+  // Primeiro acerto da semana congela a divisão do 10% (EQP-02), como no lançamento normal.
+  {
+    const { data: r10 } = await supabase.from("colaboradores").select("id, peso_10").eq("recebe_10", true);
+    const divisao = Object.fromEntries(((r10 ?? []) as { id: string; peso_10: number | null }[]).map((c) => [c.id, Number(c.peso_10) || 1]));
+    const { error: errDiv } = await supabase.from("dez_por_cento_noites").update({ divisao }).eq("pagar_em", segunda).is("divisao", null);
+    if (errDiv) return { erro: "Não consegui guardar a divisão do 10% desta semana. Nada foi ligado; tente de novo." };
+  }
+
+  const { error } = await supabase.from("semana_pagamentos").insert({ segunda, colaborador_id: colaboradorId, valor, lancamento_id: l.id, desconto: 0 });
+  if (error) return { erro: explicarErro(error) };
+
+  // A conta passa a dizer de que semana e de quem é (aparece assim no Contas a
+  // pagar e no app da pessoa); o texto de quem pagou fica no fim, pra desfazer.
+  const original = String(l.descricao ?? "").trim();
+  if (!original.startsWith("Semana ")) {
+    const miolo = (jaTem ?? []).length ? `complemento: ${String(detalhe || "").slice(0, 120) || "pago à parte"}` : String(detalhe || "").slice(0, 120) || "pago à parte";
+    await supabase.from("lancamentos").update({ descricao: `Semana ${rotuloSemana(segunda)} — ${colab.nome} (${miolo}) · ${original || "pago à parte"}` }).eq("id", l.id);
+  }
+  revalidatePath("/colaboradores/semana");
+  revalidatePath("/financeiro/contas");
+  revalidatePath("/financeiro");
+  return { ok: true, valor };
+}
+
+// Ligou a pessoa errada (ou a semana errada): solta a ligação. A conta do
+// caixa/cofre continua como estava; só a semana volta a ficar "a pagar".
+export async function desfazerLigacaoPagamento(pagamentoId: string) {
+  await exigirAcesso("/colaboradores");
+  const supabase = await createClient();
+  const { data: sp } = await supabase.from("semana_pagamentos").select("id, lancamento_id").eq("id", pagamentoId).maybeSingle();
+  const lancId = (sp as { lancamento_id: string | null } | null)?.lancamento_id ?? null;
+  if (!sp || !lancId) return { erro: "Não achei essa ligação. Atualize a tela." };
+  const { data: lanc } = await supabase.from("lancamentos").select("id, origem, descricao").eq("id", lancId).maybeSingle();
+  const l = lanc as { id: string; origem: string | null; descricao: string | null } | null;
+  if (!l || (l.origem !== "caixa" && l.origem !== "cofre")) return { erro: "Esse acerto foi lançado por esta tela, não é uma ligação com o caixa ou o cofre." };
+  const { data: adiant } = await supabase.from("adiantamentos").select("id").eq("pagamento_id", pagamentoId).limit(1);
+  if ((adiant ?? []).length) return { erro: "Esse acerto descontou um adiantamento; não dá pra soltar por aqui." };
+  const { error } = await supabase.from("semana_pagamentos").delete().eq("id", pagamentoId);
+  if (error) return { erro: explicarErro(error) };
+  const desc = String(l.descricao ?? "");
+  const m = desc.startsWith("Semana ") ? PAGO_FORA.exec(desc) : null;
+  if (m) await supabase.from("lancamentos").update({ descricao: desc.slice(m.index + 3) }).eq("id", l.id);
+  revalidatePath("/colaboradores/semana");
+  revalidatePath("/financeiro/contas");
+  revalidatePath("/financeiro");
   return { ok: true };
 }

@@ -10,6 +10,9 @@ import { useRouter } from "next/navigation";
 import { brl, rotuloDia, rotuloSemana, somarDias, deYmd, segundaDe, vinculoDoTurno } from "@/lib/equipe";
 import { EnvelopeCofre } from "./envelope-cofre";
 import { ArquivoPix, type CandidatoPix } from "./arquivo-pix";
+import { LigarPagamento, deOnde, sugestaoPara, type PagoFora, type QuemFalta } from "./ligar-pagamento";
+import { desfazerLigacaoPagamento, ligarPagamentoFeito } from "./actions";
+import { BotaoAcao } from "@/components/enviar";
 import type { PagoConfirmado } from "./pix-lote-actions";
 import { descreverQuantidades, envelopeAceito, montarEnvelope, montarEnvelopes, tetoDoEnvelope, valorDe, valorDoEnvelope, type Quantidades } from "@/lib/cofre";
 import { criarEsporadico, excluirAdiantamento, excluirDezPorCento, lancarComplementoSemana, lancarPagamentosSemana, marcarPresenca, preencherEscalaFixa, presencasDaSemana, registrarAdiantamento, salvarDescontoDez, tirarDoCofrePagos, salvarDezPorCento, salvarExtra, type Turno } from "./actions";
@@ -71,13 +74,19 @@ function numBRtxt(s: string) {
 }
 const fmtNum = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-type Pago = { colaborador_id: string; valor: number; lancamento_id: string | null; desconto: number };
+type Pago = { id?: string; colaborador_id: string; valor: number; lancamento_id: string | null; desconto: number };
+/** Acerto ligado a um pagamento que já tinha saído do caixa ou do cofre. */
+type Ligado = { pagamentoId: string; colaborador_id: string; origem: "caixa" | "cofre"; data: string };
 // Adiantamento em aberto: dinheiro dado antes do acerto, descontado na próxima semana lançada.
 type Adiantamento = { id: string; colaborador_id: string; nome: string; valor: number; data: string; motivo: string | null };
 
 export function SemanaClient({
-  segunda, dias, pessoas, presencasIniciais, dezIniciais, servicoCaixa = {}, descontoDezPadrao = 0, pagos, fiadoPor, extrasIniciais, adiantamentos, inativos10 = [], novos10 = [], batidasPonto = [], pontoSemPessoa = [], cofreSaldo = null, pagosParaCofre = [],
+  segunda, dias, pessoas, presencasIniciais, dezIniciais, servicoCaixa = {}, descontoDezPadrao = 0, pagos, fiadoPor, extrasIniciais, adiantamentos, inativos10 = [], novos10 = [], batidasPonto = [], pontoSemPessoa = [], cofreSaldo = null, pagosParaCofre = [], ligados = [], pagosFora = [],
 }: {
+  /** Acertos desta semana ligados a um pagamento do caixa ou do cofre (dá pra desfazer a ligação). */
+  ligados?: Ligado[];
+  /** Pagamentos já feitos pelo caixa ou pelo cofre, ainda sem ligação com acerto ("Já foi pago"). */
+  pagosFora?: PagoFora[];
   /** Já pagos em dinheiro nesta semana sem ter saído do cofre (dá pra tirar agora). */
   pagosParaCofre?: string[];
   /** Saldo do cofre por nota (null = cofre não começou): o acerto e o adiantamento podem sair dele. */
@@ -239,6 +248,8 @@ export function SemanaClient({
   const [formaPag, setFormaPag] = useState("Dinheiro");
   const [msg, setMsg] = useState<string | null>(null);
   const [pixAberto, setPixAberto] = useState(false);
+  // Janela "Já foi pago" (pessoaId = quem já vem escolhido; null = escolher lá).
+  const [ligando, setLigando] = useState<{ pessoaId: string | null } | null>(null);
   const horasPonto = useMemo(() => {
     const m = new Map<string, string[]>();
     for (const b of batidasPonto) {
@@ -831,8 +842,11 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
     const semNotas = aLancar.filter((x) => doCofre(x.p.id) && !envelopes[x.p.id]);
     if (semNotas.length) { setErro(`O cofre não tem notas pra fechar o envelope de ${semNotas.map((x) => x.p.nome).join(", ")}. Ajuste as notas ou desmarque "do cofre".`); return; }
     const nCofre = aLancar.filter((x) => doCofre(x.p.id)).length;
+    // Quem parece já ter recebido pelo caixa ou pelo cofre: lançar de novo contaria duas vezes.
+    const talvezPagos = aLancar.filter((x) => sugestoes.get(x.p.id)).map((x) => x.p.nome);
     const ok = await confirmar(
       `Lançar ${aLancar.length} pagamento(s) somando ${brl(totalALancar)} no Contas a pagar (CMO Eventual / Diaristas)${jaPago ? ", já marcados como pagos" : ""}?` +
+        (talvezPagos.length ? `\n\nAtenção: ${talvezPagos.join(", ")} ${talvezPagos.length > 1 ? "parecem" : "parece"} já ter recebido pelo caixa ou pelo cofre. Se já recebeu, volte e use o botão "Ligar" na linha da pessoa, senão o pagamento conta duas vezes.` : "") +
         (totalDesconto > 0 ? `\n\nFiado descontado: ${brl(totalDesconto)} (sai em mãos ${brl(totalALancar - totalDesconto)}). As compras internas dessas pessoas serão marcadas como pagas.` : ""),
       nCofre ? { detalhe: `Sai do cofre: ${brl(totalCofre)} em ${nCofre} envelope(s), cada um arredondado pra cima até a moeda que fecha. Essas contas já entram pagas, em Dinheiro.`, okTexto: "Lançar e tirar do cofre" } : undefined,
     );
@@ -873,11 +887,49 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
       };
     });
 
+  // "Já foi pago": a pessoa recebeu pelo caixa ou pelo cofre em vez de por aqui.
+  // O que falta acertar de cada um e, se algum pagamento solto cita o nome dela,
+  // a sugestão que aparece na própria linha.
+  const quemFalta: QuemFalta[] = calc.porPessoa
+    .map((x) => ({ id: x.p.id, nome: x.p.nome, falta: Math.round((x.total - (pagoDe.get(x.p.id)?.valor ?? 0)) * 100) / 100 }))
+    .filter((x) => x.falta > 0.005)
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const sugestoes = new Map(quemFalta.map((q) => [q.id, sugestaoPara(q.nome, q.falta, pagosFora)]));
+  const ligadosDe = (id: string) => ligados.filter((g) => g.colaborador_id === id);
+  async function ligarPago(pessoaId: string, l: PagoFora): Promise<string | null> {
+    const x = calc.porPessoa.find((y) => y.p.id === pessoaId);
+    if (!x) return "Não achei essa pessoa nesta semana. Atualize a tela e tente de novo.";
+    let r: Awaited<ReturnType<typeof ligarPagamentoFeito>>;
+    try { r = await ligarPagamentoFeito(segunda, pessoaId, l.id, itemLancar(x, null).detalhe); }
+    catch { return "Não consegui ligar agora. Confira a internet e tente de novo."; }
+    if ("erro" in r && r.erro) return r.erro;
+    setLigando(null);
+    setErro(null);
+    setMsg(`✓ Semana de ${x.p.nome} ligada ao pagamento de ${brl(l.valor)} feito ${deOnde(l.origem)}. Nada foi lançado de novo.`);
+    router.refresh();
+    return null;
+  }
+  async function desfazerLigacao(g: Ligado, nome: string) {
+    const ok = await confirmar(`Desfazer a ligação da semana de ${nome} com o pagamento feito ${deOnde(g.origem)}?`, {
+      detalhe: "A conta do caixa ou do cofre continua como está. Só a semana volta a ficar a pagar.",
+      okTexto: "Desfazer ligação",
+    });
+    if (!ok) return;
+    let r: Awaited<ReturnType<typeof desfazerLigacaoPagamento>>;
+    try { r = await desfazerLigacaoPagamento(g.pagamentoId); }
+    catch { setErro("Não consegui desfazer agora. Confira a internet e tente de novo."); return; }
+    if ("erro" in r && r.erro) { setErro(r.erro); return; }
+    setErro(null);
+    setMsg(`✓ Ligação desfeita: a semana de ${nome} voltou a ficar a pagar.`);
+    router.refresh();
+  }
+
   const ajusteInicial = ajustando ? (ajustando.id === "__adiant" ? adiantEnv : envelopes[ajustando.id] ?? envelopesRetro[ajustando.id] ?? null) : null;
 
   return (
     <div className="pagina">
       {pixAberto && <ArquivoPix segunda={segunda} candidatos={candidatosPix} onPagos={lancarPagosPix} onFechar={() => setPixAberto(false)} />}
+      {ligando && <LigarPagamento segunda={segunda} pessoas={quemFalta} inicial={ligando.pessoaId} pagos={pagosFora} aoLigar={ligarPago} aoFechar={() => setLigando(null)} />}
       {ajustando && cofreSaldo && (
         <EnvelopeCofre
           titulo={ajustando.id === "__adiant" ? "Adiantamento" : ajustando.nome}
@@ -937,6 +989,13 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
           title="Dinheiro dado antes do acerto; sai do valor em mãos na próxima semana lançada"
         >
           <Icone nome="dinheiro" tamanho={15} className="mr-1.5" /> Adiantamento{adiantamentos.length > 0 ? ` (${adiantamentos.length})` : ""}
+        </button>
+        <button
+          onClick={() => setLigando({ pessoaId: null })}
+          className="rounded-controle border border-borda-forte px-3 py-1.5 hover:bg-superficie-suave"
+          title="A pessoa já recebeu por uma saída do caixa ou pelo cofre: liga a semana a esse pagamento, sem lançar de novo"
+        >
+          <Icone nome="dinheiro" tamanho={15} className="mr-1.5" /> Já foi pago
         </button>
         <button
           onClick={() => setPixAberto(true)}
@@ -1426,6 +1485,24 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                         >
                           + Lançar diferença {brl(total - pagoDe.get(p.id)!.valor)}
                         </button>
+                      )}
+                      {ligadosDe(p.id).map((g) => (
+                        <div key={g.pagamentoId} className="mt-1 flex flex-wrap items-center gap-2 text-mini text-texto-suave">
+                          <span>ligado ao pagamento feito {deOnde(g.origem)} em {g.data.slice(8, 10)}/{g.data.slice(5, 7)}</span>
+                          <BotaoAcao aoClicar={() => desfazerLigacao(g, p.nome)} className="btn-mini">Desfazer ligação</BotaoAcao>
+                        </div>
+                      ))}
+                      {sugestoes.get(p.id) && (
+                        <div className="mt-1">
+                          <button
+                            type="button"
+                            onClick={() => setLigando({ pessoaId: p.id })}
+                            className="btn-mini text-left"
+                            title="Achei um pagamento do caixa ou do cofre que cita esta pessoa e ainda não está ligado a nenhum acerto"
+                          >
+                            Pago {deOnde(sugestoes.get(p.id)!.origem)} em {sugestoes.get(p.id)!.data.slice(8, 10)}/{sugestoes.get(p.id)!.data.slice(5, 7)} ({brl(sugestoes.get(p.id)!.valor)})? Ligar
+                          </button>
+                        </div>
                       )}
                     </td>
                     <td className="px-2 py-2 text-center whitespace-nowrap text-texto-suave">

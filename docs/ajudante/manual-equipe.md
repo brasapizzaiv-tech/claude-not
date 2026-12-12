@@ -121,6 +121,15 @@ Marca quem trabalhou (dia ou noite), divide o 10% de cada noite e faz o acerto s
 
 **Esqueceu algo depois de lançar** (um extra, uma noite): na linha da pessoa aparece "+ Lançar diferença R$ ...", que lança só a diferença na mesma semana.
 
+**A pessoa já recebeu pelo caixa ou pelo cofre** (alguém pagou a semana por uma saída do caixa ou pelo "Pagar uma conta" do cofre, em vez de lançar aqui): a despesa já está no financeiro, mas a semana continua a pagar. Não lance de novo (contaria duas vezes); ligue a semana ao pagamento que já existe:
+1. Em "Resumo pra pagar", se o que foi escrito no pagamento cita o nome da pessoa, a linha dela mostra o botão "Pago pelo cofre em dd/mm (R$ ...)? Ligar" (ou "pelo caixa"). Se não aparecer, use o botão "Já foi pago" no alto e escolha a pessoa em "Quem recebeu".
+2. Na janela, ache o pagamento na lista (data, Caixa ou Cofre, o que foi escrito, categoria e valor; dá para procurar pelo texto) e clique em "Ligar". Aparecem os pagamentos do caixa e do cofre feitos a partir da segunda da semana (até 4 semanas) que ainda não estão ligados a nenhum acerto.
+3. Se o valor for diferente do que falta, o sistema avisa antes. Pagou menos: depois aparece "+ Lançar diferença". Serve também para quem já tem acerto lançado e recebeu o restante pelo caixa.
+4. A semana fica como lançada e paga, com "ligado ao pagamento feito pelo cofre em dd/mm". No Contas a pagar a conta passa a dizer a semana e o nome da pessoa. Nada é lançado de novo e o dinheiro do cofre ou do caixa não muda.
+5. Ligou errado: "Desfazer ligação" na linha da pessoa. A conta do caixa ou do cofre continua como estava; só a semana volta a ficar a pagar.
+- Adiantamento e fiado em aberto não são descontados numa ligação: ficam para o próximo acerto.
+- Ao clicar em "Lançar N pagamentos", se alguém da lista parece já ter recebido pelo caixa ou pelo cofre, a confirmação avisa.
+
 **Adiantamento** (dinheiro dado antes do acerto)
 1. Clique em "Adiantamento", escolha a pessoa e o valor.
 2. Se o dinheiro sai do cofre, deixe "dinheiro do cofre" marcado (o sistema sugere as notas; "ajustar notas" para trocar).
