@@ -3,6 +3,11 @@
 // Ações do app do entregador (/entrega/{token}). Sem login: o token do link
 // identifica o boy; tudo roda no servidor com o admin client e só devolve os
 // pedidos de entrega que dizem respeito a ele.
+//
+// A chave administrativa passa por cima das regras do banco, então TODA
+// consulta daqui sai presa à empresa do entregador (adminDaEmpresa): sem isso,
+// num banco com dois restaurantes, o boy de um via e pegava pedido do outro.
+// A chave solta (createAdminClient) só serve pra achar o boy pelo token.
 import { createAdminClient } from "@/lib/supabase/admin";
 import { avisarPedido } from "@/lib/whatsapp";
 import { avisarIfoodDepois } from "@/lib/ifood/saida";
@@ -11,6 +16,9 @@ import { acertoDoDia, type EntregaAcerto } from "@/lib/entregador-pagamento";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
 import { codigoDaForma } from "@/lib/formas-pagamento";
 import { lerPartes, parteDoVale, textoPartes } from "@/lib/pagamento-dividido";
+import { adminDaEmpresa } from "@/lib/supabase/admin-empresa";
+
+type Db = ReturnType<typeof adminDaEmpresa>;
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const hojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -23,8 +31,7 @@ const diaSP = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZ
 // Quanto o boy ganha em cada entrega pela regra dele (a mesma do acerto do
 // painel): no almoço, as primeiras teles grátis ficam no fixo.
 type PedGanho = { id: string; entregue_em: string | null; saiu_em: string | null; taxa_entrega: number | null; area_id: string | null; taxa_motoboy: number | null };
-async function ganhoPorEntrega(boyId: string, peds: PedGanho[]) {
-  const admin = createAdminClient();
+async function ganhoPorEntrega(admin: Db, boyId: string, peds: PedGanho[]) {
   const areaIds = [...new Set(peds.map((p) => p.area_id).filter(Boolean))] as string[];
   const [{ data: b }, { data: areas }] = await Promise.all([
     admin.from("entregadores").select("valor_fixo_dia, valor_fixo_noite, valor_tele, gratis_incluidas_dia, valor_gratis_extra_dia, trabalha_dia, trabalha_noite").eq("id", boyId).maybeSingle(),
@@ -47,17 +54,26 @@ async function ganhoPorEntrega(boyId: string, peds: PedGanho[]) {
 
 export type Boy = { id: string; nome: string; valor_tele: number | null; valor_fixo_dia: number | null; valor_fixo_noite: number | null };
 
-async function boyDoToken(token: string): Promise<Boy | null> {
+// O boy com a empresa dele. O token é único no banco inteiro (migration 0193),
+// então é a única busca que pode usar a chave solta; a empresa que sai daqui é
+// a que prende todas as outras. Sem empresa, o link não vale.
+type BoyDaCasa = Boy & { empresa_id: string };
+
+async function boyDoToken(token: string): Promise<BoyDaCasa | null> {
   if (!/^[0-9a-f]{16,64}$/i.test(token || "")) return null;
   const admin = createAdminClient();
-  const { data } = await admin.from("entregadores").select("id, nome, ativo, valor_tele, valor_fixo_dia, valor_fixo_noite").eq("token", token).maybeSingle();
-  const b = data as (Boy & { ativo: boolean }) | null;
-  if (!b || !b.ativo) return null;
-  return { id: b.id, nome: b.nome, valor_tele: b.valor_tele != null ? Number(b.valor_tele) : null, valor_fixo_dia: b.valor_fixo_dia != null ? Number(b.valor_fixo_dia) : null, valor_fixo_noite: b.valor_fixo_noite != null ? Number(b.valor_fixo_noite) : null };
+  const { data } = await admin.from("entregadores").select("id, nome, ativo, empresa_id, valor_tele, valor_fixo_dia, valor_fixo_noite").eq("token", token).maybeSingle();
+  const b = data as (BoyDaCasa & { ativo: boolean }) | null;
+  if (!b || !b.ativo || !b.empresa_id) return null;
+  return { id: b.id, nome: b.nome, empresa_id: b.empresa_id, valor_tele: b.valor_tele != null ? Number(b.valor_tele) : null, valor_fixo_dia: b.valor_fixo_dia != null ? Number(b.valor_fixo_dia) : null, valor_fixo_noite: b.valor_fixo_noite != null ? Number(b.valor_fixo_noite) : null };
 }
 
-export async function sessaoEntregador(token: string) {
-  return boyDoToken(token);
+/** O que vai pra tela: o boy sem a empresa (ela só serve aqui no servidor). */
+const paraTela = (b: BoyDaCasa): Boy => ({ id: b.id, nome: b.nome, valor_tele: b.valor_tele, valor_fixo_dia: b.valor_fixo_dia, valor_fixo_noite: b.valor_fixo_noite });
+
+export async function sessaoEntregador(token: string): Promise<Boy | null> {
+  const b = await boyDoToken(token);
+  return b ? paraTela(b) : null;
 }
 
 export type EntregaBoy = {
@@ -82,8 +98,7 @@ const entregaDoIfood = (r: Record<string, unknown>) => (r.ifood as { entregaPor?
 
 type Row = Record<string, unknown> & { comanda_id: string | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
 
-async function montar(rows: Row[]): Promise<EntregaBoy[]> {
-  const admin = createAdminClient();
+async function montarCom(admin: Db, rows: Row[]): Promise<EntregaBoy[]> {
   const ids = [...new Set(rows.map((r) => r.comanda_id).filter(Boolean))] as string[];
   const soma = new Map<string, number>();
   if (ids.length) {
@@ -146,7 +161,8 @@ async function montar(rows: Row[]): Promise<EntregaBoy[]> {
 export async function minhasEntregas(token: string) {
   const b = await boyDoToken(token);
   if (!b) return null;
-  const admin = createAdminClient();
+  const admin = adminDaEmpresa(b.empresa_id);
+  const montar = (rows: Row[]) => montarCom(admin, rows);
   const hoje = hojeSP();
   const [{ data: minhas }, { data: livres }, { data: feitas }] = await Promise.all([
     admin.from("delivery_pedidos").select(CAMPOS).eq("tipo", "entrega").eq("entregador_id", b.id).in("status", ["aceito", "em_preparo", "pronto", "saiu"]).order("saiu_em", { ascending: true, nullsFirst: false }).order("previsao_em"),
@@ -154,7 +170,7 @@ export async function minhasEntregas(token: string) {
     admin.from("delivery_pedidos").select(CAMPOS).eq("tipo", "entrega").eq("entregador_id", b.id).eq("status", "entregue").gte("entregue_em", inicioDiaSP(hoje)).order("entregue_em", { ascending: false }),
   ]);
   return {
-    boy: b,
+    boy: paraTela(b),
     minhas: await montar((minhas as Row[]) ?? []),
     disponiveis: await montar(((livres as Row[]) ?? []).filter((r) => !entregaDoIfood(r))),
     entreguesHoje: await montar((feitas as Row[]) ?? []),
@@ -166,7 +182,7 @@ export async function minhasEntregas(token: string) {
 export async function pegarEntrega(token: string, ref: string) {
   const b = await boyDoToken(token);
   if (!b) return { ok: false as const, mensagem: "Link inválido." };
-  const admin = createAdminClient();
+  const admin = adminDaEmpresa(b.empresa_id);
   const txt = (ref || "").trim();
   const uuid = txt.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)?.[1] ?? null;
   let pedidoId: string | null = null;
@@ -204,7 +220,7 @@ export async function pegarEntrega(token: string, ref: string) {
 export async function sairComEntregas(token: string, ids: string[]) {
   const b = await boyDoToken(token);
   if (!b) return { ok: false as const, mensagem: "Link inválido." };
-  const admin = createAdminClient();
+  const admin = adminDaEmpresa(b.empresa_id);
   const lista = (ids ?? []).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
   if (!lista.length) return { ok: false as const, mensagem: "Marque pelo menos uma entrega." };
   const { data: peds } = await admin.from("delivery_pedidos").select("id, status, entregador_id, area_id, taxa_motoboy, ifood").in("id", lista);
@@ -235,7 +251,7 @@ export async function sairComEntregas(token: string, ids: string[]) {
 export async function marcarEntregue(token: string, id: string, recebido: { forma: string; valor: number }) {
   const b = await boyDoToken(token);
   if (!b) return { ok: false as const, mensagem: "Link inválido." };
-  const admin = createAdminClient();
+  const admin = adminDaEmpresa(b.empresa_id);
   const { data: p } = await admin.from("delivery_pedidos").select("id, status, entregador_id, comanda_id, pago, pagamentos, pagamento_codigo").eq("id", id).maybeSingle();
   const ped = p as { id: string; status: string; entregador_id: string | null; comanda_id: string | null; pago: boolean; pagamentos: unknown; pagamento_codigo: string | null } | null;
   if (!ped || ped.entregador_id !== b.id) return { ok: false as const, mensagem: "Esse pedido não está com você." };
@@ -264,7 +280,7 @@ export async function registrarPosicao(token: string, lat: number, lng: number, 
   const b = await boyDoToken(token);
   if (!b) return { ok: false as const };
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return { ok: false as const };
-  const admin = createAdminClient();
+  const admin = adminDaEmpresa(b.empresa_id);
   const em = new Date().toISOString();
   await Promise.all([
     admin.from("entregadores").update({ ultima_lat: lat, ultima_lng: lng, ultima_pos_em: em }).eq("id", b.id),
@@ -278,7 +294,7 @@ export async function registrarPosicao(token: string, lat: number, lng: number, 
 export async function meusGanhos(token: string, ano: number, mes: number) {
   const b = await boyDoToken(token);
   if (!b) return null;
-  const admin = createAdminClient();
+  const admin = adminDaEmpresa(b.empresa_id);
   const ini = `${ano}-${String(mes).padStart(2, "0")}-01`;
   const fim = new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10);
   const [{ data: peds }, { data: acertos }] = await Promise.all([
@@ -286,7 +302,7 @@ export async function meusGanhos(token: string, ano: number, mes: number) {
     admin.from("entregador_acertos").select("data, fixo, teles_qtd, teles_valor, total, obs").eq("entregador_id", b.id).gte("data", ini).lte("data", fim).order("data", { ascending: false }),
   ]);
   const rows = (peds as (PedGanho & { recebido_forma: string | null; recebido_valor: number | null })[]) ?? [];
-  const ganho = await ganhoPorEntrega(b.id, rows);
+  const ganho = await ganhoPorEntrega(admin, b.id, rows);
   const porForma = { Dinheiro: 0, Cartão: 0, Pix: 0 } as Record<string, number>;
   let teles = 0;
   for (const r of rows) {
@@ -308,13 +324,14 @@ export async function meusGanhos(token: string, ano: number, mes: number) {
 export async function historicoEntregas(token: string, data: string) {
   const b = await boyDoToken(token);
   if (!b || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return null;
-  const admin = createAdminClient();
+  const admin = adminDaEmpresa(b.empresa_id);
+  const montar = (rows: Row[]) => montarCom(admin, rows);
   const { data: rows } = await admin
     .from("delivery_pedidos").select(CAMPOS)
     .eq("entregador_id", b.id)
     .or(`and(entregue_em.gte.${inicioDiaSP(data)},entregue_em.lte.${fimDiaSP(data)}),and(saiu_em.gte.${inicioDiaSP(data)},saiu_em.lte.${fimDiaSP(data)})`)
     .order("entregue_em", { ascending: false });
   const lista = await montar((rows as Row[]) ?? []);
-  const ganho = await ganhoPorEntrega(b.id, ((rows ?? []) as unknown as PedGanho[]).filter((p) => p.entregue_em));
+  const ganho = await ganhoPorEntrega(admin, b.id, ((rows ?? []) as unknown as PedGanho[]).filter((p) => p.entregue_em));
   return lista.map((p) => (ganho.has(p.id) ? { ...p, taxa_motoboy: ganho.get(p.id)! } : p));
 }
