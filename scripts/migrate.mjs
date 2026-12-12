@@ -125,11 +125,17 @@ async function main() {
     await client.query(`revoke select on public.${tabela} from authenticated`);
     await client.query(`grant select (${cols}) on public.${tabela} to authenticated`);
   }
-  // A visão da ficha completa é só leitura (gravar por ela pularia o RLS).
+  // A visão da ficha completa é só leitura. A tabela colaboradores_pessoal
+  // (0352) também: quem grava nela é o gatilho da tabela colaboradores; a
+  // sessão só lê, e só com a permissão Colaboradores (RLS). Coluna pessoal
+  // nova entra em PESSOAIS aqui em cima E na tabela, no gatilho e na visão.
   await client.query(`
     do $x$ begin
       if to_regclass('public.colaboradores_dados') is not null then
         revoke insert, update, delete, truncate, references, trigger on public.colaboradores_dados from authenticated;
+      end if;
+      if to_regclass('public.colaboradores_pessoal') is not null then
+        revoke insert, update, delete, truncate, references, trigger on public.colaboradores_pessoal from authenticated;
       end if;
     end $x$;
   `);
