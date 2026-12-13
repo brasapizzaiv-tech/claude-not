@@ -144,6 +144,7 @@ test("instruções levam o nome da casa e as três decisões", () => {
   const t = instrucoesAtendente("Brasa");
   assert.match(t, /atendente virtual do Brasa/);
   for (const a of ["\"responder\"", "\"chamar_pessoa\"", "\"nao_responder\"", "\"faltou\""]) assert.ok(t.includes(a), a);
+  assert.match(t, /responda sobre esse produto/, "produto que não tem hoje: fala do produto, não só da hora do link");
   assert.deepEqual(ESQUEMA_ATENDENTE.properties.assunto.enum, ASSUNTOS.map((a) => a.chave));
 });
 
