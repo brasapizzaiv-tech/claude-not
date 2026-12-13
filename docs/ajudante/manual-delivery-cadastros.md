@@ -74,7 +74,7 @@ Menu Operação. Precisa da permissão "Delivery".
 **Como fazer:**
 1. Pedido novo do iFood aparece em "Novos" com a etiqueta "iFood nº …". Aceite em até 8 minutos, senão o iFood cancela sozinho. Na aba "iFood" dá para ligar "Aceitar pedido sozinho".
 2. Siga as etapas normalmente: "Mandar pra cozinha", "Marcar como pronto", "Saiu para entrega", "Marcar como entregue". Cada mudança é avisada ao iFood na hora. Se o iFood recusar, a etapa não muda e a tela mostra o motivo.
-3. O pedido aberto mostra o bloco "iFood": código de coleta (o entregador do iFood diz esse código), quem entrega (a casa ou o iFood), o localizador para ligar para o cliente, CPF/CNPJ na nota, pagamento, cupons (e quem paga cada um) e taxas.
+3. O pedido aberto mostra o bloco "iFood": código de coleta (o entregador do iFood diz esse código), quem entrega (a casa ou o iFood), o "Código de entrega do cliente" (só na entrega da casa: mostra se a entrega foi confirmada com código), o localizador para ligar para o cliente, CPF/CNPJ na nota, pagamento, cupons (e quem paga cada um) e taxas.
 4. Cancelar: use "Cancelar no iFood" (ou "Recusar" no pedido novo). A tela mostra só os motivos que o iFood aceita naquele momento. O pedido sai do quadro quando o iFood confirmar (alguns segundos). Se o iFood recusar o cancelamento, o pedido continua e a tela avisa.
    - Se aparecer "O iFood não deixa mais cancelar este pedido: lá ele já foi encerrado": se foi entregue, feche a janela e use "Marcar como entregue"; se o pedido não vale mais, use "Cancelar só aqui" (tira do quadro sem mandar nada ao iFood).
 5. Cliente pediu para cancelar pelo iFood: aparece o aviso no pedido com "Aceitar" e "Recusar" (recusar exige o motivo).
@@ -96,6 +96,12 @@ Menu Operação. Precisa da permissão "Delivery".
 - O telefone que aparece é o número protegido do iFood (com o localizador); por isso o sistema não manda WhatsApp para esse cliente. Quem avisa o cliente é o iFood.
 - "Pago no iFood": o cliente já pagou tudo no aplicativo. O pedido já entra como pago (não tem "Receber" nem "Desfazer recebimento" e não trava o fechamento do caixa), a via da entrega sai como "PEDIDO PAGO" e o app do entregador não manda cobrar. Pagamento na entrega (dinheiro com troco, cartão) aparece no bloco "iFood" e o boy cobra normalmente.
 - "Entrega do iFood": quem leva é o entregador do iFood; o pedido vai até "pronto" e o iFood cuida do resto. Esse pedido não aparece para os motoboys da casa no app do entregador. Retirada também para em "pronto" até o cliente buscar.
+- Código de entrega do iFood (só quando a casa entrega): o cliente recebe um código no app do iFood dele e fala para o motoboy na porta. Esse código não aparece no sistema (não é o "código de coleta"): só o iFood sabe se confere. No app do entregador, o "Entreguei" de um pedido do iFood pede o "Código de entrega do iFood" e o botão vira "Conferir código e entregar". Código certo: a entrega fecha e o iFood conclui o pedido na hora.
+  - "Código não confere. Peça de novo ao cliente.": o motoboy pede o código de novo e digita outra vez. A entrega não fecha com código errado.
+  - Cliente sem o código, ou "Não consegui conferir o código com o iFood agora": o motoboy toca em "Entregar sem o código" e depois em "Entregar sem código". A entrega fecha do mesmo jeito e o pedido fica marcado para a loja ver.
+  - No painel, o bloco "iFood" do pedido mostra em "Código de entrega do cliente": "entrega confirmada com código" (com a hora e se foi o entregador ou a loja), "entregue sem código" (com o motivo) ou "Ainda não conferido". Também mostra quantos códigos errados foram digitados.
+  - A loja também pode conferir: no mesmo bloco, digite o código que o cliente falou e toque em "Conferir código" (motoboy sem o app, ou que entregou sem código e conseguiu o código depois). Conferido, o pedido passa para "entregue" sozinho em alguns segundos.
+  - Sem o código, o iFood encerra o pedido sozinho cerca de 4 horas depois. "Marcar como entregue" no painel continua funcionando sem código.
 - Pedido agendado do iFood: o horário de começar o preparo aparece no bloco "iFood". Se o pedido for para a cozinha antes, o iFood só é avisado do preparo quando esse horário chegar.
 - "O sistema ainda está sem as chaves do aplicativo do iFood.": falta configurar as chaves no servidor (fale com o suporte).
 - "Esta loja ainda não autorizou o aplicativo.": autorize o aplicativo no Portal do Parceiro do iFood e tente de novo.
@@ -211,7 +217,7 @@ Menu Operação. Precisa da permissão "Delivery".
 4. Valores: fixo almoço, fixo noite, por tele (vazio = da área), teles grátis no almoço, valor depois das grátis, troco que leva. "Salvar". "Desativar"/"Ativar".
 5. Atalhos: "Caixa dos motoboys" e "Acerto do dia".
 
-**Regras e avisos:** o código vale uma vez e por 7 dias; quem já entrou continua entrando. "online agora" = posição de até 3 minutos. Fora do turno dele, ganha só a área.
+**Regras e avisos:** o código vale uma vez e por 7 dias; quem já entrou continua entrando. "online agora" = posição de até 3 minutos. Fora do turno dele, ganha só a área. Pedido do iFood que a casa entrega: no "Entreguei" o app pede o código de entrega que o cliente fala (veja "Pedidos do iFood").
 
 ## Caixa dos motoboys (/delivery/entregadores/caixa)
 

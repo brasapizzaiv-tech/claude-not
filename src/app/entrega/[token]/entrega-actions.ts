@@ -11,7 +11,9 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { avisarPedido } from "@/lib/whatsapp";
 import { avisarIfoodDepois } from "@/lib/ifood/saida";
-import { FORMA_IFOOD } from "@/lib/ifood/pedido";
+import { FORMA_IFOOD, pedeCodigoEntrega } from "@/lib/ifood/pedido";
+import { anotarEntregaSemCodigo, conferirCodigoEntrega } from "@/lib/ifood/entrega";
+import type { Db as DbSolto } from "@/lib/delivery-core";
 import { acertoDoDia, type EntregaAcerto } from "@/lib/entregador-pagamento";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
 import { codigoDaForma } from "@/lib/formas-pagamento";
@@ -90,6 +92,8 @@ export type EntregaBoy = {
   previsao_em: string | null; agendado_para: string | null; saiu_em: string | null; entregue_em: string | null;
   observacao: string | null; recebido_forma: string | null; recebido_valor: number | null;
   entregador_id: string | null; area_nome: string | null;
+  /** iFood com entrega da casa: o "Entreguei" pede o código de entrega que o cliente fala (e ainda não foi conferido). */
+  codigo_ifood: boolean;
 };
 
 const CAMPOS = "id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, lat, lng, status, forma_pagamento, pagamentos, pagamento_codigo, troco_para, pago, taxa_entrega, taxa_motoboy, desconto, previsao_em, agendado_para, saiu_em, entregue_em, observacao, recebido_forma, recebido_valor, entregador_id, area_id, area_nome, numero_turno, origem, ifood, pdv_comandas(numero)";
@@ -152,6 +156,7 @@ async function montarCom(admin: Db, rows: Row[]): Promise<EntregaBoy[]> {
       recebido_valor: g("recebido_valor") != null ? Number(g("recebido_valor")) : null,
       entregador_id: (g("entregador_id") as string) ?? null,
       area_nome: (g("area_nome") as string) ?? null,
+      codigo_ifood: pedeCodigoEntrega({ origem: g("origem"), ifood: g("ifood") }),
     };
   });
 }
@@ -245,21 +250,50 @@ export async function sairComEntregas(token: string, ids: string[]) {
   return { ok: true as const, n };
 }
 
+/**
+ * O que o boy informou do código de entrega do iFood: o código que o cliente
+ * falou, ou por que está entregando sem ele (o cliente não tinha / o iFood não
+ * respondeu).
+ */
+export type CodigoNaPorta = { codigo?: string; semCodigo?: "cliente" | "ifood" };
+
 // "Entreguei": fecha o pedido com o que foi recebido na porta. Não marca
 // pago (migration 0262): o pedido fica "com o motoboy" até o caixa conferir
 // o dinheiro e as maquininhas e fechar o caixa dele.
-export async function marcarEntregue(token: string, id: string, recebido: { forma: string; valor: number }) {
+//
+// Pedido do iFood com entrega da casa: antes de fechar, o código de entrega
+// que o cliente fala é conferido com o iFood (`ifood.codigo`). Código errado
+// não fecha. Pra não deixar o boy preso na porta, `ifood.semCodigo` entrega
+// mesmo assim e deixa marcado pra loja ver. Os outros pedidos não mudam.
+export async function marcarEntregue(token: string, id: string, recebido: { forma: string; valor: number }, ifood?: CodigoNaPorta): Promise<{ ok: true } | { ok: false; mensagem: string; motivo?: "errado" | "ifood" }> {
   const b = await boyDoToken(token);
   if (!b) return { ok: false as const, mensagem: "Link inválido." };
   const admin = adminDaEmpresa(b.empresa_id);
-  const { data: p } = await admin.from("delivery_pedidos").select("id, status, entregador_id, comanda_id, pago, pagamentos, pagamento_codigo").eq("id", id).maybeSingle();
-  const ped = p as { id: string; status: string; entregador_id: string | null; comanda_id: string | null; pago: boolean; pagamentos: unknown; pagamento_codigo: string | null } | null;
+  const { data: p } = await admin.from("delivery_pedidos").select("id, status, entregador_id, comanda_id, pago, pagamentos, pagamento_codigo, origem, ifood, ifood_pedido_id, recebido_forma").eq("id", id).maybeSingle();
+  const ped = p as { id: string; status: string; entregador_id: string | null; comanda_id: string | null; pago: boolean; pagamentos: unknown; pagamento_codigo: string | null; origem: string | null; ifood: Record<string, unknown> | null; ifood_pedido_id: string | null; recebido_forma: string | null } | null;
   if (!ped || ped.entregador_id !== b.id) return { ok: false as const, mensagem: "Esse pedido não está com você." };
-  if (ped.status === "entregue") return { ok: true as const };
-  // DEL-09: com a tela velha o boy "entregava" pedido cancelado (e o cashback creditava).
-  if (ped.status === "cancelado") return { ok: false as const, mensagem: "Este pedido foi cancelado pelo restaurante. Não entregue: ligue pra loja." };
   const forma =["Dinheiro", "Cartão", "Pix", "Já pago"].includes(recebido.forma) ? recebido.forma : "Já pago";
   const valor = forma === "Já pago" ? 0 : Math.max(0, r2(Number(recebido.valor) || 0));
+  if (ped.status === "entregue") {
+    // iFood: com o código conferido o próprio iFood conclui o pedido em
+    // segundos, e o aviso dele pode fechar o pedido aqui antes deste toque (ou
+    // de um toque repetido). O que o boy recebeu na porta não se perde.
+    if (ped.origem === "ifood" && !ped.recebido_forma) await admin.from("delivery_pedidos").update({ recebido_forma: forma, recebido_valor: valor }).eq("id", ped.id).is("recebido_forma", null);
+    return { ok: true as const };
+  }
+  // DEL-09: com a tela velha o boy "entregava" pedido cancelado (e o cashback creditava).
+  if (ped.status === "cancelado") return { ok: false as const, mensagem: "Este pedido foi cancelado pelo restaurante. Não entregue: ligue pra loja." };
+  if (pedeCodigoEntrega(ped)) {
+    const alvo = { id: ped.id, ifood_pedido_id: ped.ifood_pedido_id, ifood: ped.ifood, empresa_id: b.empresa_id };
+    // Sem `ifood`: tela aberta numa versão de antes do campo do código. Não
+    // trava a entrega; fica anotado que foi sem código.
+    const sem = !ifood ? ("app" as const) : ifood.semCodigo === "ifood" || ifood.semCodigo === "cliente" ? ifood.semCodigo : null;
+    if (sem) await anotarEntregaSemCodigo(admin as DbSolto, alvo, sem);
+    else {
+      const r = await conferirCodigoEntrega(admin as DbSolto, alvo, ifood?.codigo ?? "", "entregador");
+      if (!r.ok) return { ok: false as const, mensagem: r.mensagem, motivo: r.motivo };
+    }
+  }
   const agora = new Date().toISOString();
   const { data: entregou } = await admin.from("delivery_pedidos").update({
     status: "entregue", entregue_em: agora, saiu_em: ped.status === "saiu" ? undefined : agora,

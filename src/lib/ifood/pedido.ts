@@ -286,6 +286,58 @@ export function lerPedidoIfood(o: PedidoIfood): PedidoLido {
   };
 }
 
+// ---------- código de entrega (entrega da casa) ----------
+//
+// Na entrega da casa o cliente recebe no app do iFood um "código de entrega" e
+// fala pro entregador na porta. Esse código NÃO vem no pedido (não confundir
+// com o pickupCode, o "código de coleta" que o entregador DO IFOOD diz na
+// loja): só o iFood sabe se confere, por POST /orders/{id}/verifyDeliveryCode.
+// Conferido, o iFood conclui o pedido na hora; sem conferir, ele conclui
+// sozinho umas 4 horas depois (documentação do iFood, lida em 12/12/2026).
+
+/** O que fica em delivery_pedidos.ifood.entrega sobre o código do cliente. */
+export type EntregaIfood = {
+  /** O iFood confirmou o código nesta hora. */
+  conferidoEm?: string | null;
+  conferidoPor?: "entregador" | "loja" | null;
+  /**
+   * Entregue sem conferir, e por quê: o cliente não tinha o código, o iFood não
+   * respondeu, ou o app do entregador estava numa versão sem o campo.
+   */
+  semCodigo?: "cliente" | "ifood" | "app" | null;
+  semCodigoEm?: string | null;
+  /** Quantos códigos digitados o iFood recusou. */
+  erradas?: number;
+};
+
+type PedidoDoCodigo = { origem?: unknown; ifood?: unknown };
+const entregaDe = (p: PedidoDoCodigo) => ((p.ifood ?? null) as { entregaPor?: string | null; entrega?: EntregaIfood | null } | null);
+
+/** Pedido do iFood que a casa entrega: é nele que existe o código do cliente. */
+export function temCodigoEntrega(p: PedidoDoCodigo): boolean {
+  return p.origem === "ifood" && entregaDe(p)?.entregaPor === "loja";
+}
+
+/** Falta conferir o código do cliente com o iFood (ainda não foi conferido). */
+export function pedeCodigoEntrega(p: PedidoDoCodigo): boolean {
+  return temCodigoEntrega(p) && !entregaDe(p)?.entrega?.conferidoEm;
+}
+
+/** O código como a pessoa digitou, só com os números (4 a 8). Null = não é um código. */
+export function limparCodigoEntrega(texto: unknown): string | null {
+  const so = String(texto ?? "").replace(/[\s.\-]/g, "");
+  return /^\d{4,8}$/.test(so) ? so : null;
+}
+
+/**
+ * A resposta do iFood ao código. O guia dele mostra { "valid": true } e a
+ * referência da API { "success": true }: vale qualquer um dos dois.
+ */
+export function codigoConfere(resposta: unknown): boolean {
+  const r = (resposta ?? null) as { valid?: unknown; success?: unknown } | null;
+  return r?.valid === true || r?.success === true;
+}
+
 // ---------- eventos ----------
 
 export type EventoIfood = {

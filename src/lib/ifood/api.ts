@@ -6,7 +6,7 @@
 // algumas horas e fica guardada em ifood_acesso: só renova quando vence (o
 // iFood reprova na homologação quem pede chave nova a cada chamada).
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { PedidoIfood } from "@/lib/ifood/pedido";
+import { codigoConfere, type PedidoIfood } from "@/lib/ifood/pedido";
 
 const BASE = "https://merchant-api.ifood.com.br";
 const ESPERA_MS = 10_000;
@@ -203,6 +203,16 @@ export type AcaoIfood = "confirm" | "startPreparation" | "readyToPickup" | "disp
 /** Confirmar, começar o preparo, avisar que está pronto, despachar. */
 export async function acaoPedido(pedidoId: string, acao: AcaoIfood): Promise<void> {
   await chamar("POST", `/order/v1.0/orders/${encodeURIComponent(pedidoId)}/${acao}`);
+}
+
+/**
+ * Entrega da casa: confere com o iFood o código de entrega que o cliente falou
+ * na porta. true = confere (o iFood conclui o pedido); false = código errado.
+ * iFood fora do ar ou recusando a chamada estoura ErroIfood.
+ */
+export async function verificarCodigoEntrega(pedidoId: string, codigo: string): Promise<boolean> {
+  const r = await chamar("POST", `/order/v1.0/orders/${encodeURIComponent(pedidoId)}/verifyDeliveryCode`, { code: codigo });
+  return codigoConfere(r.json);
 }
 
 export type MotivoCancelamento = { codigo: string; descricao: string };

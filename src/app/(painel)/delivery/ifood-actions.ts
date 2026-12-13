@@ -13,6 +13,8 @@ import {
   pausasDaLoja, pedirCancelamento, removerPausa, responderAvaliacao, responderDisputa, RESPOSTA_MAX, RESPOSTA_MIN, resumoAvaliacoes, salvarHorariosDaLoja, situacaoDaLoja,
   type Avaliacao, type DetalheLoja, type DiaIfood, type MotivoCancelamento, type PausaLoja, type ResumoAvaliacoes, type SituacaoLoja, type TurnoLoja,
 } from "@/lib/ifood/api";
+import { pedeCodigoEntrega, temCodigoEntrega } from "@/lib/ifood/pedido";
+import { conferirCodigoEntrega } from "@/lib/ifood/entrega";
 
 type Falha = { ok: false; mensagem: string };
 
@@ -133,6 +135,28 @@ export async function responderDisputaIfood(id: string, aceitar: boolean, motivo
   }).eq("id", id);
   revalidatePath(`/delivery/${id}`);
   return { ok: true };
+}
+
+/**
+ * Entrega da casa: a loja confere com o iFood o código de entrega do cliente
+ * (o entregador não usa o app, ou entregou "sem código" e passou o código
+ * depois). Conferido, o iFood conclui o pedido e o aviso dele fecha aqui.
+ */
+export async function conferirCodigoEntregaIfood(id: string, codigo: string): Promise<{ ok: true } | Falha> {
+  await exigirAcesso("/delivery");
+  const { supabase, p } = await pedidoIfood(id);
+  if (!p || !temCodigoEntrega(p)) return { ok: false, mensagem: "Este pedido não tem código de entrega do iFood (só os que a casa entrega têm)." };
+  if (p.status === "cancelado") return { ok: false, mensagem: "Este pedido foi cancelado." };
+  if (!pedeCodigoEntrega(p)) return { ok: true }; // já conferido
+  const r = await conferirCodigoEntrega(supabase, { id: p.id, ifood_pedido_id: p.ifood_pedido_id, ifood: p.ifood, empresa_id: await empresaAtualId() }, codigo, "loja");
+  revalidatePath(`/delivery/${id}`);
+  if (r.ok) return { ok: true };
+  return {
+    ok: false,
+    mensagem: r.motivo === "ifood"
+      ? "Não consegui conferir o código com o iFood agora. Tente de novo em um minuto. Se o pedido foi entregue há mais de 4 horas, o iFood já encerrou e não confere mais."
+      : r.mensagem,
+  };
 }
 
 // ---------- ligar a loja ----------

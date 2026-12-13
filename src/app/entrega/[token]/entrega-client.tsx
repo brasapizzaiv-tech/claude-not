@@ -8,7 +8,7 @@ import { Icone, type NomeIcone } from "@/components/icone";
 // com o que recebeu, meus ganhos por forma, histórico por dia, localização.
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { LeitorQr } from "@/components/leitor-qr";
-import { historicoEntregas, marcarEntregue, meusGanhos, minhasEntregas, pegarEntrega, sairComEntregas, type Boy, type EntregaBoy } from "./entrega-actions";
+import { historicoEntregas, marcarEntregue, meusGanhos, minhasEntregas, pegarEntrega, sairComEntregas, type Boy, type CodigoNaPorta, type EntregaBoy } from "./entrega-actions";
 import { SairDoAparelho } from "@/components/sair-do-aparelho";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -269,6 +269,7 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
           <div className="text-sm text-texto-suave">{p.endereco}</div>
           {p.referencia && <div className="flex items-start gap-1.5 text-sm text-amber-300"><Icone nome="local" tamanho={14} className="mt-0.5" /> {p.referencia}</div>}
           {p.observacao && <div className="flex items-start gap-1.5 text-sm text-texto-suave"><Icone nome="editar" tamanho={14} className="mt-0.5" /> {p.observacao}</div>}
+          {p.codigo_ifood && <div className="mt-0.5 text-sm font-semibold text-amber-300">iFood: peça o código de entrega ao cliente</div>}
         </div>
         <div className="text-right">
           <div className="text-lg font-bold">{brl(p.pago ? p.total : p.cobrar)}</div>
@@ -481,20 +482,65 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
       </nav>
 
       {/* modal: entreguei */}
-      {entregando && <ModalEntregue p={entregando} proc={proc} onFechar={() => setEntregando(null)} onOk={(forma, valor) => { const p = entregando; setEntregando(null); rodar(() => marcarEntregue(token, p.id, { forma, valor }), "Entrega concluída!"); }} />}
+      {entregando && (
+        <ModalEntregue
+          p={entregando}
+          proc={proc}
+          onFechar={() => setEntregando(null)}
+          onOk={(forma, valor) => { const p = entregando; setEntregando(null); rodar(() => marcarEntregue(token, p.id, { forma, valor }), "Entrega concluída!"); }}
+          // iFood com entrega da casa: a janela fica aberta enquanto o iFood
+          // confere o código; só fecha quando a entrega foi aceita.
+          conferir={async (forma, valor, codigo) => {
+            const p = entregando;
+            let r: Awaited<ReturnType<typeof marcarEntregue>>;
+            try { r = await marcarEntregue(token, p.id, { forma, valor }, codigo); }
+            catch { return { ok: false, mensagem: "Sem resposta. Confira a internet e tente de novo." }; }
+            if (!r.ok) return r;
+            setEntregando(null);
+            setMsg("Entrega concluída!");
+            await recarregar();
+            setTimeout(() => setMsg(null), 3000);
+            return r;
+          }}
+        />
+      )}
       {/* modal: ler QR */}
       {scan && <ModalScan onFechar={() => setScan(false)} onLido={pegar} refManual={refManual} setRefManual={setRefManual} />}
     </div>
   );
 }
 
-function ModalEntregue({ p, proc, onFechar, onOk }: { p: EntregaBoy; proc: boolean; onFechar: () => void; onOk: (forma: string, valor: number) => void }) {
+type RespostaEntrega = { ok: true } | { ok: false; mensagem: string; motivo?: "errado" | "ifood" };
+
+function ModalEntregue({ p, proc, onFechar, onOk, conferir }: {
+  p: EntregaBoy; proc: boolean; onFechar: () => void; onOk: (forma: string, valor: number) => void;
+  conferir: (forma: string, valor: number, codigo: CodigoNaPorta) => Promise<RespostaEntrega>;
+}) {
   const semCobrar = p.pago || p.cobrar <= 0; // pago antes, ou o cupom do app cobriu tudo
   const [forma, setForma] = useState(semCobrar ? "Já pago" : (p.forma_pagamento && ["Dinheiro", "Cartão", "Pix"].includes(p.forma_pagamento) ? p.forma_pagamento : "Dinheiro"));
   const [valor, setValor] = useState(String(p.cobrar.toFixed(2)).replace(".", ","));
+  // iFood com entrega da casa: o cliente fala o código de entrega (aparece no
+  // app do iFood dele) e o iFood confere antes de fechar. `semCodigo` é a
+  // saída pra não ficar preso na porta: entrega e deixa marcado pra loja.
+  const [codigo, setCodigo] = useState("");
+  const [erro, setErro] = useState<{ mensagem: string; motivo?: "errado" | "ifood" } | null>(null);
+  const [semCodigo, setSemCodigo] = useState(false);
+  const [conferindo, setConferindo] = useState(false);
+  const numeros = codigo.replace(/\D/g, "");
+  const recebido = () => Number(valor.replace(",", ".")) || 0;
+  async function mandar(dados: CodigoNaPorta) {
+    if (conferindo) return;
+    setErro(null); setConferindo(true);
+    const r = await conferir(forma, recebido(), dados);
+    setConferindo(false);
+    if (r.ok) return; // a janela já fechou
+    setSemCodigo(false);
+    setErro({ mensagem: r.mensagem, motivo: r.motivo });
+  }
+  const fechar = () => { if (!conferindo) onFechar(); };
   return (
-    <div className="fixed inset-0 z-20 flex items-end bg-black/70" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }} onClick={onFechar}>
-      <div className="w-full rounded-t-cartao bg-painel-cartao p-5" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-20 flex items-end bg-black/70" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }} onClick={fechar}>
+      <div className="max-h-full w-full overflow-y-auto rounded-t-cartao bg-painel-cartao p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mb-1 text-lg font-bold">Entreguei #{p.numero} · {p.nome}</div>
         <div className="mb-3 text-sm text-texto-suave">Total {brl(p.total)}{p.pago ? " · já estava pago" : p.cupom ? ` · cupom ${p.cupom} · ${p.cobrar > 0 ? `receber ${brl(p.cobrar)}` : "nada a receber"}` : ""}</div>
         <div className="mb-3 grid grid-cols-2 gap-2">
@@ -515,8 +561,32 @@ function ModalEntregue({ p, proc, onFechar, onOk }: { p: EntregaBoy; proc: boole
             <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" className="w-full rounded-cartao border border-borda-forte bg-painel-fundo px-3 py-3 text-xl font-bold" />
           </div>
         )}
-        <button onClick={() => onOk(forma, Number(valor.replace(",", ".")) || 0)} disabled={proc} className="w-full rounded-cartao bg-emerald-600 py-3.5 text-base font-bold text-white disabled:opacity-50">✓ Confirmar entrega</button>
-        <button onClick={onFechar} className="btn-mini mt-2 w-full">Cancelar</button>
+        {!p.codigo_ifood ? (
+          <button onClick={() => onOk(forma, recebido())} disabled={proc} className="w-full rounded-cartao bg-emerald-600 py-3.5 text-base font-bold text-white disabled:opacity-50">✓ Confirmar entrega</button>
+        ) : semCodigo ? (
+          <div className="rounded-cartao border border-borda-forte p-3">
+            <p className="font-bold">Entregar sem conferir o código?</p>
+            <p className="mt-1 text-sm text-texto-suave">Use só se o cliente não tiver o código ou se o iFood não responder. O pedido fica marcado como &quot;entregue sem código&quot; pra loja ver.</p>
+            <button onClick={() => mandar({ semCodigo: erro?.motivo === "ifood" ? "ifood" : "cliente" })} disabled={conferindo} className="mt-3 min-h-11 w-full rounded-cartao bg-aviso-fundo py-3 text-base font-bold text-aviso-texto disabled:opacity-50">{conferindo ? "Enviando…" : "Entregar sem código"}</button>
+            <button onClick={() => setSemCodigo(false)} disabled={conferindo} className="btn-mini mt-2 w-full">← Voltar pro código</button>
+          </div>
+        ) : (
+          <>
+            <div className="mb-3">
+              <label htmlFor="codigo-ifood" className="text-xs font-semibold text-texto-suave">Código de entrega do iFood</label>
+              <input id="codigo-ifood" value={codigo} onChange={(e) => { setCodigo(e.target.value.replace(/\D/g, "").slice(0, 8)); setErro(null); }} inputMode="numeric" autoComplete="off" placeholder="0000" aria-describedby="codigo-ifood-ajuda" aria-invalid={erro?.motivo === "errado"} className="w-full rounded-cartao border border-borda-forte bg-painel-fundo px-3 py-3 text-center font-numero text-3xl font-bold tracking-[0.3em]" />
+              <p id="codigo-ifood-ajuda" className="mt-1 text-xs text-texto-fraco">Peça ao cliente: o código aparece no app do iFood dele, no pedido.</p>
+            </div>
+            {erro && (
+              <p role="alert" className="mb-3 rounded-controle bg-aviso-fundo px-3 py-2 text-sm font-semibold text-aviso-texto">
+                {erro.mensagem}{erro.motivo === "ifood" ? " Se continuar assim, toque em \"Entregar sem o código\"." : ""}
+              </p>
+            )}
+            <button onClick={() => mandar({ codigo: numeros })} disabled={conferindo || numeros.length < 4} className="w-full rounded-cartao bg-emerald-600 py-3.5 text-base font-bold text-white disabled:opacity-50">{conferindo ? "Conferindo com o iFood…" : "✓ Conferir código e entregar"}</button>
+            <button onClick={() => setSemCodigo(true)} disabled={conferindo} className="btn-mini mt-2 w-full">Entregar sem o código</button>
+          </>
+        )}
+        <button onClick={fechar} disabled={conferindo} className="btn-mini mt-2 w-full">Cancelar</button>
       </div>
     </div>
   );

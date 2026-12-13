@@ -9,15 +9,17 @@ import { Icone } from "@/components/icone";
 import { Janela } from "@/components/janela";
 import { BotaoAcao } from "@/components/enviar";
 import { avisar, confirmar, perguntar } from "@/components/dialogo";
-import type { ResumoIfood } from "@/lib/ifood/pedido";
+import type { EntregaIfood, ResumoIfood } from "@/lib/ifood/pedido";
 import type { MotivoCancelamento } from "@/lib/ifood/api";
-import { cancelarIfoodSoAqui, cancelarPedidoIfood, motivosCancelamentoIfood, responderDisputaIfood } from "./ifood-actions";
+import { cancelarIfoodSoAqui, cancelarPedidoIfood, conferirCodigoEntregaIfood, motivosCancelamentoIfood, responderDisputaIfood } from "./ifood-actions";
 
 /** O resumo guardado no pedido + o que os avisos do iFood foram juntando. */
 export type DadosIfood = Partial<ResumoIfood> & {
   cancelamento?: { motivo?: string; pedidoEm?: string; recusado?: string } | null;
   disputa?: { id?: string; acao?: string; mensagem?: string; expiraEm?: string | null; aberta?: boolean; resultado?: string } | null;
   entregadorIfood?: { nome?: string; veiculo?: string } | null;
+  /** Entrega da casa: o código de entrega do cliente foi conferido com o iFood? */
+  entrega?: EntregaIfood | null;
 };
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -110,6 +112,7 @@ export function BlocoIfood({ pedidoId, numero, tipo, status, dados }: { pedidoId
           {tipo === "entrega" && MODO_ENTREGA[(d.modoEntrega ?? "").toUpperCase()] && <div className="text-xs text-texto-suave">{MODO_ENTREGA[(d.modoEntrega ?? "").toUpperCase()]}</div>}
           {d.entregadorIfood?.nome && <div className="mt-1 text-sm">Vem buscar: <b>{d.entregadorIfood.nome}</b>{VEICULO[(d.entregadorIfood.veiculo ?? "").toUpperCase()] ? ` (${VEICULO[(d.entregadorIfood.veiculo ?? "").toUpperCase()]})` : ""}</div>}
         </div>
+        {tipo === "entrega" && d.entregaPor === "loja" && status !== "cancelado" && <CodigoEntrega pedidoId={pedidoId} status={status} entrega={d.entrega} />}
         {d.localizador && (
           <div className="rounded-controle bg-superficie-suave p-3">
             <div className="rotulo">Pra ligar pro cliente</div>
@@ -171,6 +174,73 @@ export function BlocoIfood({ pedidoId, numero, tipo, status, dados }: { pedidoId
         </p>
       )}
       {d.obsEntrega && <p className="mt-3 text-sm"><span className="rotulo">Observação da entrega</span><br />{d.obsEntrega}</p>}
+    </div>
+  );
+}
+
+const SEM_CODIGO: Record<string, string> = {
+  cliente: "O entregador informou que o cliente não tinha o código.",
+  ifood: "O iFood não respondeu na hora da entrega.",
+  app: "O app do entregador estava numa versão antiga, sem o campo do código.",
+};
+
+// Entrega da casa: o cliente fala na porta o código de entrega (aparece no app
+// do iFood dele) e o iFood confere. Aqui a loja vê se a entrega foi confirmada
+// com código ou não, e pode conferir ela mesma (boy sem o app, ou que entregou
+// "sem código" e passou o código depois).
+function CodigoEntrega({ pedidoId, status, entrega }: { pedidoId: string; status: string; entrega: EntregaIfood | null | undefined }) {
+  const router = useRouter();
+  const [codigo, setCodigo] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const erradas = Number(entrega?.erradas) || 0;
+
+  async function conferir() {
+    setErro(null);
+    const r = await conferirCodigoEntregaIfood(pedidoId, codigo);
+    if (!r.ok) { setErro(r.mensagem); router.refresh(); return; }
+    setCodigo("");
+    router.refresh();
+    if (status !== "entregue") void avisar("Código conferido. O iFood conclui o pedido em alguns segundos e ele passa pra \"entregue\" sozinho.");
+  }
+
+  if (entrega?.conferidoEm) {
+    return (
+      <div className="rounded-controle bg-superficie-suave p-3">
+        <div className="rotulo">Código de entrega do cliente</div>
+        <span className="pilula pilula-ok">entrega confirmada com código</span>
+        <div className="mt-1 text-xs text-texto-suave">Conferido com o iFood {entrega.conferidoPor === "loja" ? "pela loja" : "pelo entregador"}{hhmm(entrega.conferidoEm) ? ` às ${hhmm(entrega.conferidoEm)}` : ""}.</div>
+      </div>
+    );
+  }
+
+  const semCodigo = entrega?.semCodigo ? SEM_CODIGO[entrega.semCodigo] ?? "Entregue sem conferir o código." : null;
+  return (
+    <div className="rounded-controle bg-superficie-suave p-3">
+      <div className="rotulo">Código de entrega do cliente</div>
+      {semCodigo ? (
+        <>
+          <span className="pilula pilula-urgente">entregue sem código</span>
+          <div className="mt-1 text-sm">{semCodigo}{hhmm(entrega?.semCodigoEm) ? ` (${hhmm(entrega?.semCodigoEm)})` : ""}</div>
+        </>
+      ) : status === "entregue" ? (
+        <>
+          <span className="pilula pilula-neutra">entregue sem conferir o código</span>
+          <div className="mt-1 text-sm">O pedido foi marcado como entregue sem o código do cliente.</div>
+        </>
+      ) : (
+        <div className="text-sm">Ainda não conferido. O entregador pede o código ao cliente na porta e digita no app dele.</div>
+      )}
+      {erradas > 0 && <div className="mt-1 text-xs font-semibold text-urgente-texto">{erradas === 1 ? "1 código errado foi digitado." : `${erradas} códigos errados foram digitados.`}</div>}
+      <div className="mt-2 text-xs text-texto-suave">
+        {status === "entregue"
+          ? "Sem o código, o iFood encerra o pedido sozinho em cerca de 4 horas. Conseguiu o código com o cliente? Digite aqui:"
+          : "Entregador sem o app? Digite aqui o código que o cliente falou:"}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <input aria-label="Código de entrega que o cliente falou" value={codigo} onChange={(e) => { setCodigo(e.target.value.replace(/\D/g, "").slice(0, 8)); setErro(null); }} inputMode="numeric" autoComplete="off" placeholder="0000" className="campo w-28 text-center font-numero font-semibold" />
+        <BotaoAcao aoClicar={conferir} disabled={codigo.length < 4} className="btn-mini">Conferir código</BotaoAcao>
+      </div>
+      {erro && <p role="alert" className="mt-2 rounded-controle bg-urgente-fundo p-2 text-sm text-urgente-texto">{erro}</p>}
     </div>
   );
 }

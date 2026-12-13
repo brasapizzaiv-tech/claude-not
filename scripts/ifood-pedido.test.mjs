@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assinaturaConfere } from "../src/lib/ifood/assinatura.ts";
-import { lerPedidoIfood, proximoStatus, passosParaIfood } from "../src/lib/ifood/pedido.ts";
+import { lerPedidoIfood, proximoStatus, passosParaIfood, temCodigoEntrega, pedeCodigoEntrega, limparCodigoEntrega, codigoConfere } from "../src/lib/ifood/pedido.ts";
 
 // Vetor de teste da documentação do iFood (Validação de assinatura).
 const CORPO = '{"code":"PLC","createdAt":"2023-02-20T18:19:03.20162269Z","fullCode":"PLACED","id":"a38ba215-f949-4b2c-982a-0582a9d0c10e","merchantId":"cad65e8f-6fc6-438a-b159-e64a902a6b9a","orderId":"2c97e104-35ed-4c18-85d7-854a40b6b9e3"}';
@@ -172,4 +172,49 @@ test("entrega com taxa de serviço do iFood: continua dentro da taxa", () => {
   assert.equal(p.taxa, 7.99);
   assert.equal(p.total, 43.99);
   assert.equal(p.aCobrar, 0);
+});
+
+// ---------- código de entrega (entrega da casa) ----------
+
+const daCasa = { origem: "ifood", ifood: { entregaPor: "loja" } };
+
+test("código de entrega: só pedido do iFood que a casa entrega tem", () => {
+  assert.equal(temCodigoEntrega(daCasa), true);
+  assert.equal(pedeCodigoEntrega(daCasa), true);
+  // Entregador do iFood, retirada (entregaPor vazio), pedido do app da casa e pedido sem resumo: como sempre foi.
+  assert.equal(pedeCodigoEntrega({ origem: "ifood", ifood: { entregaPor: "ifood" } }), false);
+  assert.equal(pedeCodigoEntrega({ origem: "ifood", ifood: { entregaPor: null } }), false);
+  assert.equal(pedeCodigoEntrega({ origem: "app", ifood: null }), false);
+  assert.equal(pedeCodigoEntrega({ origem: "app", ifood: { entregaPor: "loja" } }), false);
+  assert.equal(pedeCodigoEntrega({ origem: "ifood", ifood: null }), false);
+  assert.equal(pedeCodigoEntrega({}), false);
+});
+
+test("código de entrega: conferido não pede de novo; errado e sem código continuam pedindo", () => {
+  const conferido = { origem: "ifood", ifood: { entregaPor: "loja", entrega: { conferidoEm: "2026-12-12T23:10:00Z", conferidoPor: "entregador" } } };
+  assert.equal(pedeCodigoEntrega(conferido), false);
+  assert.equal(temCodigoEntrega(conferido), true);
+  assert.equal(pedeCodigoEntrega({ origem: "ifood", ifood: { entregaPor: "loja", entrega: { erradas: 2 } } }), true);
+  assert.equal(pedeCodigoEntrega({ origem: "ifood", ifood: { entregaPor: "loja", entrega: { semCodigo: "cliente" } } }), true);
+});
+
+test("código de entrega: o que foi digitado vira só números (4 a 8)", () => {
+  assert.equal(limparCodigoEntrega("9999"), "9999");
+  assert.equal(limparCodigoEntrega(" 65 43-21 "), "654321");
+  assert.equal(limparCodigoEntrega("0042"), "0042");
+  assert.equal(limparCodigoEntrega("123"), null);
+  assert.equal(limparCodigoEntrega("123456789"), null);
+  assert.equal(limparCodigoEntrega("12a4"), null);
+  assert.equal(limparCodigoEntrega(""), null);
+  assert.equal(limparCodigoEntrega(null), null);
+});
+
+test("código de entrega: a resposta do iFood (o guia diz valid, a referência diz success)", () => {
+  assert.equal(codigoConfere({ valid: true }), true);
+  assert.equal(codigoConfere({ success: true }), true);
+  assert.equal(codigoConfere({ valid: false }), false);
+  assert.equal(codigoConfere({ success: false }), false);
+  assert.equal(codigoConfere({ valid: "true" }), false);
+  assert.equal(codigoConfere({}), false);
+  assert.equal(codigoConfere(null), false);
 });
