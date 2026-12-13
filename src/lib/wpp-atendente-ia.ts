@@ -24,6 +24,7 @@ import {
   montarConversa, perguntaDaVez, vezesPendentes,
   type DadosDaCasa, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
 } from "@/lib/wpp-atendente";
+import { semMeioEmoji } from "@/lib/wpp-estudo";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -123,8 +124,9 @@ async function perguntar(client: Anthropic, sistema: string, conversa: string): 
       max_tokens: 4000,
       output_config: { effort: "medium", format: { type: "json_schema", schema: ESQUEMA_ATENDENTE } },
       // As instruções e o cardápio são iguais pra todos os clientes da rodada.
-      system: [{ type: "text", text: sistema, cache_control: { type: "ephemeral" } }],
-      messages: [{ role: "user", content: conversa }],
+      // Texto cortado no meio de um emoji faz a IA recusar o pedido inteiro.
+      system: [{ type: "text", text: semMeioEmoji(sistema), cache_control: { type: "ephemeral" } }],
+      messages: [{ role: "user", content: semMeioEmoji(conversa) }],
     });
     uso = {
       entrada: r.usage.input_tokens ?? 0, saida: r.usage.output_tokens ?? 0,

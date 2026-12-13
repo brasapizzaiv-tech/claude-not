@@ -7,7 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   ESQUEMA_RESUMO, MINIMO_TROCAS, MODELO_ESTUDO, custoEstudo, instrucoesLeitura, instrucoesResumo, lerProposta,
-  montarPedidoDoResumo, prepararEstudo,
+  montarPedidoDoResumo, prepararEstudo, semMeioEmoji,
   type EstadoEstudo, type MsgEstudo, type Preparo, type UsoEstudo,
 } from "@/lib/wpp-estudo";
 
@@ -88,8 +88,8 @@ async function chamar(client: Anthropic, p: { sistema: string; conteudo: string;
       model: MODELO_ESTUDO,
       max_tokens: p.maxTokens,
       output_config: p.json ? { effort: p.esforco, format: { type: "json_schema", schema: ESQUEMA_RESUMO } } : { effort: p.esforco },
-      system: p.sistema,
-      messages: [{ role: "user", content: p.conteudo }],
+      system: semMeioEmoji(p.sistema),
+      messages: [{ role: "user", content: semMeioEmoji(p.conteudo) }],
     }, { timeout: p.tempoMs, maxRetries: 0 });
     const r = await stream.finalMessage();
     uso = { entrada: (r.usage.input_tokens ?? 0) + (r.usage.cache_read_input_tokens ?? 0) + (r.usage.cache_creation_input_tokens ?? 0), saida: r.usage.output_tokens ?? 0 };

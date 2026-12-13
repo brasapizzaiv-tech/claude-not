@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   textosDeTransmissao, montarTrocas, mascarar, textoDaTroca, prepararEstudo, lerProposta, montarPedidoDoResumo, custoEstudo,
-  instrucoesLeitura, instrucoesResumo, chaveTexto, JANELA_RESPOSTA_MS,
+  instrucoesLeitura, instrucoesResumo, chaveTexto, JANELA_RESPOSTA_MS, semMeioEmoji,
 } from "../src/lib/wpp-estudo.ts";
 import { montarConhecimento } from "../src/lib/wpp-atendente.ts";
 
@@ -158,4 +158,18 @@ test("a atendente lê o jeito aprovado depois das regras do dono, e só quando e
   const com = montarConhecimento({ ...base, jeito: "Cumprimente com \"Oi, tudo bem?\"." });
   assert.ok(com.startsWith(sem));
   assert.match(com, /## Jeito da casa[^\n]*\n[^\n]*vale o de cima\.\n\nCumprimente com "Oi, tudo bem\?"\.$/);
+});
+
+test("texto cortado no meio de um emoji não deixa metade solta (a IA recusava o pedido inteiro)", () => {
+  // O corte de 400 letras cai entre as duas metades do emoji.
+  const cliente = "a".repeat(399) + "😀 e continua";
+  const s = textoDaTroca({ telefone: "A", em: T0, antes: "b".repeat(159) + "🍕 mais", cliente, loja: "c".repeat(649) + "🙂 fim", usos: 1 }, 1);
+  assert.ok(s.isWellFormed(), "sem metade de emoji");
+  assert.doesNotThrow(() => JSON.parse(JSON.stringify({ t: s })));
+  assert.ok(!/\\ud[89a-f]/i.test(JSON.stringify(s)));
+  // Mesmo tamanho de antes (as partes da amostra não mudam de lugar) e emoji inteiro continua.
+  assert.equal(semMeioEmoji("ab\uD83D").length, 3);
+  assert.equal(semMeioEmoji("ab\uD83D"), "ab ");
+  assert.equal(semMeioEmoji("\uDE00ab"), " ab");
+  assert.equal(semMeioEmoji("oi 😀🍕 tudo bem?"), "oi 😀🍕 tudo bem?");
 });

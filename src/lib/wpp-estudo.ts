@@ -147,6 +147,13 @@ export function mascarar(texto: string): string {
     .replace(/\b\d{10,}\b/g, "[número]");
 }
 
+/**
+ * Emoji é guardado em duas metades; cortar um texto no meio de um deixa uma
+ * metade solta, e a IA recusa o pedido inteiro ("not valid JSON"). Troca a
+ * metade solta por um espaço (mesmo tamanho: o texto não muda de comprimento).
+ */
+export const semMeioEmoji = (t: string) => t.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, " ");
+
 const corta = (t: string, max: number) => (t.length > max ? `${t.slice(0, max).trimEnd()}…` : t);
 
 const dataHora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -156,7 +163,7 @@ export function textoDaTroca(t: Troca, n: number): string {
   const L = [`### Troca ${n} — ${dataHora.format(new Date(t.em)).replace(/,/g, "")}${t.usos >= 3 ? ` (a loja respondeu exatamente isto em ${t.usos} conversas)` : ""}`];
   if (t.antes) L.push(`Loja, antes: ${corta(mascarar(t.antes), 160)}`);
   L.push(`Cliente: ${corta(mascarar(t.cliente), 400)}`, `Loja: ${corta(mascarar(t.loja), 650)}`);
-  return L.join("\n");
+  return semMeioEmoji(L.join("\n"));
 }
 
 export type Preparo = {
