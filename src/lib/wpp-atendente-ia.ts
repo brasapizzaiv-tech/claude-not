@@ -24,9 +24,11 @@ import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import {
   ESQUEMA_ATENDENTE, MAX_CORRECOES, MODELO_ATENDENTE, VALIDADE_MS, custoAtendente, decidirEnvio, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho,
   montarConhecimento, montarConversa, montarCorrecoes, perguntaDaVez, vezesPendentes,
-  type Assunto, type DadosDaCasa, type Envio, type ModoIA, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
+  type Assunto, type DadosDaCasa, type DiaPublicado, type Envio, type MarmitaDoDia, type ModoIA, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
 } from "@/lib/wpp-atendente";
 import { mascarar, semMeioEmoji } from "@/lib/wpp-estudo";
+import { marcasDoDia, MARMITAS, type Marmitas, type QualMarmita } from "@/lib/marmitas-marcas";
+import { addDiasIso, diaSemanaIso } from "@/lib/dia-cardapio";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -37,23 +39,82 @@ const JUNTAS = 4;             // chamadas à IA ao mesmo tempo
 const TEMPO_MAX_MS = 75_000;  // depois disso não começa outra (a rotina tem 120 s)
 const JANELA_MS = 30 * 3600_000;
 
+const diaSP = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+const DIA_SEMANA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+const emLinhas = (t: string | null | undefined) => (t ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+
+type LinhaDoDia = { data: string; proteinas: string | null; carboidratos: string | null; especial: string | null; marmitas: Marmitas | null; fora_do_buffet: string[] | null };
+type GrupoMarmita = { item_id: string; nome: string; min: number | null; max: number | null; cardapio_fonte: string | null; cardapio_marmita: QualMarmita | null };
+
+/**
+ * O cardápio do dia que a IA pode citar: hoje (mesmo sem publicação, pra ela
+ * saber que não tem) e o próximo dia publicado. As marmitas saem do próprio
+ * cardápio publicado e das marcações de cada prato (a mesma regra da sincronia
+ * do link, marmitas-marcas.ts), com a regra de escolha do grupo no cadastro.
+ * Casa sem cardápio do dia e sem marmita ligada a ele: lista vazia.
+ */
+function cardapioDoDia(rows: LinhaDoDia[], hoje: string, grupos: GrupoMarmita[], itens: Map<string, { nome: string; preco: number }>): DiaPublicado[] {
+  const ligados = grupos.filter((g) => g.cardapio_marmita && itens.has(g.item_id));
+  if (rows.length === 0 && ligados.length === 0) return [];
+  const rotulo = (data: string) => {
+    const [, m, d] = data.split("-");
+    const base = `${DIA_SEMANA[diaSemanaIso(data)]} ${d}/${m}`;
+    return data === hoje ? `Hoje, ${base}` : data === addDiasIso(hoje, 1) ? `Amanhã, ${base}` : base[0].toUpperCase() + base.slice(1);
+  };
+  const umDia = (r: LinhaDoDia): DiaPublicado => {
+    const prot = emLinhas(r.proteinas), carb = emLinhas(r.carboidratos);
+    const fora = new Set(r.fora_do_buffet ?? []);
+    const dow = diaSemanaIso(r.data);
+    const marcas = marcasDoDia(r.marmitas, [...prot, ...carb], dow);
+    const marmitas: MarmitaDoDia[] = [];
+    for (const { k, soSabado } of MARMITAS) {
+      if (soSabado && dow !== 6) continue;
+      const gCarne = ligados.find((g) => g.cardapio_marmita === k && g.cardapio_fonte === "proteinas");
+      const gPratos = ligados.find((g) => g.cardapio_marmita === k && g.cardapio_fonte === "carboidratos" && (!gCarne || g.item_id === gCarne.item_id));
+      const itemId = (gCarne ?? gPratos)?.item_id;
+      const item = itemId ? itens.get(itemId) : null;
+      if (!item) continue;
+      const vai = new Set(marcas[k]);
+      const carnes = prot.filter((n) => vai.has(n)), pratos = carb.filter((n) => vai.has(n));
+      // Marmita sem nenhum prato marcado nesse dia (a "Do Dia" antes de a cozinha marcar): não dá pra dizer o que tem.
+      if (carnes.length === 0 && pratos.length === 0) continue;
+      marmitas.push({
+        nome: item.nome, preco: item.preco > 0 ? item.preco : null,
+        carnes, maxCarnes: Math.max(1, Number(gCarne?.max) || 1),
+        pratos, minPratos: Math.max(0, Number(gPratos?.min) || 0), maxPratos: Math.max(1, Number(gPratos?.max) || 1),
+        extras: grupos.filter((g) => g.item_id === itemId && g.cardapio_fonte !== "proteinas" && g.cardapio_fonte !== "carboidratos").map((g) => g.nome.trim().replace(/[?.:]+$/, "")).filter(Boolean),
+      });
+    }
+    return { rotulo: rotulo(r.data), buffet: { carnes: prot.filter((n) => !fora.has(n)), acompanhamentos: carb.filter((n) => !fora.has(n)), especial: emLinhas(r.especial) }, marmitas };
+  };
+  const out: DiaPublicado[] = [];
+  const deHoje = rows.find((r) => r.data === hoje);
+  out.push(deHoje ? umDia(deHoje) : { rotulo: rotulo(hoje), buffet: null, marmitas: [] });
+  const proximo = rows.find((r) => r.data > hoje);
+  if (proximo) out.push(umDia(proximo));
+  return out;
+}
+
 /** Tudo que a IA sabe sobre a casa, lido do cadastro na hora. */
 export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: string | null; jeito: string | null }, agora = Date.now()): Promise<{ dados: DadosDaCasa; situacao: string }> {
   const [
     { data: empresa }, { data: cfg }, { data: areas }, { data: cats }, { data: itens },
-    { data: grupos }, opcoes, { data: tamanhos }, { data: sabores }, { data: saborPrecos }, { data: cfgPizzas },
+    { data: grupos }, opcoes, { data: tamanhos }, { data: sabores }, { data: saborPrecos }, { data: cfgPizzas }, { data: doDiaRows },
   ] = await Promise.all([
     admin.from("empresas").select("nome, nome_curto").eq("id", emp).maybeSingle(),
     admin.from("delivery_config").select("origem_endereco, taxa_base, preco_km, raio_max_km, tempo_preparo_min, aberto, config, aviso").eq("empresa_id", emp).maybeSingle(),
     admin.from("delivery_areas").select("nome, valor").eq("ativo", true).eq("empresa_id", emp).order("ordem"),
     admin.from("pdv_categorias").select("nome, ordem, horarios, canal_app, disponivel").eq("empresa_id", emp).order("ordem"),
     admin.from("pdv_itens").select("id, nome, categoria, preco, promo_preco, descricao, horarios, combo").eq("ativo", true).eq("canal_app", true).eq("disponivel", true).eq("empresa_id", emp).order("ordem", { nullsFirst: false }).order("nome").limit(1000),
-    admin.from("pdv_item_grupos").select("id, item_id, min, max, permite_repetir, media").eq("empresa_id", emp).limit(1000),
+    admin.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem, cardapio_fonte, cardapio_marmita").eq("empresa_id", emp).order("ordem").limit(1000),
     buscarTodas<{ grupo_id: string; preco: number }>((de, ate) => admin.from("pdv_item_opcoes").select("grupo_id, preco").eq("ativo", true).eq("empresa_id", emp).order("id").range(de, ate)),
     admin.from("pdv_pizza_tamanhos").select("id, nome, max_sabores, fatias").eq("empresa_id", emp).order("ordem"),
     admin.from("pdv_pizza_sabores").select("id, nome, em_falta_ate").eq("ativo", true).eq("empresa_id", emp).order("ordem").limit(1000),
     buscarTodas<{ sabor_id: string; tamanho_id: string; preco: number }>((de, ate) => admin.from("pdv_pizza_sabor_precos").select("sabor_id, tamanho_id, preco").eq("empresa_id", emp).order("sabor_id").order("tamanho_id").range(de, ate)).then((data) => ({ data })),
     admin.from("pdv_config").select("chave, valor").eq("empresa_id", emp).like("chave", "pizzas_%"),
+    // Cardápio do dia publicado: hoje e os próximos dias (a cozinha publica a véspera).
+    admin.from("cardapio_dia").select("data, proteinas, carboidratos, especial, marmitas, fora_do_buffet")
+      .eq("empresa_id", emp).eq("publicado", true).gte("data", diaSP(agora)).lte("data", addDiasIso(diaSP(agora), 3)).order("data").limit(4),
   ]);
 
   const e = (empresa ?? {}) as { nome?: string | null; nome_curto?: string | null };
@@ -103,6 +164,10 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
       : { modo: "distancia", base: Number(c.taxa_base) || 0, porKm: Number(c.preco_km) || 0, raioKm: Number(c.raio_max_km) > 0 ? Number(c.raio_max_km) : null },
     aviso: c.aviso ?? null,
     cardapio,
+    doDia: cardapioDoDia(
+      (doDiaRows as LinhaDoDia[] | null) ?? [], diaSP(agora),
+      (grupos as GrupoMarmita[] | null) ?? [], new Map(linhas.filter((i) => !i.combo).map((i) => [i.id, { nome: i.nome, preco: i.preco }])),
+    ),
     pizzas: tams.length ? { quando: resumoHorarios(pizzasCfg.horarios), ligadas: pizzasCfg.disponivel, tamanhos: tams, sabores: saboresOk.map((s) => s.nome) } : null,
     daCasa: sabe.daCasa,
     jeito: sabe.jeito,

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
   vezesPendentes, contaComoMensagem, textoDaMensagem, diasPorExtenso, montarConhecimento, montarConversa,
   instrucoesAtendente, lerRascunho, custoAtendente, resumoRascunhos, perguntaDaVez, respostasDaEquipe, ESQUEMA_ATENDENTE, ASSUNTOS,
-  decidirEnvio, montarCorrecoes, lerAssuntosLiberados, lerModoIA, ASSUNTOS_SEGUROS, MAX_ENVIOS_DIA, MAX_CORRECOES,
+  decidirEnvio, montarCorrecoes, montarCardapioDoDia, lerAssuntosLiberados, lerModoIA, ASSUNTOS_SEGUROS, MAX_ENVIOS_DIA, MAX_CORRECOES,
 } from "../src/lib/wpp-atendente.ts";
 
 // Sábado 13/12/2026, 19:00 em São Paulo = 22:00 UTC.
@@ -341,4 +341,39 @@ test("resumo: corrigida conta como avaliada (não como boa) e as enviadas são c
   assert.equal(r.geral.corrigidas, 1);
   assert.equal(r.geral.pctBoas, 33);
   assert.equal(r.geral.enviadas, 2);
+});
+
+// ---------------------------------------------------------------- cardápio do dia
+
+test("cardápio do dia: buffet e marmitas separados, com a regra de escolha de cada marmita", () => {
+  assert.equal(montarCardapioDoDia(undefined), "");
+  assert.equal(montarCardapioDoDia([]), "", "casa sem cardápio do dia não ganha o bloco");
+  const t = montarCardapioDoDia([
+    { rotulo: "Hoje, domingo 13/12", buffet: null, marmitas: [] },
+    {
+      rotulo: "Amanhã, segunda-feira 14/12",
+      buffet: { carnes: ["Frango grelhado", "Bife acebolado"], acompanhamentos: ["Arroz branco", "Feijão"], especial: ["Pastel de doce de leite"] },
+      marmitas: [
+        { nome: "Marmita Tradicional", preco: 37, carnes: ["Frango grelhado", "Bife acebolado"], maxCarnes: 1, pratos: ["Arroz branco", "Feijão", "Massa penne"], minPratos: 1, maxPratos: 4, extras: ["Deseja Salada", "Adicionais"] },
+        { nome: "Marmita do Dia", preco: null, carnes: ["Frango grelhado"], maxCarnes: 2, pratos: ["Arroz branco"], minPratos: 0, maxPratos: 4, extras: [] },
+      ],
+    },
+  ]);
+  assert.match(t, /cardápios DIFERENTES/);
+  assert.match(t, /### Hoje, domingo 13\/12\nSem cardápio publicado/);
+  assert.match(t, /### Amanhã, segunda-feira 14\/12\nBuffet do restaurante \(salão\):\n- Carnes: Frango grelhado, Bife acebolado\.\n- Acompanhamentos: Arroz branco, Feijão\.\n- Especial do dia: Pastel de doce de leite\./);
+  assert.match(t, /Marmita Tradicional \(R\$ 37,00\):\n- Pratos quentes, o cliente escolhe de 1 a 4: Arroz branco, Feijão, Massa penne\.\n- Carne, o cliente escolhe 1: Frango grelhado, Bife acebolado\.\n- No link ainda dá para escolher: Deseja Salada, Adicionais\./);
+  assert.match(t, /Marmita do Dia:\n- Pratos quentes, o cliente escolhe até 4: Arroz branco\.\n- Carne, o cliente escolhe até 2: Frango grelhado\./);
+  // Entra no que a IA sabe, antes das regras escritas pelo dono.
+  const tudo = montarConhecimento({ ...CASA, doDia: [{ rotulo: "Hoje, segunda-feira 14/12", buffet: { carnes: ["Frango"], acompanhamentos: [], especial: [] }, marmitas: [] }] });
+  assert.ok(tudo.indexOf("## Cardápio do dia") > 0 && tudo.indexOf("## Cardápio do dia") < tudo.indexOf("## Regras e informações da casa"));
+  assert.match(tudo, /Marmitas: nenhuma com pratos definidos/);
+  assert.ok(!montarConhecimento(CASA).includes("## Cardápio do dia"));
+});
+
+test("instruções: cardápio do dia separa buffet de marmita e não inventa dia sem publicação", () => {
+  const t = instrucoesAtendente("Brasa");
+  assert.match(t, /buffet do restaurante e as marmitas têm cardápios diferentes/);
+  assert.match(t, /sem cardápio publicado/);
+  assert.match(t, /Marmita se pede pelo link/);
 });
