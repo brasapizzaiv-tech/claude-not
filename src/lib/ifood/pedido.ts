@@ -308,6 +308,8 @@ export type EntregaIfood = {
   semCodigoEm?: string | null;
   /** Quantos códigos digitados o iFood recusou. */
   erradas?: number;
+  /** Quantas vezes não deu pra conferir (iFood fora do ar ou sem responder). */
+  semResposta?: number;
 };
 
 type PedidoDoCodigo = { origem?: unknown; ifood?: unknown };
@@ -321,6 +323,16 @@ export function temCodigoEntrega(p: PedidoDoCodigo): boolean {
 /** Falta conferir o código do cliente com o iFood (ainda não foi conferido). */
 export function pedeCodigoEntrega(p: PedidoDoCodigo): boolean {
   return temCodigoEntrega(p) && !entregaDe(p)?.entrega?.conferidoEm;
+}
+
+/**
+ * Já houve tentativa de conferir (código que o iFood recusou, ou iFood sem
+ * responder)? O entregador só pode entregar sem código depois de tentar
+ * (decisão do Rafael, 12/12/2026).
+ */
+export function tentouCodigoEntrega(p: PedidoDoCodigo): boolean {
+  const e = entregaDe(p)?.entrega;
+  return (Number(e?.erradas) || 0) + (Number(e?.semResposta) || 0) > 0;
 }
 
 /** O código como a pessoa digitou, só com os números (4 a 8). Null = não é um código. */

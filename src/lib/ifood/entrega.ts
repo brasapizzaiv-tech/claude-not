@@ -36,7 +36,13 @@ async function anotar(db: Db, p: PedidoDoCodigo, muda: (atual: EntregaIfood) => 
 export async function conferirCodigoEntrega(db: Db, p: PedidoDoCodigo, digitado: string, por: "entregador" | "loja"): Promise<ResultadoCodigo> {
   const codigo = limparCodigoEntrega(digitado);
   if (!codigo) return { ok: false, motivo: "errado", mensagem: CODIGO_FORMATO };
-  if (!p.ifood_pedido_id || !ifoodConfigurado()) return { ok: false, motivo: "ifood", mensagem: CODIGO_SEM_IFOOD };
+  // Não deu pra conferir: conta como tentativa (é ela que libera o "entregar
+  // sem código" no app do entregador, pra ele não ficar preso na porta).
+  const semResposta = async (): Promise<ResultadoCodigo> => {
+    try { await anotar(db, p, (a) => ({ ...a, semResposta: (Number(a.semResposta) || 0) + 1 })); } catch { /* a tela libera pelo motivo */ }
+    return { ok: false, motivo: "ifood", mensagem: CODIGO_SEM_IFOOD };
+  };
+  if (!p.ifood_pedido_id || !ifoodConfigurado()) return semResposta();
   let confere: boolean;
   try {
     confere = await verificarCodigoEntrega(p.ifood_pedido_id, codigo);
@@ -46,7 +52,7 @@ export async function conferirCodigoEntrega(db: Db, p: PedidoDoCodigo, digitado:
     const recusou = e instanceof ErroIfood && (e.status === 400 || e.status === 422);
     if (!recusou) {
       await registrarErro("ifood:codigo-entrega", e, { pedido: p.id, por, status: e instanceof ErroIfood ? e.status : null }, p.empresa_id ?? null);
-      return { ok: false, motivo: "ifood", mensagem: CODIGO_SEM_IFOOD };
+      return semResposta();
     }
     confere = false;
   }

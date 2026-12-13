@@ -525,6 +525,9 @@ function ModalEntregue({ p, proc, onFechar, onOk, conferir }: {
   const [codigo, setCodigo] = useState("");
   const [erro, setErro] = useState<{ mensagem: string; motivo?: "errado" | "ifood" } | null>(null);
   const [semCodigo, setSemCodigo] = useState(false);
+  // "Entregar sem o código" só aparece depois de uma tentativa: um código que
+  // não conferiu ou o iFood sem responder (nesta janela ou numa anterior).
+  const [tentou, setTentou] = useState(p.codigo_ifood_tentou);
   const [conferindo, setConferindo] = useState(false);
   const numeros = codigo.replace(/\D/g, "");
   const recebido = () => Number(valor.replace(",", ".")) || 0;
@@ -535,6 +538,7 @@ function ModalEntregue({ p, proc, onFechar, onOk, conferir }: {
     setConferindo(false);
     if (r.ok) return; // a janela já fechou
     setSemCodigo(false);
+    if (dados.codigo && r.motivo) setTentou(true);
     setErro({ mensagem: r.mensagem, motivo: r.motivo });
   }
   const fechar = () => { if (!conferindo) onFechar(); };
@@ -575,7 +579,7 @@ function ModalEntregue({ p, proc, onFechar, onOk, conferir }: {
             <div className="mb-3">
               <label htmlFor="codigo-ifood" className="text-xs font-semibold text-texto-suave">Código de entrega do iFood</label>
               <input id="codigo-ifood" value={codigo} onChange={(e) => { setCodigo(e.target.value.replace(/\D/g, "").slice(0, 8)); setErro(null); }} inputMode="numeric" autoComplete="off" placeholder="0000" aria-describedby="codigo-ifood-ajuda" aria-invalid={erro?.motivo === "errado"} className="w-full rounded-cartao border border-borda-forte bg-painel-fundo px-3 py-3 text-center font-numero text-3xl font-bold tracking-[0.3em]" />
-              <p id="codigo-ifood-ajuda" className="mt-1 text-xs text-texto-fraco">Peça ao cliente: o código aparece no app do iFood dele, no pedido.</p>
+              <p id="codigo-ifood-ajuda" className="mt-1 text-xs text-texto-fraco">Peça ao cliente: o código aparece no app do iFood dele, no pedido.{tentou ? "" : " Se a tentativa não conferir, aparece \"Entregar sem o código\"."}</p>
             </div>
             {erro && (
               <p role="alert" className="mb-3 rounded-controle bg-aviso-fundo px-3 py-2 text-sm font-semibold text-aviso-texto">
@@ -583,7 +587,7 @@ function ModalEntregue({ p, proc, onFechar, onOk, conferir }: {
               </p>
             )}
             <button onClick={() => mandar({ codigo: numeros })} disabled={conferindo || numeros.length < 4} className="w-full rounded-cartao bg-emerald-600 py-3.5 text-base font-bold text-white disabled:opacity-50">{conferindo ? "Conferindo com o iFood…" : "✓ Conferir código e entregar"}</button>
-            <button onClick={() => setSemCodigo(true)} disabled={conferindo} className="btn-mini mt-2 w-full">Entregar sem o código</button>
+            {tentou && <button onClick={() => setSemCodigo(true)} disabled={conferindo} className="btn-mini mt-2 w-full">Entregar sem o código</button>}
           </>
         )}
         <button onClick={fechar} disabled={conferindo} className="btn-mini mt-2 w-full">Cancelar</button>

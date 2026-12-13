@@ -11,7 +11,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { avisarPedido } from "@/lib/whatsapp";
 import { avisarIfoodDepois } from "@/lib/ifood/saida";
-import { FORMA_IFOOD, pedeCodigoEntrega } from "@/lib/ifood/pedido";
+import { FORMA_IFOOD, pedeCodigoEntrega, tentouCodigoEntrega } from "@/lib/ifood/pedido";
 import { anotarEntregaSemCodigo, conferirCodigoEntrega } from "@/lib/ifood/entrega";
 import type { Db as DbSolto } from "@/lib/delivery-core";
 import { acertoDoDia, type EntregaAcerto } from "@/lib/entregador-pagamento";
@@ -94,6 +94,8 @@ export type EntregaBoy = {
   entregador_id: string | null; area_nome: string | null;
   /** iFood com entrega da casa: o "Entreguei" pede o código de entrega que o cliente fala (e ainda não foi conferido). */
   codigo_ifood: boolean;
+  /** Já tentou conferir o código (não conferiu, ou o iFood não respondeu): libera o "Entregar sem o código". */
+  codigo_ifood_tentou: boolean;
 };
 
 const CAMPOS = "id, comanda_id, nome, telefone, logradouro, numero, complemento, bairro, cidade, referencia, lat, lng, status, forma_pagamento, pagamentos, pagamento_codigo, troco_para, pago, taxa_entrega, taxa_motoboy, desconto, previsao_em, agendado_para, saiu_em, entregue_em, observacao, recebido_forma, recebido_valor, entregador_id, area_id, area_nome, numero_turno, origem, ifood, pdv_comandas(numero)";
@@ -157,6 +159,7 @@ async function montarCom(admin: Db, rows: Row[]): Promise<EntregaBoy[]> {
       entregador_id: (g("entregador_id") as string) ?? null,
       area_nome: (g("area_nome") as string) ?? null,
       codigo_ifood: pedeCodigoEntrega({ origem: g("origem"), ifood: g("ifood") }),
+      codigo_ifood_tentou: tentouCodigoEntrega({ origem: g("origem"), ifood: g("ifood") }),
     };
   });
 }
@@ -288,6 +291,9 @@ export async function marcarEntregue(token: string, id: string, recebido: { form
     // Sem `ifood`: tela aberta numa versão de antes do campo do código. Não
     // trava a entrega; fica anotado que foi sem código.
     const sem = !ifood ? ("app" as const) : ifood.semCodigo === "ifood" || ifood.semCodigo === "cliente" ? ifood.semCodigo : null;
+    // Sem código só depois de tentar (um código que não conferiu, ou o iFood
+    // sem responder): a tela só mostra o botão aí, e o servidor confere de novo.
+    if (sem && sem !== "app" && !tentouCodigoEntrega(ped)) return { ok: false as const, mensagem: "Digite primeiro o código que o cliente falou. Entregar sem o código só libera depois de uma tentativa.", motivo: "errado" };
     if (sem) await anotarEntregaSemCodigo(admin as DbSolto, alvo, sem);
     else {
       const r = await conferirCodigoEntrega(admin as DbSolto, alvo, ifood?.codigo ?? "", "entregador");

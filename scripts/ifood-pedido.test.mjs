@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assinaturaConfere } from "../src/lib/ifood/assinatura.ts";
-import { lerPedidoIfood, proximoStatus, passosParaIfood, temCodigoEntrega, pedeCodigoEntrega, limparCodigoEntrega, codigoConfere } from "../src/lib/ifood/pedido.ts";
+import { lerPedidoIfood, proximoStatus, passosParaIfood, temCodigoEntrega, pedeCodigoEntrega, tentouCodigoEntrega, limparCodigoEntrega, codigoConfere } from "../src/lib/ifood/pedido.ts";
 
 // Vetor de teste da documentação do iFood (Validação de assinatura).
 const CORPO = '{"code":"PLC","createdAt":"2023-02-20T18:19:03.20162269Z","fullCode":"PLACED","id":"a38ba215-f949-4b2c-982a-0582a9d0c10e","merchantId":"cad65e8f-6fc6-438a-b159-e64a902a6b9a","orderId":"2c97e104-35ed-4c18-85d7-854a40b6b9e3"}';
@@ -217,4 +217,15 @@ test("código de entrega: a resposta do iFood (o guia diz valid, a referência d
   assert.equal(codigoConfere({ valid: "true" }), false);
   assert.equal(codigoConfere({}), false);
   assert.equal(codigoConfere(null), false);
+});
+
+test("código de entrega: sem código só depois de uma tentativa (código recusado ou iFood sem responder)", () => {
+  const com = (entrega) => ({ origem: "ifood", ifood: { entregaPor: "loja", entrega } });
+  assert.equal(tentouCodigoEntrega(daCasa), false);
+  assert.equal(tentouCodigoEntrega(com({})), false);
+  assert.equal(tentouCodigoEntrega(com({ erradas: 0, semResposta: 0 })), false);
+  assert.equal(tentouCodigoEntrega(com({ erradas: 1 })), true);
+  assert.equal(tentouCodigoEntrega(com({ semResposta: 1 })), true);
+  assert.equal(tentouCodigoEntrega(com({ erradas: 2, semResposta: 1 })), true);
+  assert.equal(tentouCodigoEntrega({ origem: "ifood", ifood: null }), false);
 });
