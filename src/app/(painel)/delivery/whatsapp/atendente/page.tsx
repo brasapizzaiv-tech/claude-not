@@ -1,0 +1,105 @@
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { empresaAtualId } from "@/lib/empresa";
+import { buscarTodas } from "@/lib/supabase/todas";
+import { foneChave } from "@/lib/telefone";
+import { atendenteConfigurada, dadosDaCasa } from "@/lib/wpp-atendente-ia";
+import { ASSUNTOS, montarConhecimento, respostasDaEquipe, resumoRascunhos, type MsgConversa } from "@/lib/wpp-atendente";
+import type { RascunhoTela } from "./rascunho";
+import { DIAS, POR_TELA, TelaAtendente, VER, type Ver } from "./tela";
+
+export const metadata = { title: "Atendente · WhatsApp" };
+export const dynamic = "force-dynamic";
+
+const dataHora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const soHora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+const quando = (iso: string) => dataHora.format(new Date(iso)).replace(",", "");
+
+type Linha = {
+  id: string; telefone: string; nome: string | null; ate_em: string; pergunta: string; assunto: string | null; acao: string | null;
+  resposta: string | null; faltou: string | null; erro: string | null; avaliacao: "boa" | "ruim" | null; avaliacao_nota: string | null;
+};
+type Resumo = { assunto: string | null; acao: string | null; avaliacao: string | null; erro: string | null; faltou: string | null; custo_usd: number | null };
+
+export default async function AtendentePage({ searchParams }: { searchParams: Promise<{ ver?: string; assunto?: string }> }) {
+  const sp = await searchParams;
+  const ver: Ver = VER.some((v) => v.chave === sp.ver) ? (sp.ver as Ver) : "avaliar";
+  const assunto = ASSUNTOS.some((a) => a.chave === sp.assunto) ? sp.assunto! : null;
+  const supabase = await createClient();
+  const desde = new Date(new Date().getTime() - DIAS * 86400_000).toISOString();
+
+  let lista = supabase.from("wpp_ia_rascunhos")
+    .select("id, telefone, nome, ate_em, pergunta, assunto, acao, resposta, faltou, erro, avaliacao, avaliacao_nota")
+    .gte("criado_em", desde).order("ate_em", { ascending: false }).limit(POR_TELA);
+  if (ver === "avaliar") lista = lista.is("avaliacao", null).is("erro", null);
+  if (ver === "boas") lista = lista.eq("avaliacao", "boa");
+  if (ver === "ruins") lista = lista.eq("avaliacao", "ruim");
+  if (ver === "faltou") lista = lista.not("faltou", "is", null);
+  if (assunto) lista = lista.eq("assunto", assunto);
+
+  const [{ data: cfg }, resumoRows, { data: linhasRaw }, { data: ecos }] = await Promise.all([
+    supabase.from("wpp_config").select("ia_modo, ia_conhecimento").maybeSingle(),
+    buscarTodas<Resumo>((de, ate) => supabase.from("wpp_ia_rascunhos").select("assunto, acao, avaliacao, erro, faltou, custo_usd").gte("criado_em", desde).order("criado_em", { ascending: false }).order("id").range(de, ate)),
+    lista,
+    // Já chegou alguma resposta mandada pelo celular da loja? (só olha o período, pelo índice de 0358)
+    supabase.from("whatsapp_mensagens").select("id").eq("direcao", "saida").eq("payload->>origem", "celular").gte("criado_em", desde).limit(1),
+  ]);
+  const c = (cfg ?? {}) as { ia_modo?: string; ia_conhecimento?: string | null };
+  const ligada = c.ia_modo === "silencioso";
+  const linhas = (linhasRaw as Linha[] | null) ?? [];
+  const escutaCelular = (ecos?.length ?? 0) > 0;
+
+  // O que a equipe respondeu pelo celular depois de cada rascunho da tela.
+  const conversas = new Map<string, MsgConversa[]>();
+  if (escutaCelular && linhas.length > 0) {
+    const ini = linhas[linhas.length - 1].ate_em;
+    const fim = new Date(Date.parse(linhas[0].ate_em) + 3 * 3600_000).toISOString();
+    const chaves = new Set(linhas.map((l) => foneChave(l.telefone)));
+    const msgs = await buscarTodas<{ id: string; direcao: "entrada" | "saida"; telefone: string; texto: string | null; template: string | null; payload: { tipo?: string | null } | null; criado_em: string }>(
+      (de, ate) => supabase.from("whatsapp_mensagens").select("id, direcao, telefone, texto, template, payload, criado_em").gte("criado_em", ini).lte("criado_em", fim).order("criado_em").order("id").range(de, ate),
+    );
+    for (const m of msgs) {
+      const k = foneChave(m.telefone);
+      if (!k || !chaves.has(k)) continue;
+      conversas.set(k, [...(conversas.get(k) ?? []), { id: m.id, direcao: m.direcao, texto: m.texto, tipo: m.direcao === "entrada" ? m.payload?.tipo ?? "text" : null, em: Date.parse(m.criado_em), modelo: m.template }]);
+    }
+  }
+  const cartoes: RascunhoTela[] = linhas.map((l) => {
+    const primeiro = String(l.nome ?? "").trim().split(/\s+/)[0] || "Cliente";
+    const k = foneChave(l.telefone);
+    return {
+      id: l.id, quem: `${primeiro} · final ${l.telefone.replace(/\D/g, "").slice(-4)}`, quando: quando(l.ate_em),
+      pergunta: l.pergunta, assunto: l.assunto, acao: l.acao, resposta: l.resposta, faltou: l.faltou, erro: l.erro,
+      avaliacao: l.avaliacao, avaliacaoNota: l.avaliacao_nota,
+      equipe: escutaCelular
+        ? respostasDaEquipe((k && conversas.get(k)) || [], Date.parse(l.ate_em)).slice(0, 5).map((m) => ({ quando: soHora.format(new Date(m.em)), texto: String(m.texto ?? "").slice(0, 600) }))
+        : null,
+    };
+  });
+
+  const r = resumoRascunhos(resumoRows);
+  const custo = resumoRows.reduce((s, x) => s + (Number(x.custo_usd) || 0), 0);
+  const contador: Record<Ver, number> = {
+    avaliar: resumoRows.filter((x) => !x.erro && !x.avaliacao).length,
+    todas: resumoRows.length,
+    boas: resumoRows.filter((x) => x.avaliacao === "boa").length,
+    ruins: resumoRows.filter((x) => x.avaliacao === "ruim").length,
+    faltou: resumoRows.filter((x) => x.faltou).length,
+  };
+  const faltas = [...new Set(resumoRows.map((x) => x.faltou?.trim()).filter((x): x is string => !!x))].slice(0, 8);
+
+  // O que a IA lê do cadastro (horários, taxa, cardápio): pra conferir aqui.
+  let leitura: string | null = null;
+  try {
+    const emp = await empresaAtualId();
+    if (emp) leitura = montarConhecimento((await dadosDaCasa(createAdminClient(), emp, c.ia_conhecimento ?? null)).dados);
+  } catch { leitura = null; }
+
+  return (
+    <TelaAtendente
+      ver={ver} assunto={assunto} contador={contador} cartoes={cartoes} noPeriodo={resumoRows.length} cheio={linhas.length === POR_TELA}
+      ligada={ligada} conhecimento={c.ia_conhecimento ?? null} temChave={atendenteConfigurada()} escutaCelular={escutaCelular}
+      r={r} custo={custo} faltas={faltas} leitura={leitura}
+    />
+  );
+}

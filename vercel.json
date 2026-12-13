@@ -24,6 +24,10 @@
       "schedule": "*/5 * * * *"
     },
     {
+      "path": "/api/whatsapp/atendente",
+      "schedule": "2-59/5 * * * *"
+    },
+    {
       "path": "/api/kern/delivery",
       "schedule": "35 11 * * 1-6"
     },

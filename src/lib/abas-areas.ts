@@ -42,7 +42,8 @@ export const ABAS_DELIVERY: ConjuntoAbas[] = [
       { rotulo: "Cashback", href: "/delivery/cashback" },
       { rotulo: "Campanhas", href: "/delivery/campanhas" },
       { rotulo: "Gatilhos automáticos", href: "/delivery/gatilhos" },
-      { rotulo: "WhatsApp", href: "/delivery/whatsapp" },
+      { rotulo: "WhatsApp", href: "/delivery/whatsapp", exceto: ["/delivery/whatsapp/atendente"] },
+      { rotulo: "Atendente (IA)", href: "/delivery/whatsapp/atendente" },
     ],
   },
 ];
@@ -261,6 +262,7 @@ const PALAVRAS_ABAS: Record<string, string> = {
   "/colaboradores/semana": "10% dez por cento pagamento semanal",
   "/colaboradores/ponto/espelhos": "assinatura",
   "/delivery/whatsapp": "modelos mensagens",
+  "/delivery/whatsapp/atendente": "ia robo respostas automaticas rascunho",
 };
 
 /** Todos os destinos (abas + telas soltas), na ordem do menu. */

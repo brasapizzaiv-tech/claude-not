@@ -51,7 +51,10 @@ export async function POST(req: Request) {
   const admin = createAdminClient();
   type Status = { id: string; status: string; errors?: { title?: string; message?: string }[] };
   type Msg = { id: string; from: string; type: string; context?: { id?: string }; text?: { body: string }; button?: { text: string; payload?: string }; interactive?: { button_reply?: { title: string }; list_reply?: { title: string } } };
-  type Entry = { changes?: { value?: { statuses?: Status[]; messages?: Msg[]; contacts?: { wa_id: string; profile?: { name?: string } }[] } }[] };
+  // Coexistência: o que a equipe manda pelo celular da loja (app Business) chega
+  // em "smb_message_echoes", na lista message_echoes (não em messages).
+  type Eco = { id: string; to: string; type: string; timestamp?: string; text?: { body?: string } };
+  type Entry = { changes?: { field?: string; value?: { statuses?: Status[]; messages?: Msg[]; message_echoes?: Eco[]; contacts?: { wa_id: string; profile?: { name?: string } }[] } }[] };
   const entries = ((body as { entry?: Entry[] })?.entry ?? []);
   const agora = new Date().toISOString();
 
@@ -76,6 +79,19 @@ export async function POST(req: Request) {
             }).eq("id", atual.id);
           }
         }
+      }
+      // Resposta dada pelo celular da loja (0358): fica registrada como saída,
+      // marcada "celular", pra atendente (IA) saber que alguém já respondeu e
+      // pro dono comparar com o rascunho dela. A Meta repete o aviso: uma vez só.
+      for (const eco of v.message_echoes ?? []) {
+        if (!eco?.id || !eco.to) continue;
+        const { data: ja } = await admin.from("whatsapp_mensagens").select("id").eq("wa_id", eco.id).limit(1).maybeSingle();
+        if (ja) continue;
+        const quando = Number(eco.timestamp) > 0 ? new Date(Number(eco.timestamp) * 1000).toISOString() : agora;
+        await admin.from("whatsapp_mensagens").insert({
+          direcao: "saida", telefone: eco.to.replace(/\D/g, ""), texto: (eco.text?.body ?? `[${eco.type}]`).slice(0, 4000), wa_id: eco.id, status: "sent",
+          payload: { origem: "celular", tipo: eco.type }, criado_em: quando,
+        });
       }
       // Mensagens do cliente (resposta ao aviso, dúvida…): ficam registradas;
       // a tela de atendimento vem depois.

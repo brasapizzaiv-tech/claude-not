@@ -67,6 +67,7 @@ const ROTINAS: { chave: string; nome: string; atraso: number; de: ModuloKey[] }[
   { chave: "rotina:contagem", nome: "Contagens agendadas", atraso: 50 * MIN, de: ["contagem"] },
   { chave: "rotina:fiscal-conferir", nome: "Conferência das NFC-e na Focus", atraso: 75 * MIN, de: VENDA },
   { chave: "rotina:whatsapp-disparos", nome: "Campanhas e gatilhos do WhatsApp", atraso: 20 * MIN, de: VENDA },
+  { chave: "rotina:whatsapp-atendente", nome: "Atendente do WhatsApp (modo silencioso)", atraso: 20 * MIN, de: ["delivery"] },
   { chave: "rotina:delivery-pix", nome: "Pix do app de pedidos (confere e lança no caixa)", atraso: 20 * MIN, de: ["delivery"] },
   { chave: "rotina:delivery-agendados", nome: "Pedidos agendados vão pra cozinha na hora", atraso: 20 * MIN, de: ["delivery"] },
   { chave: "rotina:avisos-manha", nome: "Resumo da manhã no celular da equipe", atraso: 26 * HORA, de: ["colaboradores"] },
@@ -106,12 +107,12 @@ export async function lerSaude(empresaId: string, opts?: { comErros?: boolean })
       .maybeSingle(),
     admin
       .from("whatsapp_mensagens")
-      .select("status, erro, criado_em")
+      .select("status, erro, criado_em, payload")
       .eq("direcao", "saida")
       .gte("criado_em", umDiaAtras)
       .or(`empresa_id.is.null,empresa_id.eq.${empresaId}`)
       .order("criado_em", { ascending: false })
-      .limit(50),
+      .limit(300),
     opts?.comErros
       ? admin.from("erros_sistema").select("onde, mensagem, criado_em").or(`empresa_id.is.null,empresa_id.eq.${empresaId}`).gte("criado_em", umDiaAtras).order("criado_em", { ascending: false }).limit(30)
       : Promise.resolve({ data: [] }),
@@ -332,7 +333,10 @@ export async function lerSaude(empresaId: string, opts?: { comErros?: boolean })
 
   // 8) WhatsApp (avisos do delivery).
   {
-    const msgs = (wpp.data as { status: string; erro: string | null; criado_em: string }[]) ?? [];
+    // O que a equipe mandou pelo celular da loja (0358) não é envio do sistema:
+    // fica fora, senão esconderia uma sequência de falhas dos avisos.
+    const msgs = ((wpp.data as { status: string; erro: string | null; criado_em: string; payload: { origem?: string } | null }[]) ?? [])
+      .filter((m) => m.payload?.origem !== "celular").slice(0, 50);
     if (msgs.length > 0 && avisoPedido) {
       const falhas = msgs.filter((m) => m.status === "failed" || m.status === "falha");
       const ultimas = msgs.slice(0, 5);

@@ -208,6 +208,18 @@ Menu Operação. Precisa da permissão "Delivery".
 
 **Regras e avisos:** promoção e convite são marketing; agradecimento e aviso de cashback são utilidade (mais barato); a Meta pode mudar. Número novo começa com 250 pessoas por dia. Modelo com imagem se cria no gerenciador da Meta.
 
+## Atendente do WhatsApp, modo silencioso (/delivery/whatsapp/atendente, aba "Atendente (IA)" em App do delivery)
+
+**Para que serve:** testar a IA antes de deixar ela responder cliente. No modo silencioso ela lê o que os clientes escrevem no WhatsApp da loja e guarda na tela o que responderia. Nada é enviado ao cliente.
+
+**Como fazer:**
+1. Em "Como ela está", escolha "Modo silencioso" e toque em "Salvar". Os rascunhos aparecem em até 5 minutos depois que um cliente escreve.
+2. Em "O que a IA sabe", escreva o que não está no cadastro: dias e preço do rodízio e do buffet, como funciona a reserva, marmitas, formas de pagamento no salão. Horário e taxa do delivery e o cardápio do app ela lê sozinha ("Ver tudo o que a IA lê do cadastro" mostra).
+3. Em cada rascunho: "O cliente escreveu", "A IA mandaria" e "A equipe respondeu pelo celular". Marque "Boa" ou "Ruim" (no ruim dá pra escrever o que estava errado); "Tirar a nota" desfaz.
+4. Filtros no topo: Para avaliar, Todas, Boas, Ruins, Faltou saber. Em "Por assunto", "Ver" mostra só aquele assunto, com a porcentagem de boas.
+
+**Regras e avisos:** a IA decide entre responder, chamar uma pessoa (reserva, reclamação, pedido com problema, o que ela não sabe) ou ficar quieta (só "obrigado", figurinha). Ela não anota pedido na conversa: manda o link. "Faltou saber" lista o que ela não achou; vale escrever a resposta em "O que a IA sabe". A coluna da equipe só se preenche depois que o campo smb_message_echoes for assinado nos Webhooks do app do WhatsApp, no painel da Meta. Mensagens seguidas do mesmo cliente viram um rascunho só (espera 90 segundos de silêncio). Cliente que pediu SAIR não entra. A tela guarda 7 dias de números. Ligar a IA para responder de verdade ainda não existe: é a próxima etapa.
+
 ## Entregadores (/delivery/entregadores)
 
 **Para que serve:** cadastrar motoboys, dar acesso ao app de entregas, definir quanto ganham e ver onde estão.
