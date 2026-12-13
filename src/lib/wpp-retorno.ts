@@ -4,6 +4,7 @@
 import type { createClient } from "@/lib/supabase/server";
 import { buscarPorLotes } from "@/lib/supabase/todas";
 import { foneCandidatos, foneChave } from "@/lib/telefone";
+import { resumoRecompra, type CompraPessoa, type PrimeiraCompra, type ResumoRecompra } from "@/lib/wpp-recompra";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 export type EnvioRetorno = { id: string; cliente_id: string | null; enviado_em: string | null; criado_em: string; status: string };
@@ -38,13 +39,23 @@ async function pessoasDosCadastros(supabase: Supa, clientes: string[]): Promise<
   return pessoaDe;
 }
 
+type Achado = {
+  /** Por mensagem: a 1ª compra da pessoa dentro da janela. */
+  vendas: Map<string, Venda>;
+  /** As mesmas compras, por pessoa (pra contar a recompra). */
+  primeiras: PrimeiraCompra[];
+  /** Tudo que essas pessoas compraram da 1ª mensagem pra cá. */
+  compras: CompraPessoa[];
+};
+
 // Pra cada mensagem enviada: a 1ª compra da PESSOA nas 72 h seguintes
 // (delivery, app ou balcão com o cliente na comanda, em qualquer cadastro com
 // o mesmo telefone; pedido cancelado e convênio não contam).
-export async function vendasDepois(supabase: Supa, envios: EnvioRetorno[]): Promise<Map<string, Venda>> {
+async function comprasDosEnvios(supabase: Supa, envios: EnvioRetorno[]): Promise<Achado> {
   const res = new Map<string, Venda>();
+  const vazio: Achado = { vendas: res, primeiras: [], compras: [] };
   const enviados = envios.filter((e) => e.cliente_id && (SAIU_OK as readonly string[]).includes(e.status));
-  if (!enviados.length) return res;
+  if (!enviados.length) return vazio;
   const desde = enviados.reduce((m, e) => ((e.enviado_em ?? e.criado_em) < m ? (e.enviado_em ?? e.criado_em) : m), enviados[0].enviado_em ?? enviados[0].criado_em);
   const pessoaDe = await pessoasDosCadastros(supabase, [...new Set(enviados.map((e) => e.cliente_id!))]);
   const pessoa = (clienteId: string) => pessoaDe.get(clienteId) ?? clienteId;
@@ -65,13 +76,13 @@ export async function vendasDepois(supabase: Supa, envios: EnvioRetorno[]): Prom
       supabase.from("pdv_comandas").select("id, numero, aberta_em, valor_buffet").in("id", l))).map((c) => ({ ...c, cliente_id: clienteDaComanda.get(c.id)! }))
     : [];
   const comandas = [...comandasCli, ...extras];
-  if (!comandas.length) return res;
+  if (!comandas.length) return vazio;
   const ids = comandas.map((c) => c.id);
   const [itens, peds] = await Promise.all([
     buscarPorLotes<{ comanda_id: string; qtd: number; preco_unit: number | null }>(ids, (l) =>
       supabase.from("pdv_comanda_itens").select("comanda_id, qtd, preco_unit").in("comanda_id", l).limit(1000), 100),
-    buscarPorLotes<{ comanda_id: string; status: string; taxa_entrega: number | null; desconto: number | null; cashback_resgate: number | null; numero_turno: number | null; turno: string | null; origem: string | null }>(ids, (l) =>
-      supabase.from("delivery_pedidos").select("comanda_id, status, taxa_entrega, desconto, cashback_resgate, numero_turno, turno, origem").in("comanda_id", l)),
+    buscarPorLotes<{ comanda_id: string; status: string; taxa_entrega: number | null; desconto: number | null; cashback_resgate: number | null; numero_turno: number | null; turno: string | null; origem: string | null; cupom_id: string | null; desconto_motivo: string | null }>(ids, (l) =>
+      supabase.from("delivery_pedidos").select("comanda_id, status, taxa_entrega, desconto, cashback_resgate, numero_turno, turno, origem, cupom_id, desconto_motivo").in("comanda_id", l)),
   ]);
   const pedDe = new Map(peds.map((p) => [p.comanda_id, p]));
   const somaItens = new Map<string, number>();
@@ -83,16 +94,31 @@ export async function vendasDepois(supabase: Supa, envios: EnvioRetorno[]): Prom
       const p = pedDe.get(c.id);
       const valor = (somaItens.get(c.id) ?? 0) + Number(c.valor_buffet ?? 0) + (p ? Number(p.taxa_entrega ?? 0) - Number(p.desconto ?? 0) - Number(p.cashback_resgate ?? 0) : 0);
       const rotulo = p ? `pedido #${p.numero_turno ?? "?"}${p.turno ? ` ${p.turno}` : ""}${p.origem === "app" ? " pelo app" : ""}` : `comanda ${c.numero} no balcão`;
-      return { pessoa: pessoa(c.cliente_id), em: c.aberta_em, numero: c.numero, rotulo, valor: Math.round(valor * 100) / 100 };
+      const cupom = !!p && (!!p.cupom_id || /cupom /i.test(p.desconto_motivo ?? ""));
+      return { id: c.id, pessoa: pessoa(c.cliente_id), em: c.aberta_em, numero: c.numero, rotulo, valor: Math.round(valor * 100) / 100, cupom };
     })
     .sort((a, b) => a.em.localeCompare(b.em));
+  const primeiras: PrimeiraCompra[] = [];
   for (const e of enviados) {
     const t0 = Date.parse(e.enviado_em ?? e.criado_em);
     const quem = pessoa(e.cliente_id!);
     const v = compras.find((c) => c.pessoa === quem && Date.parse(c.em) > t0 && Date.parse(c.em) <= t0 + JANELA_H * 3600000);
-    if (v) res.set(e.id, { numero: v.numero, rotulo: v.rotulo, valor: v.valor, em: v.em });
+    if (!v) continue;
+    res.set(e.id, { numero: v.numero, rotulo: v.rotulo, valor: v.valor, em: v.em });
+    primeiras.push({ pessoa: quem, id: v.id, em: v.em });
   }
-  return res;
+  return { vendas: res, primeiras, compras: compras.map((c) => ({ id: c.id, pessoa: c.pessoa, em: c.em, valor: c.valor, cupom: c.cupom })) };
+}
+
+export async function vendasDepois(supabase: Supa, envios: EnvioRetorno[]): Promise<Map<string, Venda>> {
+  return (await comprasDosEnvios(supabase, envios)).vendas;
+}
+
+// O mesmo "Valeu a pena?" + a recompra: de quem comprou depois da mensagem,
+// quem pediu de novo em 30, 60 e 90 dias (tela da campanha).
+export async function vendasERecompra(supabase: Supa, envios: EnvioRetorno[], agora = Date.now()): Promise<{ vendas: Map<string, Venda>; recompra: ResumoRecompra }> {
+  const a = await comprasDosEnvios(supabase, envios);
+  return { vendas: a.vendas, recompra: resumoRecompra(a.primeiras, a.compras, agora) };
 }
 
 // Custo estimado e retorno: null quando falta o preço por mensagem.

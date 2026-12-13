@@ -5,8 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { GUARDADA_TETO, PUBLICOS, STATUS_CAMPANHA, VARIAVEIS, explicarFalhaWpp, type FalhaWpp, type Variavel } from "@/lib/whatsapp-catalogo";
 import { AcoesCampanha } from "./acoes";
 import { TetoCampanha } from "./teto";
+import { Recompra } from "./recompra";
 import { buscarTodas } from "@/lib/supabase/todas";
-import { JANELA_H, SAIU_OK, retorno, textoRetorno, vendasDepois, type EnvioRetorno } from "@/lib/wpp-retorno";
+import { JANELA_H, SAIU_OK, retorno, textoRetorno, vendasERecompra, type EnvioRetorno } from "@/lib/wpp-retorno";
 
 export const metadata = { title: "Campanha · Delivery" };
 export const dynamic = "force-dynamic";
@@ -49,7 +50,8 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
       supabase.from("wpp_envios").select("id, cliente_id, enviado_em, criado_em, status").eq("campanha_id", id).in("status", [...SAIU_OK]).order("id").range(de, ate)),
   ]);
   // Valeu a pena? Custo na Meta × o que compraram depois quem recebeu.
-  const vendasDepoisDe = await vendasDepois(supabase, enviosOk);
+  // E a recompra: de quem comprou depois da mensagem, quem pediu de novo.
+  const { vendas: vendasDepoisDe, recompra } = await vendasERecompra(supabase, enviosOk);
   const compraram = vendasDepoisDe.size;
   const vendidoDepois = [...vendasDepoisDe.values()].reduce((t, v) => t + v.valor, 0);
   const preco = (cfg as { preco_marketing: number | null } | null)?.preco_marketing;
@@ -116,6 +118,8 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
         {ret == null && <p className="mt-2 text-texto-suave">Pra ver o custo e o retorno, informe o preço por mensagem de marketing em <Link href="/delivery/whatsapp" className="link">Modelos e limites</Link>.</p>}
         <p className="mt-2 text-xs text-texto-suave">Parte dessas pessoas compraria mesmo sem a mensagem; os pedidos que vieram pelo link da campanha estão nos números de cima.</p>
       </div>
+
+      <Recompra recompra={recompra} vendido={vendidoDepois} custo={ret?.custo ?? null} />
 
       <div className="mb-4 grid gap-3 rounded-cartao bg-painel-cartao p-4 text-sm sm:grid-cols-2">
         <div><span className="text-texto-suave">Público: </span>{publico}</div>
