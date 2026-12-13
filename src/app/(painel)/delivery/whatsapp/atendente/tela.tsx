@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Icone } from "@/components/icone";
 import { Enviar } from "@/components/enviar";
-import { ASSUNTOS, type resumoRascunhos } from "@/lib/wpp-atendente";
+import { ASSUNTOS, type ModoIA, type resumoRascunhos } from "@/lib/wpp-atendente";
 import { salvarAtendente } from "./actions";
 import { RascunhoCartao, type RascunhoTela } from "./rascunho";
 import { HistoricoCartao } from "./historico";
 import { JeitoCartao } from "./estudo";
+import { Interruptores } from "./interruptores";
 import type { SituacaoEstudo } from "@/lib/wpp-estudo-ia";
 import type { SituacaoHistorico } from "@/lib/wpp-historico-meta";
 
@@ -15,6 +16,7 @@ export const VER = [
   { chave: "avaliar", rotulo: "Para avaliar" },
   { chave: "todas", rotulo: "Todas" },
   { chave: "boas", rotulo: "Boas" },
+  { chave: "corrigidas", rotulo: "Corrigidas" },
   { chave: "ruins", rotulo: "Ruins" },
   { chave: "faltou", rotulo: "Faltou saber" },
 ] as const;
@@ -29,7 +31,10 @@ export type DadosTela = {
   noPeriodo: number;
   /** A lista bateu no limite da tela. */
   cheio: boolean;
-  ligada: boolean;
+  modo: ModoIA;
+  /** Assuntos em que ela responde sozinha. */
+  assuntos: string[];
+  avisaEspera: boolean;
   conhecimento: string | null;
   temChave: boolean;
   escutaCelular: boolean;
@@ -43,8 +48,11 @@ export type DadosTela = {
   estudo: SituacaoEstudo;
 };
 
-/** A tela do modo silencioso: rascunhos à esquerda, números e ajustes à direita. */
-export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, cheio, ligada, conhecimento, temChave, escutaCelular, r, custo, faltas, leitura, historico, estudo }: DadosTela) {
+const SITUACAO: Record<ModoIA, string> = { desligado: "Desligada", silencioso: "Só rascunho, não envia", responde: "Respondendo os clientes sozinha" };
+
+/** A tela da atendente: rascunhos à esquerda, interruptores, números e ajustes à direita. */
+export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, cheio, modo, assuntos, avisaEspera, conhecimento, temChave, escutaCelular, r, custo, faltas, leitura, historico, estudo }: DadosTela) {
+  const ligada = modo !== "desligado";
   const link = (v: Ver, a: string | null) => {
     const qs = new URLSearchParams();
     if (v !== "avaliar") qs.set("ver", v);
@@ -56,10 +64,17 @@ export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, chei
   return (
     <div className="pagina">
       <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="zap" tamanho={19} /> Atendente do WhatsApp</h1>
-      <p className="mb-5 text-sm text-texto-suave">
-        Modo silencioso: a IA lê o que os clientes escrevem e guarda aqui o que ela responderia. <b className="text-texto">Nada é enviado ao cliente.</b> Marque
-        cada resposta como boa ou ruim; com isso dá pra decidir em quais assuntos ela pode responder de verdade.
-      </p>
+      {modo === "responde" ? (
+        <p className="mb-5 text-sm text-texto-suave">
+          <b className="text-texto">A resposta automática está ligada:</b> a IA envia a resposta ao cliente nos assuntos liberados nesta tela e fica quieta quando alguém da equipe está na conversa.
+          Cada resposta fica guardada aqui: marque como boa ou ruim, ou corrija o pedaço errado, que ela aprende com as correções.
+        </p>
+      ) : (
+        <p className="mb-5 text-sm text-texto-suave">
+          A IA lê o que os clientes escrevem e guarda aqui o que ela responderia. <b className="text-texto">Nada é enviado ao cliente.</b> Marque
+          cada resposta como boa ou ruim, ou corrija o pedaço errado; quando estiver bom, ligue a resposta automática nesta tela.
+        </p>
+      )}
       {!temChave && (
         <p role="alert" className="mb-4 rounded-controle bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">Falta a chave da IA neste sistema: sem ela nenhum rascunho é escrito.</p>
       )}
@@ -85,9 +100,9 @@ export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, chei
             {cartoes.length === 0 && (
               <div className="cartao p-5 text-sm text-texto-suave">
                 {!ligada
-                  ? <>A atendente está desligada. Escolha <b className="text-texto">Modo silencioso</b> ao lado e toque em <b className="text-texto">Salvar</b>: os primeiros rascunhos aparecem em até 5 minutos depois que um cliente escrever.</>
+                  ? <>A atendente está desligada. Ligue <b className="text-texto">Ler as mensagens e escrever rascunhos</b> nesta tela: os primeiros aparecem uns 2 minutos depois que um cliente escrever.</>
                   : noPeriodo === 0
-                    ? "Nenhum rascunho ainda. Eles aparecem em até 5 minutos depois que um cliente escreve no WhatsApp da loja."
+                    ? "Nenhum rascunho ainda. Eles aparecem uns 2 minutos depois que um cliente escreve no WhatsApp da loja."
                     : "Nenhum rascunho neste filtro."}
               </div>
             )}
@@ -97,28 +112,23 @@ export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, chei
 
         <div className="min-w-0 space-y-6">
           <div className="cartao-foco p-5">
-            <span className="rotulo text-painel-foco-rotulo">Últimos {DIAS} dias</span>
+            <span className="rotulo text-painel-foco-rotulo">Agora</span>
+            <p className="mt-1 font-semibold">{SITUACAO[modo]}</p>
+            <span className="rotulo mt-4 block text-painel-foco-rotulo">Últimos {DIAS} dias</span>
             <p className="numero-grande mt-1 text-[34px]">{r.geral.total}</p>
             <p className="text-sm opacity-80">{r.geral.total === 1 ? "vez em que um cliente escreveu" : "vezes em que um cliente escreveu"}</p>
             <p className="mt-3 text-sm">{r.geral.responderia} responderia · {r.geral.chamaria} chamaria uma pessoa · {r.geral.quieta} ficaria quieta</p>
+            {r.geral.enviadas > 0 && <p className="mt-1 text-sm"><b>{r.geral.enviadas}</b> {r.geral.enviadas === 1 ? "resposta enviada ao cliente" : "respostas enviadas aos clientes"}</p>}
             <p className="mt-1 text-sm">
-              {r.geral.avaliadas > 0 ? <><b>{r.geral.pctBoas}% boas</b> em {r.geral.avaliadas} avaliada{r.geral.avaliadas === 1 ? "" : "s"}</> : "Nenhuma avaliada ainda"}
+              {r.geral.avaliadas > 0 ? <><b>{r.geral.pctBoas}% boas</b> em {r.geral.avaliadas} avaliada{r.geral.avaliadas === 1 ? "" : "s"}{r.geral.corrigidas > 0 ? ` (${r.geral.corrigidas} corrigida${r.geral.corrigidas === 1 ? "" : "s"})` : ""}</> : "Nenhuma avaliada ainda"}
               {r.erros > 0 ? ` · ${r.erros} sem resposta da IA` : ""}
             </p>
             <p className="mt-1 text-xs opacity-70">Custo da IA no período: US$ {custo.toFixed(2).replace(".", ",")}</p>
           </div>
 
+          <Interruptores modo={modo} assuntos={assuntos} avisaEspera={avisaEspera} temChave={temChave} />
+
           <form action={salvarAtendente} className="cartao space-y-3 p-4 text-sm">
-            <h2 className="font-semibold">Como ela está</h2>
-            <fieldset className="space-y-1">
-              <legend className="sr-only">Modo da atendente</legend>
-              <label className="flex min-h-11 items-center gap-2">
-                <input type="radio" name="ia_modo" value="desligado" defaultChecked={!ligada} className="size-4" /> Desligada
-              </label>
-              <label className="flex min-h-11 items-center gap-2">
-                <input type="radio" name="ia_modo" value="silencioso" defaultChecked={ligada} className="size-4" /> Modo silencioso (escreve aqui, não envia)
-              </label>
-            </fieldset>
             <label className="block">
               <span className="mb-1 block font-semibold">O que a IA sabe</span>
               <span className="mb-2 block text-xs text-texto-suave">
@@ -134,7 +144,7 @@ export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, chei
             <div className="cartao p-4 text-sm">
               <h2 className="font-semibold">Respostas do celular ainda não chegam</h2>
               <p className="mt-1 text-texto-suave">
-                Pra comparar com o que a equipe respondeu, a Meta precisa avisar o sistema das mensagens mandadas pelo celular da loja. No painel de desenvolvedores da Meta,
+                Pra comparar com o que a equipe respondeu (e pra IA ficar quieta quando alguém da equipe assume a conversa), a Meta precisa avisar o sistema das mensagens mandadas pelo celular da loja. No painel de desenvolvedores da Meta,
                 no app do WhatsApp, em Webhooks, assine o campo <b className="text-texto">smb_message_echoes</b>. Depois disso a coluna &quot;A equipe respondeu&quot; se preenche sozinha.
               </p>
             </div>

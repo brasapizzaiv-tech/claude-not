@@ -29,6 +29,18 @@ export const ASSUNTOS = [
 export type Assunto = (typeof ASSUNTOS)[number]["chave"];
 export const rotuloAssunto = (a: string | null | undefined) => ASSUNTOS.find((x) => x.chave === a)?.rotulo ?? "Outro";
 
+/** desligado, silencioso (só rascunho) ou responde (envia nos assuntos liberados; migration 0361). */
+export type ModoIA = "desligado" | "silencioso" | "responde";
+export const lerModoIA = (v: unknown): ModoIA => (v === "responde" || v === "silencioso" ? v : "desligado");
+
+/** Assuntos em que ela responde sozinha quando o dono ainda não escolheu. */
+export const ASSUNTOS_SEGUROS: Assunto[] = ["horario", "cardapio", "entrega", "fazer_pedido", "marmita", "rodizio_buffet", "pagamento", "conversa"];
+/** A lista guardada em wpp_config.ia_assuntos; null (nunca mexeu) = os seguros. */
+export function lerAssuntosLiberados(v: unknown): Assunto[] {
+  if (!Array.isArray(v)) return [...ASSUNTOS_SEGUROS];
+  return ASSUNTOS.map((a) => a.chave).filter((c) => v.includes(c));
+}
+
 export const ACOES = ["responder", "chamar_pessoa", "nao_responder"] as const;
 export type Acao = (typeof ACOES)[number];
 export const ROTULO_ACAO: Record<Acao, string> = {
@@ -46,6 +58,10 @@ export type MsgConversa = {
   tipo: string | null;      // text, image, audio, button... (payload.tipo)
   em: number;               // ms
   modelo?: string | null;   // saída por modelo aprovado (aviso automático, campanha)
+  /** De onde saiu a mensagem da loja: "celular" (equipe), "ia" (a atendente) ou vazio (sistema). */
+  origem?: string | null;
+  /** Mensagem da atendente só avisando que a equipe vai continuar. */
+  espera?: boolean;
 };
 
 // Tipos de mensagem do cliente que pedem atenção. Reação, mensagem apagada,
@@ -76,6 +92,8 @@ export type Vez = {
   deEm: number;
   ateEm: number;
   contexto: MsgConversa[];    // o que veio antes (dos dois lados), mais antigo primeiro
+  /** É a última vez da conversa e a loja ainda não respondeu depois dela. */
+  aberta: boolean;
 };
 
 export const QUIETO_MS = 90_000;          // espera o cliente parar de digitar
@@ -113,7 +131,7 @@ export function vezesPendentes(
     const contexto = ord
       .filter((m) => m.em < lote[0].em && lote[0].em - m.em <= CONTEXTO_MS && (m.direcao === "saida" || contaComoMensagem(m)))
       .slice(-CONTEXTO_MAX);
-    vezes.push({ mensagens: lote, ultima, deEm: lote[0].em, ateEm: ultima.em, contexto });
+    vezes.push({ mensagens: lote, ultima, deEm: lote[0].em, ateEm: ultima.em, contexto, aberta });
   };
 
   for (const m of ord) {
@@ -140,9 +158,75 @@ export function respostasDaEquipe(msgs: MsgConversa[], ateEm: number, janelaMs =
     if (m.em <= ateEm) continue;
     if (m.em > ateEm + janelaMs) break;
     if (m.direcao === "entrada") { if (contaComoMensagem(m)) break; continue; }
-    if (!m.modelo) out.push(m);
+    // O que a própria atendente mandou não é resposta da equipe.
+    if (!m.modelo && m.origem !== "ia") out.push(m);
   }
   return out;
+}
+
+// ---------------------------------------------------------------- responder de verdade
+
+export const FRESCA_MS = 20 * 60_000;         // só responde mensagem de até 20 min
+export const EQUIPE_CONDUZ_MS = 60 * 60_000;  // a equipe escreveu na última hora: é ela quem conduz
+export const MAX_ENVIOS_DIA = 8;              // respostas automáticas por cliente em 24 h
+const ESPERA_VALE_MS = 3 * 3600_000;          // não repete o "a equipe já vai te responder"
+
+/** motivo vazio = não havia o que enviar (ela ficou quieta de propósito). */
+export type Envio = { enviar: true; texto: string; espera: boolean } | { enviar: false; motivo: string };
+
+/**
+ * No modo "responde": esta resposta pode ir para o cliente agora? `conversa` =
+ * todas as mensagens daquele telefone (com a origem das mensagens da loja).
+ * Na dúvida não envia: a conversa fica para a equipe, como sempre foi.
+ */
+export function decidirEnvio(p: {
+  rascunho: Pick<Rascunho, "assunto" | "acao" | "resposta">;
+  vez: Pick<Vez, "ateEm" | "aberta">;
+  conversa: MsgConversa[];
+  agora: number;
+  assuntos: readonly string[];
+  avisaEspera: boolean;
+}): Envio {
+  const { rascunho: r, vez, conversa, agora } = p;
+  if (r.acao === "nao_responder") return { enviar: false, motivo: "" };
+  const espera = r.acao === "chamar_pessoa";
+  if (espera && !p.avisaEspera) return { enviar: false, motivo: "Ficou para a equipe: é assunto para uma pessoa." };
+  if (!espera && !p.assuntos.includes(r.assunto)) return { enviar: false, motivo: `O assunto "${rotuloAssunto(r.assunto)}" não está liberado para ela responder sozinha.` };
+  if (!r.resposta.trim()) return { enviar: false, motivo: "Ela não escreveu resposta." };
+  const depois = conversa.filter((m) => m.em > vez.ateEm);
+  if (!vez.aberta || depois.some((m) => m.direcao === "saida")) return { enviar: false, motivo: "A loja já tinha respondido." };
+  if (depois.some((m) => contaComoMensagem(m))) return { enviar: false, motivo: "O cliente escreveu de novo antes de ela responder." };
+  if (agora - vez.ateEm > FRESCA_MS) return { enviar: false, motivo: "A mensagem já tinha mais de 20 minutos." };
+  const daEquipe = conversa.filter((m) => m.direcao === "saida" && m.origem === "celular");
+  if (daEquipe.some((m) => agora - m.em <= EQUIPE_CONDUZ_MS)) return { enviar: false, motivo: "Alguém da equipe estava na conversa (respondeu pelo celular na última hora)." };
+  const daIA = conversa.filter((m) => m.direcao === "saida" && m.origem === "ia" && agora - m.em <= 24 * 3600_000);
+  if (daIA.length >= MAX_ENVIOS_DIA) return { enviar: false, motivo: `Ela já respondeu ${MAX_ENVIOS_DIA} vezes a este cliente em 24 horas.` };
+  if (espera) {
+    const avisou = daIA.filter((m) => m.espera && agora - m.em <= ESPERA_VALE_MS).pop();
+    if (avisou && !daEquipe.some((m) => m.em > avisou.em)) return { enviar: false, motivo: "Ela já tinha avisado que a equipe vai responder." };
+  }
+  return { enviar: true, texto: r.resposta.trim(), espera };
+}
+
+/** Uma resposta que o dono corrigiu na tela (nota "corrigida"). */
+export type Correcao = { pergunta: string; resposta: string | null; corrigida: string };
+export const MAX_CORRECOES = 12;
+const aparar = (t: string, max: number) => { const x = t.replace(/\s+\n/g, "\n").trim(); return x.length > max ? `${x.slice(0, max).trimEnd()}…` : x; };
+
+/** As correções do dono como exemplos, pro fim do que a IA lê. "" = nenhuma. */
+export function montarCorrecoes(lista: Correcao[]): string {
+  const validas = lista.filter((c) => c.corrigida.trim() && c.pergunta.trim()).slice(0, MAX_CORRECOES);
+  if (validas.length === 0) return "";
+  const L = [
+    "## Correções do dono (exemplos de verdade)",
+    "Em cada exemplo: o que um cliente escreveu, o que você tinha respondido e como o dono corrigiu. Aprenda com a diferença: nas próximas respostas siga os fatos e o jeito da versão corrigida. São exemplos de outras conversas: não repita para o cliente de agora nada que seja de outro cliente.",
+  ];
+  validas.forEach((c, i) => {
+    L.push("", `### Exemplo ${i + 1}`, `Cliente: ${aparar(c.pergunta, 300)}`);
+    L.push(`Você tinha respondido: ${c.resposta?.trim() ? aparar(c.resposta, 600) : "(nada)"}`);
+    L.push(`O dono corrigiu para: ${aparar(c.corrigida, 800)}`);
+  });
+  return L.join("\n");
 }
 
 // ---------------------------------------------------------------- o que a IA sabe
@@ -265,7 +349,7 @@ Como escrever:
 
 - Mensagem de WhatsApp: curta, direta, em português do Brasil, simpática sem exagero. Responda primeiro o que foi perguntado. No máximo uma pergunta de volta.
 - Texto simples. Pode usar *negrito* em um valor ou horário importante. Sem listas longas: se o cliente pede "o cardápio", mande o link e, se ajudar, dois ou três exemplos.
-- Na sua primeira mensagem do dia para aquele cliente (quando a loja ainda não escreveu nada hoje na conversa), diga em poucas palavras que é a atendente virtual do ${nomeLoja}.
+- Na sua primeira mensagem do dia para aquele cliente (quando a loja ainda não escreveu nada hoje na conversa), diga em poucas palavras que é a atendente virtual do ${nomeLoja}. Na conversa, o que você mesma já mandou aparece como "Loja (você, a atendente virtual)" e o que uma pessoa mandou como "Loja (pessoa da equipe, pelo celular)": não se apresente de novo se já se apresentou hoje, e não contradiga o que a pessoa da equipe disse.
 - Use o primeiro nome do cliente quando souber, sem repetir em toda mensagem.
 
 Campos da resposta:
@@ -311,7 +395,10 @@ export function montarConversa(vez: Vez, ctx: { nome: string | null; agora: numb
   for (const m of vez.contexto) {
     if (m.direcao === "entrada") L.push(`[${quando(m.em)}] Cliente: ${textoDaMensagem(m)}`);
     else if (m.modelo) L.push(`[${quando(m.em)}] Loja (mensagem automática do sistema, modelo "${m.modelo}")`);
-    else L.push(`[${quando(m.em)}] Loja: ${String(m.texto ?? "").trim().slice(0, 1500) || "[mensagem sem texto]"}`);
+    else {
+      const quem = m.origem === "ia" ? "Loja (você, a atendente virtual)" : m.origem === "celular" ? "Loja (pessoa da equipe, pelo celular)" : "Loja";
+      L.push(`[${quando(m.em)}] ${quem}: ${String(m.texto ?? "").trim().slice(0, 1500) || "[mensagem sem texto]"}`);
+    }
   }
   L.push("");
   L.push("## Mensagens novas do cliente (é a estas que você responde)");
@@ -365,13 +452,13 @@ export function custoAtendente(u: UsoIA): number {
 
 // ---------------------------------------------------------------- a tela
 
-export type LinhaResumo = { assunto: string | null; acao: string | null; avaliacao: string | null; erro: string | null };
+export type LinhaResumo = { assunto: string | null; acao: string | null; avaliacao: string | null; erro: string | null; envio?: string | null };
 
 /** Números do modo silencioso: total, por ação e por assunto, com a nota do dono. */
 export function resumoRascunhos(linhas: LinhaResumo[]) {
   const validas = linhas.filter((l) => !l.erro && l.acao);
   const conta = (ls: LinhaResumo[]) => {
-    const avaliadas = ls.filter((l) => l.avaliacao === "boa" || l.avaliacao === "ruim");
+    const avaliadas = ls.filter((l) => l.avaliacao === "boa" || l.avaliacao === "ruim" || l.avaliacao === "corrigida");
     const boas = avaliadas.filter((l) => l.avaliacao === "boa").length;
     return {
       total: ls.length,
@@ -380,6 +467,8 @@ export function resumoRascunhos(linhas: LinhaResumo[]) {
       quieta: ls.filter((l) => l.acao === "nao_responder").length,
       avaliadas: avaliadas.length,
       boas,
+      corrigidas: avaliadas.filter((l) => l.avaliacao === "corrigida").length,
+      enviadas: ls.filter((l) => l.envio === "enviada").length,
       pctBoas: avaliadas.length ? Math.round((boas / avaliadas.length) * 100) : null,
     };
   };

@@ -92,7 +92,8 @@ export async function enviarTemplate(telefone: string, template: string, params:
 }
 
 // Texto livre — só vale dentro da janela de 24 h depois de o cliente falar com a gente.
-export async function enviarTexto(telefone: string, texto: string, pedidoId?: string | null): Promise<Resultado> {
+// `extra`: a empresa dona da mensagem e o que guardar junto (a atendente marca origem "ia").
+export async function enviarTexto(telefone: string, texto: string, pedidoId?: string | null, extra?: { empresaId?: string; payload?: Record<string, unknown> }): Promise<Resultado> {
   const admin = createAdminClient();
   const to = telefoneWa(telefone);
   if (!to) return { ok: false, erro: "telefone inválido" };
@@ -107,7 +108,10 @@ export async function enviarTexto(telefone: string, texto: string, pedidoId?: st
     });
     const j = (await r.json().catch(() => ({}))) as { messages?: { id: string }[]; error?: { message?: string } };
     const waId = j.messages?.[0]?.id ?? null;
-    await admin.from("whatsapp_mensagens").insert({ direcao: "saida", telefone: to, texto, pedido_id: pedidoId ?? null, wa_id: waId, status: r.ok ? "accepted" : "failed", erro: r.ok ? null : (j.error?.message ?? `HTTP ${r.status}`).slice(0, 300) });
+    await admin.from("whatsapp_mensagens").insert({
+      direcao: "saida", telefone: to, texto, pedido_id: pedidoId ?? null, wa_id: waId, status: r.ok ? "accepted" : "failed", erro: r.ok ? null : (j.error?.message ?? `HTTP ${r.status}`).slice(0, 300),
+      ...(extra?.empresaId ? { empresa_id: extra.empresaId } : {}), ...(extra?.payload ? { payload: extra.payload } : {}),
+    });
     if (!r.ok || !waId) return { ok: false, erro: j.error?.message ?? `HTTP ${r.status}` };
     return { ok: true, waId };
   } catch (e) {

@@ -4,7 +4,9 @@ import { useState } from "react";
 import { BotaoAcao } from "@/components/enviar";
 import { avisar, perguntar } from "@/components/dialogo";
 import { ROTULO_ACAO, rotuloAssunto, type Acao } from "@/lib/wpp-atendente";
-import { avaliarRascunho } from "./actions";
+import { avaliarRascunho, corrigirRascunho } from "./actions";
+
+type Nota = "boa" | "ruim" | "corrigida" | null;
 
 export type RascunhoTela = {
   id: string;
@@ -16,19 +18,31 @@ export type RascunhoTela = {
   resposta: string | null;
   faltou: string | null;
   erro: string | null;
-  avaliacao: "boa" | "ruim" | null;
+  avaliacao: Nota;
   avaliacaoNota: string | null;
+  /** A resposta como o dono queria (nota "corrigida"). */
+  corrigida: string | null;
+  /** Resposta automática: enviada ao cliente (com a hora), falhou, ou null = não enviada. */
+  envio: { estado: "enviada" | "falhou" | "enviando"; quando: string | null } | null;
+  /** Por que não foi enviada (só aparece quando a resposta automática estava ligada). */
+  envioMotivo: string | null;
   // O que a equipe mandou pelo celular depois (null = o sistema ainda não escuta o celular).
   equipe: { quando: string; texto: string }[] | null;
 };
 
 const PILULA_ACAO: Record<Acao, string> = { responder: "pilula-ok", chamar_pessoa: "pilula-info", nao_responder: "pilula-neutra" };
+const ROTULO_NOTA = { boa: "Você marcou: boa", ruim: "Você marcou: ruim", corrigida: "Você corrigiu" } as const;
+const PILULA_NOTA = { boa: "pilula-ok", ruim: "pilula-urgente", corrigida: "pilula-info" } as const;
 
-/** Um rascunho do modo silencioso: o que o cliente escreveu, o que a IA mandaria e a nota do dono. */
+/** Um rascunho da atendente: o que o cliente escreveu, o que a IA mandaria (ou mandou) e a nota do dono. */
 export function RascunhoCartao({ r }: { r: RascunhoTela }) {
-  const [nota, setNota] = useState(r.avaliacao);
+  const [nota, setNota] = useState<Nota>(r.avaliacao);
   const [motivo, setMotivo] = useState(r.avaliacaoNota);
+  const [corrigida, setCorrigida] = useState(r.corrigida);
+  // Corrigindo: o texto que o dono está escrevendo (null = fechado).
+  const [edicao, setEdicao] = useState<string | null>(null);
   const acao = (r.acao as Acao | null) ?? null;
+  const enviada = r.envio?.estado === "enviada";
 
   async function avaliar(nova: "boa" | "ruim" | null) {
     let porque: string | null = null;
@@ -37,10 +51,18 @@ export function RascunhoCartao({ r }: { r: RascunhoTela }) {
       if (t === null) return;
       porque = t.trim() || null;
     }
-    const antes = { nota, motivo };
-    setNota(nova); setMotivo(porque);
+    const antes = { nota, motivo, corrigida };
+    setNota(nova); setMotivo(porque); setCorrigida(null);
     const res = await avaliarRascunho(r.id, nova, porque);
-    if (!res.ok) { setNota(antes.nota); setMotivo(antes.motivo); void avisar("Não deu pra guardar a nota.", res.mensagem); }
+    if (!res.ok) { setNota(antes.nota); setMotivo(antes.motivo); setCorrigida(antes.corrigida); void avisar("Não deu pra guardar a nota.", res.mensagem); }
+  }
+
+  async function salvarCorrecao() {
+    const texto = (edicao ?? "").trim();
+    if (!texto) { void avisar("Escreva a resposta como ela devia ter sido."); return; }
+    const res = await corrigirRascunho(r.id, texto);
+    if (!res.ok) { void avisar("Não deu pra guardar a correção.", res.mensagem); return; }
+    setNota("corrigida"); setMotivo(null); setCorrigida(texto); setEdicao(null);
   }
 
   return (
@@ -54,6 +76,9 @@ export function RascunhoCartao({ r }: { r: RascunhoTela }) {
             : <>
                 <span className="pilula">{rotuloAssunto(r.assunto)}</span>
                 {acao && <span className={`pilula ${PILULA_ACAO[acao]}`}>{ROTULO_ACAO[acao]}</span>}
+                {enviada && <span className="pilula pilula-grafite">Enviada ao cliente{r.envio?.quando ? ` às ${r.envio.quando}` : ""}</span>}
+                {r.envio?.estado === "falhou" && <span className="pilula pilula-urgente">Envio falhou</span>}
+                {r.envio?.estado === "enviando" && <span className="pilula pilula-neutra">Envio não confirmado</span>}
               </>}
         </span>
       </div>
@@ -64,18 +89,25 @@ export function RascunhoCartao({ r }: { r: RascunhoTela }) {
           <p className="whitespace-pre-wrap break-words rounded-controle bg-superficie-suave p-3">{r.pergunta}</p>
         </div>
         <div className="min-w-0">
-          <div className="rotulo mb-1">A IA mandaria</div>
+          <div className="rotulo mb-1">{enviada ? "A IA mandou" : "A IA mandaria"}</div>
           {r.erro
             ? <p className="rounded-controle bg-superficie-suave p-3 text-urgente-texto">{r.erro}</p>
             : r.resposta
               ? <p className="whitespace-pre-wrap break-words rounded-controle bg-destaque p-3">{r.resposta}</p>
               : <p className="rounded-controle bg-superficie-suave p-3 text-texto-suave">Nada: ela achou que essa mensagem não pedia resposta.</p>}
+          {!enviada && r.envioMotivo && <p className="mt-2 text-texto-suave"><b className="text-texto">Não enviou:</b> {r.envioMotivo}</p>}
           {r.faltou && <p className="mt-2 text-texto-suave"><b className="text-texto">Faltou saber:</b> {r.faltou}</p>}
+          {corrigida && edicao === null && (
+            <div className="mt-2">
+              <div className="rotulo mb-1">Como você corrigiu</div>
+              <p className="whitespace-pre-wrap break-words rounded-controle border border-borda bg-painel-cartao p-3">{corrigida}</p>
+            </div>
+          )}
         </div>
         <div className="min-w-0">
           <div className="rotulo mb-1">A equipe respondeu pelo celular</div>
           {r.equipe === null
-            ? <p className="rounded-controle bg-superficie-suave p-3 text-texto-suave">Ainda não chega aqui. Veja ao lado como ligar.</p>
+            ? <p className="rounded-controle bg-superficie-suave p-3 text-texto-suave">Ainda não chega aqui. Veja nesta tela como ligar.</p>
             : r.equipe.length === 0
               ? <p className="rounded-controle bg-superficie-suave p-3 text-texto-suave">Nada antes de o cliente escrever de novo (ou ainda sem resposta).</p>
               : <div className="space-y-2">{r.equipe.map((e, i) => (
@@ -84,19 +116,37 @@ export function RascunhoCartao({ r }: { r: RascunhoTela }) {
         </div>
       </div>
 
-      {!r.erro && (
+      {!r.erro && edicao !== null && (
+        <div className="mt-3 border-t border-borda pt-3">
+          <label className="block">
+            <span className="mb-1 block font-semibold">Como a resposta devia ter sido</span>
+            <span className="mb-2 block text-xs text-texto-suave">Mude só o pedaço errado. A IA passa a usar as suas correções como exemplo nas próximas respostas.</span>
+            <textarea value={edicao} onChange={(e) => setEdicao(e.target.value)} rows={Math.min(12, Math.max(4, Math.ceil(edicao.length / 70) + 1))} maxLength={2000} className="campo w-full" />
+          </label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <BotaoAcao aoClicar={salvarCorrecao} className="btn-principal">Salvar correção</BotaoAcao>
+            <button type="button" onClick={() => setEdicao(null)} className="btn-mini">Cancelar</button>
+          </div>
+        </div>
+      )}
+
+      {!r.erro && edicao === null && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-borda pt-3">
           {nota === null ? (
             <>
               <span className="text-texto-suave">A resposta da IA foi:</span>
               <BotaoAcao aoClicar={() => avaliar("boa")} className="btn-mini">Boa</BotaoAcao>
+              <button type="button" onClick={() => setEdicao(r.resposta ?? "")} className="btn-mini">Corrigir</button>
               <BotaoAcao aoClicar={() => avaliar("ruim")} className="btn-mini">Ruim</BotaoAcao>
             </>
           ) : (
             <>
-              <span className={`pilula ${nota === "boa" ? "pilula-ok" : "pilula-urgente"}`}>{nota === "boa" ? "Você marcou: boa" : "Você marcou: ruim"}</span>
+              <span className={`pilula ${PILULA_NOTA[nota]}`}>{ROTULO_NOTA[nota]}</span>
               {motivo && <span className="min-w-0 break-words text-texto-suave">{motivo}</span>}
-              <BotaoAcao aoClicar={() => avaliar(null)} className="btn-mini ml-auto">Tirar a nota</BotaoAcao>
+              <span className="ml-auto flex flex-wrap gap-2">
+                {nota === "corrigida" && <button type="button" onClick={() => setEdicao(corrigida ?? r.resposta ?? "")} className="btn-mini">Corrigir de novo</button>}
+                <BotaoAcao aoClicar={() => avaliar(null)} className="btn-mini">Tirar a nota</BotaoAcao>
+              </span>
             </>
           )}
         </div>

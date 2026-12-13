@@ -1,10 +1,11 @@
-// Testes da atendente (IA) do WhatsApp em modo silencioso
-// (src/lib/wpp-atendente.ts, migration 0358).
+// Testes da atendente (IA) do WhatsApp: modo silencioso (migration 0358) e
+// resposta automática com correções do dono (0361). src/lib/wpp-atendente.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   vezesPendentes, contaComoMensagem, textoDaMensagem, diasPorExtenso, montarConhecimento, montarConversa,
   instrucoesAtendente, lerRascunho, custoAtendente, resumoRascunhos, perguntaDaVez, respostasDaEquipe, ESQUEMA_ATENDENTE, ASSUNTOS,
+  decidirEnvio, montarCorrecoes, lerAssuntosLiberados, lerModoIA, ASSUNTOS_SEGUROS, MAX_ENVIOS_DIA, MAX_CORRECOES,
 } from "../src/lib/wpp-atendente.ts";
 
 // Sábado 13/12/2026, 19:00 em São Paulo = 22:00 UTC.
@@ -176,7 +177,7 @@ test("resumo da tela: por ação, por assunto e a nota do dono", () => {
     { assunto: null, acao: "nao_responder", avaliacao: null, erro: null },
     { assunto: null, acao: null, avaliacao: null, erro: "a IA parou" },
   ]);
-  assert.deepEqual(r.geral, { total: 5, responderia: 3, chamaria: 1, quieta: 1, avaliadas: 3, boas: 2, pctBoas: 67 });
+  assert.deepEqual(r.geral, { total: 5, responderia: 3, chamaria: 1, quieta: 1, avaliadas: 3, boas: 2, corrigidas: 0, enviadas: 0, pctBoas: 67 });
   assert.equal(r.erros, 1);
   assert.deepEqual(r.porAssunto.map((a) => [a.chave, a.total, a.pctBoas]), [["horario", 3, 50], ["reserva", 1, 100], ["outro", 1, null]]);
   assert.equal(resumoRascunhos([]).geral.pctBoas, null);
@@ -190,4 +191,153 @@ test("o que a equipe respondeu: só até o cliente escrever de novo, sem os avis
   assert.deepEqual(respostasDaEquipe(msgs, min(0)).map((m) => m.texto), ["Tem sim!", "A partir das 18:30"]);
   assert.deepEqual(respostasDaEquipe(msgs, min(4)).map((m) => m.texto), ["R$ 69,90"]);
   assert.deepEqual(respostasDaEquipe([cli(min(0), "oi"), cli(min(20), "alguém?")], min(0)), []);
+});
+
+// ---------------------------------------------------------------- resposta automática (0361)
+
+const celular = (em, texto) => ({ id: `m${++seq}`, direcao: "saida", texto, tipo: null, em, modelo: null, origem: "celular" });
+const daIA = (em, texto, espera = false) => ({ id: `m${++seq}`, direcao: "saida", texto, tipo: null, em, modelo: null, origem: "ia", espera });
+const rasc = (acao = "responder", assunto = "horario", resposta = "Abrimos às 18:30.") => ({ acao, assunto, resposta });
+/** Monta a decisão para a última vez da conversa, olhando em `agora`. */
+function decide(msgs, agora, extra = {}) {
+  const vezes = vezesPendentes(msgs, { depoisDe: 0, agora });
+  const vez = extra.vez ?? vezes[vezes.length - 1];
+  return decidirEnvio({ rascunho: extra.rascunho ?? rasc(), vez, conversa: extra.conversa ?? msgs, agora, assuntos: extra.assuntos ?? ASSUNTOS_SEGUROS, avisaEspera: extra.avisaEspera ?? false });
+}
+
+test("modo e assuntos: o que não reconhece vira desligado; nunca mexeu = os seguros", () => {
+  assert.equal(lerModoIA("responde"), "responde");
+  assert.equal(lerModoIA("silencioso"), "silencioso");
+  assert.equal(lerModoIA("qualquer"), "desligado");
+  assert.equal(lerModoIA(null), "desligado");
+  assert.deepEqual(lerAssuntosLiberados(null), ASSUNTOS_SEGUROS);
+  assert.deepEqual(lerAssuntosLiberados([]), [], "lista vazia é escolha do dono: nenhum assunto");
+  assert.deepEqual(lerAssuntosLiberados(["reserva", "inventado", "horario"]), ["horario", "reserva"], "só os que existem, na ordem da casa");
+  for (const perigoso of ["reclamacao", "situacao_pedido", "reserva", "cupom", "nao_cliente", "outro"]) assert.ok(!ASSUNTOS_SEGUROS.includes(perigoso), perigoso);
+});
+
+test("a vez sabe se ainda está aberta (a loja não respondeu depois)", () => {
+  const msgs = [cli(min(0), "qual o horário?"), loja(min(1), "abrimos 18:30"), cli(min(20), "e a taxa?")];
+  const v = vezesPendentes(msgs, { depoisDe: 0, agora: min(23) });
+  assert.deepEqual(v.map((x) => x.aberta), [false, true]);
+});
+
+test("envia: assunto liberado, mensagem recente, ninguém respondeu", () => {
+  const d = decide([cli(min(0), "que horas abre hoje?")], min(2));
+  assert.deepEqual(d, { enviar: true, texto: "Abrimos às 18:30.", espera: false });
+});
+
+test("não envia: ficar quieta, assunto não liberado, sem texto", () => {
+  const msgs = [cli(min(0), "quero reservar pra 10")];
+  assert.deepEqual(decide(msgs, min(2), { rascunho: rasc("nao_responder", "conversa", "") }), { enviar: false, motivo: "" });
+  const d = decide(msgs, min(2), { rascunho: rasc("responder", "reserva", "Claro!") });
+  assert.equal(d.enviar, false);
+  assert.match(d.motivo, /Reserva/);
+  assert.equal(decide(msgs, min(2), { rascunho: rasc("responder", "horario", "  ") }).enviar, false);
+  assert.equal(decide(msgs, min(2), { rascunho: rasc("responder", "horario"), assuntos: [] }).enviar, false, "dono tirou todos os assuntos");
+});
+
+test("não envia: a loja já respondeu ou o cliente escreveu de novo enquanto ela pensava", () => {
+  const msgs = [cli(min(0), "que horas abre?")];
+  const vez = vezesPendentes(msgs, { depoisDe: 0, agora: min(2) })[0];
+  const respondeu = decide(msgs, min(2.5), { vez, conversa: [...msgs, celular(min(2.2), "18:30!")] });
+  assert.equal(respondeu.enviar, false);
+  assert.match(respondeu.motivo, /já tinha respondido/);
+  const sistema = decide(msgs, min(2.5), { vez, conversa: [...msgs, loja(min(2.2), "Pedido recebido", "pedido_recebido")] });
+  assert.equal(sistema.enviar, false, "aviso automático do sistema também é a loja falando");
+  const denovo = decide(msgs, min(2.5), { vez, conversa: [...msgs, cli(min(2.3), "e hoje tem rodízio?")] });
+  assert.equal(denovo.enviar, false);
+  assert.match(denovo.motivo, /escreveu de novo/);
+  // Vez fechada por resposta da loja (rascunho só pra comparar): nunca envia.
+  const fechada = [cli(min(0), "que horas abre?"), celular(min(1), "18:30"), cli(min(30), "ok")];
+  const v = vezesPendentes(fechada, { depoisDe: 0, agora: min(33) });
+  assert.equal(decide(fechada, min(33), { vez: v[0] }).enviar, false);
+});
+
+test("não envia mensagem velha: ligar o interruptor não responde o que ficou pra trás", () => {
+  const msgs = [cli(min(0), "que horas abre?")];
+  assert.equal(decide(msgs, min(19)).enviar, true);
+  const d = decide(msgs, min(21));
+  assert.equal(d.enviar, false);
+  assert.match(d.motivo, /20 minutos/);
+});
+
+test("fica quieta quando alguém da equipe está na conversa (celular na última hora)", () => {
+  const msgs = [cli(min(0), "oi"), celular(min(1), "oi! em que posso ajudar?"), cli(min(15), "que horas fecha?")];
+  const d = decide(msgs, min(17));
+  assert.equal(d.enviar, false);
+  assert.match(d.motivo, /equipe/);
+  // Passou mais de uma hora da última resposta da equipe: ela volta a responder.
+  const depois = [cli(min(0), "oi"), celular(min(1), "oi!"), cli(min(70), "que horas fecha?")];
+  assert.equal(decide(depois, min(72)).enviar, true);
+  // Resposta da própria atendente e aviso automático não são "equipe".
+  const soIA = [cli(min(0), "oi"), daIA(min(2), "Oi! Sou a atendente virtual."), loja(min(3), "Pedido recebido", "pedido_recebido"), cli(min(15), "que horas fecha?")];
+  assert.equal(decide(soIA, min(17)).enviar, true);
+});
+
+test("limite por cliente: não passa de 8 respostas automáticas em 24 horas", () => {
+  const msgs = [];
+  for (let i = 0; i < MAX_ENVIOS_DIA; i++) msgs.push(cli(min(i * 30), `pergunta ${i}`), daIA(min(i * 30 + 2), `resposta ${i}`));
+  const ultima = min(MAX_ENVIOS_DIA * 30);
+  msgs.push(cli(ultima, "mais uma"));
+  const d = decide(msgs, ultima + 2 * 60_000);
+  assert.equal(d.enviar, false);
+  assert.match(d.motivo, /8 vezes/);
+});
+
+test("assunto para a equipe: só avisa o cliente se o dono ligou, e uma vez só", () => {
+  const msgs = [cli(min(0), "meu pedido veio errado")];
+  const r = rasc("chamar_pessoa", "reclamacao", "Vou chamar alguém da equipe.");
+  const quieta = decide(msgs, min(2), { rascunho: r });
+  assert.equal(quieta.enviar, false);
+  assert.match(quieta.motivo, /equipe/);
+  // Ligado: avisa mesmo com o assunto fora da lista (o aviso não responde nada).
+  assert.deepEqual(decide(msgs, min(2), { rascunho: r, avisaEspera: true }), { enviar: true, texto: "Vou chamar alguém da equipe.", espera: true });
+  // Já avisou e ninguém da equipe respondeu ainda: não repete.
+  const insistiu = [...msgs, daIA(min(2), "Vou chamar alguém da equipe.", true), cli(min(10), "alô??")];
+  const d = decide(insistiu, min(12), { rascunho: r, avisaEspera: true });
+  assert.equal(d.enviar, false);
+  assert.match(d.motivo, /já tinha avisado/);
+});
+
+test("o que a equipe respondeu não inclui o que a própria atendente mandou", () => {
+  const msgs = [cli(min(0), "que horas abre?"), daIA(min(2), "Abrimos às 18:30."), celular(min(4), "hoje tem rodízio também!")];
+  assert.deepEqual(respostasDaEquipe(msgs, min(0)).map((m) => m.texto), ["hoje tem rodízio também!"]);
+});
+
+test("a conversa mostra pra IA o que foi ela e o que foi a equipe", () => {
+  const msgs = [cli(min(0), "oi"), daIA(min(2), "Oi! Sou a atendente virtual."), celular(min(4), "posso ajudar?"), cli(min(20), "que horas fecha?")];
+  const v = vezesPendentes(msgs, { depoisDe: min(4), agora: min(23) });
+  const t = montarConversa(v[0], { nome: null, agora: min(23), situacao: "", pedidos: [] });
+  assert.match(t, /Loja \(você, a atendente virtual\): Oi! Sou a atendente virtual\./);
+  assert.match(t, /Loja \(pessoa da equipe, pelo celular\): posso ajudar\?/);
+});
+
+test("correções do dono viram exemplos, cortadas e no máximo doze", () => {
+  assert.equal(montarCorrecoes([]), "");
+  assert.equal(montarCorrecoes([{ pergunta: "oi", resposta: "olá", corrigida: "   " }]), "", "correção vazia não entra");
+  const t = montarCorrecoes([{ pergunta: "tem desconto no dinheiro?", resposta: "Sim, 5%.", corrigida: "Sim, 5% no dinheiro, só no salão." }, { pergunta: "ok", resposta: null, corrigida: "De nada!" }]);
+  assert.match(t, /## Correções do dono/);
+  assert.match(t, /Cliente: tem desconto no dinheiro\?/);
+  assert.match(t, /Você tinha respondido: Sim, 5%\./);
+  assert.match(t, /O dono corrigiu para: Sim, 5% no dinheiro, só no salão\./);
+  assert.match(t, /Você tinha respondido: \(nada\)/);
+  const muitas = Array.from({ length: 30 }, (_, i) => ({ pergunta: `p${i}`, resposta: "r", corrigida: "c".repeat(2000) }));
+  const longo = montarCorrecoes(muitas);
+  assert.equal((longo.match(/### Exemplo/g) ?? []).length, MAX_CORRECOES);
+  assert.ok(longo.length < MAX_CORRECOES * 2000, "cada exemplo é cortado");
+});
+
+test("resumo: corrigida conta como avaliada (não como boa) e as enviadas são contadas", () => {
+  const r = resumoRascunhos([
+    { assunto: "horario", acao: "responder", avaliacao: "boa", erro: null, envio: "enviada" },
+    { assunto: "horario", acao: "responder", avaliacao: "corrigida", erro: null, envio: "enviada" },
+    { assunto: "horario", acao: "responder", avaliacao: null, erro: null, envio: "falhou" },
+    { assunto: "reserva", acao: "chamar_pessoa", avaliacao: "ruim", erro: null, envio: null },
+  ]);
+  assert.equal(r.geral.avaliadas, 3);
+  assert.equal(r.geral.boas, 1);
+  assert.equal(r.geral.corrigidas, 1);
+  assert.equal(r.geral.pctBoas, 33);
+  assert.equal(r.geral.enviadas, 2);
 });

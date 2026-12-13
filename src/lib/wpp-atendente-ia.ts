@@ -1,9 +1,10 @@
-// Atendente (IA) do WhatsApp, MODO SILENCIOSO (migration 0358): só no
-// servidor. A cada rodada lê as mensagens novas dos clientes, pergunta à IA o
-// que ela responderia e GUARDA o rascunho em wpp_ia_rascunhos. NÃO envia nada
-// ao cliente: quem compara e avalia é o dono, em Delivery → WhatsApp →
-// Atendente. As regras (vezes, textos, leitura da resposta) estão em
-// wpp-atendente.ts.
+// Atendente (IA) do WhatsApp (migrations 0358 e 0361): só no servidor. A cada
+// rodada lê as mensagens novas dos clientes, pergunta à IA o que ela
+// responderia e GUARDA o rascunho em wpp_ia_rascunhos. No modo "silencioso"
+// para aí. No modo "responde" (interruptor na tela Delivery → WhatsApp →
+// Atendente) ela ENVIA a resposta quando decidirEnvio deixa: assunto liberado,
+// mensagem recente, ninguém da equipe na conversa. As regras (vezes, textos,
+// leitura da resposta, quando enviar) estão em wpp-atendente.ts.
 import Anthropic from "@anthropic-ai/sdk";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buscarTodas } from "@/lib/supabase/todas";
@@ -11,6 +12,7 @@ import { mensagemDe } from "@/lib/saude";
 import { foneChave } from "@/lib/telefone";
 import { pedeSair } from "@/lib/wpp-botao";
 import { linkCardapio } from "@/lib/whatsapp-marketing";
+import { enviarTexto } from "@/lib/whatsapp";
 import { estadoDelivery, lerConfigHorarios } from "@/lib/delivery-horarios";
 import { lerTempos } from "@/lib/delivery-tempos";
 import { lerModoTaxa } from "@/lib/delivery-areas";
@@ -20,11 +22,11 @@ import { lerConfigPizzas } from "@/lib/pizzas-horario";
 import { emFalta } from "@/lib/sabor-em-falta";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import {
-  ESQUEMA_ATENDENTE, MODELO_ATENDENTE, custoAtendente, instrucoesAtendente, lerRascunho, montarConhecimento,
-  montarConversa, perguntaDaVez, vezesPendentes,
-  type DadosDaCasa, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
+  ESQUEMA_ATENDENTE, MAX_CORRECOES, MODELO_ATENDENTE, VALIDADE_MS, custoAtendente, decidirEnvio, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho,
+  montarConhecimento, montarConversa, montarCorrecoes, perguntaDaVez, vezesPendentes,
+  type Assunto, type DadosDaCasa, type Envio, type ModoIA, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
 } from "@/lib/wpp-atendente";
-import { semMeioEmoji } from "@/lib/wpp-estudo";
+import { mascarar, semMeioEmoji } from "@/lib/wpp-estudo";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -142,18 +144,79 @@ async function perguntar(client: Anthropic, sistema: string, conversa: string): 
   }
 }
 
-type LinhaMsg = { id: string; direcao: "entrada" | "saida"; telefone: string; texto: string | null; template: string | null; payload: { nome?: string | null; tipo?: string | null } | null; criado_em: string };
+type LinhaMsg = {
+  id: string; direcao: "entrada" | "saida"; telefone: string; texto: string | null; template: string | null; status: string | null;
+  payload: { nome?: string | null; tipo?: string | null; origem?: string | null; espera?: boolean | null } | null; criado_em: string;
+};
+const CAMPOS_MSG = "id, direcao, telefone, texto, template, status, payload, criado_em";
 
-/** Uma rodada de UMA empresa: devolve quantos rascunhos guardou e quantas falharam. */
-export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: { daCasa: string | null; jeito: string | null }, inicio = Date.now()): Promise<{ rascunhos: number; falhas: number; erro: string | null }> {
+/** Uma linha de whatsapp_mensagens como as regras leem. */
+const paraConversa = (m: LinhaMsg): MsgConversa => ({
+  id: m.id, direcao: m.direcao, texto: m.texto, tipo: m.direcao === "entrada" ? m.payload?.tipo ?? "text" : null, em: Date.parse(m.criado_em), modelo: m.template,
+  origem: m.direcao === "saida" ? m.payload?.origem ?? null : null, espera: m.direcao === "saida" && m.payload?.espera === true,
+});
+/**
+ * Se a Meta devolver como "resposta do celular" uma mensagem que a própria
+ * atendente mandou (mesmo telefone, mesmo texto, até 2 min de diferença), ela
+ * não é da equipe: sem isto a atendente se calaria por uma hora a cada resposta.
+ */
+function semEcoDaIA(linhas: LinhaMsg[]): LinhaMsg[] {
+  const daIA = linhas.filter((m) => m.direcao === "saida" && m.payload?.origem === "ia");
+  if (daIA.length === 0) return linhas;
+  return linhas.filter((m) => !(m.direcao === "saida" && m.payload?.origem === "celular"
+    && daIA.some((i) => i.texto === m.texto && foneChave(i.telefone) === foneChave(m.telefone) && Math.abs(Date.parse(i.criado_em) - Date.parse(m.criado_em)) <= 120_000)));
+}
+// Mensagem da loja que a Meta recusou nunca chegou ao cliente: não conta como resposta.
+const naoChegou = (m: LinhaMsg) => m.direcao === "saida" && m.status === "failed";
+
+/** Como a atendente está ligada numa empresa (wpp_config). */
+export type ConfigAtendente = { daCasa: string | null; jeito: string | null; modo?: ModoIA; assuntos?: Assunto[]; avisaEspera?: boolean };
+
+/** As últimas respostas que o dono corrigiu na tela, como exemplos pra IA. */
+async function correcoesDoDono(admin: Admin, emp: string): Promise<string> {
+  const { data } = await admin.from("wpp_ia_rascunhos").select("pergunta, resposta, resposta_corrigida")
+    .eq("empresa_id", emp).eq("avaliacao", "corrigida").not("resposta_corrigida", "is", null).order("avaliado_em", { ascending: false }).limit(MAX_CORRECOES);
+  const linhas = (data as { pergunta: string; resposta: string | null; resposta_corrigida: string }[] | null) ?? [];
+  // O que o cliente escreveu vai sem telefone, e-mail ou documento.
+  return montarCorrecoes(linhas.map((l) => ({ pergunta: mascarar(l.pergunta), resposta: l.resposta, corrigida: l.resposta_corrigida })));
+}
+
+/**
+ * Modo "responde": manda a resposta ao cliente, se ainda puder. Lê a conversa de
+ * novo na hora (alguém da equipe ou o próprio cliente pode ter escrito enquanto
+ * a IA pensava). Devolve o que guardar no rascunho.
+ */
+async function enviarResposta(admin: Admin, emp: string, item: { chave: string; telefone: string; vez: Vez }, rascunho: Rascunho, rascunhoId: string, cfg: { assuntos: Assunto[]; avisaEspera: boolean }): Promise<{ envio: "enviada" | "falhou" | null; envio_motivo: string | null; envio_wa_id?: string | null; envio_em?: string }> {
+  const { data, error } = await admin.from("whatsapp_mensagens").select(CAMPOS_MSG)
+    .eq("empresa_id", emp).gte("criado_em", new Date(Date.now() - 25 * 3600_000).toISOString()).like("telefone", `%${item.chave.slice(-8)}`).order("criado_em").limit(1000);
+  if (error) return { envio: null, envio_motivo: "Não deu pra conferir a conversa antes de enviar." };
+  const conversa = semEcoDaIA(((data as LinhaMsg[] | null) ?? []).filter((m) => foneChave(m.telefone) === item.chave && !naoChegou(m))).map(paraConversa);
+  // Sem a própria mensagem do cliente na leitura, a conferência não vale: não envia.
+  if (!conversa.some((m) => m.id === item.vez.ultima.id)) return { envio: null, envio_motivo: "Não deu pra conferir a conversa antes de enviar." };
+  const d = decidirEnvio({ rascunho, vez: item.vez, conversa, agora: Date.now(), assuntos: cfg.assuntos, avisaEspera: cfg.avisaEspera });
+  if (!d.enviar) return { envio: null, envio_motivo: d.motivo || null };
+  const r = await enviarTexto(item.telefone, d.texto, null, { empresaId: emp, payload: { origem: "ia", rascunho_id: rascunhoId, ...(d.espera ? { espera: true } : {}) } });
+  if (!r.ok) return { envio: "falhou", envio_motivo: `A Meta recusou: ${r.erro}`.slice(0, 300) };
+  return { envio: "enviada", envio_motivo: null, envio_wa_id: r.waId, envio_em: new Date().toISOString() };
+}
+
+/** Uma rodada de UMA empresa: devolve quantos rascunhos guardou, quantas respostas enviou e quantas falharam. */
+export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: ConfigAtendente, inicio = Date.now()): Promise<{ rascunhos: number; enviadas: number; falhas: number; erro: string | null }> {
   const agora = Date.now();
+  const responde = sabe.modo === "responde";
+  const cfgEnvio = { assuntos: sabe.assuntos ?? [], avisaEspera: sabe.avisaEspera === true };
   const desde = new Date(agora - JANELA_MS).toISOString();
-  const [msgs, feitos] = await Promise.all([
-    buscarTodas<LinhaMsg>((de, ate) => admin.from("whatsapp_mensagens").select("id, direcao, telefone, texto, template, payload, criado_em")
+  // A rotina roda a cada minuto: sem cliente escrevendo nas últimas horas, nem lê as conversas.
+  const { data: recente, error: erroRecente } = await admin.from("whatsapp_mensagens").select("id")
+    .eq("empresa_id", emp).eq("direcao", "entrada").gte("criado_em", new Date(agora - VALIDADE_MS - 30 * 60_000).toISOString()).limit(1);
+  if (!erroRecente && (recente ?? []).length === 0) return { rascunhos: 0, enviadas: 0, falhas: 0, erro: null };
+  const [todas, feitos] = await Promise.all([
+    buscarTodas<LinhaMsg>((de, ate) => admin.from("whatsapp_mensagens").select(CAMPOS_MSG)
       .eq("empresa_id", emp).gte("criado_em", desde).order("criado_em").order("id").range(de, ate)),
     buscarTodas<{ telefone: string; ate_em: string }>((de, ate) => admin.from("wpp_ia_rascunhos").select("telefone, ate_em")
       .eq("empresa_id", emp).gte("ate_em", desde).order("ate_em").order("id").range(de, ate)),
   ]);
+  const msgs = semEcoDaIA(todas.filter((m) => !naoChegou(m)));
 
   const jaFoiAte = new Map<string, number>();
   for (const f of feitos) {
@@ -168,7 +231,7 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: {
     if (m.direcao === "entrada" && pedeSair(m.texto ?? "")) continue;
     const g = porFone.get(k) ?? { telefone: m.telefone, nome: null, msgs: [] };
     if (m.direcao === "entrada") { g.telefone = m.telefone; g.nome = m.payload?.nome ?? g.nome; }
-    g.msgs.push({ id: m.id, direcao: m.direcao, texto: m.texto, tipo: m.direcao === "entrada" ? m.payload?.tipo ?? "text" : null, em: Date.parse(m.criado_em), modelo: m.template });
+    g.msgs.push(paraConversa(m));
     porFone.set(k, g);
   }
 
@@ -176,14 +239,16 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: {
   for (const [chave, g] of porFone) {
     for (const vez of vezesPendentes(g.msgs, { depoisDe: jaFoiAte.get(chave) ?? 0, agora })) fila.push({ chave, telefone: g.telefone, nome: g.nome, vez });
   }
-  if (fila.length === 0) return { rascunhos: 0, falhas: 0, erro: null };
-  fila.sort((a, b) => a.vez.ateEm - b.vez.ateEm);
+  if (fila.length === 0) return { rascunhos: 0, enviadas: 0, falhas: 0, erro: null };
+  // Respondendo de verdade, quem acabou de escrever vem primeiro (ninguém espera atrás de mensagem velha).
+  fila.sort((a, b) => (responde ? b.vez.ateEm - a.vez.ateEm : a.vez.ateEm - b.vez.ateEm));
   const lote = fila.slice(0, POR_RODADA);
 
-  const [{ dados, situacao }, { data: peds }] = await Promise.all([
-    dadosDaCasa(admin, emp, sabe, agora),
+  const [{ dados, situacao }, { data: peds }, correcoes] = await Promise.all([
+    dadosDaCasa(admin, emp, { daCasa: sabe.daCasa, jeito: sabe.jeito }, agora),
     admin.from("delivery_pedidos").select("telefone, numero_turno, status, tipo, criado_em, agendado_para, previsao_em, pix_status, forma_pagamento")
       .eq("empresa_id", emp).gte("criado_em", new Date(agora - 48 * 3600_000).toISOString()).order("criado_em", { ascending: false }).limit(1000),
+    correcoesDoDono(admin, emp).catch(() => ""),
   ]);
   const pedidosDe = new Map<string, PedidoDoCliente[]>();
   for (const p of (peds as { telefone: string | null; numero_turno: number | null; status: string; tipo: string | null; criado_em: string; agendado_para: string | null; previsao_em: string | null; pix_status: string | null }[] | null) ?? []) {
@@ -198,10 +263,10 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: {
     pedidosDe.set(k, lista);
   }
 
-  const sistema = `${instrucoesAtendente(dados.nome)}\n\n${montarConhecimento(dados)}`;
+  const sistema = `${instrucoesAtendente(dados.nome)}\n\n${montarConhecimento(dados)}${correcoes ? `\n\n${correcoes}` : ""}`;
   const client = new Anthropic({ timeout: 30_000, maxRetries: 1 });
   const total: UsoIA = { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 };
-  let rascunhos = 0, falhas = 0, chamadas = 0;
+  let rascunhos = 0, enviadas = 0, falhas = 0, chamadas = 0;
   let primeiroErro: string | null = null;
   let proximo = 0;
 
@@ -217,16 +282,32 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: {
         primeiroErro ??= r.erro;
         if (!r.guardar) continue; // rede ou chave: a próxima rodada tenta de novo
       }
-      const { error } = await admin.from("wpp_ia_rascunhos").insert({
+      // Antes de guardar já dá pra saber se nem vale tentar enviar (e por quê).
+      const previa: Envio | null = responde && r.ok
+        ? decidirEnvio({ rascunho: r.rascunho, vez: item.vez, conversa: porFone.get(item.chave)?.msgs ?? [], agora: Date.now(), assuntos: cfgEnvio.assuntos, avisaEspera: cfgEnvio.avisaEspera })
+        : null;
+      const { data: guardado, error } = await admin.from("wpp_ia_rascunhos").insert({
         empresa_id: emp, telefone: item.telefone, nome: item.nome, ultima_msg_id: item.vez.ultima.id,
         de_em: new Date(item.vez.deEm).toISOString(), ate_em: new Date(item.vez.ateEm).toISOString(),
         pergunta: perguntaDaVez(item.vez) || "[sem texto]",
         ...(r.ok ? { assunto: r.rascunho.assunto, acao: r.rascunho.acao, resposta: r.rascunho.resposta || null, faltou: r.rascunho.faltou || null } : { erro: r.erro }),
         modelo: MODELO_ATENDENTE, tokens_entrada: r.uso.entrada + r.uso.cacheLeitura + r.uso.cacheEscrita, tokens_saida: r.uso.saida, custo_usd: custoAtendente(r.uso),
-      });
+        // "enviando" = esta rodada vai mandar. Só quem conseguiu guardar o rascunho envia (a vez é única no banco),
+        // então duas rodadas ao mesmo tempo nunca respondem a mesma mensagem duas vezes.
+        ...(previa ? (previa.enviar ? { envio: "enviando" } : { envio_motivo: previa.motivo || null }) : {}),
+      }).select("id").maybeSingle();
       // 23505 = outra rodada já guardou esta vez.
       if (!error && r.ok) rascunhos++;
       else if (error && error.code !== "23505") { falhas++; primeiroErro ??= error.message; }
+      const id = (guardado as { id: string } | null)?.id;
+      if (!error && id && r.ok && previa?.enviar) {
+        let fim: Awaited<ReturnType<typeof enviarResposta>>;
+        try { fim = await enviarResposta(admin, emp, item, r.rascunho, id, cfgEnvio); }
+        catch (e) { fim = { envio: "falhou", envio_motivo: mensagemDe(e).slice(0, 300) }; }
+        await admin.from("wpp_ia_rascunhos").update(fim).eq("id", id);
+        if (fim.envio === "enviada") enviadas++;
+        else if (fim.envio === "falhou") { falhas++; primeiroErro ??= fim.envio_motivo; }
+      }
     }
   };
   await Promise.all(Array.from({ length: Math.min(JUNTAS, lote.length) }, trabalhar));
@@ -235,34 +316,36 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: {
     // Custo no mesmo registro do Ajudante (sem pessoa e sem texto de cliente).
     try {
       await admin.from("ajudante_uso").insert({
-        empresa_id: emp, user_id: null, pergunta: `[atendente WhatsApp] ${chamadas} rascunho(s) no modo silencioso`, tela: "/delivery/whatsapp/atendente",
+        empresa_id: emp, user_id: null, pergunta: `[atendente WhatsApp] ${chamadas} rascunho(s)${responde ? `, ${enviadas} enviada(s)` : " no modo silencioso"}`, tela: "/delivery/whatsapp/atendente",
         modelo: MODELO_ATENDENTE, tokens_entrada: total.entrada, tokens_cache_escrita: total.cacheEscrita, tokens_cache_leitura: total.cacheLeitura,
         tokens_saida: total.saida, custo_usd: custoAtendente(total), erro: primeiroErro,
       });
     } catch { /* registrar o custo é extra */ }
   }
-  return { rascunhos, falhas, erro: primeiroErro };
+  return { rascunhos, enviadas, falhas, erro: primeiroErro };
 }
 
-/** A rotina: todas as empresas com o modo silencioso ligado. */
-export async function rodarAtendente(): Promise<{ ok: boolean; motivo?: string; empresas: number; rascunhos: number; falhas: number; erro?: string | null }> {
+/** A rotina: todas as empresas com a atendente ligada (silenciosa ou respondendo). */
+export async function rodarAtendente(): Promise<{ ok: boolean; motivo?: string; empresas: number; rascunhos: number; enviadas: number; falhas: number; erro?: string | null }> {
   const admin = createAdminClient();
-  const { data: cfgs } = await admin.from("wpp_config").select("empresa_id, ia_conhecimento, ia_jeito").eq("ia_modo", "silencioso");
-  const lista = (cfgs as { empresa_id: string; ia_conhecimento: string | null; ia_jeito: string | null }[] | null) ?? [];
-  if (lista.length === 0) return { ok: true, motivo: "atendente desligada", empresas: 0, rascunhos: 0, falhas: 0 };
-  if (!atendenteConfigurada()) return { ok: true, motivo: "falta a chave da IA (ANTHROPIC_API_KEY)", empresas: lista.length, rascunhos: 0, falhas: 0 };
+  const { data: cfgs } = await admin.from("wpp_config").select("empresa_id, ia_modo, ia_conhecimento, ia_jeito, ia_assuntos, ia_avisa_espera").in("ia_modo", ["silencioso", "responde"]);
+  const lista = (cfgs as { empresa_id: string; ia_modo: string; ia_conhecimento: string | null; ia_jeito: string | null; ia_assuntos: unknown; ia_avisa_espera: boolean | null }[] | null) ?? [];
+  if (lista.length === 0) return { ok: true, motivo: "atendente desligada", empresas: 0, rascunhos: 0, enviadas: 0, falhas: 0 };
+  if (!atendenteConfigurada()) return { ok: true, motivo: "falta a chave da IA (ANTHROPIC_API_KEY)", empresas: lista.length, rascunhos: 0, enviadas: 0, falhas: 0 };
   const inicio = Date.now();
-  let rascunhos = 0, falhas = 0;
+  let rascunhos = 0, enviadas = 0, falhas = 0;
   let erro: string | null = null;
   for (const c of lista) {
     try {
-      const r = await rodarAtendenteDaEmpresa(admin, c.empresa_id, { daCasa: c.ia_conhecimento, jeito: c.ia_jeito }, inicio);
-      rascunhos += r.rascunhos; falhas += r.falhas; erro ??= r.erro;
+      const r = await rodarAtendenteDaEmpresa(admin, c.empresa_id, {
+        daCasa: c.ia_conhecimento, jeito: c.ia_jeito, modo: lerModoIA(c.ia_modo), assuntos: lerAssuntosLiberados(c.ia_assuntos), avisaEspera: c.ia_avisa_espera === true,
+      }, inicio);
+      rascunhos += r.rascunhos; enviadas += r.enviadas; falhas += r.falhas; erro ??= r.erro;
     } catch (e) {
       falhas++;
       erro ??= mensagemDe(e).slice(0, 300);
     }
   }
   // Tudo falhando (chave errada, IA fora do ar) acende o aviso na Saúde do sistema.
-  return { ok: falhas === 0 || rascunhos > 0, empresas: lista.length, rascunhos, falhas, erro };
+  return { ok: falhas === 0 || rascunhos > 0, empresas: lista.length, rascunhos, enviadas, falhas, erro };
 }
