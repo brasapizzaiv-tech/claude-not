@@ -51,7 +51,7 @@ export function ConectarWhatsapp({ conta }: { conta: ContaWpp }) {
       if (!r.ok) { setMsg({ ok: false, texto: r.mensagem }); return; }
       setMsg({
         ok: true,
-        texto: `Conectado: ${r.nome ?? "WhatsApp"} ${r.telefone ?? ""}. Faça um teste de envio abaixo.${r.avisoWebhook ? ` (Aviso: webhooks não ligaram — ${r.avisoWebhook})` : ""}`,
+        texto: `Conectado: ${r.nome ?? "WhatsApp"} ${r.telefone ?? ""}. Faça um teste de envio abaixo.${r.avisoWebhook ? ` (Aviso: webhooks não ligaram — ${r.avisoWebhook})` : ""} ${r.historico.ok ? "As conversas antigas do celular foram pedidas à Meta; acompanhe em Delivery → Atendente (IA)." : `O histórico antigo não foi pedido: ${r.historico.mensagem}`}`,
       });
     });
   }

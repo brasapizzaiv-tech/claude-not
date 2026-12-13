@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { explicarErro } from "@/lib/erro-amigavel";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { empresaAtualId } from "@/lib/empresa";
+import { pedirHistoricoWpp, type RespostaPedido } from "@/lib/wpp-historico-meta";
 
 type Resultado = { ok: true } | { ok: false; mensagem: string };
 
@@ -38,4 +41,18 @@ export async function avaliarRascunho(id: string, nota: "boa" | "ruim" | null, m
   if (!data) return { ok: false, mensagem: "Não achei esse rascunho. Atualize a tela e tente de novo." };
   revalidatePath("/delivery/whatsapp/atendente");
   return { ok: true };
+}
+
+// Pede à Meta as conversas antigas do celular (0359). Só dá nas 24 h depois de
+// conectar o número; o "Conectar WhatsApp" já pede sozinho, este botão é pra
+// quando a Meta recusou na hora ou a linha history ainda não estava assinada.
+// `confirmei` = a pessoa confirmou na tela que a linha está assinada (só vale
+// quando o sistema não conseguiu conferir sozinho).
+export async function pedirHistorico(confirmei = false): Promise<RespostaPedido> {
+  await exigirAcesso("/delivery");
+  const empresaId = await empresaAtualId();
+  if (!empresaId) return { ok: false, mensagem: "Empresa não encontrada." };
+  const r = await pedirHistoricoWpp(createAdminClient(), empresaId, confirmei === true);
+  revalidatePath("/delivery/whatsapp/atendente");
+  return r;
 }

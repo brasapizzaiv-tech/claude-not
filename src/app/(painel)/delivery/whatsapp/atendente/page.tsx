@@ -4,6 +4,7 @@ import { empresaAtualId } from "@/lib/empresa";
 import { buscarTodas } from "@/lib/supabase/todas";
 import { foneChave } from "@/lib/telefone";
 import { atendenteConfigurada, dadosDaCasa } from "@/lib/wpp-atendente-ia";
+import { situacaoHistorico, type SituacaoHistorico } from "@/lib/wpp-historico-meta";
 import { ASSUNTOS, montarConhecimento, respostasDaEquipe, resumoRascunhos, type MsgConversa } from "@/lib/wpp-atendente";
 import type { RascunhoTela } from "./rascunho";
 import { DIAS, POR_TELA, TelaAtendente, VER, type Ver } from "./tela";
@@ -90,16 +91,20 @@ export default async function AtendentePage({ searchParams }: { searchParams: Pr
 
   // O que a IA lê do cadastro (horários, taxa, cardápio): pra conferir aqui.
   let leitura: string | null = null;
-  try {
-    const emp = await empresaAtualId();
-    if (emp) leitura = montarConhecimento((await dadosDaCasa(createAdminClient(), emp, c.ia_conhecimento ?? null)).dados);
-  } catch { leitura = null; }
+  let historico: SituacaoHistorico | null = null;
+  const emp = await empresaAtualId();
+  if (emp) {
+    const admin = createAdminClient();
+    try { leitura = montarConhecimento((await dadosDaCasa(admin, emp, c.ia_conhecimento ?? null)).dados); } catch { leitura = null; }
+    // Histórico antigo do celular (0359): só os números, nada de conversa.
+    try { historico = await situacaoHistorico(admin, emp); } catch { historico = null; }
+  }
 
   return (
     <TelaAtendente
       ver={ver} assunto={assunto} contador={contador} cartoes={cartoes} noPeriodo={resumoRows.length} cheio={linhas.length === POR_TELA}
       ligada={ligada} conhecimento={c.ia_conhecimento ?? null} temChave={atendenteConfigurada()} escutaCelular={escutaCelular}
-      r={r} custo={custo} faltas={faltas} leitura={leitura}
+      r={r} custo={custo} faltas={faltas} leitura={leitura} historico={historico}
     />
   );
 }

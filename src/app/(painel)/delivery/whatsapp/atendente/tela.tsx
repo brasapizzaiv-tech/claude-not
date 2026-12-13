@@ -4,6 +4,8 @@ import { Enviar } from "@/components/enviar";
 import { ASSUNTOS, type resumoRascunhos } from "@/lib/wpp-atendente";
 import { salvarAtendente } from "./actions";
 import { RascunhoCartao, type RascunhoTela } from "./rascunho";
+import { HistoricoCartao } from "./historico";
+import type { SituacaoHistorico } from "@/lib/wpp-historico-meta";
 
 export const DIAS = 7;
 export const POR_TELA = 60;
@@ -33,10 +35,12 @@ export type DadosTela = {
   custo: number;
   faltas: string[];
   leitura: string | null;
+  /** Histórico antigo do celular; null = WhatsApp do celular não conectado. */
+  historico: SituacaoHistorico | null;
 };
 
 /** A tela do modo silencioso: rascunhos à esquerda, números e ajustes à direita. */
-export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, cheio, ligada, conhecimento, temChave, escutaCelular, r, custo, faltas, leitura }: DadosTela) {
+export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, cheio, ligada, conhecimento, temChave, escutaCelular, r, custo, faltas, leitura, historico }: DadosTela) {
   const link = (v: Ver, a: string | null) => {
     const qs = new URLSearchParams();
     if (v !== "avaliar") qs.set("ver", v);
@@ -159,6 +163,8 @@ export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, chei
               <ul className="space-y-1 text-texto-suave">{faltas.map((f) => <li key={f} className="break-words">• {f}</li>)}</ul>
             </div>
           )}
+
+          {historico && <HistoricoCartao h={historico} />}
 
           {leitura && (
             <details className="cartao p-4 text-sm">

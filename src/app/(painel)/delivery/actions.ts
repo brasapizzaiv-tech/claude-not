@@ -11,6 +11,7 @@ import { debitarVale, estornarBaixas, ligarBaixaAoMov, obsDaBaixa, type BaixaVal
 import { API as GRAPH, avisarPedido, enviarTemplate, enviarTexto, esquecerCredWpp, listarModelos, whatsappConfigurado } from "@/lib/whatsapp";
 import { empresaAtualId } from "@/lib/empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { pedirHistoricoWpp } from "@/lib/wpp-historico-meta";
 import { geocodificar } from "@/lib/geo";
 import { criarPedidoDeliveryCore, imprimirComandaDoPedido, enfileirarLancamento, calcularTaxaEntrega, resolverLinhas, areasEPromos, type DadosPedidoDelivery, type LinhaPedido } from "@/lib/delivery-core";
 import { aplicarPromoTele } from "@/lib/delivery-areas";
@@ -1920,11 +1921,22 @@ export async function conectarWhatsappMeta(d: { code: string | null; wabaId: str
       empresa_id: empresaId, waba_id: wabaId, phone_id: phoneId,
       telefone: pj.display_phone_number ?? null, nome: pj.verified_name ?? null,
       token, modo: "coexistencia", conectado_em: new Date().toISOString(), conectado_por: u.user?.id ?? null,
+      // Conexão nova = pedido de histórico novo (0359).
+      historico_pedido_em: null, historico_pedido_id: null, historico_estado: null, historico_progresso: null, historico_aviso: null, historico_atualizado_em: null,
     }, { onConflict: "empresa_id" });
     if (error) return { ok: false as const, mensagem: `Não consegui gravar: ${error.message}` };
     esquecerCredWpp();
+    // As conversas antigas do celular só podem ser pedidas nas 24 h depois de
+    // conectar, e uma vez: pede já (0359). Se a Meta recusar, a tela da
+    // Atendente mostra o motivo e deixa tentar de novo dentro do prazo.
+    let historico: { ok: true } | { ok: false; mensagem: string };
+    // Sem `forcar`: se a linha history não estiver assinada na Meta (ou não der
+    // pra conferir), não gasta a única chance; a pessoa pede depois pela tela.
+    try { historico = await pedirHistoricoWpp(createAdminClient(), empresaId); }
+    catch (e) { historico = { ok: false, mensagem: e instanceof Error ? e.message : "falha de rede" }; }
     revalidatePath("/delivery/config");
-    return { ok: true as const, telefone: pj.display_phone_number ?? null, nome: pj.verified_name ?? null, avisoWebhook: sr.ok ? null : (sj.error?.message ?? `HTTP ${sr.status}`) };
+    revalidatePath("/delivery/whatsapp/atendente");
+    return { ok: true as const, telefone: pj.display_phone_number ?? null, nome: pj.verified_name ?? null, avisoWebhook: sr.ok ? null : (sj.error?.message ?? `HTTP ${sr.status}`), historico };
   } catch (e) {
     return { ok: false as const, mensagem: e instanceof Error ? e.message : "falha de rede" };
   }

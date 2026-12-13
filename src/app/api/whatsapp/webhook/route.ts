@@ -4,6 +4,7 @@ import { enviarTexto } from "@/lib/whatsapp";
 import { responderToque } from "@/lib/whatsapp-marketing";
 import { registrarErro } from "@/lib/saude";
 import { pedeSair } from "@/lib/wpp-botao";
+import { guardarAvisoHistorico } from "@/lib/wpp-historico-meta";
 
 // Status da Meta → status do envio de campanha/gatilho (nunca volta pra trás:
 // "lida" pode chegar antes de "entregue").
@@ -57,10 +58,20 @@ export async function POST(req: Request) {
   type Entry = { changes?: { field?: string; value?: { statuses?: Status[]; messages?: Msg[]; message_echoes?: Eco[]; contacts?: { wa_id: string; profile?: { name?: string } }[] } }[] };
   const entries = ((body as { entry?: Entry[] })?.entry ?? []);
   const agora = new Date().toISOString();
+  let perdeuHistorico = false;
 
   for (const e of entries) {
     for (const ch of e.changes ?? []) {
       const v = ch.value ?? {};
+      // Histórico antigo do celular (0359): só chega uma vez por conexão, então
+      // o pacote é guardado bruto e organizado depois pela rotina. Não passa
+      // pelo resto (os avisos de mídia dele também vêm em message_echoes, e não
+      // são resposta de agora).
+      if (ch.field === "history") {
+        try { await guardarAvisoHistorico(admin, ch.value); }
+        catch (err) { perdeuHistorico = true; await registrarErro("whatsapp:historico", err); }
+        continue;
+      }
       // Status dos avisos que mandamos.
       for (const s of v.statuses ?? []) {
         await admin.from("whatsapp_mensagens")
@@ -124,5 +135,7 @@ export async function POST(req: Request) {
       }
     }
   }
+  // Não guardou um pacote do histórico: responde erro pra Meta mandar de novo.
+  if (perdeuHistorico) return new Response("histórico não guardado", { status: 500 });
   return new Response("ok", { status: 200 });
 }
