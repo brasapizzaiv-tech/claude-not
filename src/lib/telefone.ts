@@ -20,3 +20,12 @@ export function foneCandidatos(t: string | null | undefined): string[] {
   if (d.length === 10 && /[6-9]/.test(d[2])) out.add(d.slice(0, 2) + "9" + d.slice(2));
   return [...out];
 }
+
+/**
+ * A mesma PESSOA em qualquer escrita do telefone: DDD + os 8 últimos números
+ * (igual à fone_chave do banco, migration 0343). Com e sem o 9 dá a mesma chave.
+ */
+export function foneChave(t: string | null | undefined): string | null {
+  const d = foneDigitos(t);
+  return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : null;
+}

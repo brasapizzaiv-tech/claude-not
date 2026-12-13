@@ -3,6 +3,7 @@
 // na tela de cada campanha (pedido do Rafael, 12/12/2026).
 import type { createClient } from "@/lib/supabase/server";
 import { buscarPorLotes } from "@/lib/supabase/todas";
+import { foneCandidatos, foneChave } from "@/lib/telefone";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 export type EnvioRetorno = { id: string; cliente_id: string | null; enviado_em: string | null; criado_em: string; status: string };
@@ -13,15 +14,41 @@ export const JANELA_H = 72;
 // Mensagem que saiu (a Meta só cobra a que chegou, mas "enviada" quase sempre chega).
 export const SAIU_OK = ["enviada", "entregue", "lida"] as const;
 
-// Pra cada mensagem enviada: a 1ª compra do cliente nas 72 h seguintes
-// (delivery, app ou balcão com o cliente na comanda; pedido cancelado e
-// convênio não contam).
+// A mesma pessoa pode ter dois cadastros (o importado e o que o app criou,
+// telefone com e sem o 9). Na campanha de 12/12/2026 a tela mostrou 7 de 12
+// compras: 5 caíram no outro cadastro. Devolve, pra cada cadastro (os que
+// receberam e os "gêmeos" deles), a chave da pessoa: o telefone quando tem,
+// senão o próprio cadastro.
+async function pessoasDosCadastros(supabase: Supa, clientes: string[]): Promise<Map<string, string>> {
+  type Cad = { id: string; telefone_digitos: string | null };
+  const pessoaDe = new Map<string, string>(clientes.map((id) => [id, id]));
+  const cads = await buscarPorLotes<Cad>(clientes, (l) => supabase.from("clientes").select("id, telefone_digitos").in("id", l));
+  const fones = new Set<string>();
+  for (const c of cads) {
+    const chave = foneChave(c.telefone_digitos);
+    if (!chave) continue;
+    pessoaDe.set(c.id, chave);
+    for (const f of foneCandidatos(c.telefone_digitos)) fones.add(f);
+  }
+  const gemeos = await buscarPorLotes<Cad>([...fones], (l) => supabase.from("clientes").select("id, telefone_digitos").in("telefone_digitos", l).limit(1000));
+  for (const c of gemeos) {
+    const chave = foneChave(c.telefone_digitos);
+    if (chave) pessoaDe.set(c.id, chave);
+  }
+  return pessoaDe;
+}
+
+// Pra cada mensagem enviada: a 1ª compra da PESSOA nas 72 h seguintes
+// (delivery, app ou balcão com o cliente na comanda, em qualquer cadastro com
+// o mesmo telefone; pedido cancelado e convênio não contam).
 export async function vendasDepois(supabase: Supa, envios: EnvioRetorno[]): Promise<Map<string, Venda>> {
   const res = new Map<string, Venda>();
   const enviados = envios.filter((e) => e.cliente_id && (SAIU_OK as readonly string[]).includes(e.status));
   if (!enviados.length) return res;
   const desde = enviados.reduce((m, e) => ((e.enviado_em ?? e.criado_em) < m ? (e.enviado_em ?? e.criado_em) : m), enviados[0].enviado_em ?? enviados[0].criado_em);
-  const clientes = [...new Set(enviados.map((e) => e.cliente_id!))];
+  const pessoaDe = await pessoasDosCadastros(supabase, [...new Set(enviados.map((e) => e.cliente_id!))]);
+  const pessoa = (clienteId: string) => pessoaDe.get(clienteId) ?? clienteId;
+  const clientes = [...pessoaDe.keys()];
   type Comanda = { id: string; numero: number; cliente_id: string; aberta_em: string; valor_buffet: number | null };
   const [comandasCli, pedsCli] = await Promise.all([
     buscarPorLotes<Comanda>(clientes, (l) =>
@@ -56,12 +83,13 @@ export async function vendasDepois(supabase: Supa, envios: EnvioRetorno[]): Prom
       const p = pedDe.get(c.id);
       const valor = (somaItens.get(c.id) ?? 0) + Number(c.valor_buffet ?? 0) + (p ? Number(p.taxa_entrega ?? 0) - Number(p.desconto ?? 0) - Number(p.cashback_resgate ?? 0) : 0);
       const rotulo = p ? `pedido #${p.numero_turno ?? "?"}${p.turno ? ` ${p.turno}` : ""}${p.origem === "app" ? " pelo app" : ""}` : `comanda ${c.numero} no balcão`;
-      return { cliente: c.cliente_id, em: c.aberta_em, numero: c.numero, rotulo, valor: Math.round(valor * 100) / 100 };
+      return { pessoa: pessoa(c.cliente_id), em: c.aberta_em, numero: c.numero, rotulo, valor: Math.round(valor * 100) / 100 };
     })
     .sort((a, b) => a.em.localeCompare(b.em));
   for (const e of enviados) {
     const t0 = Date.parse(e.enviado_em ?? e.criado_em);
-    const v = compras.find((c) => c.cliente === e.cliente_id && Date.parse(c.em) > t0 && Date.parse(c.em) <= t0 + JANELA_H * 3600000);
+    const quem = pessoa(e.cliente_id!);
+    const v = compras.find((c) => c.pessoa === quem && Date.parse(c.em) > t0 && Date.parse(c.em) <= t0 + JANELA_H * 3600000);
     if (v) res.set(e.id, { numero: v.numero, rotulo: v.rotulo, valor: v.valor, em: v.em });
   }
   return res;
