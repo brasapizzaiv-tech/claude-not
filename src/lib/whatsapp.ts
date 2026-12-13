@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { registrarErro } from "@/lib/saude";
 import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { lerPartes } from "@/lib/pagamento-dividido";
+import { limparBotao } from "@/lib/wpp-botao";
 
 // WhatsApp oficial (Meta Cloud API). Fica "dormindo" até as variáveis existirem
 // na Vercel: WHATSAPP_TOKEN (token permanente do usuário do sistema),
@@ -170,7 +171,7 @@ export async function resumoDoPedido(admin: ReturnType<typeof createAdminClient>
 
 // O cliente mandou mensagem pra gente nas últimas 24 h? Aí a Meta deixa texto
 // livre (com quebra de linha), que o modelo não deixa nas variáveis.
-async function janelaAberta(admin: ReturnType<typeof createAdminClient>, telefone: string) {
+export async function janelaAberta(admin: ReturnType<typeof createAdminClient>, telefone: string) {
   const to = telefoneWa(telefone);
   if (!to) return false;
   // O WhatsApp às vezes manda o número sem o 9 (55 + DDD + 8 dígitos).
@@ -349,6 +350,8 @@ export type ModeloWpp = {
   nVars: number;                     // quantas variáveis o corpo tem
   cabecalho: "IMAGE" | "TEXT" | "VIDEO" | "DOCUMENT" | null;
   rodape: string | null;
+  /** Botões de resposta do modelo (o toque do cliente abre a janela de 24 h). */
+  botoes: string[];
 };
 
 export async function listarModelosCompletos(): Promise<{ ok: true; modelos: ModeloWpp[] } | { ok: false; erro: string }> {
@@ -358,7 +361,7 @@ export async function listarModelosCompletos(): Promise<{ ok: true; modelos: Mod
     const r = await fetch(`${API}/${c.waba}/message_templates?fields=name,language,category,status,rejected_reason,components&limit=200`, {
       headers: { Authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(10000), cache: "no-store",
     });
-    type Comp = { type: string; format?: string; text?: string };
+    type Comp = { type: string; format?: string; text?: string; buttons?: { type: string; text?: string }[] };
     const j = (await r.json().catch(() => ({}))) as { data?: { name: string; language: string; category: string; status: string; rejected_reason?: string; components?: Comp[] }[]; error?: { message?: string } };
     if (!r.ok) return { ok: false, erro: j.error?.message ?? `HTTP ${r.status}` };
     return {
@@ -373,6 +376,7 @@ export async function listarModelosCompletos(): Promise<{ ok: true; modelos: Mod
           corpo, nVars: vars.length ? Math.max(...vars) : 0,
           cabecalho: (head?.format as ModeloWpp["cabecalho"]) ?? null,
           rodape: m.components?.find((c) => c.type === "FOOTER")?.text ?? null,
+          botoes: (m.components?.find((c) => c.type === "BUTTONS")?.buttons ?? []).filter((b) => b.type === "QUICK_REPLY" && b.text).map((b) => b.text!),
         };
       }),
     };
@@ -383,7 +387,9 @@ export async function listarModelosCompletos(): Promise<{ ok: true; modelos: Mod
 
 // Cria um modelo de texto na Meta (vai pra aprovação). Nome: minúsculas e _.
 // As variáveis {{1}}, {{2}}... precisam de exemplo — a Meta recusa sem.
-export async function criarModeloWpp(input: { nome: string; categoria: "MARKETING" | "UTILITY"; corpo: string; rodape?: string | null; exemplos: string[] }) {
+// botao: botão de resposta ("Quero meu cupom", até 25 letras); o toque do
+// cliente conta como mensagem dele e abre a janela de 24 h (0357).
+export async function criarModeloWpp(input: { nome: string; categoria: "MARKETING" | "UTILITY"; corpo: string; rodape?: string | null; exemplos: string[]; botao?: string | null }) {
   const c = await cred();
   if (!c) return { ok: false as const, erro: "WhatsApp não configurado" };
   const nome = input.nome.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
@@ -396,6 +402,8 @@ export async function criarModeloWpp(input: { nome: string; categoria: "MARKETIN
     ...(nVars > 0 ? { example: { body_text: [Array.from({ length: nVars }, (_, i) => input.exemplos[i] || `exemplo${i + 1}`)] } } : {}),
   }];
   if (input.rodape?.trim()) components.push({ type: "FOOTER", text: input.rodape.trim().slice(0, 60) });
+  const botao = limparBotao(input.botao);
+  if (botao) components.push({ type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: botao }] });
   try {
     const r = await fetch(`${API}/${c.waba}/message_templates`, {
       method: "POST",

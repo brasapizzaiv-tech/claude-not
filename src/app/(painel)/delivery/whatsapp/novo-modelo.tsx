@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { GATILHOS } from "@/lib/whatsapp-catalogo";
+import { BOTAO_MAX, SUGESTAO_BOTAO, SUGESTAO_MODELO, limparBotao } from "@/lib/wpp-botao";
 import { criarModelo } from "../campanhas/actions";
 
 const inp = "campo w-full";
@@ -16,6 +17,7 @@ export function NovoModelo() {
   const [categoria, setCategoria] = useState<"MARKETING" | "UTILITY">("MARKETING");
   const [corpo, setCorpo] = useState("");
   const [rodape, setRodape] = useState(RODAPE_PADRAO);
+  const [botao, setBotao] = useState("");
   const [exemplos, setExemplos] = useState<string[]>([]);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const [enviando, startEnviar] = useTransition();
@@ -24,8 +26,15 @@ export function NovoModelo() {
   const nomeLimpo = nome.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
 
   function usarSugestao(chave: string) {
+    // Campanha com botão (0357): o cliente toca, a janela de 24 h abre e o
+    // sistema responde com o cupom e o link.
+    if (chave === "_botao") {
+      setNome("volta_com_botao"); setCategoria("MARKETING"); setCorpo(SUGESTAO_MODELO); setRodape(RODAPE_PADRAO); setBotao(SUGESTAO_BOTAO); setExemplos(["Rafael"]);
+      return;
+    }
     const g = GATILHOS.find((x) => x.chave === chave);
     if (!g) return;
+    setBotao("");
     setNome(g.chave);
     setCategoria(g.marketing ? "MARKETING" : "UTILITY");
     setCorpo(g.exemplo);
@@ -37,10 +46,10 @@ export function NovoModelo() {
   function criar() {
     setAviso(null);
     startEnviar(async () => {
-      const r = await criarModelo({ nome, categoria, corpo, rodape: rodape || null, exemplos });
+      const r = await criarModelo({ nome, categoria, corpo, rodape: rodape || null, exemplos, botao: limparBotao(botao) || null });
       if (!r.ok) { setAviso({ ok: false, texto: r.mensagem }); return; }
       setAviso({ ok: true, texto: `Modelo ${r.nome} enviado pra Meta (${r.status === "APPROVED" ? "já aprovado" : "em análise"}). Recarregue em alguns minutos.` });
-      setNome(""); setCorpo(""); setExemplos([]);
+      setNome(""); setCorpo(""); setExemplos([]); setBotao("");
       router.refresh();
     });
   }
@@ -52,6 +61,7 @@ export function NovoModelo() {
         <span className="text-xs text-texto-suave">Começar de um texto sugerido</span>
         <select value="" onChange={(e) => usarSugestao(e.target.value)} className={inp}>
           <option value="">— escolher (opcional) —</option>
+          <option value="_botao">Campanha com botão (resposta automática)</option>
           {GATILHOS.map((g) => <option key={g.chave} value={g.chave}>{g.titulo}</option>)}
         </select>
       </label>
@@ -84,6 +94,11 @@ export function NovoModelo() {
       <label className="block">
         <span className="text-xs text-texto-suave">Rodapé (opcional, até 60 letras)</span>
         <input value={rodape} onChange={(e) => setRodape(e.target.value.slice(0, 60))} className={inp} />
+      </label>
+      <label className="block">
+        <span className="text-xs text-texto-suave">Botão de resposta (opcional, até {BOTAO_MAX} letras)</span>
+        <input value={botao} onChange={(e) => setBotao(e.target.value.slice(0, BOTAO_MAX))} placeholder={`ex.: ${SUGESTAO_BOTAO}`} className={inp} />
+        <span className="text-xs text-texto-fraco">Com botão, a campanha pode responder sozinha quando o cliente tocar (o cupom e o link do cardápio) e mandar um lembrete depois. Esses textos você escreve na campanha.</span>
       </label>
       <button type="button" disabled={enviando || !nomeLimpo || !corpo.trim()} onClick={criar} className="btn-principal min-h-11 px-4 text-sm">
         {enviando ? "Enviando pra Meta..." : "Enviar pra aprovação"}

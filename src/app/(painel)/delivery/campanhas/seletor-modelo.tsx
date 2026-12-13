@@ -84,7 +84,7 @@ export function SeletorModelo({
       {m && m.nVars > 0 && (
         <div className="grid gap-2 sm:grid-cols-2">
           {Array.from({ length: m.nVars }, (_, i) => (
-            <label key={i} className="flex items-center gap-2 text-sm">
+            <label key={i} className="flex min-w-0 items-center gap-2 text-sm">
               <span className="w-12 shrink-0 font-mono text-xs text-texto-suave">{`{{${i + 1}}}`}</span>
               <select
                 value={valor.variaveis[i] ?? ""}
@@ -131,6 +131,11 @@ export function SeletorModelo({
           {valor.imagemUrl && m.cabecalho === "IMAGE" && <img src={valor.imagemUrl} alt="" className="mb-2 max-h-40 rounded" />}
           <div className="whitespace-pre-wrap">{previa}</div>
           {m.rodape && <div className="mt-1 text-xs opacity-60">{m.rodape}</div>}
+          {m.botoes.length > 0 && (
+            <div className="mt-2 space-y-1 border-t border-black/10 pt-2 dark:border-white/15">
+              {m.botoes.map((b) => <div key={b} className="rounded-controle bg-white/70 px-3 py-1.5 text-center font-semibold dark:bg-white/10">{b}</div>)}
+            </div>
+          )}
         </div>
       )}
 

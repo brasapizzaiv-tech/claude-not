@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     const r = await rodarDisparos();
     // Sem WhatsApp configurado não é falha da rotina (a conta aparece à parte).
     const n = r as Record<string, unknown>;
-    const detalhe = typeof n.motivo === "string" ? n.motivo : `${n.gatilhos ?? 0} gatilho(s), ${n.campanhas ?? 0} campanha(s), ${n.falhas ?? 0} falha(s)`;
+    const detalhe = typeof n.motivo === "string" ? n.motivo : `${n.gatilhos ?? 0} gatilho(s), ${n.campanhas ?? 0} campanha(s), ${n.lembretes ?? 0} lembrete(s), ${n.falhas ?? 0} falha(s)`;
     return { ok: true, detalhe, resposta: r };
   });
 }

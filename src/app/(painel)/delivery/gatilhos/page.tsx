@@ -6,6 +6,7 @@ import { GATILHOS, explicarFalhaWpp } from "@/lib/whatsapp-catalogo";
 import { CartoesGatilhos, type GatilhoSalvo } from "./gatilhos-client";
 import { buscarTodas } from "@/lib/supabase/todas";
 import { JANELA_H, retorno, textoRetorno, vendasDepois, type EnvioRetorno } from "@/lib/wpp-retorno";
+import { GATILHO_TESTE } from "@/lib/wpp-botao";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 
 type EnvioBase = EnvioRetorno & { gatilho: string };
@@ -42,12 +43,12 @@ export default async function GatilhosPage() {
           .then(({ count }) => [g.chave, count ?? 0] as const),
       ),
     ),
-    supabase.from("wpp_envios").select("id, gatilho, cliente_id, nome, telefone, status, enviado_em, criado_em, erro").not("gatilho", "is", null).order("criado_em", { ascending: false }).limit(40),
+    supabase.from("wpp_envios").select("id, gatilho, cliente_id, nome, telefone, status, enviado_em, criado_em, erro").not("gatilho", "is", null).neq("gatilho", GATILHO_TESTE).order("criado_em", { ascending: false }).limit(40),
   ]);
   // Resultado: quem comprou depois da mensagem (30 dias + o histórico de baixo).
   const envios30 = await buscarTodas<EnvioBase>((de, ate) =>
     supabase.from("wpp_envios").select("id, gatilho, cliente_id, enviado_em, criado_em, status")
-      .not("gatilho", "is", null).in("status", ["enviada", "entregue", "lida"]).gte("enviado_em", desde)
+      .not("gatilho", "is", null).neq("gatilho", GATILHO_TESTE).in("status", ["enviada", "entregue", "lida"]).gte("enviado_em", desde)
       .order("enviado_em").order("id").range(de, ate),
   );
   const todosEnvios = [...new Map([...envios30, ...((ultimos ?? []) as EnvioBase[])].map((e) => [e.id, e])).values()];

@@ -8,7 +8,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buscarTodas } from "@/lib/supabase/todas";
-import { enviarModeloWpp, whatsappConfigurado } from "@/lib/whatsapp";
+import { enviarModeloWpp, enviarTexto, telefoneWa, whatsappConfigurado } from "@/lib/whatsapp";
+import { foneChave } from "@/lib/telefone";
+import { GATILHO_TESTE, LEMBRETE_LIMITE_H, RESPOSTA_CUPOM_ENCERRADO, cupomValendo, horaDoLembrete, textoDoBotao, type CupomSituacao } from "@/lib/wpp-botao";
 
 export const SITE = "https://www.brasarestaurante.com.br";
 
@@ -118,12 +120,122 @@ async function enviarUm(admin: Admin, envioId: string, telefone: string, modelo:
   return r.ok;
 }
 
+// ------------------------------------------------------------------ botão de resposta (0357)
+// O modelo da campanha leva um botão ("Quero meu cupom"). O toque do cliente
+// conta como mensagem dele e abre a janela de 24 h da Meta: aí o sistema
+// responde na hora em texto livre (cupom + link) e, se ele não pedir, manda UM
+// lembrete antes de a janela fechar. Os textos são da campanha.
+type EnvioBotao = {
+  id: string; empresa_id: string; campanha_id: string | null; gatilho: string | null; ref: string | null;
+  cliente_id: string | null; telefone: string; nome: string | null; tocou_em: string | null;
+};
+const CAMPOS_BOTAO = "id, empresa_id, campanha_id, gatilho, ref, cliente_id, telefone, nome, tocou_em";
+// A mensagem de teste da conversa não é da campanha (não entra nos números dela):
+// fica como "gatilho" de teste e guarda a campanha no começo do ref.
+const campanhaDoEnvio = (e: EnvioBotao) => e.campanha_id ?? (e.gatilho === GATILHO_TESTE ? (e.ref ?? "").split(":")[0] || null : null);
+const hojeSP = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+
+async function cupomDaCampanha(admin: Admin, empresaId: string, codigo: string | null) {
+  if (!codigo) return { codigo: null, valendo: true };
+  const { data } = await admin.from("cupons").select("ativo, validade, max_usos, usos").eq("empresa_id", empresaId).eq("codigo", codigo).maybeSingle();
+  return { codigo, valendo: cupomValendo(data as CupomSituacao, hojeSP()) };
+}
+
+export type ResultadoToque = "sem-envio" | "repetido" | "sem-resposta" | "respondido" | "falhou";
+
+// Chamado pelo webhook quando chega um toque em botão de modelo. `waIdModelo` é
+// a mensagem que tinha o botão (context.id). Marca o toque (uma vez só: a Meta
+// repete o aviso quando demora) e manda a resposta da campanha.
+export async function responderToque(admin: Admin, toque: { waIdModelo: string; de: string; botao: string }): Promise<ResultadoToque> {
+  const { data: env } = await admin.from("wpp_envios").select(CAMPOS_BOTAO).eq("wa_id", toque.waIdModelo).maybeSingle();
+  const e = env as EnvioBotao | null;
+  const campanhaId = e ? campanhaDoEnvio(e) : null;
+  if (!e || !campanhaId) return "sem-envio";
+  const { data: marcou } = await admin.from("wpp_envios")
+    .update({ tocou_em: new Date().toISOString(), tocou_botao: toque.botao.slice(0, 60) })
+    .eq("id", e.id).is("tocou_em", null).select("id");
+  if (!((marcou as { id: string }[] | null)?.length)) return "repetido";
+  const { data: c } = await admin.from("wpp_campanhas").select("cupom, resposta_texto").eq("id", campanhaId).maybeSingle();
+  const camp = c as { cupom: string | null; resposta_texto: string | null } | null;
+  if (!camp?.resposta_texto?.trim()) return "sem-resposta";
+  const cupom = await cupomDaCampanha(admin, e.empresa_id, camp.cupom);
+  // Cupom vencido ou esgotado: não manda um código que não funciona.
+  const texto = cupom.valendo
+    ? textoDoBotao(camp.resposta_texto, { nome: e.nome, cupom: cupom.codigo, link: linkCardapio({ campanhaId: e.campanha_id, cupom: cupom.codigo }) })
+    : textoDoBotao(RESPOSTA_CUPOM_ENCERRADO, { nome: e.nome, cupom: cupom.codigo, link: linkCardapio({ campanhaId: e.campanha_id }) });
+  const r = await enviarTexto(toque.de, texto);
+  if (!r.ok) return "falhou";
+  await admin.from("wpp_envios").update({ resposta_em: new Date().toISOString() }).eq("id", e.id);
+  return "respondido";
+}
+
+// Lembrete de quem tocou no botão e não pediu: um só, depois das horas da
+// campanha, dentro do horário dos automáticos e só com a janela de 24 h aberta.
+// Quem já pediu, saiu da lista (SAIR) ou perdeu a janela fica marcado como
+// "sem lembrete" e a rotina não olha mais.
+async function rodarLembretes(admin: Admin, emp: string): Promise<number> {
+  const agora = Date.now();
+  const desde = new Date(agora - LEMBRETE_LIMITE_H * 3600000).toISOString();
+  const { data: rows } = await admin.from("wpp_envios").select(CAMPOS_BOTAO)
+    .eq("empresa_id", emp).not("tocou_em", "is", null).is("lembrete_em", null).gte("tocou_em", desde).order("tocou_em").limit(200);
+  const envios = ((rows ?? []) as EnvioBotao[]).map((e) => ({ e, campanhaId: campanhaDoEnvio(e) })).filter((x) => x.campanhaId);
+  if (!envios.length) return 0;
+  const { data: cs } = await admin.from("wpp_campanhas").select("id, status, cupom, lembrete_texto, lembrete_horas")
+    .in("id", [...new Set(envios.map((x) => x.campanhaId!))]).not("lembrete_texto", "is", null);
+  type Camp = { id: string; status: string; cupom: string | null; lembrete_texto: string; lembrete_horas: number };
+  const camps = new Map(((cs ?? []) as Camp[]).map((c) => [c.id, c]));
+  // Na hora pelo relógio? (o resto das conferências só pra esses)
+  const prontos = envios.filter(({ e, campanhaId }) => {
+    const c = camps.get(campanhaId!);
+    return !!c?.lembrete_texto.trim() && c.status !== "cancelada" && agora >= Date.parse(e.tocou_em!) + c.lembrete_horas * 3600000;
+  });
+  if (!prontos.length) return 0;
+
+  // Quem já pediu depois do toque (pelo telefone ou pelo cadastro).
+  const { data: peds } = await admin.from("delivery_pedidos").select("telefone, cliente_id, criado_em")
+    .eq("empresa_id", emp).gte("criado_em", prontos[0].e.tocou_em!).neq("status", "cancelado").limit(1000);
+  const pedidos = (peds ?? []) as { telefone: string | null; cliente_id: string | null; criado_em: string }[];
+  const idsCli = [...new Set(prontos.map((x) => x.e.cliente_id).filter(Boolean))] as string[];
+  const { data: clis } = idsCli.length ? await admin.from("clientes").select("id, wpp_sair_em, sem_beneficios").in("id", idsCli) : { data: [] };
+  const fora = new Set(((clis ?? []) as { id: string; wpp_sair_em: string | null; sem_beneficios: boolean | null }[]).filter((c) => c.wpp_sair_em || c.sem_beneficios).map((c) => c.id));
+  const cupons = new Map<string, Awaited<ReturnType<typeof cupomDaCampanha>>>();
+
+  let mandou = 0;
+  const semLembrete = (id: string) => admin.from("wpp_envios").update({ lembrete_em: new Date().toISOString(), lembrete_ok: false }).eq("id", id).is("lembrete_em", null);
+  for (const { e, campanhaId } of prontos) {
+    const c = camps.get(campanhaId!)!;
+    const chave = foneChave(e.telefone);
+    const jaPediu = pedidos.some((p) => p.criado_em >= e.tocou_em! && ((e.cliente_id && p.cliente_id === e.cliente_id) || (chave && foneChave(p.telefone) === chave)));
+    if (jaPediu || (e.cliente_id && fora.has(e.cliente_id))) { await semLembrete(e.id); continue; }
+    // A janela conta da ÚLTIMA mensagem do cliente (o WhatsApp às vezes manda o número sem o 9).
+    const to = telefoneWa(e.telefone);
+    if (!to) { await semLembrete(e.id); continue; }
+    const sem9 = to.length === 13 ? to.slice(0, 4) + to.slice(5) : to;
+    const { data: ult } = await admin.from("whatsapp_mensagens").select("criado_em").eq("direcao", "entrada").in("telefone", [to, sem9])
+      .order("criado_em", { ascending: false }).limit(1).maybeSingle();
+    const hora = horaDoLembrete({ tocouEm: e.tocou_em!, ultimaMensagemEm: (ult as { criado_em: string } | null)?.criado_em ?? null, horas: c.lembrete_horas, agora });
+    if (hora === "cedo") continue;
+    if (hora === "fechou") { await semLembrete(e.id); continue; }
+    if (!cupons.has(c.id)) cupons.set(c.id, await cupomDaCampanha(admin, emp, c.cupom));
+    const cupom = cupons.get(c.id)!;
+    // Lembrar de um cupom que já venceu só irrita: fica sem lembrete.
+    if (!cupom.valendo) { await semLembrete(e.id); continue; }
+    // Marca antes de mandar: duas rodadas juntas não mandam dois lembretes.
+    const { data: peguei } = await admin.from("wpp_envios").update({ lembrete_em: new Date().toISOString(), lembrete_ok: false }).eq("id", e.id).is("lembrete_em", null).select("id");
+    if (!((peguei as { id: string }[] | null)?.length)) continue;
+    const texto = textoDoBotao(c.lembrete_texto, { nome: e.nome, cupom: cupom.codigo, link: linkCardapio({ campanhaId: e.campanha_id, cupom: cupom.codigo }) });
+    const r = await enviarTexto(e.telefone, texto);
+    if (r.ok) { await admin.from("wpp_envios").update({ lembrete_ok: true }).eq("id", e.id); mandou++; }
+  }
+  return mandou;
+}
+
 export async function rodarDisparos() {
   if (!whatsappConfigurado()) return { ok: false as const, motivo: "WhatsApp não configurado" };
   const admin = createAdminClient();
   const { data: cfgs } = await admin.from("wpp_config").select("*");
   const { dow, hhmm } = agoraSP();
-  const resumo: Record<string, number> = { gatilhos: 0, campanhas: 0, falhas: 0 };
+  const resumo: Record<string, number> = { gatilhos: 0, campanhas: 0, falhas: 0, lembretes: 0 };
 
   for (const cfg of (cfgs ?? []) as { empresa_id: string; limite_dia: number; intervalo_auto_dias: number; auto_hora_ini: string; auto_hora_fim: string }[]) {
     const emp = cfg.empresa_id;
@@ -135,6 +247,12 @@ export async function rodarDisparos() {
       (await buscarTodas<{ id: string }>((de, ate) => admin.from("clientes").select("id").eq("empresa_id", emp).eq("sem_beneficios", true).order("id").range(de, ate)))
         .map((x) => x.id),
     );
+
+    // ---------- lembretes de quem tocou no botão da campanha (texto livre:
+    // não gasta o limite de modelos do dia). Um tropeço aqui não segura o resto.
+    if (dentroDaJanela(cfg.auto_hora_ini, cfg.auto_hora_fim, hhmm)) {
+      try { resumo.lembretes += await rodarLembretes(admin, emp); } catch { /* segue pros gatilhos e campanhas */ }
+    }
 
     // ---------- gatilhos (primeiro: são respostas a algo que o cliente fez)
     if (restante > 0 && dentroDaJanela(cfg.auto_hora_ini, cfg.auto_hora_fim, hhmm)) {

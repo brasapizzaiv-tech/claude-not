@@ -1,6 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarTexto } from "@/lib/whatsapp";
+import { responderToque } from "@/lib/whatsapp-marketing";
+import { registrarErro } from "@/lib/saude";
+import { pedeSair } from "@/lib/wpp-botao";
 
 // Status da Meta → status do envio de campanha/gatilho (nunca volta pra trás:
 // "lida" pode chegar antes de "entregue").
@@ -11,8 +14,7 @@ const PASSO: Record<string, { status: string; nivel: number; campo?: string }> =
   failed: { status: "falha", nivel: 9 },
 };
 const NIVEL: Record<string, number> = { fila: 0, enviada: 1, entregue: 2, lida: 3, falha: 9, pulada: 9 };
-// Pedidos pra sair da lista (texto ou botão "Parar promoções" da Meta).
-const SAIR = /^(sair|parar|pare|stop|cancelar|descadastrar|nao quero|não quero|parar promo(c|ç)(o|õ)es|stop promotions)[.!]*$/i;
+
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +50,7 @@ export async function POST(req: Request) {
 
   const admin = createAdminClient();
   type Status = { id: string; status: string; errors?: { title?: string; message?: string }[] };
-  type Msg = { id: string; from: string; type: string; text?: { body: string }; button?: { text: string }; interactive?: { button_reply?: { title: string }; list_reply?: { title: string } } };
+  type Msg = { id: string; from: string; type: string; context?: { id?: string }; text?: { body: string }; button?: { text: string; payload?: string }; interactive?: { button_reply?: { title: string }; list_reply?: { title: string } } };
   type Entry = { changes?: { value?: { statuses?: Status[]; messages?: Msg[]; contacts?: { wa_id: string; profile?: { name?: string } }[] } }[] };
   const entries = ((body as { entry?: Entry[] })?.entry ?? []);
   const agora = new Date().toISOString();
@@ -85,7 +87,9 @@ export async function POST(req: Request) {
         const desde = new Date(Date.now() - 7 * 86400000).toISOString();
         const { data: ped } = await admin.from("delivery_pedidos").select("id").eq("telefone", fone.startsWith("55") ? fone.slice(2) : fone).gte("criado_em", desde).order("criado_em", { ascending: false }).limit(1).maybeSingle();
         // "SAIR": tira das campanhas e dos automáticos de marketing, e confirma.
-        if (SAIR.test(texto.trim().normalize("NFC"))) {
+        // Pedido pra sair da lista: texto digitado ou o botão "Parar promoções" da Meta.
+        const querSair = pedeSair(texto);
+        if (querSair) {
           const { data: n } = await admin.rpc("wpp_marcar_sair", { p_fone: m.from });
           if (Number(n ?? 0) > 0) await enviarTexto(m.from, "Pronto, você não vai mais receber promoções da Brasa por aqui. Os avisos dos seus pedidos continuam chegando normalmente.");
         }
@@ -94,6 +98,13 @@ export async function POST(req: Request) {
           pedido_id: (ped as { id: string } | null)?.id ?? null,
           payload: { nome: nomes.get(m.from) ?? null, tipo: m.type },
         });
+        // Toque no botão de um modelo de campanha ("Quero meu cupom", 0357): a
+        // janela de 24 h acabou de abrir, então a resposta da campanha vai em
+        // texto livre. O botão "Parar promoções" já foi tratado como SAIR.
+        if (m.type === "button" && m.context?.id && !querSair) {
+          try { await responderToque(admin, { waIdModelo: m.context.id, de: m.from, botao: texto }); }
+          catch (err) { await registrarErro("whatsapp:toque-botao", err); }
+        }
       }
     }
   }

@@ -6,6 +6,7 @@ import { GUARDADA_TETO, PUBLICOS, STATUS_CAMPANHA, VARIAVEIS, explicarFalhaWpp, 
 import { AcoesCampanha } from "./acoes";
 import { TetoCampanha } from "./teto";
 import { Recompra } from "./recompra";
+import { ConversaCampanha } from "./conversa";
 import { buscarTodas } from "@/lib/supabase/todas";
 import { JANELA_H, SAIU_OK, retorno, textoRetorno, vendasERecompra, type EnvioRetorno } from "@/lib/wpp-retorno";
 
@@ -28,6 +29,7 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
     dias: number[]; hora_ini: string; hora_fim: string; cupom: string | null; modelo: string; variaveis: string[];
     imagem_url: string | null; total_clientes: number | null; criado_em: string; lancada_em: string | null; concluida_em: string | null;
     max_envios: number | null;
+    resposta_texto?: string | null; lembrete_texto?: string | null; lembrete_horas?: number | null;
   };
 
   // Contagem por situação: uma consulta "head" por status (a campanha pode ter milhares de linhas).
@@ -54,6 +56,13 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
   const { vendas: vendasDepoisDe, recompra } = await vendasERecompra(supabase, enviosOk);
   const compraram = vendasDepoisDe.size;
   const vendidoDepois = [...vendasDepoisDe.values()].reduce((t, v) => t + v.valor, 0);
+  // Botão da campanha (0357): quem tocou, o que saiu de resposta e de lembrete.
+  const [tocaramRows, { count: respostas }, { count: lembretes }] = await Promise.all([
+    buscarTodas<{ id: string }>((de, ate) => supabase.from("wpp_envios").select("id").eq("campanha_id", id).not("tocou_em", "is", null).order("id").range(de, ate)).catch(() => []),
+    supabase.from("wpp_envios").select("id", { count: "exact", head: true }).eq("campanha_id", id).not("resposta_em", "is", null),
+    supabase.from("wpp_envios").select("id", { count: "exact", head: true }).eq("campanha_id", id).eq("lembrete_ok", true),
+  ]);
+  const temBotao = !!(camp.resposta_texto || camp.lembrete_texto || tocaramRows.length);
   const preco = (cfg as { preco_marketing: number | null } | null)?.preco_marketing;
   const ret = retorno(saiu, vendidoDepois, preco != null ? Number(preco) : null);
   const pedidos = ((pedRows ?? []) as { id: string; comanda_id: string | null; tipo: string; taxa_entrega: number; desconto: number; status: string }[]).filter((p) => p.status === "entregue");
@@ -120,6 +129,14 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
       </div>
 
       <Recompra recompra={recompra} vendido={vendidoDepois} custo={ret?.custo ?? null} />
+
+      {temBotao && (
+        <ConversaCampanha
+          id={camp.id} resposta={camp.resposta_texto ?? null} lembrete={camp.lembrete_texto ?? null} horas={camp.lembrete_horas ?? 20}
+          podeTestar={camp.status !== "cancelada"}
+          n={{ tocaram: tocaramRows.length, respostas: respostas ?? 0, lembretes: lembretes ?? 0, compraram: tocaramRows.filter((t) => vendasDepoisDe.has(t.id)).length, entregues: n.entregue + n.lida }}
+        />
+      )}
 
       <div className="mb-4 grid gap-3 rounded-cartao bg-painel-cartao p-4 text-sm sm:grid-cols-2">
         <div><span className="text-texto-suave">Público: </span>{publico}</div>

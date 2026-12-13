@@ -8,6 +8,7 @@ import { empresaAtualId } from "@/lib/empresa";
 import { criarModeloWpp, enviarModeloWpp } from "@/lib/whatsapp";
 import { equilibrarTeto, linkCardapio, resolverVariaveis, PUBLICOS, VARIAVEIS, type TipoPublico } from "@/lib/whatsapp-marketing";
 import { explicarErro } from "@/lib/erro-amigavel";
+import { GATILHO_TESTE, horasLembrete, usaCupomSemCupom } from "@/lib/wpp-botao";
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const limpaVars = (v: unknown) => (Array.isArray(v) ? v.map(String).filter((x) => x in VARIAVEIS) : []);
@@ -56,6 +57,10 @@ export type CampanhaInput = {
   variaveis: string[];
   imagemUrl: string | null;
   maxEnvios?: number | null; // "parar depois de N mensagens" (vazio = todos)
+  // Modelo com botão (0357): texto livre na hora do toque e lembrete depois.
+  respostaTexto?: string | null;
+  lembreteTexto?: string | null;
+  lembreteHoras?: number | null;
 };
 
 // Teto digitado: inteiro maior que zero, ou nada (manda pra todos).
@@ -76,17 +81,23 @@ export async function criarCampanha(input: CampanhaInput, lancar: boolean) {
   if (!input.modelo) return { ok: false as const, mensagem: "Escolha o modelo da mensagem." };
   const maxEnvios = teto(input.maxEnvios);
   if (Number.isNaN(maxEnvios)) return { ok: false as const, mensagem: "O máximo de mensagens precisa ser um número maior que zero (ou fique vazio pra mandar a todos)." };
+  const cupom = (input.cupom || "").trim().toUpperCase() || null;
+  const respostaTexto = (input.respostaTexto || "").trim().slice(0, 1000) || null;
+  const lembreteTexto = (input.lembreteTexto || "").trim().slice(0, 1000) || null;
+  if (usaCupomSemCupom(respostaTexto, cupom) || usaCupomSemCupom(lembreteTexto, cupom))
+    return { ok: false as const, mensagem: "A resposta do botão usa {cupom}, mas a campanha está sem cupom. Escolha o cupom no passo 4 ou tire o {cupom} do texto." };
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   const { data, error } = await supabase.from("wpp_campanhas").insert({
     nome,
     publico: { tipo: input.publico.tipo, dias: input.publico.dias ?? null, min: input.publico.min ?? null },
     dias, hora_ini: input.horaIni, hora_fim: input.horaFim,
-    cupom: (input.cupom || "").trim().toUpperCase() || null,
+    cupom,
     modelo: input.modelo, idioma: input.idioma || "pt_BR",
     variaveis: limpaVars(input.variaveis),
     imagem_url: input.imagemUrl || null,
     max_envios: maxEnvios,
+    ...(respostaTexto || lembreteTexto ? { resposta_texto: respostaTexto, lembrete_texto: lembreteTexto, lembrete_horas: horasLembrete(input.lembreteHoras) } : {}),
     status: lancar ? "agendada" : "rascunho",
     lancada_em: lancar ? new Date().toISOString() : null,
     criado_por: auth.user?.id ?? null,
@@ -154,6 +165,27 @@ export async function enviarTeste(input: { telefone: string; modelo: string; idi
   return r.ok ? { ok: true as const } : { ok: false as const, mensagem: r.erro };
 }
 
+// Testa a conversa do botão numa campanha já salva: manda o modelo pro seu
+// número e guarda o envio, pra que o seu toque no botão receba a resposta (e o
+// lembrete) igual a um cliente. Não entra nos números da campanha.
+export async function testarConversa(campanhaId: string, telefone: string) {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const { data: c } = await supabase.from("wpp_campanhas").select("modelo, idioma, variaveis, cupom, imagem_url").eq("id", campanhaId).maybeSingle();
+  const camp = c as { modelo: string; idioma: string; variaveis: string[]; cupom: string | null; imagem_url: string | null } | null;
+  if (!camp) return { ok: false as const, mensagem: "Campanha não encontrada." };
+  if (String(telefone ?? "").replace(/\D/g, "").length < 10) return { ok: false as const, mensagem: "Digite o seu WhatsApp com o DDD." };
+  const params = resolverVariaveis(limpaVars(camp.variaveis), { nome: "Teste", link: linkCardapio({ cupom: camp.cupom }), cupom: camp.cupom, saldo: 12.5, extra: { valor: 12.5, vence: new Date(Date.now() + 5 * 86400000).toISOString(), dias_sem: 35 } });
+  const r = await enviarModeloWpp(telefone, camp.modelo, camp.idioma || "pt_BR", params, camp.imagem_url);
+  if (!r.ok) return { ok: false as const, mensagem: r.erro };
+  const { error } = await supabase.from("wpp_envios").insert({
+    gatilho: GATILHO_TESTE, ref: `${campanhaId}:${crypto.randomUUID()}`, telefone: telefone.replace(/\D/g, ""), nome: "Teste",
+    modelo: camp.modelo, params, status: "enviada", wa_id: r.waId, enviado_em: new Date().toISOString(),
+  });
+  if (error) return { ok: false as const, mensagem: `A mensagem saiu, mas não consegui guardar o teste: ${explicarErro(error)}` };
+  return { ok: true as const };
+}
+
 export async function salvarGatilho(input: { chave: string; ativo: boolean; modelo: string | null; idioma: string; variaveis: string[]; dias: number | null; cupom: string | null; imagemUrl: string | null }) {
   await exigirAcesso("/delivery");
   if (input.ativo && !input.modelo) return { ok: false as const, mensagem: "Escolha o modelo antes de ligar." };
@@ -176,7 +208,7 @@ export async function salvarGatilho(input: { chave: string; ativo: boolean; mode
   return { ok: true as const };
 }
 
-export async function criarModelo(input: { nome: string; categoria: "MARKETING" | "UTILITY"; corpo: string; rodape: string | null; exemplos: string[] }) {
+export async function criarModelo(input: { nome: string; categoria: "MARKETING" | "UTILITY"; corpo: string; rodape: string | null; exemplos: string[]; botao?: string | null }) {
   await exigirAcesso("/delivery");
   const r = await criarModeloWpp(input);
   if (!r.ok) return { ok: false as const, mensagem: r.erro };

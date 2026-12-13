@@ -7,6 +7,8 @@ import type { ModeloWpp } from "@/lib/whatsapp";
 import { PUBLICOS, type TipoPublico } from "@/lib/whatsapp-catalogo";
 import { contarPublico, criarCampanha } from "../actions";
 import { SeletorModelo, type EscolhaModelo } from "../seletor-modelo";
+import { BotaoResposta, CONVERSA_PADRAO, textoLembrete, textoResposta, type ConversaBotao } from "../botao-resposta";
+import { botoesDeResposta, usaCupomSemCupom } from "@/lib/wpp-botao";
 
 const inp = "campo";
 const DIAS = [[1, "S"], [2, "T"], [3, "Q"], [4, "Q"], [5, "S"], [6, "S"], [0, "D"]] as const;
@@ -34,12 +36,19 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
   const [comCupom, setComCupom] = useState(false);
   const [cupom, setCupom] = useState(cupons[0] ?? "");
   const [msg, setMsg] = useState<EscolhaModelo>({ modelo: "", idioma: "pt_BR", variaveis: [], imagemUrl: null });
+  const [conversa, setConversa] = useState<ConversaBotao>(CONVERSA_PADRAO);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, startSalvar] = useTransition();
 
   const modelo = modelos.find((m) => m.nome === msg.modelo && m.idioma === msg.idioma);
   const preco = modelo?.categoria === "UTILITY" ? precoUtilidade : precoMarketing;
   const cupomFinal = comCupom && cupom ? cupom : null;
+  // Modelo com botão de resposta (0357): resposta na hora do toque e lembrete.
+  const botoes = botoesDeResposta(modelo?.botoes);
+  const respostaFinal = botoes.length && conversa.responder ? textoResposta(conversa, cupomFinal) : null;
+  const lembreteFinal = botoes.length && conversa.lembrar ? textoLembrete(conversa, cupomFinal) : null;
+  const horasOk = !lembreteFinal || (Math.round(Number(conversa.horas)) >= 1 && Math.round(Number(conversa.horas)) <= 23);
+  const conversaOk = horasOk && !usaCupomSemCupom(respostaFinal, cupomFinal) && !usaCupomSemCupom(lembreteFinal, cupomFinal);
   const teto = Math.round(Number(maxEnvios)) > 0 ? Math.round(Number(maxEnvios)) : null;
   const tetoInvalido = maxEnvios.trim() !== "" && teto == null;
   // Quantas mensagens vão sair de fato: o público, ou o teto se for menor.
@@ -58,6 +67,7 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
         nome, publico: { tipo, dias: PRECISA_DIAS.includes(tipo) ? Number(diasPub) || 30 : null, min: tipo === "frequentes" ? Number(minPub) || 3 : null },
         dias: [...dias], horaIni, horaFim, cupom: cupomFinal, maxEnvios: teto,
         modelo: msg.modelo, idioma: msg.idioma, variaveis: msg.variaveis, imagemUrl: msg.imagemUrl,
+        respostaTexto: respostaFinal, lembreteTexto: lembreteFinal, lembreteHoras: Number(conversa.horas),
       }, lancar);
       if (!r.ok) { setErro(r.mensagem); return; }
       router.push(`/delivery/campanhas/${r.id}`);
@@ -158,6 +168,10 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
 
       {bloco(5, "Mensagem", msg.modelo || "Escolha o modelo aprovado", <>
         <SeletorModelo modelos={modelos} valor={msg} onChange={setMsg} cupom={cupomFinal} />
+        {botoes.length > 0 && <BotaoResposta botoes={botoes} cupom={cupomFinal} valor={conversa} onChange={setConversa} />}
+        {modelo && botoes.length === 0 && (
+          <p className="mt-3 text-xs text-texto-suave">Este modelo não tem botão de resposta. Com botão (“Quero meu cupom”), a campanha responde sozinha quando o cliente toca e pode mandar um lembrete: crie um em Modelos e limites.</p>
+        )}
         {vaoSair != null && preco != null && msg.modelo && (
           <p className="mt-3 text-sm text-texto-suave">Custo estimado na Meta: <b>{brl(vaoSair * preco)}</b> ({vaoSair} × {brl(preco)}).</p>
         )}
@@ -165,8 +179,8 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
         <div className="mt-4 flex flex-wrap justify-between gap-2">
           <button type="button" onClick={() => setPasso(4)} className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm">← Voltar</button>
           <div className="flex gap-2">
-            <button type="button" disabled={salvando} onClick={() => salvar(false)} className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-semibold disabled:opacity-40">Salvar rascunho</button>
-            <button type="button" disabled={salvando || !msg.modelo || nome.trim().length < 2} onClick={() => salvar(true)} className="inline-flex items-center gap-1.5 rounded-controle bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+            <button type="button" disabled={salvando || !conversaOk} onClick={() => salvar(false)} className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-semibold disabled:opacity-40">Salvar rascunho</button>
+            <button type="button" disabled={salvando || !msg.modelo || nome.trim().length < 2 || !conversaOk} onClick={() => salvar(true)} className="inline-flex items-center gap-1.5 rounded-controle bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
               <Icone nome="mandar" tamanho={15} /> {salvando ? "Lançando..." : "Lançar"}
             </button>
           </div>
