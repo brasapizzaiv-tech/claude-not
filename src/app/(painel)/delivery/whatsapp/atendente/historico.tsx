@@ -47,7 +47,7 @@ export function HistoricoCartao({ h }: { h: SituacaoHistorico }) {
 
       {h.mensagens > 0 && (
         <p>
-          <b className="font-numero">{milhar(h.mensagens)}</b> mensagens guardadas, <b className="font-numero">{milhar(h.daEquipe)}</b> delas respostas da equipe,
+          <b className="font-numero">{milhar(h.mensagens)}</b> mensagens guardadas, <b className="font-numero">{milhar(h.daEquipe)}</b> delas mandadas pela loja (respostas da equipe e listas de transmissão),
           de {d(h.de)} a {d(h.ate)}.
         </p>
       )}
@@ -59,7 +59,7 @@ export function HistoricoCartao({ h }: { h: SituacaoHistorico }) {
           linha <b className="text-texto">history</b> está assinada nos Webhooks do app na Meta e se o compartilhamento do histórico foi aceito no celular.
         </p>
       )}
-      {h.estado === "recebendo" && <p className="text-texto-suave">A Meta manda em partes, começando pelas mais recentes. Não precisa fazer nada.</p>}
+      {h.estado === "recebendo" && <p className="text-texto-suave">A Meta manda em três partes, começando pelas conversas mais recentes. Não precisa fazer nada.</p>}
       {h.estado === "completo" && <p className="text-texto-suave">A Meta terminou de mandar. São os últimos 6 meses de conversa, sem grupos e sem os arquivos de foto e áudio.</p>}
       {h.estado === "recusado" && (
         <p className="text-texto-suave">O compartilhamento do histórico foi recusado no WhatsApp Business do celular. Pra tentar de novo é preciso desconectar e conectar outra vez, aceitando compartilhar.</p>

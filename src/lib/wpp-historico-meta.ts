@@ -3,7 +3,7 @@
 // wpp-historico.ts.
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { API } from "@/lib/whatsapp";
-import { estadoDepois, lerHistorico, podePedirHistorico, soMidia, type EstadoHistorico } from "@/lib/wpp-historico";
+import { estadoDepois, lerHistorico, podePedirHistorico, soMidia, PAROU_DE_CHEGAR_MS, type EstadoHistorico } from "@/lib/wpp-historico";
 
 type Admin = ReturnType<typeof createAdminClient>;
 type Conta = {
@@ -110,7 +110,7 @@ export async function guardarAvisoHistorico(admin: Admin, value: unknown) {
   try {
     const l = lerHistorico(value, conta.telefone);
     const estado = estadoDepois(conta.historico_estado, l);
-    const progresso = l.progresso == null ? conta.historico_progresso : Math.max(conta.historico_progresso ?? 0, l.progresso);
+    const progresso = estado === "completo" ? 100 : l.progresso == null ? conta.historico_progresso : Math.max(conta.historico_progresso ?? 0, l.progresso);
     await admin.from("whatsapp_conta").update({
       historico_estado: estado, historico_progresso: progresso,
       ...(l.erros.length ? { historico_aviso: l.erros.join("; ").slice(0, 300) } : {}),
@@ -181,6 +181,9 @@ export async function organizarHistorico(admin: Admin, ateMs = 40_000) {
       await admin.from("wpp_historico_bruto").update({ erro: (e instanceof Error ? e.message : "erro").slice(0, 300) }).eq("id", linha.id);
     }
   }
+  // Histórico curto não passa por todas as fases: sem pacote novo há um dia, terminou.
+  await admin.from("whatsapp_conta").update({ historico_estado: "completo", historico_progresso: 100 })
+    .eq("historico_estado", "recebendo").lt("historico_atualizado_em", new Date(Date.now() - PAROU_DE_CHEGAR_MS).toISOString());
   await admin.from("wpp_historico_bruto").delete().lt("lido_em", new Date(Date.now() - GUARDAR_BRUTO_DIAS * 86400_000).toISOString());
   await admin.from("wpp_historico_bruto").delete().is("lido_em", null).lt("recebido_em", new Date(Date.now() - 90 * 86400_000).toISOString());
   return r;
@@ -194,6 +197,7 @@ export type SituacaoHistorico = {
   pedidoEm: string | null;
   podePedir: boolean;
   mensagens: number;
+  /** Mandadas pela loja: respostas da equipe E listas de transmissão (cardápio do dia etc.). */
   daEquipe: number;
   de: string | null;
   ate: string | null;

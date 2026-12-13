@@ -21,7 +21,8 @@ test("separa o que o cliente escreveu do que a equipe respondeu", () => {
   ]);
   assert.equal(l.mensagens[0].em, "2026-09-21T14:13:20.000Z");
   assert.equal(l.mensagens[0].texto, "texto a");
-  assert.equal(l.progresso, 42);
+  assert.equal(l.progresso, 47, "fase 1 em 42% = 47% do todo");
+  assert.equal(l.fim, false);
   assert.deepEqual(l.fases, [1]);
   assert.equal(l.recusado, false);
   assert.equal(l.puladas, 0);
@@ -35,6 +36,7 @@ test("vários pedaços no mesmo aviso: progresso é o maior e mensagem repetida 
   ]));
   assert.deepEqual(l.mensagens.map((m) => m.waId), ["a", "d"]);
   assert.equal(l.progresso, 100);
+  assert.equal(l.fim, true);
   assert.deepEqual(l.fases, [0, 2]);
 });
 
@@ -57,6 +59,18 @@ test("sem o número da loja no aviso: usa o do cadastro; sem nenhum, quem não �
   const semMeta = { messaging_product: "whatsapp", history: hist };
   assert.deepEqual(lerHistorico(semMeta, "+55 51 0000-0000").mensagens.map((m) => m.direcao), ["entrada", "saida"]);
   assert.deepEqual(lerHistorico(semMeta, null).mensagens.map((m) => m.direcao), ["entrada", "saida"]);
+});
+
+test("o progresso é de cada fase: a fase 0 em 100% não é o fim (visto de verdade em 13/12/2026)", () => {
+  const p = (fase, progresso) => lerHistorico(pacote([{ metadata: { phase: fase, chunk_order: 1, progress: progresso }, threads: [] }]));
+  assert.deepEqual([p(0, 100).progresso, p(0, 100).fim], [33, false]);
+  assert.deepEqual([p(1, 5).progresso, p(1, 94).progresso, p(1, 100).progresso, p(1, 100).fim], [35, 65, 67, false]);
+  assert.deepEqual([p(2, 50).progresso, p(2, 100).progresso, p(2, 100).fim], [83, 100, true]);
+  // Sem fase no pacote, o número vale pelo todo.
+  const semFase = lerHistorico(pacote([{ metadata: { progress: 100 }, threads: [] }]));
+  assert.deepEqual([semFase.progresso, semFase.fim], [100, true]);
+  assert.equal(estadoDepois("pedido", { ...p(0, 100), mensagens: [{}] }), "recebendo");
+  assert.equal(estadoDepois("recebendo", p(2, 100)), "completo");
 });
 
 test("a loja recusou compartilhar no celular", () => {
@@ -83,6 +97,8 @@ test("texto da mensagem: texto, botão, legenda da foto e o resto vira [tipo]", 
   assert.equal(textoHistorico({ type: "interactive", interactive: { button_reply: { title: "Sim" } } }), "Sim");
   assert.equal(textoHistorico({ type: "image", image: { caption: "o cardápio de hoje" } }), "o cardápio de hoje");
   assert.equal(textoHistorico({ type: "audio", audio: {} }), "[audio]");
+  assert.equal(textoHistorico({ type: "edit", edit: { original_message_id: "x", message: { type: "text", text: { body: "texto corrigido" } } } }), "texto corrigido");
+  assert.equal(textoHistorico({ type: "errors", errors: [{ code: 131051, title: "Message type unknown" }] }), "[errors]");
   assert.equal(textoHistorico({ type: "media_placeholder" }), "[media_placeholder]");
   assert.equal(textoHistorico({}), "[desconhecido]");
   assert.equal(textoHistorico({ type: "text", text: { body: "x".repeat(5000) } }).length, 4000);
@@ -90,14 +106,16 @@ test("texto da mensagem: texto, botão, legenda da foto e o resto vira [tipo]", 
 
 test("aviso só de arquivos de mídia não é conversa", () => {
   assert.equal(soMidia({ messaging_product: "whatsapp", message_echoes: [{ id: "a", type: "image" }] }), true);
+  assert.equal(soMidia({ messaging_product: "whatsapp", messages: [{ id: "a", type: "audio" }] }), true);
   assert.equal(soMidia(pacote([{ metadata: { phase: 0 }, threads: [] }])), false);
   assert.equal(soMidia({}), false);
 });
 
 test("em que pé fica o pedido depois de cada aviso", () => {
-  const base = { progresso: null, recusado: false, mensagens: [], erros: [] };
+  const base = { progresso: null, fim: false, recusado: false, mensagens: [], erros: [] };
   assert.equal(estadoDepois("pedido", { ...base, progresso: 10, mensagens: [{}] }), "recebendo");
-  assert.equal(estadoDepois("recebendo", { ...base, progresso: 100 }), "completo");
+  assert.equal(estadoDepois("recebendo", { ...base, progresso: 100, fim: true }), "completo");
+  assert.equal(estadoDepois("recebendo", { ...base, progresso: 33 }), "recebendo");
   assert.equal(estadoDepois("completo", { ...base, progresso: 40, mensagens: [{}] }), "completo", "pedaço atrasado não volta atrás");
   assert.equal(estadoDepois("pedido", { ...base, recusado: true, erros: ["x"] }), "recusado");
   assert.equal(estadoDepois("pedido", { ...base, erros: ["131000: x"] }), "erro");
