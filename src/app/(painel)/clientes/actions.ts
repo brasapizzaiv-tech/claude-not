@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { explicarErro } from "@/lib/erro-amigavel";
+import { COLUNAS_ENDERECO, ordenarEnderecos, type EnderecoCliente } from "@/lib/cliente-enderecos";
 
 // Cadastro de clientes: só quem vende ou fatura (auditoria, 08/11/2026: antes
 // qualquer funcionário logado salvava e removia).
@@ -122,4 +123,49 @@ export async function excluirCliente(id: string) {
   const r = data as { ok: boolean; erro?: string } | null;
   if (!r?.ok) return { ok: false as const, mensagem: r?.erro ?? "Não consegui apagar." };
   return { ok: true as const };
+}
+
+// ------------------------------------------------- endereços de entrega (0356)
+// Cada cliente tem uma lista de endereços de entrega. Ela se enche sozinha a
+// cada pedido de entrega (gatilho no banco) e pode ser arrumada aqui.
+const ID = /^[0-9a-f-]{36}$/i;
+
+export async function enderecosDoCadastro(clienteId: string): Promise<EnderecoCliente[]> {
+  await exigirAcesso("/clientes");
+  if (!ID.test(clienteId)) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.from("cliente_enderecos").select(COLUNAS_ENDERECO).eq("cliente_id", clienteId).limit(50);
+  return ordenarEnderecos((data ?? []) as unknown as EnderecoCliente[]);
+}
+
+export async function salvarEnderecoCliente(d: {
+  id?: string | null; clienteId: string; apelido: string; logradouro: string; numero: string;
+  complemento: string; bairro: string; municipio: string; cep: string; referencia: string;
+}): Promise<{ ok: true; lista: EnderecoCliente[] } | { ok: false; mensagem: string }> {
+  await exigirAcesso("/clientes");
+  if (!ID.test(d.clienteId) || (d.id && !ID.test(d.id))) return { ok: false, mensagem: "Endereço inválido. Feche a janela e abra de novo." };
+  const limpo = (v: string, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max) || null;
+  const logradouro = limpo(d.logradouro, 160);
+  if (!logradouro) return { ok: false, mensagem: "Informe a rua." };
+  const linha = {
+    apelido: limpo(d.apelido, 30), logradouro, numero: limpo(d.numero, 20), complemento: limpo(d.complemento, 120),
+    bairro: limpo(d.bairro, 80), municipio: limpo(d.municipio, 60),
+    cep: String(d.cep ?? "").replace(/\D/g, "").slice(0, 8) || null, referencia: limpo(d.referencia, 160),
+  };
+  const supabase = await createClient();
+  const { error } = d.id
+    ? await supabase.from("cliente_enderecos").update(linha).eq("id", d.id).eq("cliente_id", d.clienteId)
+    : await supabase.from("cliente_enderecos").insert({ ...linha, cliente_id: d.clienteId });
+  if (error?.code === "23505") return { ok: false, mensagem: "Esse cliente já tem um endereço com essa rua e esse número. Altere o que já existe." };
+  if (error) return { ok: false, mensagem: explicarErro(error) };
+  return { ok: true, lista: await enderecosDoCadastro(d.clienteId) };
+}
+
+export async function excluirEnderecoCliente(clienteId: string, id: string): Promise<{ ok: true; lista: EnderecoCliente[] } | { ok: false; mensagem: string }> {
+  await exigirAcesso("/clientes");
+  if (!ID.test(clienteId) || !ID.test(id)) return { ok: false, mensagem: "Endereço inválido. Feche a janela e abra de novo." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("cliente_enderecos").delete().eq("id", id).eq("cliente_id", clienteId);
+  if (error) return { ok: false, mensagem: "Não consegui excluir agora. Confira a internet e tente de novo." };
+  return { ok: true, lista: await enderecosDoCadastro(clienteId) };
 }

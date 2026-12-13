@@ -5,7 +5,9 @@ import { Icone } from "@/components/icone";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { criarPedidoDelivery, buscarClientePorTelefone, buscarClientePorNome, calcularEntrega, editarPedidoDelivery, conferirCupomPainel } from "../actions";
+import { criarPedidoDelivery, buscarClientePorTelefone, buscarClientePorNome, calcularEntrega, editarPedidoDelivery, conferirCupomPainel, enderecosDoCliente } from "../actions";
+import type { EnderecoCliente } from "@/lib/cliente-enderecos";
+import { EnderecosDoCliente } from "./enderecos-cliente";
 import { BotaoAcao } from "@/components/enviar";
 import { descontoDoCupom, type CupomAplicado } from "@/lib/cupom";
 import {
@@ -84,6 +86,15 @@ export function NovoPedido({
   const [telefone, setTelefone] = useState(editar?.telefone ?? "");
   const [clienteId, setClienteId] = useState<string | null>(editar?.clienteId ?? null);
   const [sugestoes, setSugestoes] = useState<Awaited<ReturnType<typeof buscarClientePorTelefone>>>([]);
+  // Endereços de entrega do cliente escolhido (0356): com mais de um, a tela
+  // mostra todos pra escolher com um toque. Editando, busca os do cliente do pedido.
+  const [enderecosCliente, setEnderecosCliente] = useState<EnderecoCliente[]>([]);
+  useEffect(() => {
+    if (!editar?.clienteId) return;
+    let vivo = true;
+    enderecosDoCliente(editar.clienteId).then((l) => { if (vivo) setEnderecosCliente(l); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [editar?.clienteId]);
   const [tipo, setTipo] = useState<"entrega" | "retirada">(editar?.tipo ?? "entrega");
   const [end, setEnd] = useState(editar?.end ?? { logradouro: "", numero: "", complemento: "", bairro: "", cidade: cidadePrincipal(cfg.cidades), referencia: "", cep: "" });
   // Cobrança por área: a taxa nasce vazia e vem do endereço (antes nascia com a
@@ -221,7 +232,7 @@ export function NovoPedido({
   // Telefone completo que não está no cadastro: avisa que vai cadastrar.
   const [semCadastro, setSemCadastro] = useState(false);
   async function buscarCliente(v: string) {
-    setTelefone(v); setClienteId(null); setSemCadastro(false);
+    setTelefone(v); setClienteId(null); setSemCadastro(false); setEnderecosCliente([]);
     const digs = v.replace(/\D/g, "");
     if (digs.length >= 4) {
       const achados = await buscarClientePorTelefone(digs);
@@ -231,11 +242,22 @@ export function NovoPedido({
   }
   function escolherCliente(c: Awaited<ReturnType<typeof buscarClientePorTelefone>>[number]) {
     setClienteId(c.id); setNome(c.nome); setTelefone(c.telefone ?? "");
+    setEnderecosCliente(c.enderecos ?? []);
     const doCadastro = { logradouro: c.logradouro ?? "", numero: c.numero ?? "", complemento: c.complemento ?? "", bairro: c.bairro ?? "", cidade: cidadeDaLista(cfg.cidades, c.municipio) ?? (c.municipio || cidadePrincipal(cfg.cidades)), referencia: "", cep: c.cep ?? "" };
     setEnd(doCadastro);
     setSugestoes([]); setSemCadastro(false); setSugestoesNome([]);
     // Endereço do cadastro: a taxa (e a tele grátis) já aparece, sem apertar nada.
     if (tipo === "entrega") calcularSeMudou(doCadastro);
+  }
+
+  // Um toque num dos endereços do cliente: preenche e já calcula a taxa.
+  function usarEnderecoDoCliente(e: EnderecoCliente) {
+    const novo = {
+      logradouro: e.logradouro, numero: e.numero ?? "", complemento: e.complemento ?? "", bairro: e.bairro ?? "",
+      cidade: cidadeDaLista(cfg.cidades, e.municipio) ?? (e.municipio || cidadePrincipal(cfg.cidades)), referencia: e.referencia ?? "", cep: e.cep ?? "",
+    };
+    setEnd(novo);
+    if (tipo === "entrega") calcularSeMudou(novo);
   }
 
   // Busca pelo nome também (04/12/2026): quem não lembra o telefone do cliente.
@@ -443,6 +465,7 @@ export function NovoPedido({
           {/* Endereço */}
           {tipo === "entrega" && (
             <div className="space-y-2 rounded-cartao bg-superficie-suave p-2">
+              <EnderecosDoCliente lista={enderecosCliente} nome={nome} atual={end} aoEscolher={usarEnderecoDoCliente} />
               <div className="grid grid-cols-3 gap-2">
                 <input aria-label="Rua" value={end.logradouro} onChange={(e) => setEnd({ ...end, logradouro: e.target.value })} {...campoEndereco} placeholder="Rua" className="col-span-2 rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
                 <input aria-label="Nº" value={end.numero} onChange={(e) => setEnd({ ...end, numero: e.target.value })} {...campoEndereco} placeholder="Nº" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />

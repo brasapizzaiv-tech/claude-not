@@ -16,6 +16,7 @@ import { ChaveDeOuro, CupomGatilho, DestaquesTopo, SheetQuerAdicionar, textoCupo
 import { moedaBR } from "@/lib/format";
 import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { cidadeLembrada, cidadePrincipal, precisaEscolherCidade } from "@/lib/delivery-cidades";
+import { MeusEnderecos, type EnderecoApp } from "./meus-enderecos";
 
 const VITRINE_VAZIA: VitrineApp = { destaques: [], sugestoesProduto: {}, sugestoesCarrinho: [], gatilhos: { boasVindas: null, parado: null, abandonado: null } };
 const lerLS = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -93,6 +94,8 @@ export function PedirClient({
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
   const [lembrado, setLembrado] = useState<string | null>(null); // "Endereço da última vez preenchido"
+  // Endereços em que este cliente já recebeu (0356): com mais de um, escolhe com um toque.
+  const [meusEnderecos, setMeusEnderecos] = useState<EnderecoApp[]>([]);
   const foneBuscado = useRef("");
   const [tipo, setTipo] = useState<"entrega" | "retirada">(soRetiradaAte ? "retirada" : "entrega");
   // Cidade: com mais de uma atendida nasce vazia e o cliente ESCOLHE (antes
@@ -463,6 +466,7 @@ export function PedirClient({
         setTemAniversario(!!pref?.temAniversario);
         if (!d) return;
         setNome((n) => n.trim() ? n : d.nome);
+        setMeusEnderecos(d.enderecos ?? []);
         if (d.endereco) {
           // A cidade lembrada vale se ainda é uma das atendidas; senão o cliente escolhe.
           const cidade = cidadeLembrada(cidadesRef.current, d.endereco.cidade);
@@ -797,6 +801,13 @@ export function PedirClient({
               {tipo === "entrega" && (
                 <div className="mb-4 space-y-2">
                   {lembrado && <p className="text-xs text-ok-texto">{lembrado}</p>}
+                  <MeusEnderecos
+                    lista={meusEnderecos} atual={end}
+                    aoEscolher={(e) => {
+                      const campos = { logradouro: e.logradouro, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: cidadeLembrada(cidades, e.cidade), referencia: e.referencia, cep: e.cep };
+                      mudarEndereco(campos); calcularSeMudou(campos);
+                    }}
+                  />
                   <div className="grid grid-cols-3 gap-2">
                     <input aria-label="Rua" autoComplete="address-line1" value={end.logradouro} onChange={(e) => mudarEndereco({ logradouro: e.target.value })} onBlur={() => calcularSeMudou()} placeholder="Rua" className={`col-span-2 ${campo}`} />
                     <input aria-label="Nº" inputMode="numeric" autoComplete="off" value={end.numero} onChange={(e) => mudarEndereco({ numero: e.target.value })} onBlur={() => calcularSeMudou()} placeholder="Nº" className={campo} />

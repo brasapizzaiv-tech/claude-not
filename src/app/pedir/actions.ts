@@ -65,8 +65,32 @@ export async function dadosClientePublico(telefone: string) {
   const rows = (data as { nome: string; tipo: string; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; referencia: string | null; cep: string | null }[]) ?? [];
   if (rows.length === 0) return null;
   const ent = rows.find((r) => r.tipo === "entrega" && r.logradouro);
+  // Endereços de entrega do cliente (0356), o usado por último primeiro. Sem
+  // a lista (cliente sem cadastro), valem os dos últimos pedidos.
+  type EndApp = { apelido: string | null; logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; referencia: string; cep: string };
+  let enderecos: EndApp[] = [];
+  const { data: cli } = await admin.from("clientes").select("id").eq("empresa_id", empresaId).in("telefone_digitos", foneCandidatos(fone)).limit(1).maybeSingle();
+  if (cli?.id) {
+    const { data: lista } = await admin.from("cliente_enderecos")
+      .select("apelido, logradouro, numero, complemento, bairro, municipio, cep, referencia, usado_em")
+      .eq("empresa_id", empresaId).eq("cliente_id", cli.id as string)
+      .order("usado_em", { ascending: false, nullsFirst: false }).limit(5);
+    enderecos = ((lista ?? []) as { apelido: string | null; logradouro: string; numero: string | null; complemento: string | null; bairro: string | null; municipio: string | null; cep: string | null; referencia: string | null }[])
+      .map((e) => ({ apelido: e.apelido, logradouro: e.logradouro, numero: e.numero ?? "", complemento: e.complemento ?? "", bairro: e.bairro ?? "", cidade: e.municipio ?? "", referencia: e.referencia ?? "", cep: e.cep ?? "" }));
+  }
+  if (enderecos.length === 0) {
+    const vistos = new Set<string>();
+    for (const r of rows) {
+      if (r.tipo !== "entrega" || !(r.logradouro ?? "").trim()) continue;
+      const k = `${(r.logradouro ?? "").trim().toLowerCase()}|${(r.numero ?? "").trim().toLowerCase()}`;
+      if (vistos.has(k)) continue;
+      vistos.add(k);
+      enderecos.push({ apelido: null, logradouro: r.logradouro ?? "", numero: r.numero ?? "", complemento: r.complemento ?? "", bairro: r.bairro ?? "", cidade: r.cidade ?? "", referencia: r.referencia ?? "", cep: r.cep ?? "" });
+    }
+  }
   return {
     nome: rows[0].nome,
+    enderecos,
     endereco: ent ? { logradouro: ent.logradouro ?? "", numero: ent.numero ?? "", complemento: ent.complemento ?? "", bairro: ent.bairro ?? "", cidade: ent.cidade ?? "", referencia: ent.referencia ?? "", cep: ent.cep ?? "" } : null,
   };
 }

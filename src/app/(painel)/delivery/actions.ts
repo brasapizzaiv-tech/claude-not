@@ -30,6 +30,7 @@ import { avisarIfood, avisarIfoodDepois } from "@/lib/ifood/saida";
 import { FORMA_IFOOD } from "@/lib/ifood/pedido";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import { descontoDoCupom, type CupomAplicado } from "@/lib/cupom";
+import { COLUNAS_ENDERECO, ordenarEnderecos, type EnderecoCliente } from "@/lib/cliente-enderecos";
 
 // Pedido do iFood: itens, valores, endereço e cliente são os que o iFood
 // mandou (e é por eles que o iFood repassa o dinheiro). Não se edita aqui.
@@ -980,14 +981,22 @@ export async function calcularEntrega(endereco: {
 // ponto no mapa, mas o valor fica como foi cobrado. A mesma conta serve a
 // prévia da tela e o salvar.
 type PedidoParaEndereco = { comanda_id: string | null; taxa_entrega: number | null; desconto: number | null; pago: boolean | null; pix_status: string | null };
-async function contaEnderecoDoCadastro(supabase: Awaited<ReturnType<typeof createClient>>, ped: PedidoParaEndereco, clienteId: string) {
+async function contaEnderecoDoCadastro(supabase: Awaited<ReturnType<typeof createClient>>, ped: PedidoParaEndereco, clienteId: string, enderecoId?: string | null) {
   const { data } = await supabase.from("clientes").select("nome, logradouro, numero, complemento, bairro, municipio, cep").eq("id", clienteId).maybeSingle();
   const c = data as { nome: string; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; municipio: string | null; cep: string | null } | null;
   if (!c) return { ok: false as const, mensagem: "Não achei esse cliente no cadastro. Busque de novo." };
   const limpo = (v: string | null, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max) || null;
+  // Um dos endereços da lista do cliente (0356); sem escolha, o do cadastro.
+  let fonte: { logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; municipio: string | null; cep: string | null; referencia?: string | null } = c;
+  if (enderecoId) {
+    const { data: e } = await supabase.from("cliente_enderecos").select(COLUNAS_ENDERECO).eq("id", String(enderecoId)).eq("cliente_id", clienteId).maybeSingle();
+    if (!e) return { ok: false as const, mensagem: `Não achei esse endereço no cadastro de ${c.nome}. Feche e abra o Alterar cliente de novo.` };
+    fonte = e as unknown as EnderecoCliente;
+  }
   const end = {
-    logradouro: limpo(c.logradouro, 160), numero: limpo(c.numero, 20), complemento: limpo(c.complemento, 120),
-    bairro: limpo(c.bairro, 80), cidade: limpo(c.municipio, 60), cep: (c.cep ?? "").replace(/\D/g, "").slice(0, 8) || null,
+    logradouro: limpo(fonte.logradouro, 160), numero: limpo(fonte.numero, 20), complemento: limpo(fonte.complemento, 120),
+    bairro: limpo(fonte.bairro, 80), cidade: limpo(fonte.municipio, 60), cep: (fonte.cep ?? "").replace(/\D/g, "").slice(0, 8) || null,
+    referencia: limpo(fonte.referencia ?? null, 160),
   };
   if (!end.logradouro) return { ok: false as const, mensagem: `O cadastro de ${c.nome} não tem endereço. Troque o cliente e escreva o endereço no Editar pedido.` };
   const texto = [[end.logradouro, end.numero].filter(Boolean).join(", "), end.bairro, end.cidade].filter(Boolean).join(" · ");
@@ -1020,14 +1029,14 @@ async function contaEnderecoDoCadastro(supabase: Awaited<ReturnType<typeof creat
 }
 
 /** Prévia do "Entregar no endereço do cadastro": mostra o endereço e a taxa antes de salvar. Não grava nada. */
-export async function previaEnderecoDoCadastro(pedidoId: string, clienteId: string) {
+export async function previaEnderecoDoCadastro(pedidoId: string, clienteId: string, enderecoId?: string | null) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
   const { data } = await supabase.from("delivery_pedidos").select("status, tipo, comanda_id, taxa_entrega, desconto, pago, pix_status").eq("id", pedidoId).maybeSingle();
   const ped = data as (PedidoParaEndereco & { status: string; tipo: string }) | null;
   if (!ped) return { ok: false as const, mensagem: "Pedido não encontrado." };
   if (ped.tipo !== "entrega" || ["saiu", "entregue", "cancelado"].includes(ped.status)) return { ok: false as const, mensagem: "Este pedido não troca mais de endereço por aqui." };
-  const c = await contaEnderecoDoCadastro(supabase, ped, String(clienteId));
+  const c = await contaEnderecoDoCadastro(supabase, ped, String(clienteId), enderecoId ?? null);
   if (!c.ok) return c;
   return { ok: true as const, texto: c.texto, areaNome: c.geo.areaNome, cobrada: c.cobrada, taxa: c.taxa, taxaDoEndereco: c.taxaDoEndereco, taxaMotivo: c.taxaMotivo, travado: c.travado };
 }
@@ -1044,6 +1053,8 @@ export async function alterarClientePedido(id: string, d: {
   trocar?: { clienteId: string } | { novo: true } | null;
   /** Pedido que ainda não saiu: a entrega passa pro endereço do cadastro (do cliente novo, ou de quem já está no pedido) e a taxa é refeita. */
   enderecoDoCadastro?: boolean;
+  /** Qual endereço da lista do cliente (0356). Vazio = o do cadastro. */
+  enderecoId?: string | null;
 }): Promise<{ ok: true; aviso?: string; trocou?: boolean } | { ok: false; mensagem: string }> {
   await exigirAcesso("/delivery");
   const nome = String(d.nome ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
@@ -1119,7 +1130,7 @@ export async function alterarClientePedido(id: string, d: {
   // Vale trocando de cliente (cadastro do novo) e também sem trocar (cadastro de quem já está no pedido).
   const donoDoEndereco = clienteNovo ? null : destino?.id ?? ped.cliente_id;
   if (d.enderecoDoCadastro && donoDoEndereco && ped.tipo === "entrega" && !jaSaiu) {
-    const c = await contaEnderecoDoCadastro(supabase, ped, donoDoEndereco);
+    const c = await contaEnderecoDoCadastro(supabase, ped, donoDoEndereco, d.enderecoId ?? null);
     if (!c.ok) return { ok: false, mensagem: c.mensagem };
     puxado = c;
   }
@@ -1185,7 +1196,7 @@ export async function alterarClientePedido(id: string, d: {
     const p = puxado;
     Object.assign(patch, {
       logradouro: p.end.logradouro, numero: p.end.numero, complemento: p.end.complemento, bairro: p.end.bairro, cidade: p.end.cidade, cep: p.end.cep,
-      referencia: null, // a referência era do endereço de antes
+      referencia: p.end.referencia, // a do endereço escolhido (a do endereço de antes sai)
       lat: p.geo.lat, lng: p.geo.lng, distancia_km: p.geo.distanciaKm, area_id: p.geo.areaId, area_nome: p.geo.areaNome,
     });
     const mudouTaxa = Math.abs(p.taxa - p.cobrada) > 0.009;
@@ -1661,8 +1672,36 @@ export async function salvarFatias(formData: FormData) {
   revalidatePath("/salao/cardapio");
 }
 
+type ClienteAchado = {
+  id: string; nome: string; telefone: string | null;
+  logradouro: string | null; numero: string | null; complemento: string | null;
+  bairro: string | null; municipio: string | null; cep: string | null;
+  /** Endereços de entrega do cliente (0356), o usado por último primeiro. */
+  enderecos: EnderecoCliente[];
+};
+
+// Lista de endereços de entrega de cada cliente achado (uma consulta só).
+async function comEnderecos(supabase: Awaited<ReturnType<typeof createClient>>, clientes: Omit<ClienteAchado, "enderecos">[]): Promise<ClienteAchado[]> {
+  if (clientes.length === 0) return [];
+  const { data } = await supabase.from("cliente_enderecos").select(`cliente_id, ${COLUNAS_ENDERECO}`).in("cliente_id", clientes.map((c) => c.id)).limit(400);
+  const porCliente = new Map<string, EnderecoCliente[]>();
+  for (const e of (data ?? []) as unknown as (EnderecoCliente & { cliente_id: string })[]) {
+    const { cliente_id, ...end } = e;
+    porCliente.set(cliente_id, [...(porCliente.get(cliente_id) ?? []), end]);
+  }
+  return clientes.map((c) => ({ ...c, enderecos: ordenarEnderecos(porCliente.get(c.id) ?? []) }));
+}
+
+/** Endereços de entrega de um cliente (o "Alterar cliente" pergunta qual, quando tem mais de um). */
+export async function enderecosDoCliente(clienteId: string): Promise<EnderecoCliente[]> {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const { data } = await supabase.from("cliente_enderecos").select(COLUNAS_ENDERECO).eq("cliente_id", String(clienteId)).limit(50);
+  return ordenarEnderecos((data ?? []) as unknown as EnderecoCliente[]);
+}
+
 // Busca cliente por telefone (autocompleta o Novo pedido).
-export async function buscarClientePorTelefone(termo: string) {
+export async function buscarClientePorTelefone(termo: string): Promise<ClienteAchado[]> {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
   // DEL-05: busca nos números (telefone_digitos), não no texto formatado.
@@ -1673,11 +1712,7 @@ export async function buscarClientePorTelefone(termo: string) {
     .select("id, nome, telefone, logradouro, numero, complemento, bairro, municipio, cep")
     .like("telefone_digitos", `%${t}%`)
     .limit(6);
-  return (data ?? []) as {
-    id: string; nome: string; telefone: string | null;
-    logradouro: string | null; numero: string | null; complemento: string | null;
-    bairro: string | null; municipio: string | null; cep: string | null;
-  }[];
+  return comEnderecos(supabase, (data ?? []) as Omit<ClienteAchado, "enderecos">[]);
 }
 
 // Busca cliente pelo nome (pedido do Rafael, 04/12/2026): "joao silva" acha
@@ -1695,7 +1730,7 @@ export async function buscarClientePorNome(termo: string) {
     .filter("nome", "imatch", padrao)
     .order("nome")
     .limit(8);
-  return (data ?? []) as Awaited<ReturnType<typeof buscarClientePorTelefone>>;
+  return comEnderecos(supabase, (data ?? []) as Omit<ClienteAchado, "enderecos">[]);
 }
 
 // Botão "Testar Pix" da config: cria uma cobrança de R$ 0,01 e mostra o resultado.

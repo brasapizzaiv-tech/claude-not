@@ -8,6 +8,7 @@ import Link from "next/link";
 import { salvarCliente, excluirCliente } from "./actions";
 import { Janela } from "@/components/janela";
 import { CashbackJanela } from "./cashback-janela";
+import { EnderecosCliente } from "./enderecos";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const soDigitos = (s: string | null | undefined) => String(s ?? "").replace(/\D/g, "");
@@ -262,6 +263,7 @@ export function ClientesClient({ clientes, buscaInicial = "", saldos = {}, histo
               <F nome="uf" label="UF" def={editando?.uf} ph="RS" />
               <F nome="cod_municipio" label="Cód. IBGE" def={editando?.cod_municipio} />
             </div>
+            {editando && <EnderecosCliente clienteId={editando.id} />}
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setAberto(false)} className="rounded-controle border border-borda-forte px-4 py-2 text-sm">
                 Cancelar

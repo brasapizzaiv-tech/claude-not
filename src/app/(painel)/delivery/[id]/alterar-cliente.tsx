@@ -20,7 +20,8 @@ import { useRouter } from "next/navigation";
 import { avisar } from "@/components/dialogo";
 import { BotaoAcao } from "@/components/enviar";
 import { cidadeDaLista } from "@/lib/delivery-cidades";
-import { alterarClientePedido, buscarClienteParaTroca, previaEnderecoDoCadastro } from "../actions";
+import { textoEndereco, type EnderecoCliente } from "@/lib/cliente-enderecos";
+import { alterarClientePedido, buscarClienteParaTroca, enderecosDoCliente, previaEnderecoDoCadastro } from "../actions";
 
 type Endereco = { logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; referencia: string };
 type Achado = Awaited<ReturnType<typeof buscarClienteParaTroca>>[number];
@@ -30,8 +31,14 @@ const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", curren
 const taxaTxt = (n: number) => (n > 0 ? brl(n) : "grátis");
 
 const enderecoDe = (c: Achado) => [[c.logradouro, c.numero].map((v) => (v ?? "").trim()).filter(Boolean).join(", "), (c.bairro ?? "").trim()].filter(Boolean).join(" · ");
+/** Endereços do cliente achado (clientes de antes da lista 0356 vêm sem ela). */
+const listaDe = (c: Achado): EnderecoCliente[] => c.enderecos ?? [];
+const temEndereco = (c: Achado) => !!(c.logradouro ?? "").trim() || listaDe(c).length > 0;
+const resumoDe = (c: Achado) => (listaDe(c).length > 1 ? `${listaDe(c).length} endereços` : enderecoDe(c) || (listaDe(c)[0] ? textoEndereco(listaDe(c)[0]) : "sem endereço"));
+// Texto comprido dentro do botão: quebra a linha em vez de vazar.
+const BOTAO_ENDERECO = "btn-mini h-auto min-h-11 w-full justify-start whitespace-normal py-2 text-left";
 
-export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, jaSaiu, situacao, endereco, cidades, temCadastro, aoFechar, buscar = buscarClienteParaTroca, previa = previaEnderecoDoCadastro }: {
+export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, jaSaiu, situacao, endereco, cidades, temCadastro, aoFechar, buscar = buscarClienteParaTroca, previa = previaEnderecoDoCadastro, listar = enderecosDoCliente }: {
   pedidoId: string;
   /** Cliente ligado ao pedido hoje (não aparece na busca de troca). */
   clienteId: string | null;
@@ -50,6 +57,8 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
   buscar?: typeof buscarClienteParaTroca;
   /** Conta do endereço do cadastro: endereço, área e taxa (a tela de verdade usa a do servidor). */
   previa?: typeof previaEnderecoDoCadastro;
+  /** Lista de endereços de um cliente (a tela de verdade usa a do servidor). */
+  listar?: typeof enderecosDoCliente;
 }) {
   const router = useRouter();
   const [n, setN] = useState(nome);
@@ -60,19 +69,29 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
   const comEndereco = entrega && jaSaiu;
   // Pedido que ainda não saiu: o endereço do cadastro entra no pedido com a taxa refeita.
   const podePuxar = entrega && !jaSaiu;
-  const [puxar, setPuxar] = useState<Previa | null>(null);
+  const [puxar, setPuxar] = useState<(Previa & { enderecoId: string | null }) | null>(null);
   const [puxarErro, setPuxarErro] = useState<string | null>(null);
-  async function verEnderecoDoCadastro(id: string | null) {
+  /** Cliente com mais de um endereço (0356): a tela pergunta qual. */
+  const [opcoes, setOpcoes] = useState<{ clienteId: string; lista: EnderecoCliente[] } | null>(null);
+  async function verEnderecoDoCadastro(id: string, enderecoId: string | null) {
     setPuxarErro(null);
-    if (!id) return;
     try {
-      const r = await previa(pedidoId, id);
-      if (r.ok) setPuxar(r); else setPuxarErro(r.mensagem);
+      const r = await previa(pedidoId, id, enderecoId);
+      if (r.ok) { setPuxar({ ...r, enderecoId }); setOpcoes(null); } else setPuxarErro(r.mensagem);
     } catch {
       setPuxarErro("Não consegui calcular a entrega agora. Confira a internet e tente de novo.");
     }
   }
-  const soltarEndereco = () => { setPuxar(null); setPuxarErro(null); };
+  /** "Entregar no endereço do cadastro": um endereço vai direto pra conta; vários, pergunta qual. */
+  async function puxarDe(id: string | null, conhecidos?: EnderecoCliente[]) {
+    setPuxarErro(null);
+    if (!id) return;
+    let lista = conhecidos;
+    if (!lista) { try { lista = await listar(id); } catch { lista = []; } }
+    if (lista.length > 1) { setOpcoes({ clienteId: id, lista }); return; }
+    await verEnderecoDoCadastro(id, lista[0]?.id ?? null);
+  }
+  const soltarEndereco = () => { setPuxar(null); setPuxarErro(null); setOpcoes(null); };
   // Cidade que está no pedido e não é uma das cadastradas continua na lista.
   const opcoesCidade = end.cidade && !cidadeDaLista(cidades, end.cidade) ? [...cidades, end.cidade] : cidades;
 
@@ -131,7 +150,7 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
       r = await alterarClientePedido(pedidoId, {
         nome: n, telefone: fone, endereco: comEndereco ? end : null, noCadastro,
         trocar: troca?.tipo === "cadastro" ? { clienteId: troca.c.id } : troca?.tipo === "novo" ? { novo: true } : null,
-        enderecoDoCadastro: podePuxar && !!puxar,
+        enderecoDoCadastro: podePuxar && !!puxar, enderecoId: puxar?.enderecoId ?? null,
       });
     } catch {
       void avisar("Não consegui salvar agora.", "Confira a internet e tente de novo.");
@@ -167,7 +186,7 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
                 <li key={c.id} className="border-b border-borda last:border-b-0">
                   <button type="button" onClick={() => escolher(c)} className="block min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-destaque">
                     <span className="block font-semibold">{c.nome}</span>
-                    <span className="block text-texto-suave">{[c.telefone || "sem telefone", enderecoDe(c) || "sem endereço"].join(" · ")}</span>
+                    <span className="block text-texto-suave">{[c.telefone || "sem telefone", resumoDe(c)].join(" · ")}</span>
                   </button>
                 </li>
               ))}
@@ -186,13 +205,22 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
           {troca.tipo === "cadastro" ? (
             <>
               <p><strong>O pedido passa pra {troca.c.nome}.</strong> O cadastro de {nome || "quem estava antes"} não muda.</p>
-              <p className="mt-1 text-texto-suave">No cadastro: {[troca.c.telefone || "sem telefone", enderecoDe(troca.c) || "sem endereço"].join(" · ")}</p>
+              <p className="mt-1 text-texto-suave">No cadastro: {[troca.c.telefone || "sem telefone", resumoDe(troca.c)].join(" · ")}</p>
             </>
           ) : (
             <p><strong>Cliente novo.</strong> Escreva o nome e o telefone: ele entra no cadastro e o pedido passa pra ele. O cadastro de {nome || "quem estava antes"} não muda.</p>
           )}
           <div className="mt-2 flex flex-wrap gap-2">
-            {troca.tipo === "cadastro" && comEndereco && !!(troca.c.logradouro ?? "").trim() && (
+            {troca.tipo === "cadastro" && comEndereco && listaDe(troca.c).length > 1 && listaDe(troca.c).map((e) => (
+              <button
+                key={e.id} type="button" className={BOTAO_ENDERECO}
+                onClick={() => setEnd({
+                  logradouro: e.logradouro, numero: e.numero ?? "", complemento: e.complemento ?? "", bairro: e.bairro ?? "",
+                  cidade: cidadeDaLista(cidades, e.municipio) ?? (e.municipio || end.cidade), referencia: e.referencia ?? "",
+                })}
+              >Usar: {textoEndereco(e, true)}</button>
+            ))}
+            {troca.tipo === "cadastro" && comEndereco && listaDe(troca.c).length <= 1 && !!(troca.c.logradouro ?? "").trim() && (
               <button
                 type="button" className="btn-mini"
                 onClick={() => setEnd({
@@ -201,8 +229,8 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
                 })}
               >Usar o endereço do cadastro</button>
             )}
-            {troca.tipo === "cadastro" && podePuxar && !puxar && !!(troca.c.logradouro ?? "").trim() && (
-              <BotaoAcao aoClicar={() => verEnderecoDoCadastro(troca.c.id)} className="btn-mini">Entregar no endereço do cadastro</BotaoAcao>
+            {troca.tipo === "cadastro" && podePuxar && !puxar && !opcoes && temEndereco(troca.c) && (
+              <BotaoAcao aoClicar={() => puxarDe(troca.c.id, listaDe(troca.c))} className="btn-mini">Entregar no endereço do cadastro</BotaoAcao>
             )}
             <button type="button" onClick={voltarProDeAntes} className="btn-mini">Voltar pro cliente de antes</button>
           </div>
@@ -248,6 +276,19 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
         </>
       )}
 
+      {podePuxar && opcoes && !puxar && (
+        <div className="rounded-controle bg-painel-cartao p-3 text-sm">
+          <p className="rotulo">Qual endereço?</p>
+          <ul className="mt-2 space-y-2">
+            {opcoes.lista.map((e) => (
+              <li key={e.id}>
+                <BotaoAcao aoClicar={() => verEnderecoDoCadastro(opcoes.clienteId, e.id)} className={BOTAO_ENDERECO}>{textoEndereco(e, true)}</BotaoAcao>
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={soltarEndereco} className="btn-mini mt-2">Deixar no endereço do pedido</button>
+        </div>
+      )}
       {podePuxar && puxar && (
         <div className="rounded-controle bg-painel-cartao p-3 text-sm shadow-[inset_0_0_0_2px_var(--marca-primaria)]">
           <p><strong>A entrega passa pra {puxar.texto}</strong>{puxar.areaNome ? ` (área "${puxar.areaNome}")` : ""}.</p>
@@ -263,10 +304,10 @@ export function AlterarCliente({ pedidoId, clienteId, nome, telefone, entrega, j
       )}
       {puxarErro && <p role="alert" className="text-sm text-urgente-texto">{puxarErro}</p>}
 
-      {podePuxar && !puxar && !troca && temCadastro && clienteId && (
+      {podePuxar && !puxar && !opcoes && !troca && temCadastro && clienteId && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-texto-suave">
-          <span>A entrega é no endereço que está no cadastro de {nome || "quem está no pedido"}?</span>
-          <BotaoAcao aoClicar={() => verEnderecoDoCadastro(clienteId)} className="btn-mini">Entregar no endereço do cadastro</BotaoAcao>
+          <span>A entrega é em outro endereço do cadastro de {nome || "quem está no pedido"}?</span>
+          <BotaoAcao aoClicar={() => puxarDe(clienteId)} className="btn-mini">Entregar no endereço do cadastro</BotaoAcao>
         </div>
       )}
 
