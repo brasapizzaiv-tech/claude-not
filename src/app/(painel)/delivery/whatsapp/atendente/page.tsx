@@ -5,6 +5,8 @@ import { buscarTodas } from "@/lib/supabase/todas";
 import { foneChave } from "@/lib/telefone";
 import { atendenteConfigurada, dadosDaCasa } from "@/lib/wpp-atendente-ia";
 import { situacaoHistorico, type SituacaoHistorico } from "@/lib/wpp-historico-meta";
+import type { SituacaoEstudo } from "@/lib/wpp-estudo-ia";
+import type { EstadoEstudo } from "@/lib/wpp-estudo";
 import { ASSUNTOS, montarConhecimento, respostasDaEquipe, resumoRascunhos, type MsgConversa } from "@/lib/wpp-atendente";
 import type { RascunhoTela } from "./rascunho";
 import { DIAS, POR_TELA, TelaAtendente, VER, type Ver } from "./tela";
@@ -38,14 +40,17 @@ export default async function AtendentePage({ searchParams }: { searchParams: Pr
   if (ver === "faltou") lista = lista.not("faltou", "is", null);
   if (assunto) lista = lista.eq("assunto", assunto);
 
-  const [{ data: cfg }, resumoRows, { data: linhasRaw }, { data: ecos }] = await Promise.all([
-    supabase.from("wpp_config").select("ia_modo, ia_conhecimento").maybeSingle(),
+  const [{ data: cfg }, resumoRows, { data: linhasRaw }, { data: ecos }, { data: estudoRaw }] = await Promise.all([
+    supabase.from("wpp_config").select("ia_modo, ia_conhecimento, ia_jeito, ia_jeito_em").maybeSingle(),
     buscarTodas<Resumo>((de, ate) => supabase.from("wpp_ia_rascunhos").select("assunto, acao, avaliacao, erro, faltou, custo_usd").gte("criado_em", desde).order("criado_em", { ascending: false }).order("id").range(de, ate)),
     lista,
     // Já chegou alguma resposta mandada pelo celular da loja? (só olha o período, pelo índice de 0358)
     supabase.from("whatsapp_mensagens").select("id").eq("direcao", "saida").eq("payload->>origem", "celular").gte("criado_em", desde).limit(1),
+    // O estudo das conversas antigas que ainda pede atenção (0360).
+    supabase.from("wpp_ia_estudos").select("id, estado, lotes, lotes_feitos, trocas, conversas, de_em, ate_em, proposta, conferir, erro, custo_usd, criado_em")
+      .in("estado", ["lendo", "pronto", "erro"]).order("criado_em", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const c = (cfg ?? {}) as { ia_modo?: string; ia_conhecimento?: string | null };
+  const c = (cfg ?? {}) as { ia_modo?: string; ia_conhecimento?: string | null; ia_jeito?: string | null; ia_jeito_em?: string | null };
   const ligada = c.ia_modo === "silencioso";
   const linhas = (linhasRaw as Linha[] | null) ?? [];
   const escutaCelular = (ecos?.length ?? 0) > 0;
@@ -95,16 +100,30 @@ export default async function AtendentePage({ searchParams }: { searchParams: Pr
   const emp = await empresaAtualId();
   if (emp) {
     const admin = createAdminClient();
-    try { leitura = montarConhecimento((await dadosDaCasa(admin, emp, c.ia_conhecimento ?? null)).dados); } catch { leitura = null; }
+    try { leitura = montarConhecimento((await dadosDaCasa(admin, emp, { daCasa: c.ia_conhecimento ?? null, jeito: c.ia_jeito ?? null })).dados); } catch { leitura = null; }
     // Histórico antigo do celular (0359): só os números, nada de conversa.
     try { historico = await situacaoHistorico(admin, emp); } catch { historico = null; }
   }
+
+  const e = estudoRaw as {
+    id: string; estado: EstadoEstudo; lotes: number; lotes_feitos: number; trocas: number | null; conversas: number | null; de_em: string | null; ate_em: string | null;
+    proposta: string | null; conferir: unknown; erro: string | null; custo_usd: number | null; criado_em: string;
+  } | null;
+  const estudo: SituacaoEstudo = {
+    jeito: c.ia_jeito ?? null, jeitoEm: c.ia_jeito_em ?? null,
+    estudo: e ? {
+      id: e.id, estado: e.estado, partes: e.lotes, partesFeitas: e.lotes_feitos, trocas: e.trocas, conversas: e.conversas, de: e.de_em, ate: e.ate_em,
+      proposta: e.proposta, conferir: Array.isArray(e.conferir) ? e.conferir.filter((x): x is string => typeof x === "string") : [],
+      erro: e.erro, custo: Number(e.custo_usd) || 0, criadoEm: e.criado_em,
+    } : null,
+    temHistorico: (historico?.mensagens ?? 0) > 0, temChave: atendenteConfigurada(),
+  };
 
   return (
     <TelaAtendente
       ver={ver} assunto={assunto} contador={contador} cartoes={cartoes} noPeriodo={resumoRows.length} cheio={linhas.length === POR_TELA}
       ligada={ligada} conhecimento={c.ia_conhecimento ?? null} temChave={atendenteConfigurada()} escutaCelular={escutaCelular}
-      r={r} custo={custo} faltas={faltas} leitura={leitura} historico={historico}
+      r={r} custo={custo} faltas={faltas} leitura={leitura} historico={historico} estudo={estudo}
     />
   );
 }

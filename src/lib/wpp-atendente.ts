@@ -181,6 +181,8 @@ export type DadosDaCasa = {
   cardapio: { categoria: string; quando: string | null; itens: { nome: string; preco: number; descricao: string | null; quando: string | null; combo: boolean }[] }[];
   pizzas: { quando: string | null; ligadas: boolean; tamanhos: { nome: string; fatias: number | null; maxSabores: number; de: number | null; ate: number | null }[]; sabores: string[] } | null;
   daCasa: string | null;   // o que o dono escreveu em "O que a IA sabe"
+  /** Jeito da casa: tirado das conversas antigas e aprovado pelo dono (0360). */
+  jeito?: string | null;
 };
 
 /** O texto que a IA recebe sobre o restaurante. Igual pra todos os clientes. */
@@ -230,6 +232,11 @@ export function montarConhecimento(d: DadosDaCasa): string {
 
   L.push("## Regras e informações da casa (escritas pelo dono)");
   L.push(d.daCasa?.trim() ? d.daCasa.trim() : "(O dono ainda não escreveu nada aqui. Sobre o salão, rodízio, buffet, reservas, marmitas e formas de pagamento você não sabe nada além do que está acima.)");
+  if (d.jeito?.trim()) {
+    L.push("", "## Jeito da casa (como a equipe responde; tirado das conversas antigas e aprovado pelo dono)");
+    L.push("Use este bloco para o tom, o cumprimento e o caminho de cada assunto. Ele mostra como a EQUIPE responde pelo celular: as suas instruções (o que você não faz e quando chamar uma pessoa) continuam valendo mesmo onde a equipe faz diferente. Preço, horário, taxa e regra valem os que estão escritos acima; se este bloco disser outro número, vale o de cima.");
+    L.push("", d.jeito.trim());
+  }
   return L.join("\n");
 }
 

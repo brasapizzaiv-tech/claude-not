@@ -5,6 +5,8 @@ import { ASSUNTOS, type resumoRascunhos } from "@/lib/wpp-atendente";
 import { salvarAtendente } from "./actions";
 import { RascunhoCartao, type RascunhoTela } from "./rascunho";
 import { HistoricoCartao } from "./historico";
+import { JeitoCartao } from "./estudo";
+import type { SituacaoEstudo } from "@/lib/wpp-estudo-ia";
 import type { SituacaoHistorico } from "@/lib/wpp-historico-meta";
 
 export const DIAS = 7;
@@ -37,10 +39,12 @@ export type DadosTela = {
   leitura: string | null;
   /** Histórico antigo do celular; null = WhatsApp do celular não conectado. */
   historico: SituacaoHistorico | null;
+  /** Jeito da casa: o texto aprovado e o estudo das conversas antigas. */
+  estudo: SituacaoEstudo;
 };
 
 /** A tela do modo silencioso: rascunhos à esquerda, números e ajustes à direita. */
-export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, cheio, ligada, conhecimento, temChave, escutaCelular, r, custo, faltas, leitura, historico }: DadosTela) {
+export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, cheio, ligada, conhecimento, temChave, escutaCelular, r, custo, faltas, leitura, historico, estudo }: DadosTela) {
   const link = (v: Ver, a: string | null) => {
     const qs = new URLSearchParams();
     if (v !== "avaliar") qs.set("ver", v);
@@ -62,6 +66,7 @@ export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, chei
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="min-w-0">
+          <JeitoCartao key={estudo.estudo?.id ?? "sem-estudo"} e={estudo} />
           <nav aria-label="Quais rascunhos mostrar" className="mb-3 flex flex-wrap gap-2">
             {VER.map((v) => (
               <Link key={v.chave} href={link(v.chave, assunto)} aria-current={v.chave === ver ? "page" : undefined} className="filtro">

@@ -35,7 +35,7 @@ const TEMPO_MAX_MS = 75_000;  // depois disso não começa outra (a rotina tem 1
 const JANELA_MS = 30 * 3600_000;
 
 /** Tudo que a IA sabe sobre a casa, lido do cadastro na hora. */
-export async function dadosDaCasa(admin: Admin, emp: string, daCasa: string | null, agora = Date.now()): Promise<{ dados: DadosDaCasa; situacao: string }> {
+export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: string | null; jeito: string | null }, agora = Date.now()): Promise<{ dados: DadosDaCasa; situacao: string }> {
   const [
     { data: empresa }, { data: cfg }, { data: areas }, { data: cats }, { data: itens },
     { data: grupos }, opcoes, { data: tamanhos }, { data: sabores }, { data: saborPrecos }, { data: cfgPizzas },
@@ -101,7 +101,8 @@ export async function dadosDaCasa(admin: Admin, emp: string, daCasa: string | nu
     aviso: c.aviso ?? null,
     cardapio,
     pizzas: tams.length ? { quando: resumoHorarios(pizzasCfg.horarios), ligadas: pizzasCfg.disponivel, tamanhos: tams, sabores: saboresOk.map((s) => s.nome) } : null,
-    daCasa,
+    daCasa: sabe.daCasa,
+    jeito: sabe.jeito,
   };
   const situacao = !ligado
     ? "Os pedidos pelo link estão desligados pela loja agora."
@@ -142,7 +143,7 @@ async function perguntar(client: Anthropic, sistema: string, conversa: string): 
 type LinhaMsg = { id: string; direcao: "entrada" | "saida"; telefone: string; texto: string | null; template: string | null; payload: { nome?: string | null; tipo?: string | null } | null; criado_em: string };
 
 /** Uma rodada de UMA empresa: devolve quantos rascunhos guardou e quantas falharam. */
-export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, daCasa: string | null, inicio = Date.now()): Promise<{ rascunhos: number; falhas: number; erro: string | null }> {
+export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: { daCasa: string | null; jeito: string | null }, inicio = Date.now()): Promise<{ rascunhos: number; falhas: number; erro: string | null }> {
   const agora = Date.now();
   const desde = new Date(agora - JANELA_MS).toISOString();
   const [msgs, feitos] = await Promise.all([
@@ -178,7 +179,7 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, daCasa:
   const lote = fila.slice(0, POR_RODADA);
 
   const [{ dados, situacao }, { data: peds }] = await Promise.all([
-    dadosDaCasa(admin, emp, daCasa, agora),
+    dadosDaCasa(admin, emp, sabe, agora),
     admin.from("delivery_pedidos").select("telefone, numero_turno, status, tipo, criado_em, agendado_para, previsao_em, pix_status, forma_pagamento")
       .eq("empresa_id", emp).gte("criado_em", new Date(agora - 48 * 3600_000).toISOString()).order("criado_em", { ascending: false }).limit(1000),
   ]);
@@ -244,8 +245,8 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, daCasa:
 /** A rotina: todas as empresas com o modo silencioso ligado. */
 export async function rodarAtendente(): Promise<{ ok: boolean; motivo?: string; empresas: number; rascunhos: number; falhas: number; erro?: string | null }> {
   const admin = createAdminClient();
-  const { data: cfgs } = await admin.from("wpp_config").select("empresa_id, ia_conhecimento").eq("ia_modo", "silencioso");
-  const lista = (cfgs as { empresa_id: string; ia_conhecimento: string | null }[] | null) ?? [];
+  const { data: cfgs } = await admin.from("wpp_config").select("empresa_id, ia_conhecimento, ia_jeito").eq("ia_modo", "silencioso");
+  const lista = (cfgs as { empresa_id: string; ia_conhecimento: string | null; ia_jeito: string | null }[] | null) ?? [];
   if (lista.length === 0) return { ok: true, motivo: "atendente desligada", empresas: 0, rascunhos: 0, falhas: 0 };
   if (!atendenteConfigurada()) return { ok: true, motivo: "falta a chave da IA (ANTHROPIC_API_KEY)", empresas: lista.length, rascunhos: 0, falhas: 0 };
   const inicio = Date.now();
@@ -253,7 +254,7 @@ export async function rodarAtendente(): Promise<{ ok: boolean; motivo?: string; 
   let erro: string | null = null;
   for (const c of lista) {
     try {
-      const r = await rodarAtendenteDaEmpresa(admin, c.empresa_id, c.ia_conhecimento, inicio);
+      const r = await rodarAtendenteDaEmpresa(admin, c.empresa_id, { daCasa: c.ia_conhecimento, jeito: c.ia_jeito }, inicio);
       rascunhos += r.rascunhos; falhas += r.falhas; erro ??= r.erro;
     } catch (e) {
       falhas++;
