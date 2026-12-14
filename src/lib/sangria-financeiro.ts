@@ -10,6 +10,7 @@ import type { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { empresaAtualId } from "@/lib/empresa";
 import { explicarErro } from "@/lib/erro-amigavel";
+import { devolverContaDoPedido } from "@/lib/pedido-pagamento-core";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 /** O financeiro pelo servidor: cliente administrativo + a empresa (filtro na mão). */
@@ -82,6 +83,8 @@ export async function desfazerSangriaNoFinanceiro(db: Db, fin: FinSangria, movId
   const { data: mov } = await db.from("pdv_caixa_mov").select("lancamento_id").eq("id", movId).maybeSingle();
   const lid = (mov as { lancamento_id: string | null } | null)?.lancamento_id;
   if (!lid) return { ok: true as const };
+  // Pagamento que estava ligado a um pedido conferido (0364): a conta do pedido volta a ficar em aberto.
+  await devolverContaDoPedido(fin.admin, fin.empresaId, lid);
   await db.from("pdv_caixa_mov").update({ lancamento_id: null }).eq("id", movId);
   await fin.admin.from("lancamentos").delete().eq("id", lid).eq("origem", "caixa").eq("empresa_id", fin.empresaId);
   return { ok: true as const };

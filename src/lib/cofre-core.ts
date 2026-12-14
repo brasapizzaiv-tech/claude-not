@@ -8,6 +8,7 @@ import { contagemDoCaixa, limpar, negar, valorDe, TIPOS, type DadosCofre, type M
 import type { createClient } from "@/lib/supabase/server";
 import { explicarErro } from "@/lib/erro-amigavel";
 import { moedaBR } from "@/lib/format";
+import { devolverContaDoPedido, type Db as DbPagamento } from "@/lib/pedido-pagamento-core";
 
 export type Db = Awaited<ReturnType<typeof createClient>>;
 export type Ctx = { db: Db; empresaId: string; quem: string | null };
@@ -276,7 +277,11 @@ export async function desfazerMovimento({ db, empresaId }: Ctx, id: string) {
   }
   if (mov.lancamento_id) {
     const { data: l } = await db.from("lancamentos").select("origem").eq("id", mov.lancamento_id).eq("empresa_id", empresaId).maybeSingle();
-    if ((l as { origem: string } | null)?.origem === "cofre") await db.from("lancamentos").delete().eq("id", mov.lancamento_id).eq("empresa_id", empresaId);
+    if ((l as { origem: string } | null)?.origem === "cofre") {
+      // Pagamento que estava ligado a um pedido conferido (0364): a conta do pedido volta a ficar em aberto.
+      await devolverContaDoPedido(db as unknown as DbPagamento, empresaId, mov.lancamento_id);
+      await db.from("lancamentos").delete().eq("id", mov.lancamento_id).eq("empresa_id", empresaId);
+    }
     else await db.from("lancamentos").update({ pago: false, pago_em: null }).eq("id", mov.lancamento_id).eq("empresa_id", empresaId);
   }
   if (mov.pedido_id) await db.from("cofre_pedidos").update({ status: "encomendado", chegou_em: null, movimento_id: null }).eq("id", mov.pedido_id).eq("empresa_id", empresaId);

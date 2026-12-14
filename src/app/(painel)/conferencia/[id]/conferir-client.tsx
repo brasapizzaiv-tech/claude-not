@@ -14,6 +14,7 @@ import {
   ligarNotaConferencia,
 } from "../actions";
 import { ROTULO_DIVERGENCIA, type ResumoDivergencias } from "@/lib/conferencia-core";
+import { verPagamentoDoPedido } from "@/app/(painel)/financeiro/pago-em-dinheiro-actions";
 
 export type ItemLinha = {
   id: string;
@@ -127,7 +128,17 @@ export function ConferirClient({
     startSave(async () => {
       await salvarConferencia(pedidoId, payloadAtual(), obsGeral, finalizar);
       if (finalizar) {
-        router.push("/conferencia");
+        // Pedido sem nota que parece já ter sido pago com dinheiro do cofre ou do
+        // caixa (0364): fica na tela, com a pergunta no alto, em vez de voltar pra lista.
+        const pago = await verPagamentoDoPedido(pedidoId).catch(() => null);
+        if (pago?.estado === "livre" && pago.sugestoes.length > 0) {
+          router.refresh();
+          window.scrollTo({ top: 0 });
+          setMsg("Conferência confirmada. Veja no alto da tela: esse pedido parece já ter sido pago em dinheiro.");
+          setTimeout(() => setMsg(null), 12000);
+        } else {
+          router.push("/conferencia");
+        }
       } else {
         setMsg("Conferência salva.");
         setTimeout(() => setMsg(null), 4000);

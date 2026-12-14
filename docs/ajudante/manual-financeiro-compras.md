@@ -167,11 +167,19 @@ Conferir a mercadoria que chegou contra o pedido, ligar a nota e registrar o que
 - **"Cobrar o fornecedor"**: abre a lista do que faltou ou veio diferente para mandar no WhatsApp do vendedor.
 - **"+ Pedido manual"**: para compra feita direto, sem cotação. Escolha o fornecedor, a data, adicione os produtos com quantidade e preço e clique em "Criar pedido e conferir →". Dá também para mandar o pedido no WhatsApp.
 - **Excluir pedido**: ícone da lixeira na lista. Remove o pedido e o lançamento dele no financeiro, e não dá para desfazer.
+- **Pedido sem nota que já foi pago em dinheiro** (saiu do cofre ou do caixa): pedido conferido e sem nota ligada mostra, no alto da tela dele, o cartão "Já foi pago em dinheiro?" com os pagamentos em dinheiro de valor parecido perto da data do pedido ("Pago pelo cofre: …", "Pago no caixa: …"), o de mesmo valor primeiro. Clique em "Ligar" no pagamento certo e confirme. Se o pagamento não aparece, use a busca do cartão (pela descrição ou pelo valor que saiu). Ao clicar em "Confirmar conferência", se existe um pagamento parecido, a tela não volta para a lista: fica no pedido com esse cartão no alto.
+- Depois de ligado, o cartão mostra "já pago", o valor, de onde saiu e o dia, com o botão "Desfazer ligação".
 
 ### Regras e avisos
 - "Este pedido está ligado à nota … Tire a nota do pedido antes de excluir."
 - Sem contagem da equipe, as divergências de quantidade só aparecem quando alguém confirmar o recebimento no app ou no painel.
 - Ao confirmar, o preço recebido vira o novo preço de referência do produto.
+- Confirmar um pedido sem nota cria a conta a pagar "Compra conferida — fornecedor". Ligar o pedido ao pagamento em dinheiro tira essa conta do Contas a pagar: a despesa passa a ser o pagamento que já estava lançado (do cofre ou do caixa), que ganha o fornecedor e a categoria da compra. Vale o valor que saiu de verdade, mesmo diferente do total do pedido. Nada é lançado em dobro e o saldo do cofre e do caixa não muda.
+- Um pagamento paga um pedido só: o que já está ligado a um pedido não aparece para outro.
+- "Esse pedido tem nota ligada: a conta a pagar é a da nota." — pedido com nota não liga a pagamento em dinheiro; dê baixa na conta da nota.
+- "A conta desse pedido já está marcada como paga." — reabra a conta no Contas a pagar antes de ligar.
+- "Desfazer ligação": a conta do pedido volta a ficar em aberto e o pagamento volta a ser como era. O mesmo acontece sozinho se o pagamento for desfeito no Cofre ou no caixa.
+- Só aparecem pagamentos em dinheiro que entraram no financeiro: saída do cofre feita por "Pagar conta" e retirada do caixa com categoria. Retirada sem categoria não aparece.
 
 ## Divergências (/conferencia/divergencias)
 
@@ -276,6 +284,7 @@ Ver e dar baixa nos boletos e contas, e baixar o relatório para a contabilidade
 - **Pagar várias**: marque as caixinhas, escolha a data e clique em "✓ Dar baixa em N". O sistema confirma a quantidade e o total.
 - **Boleto com valor diferente da nota** (juros, custas, desconto): clique no valor e digite o valor cobrado. Em conta de nota, a diferença vira um lançamento à parte em despesas bancárias e o valor da mercadoria (CMV) não muda.
 - Clique nos títulos "Conta" ou "Valor" para ordenar.
+- **Conta "Compra conferida" que já foi paga em dinheiro** (pedido sem nota, pago na hora com dinheiro do cofre ou do caixa): na linha dela, clique em "Já foi pago em dinheiro". Abre a lista dos pagamentos em dinheiro de valor parecido perto da data do pedido; clique em "Ligar" no certo e confirme. A conta some das abertas e o pagamento já lançado passa a ser a despesa do pedido. Não use "Pagar" nesse caso: daria a despesa duas vezes. Para desfazer, abra o pedido na Conferência e clique em "Desfazer ligação".
 - "Baixar relatório (Excel)" gera a planilha com os filtros aplicados.
 
 ---

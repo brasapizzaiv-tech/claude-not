@@ -7,7 +7,9 @@ import { Enviar } from "@/components/enviar";
 import { remarcarEntrega, encerrarAvisoEntrega } from "../actions";
 import { ConferirClient, type ItemLinha, type NotaLigada, type NotaSugerida } from "./conferir-client";
 import { CobrarFornecedor } from "@/components/cobrar-fornecedor";
-import { empresaAtual } from "@/lib/empresa";
+import { empresaAtual, empresaAtualId } from "@/lib/empresa";
+import { situacaoDoPagamento, type Db as DbPagamento } from "@/lib/pedido-pagamento-core";
+import { PagoEmDinheiro } from "@/components/pago-em-dinheiro";
 
 export default async function ConferirPage({
   params,
@@ -71,6 +73,13 @@ export default async function ConferirPage({
     empresaAtual(),
   ]);
   const produtos = (prodData as { id: string; nome: string }[]) ?? [];
+
+  // Pedido conferido sem nota: já foi pago com dinheiro do cofre ou do caixa? (0364)
+  const empresaId = await empresaAtualId();
+  const pagamento = empresaId && (ped.status === "conferido" || ped.status === "recebido")
+    ? await situacaoDoPagamento(supabase as unknown as DbPagamento, empresaId, id).catch(() => null)
+    : null;
+  const mostrarPagamento = !!pagamento && (pagamento.estado === "ligado" || (pagamento.estado === "livre" && ped.status === "conferido"));
 
   // Nota ligada: agrupa por produto (fator aplicado) pra mostrar ao lado do item.
   type NI = { produto_id: string | null; descricao: string | null; qtd: number; valor_unit: number | null; fator: number | null };
@@ -147,6 +156,11 @@ export default async function ConferirPage({
   return (
     <div className="pagina">
     {entrega}
+    {mostrarPagamento && (
+      <div className="cartao mb-6 p-5">
+        <PagoEmDinheiro pedidoId={ped.id} inicial={pagamento} />
+      </div>
+    )}
     <ConferirClient
       pedidoId={ped.id}
       fornecedor={ped.fornecedores?.nome ?? "—"}

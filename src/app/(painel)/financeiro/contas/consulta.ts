@@ -18,6 +18,8 @@ export type LinhaConta = {
   id: string;
   ids?: string[]; // lançamentos agrupados neste boleto (nota) — para pagar juntos
   nota_id?: string | null;
+  /** Conta "Compra conferida": o pedido de onde ela veio (para ligar a um pagamento em dinheiro já feito). */
+  pedido_id?: string | null;
   data: string | null;          // competência (mês da despesa)
   emissao?: string | null;      // data da nota/recibo
   lancamento_em: string | null; // quando foi cadastrada no sistema
@@ -93,7 +95,7 @@ export async function consultarContas(f: FiltroContas): Promise<LinhaConta[]> {
     let q = supabase
       .from("lancamentos")
       .select(
-        "id, nota_id, data, emissao, lancamento_em, descricao, valor, vencimento, pago, pago_em, banco, forma_pagamento, origem, ajuste, categoria_id, dre_categorias(nome, tipo), fornecedores(nome)",
+        "id, nota_id, pedido_id, data, emissao, lancamento_em, descricao, valor, vencimento, pago, pago_em, banco, forma_pagamento, origem, ajuste, categoria_id, dre_categorias(nome, tipo), fornecedores(nome)",
       );
 
     if (f.status === "pagas") q = q.eq("pago", true);

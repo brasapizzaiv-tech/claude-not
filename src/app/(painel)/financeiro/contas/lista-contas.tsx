@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { Fragment, useMemo, useState, useTransition } from "react";
 import { Enviar } from "@/components/enviar";
 import { confirmar } from "@/components/dialogo";
 import { useRouter } from "next/navigation";
 import { dataBR } from "@/lib/format";
 import { alternarPago, ajustarValorConta, pagarVarias } from "../actions";
 import type { LinhaConta } from "./consulta";
+import { PagoEmDinheiro } from "@/components/pago-em-dinheiro";
 
 const moeda = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -174,6 +175,8 @@ function Linhas({
   aoOrdenar?: (campo: "conta" | "valor") => void;
 }) {
   const lista = ordenar(itens, ordem);
+  // Conta "Compra conferida" com a busca do pagamento em dinheiro aberta (uma por vez).
+  const [ligando, setLigando] = useState<string | null>(null);
   return (
     <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
       <table className="min-w-[560px] w-full text-sm">
@@ -196,7 +199,8 @@ function Linhas({
         </thead>
         <tbody className="divide-y divide-borda">
           {lista.map((l) => (
-            <tr key={l.id} className={selecao?.marcadas.has(l.id) ? "bg-superficie-suave" : ""}>
+            <Fragment key={l.id}>
+            <tr className={selecao?.marcadas.has(l.id) ? "bg-superficie-suave" : ""}>
               {/* A célula existe SEMPRE que há seleção, mesmo na conta já paga:
                   se some numa linha e fica na outra, a tabela desalinha. */}
               {selecao && (
@@ -229,6 +233,12 @@ function Linhas({
                   {l.emissao ? ` · emitida ${dataBR(l.emissao)}` : ""}
                   {l.lancamento_em ? ` · lançada ${dataBR(l.lancamento_em)}` : ""}
                 </div>
+                {/* Pedido sem nota pago na hora, com dinheiro do cofre ou do caixa: liga ao pagamento já lançado. */}
+                {!l.pago && l.origem === "pedido" && l.pedido_id && ligando !== l.id && (
+                  <button type="button" className="btn-mini mt-1.5" onClick={() => setLigando(l.id)} title="Esse pedido já foi pago com dinheiro do cofre ou do caixa? Ligue ao pagamento já lançado.">
+                    Já foi pago em dinheiro
+                  </button>
+                )}
               </td>
               <td className="px-4 py-2 text-right font-numero tracking-apertada">
                 <ValorConta l={l} />
@@ -269,6 +279,14 @@ function Linhas({
                 </form>
               </td>
             </tr>
+            {ligando === l.id && l.pedido_id && (
+              <tr>
+                <td colSpan={selecao ? 4 : 3} className="bg-superficie-suave px-4 py-3">
+                  <PagoEmDinheiro pedidoId={l.pedido_id} aoFechar={() => setLigando(null)} aoMudar={() => setLigando(null)} />
+                </td>
+              </tr>
+            )}
+            </Fragment>
           ))}
         </tbody>
       </table>
