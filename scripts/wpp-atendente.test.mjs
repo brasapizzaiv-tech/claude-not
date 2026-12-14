@@ -377,3 +377,33 @@ test("instruções: cardápio do dia separa buffet de marmita e não inventa dia
   assert.match(t, /sem cardápio publicado/);
   assert.match(t, /Marmita se pede pelo link/);
 });
+
+test("pedido já feito: a IA lê os itens, o total e como vai pagar", async () => {
+  const { valoresDoPedido } = await import("../src/lib/wpp-atendente.ts");
+  const v = valoresDoPedido({ itens: [{ descricao: "Marmita Tradicional\n- Arroz branco\n- Feijão\nObs: sem cebola\n» cozinha", qtd: 1, preco_unit: 27 }], taxa: 0, desconto: 0.63, forma: "Dinheiro", partes: null, trocoPara: null, pago: false });
+  assert.deepEqual(v.itens, ["1x Marmita Tradicional (Arroz branco, Feijão) R$ 27,00"]);
+  assert.equal(v.total, 26.37);
+  assert.equal(v.pagamento, "Dinheiro, ainda não pago");
+  const [vez] = vezesPendentes([cli(min(0), "quanto deu?")], { depoisDe: 0, agora: min(3) });
+  const ped = { numero: "nº 14", status: "em_preparo", tipo: "entrega", em: min(-20), agendadoPara: null, previsaoEm: null, esperandoPix: false };
+  const t = montarConversa(vez, { nome: "Ana", agora: min(3), situacao: "x", pedidos: [{ ...ped, valores: v }] });
+  assert.match(t, /- Pedido nº 14 de 18:40; entrega; situação: em preparo\n {2}Itens: 1x Marmita Tradicional \(Arroz branco, Feijão\) R\$ 27,00\n {2}Total: R\$ 26,37 \(itens R\$ 27,00; entrega sem taxa; desconto R\$ 0,63\)\. Pagamento: Dinheiro, ainda não pago\./);
+  // Sem os valores, a IA é avisada (e passa para a equipe).
+  assert.match(montarConversa(vez, { nome: "Ana", agora: min(3), situacao: "x", pedidos: [ped] }), /itens e valor deste pedido não disponíveis aqui/);
+  // Taxa, troco, duas formas, pago, item por kg e retirada.
+  const v2 = valoresDoPedido({ itens: [{ descricao: "Coca 2L", qtd: 2, preco_unit: 14 }, { descricao: "Buffet a KG", qtd: 0.45, preco_unit: 80 }], taxa: 7, desconto: 0, forma: "Dinheiro", partes: null, trocoPara: 100, pago: false });
+  assert.deepEqual(v2.itens, ["2x Coca 2L R$ 28,00", "0,45 kg Buffet a KG R$ 36,00"]);
+  assert.equal(v2.total, 71);
+  assert.equal(v2.pagamento, "Dinheiro, troco para R$ 100,00, ainda não pago");
+  assert.match(montarConversa(vez, { nome: "Ana", agora: min(3), situacao: "x", pedidos: [{ ...ped, valores: v2 }] }), /Total: R\$ 71,00 \(itens R\$ 64,00; taxa de entrega R\$ 7,00\)\./);
+  const v3 = valoresDoPedido({ itens: [{ descricao: "Pizza", qtd: 1, preco_unit: 60 }], taxa: null, desconto: null, forma: "Pix online", partes: [{ forma: "Pix online", valor: 40 }, { forma: "Juntos Sicredi", valor: 20 }], trocoPara: null, pago: true });
+  assert.equal(v3.pagamento, "já está pago (Pix online R$ 40,00 + Juntos Sicredi R$ 20,00)");
+  assert.match(montarConversa(vez, { nome: "Ana", agora: min(3), situacao: "x", pedidos: [{ ...ped, tipo: "retirada", valores: v3 }] }), /Total: R\$ 60,00 \(itens R\$ 60,00\)\. Pagamento: já está pago/);
+  assert.equal(valoresDoPedido({ itens: [], taxa: 0, desconto: 0, forma: "Pix", partes: null, trocoPara: null, pago: false }), null);
+  // As instruções mandam usar o bloco para o valor e deixam a mudança do pedido com a equipe.
+  for (const anotaPedido of [false, true]) {
+    const i = instrucoesAtendente("Casa", { anotaPedido });
+    assert.match(i, /Pedido já feito \(situação, o que veio nele, quanto deu/);
+    assert.match(i, /Mudar um pedido já feito .* é com a equipe/);
+  }
+});

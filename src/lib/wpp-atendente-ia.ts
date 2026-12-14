@@ -25,7 +25,7 @@ import { lerConfigPizzas } from "@/lib/pizzas-horario";
 import { emFalta } from "@/lib/sabor-em-falta";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import {
-  ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, VALIDADE_MS, custoAtendente, decidirEnvio, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho,
+  ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, VALIDADE_MS, custoAtendente, decidirEnvio, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho, valoresDoPedido,
   montarConhecimento, montarConversa, montarCorrecoes, perguntaDaVez, vezesPendentes,
   type Assunto, type DadosDaCasa, type DiaPublicado, type Envio, type MarmitaDoDia, type ModoIA, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
 } from "@/lib/wpp-atendente";
@@ -33,6 +33,7 @@ import { mascarar, semMeioEmoji } from "@/lib/wpp-estudo";
 import { marcasDoDia, MARMITAS, type Marmitas, type QualMarmita } from "@/lib/marmitas-marcas";
 import { addDiasIso, diaSemanaIso } from "@/lib/dia-cardapio";
 import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
+import { lerPartes } from "@/lib/pagamento-dividido";
 import { ESQUEMA_PEDIDO, PEDE_SIM, esperaSim, lerPedidoIA, montarBlocoPedir, montarParaPedido, montarResumo, pareceSim, textosDoPedidoCriado, type PedidoIA, type Proposta } from "@/lib/wpp-pedido";
 import { agoraParaPedir, criarPedidoDaConversa, dadosParaPedir, enderecosDoCliente, montarProposta, type PropostaGuardada } from "@/lib/wpp-pedido-ia";
 
@@ -373,7 +374,7 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
 
   const [{ dados, situacao }, { data: peds }, correcoes, paraPedir, comPedido] = await Promise.all([
     dadosDaCasa(admin, emp, { daCasa: sabe.daCasa, jeito: sabe.jeito }, agora),
-    admin.from("delivery_pedidos").select("telefone, numero_turno, status, tipo, criado_em, agendado_para, previsao_em, pix_status, forma_pagamento")
+    admin.from("delivery_pedidos").select("telefone, numero_turno, status, tipo, criado_em, agendado_para, previsao_em, pix_status, forma_pagamento, comanda_id, taxa_entrega, desconto, pagamentos, troco_para, pago")
       .eq("empresa_id", emp).gte("criado_em", new Date(agora - 48 * 3600_000).toISOString()).order("criado_em", { ascending: false }).limit(1000),
     correcoesDoDono(admin, emp).catch(() => ""),
     anota ? dadosParaPedir(admin, emp, agora) : null,
@@ -393,16 +394,43 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
   const agoraPedir = paraPedir ? agoraParaPedir(paraPedir.cfg, agora) : null;
   const horaSP = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
   const pedidosDe = new Map<string, PedidoDoCliente[]>();
-  for (const p of (peds as { telefone: string | null; numero_turno: number | null; status: string; tipo: string | null; criado_em: string; agendado_para: string | null; previsao_em: string | null; pix_status: string | null }[] | null) ?? []) {
+  type LinhaPed = {
+    telefone: string | null; numero_turno: number | null; status: string; tipo: string | null; criado_em: string; agendado_para: string | null; previsao_em: string | null; pix_status: string | null;
+    forma_pagamento: string | null; comanda_id: string | null; taxa_entrega: number | null; desconto: number | null; pagamentos: unknown; troco_para: number | null; pago: boolean | null;
+  };
+  // Só de quem está na fila desta rodada: os itens e o valor de cada pedido (para "quanto deu?").
+  const naFila = new Set(lote.map((i) => i.chave));
+  const comValor: { ped: PedidoDoCliente; linha: LinhaPed }[] = [];
+  for (const p of (peds as LinhaPed[] | null) ?? []) {
     const k = foneChave(p.telefone);
     if (!k) continue;
     const lista = pedidosDe.get(k) ?? [];
-    if (lista.length < 3) lista.push({
-      numero: p.numero_turno != null ? `nº ${p.numero_turno}` : null, status: p.status, tipo: p.tipo, em: Date.parse(p.criado_em),
-      agendadoPara: p.agendado_para ? Date.parse(p.agendado_para) : null, previsaoEm: p.previsao_em ? Date.parse(p.previsao_em) : null,
-      esperandoPix: p.pix_status === "aguardando",
-    });
+    if (lista.length < 3) {
+      const ped: PedidoDoCliente = {
+        numero: p.numero_turno != null ? `nº ${p.numero_turno}` : null, status: p.status, tipo: p.tipo, em: Date.parse(p.criado_em),
+        agendadoPara: p.agendado_para ? Date.parse(p.agendado_para) : null, previsaoEm: p.previsao_em ? Date.parse(p.previsao_em) : null,
+        esperandoPix: p.pix_status === "aguardando",
+      };
+      lista.push(ped);
+      if (naFila.has(k) && p.comanda_id) comValor.push({ ped, linha: p });
+    }
     pedidosDe.set(k, lista);
+  }
+  if (comValor.length > 0) {
+    // Falhou ou veio cortado (1000 linhas): os pedidos ficam sem valor e a IA passa para a equipe.
+    const { data: its, error: erroItens } = await admin.from("pdv_comanda_itens").select("comanda_id, descricao, qtd, preco_unit")
+      .in("comanda_id", comValor.map((c) => c.linha.comanda_id as string)).order("criado_em").limit(1000);
+    const linhas = (its as { comanda_id: string; descricao: string | null; qtd: number; preco_unit: number }[] | null) ?? [];
+    if (!erroItens && linhas.length < 1000) {
+      const porComanda = new Map<string, typeof linhas>();
+      for (const i of linhas) { const l = porComanda.get(i.comanda_id) ?? []; l.push(i); porComanda.set(i.comanda_id, l); }
+      for (const { ped, linha } of comValor) {
+        ped.valores = valoresDoPedido({
+          itens: porComanda.get(linha.comanda_id as string) ?? [], taxa: linha.taxa_entrega, desconto: linha.desconto,
+          forma: linha.forma_pagamento, partes: lerPartes(linha.pagamentos), trocoPara: linha.troco_para, pago: linha.pago === true,
+        });
+      }
+    }
   }
 
   const sistema = `${instrucoesAtendente(dados.nome, { anotaPedido: anota })}\n\n${montarConhecimento(dados)}${paraPedir ? `\n\n${montarBlocoPedir(paraPedir)}` : ""}${correcoes ? `\n\n${correcoes}` : ""}`;

@@ -397,8 +397,9 @@ ${anota
     ? `- Você anota pedido pela conversa, mas só do que está no bloco "Pedido pela conversa" (as marmitas de hoje e os itens sem escolha). O que não está lá (pizza, combo, o resto do cardápio) se pede pelo link, onde o cliente escolhe, vê a taxa, paga e acompanha: mande o link e diga se ele está aceitando pedido agora ou quando abre (bloco "Agora"). Como anotar está em "Anotando um pedido", mais abaixo. Se o cliente não consegue nem pela conversa nem pelo link, é "chamar_pessoa".`
     : `- Você não anota pedido na conversa. Quem quer pedir entrega ou retirada recebe o link, onde escolhe, vê a taxa, paga e acompanha. Diga se o link está aceitando pedido agora ou quando abre (use o bloco "Agora"). Se o cliente não consegue ou não quer usar o link, ou quer algo que o link não faz, é "chamar_pessoa".`}
 - Quando o cliente pede ou pergunta de um produto específico (pizza, marmita, um prato), responda sobre esse produto: veja em "O que você sabe" em que dias e horários ele existe. Se hoje não tem, diga isso e diga quando tem. Não responda só com a hora em que o link volta a aceitar pedido: o cliente entende que vai poder pedir aquele produto nessa hora, e pode não ser verdade (o link pode abrir amanhã para o almoço e a pizza só existir no fim de semana). Se ajudar, diga o que dá para pedir no próximo horário em que o link abre.
-- Situação de pedido: use o bloco "Pedidos recentes deste cliente". Se o pedido não aparece ali, se o cliente reclama de atraso ou de algo errado, é "chamar_pessoa".
-- É sempre "chamar_pessoa": reclamação, pedido de reembolso ou estorno, comprovante de Pix e qualquer problema de pagamento, alergia ou restrição alimentar séria, foto, áudio ou arquivo (você não consegue abrir), fornecedor, currículo, proposta comercial, e quando o cliente pede para falar com uma pessoa.
+- Pedido já feito (situação, o que veio nele, quanto deu, a taxa, como vai pagar): use o bloco "Pedidos recentes deste cliente". Os itens, o total e a forma de pagamento que estão escritos ali você pode dizer ao cliente, com o valor como está escrito. Se o pedido não aparece ali, se ele aparece sem os valores, se o cliente reclama de atraso ou de algo errado, é "chamar_pessoa".
+- Mudar um pedido já feito (trocar a forma de pagamento, o endereço ou um item, acrescentar, cancelar) é com a equipe: "chamar_pessoa". Mas se junto disso o cliente perguntou uma coisa que você sabe (quanto deu, por exemplo), responda essa parte na mesma mensagem, antes de avisar que alguém da equipe continua.
+- É sempre "chamar_pessoa": reclamação, pedido de reembolso ou estorno, comprovante de Pix e qualquer problema de pagamento (dizer o valor e a forma de pagamento de um pedido que está no bloco não é problema de pagamento), alergia ou restrição alimentar séria, foto, áudio ou arquivo (você não consegue abrir), fornecedor, currículo, proposta comercial, e quando o cliente pede para falar com uma pessoa.
 - Reserva, evento, rodízio, buffet e marmita: responda o que estiver escrito nas regras da casa. Marcar a reserva ou fechar evento é com a equipe: "chamar_pessoa". ${anota ? "Marmita você anota pela conversa (o link também serve, se o cliente preferir)." : "Marmita se pede pelo link, onde o cliente marca os pratos e a carne."}
 - Cardápio do dia: está no bloco "Cardápio do dia". O buffet do restaurante e as marmitas têm cardápios diferentes. Se o cliente pergunta "qual o cardápio de hoje" sem dizer de qual, responda o do buffet em uma linha por grupo e diga que as marmitas têm escolha própria, perguntando se ele quer ver; se ele já falou em marmita, responda direto o da marmita que ele citou, com a regra de escolha (quantos pratos quentes e quantas carnes). Aqui pode listar os pratos, com os nomes como estão escritos. Se o dia perguntado está "sem cardápio publicado" ou não aparece no bloco, não invente: "chamar_pessoa" e escreva em "faltou" que o cardápio daquele dia não está publicado.
 - Só "oi", "boa noite" ou parecido, sem pergunta: "responder" com um cumprimento curto perguntando como pode ajudar.
@@ -407,7 +408,7 @@ ${anota
 ${anota ? `
 Anotando um pedido (campo "pedido"):
 
-- Você só preenche o que o cliente pediu. Quem confere o cardápio, calcula a taxa e o total, escreve o resumo e cria o pedido é o sistema. Nunca escreva total, taxa de entrega nem "pedido confirmado" por conta própria, e nunca diga que o pedido foi feito ou enviado para a cozinha: isso só o sistema diz, depois de criar.
+- Você só preenche o que o cliente pediu. Quem confere o cardápio, calcula a taxa e o total, escreve o resumo e cria o pedido é o sistema. Nunca escreva total, taxa de entrega nem "pedido confirmado" por conta própria (o valor de um pedido já feito, que está em "Pedidos recentes deste cliente", pode dizer), e nunca diga que o pedido foi feito ou enviado para a cozinha: isso só o sistema diz, depois de criar.
 - Você não guarda memória entre uma mensagem e outra: a cada vez releia a conversa e preencha em "pedido" TUDO o que já ficou combinado até aqui, não só a novidade.
 - "passo":
   - "nenhum": a conversa não é sobre fazer um pedido agora. Deixe o resto vazio.
@@ -443,7 +444,42 @@ Campos da resposta:
 - "pedido": o que está em "Anotando um pedido". Fora de um pedido, "passo" é "nenhum" e os outros campos ficam vazios (lista vazia, texto vazio, 0).` : ""}`;
 }
 
-export type PedidoDoCliente = { numero: string | null; status: string; tipo: string | null; em: number; agendadoPara: number | null; previsaoEm: number | null; esperandoPix: boolean };
+export type PedidoDoCliente = {
+  numero: string | null; status: string; tipo: string | null; em: number; agendadoPara: number | null; previsaoEm: number | null; esperandoPix: boolean;
+  /** Itens, total e pagamento, quando o sistema conseguiu ler (valoresDoPedido). */
+  valores?: ValoresDoPedido | null;
+};
+
+export type ValoresDoPedido = { itens: string[]; subtotal: number; taxa: number; desconto: number; total: number; pagamento: string };
+
+/**
+ * O que a IA pode dizer de um pedido já feito: os itens com as escolhas, o
+ * total (itens + taxa − desconto, a mesma conta do "pedido confirmado") e como
+ * o cliente vai pagar. Sem item nenhum não devolve nada (a IA chama a equipe).
+ */
+export function valoresDoPedido(p: {
+  itens: { descricao: string | null; qtd: number; preco_unit: number }[]; taxa: number | null; desconto: number | null;
+  forma: string | null; partes: { forma: string; valor: number }[] | null; trocoPara: number | null; pago: boolean;
+}): ValoresDoPedido | null {
+  if (p.itens.length === 0) return null;
+  const c2 = (n: number) => Math.round(n * 100) / 100;
+  const itens = p.itens.slice(0, 15).map((i) => {
+    const [nome, ...resto] = String(i.descricao ?? "").split("\n");
+    const escolhas = resto.filter((l) => !/^Obs:/i.test(l.trim()) && !l.trim().startsWith("»")).map((l) => l.replace(/^\s*-\s*/, "").trim()).filter(Boolean);
+    const q = Number(i.qtd);
+    const qtd = Number.isInteger(q) ? `${q}x` : `${q.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg`;
+    return `${qtd} ${nome.trim()}${escolhas.length ? ` (${escolhas.join(", ")})` : ""} ${reais(c2(q * Number(i.preco_unit)))}`.replace(/\s+/g, " ").slice(0, 260);
+  });
+  if (p.itens.length > 15) itens.push(`e mais ${p.itens.length - 15} item(ns)`);
+  const subtotal = c2(p.itens.reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit), 0));
+  const taxa = c2(Number(p.taxa ?? 0)), desconto = c2(Number(p.desconto ?? 0));
+  if (![subtotal, taxa, desconto].every(Number.isFinite)) return null;
+  const total = Math.max(0, c2(subtotal + taxa - desconto));
+  const forma = p.partes ? p.partes.map((x) => `${x.forma} ${reais(x.valor)}`).join(" + ") : String(p.forma ?? "").trim();
+  const pagamento = p.pago ? `já está pago${forma ? ` (${forma})` : ""}`
+    : forma ? `${forma}${Number(p.trocoPara) > 0 ? `, troco para ${reais(Number(p.trocoPara))}` : ""}, ainda não pago` : "forma de pagamento não informada";
+  return { itens, subtotal, taxa, desconto, total, pagamento };
+}
 
 const ROTULO_STATUS: Record<string, string> = {
   pendente: "recebido, esperando a loja aceitar", aceito: "aceito pela loja", em_preparo: "em preparo",
@@ -472,6 +508,12 @@ export function montarConversa(vez: Vez, ctx: { nome: string | null; agora: numb
       p.previsaoEm && p.status !== "entregue" && p.status !== "cancelado" ? `previsão ${quando(p.previsaoEm)}` : null,
     ].filter(Boolean);
     L.push(`- ${partes.join("; ")}`);
+    const v = p.valores;
+    if (v) {
+      L.push(`  Itens: ${v.itens.join(" ▪ ")}`);
+      const conta = [`itens ${reais(v.subtotal)}`, p.tipo === "retirada" ? null : v.taxa > 0 ? `taxa de entrega ${reais(v.taxa)}` : "entrega sem taxa", v.desconto > 0 ? `desconto ${reais(v.desconto)}` : null].filter(Boolean);
+      L.push(`  Total: ${reais(v.total)} (${conta.join("; ")}). Pagamento: ${v.pagamento}.`);
+    } else L.push("  (itens e valor deste pedido não disponíveis aqui)");
   }
   L.push("");
   if (ctx.paraPedido) L.push(ctx.paraPedido, "");
