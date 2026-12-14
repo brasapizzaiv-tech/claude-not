@@ -13,7 +13,9 @@ import {
   reabrirCotacao,
   gerarPedidosExclusivos,
   reverterCotacao,
+  salvarIdeaisNaCotacao,
 } from "../actions";
+import { idealSugerido, sugestaoCompra } from "@/lib/cotacao-sugestao";
 
 export type LinhaProduto = {
   id: string;
@@ -39,6 +41,45 @@ function numConsumo(v: number) {
 
 const campo =
   "campo";
+const fmt = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3, useGrouping: false });
+const SEMANAS = [1, 1.5, 2] as const;
+const CHAVE_SEMANAS = "cotacao-ideal-semanas";
+
+// Estoque ideal editável na linha: salva ao sair do campo ou no Enter.
+function CampoIdeal({ valor, aoSalvar, rotulo }: { valor: number; aoSalvar: (n: number) => Promise<boolean>; rotulo: string }) {
+  const [txt, setTxt] = useState(valor > 0 ? fmt(valor) : "");
+  const [estado, setEstado] = useState<"" | "salvando" | "ok" | "erro">("");
+  async function salvar() {
+    const t = txt.trim();
+    const n = t === "" ? 0 : Number(t.replace(",", "."));
+    if (!Number.isFinite(n) || n < 0) { setEstado("erro"); return; }
+    if (n === valor) { setTxt(n > 0 ? fmt(n) : ""); setEstado(""); return; }
+    setEstado("salvando");
+    const ok = await aoSalvar(n);
+    setEstado(ok ? "ok" : "erro");
+    if (ok) setTimeout(() => setEstado(""), 1500);
+  }
+  return (
+    <span className="relative inline-block">
+      <input
+        value={txt}
+        onChange={(e) => setTxt(e.target.value)}
+        onInput={(e) => e.stopPropagation()}
+        onBlur={salvar}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
+        onFocus={(e) => e.target.select()}
+        inputMode="decimal"
+        placeholder="—"
+        aria-label={rotulo}
+        title="Estoque ideal do produto: muda o cadastro e refaz a sugestão"
+        className={`w-20 rounded-controle border bg-transparent px-2 py-1.5 text-right text-sm focus:border-orange-500 ${estado === "erro" ? "border-red-500" : estado === "ok" ? "border-emerald-500" : "border-borda-forte"}`}
+      />
+      {estado === "ok" && <span className="absolute -right-4 top-2 text-xs text-ok-texto">✓</span>}
+      {estado === "salvando" && <span className="absolute -right-4 top-2 text-xs text-texto-fraco">…</span>}
+      {estado === "erro" && <span role="alert" className="block text-mini text-urgente-texto">não salvou</span>}
+    </span>
+  );
+}
 const numInput =
   "w-24 rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-right text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
 
@@ -57,6 +98,18 @@ export function CotacaoClient({
   const [salvando, startSave] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
   const fechada = cotacao.status === "fechada";
+  // Estoque ideal de cada produto (editável aqui) e quantas semanas ele deve durar.
+  const [ideais, setIdeais] = useState<Record<string, number>>(() => Object.fromEntries(linhas.map((l) => [l.id, l.ideal])));
+  const [semanas, setSemanas] = useState<number>(1.5);
+  useEffect(() => {
+    const v = Number(localStorage.getItem(CHAVE_SEMANAS));
+    if ((SEMANAS as readonly number[]).includes(v)) setSemanas(v); // eslint-disable-line react-hooks/set-state-in-effect
+  }, []);
+  const idealDe = (l: LinhaProduto) => ideais[l.id] ?? l.ideal;
+  const sugestaoDe = (l: LinhaProduto, ideal = idealDe(l)) =>
+    sugestaoCompra({ ideal, contado: l.contado, fardo: l.fardo, precisaComprar: l.precisaComprar });
+  const sugeridoDe = (l: LinhaProduto) => idealSugerido({ ideal: idealDe(l), consumoSemana: l.consumoSemana, semanas, fardo: l.fardo });
+  const baixos = linhas.filter((l) => sugeridoDe(l) != null);
 
   const categorias = useMemo(
     () => [...new Set(linhas.map((l) => l.categoria))].sort(),
@@ -96,7 +149,8 @@ export function CotacaoClient({
       const el = form.elements.namedItem(`qtd_${l.id}`) as
         | HTMLInputElement
         | null;
-      if (el) el.value = l.sugestao ? String(l.sugestao) : "";
+      const sug = sugestaoDe(l);
+      if (el) el.value = sug ? String(sug) : "";
     }
     setMsg("Quantidades preenchidas com a sugestão. Revise e salve.");
     setTimeout(() => setMsg(null), 4000);
@@ -123,6 +177,44 @@ export function CotacaoClient({
     }, 1500);
   }
   useEffect(() => () => { if (autoTimer.current) clearTimeout(autoTimer.current); }, []);
+
+  // Ideal mudado: grava no produto e, se o "A cotar" ainda era a sugestão
+  // antiga (não foi mexido à mão), troca pela sugestão nova e salva.
+  async function mudarIdeais(mudancas: { l: LinhaProduto; ideal: number }[]) {
+    const r = await salvarIdeaisNaCotacao(mudancas.map((m) => ({ produtoId: m.l.id, ideal: m.ideal }))).catch(() => null);
+    if (!r?.ok) {
+      setMsg(r?.mensagem ?? "Não salvou o estoque ideal. Confira a internet e tente de novo.");
+      setTimeout(() => setMsg(null), 6000);
+      return false;
+    }
+    let trocou = false;
+    if (!fechada) {
+      for (const { l, ideal } of mudancas) {
+        const el = formRef.current?.elements.namedItem(`qtd_${l.id}`) as HTMLInputElement | null;
+        if (!el) continue;
+        const atual = el.value.trim() === "" ? 0 : Number(el.value.replace(",", "."));
+        if (atual === sugestaoDe(l)) {
+          const nova = sugestaoDe(l, ideal);
+          if (nova !== atual) { el.value = nova ? String(nova) : ""; trocou = true; }
+        }
+      }
+    }
+    setIdeais((m) => ({ ...m, ...Object.fromEntries(mudancas.map(({ l, ideal }) => [l.id, ideal])) }));
+    setAutoMsg(mudancas.length === 1 ? `Estoque ideal de ${mudancas[0].l.nome} salvo: ${fmt(mudancas[0].ideal)}` : `Estoque ideal salvo em ${mudancas.length} produtos`);
+    if (trocou) aoDigitar();
+    return true;
+  }
+
+  async function aumentarBaixos() {
+    const lista = baixos.map((l) => ({ l, ideal: sugeridoDe(l)! }));
+    if (!lista.length) return;
+    const ok = await confirmar(`Aumentar o estoque ideal de ${lista.length} produto${lista.length === 1 ? "" : "s"} pro que se gasta em ${fmt(semanas)} semana${semanas === 1 ? "" : "s"}? Muda o cadastro dos produtos; o "A cotar" que ainda era a sugestão é refeito.`);
+    if (!ok) return;
+    if (await mudarIdeais(lista)) {
+      setMsg(`Estoque ideal aumentado em ${lista.length} produto${lista.length === 1 ? "" : "s"}.`);
+      setTimeout(() => setMsg(null), 5000);
+    }
+  }
 
   function salvar() {
     startSave(async () => {
@@ -273,6 +365,24 @@ export function CotacaoClient({
         </div>
       )}
 
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-cartao bg-painel-cartao p-3 text-sm">
+        <span className="text-texto-suave">O estoque ideal deve durar</span>
+        {SEMANAS.map((n) => (
+          <button key={n} type="button" onClick={() => { setSemanas(n); localStorage.setItem(CHAVE_SEMANAS, String(n)); }}
+            className={`filtro ${semanas === n ? "filtro-ativo" : ""}`} aria-pressed={semanas === n}>
+            {fmt(n)} semana{n === 1 ? "" : "s"}
+          </button>
+        ))}
+        <span className="text-texto-suave">
+          {baixos.length
+            ? `· ${baixos.length} produto${baixos.length === 1 ? "" : "s"} gasta${baixos.length === 1 ? "" : "m"} mais do que o ideal aguenta`
+            : "· nenhum ideal abaixo do que se gasta"}
+        </span>
+        {baixos.length > 0 && (
+          <button type="button" onClick={aumentarBaixos} className="btn-secundario ml-auto">Aumentar os {baixos.length} ideais baixos</button>
+        )}
+      </div>
+
       <div className="mb-4 flex flex-wrap gap-3">
         <input aria-label="Buscar produto"
           placeholder="Buscar produto..."
@@ -304,7 +414,7 @@ export function CotacaoClient({
                 <th className="px-4 py-3">Un.</th>
                 <th className="px-4 py-3 text-right">Contado</th>
                 <th className="px-4 py-3 text-right" title="Média das últimas 8 semanas, pelas contagens e entradas">Gasta por semana</th>
-                <th className="px-4 py-3 text-right">Ideal</th>
+                <th className="px-4 py-3 text-right" title="Estoque ideal do produto. Dá pra mudar aqui: muda o cadastro e refaz a sugestão">Ideal</th>
                 <th className="px-4 py-3 text-right">Sugestão</th>
                 <th className="px-4 py-3 text-right">A cotar</th>
               </tr>
@@ -350,16 +460,34 @@ export function CotacaoClient({
                             <span className="text-texto-fraco">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-2 text-right text-texto-fraco">
-                          {l.ideal > 0 ? l.ideal : "—"}
+                        <td className="px-4 py-2 text-right align-top">
+                          <CampoIdeal key={`${l.id}-${idealDe(l)}`} valor={idealDe(l)} rotulo={`Estoque ideal de ${l.nome}`} aoSalvar={(n) => mudarIdeais([{ l, ideal: n }])} />
+                          {(() => {
+                            const sug = sugeridoDe(l);
+                            if (sug == null || l.consumoSemana == null) return null;
+                            const ideal = idealDe(l);
+                            return (
+                              <span className="mt-1 block text-mini text-texto-suave">
+                                {ideal > 0 ? `dura ~${numConsumo(ideal / l.consumoSemana)} sem.` : "sem ideal"}
+                                <button type="button" onClick={() => void mudarIdeais([{ l, ideal: sug }])} className="btn-mini mt-1 w-full" title={`Ideal pro que se gasta em ${fmt(semanas)} semana${semanas === 1 ? "" : "s"}`}>
+                                  Subir pra {fmt(sug)}
+                                </button>
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="px-4 py-2 text-right font-medium text-texto-suave">
-                          {l.sugestao > 0 ? l.sugestao : "—"}
-                          {l.fardo > 1 && l.sugestao > 0 && (
-                            <span className="ml-1 block text-mini font-normal text-texto-fraco">
-                              {l.sugestao / l.fardo} fardo{l.sugestao / l.fardo === 1 ? "" : "s"} de {l.fardo}
-                            </span>
-                          )}
+                          {(() => {
+                            const sug = sugestaoDe(l);
+                            return <>
+                              {sug > 0 ? fmt(sug) : "—"}
+                              {l.fardo > 1 && sug > 0 && (
+                                <span className="ml-1 block text-mini font-normal text-texto-fraco">
+                                  {sug / l.fardo} fardo{sug / l.fardo === 1 ? "" : "s"} de {l.fardo}
+                                </span>
+                              )}
+                            </>;
+                          })()}
                         </td>
                         <td className="px-4 py-2 text-right">
                           <input

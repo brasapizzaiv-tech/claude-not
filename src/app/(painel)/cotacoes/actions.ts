@@ -797,3 +797,20 @@ export async function excluirPedidoDaCotacao(pedidoId: string) {
   }
   return { ok: true as const };
 }
+
+// Estoque ideal mudado direto na tela da cotação (pedido do Rafael,
+// 14/12/2026): vale pro produto, não só pra esta cotação. Recebe um ou vários
+// (o "Aumentar os ideais baixos" manda todos de uma vez).
+export async function salvarIdeaisNaCotacao(lista: { produtoId: string; ideal: number }[]) {
+  await exigirAcesso("/cotacoes");
+  const validos = (lista ?? []).filter((x) => x && typeof x.produtoId === "string" && Number.isFinite(Number(x.ideal)) && Number(x.ideal) >= 0);
+  if (validos.length === 0) return { ok: false as const, mensagem: "Digite um número (0 ou mais)." };
+  if (validos.length > 500) return { ok: false as const, mensagem: "Muitos produtos de uma vez." };
+  const supabase = await createClient();
+  for (const x of validos) {
+    const { error } = await supabase.from("produtos").update({ estoque_ideal: Math.round(Number(x.ideal) * 1000) / 1000 }).eq("id", x.produtoId);
+    if (error) return { ok: false as const, mensagem: explicarErro(error) };
+  }
+  revalidatePath("/produtos");
+  return { ok: true as const, total: validos.length };
+}

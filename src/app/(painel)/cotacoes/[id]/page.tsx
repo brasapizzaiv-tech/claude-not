@@ -4,6 +4,7 @@ import { buscarTodas } from "@/lib/supabase/todas";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import type { Cotacao, Produto } from "@/lib/types";
 import { CotacaoClient, type LinhaProduto } from "./cotacao-client";
+import { sugestaoCompra } from "@/lib/cotacao-sugestao";
 
 export default async function CotacaoDetalhePage({
   params,
@@ -97,13 +98,10 @@ export default async function CotacaoDetalhePage({
     const cont = contado.get(p.id) ?? 0;
     const ideal = Number(p.estoque_ideal) || 0;
     const fardo = Number(p.fardo) || 0;
-    // Sugestão = o que falta para o estoque ideal, arredondada para CIMA
-    // até fechar fardos inteiros (quando o produto tem fardo definido).
-    // "Precisa comprar?" respondido na contagem: não tem número contado.
-    // Precisa → o estoque ideal (ou um fardo, ou 1); tem o suficiente → nada.
+    // Sugestão = o que falta pro ideal, fechando fardo (a mesma conta que a
+    // tela refaz quando o ideal é mudado ali; ver cotacao-sugestao.ts).
     const sn = simNao.get(p.id);
-    const bruta = sn === undefined ? Math.max(0, ideal - cont) : sn ? Math.max(ideal, fardo > 1 ? fardo : 1) : 0;
-    const sugestao = fardo > 1 && bruta > 0 ? Math.ceil(bruta / fardo) * fardo : bruta;
+    const sugestao = sugestaoCompra({ ideal, contado: cont, fardo, precisaComprar: sn });
     const existente = jaCotado.get(p.id);
     return {
       id: p.id,
