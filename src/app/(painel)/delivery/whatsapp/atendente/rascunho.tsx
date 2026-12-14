@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { BotaoAcao } from "@/components/enviar";
 import { avisar, perguntar } from "@/components/dialogo";
-import { ROTULO_ACAO, rotuloAssunto, type Acao } from "@/lib/wpp-atendente";
-import { avaliarRascunho, corrigirRascunho } from "./actions";
+import { Ditado } from "@/components/ditado";
+import { MAX_EXPLICACAO, ROTULO_ACAO, rotuloAssunto, type Acao } from "@/lib/wpp-atendente";
+import { avaliarRascunho, corrigirRascunho, refazerRascunho } from "./actions";
 
 type Nota = "boa" | "ruim" | "corrigida" | null;
 
@@ -43,6 +44,10 @@ export function RascunhoCartao({ r }: { r: RascunhoTela }) {
   const [corrigida, setCorrigida] = useState(r.corrigida);
   // Corrigindo: o texto que o dono está escrevendo (null = fechado).
   const [edicao, setEdicao] = useState<string | null>(null);
+  // O que o dono explica que estava errado (escrito ou falado): a IA refaz a resposta com isso.
+  const [explicacao, setExplicacao] = useState("");
+  // A IA acabou de refazer: o texto novo está no campo, esperando o dono conferir.
+  const [refeita, setRefeita] = useState<{ faltou: string } | null>(null);
   const acao = (r.acao as Acao | null) ?? null;
   const enviada = r.envio?.estado === "enviada";
 
@@ -59,12 +64,23 @@ export function RascunhoCartao({ r }: { r: RascunhoTela }) {
     if (!res.ok) { setNota(antes.nota); setMotivo(antes.motivo); setCorrigida(antes.corrigida); void avisar("Não deu pra guardar a nota.", res.mensagem); }
   }
 
+  function abrirCorrecao(texto: string) { setEdicao(texto); setExplicacao(nota === "corrigida" ? motivo ?? "" : ""); setRefeita(null); }
+
+  async function refazer() {
+    const porque = explicacao.trim();
+    if (porque.length < 5) { void avisar("Escreva ou fale o que estava errado, ou o que você queria na resposta."); return; }
+    const res = await refazerRascunho(r.id, porque, (r.equipe ?? []).map((e) => e.texto));
+    if (!res.ok) { void avisar("A IA não refez a resposta.", res.mensagem); return; }
+    setEdicao(res.texto); setRefeita({ faltou: res.faltou });
+  }
+
   async function salvarCorrecao() {
     const texto = (edicao ?? "").trim();
     if (!texto) { void avisar("Escreva a resposta como ela devia ter sido."); return; }
-    const res = await corrigirRascunho(r.id, texto);
+    const porque = explicacao.trim() || null;
+    const res = await corrigirRascunho(r.id, texto, porque);
     if (!res.ok) { void avisar("Não deu pra guardar a correção.", res.mensagem); return; }
-    setNota("corrigida"); setMotivo(null); setCorrigida(texto); setEdicao(null);
+    setNota("corrigida"); setMotivo(porque); setCorrigida(texto); setEdicao(null); setRefeita(null);
   }
 
   return (
@@ -122,15 +138,33 @@ export function RascunhoCartao({ r }: { r: RascunhoTela }) {
       </div>
 
       {!r.erro && edicao !== null && (
-        <div className="mt-3 border-t border-borda pt-3">
-          <label className="block">
-            <span className="mb-1 block font-semibold">Como a resposta devia ter sido</span>
-            <span className="mb-2 block text-xs text-texto-suave">Mude só o pedaço errado. A IA passa a usar as suas correções como exemplo nas próximas respostas.</span>
-            <textarea value={edicao} onChange={(e) => setEdicao(e.target.value)} rows={Math.min(12, Math.max(4, Math.ceil(edicao.length / 70) + 1))} maxLength={2000} className="campo w-full" />
-          </label>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <BotaoAcao aoClicar={salvarCorrecao} className="btn-principal">Salvar correção</BotaoAcao>
-            <button type="button" onClick={() => setEdicao(null)} className="btn-mini">Cancelar</button>
+        <div className="mt-3 grid gap-4 border-t border-borda pt-3 xl:grid-cols-2">
+          <div className="min-w-0">
+            <label className="block">
+              <span className="mb-1 block font-semibold">O que ela errou, ou o que você queria</span>
+              <span className="mb-2 block text-xs text-texto-suave">Escreva ou fale do seu jeito. A IA refaz a resposta com isso e você confere antes de salvar. Nada vai para o cliente.</span>
+              <textarea value={explicacao} onChange={(e) => setExplicacao(e.target.value)} rows={3} maxLength={MAX_EXPLICACAO} placeholder="Ex.: ele queria saber do rodízio, não da pizza para entrega" className="campo w-full" />
+            </label>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Ditado aoFalar={(t) => setExplicacao((antes) => `${antes.trimEnd()}${antes.trim() ? " " : ""}${t}`.slice(0, MAX_EXPLICACAO))} />
+              <BotaoAcao aoClicar={refazer} className="btn-secundario">Refazer com a IA</BotaoAcao>
+            </div>
+          </div>
+          <div className="min-w-0">
+            <label className="block">
+              <span className="mb-1 block font-semibold">Como a resposta devia ter sido</span>
+              <span className="mb-2 block text-xs text-texto-suave">
+                {refeita
+                  ? "A IA refez com a sua explicação. Confira, mude o que quiser e salve."
+                  : "Mude só o pedaço errado, ou explique o que ela errou e deixe a IA refazer. A IA passa a usar as suas correções como exemplo nas próximas respostas."}
+              </span>
+              <textarea value={edicao} onChange={(e) => setEdicao(e.target.value)} rows={Math.min(12, Math.max(4, Math.ceil(edicao.length / 70) + 1))} maxLength={2000} className="campo w-full" />
+            </label>
+            {refeita?.faltou && <p className="mt-2 text-texto-suave"><b className="text-texto">Ainda faltou saber:</b> {refeita.faltou}</p>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              <BotaoAcao aoClicar={salvarCorrecao} className="btn-principal">Salvar correção</BotaoAcao>
+              <button type="button" onClick={() => { setEdicao(null); setRefeita(null); }} className="btn-mini">Cancelar</button>
+            </div>
           </div>
         </div>
       )}
@@ -141,7 +175,7 @@ export function RascunhoCartao({ r }: { r: RascunhoTela }) {
             <>
               <span className="text-texto-suave">A resposta da IA foi:</span>
               <BotaoAcao aoClicar={() => avaliar("boa")} className="btn-mini">Boa</BotaoAcao>
-              <button type="button" onClick={() => setEdicao(r.resposta ?? "")} className="btn-mini">Corrigir</button>
+              <button type="button" onClick={() => abrirCorrecao(r.resposta ?? "")} className="btn-mini">Corrigir</button>
               <BotaoAcao aoClicar={() => avaliar("ruim")} className="btn-mini">Ruim</BotaoAcao>
             </>
           ) : (
@@ -149,7 +183,7 @@ export function RascunhoCartao({ r }: { r: RascunhoTela }) {
               <span className={`pilula ${PILULA_NOTA[nota]}`}>{ROTULO_NOTA[nota]}</span>
               {motivo && <span className="min-w-0 break-words text-texto-suave">{motivo}</span>}
               <span className="ml-auto flex flex-wrap gap-2">
-                {nota === "corrigida" && <button type="button" onClick={() => setEdicao(corrigida ?? r.resposta ?? "")} className="btn-mini">Corrigir de novo</button>}
+                {nota === "corrigida" && <button type="button" onClick={() => abrirCorrecao(corrigida ?? r.resposta ?? "")} className="btn-mini">Corrigir de novo</button>}
                 <BotaoAcao aoClicar={() => avaliar(null)} className="btn-mini">Tirar a nota</BotaoAcao>
               </span>
             </>

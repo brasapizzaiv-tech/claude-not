@@ -26,7 +26,7 @@ import { emFalta } from "@/lib/sabor-em-falta";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import {
   ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, VALIDADE_MS, custoAtendente, decidirEnvio, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho, valoresDoPedido,
-  montarConhecimento, montarConversa, montarCorrecoes, perguntaDaVez, vezesPendentes,
+  montarConhecimento, montarConversa, montarCorrecoes, montarRefazer, perguntaDaVez, vezesPendentes,
   type Assunto, type DadosDaCasa, type DiaPublicado, type Envio, type MarmitaDoDia, type ModoIA, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
 } from "@/lib/wpp-atendente";
 import { mascarar, semMeioEmoji } from "@/lib/wpp-estudo";
@@ -255,11 +255,35 @@ export type ConfigAtendente = { daCasa: string | null; jeito: string | null; mod
 
 /** As últimas respostas que o dono corrigiu na tela, como exemplos pra IA. */
 async function correcoesDoDono(admin: Admin, emp: string): Promise<string> {
-  const { data } = await admin.from("wpp_ia_rascunhos").select("pergunta, resposta, resposta_corrigida")
+  const { data } = await admin.from("wpp_ia_rascunhos").select("pergunta, resposta, resposta_corrigida, avaliacao_nota")
     .eq("empresa_id", emp).eq("avaliacao", "corrigida").not("resposta_corrigida", "is", null).order("avaliado_em", { ascending: false }).limit(MAX_CORRECOES);
-  const linhas = (data as { pergunta: string; resposta: string | null; resposta_corrigida: string }[] | null) ?? [];
+  const linhas = (data as { pergunta: string; resposta: string | null; resposta_corrigida: string; avaliacao_nota: string | null }[] | null) ?? [];
   // O que o cliente escreveu vai sem telefone, e-mail ou documento.
-  return montarCorrecoes(linhas.map((l) => ({ pergunta: mascarar(l.pergunta), resposta: l.resposta, corrigida: l.resposta_corrigida })));
+  return montarCorrecoes(linhas.map((l) => ({ pergunta: mascarar(l.pergunta), resposta: l.resposta, corrigida: l.resposta_corrigida, explicacao: l.avaliacao_nota })));
+}
+
+/**
+ * O dono explicou na tela o que a resposta tinha de errado: a IA escreve de
+ * novo, com as mesmas instruções, o mesmo cadastro e as correções que a rotina
+ * usa. Nada é enviado ao cliente nem gravado aqui: o texto volta pra tela e o
+ * dono confere antes de salvar como correção.
+ */
+export async function refazerResposta(
+  admin: Admin, emp: string, sabe: { daCasa: string | null; jeito: string | null },
+  p: { pergunta: string; em: number; resposta: string | null; equipe: string[]; explicacao: string },
+): Promise<{ ok: true; texto: string; faltou: string; uso: UsoIA } | { ok: false; erro: string; uso: UsoIA }> {
+  const agora = Date.now();
+  const [{ dados, situacao }, correcoes] = await Promise.all([
+    dadosDaCasa(admin, emp, sabe, agora),
+    correcoesDoDono(admin, emp).catch(() => ""),
+  ]);
+  const sistema = `${instrucoesAtendente(dados.nome)}\n\n${montarConhecimento(dados)}${correcoes ? `\n\n${correcoes}` : ""}`;
+  // O que o cliente e a equipe escreveram vai sem telefone, e-mail ou documento.
+  const conversa = montarRefazer({ pergunta: mascarar(p.pergunta), em: p.em, agora, situacao, resposta: p.resposta, equipe: p.equipe.map((e) => mascarar(e)), explicacao: p.explicacao });
+  const r = await perguntar(new Anthropic({ timeout: 45_000, maxRetries: 1 }), sistema, conversa);
+  if (!r.ok) return { ok: false, erro: r.erro, uso: r.uso };
+  if (!r.rascunho.resposta) return { ok: false, erro: "a IA não escreveu uma resposta nova", uso: r.uso };
+  return { ok: true, texto: r.rascunho.resposta, faltou: r.rascunho.faltou, uso: r.uso };
 }
 
 /**

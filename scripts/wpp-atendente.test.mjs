@@ -6,6 +6,7 @@ import {
   vezesPendentes, contaComoMensagem, textoDaMensagem, diasPorExtenso, montarConhecimento, montarConversa,
   instrucoesAtendente, lerRascunho, custoAtendente, resumoRascunhos, perguntaDaVez, respostasDaEquipe, ESQUEMA_ATENDENTE, ASSUNTOS,
   decidirEnvio, montarCorrecoes, montarCardapioDoDia, lerAssuntosLiberados, lerModoIA, ASSUNTOS_SEGUROS, MAX_ENVIOS_DIA, MAX_CORRECOES,
+  montarRefazer, MAX_EXPLICACAO,
 } from "../src/lib/wpp-atendente.ts";
 
 // Sábado 13/12/2026, 19:00 em São Paulo = 22:00 UTC.
@@ -406,4 +407,49 @@ test("pedido já feito: a IA lê os itens, o total e como vai pagar", async () =
     assert.match(i, /Pedido já feito \(situação, o que veio nele, quanto deu/);
     assert.match(i, /Mudar um pedido já feito .* é com a equipe/);
   }
+});
+test("refazer: o dono explica o que estava errado e a IA recebe a pergunta, a resposta antiga, a equipe e a explicação", () => {
+  // Cliente escreveu na segunda 14/12/2026 às 11:32; o dono revê no mesmo dia às 12:10 (São Paulo).
+  const em = Date.UTC(2026, 11, 14, 14, 32, 0);
+  const agora = Date.UTC(2026, 11, 14, 15, 10, 0);
+  const t = montarRefazer({
+    pergunta: "Bom dia! Gostaria de saber os valores em sexta à noite, pizza", em, agora, situacao: "O link está aceitando pedidos para agora, até as 14:00.",
+    resposta: "As pizzas são só na sexta e no sábado. Mini R$ 18 a R$ 25.", equipe: ["Olá, bom dia", "  ", "O rodízio acontece em sextas e sábados à noite."],
+    explicacao: "Ele queria saber do rodízio, não da pizza para entrega.",
+  });
+  assert.match(t, /^## Agora\nsegunda, 14\/12, 12:10\. O link está aceitando pedidos para agora, até as 14:00\./);
+  assert.match(t, /Isto NÃO é um cliente escrevendo agora/);
+  assert.match(t, /Nada é enviado ao cliente/);
+  assert.match(t, /### O cliente escreveu \(hoje às 11:32\)\nBom dia! Gostaria de saber os valores em sexta à noite, pizza/);
+  assert.match(t, /### Você tinha respondido\nAs pizzas são só na sexta e no sábado\. Mini R\$ 18 a R\$ 25\./);
+  assert.match(t, /### Depois disso, a equipe respondeu assim pelo celular\n.*\n- Olá, bom dia\n- O rodízio acontece em sextas e sábados à noite\.\n/);
+  assert.equal((t.match(/^- /gm) ?? []).length, 2 + 4, "linha vazia da equipe não entra (2 da equipe + 4 de como escrever)");
+  assert.match(t, /### O dono explicou\nEle queria saber do rodízio, não da pizza para entrega\./);
+  assert.match(t, /Siga a explicação do dono: ela vale mais que a sua resposta anterior/);
+  assert.match(t, /Não fale do dono, da correção nem desta revisão/);
+  assert.match(t, /Devolva "acao": "responder"/);
+  assert.ok(t.indexOf("### O dono explicou") > t.indexOf("### Você tinha respondido"), "a explicação vem depois da resposta antiga");
+
+  // Outro dia, sem resposta antiga e sem equipe; explicação e pergunta compridas são aparadas.
+  const outro = montarRefazer({ pergunta: "x".repeat(3000), em: Date.UTC(2026, 11, 12, 22, 5, 0), agora, situacao: "", resposta: null, equipe: [], explicacao: "y".repeat(900) });
+  assert.match(outro, /### O cliente escreveu \(sábado, 12\/12, às 19:05\)/);
+  assert.match(outro, /### Você tinha respondido\n\(nada\)/);
+  assert.doesNotMatch(outro, /a equipe respondeu assim/);
+  assert.ok(!outro.includes("x".repeat(1501)), "pergunta aparada");
+  assert.ok(outro.includes("y".repeat(MAX_EXPLICACAO)) && !outro.includes("y".repeat(MAX_EXPLICACAO + 1)), "explicação aparada no limite");
+  assert.equal(MAX_EXPLICACAO, 500);
+  // Mais de 5 respostas da equipe: só as 5 primeiras.
+  const muitas = montarRefazer({ pergunta: "oi", em, agora, situacao: "", resposta: "olá", equipe: ["a1", "a2", "a3", "a4", "a5", "a6"], explicacao: "faltou o horário" });
+  assert.ok(muitas.includes("- a5") && !muitas.includes("- a6"));
+});
+
+test("correções do dono: a explicação vai junto no exemplo, quando existe", () => {
+  const t = montarCorrecoes([
+    { pergunta: "valores sexta à noite, pizza", resposta: "Mini R$ 18.", corrigida: "O rodízio é sexta e sábado à noite.", explicacao: "  Ele queria o rodízio, não a entrega.  " },
+    { pergunta: "tem estacionamento?", resposta: "Não sei.", corrigida: "Tem, na frente.", explicacao: null },
+    { pergunta: "abre domingo?", resposta: "Sim.", corrigida: "Domingo só almoço.", explicacao: "   " },
+  ]);
+  assert.match(t, /### Exemplo 1\nCliente: valores sexta à noite, pizza\nVocê tinha respondido: Mini R\$ 18\.\nO dono explicou o que estava errado: Ele queria o rodízio, não a entrega\.\nO dono corrigiu para: O rodízio é sexta e sábado à noite\./);
+  assert.equal((t.match(/O dono explicou o que estava errado/g) ?? []).length, 1, "sem explicação (ou em branco) a linha não aparece");
+  assert.match(t, /### Exemplo 2\nCliente: tem estacionamento\?\nVocê tinha respondido: Não sei\.\nO dono corrigiu para: Tem, na frente\./);
 });

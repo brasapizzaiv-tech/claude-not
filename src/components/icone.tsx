@@ -4,7 +4,7 @@ import {
   CircleDollarSign, CircleHelp, CircleX, ClipboardCheck, ClipboardList, Clock, Coins, CookingPot,
   ChevronLeft, Copy, LoaderCircle, CreditCard, Flashlight, Keyboard, Pin, Turtle, SwitchCamera, Crown, CupSoda, DoorOpen, Download, Eye, EyeOff, FileText, Flame, Gift, Globe,
   Columns3, Hourglass, House, IdCard, Inbox, LayoutGrid, KeyRound, Landmark, Laptop, ListChecks, Lock, LogOut, Map,
-  MapPin, Megaphone, MessageSquare, Monitor, Moon, Package, PartyPopper, Pencil, Percent, Phone,
+  MapPin, Megaphone, MessageSquare, Mic, Monitor, Moon, Package, PartyPopper, Pencil, Percent, Phone,
   PiggyBank, Pizza, Plus, Printer, Receipt, RefreshCw, RotateCcw, Salad, Scale, Scissors, Search,
   Send, Settings, ShoppingBag, ShoppingCart, Smartphone, Snowflake, Sparkles, Split, Star, Store,
   Sun, HandPlatter, Target, MessageCircle,
@@ -103,6 +103,7 @@ const MAPA = {
   proibido: Ban,
   ok: Check,
   fechar: X,
+  microfone: Mic,
 
   // Ações
   buscar: Search,

@@ -9,9 +9,9 @@ import { empresaAtualId } from "@/lib/empresa";
 import { pedirHistoricoWpp, type RespostaPedido } from "@/lib/wpp-historico-meta";
 import { iniciarEstudo } from "@/lib/wpp-estudo-ia";
 import { MAX_JEITO } from "@/lib/wpp-estudo";
-import { atendenteConfigurada } from "@/lib/wpp-atendente-ia";
+import { atendenteConfigurada, refazerResposta } from "@/lib/wpp-atendente-ia";
 import { whatsappConfigurado } from "@/lib/whatsapp";
-import { ASSUNTOS, lerAssuntosLiberados, type ModoIA } from "@/lib/wpp-atendente";
+import { ASSUNTOS, MAX_EXPLICACAO, custoAtendente, lerAssuntosLiberados, type ModoIA } from "@/lib/wpp-atendente";
 
 type Resultado = { ok: true } | { ok: false; mensagem: string };
 
@@ -90,19 +90,63 @@ export async function mudarPedidosIA(ligado: boolean): Promise<Resultado> {
 
 // A resposta "meio boa": o dono escreve como devia ter sido. Fica como nota
 // "corrigida" e vira exemplo para as próximas respostas da IA.
-export async function corrigirRascunho(id: string, texto: string): Promise<Resultado> {
+// `explicacao` = o que o dono disse que estava errado (quando disse): vai junto
+// no exemplo, pra IA entender o porquê da diferença.
+export async function corrigirRascunho(id: string, texto: string, explicacao?: string | null): Promise<Resultado> {
   await exigirAcesso("/delivery");
   const corrigida = String(texto ?? "").replace(/\r\n/g, "\n").trim().slice(0, 2000);
   if (!corrigida) return { ok: false, mensagem: "Escreva a resposta como ela devia ter sido." };
+  const porque = String(explicacao ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_EXPLICACAO) || null;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const { data, error } = await supabase.from("wpp_ia_rascunhos").update({
-    avaliacao: "corrigida", resposta_corrigida: corrigida, avaliacao_nota: null, avaliado_em: new Date().toISOString(), avaliado_por: user?.id ?? null,
+    avaliacao: "corrigida", resposta_corrigida: corrigida, avaliacao_nota: porque, avaliado_em: new Date().toISOString(), avaliado_por: user?.id ?? null,
   }).eq("id", id).select("id").maybeSingle();
   if (error) return { ok: false, mensagem: explicarErro(error) };
   if (!data) return { ok: false, mensagem: "Não achei esse rascunho. Atualize a tela e tente de novo." };
   revalidatePath("/delivery/whatsapp/atendente");
   return { ok: true };
+}
+
+// "Refazer com a IA": o dono explica o que a resposta tinha de errado (ou o que
+// ele queria) e a IA escreve de novo, lendo o mesmo cadastro da rotina. Nada é
+// enviado ao cliente e a nota do rascunho não muda: o texto volta pra tela, o
+// dono confere e salva como correção. Cada clique é uma chamada paga à IA.
+export async function refazerRascunho(id: string, explicacao: string, equipe: string[] = []): Promise<{ ok: true; texto: string; faltou: string } | { ok: false; mensagem: string }> {
+  await exigirAcesso("/delivery");
+  const porque = String(explicacao ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_EXPLICACAO);
+  if (porque.length < 5) return { ok: false, mensagem: "Escreva (ou fale) o que estava errado, ou o que você queria na resposta." };
+  if (!atendenteConfigurada()) return { ok: false, mensagem: "Falta a chave da IA nas configurações do servidor." };
+  const empresaId = await empresaAtualId();
+  if (!empresaId) return { ok: false, mensagem: "Não consegui saber a empresa. Entre de novo." };
+  const supabase = await createClient();
+  const [{ data: linha }, { data: cfg }] = await Promise.all([
+    supabase.from("wpp_ia_rascunhos").select("id, pergunta, resposta, ate_em, tokens_entrada, tokens_saida, custo_usd").eq("id", id).eq("empresa_id", empresaId).maybeSingle(),
+    supabase.from("wpp_config").select("ia_conhecimento, ia_jeito").eq("empresa_id", empresaId).maybeSingle(),
+  ]);
+  const r = linha as { id: string; pergunta: string; resposta: string | null; ate_em: string; tokens_entrada: number | null; tokens_saida: number | null; custo_usd: number | null } | null;
+  if (!r) return { ok: false, mensagem: "Não achei esse rascunho. Atualize a tela e tente de novo." };
+  const c = cfg as { ia_conhecimento: string | null; ia_jeito: string | null } | null;
+  const daEquipe = (Array.isArray(equipe) ? equipe : []).map((e) => String(e ?? "").trim().slice(0, 600)).filter(Boolean).slice(0, 5);
+  let nova: Awaited<ReturnType<typeof refazerResposta>>;
+  try {
+    nova = await refazerResposta(createAdminClient(), empresaId, { daCasa: c?.ia_conhecimento ?? null, jeito: c?.ia_jeito ?? null }, {
+      pergunta: r.pergunta, em: Date.parse(r.ate_em), resposta: r.resposta, equipe: daEquipe, explicacao: porque,
+    });
+  } catch (e) {
+    return { ok: false, mensagem: `A IA não conseguiu refazer agora (${e instanceof Error ? e.message.slice(0, 200) : "falhou"}). Tente de novo.` };
+  }
+  // O gasto entra na conta do rascunho, pra tela continuar mostrando o custo de verdade.
+  const u = nova.uso;
+  if (u.entrada + u.saida + u.cacheLeitura + u.cacheEscrita > 0) {
+    await supabase.from("wpp_ia_rascunhos").update({
+      tokens_entrada: (r.tokens_entrada ?? 0) + u.entrada + u.cacheLeitura + u.cacheEscrita,
+      tokens_saida: (r.tokens_saida ?? 0) + u.saida,
+      custo_usd: Number(r.custo_usd ?? 0) + custoAtendente(u),
+    }).eq("id", r.id).eq("empresa_id", empresaId);
+  }
+  if (!nova.ok) return { ok: false, mensagem: `A IA não conseguiu refazer agora (${nova.erro}). Tente de novo.` };
+  return { ok: true, texto: nova.texto, faltou: nova.faltou };
 }
 
 // A nota do dono no rascunho: boa, ruim (com o porquê, se quiser) ou sem nota.

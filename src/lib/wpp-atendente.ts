@@ -213,7 +213,9 @@ export function decidirEnvio(p: {
 }
 
 /** Uma resposta que o dono corrigiu na tela (nota "corrigida"). */
-export type Correcao = { pergunta: string; resposta: string | null; corrigida: string };
+export type Correcao = { pergunta: string; resposta: string | null; corrigida: string; /** O que o dono explicou que estava errado (quando explicou). */ explicacao?: string | null };
+/** Tamanho da explicação do dono ("o que ela errou"). */
+export const MAX_EXPLICACAO = 500;
 export const MAX_CORRECOES = 12;
 const aparar = (t: string, max: number) => { const x = t.replace(/\s+\n/g, "\n").trim(); return x.length > max ? `${x.slice(0, max).trimEnd()}…` : x; };
 
@@ -228,6 +230,7 @@ export function montarCorrecoes(lista: Correcao[]): string {
   validas.forEach((c, i) => {
     L.push("", `### Exemplo ${i + 1}`, `Cliente: ${aparar(c.pergunta, 300)}`);
     L.push(`Você tinha respondido: ${c.resposta?.trim() ? aparar(c.resposta, 600) : "(nada)"}`);
+    if (c.explicacao?.trim()) L.push(`O dono explicou o que estava errado: ${aparar(c.explicacao, MAX_EXPLICACAO)}`);
     L.push(`O dono corrigiu para: ${aparar(c.corrigida, 800)}`);
   });
   return L.join("\n");
@@ -530,6 +533,49 @@ export function montarConversa(vez: Vez, ctx: { nome: string | null; agora: numb
   L.push("");
   L.push("## Mensagens novas do cliente (é a estas que você responde)");
   for (const m of vez.mensagens) L.push(`[${quando(m.em)}] Cliente: ${textoDaMensagem(m)}`);
+  return L.join("\n");
+}
+
+/** O dono explicou o que a resposta tinha de errado e pede outra (botão "Refazer com a IA" no rascunho). */
+export type Refazer = {
+  pergunta: string;
+  /** Quando o cliente escreveu. */
+  em: number;
+  agora: number;
+  situacao: string;
+  resposta: string | null;
+  /** O que a equipe respondeu pelo celular depois (quando o sistema escuta o celular). */
+  equipe: string[];
+  explicacao: string;
+};
+
+/** O pedido de refazer como a IA lê (vai no lugar da conversa, com as mesmas instruções e o mesmo cadastro). */
+export function montarRefazer(p: Refazer): string {
+  const a = partesSP(p.agora);
+  const c = partesSP(p.em);
+  const quando = c.dia === a.dia ? `hoje às ${c.hora}` : `${DIAS[c.dow]}, ${c.data}, às ${c.hora}`;
+  const equipe = p.equipe.map((e) => e.trim()).filter(Boolean).slice(0, 5);
+  const L = [
+    "## Agora", `${DIAS[a.dow]}, ${a.data}, ${a.hora}. ${p.situacao}`, "",
+    "## Refazer uma resposta (pedido do dono da casa)",
+    "Isto NÃO é um cliente escrevendo agora. O dono da casa está revendo uma resposta sua na tela e explicou o que estava errado, ou o que ele queria. Escreva a resposta de novo, como ela devia ter sido. Nada é enviado ao cliente: o dono vai ler o seu texto.",
+    "",
+    `### O cliente escreveu (${quando})`, aparar(p.pergunta, 1500), "",
+    "### Você tinha respondido", p.resposta?.trim() ? aparar(p.resposta, 1500) : "(nada)", "",
+  ];
+  if (equipe.length > 0) {
+    L.push("### Depois disso, a equipe respondeu assim pelo celular", "É o que a casa respondeu de verdade: serve de pista do que o cliente queria e do jeito de falar.");
+    for (const e of equipe) L.push(`- ${aparar(e, 600)}`);
+    L.push("");
+  }
+  L.push(
+    "### O dono explicou", aparar(p.explicacao, MAX_EXPLICACAO), "",
+    "### Como escrever",
+    "- Siga a explicação do dono: ela vale mais que a sua resposta anterior. Se ela traz um fato (preço, horário, regra), use esse fato como está.",
+    "- O resto dos fatos continua vindo do que você sabe da casa. Não invente o que não está lá nem na explicação.",
+    "- Escreva a mensagem pronta para aquele cliente, no jeito da casa, como resposta àquela mensagem dele. Não fale do dono, da correção nem desta revisão.",
+    '- Devolva "acao": "responder" e a mensagem em "resposta". Em "faltou", diga só o que ainda ficou sem informação para responder bem; se não faltou nada, deixe vazio.',
+  );
   return L.join("\n");
 }
 
