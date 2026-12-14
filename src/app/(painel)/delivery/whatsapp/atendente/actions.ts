@@ -78,6 +78,16 @@ export async function mudarAvisoEspera(ligado: boolean): Promise<Resultado> {
   return { ok: true };
 }
 
+// Etapa 4 (0362): ela anota pedido pela conversa (resumo com o total e SIM do cliente antes de criar).
+export async function mudarPedidosIA(ligado: boolean): Promise<Resultado> {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const { error } = await gravarConfig(supabase, { ia_pedidos: ligado === true });
+  if (error) return { ok: false, mensagem: explicarErro(error) };
+  revalidatePath("/delivery/whatsapp/atendente");
+  return { ok: true };
+}
+
 // A resposta "meio boa": o dono escreve como devia ter sido. Fica como nota
 // "corrigida" e vira exemplo para as próximas respostas da IA.
 export async function corrigirRascunho(id: string, texto: string): Promise<Resultado> {

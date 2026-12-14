@@ -26,6 +26,8 @@ export type RascunhoTela = {
   envio: { estado: "enviada" | "falhou" | "enviando"; quando: string | null } | null;
   /** Por que não foi enviada (só aparece quando a resposta automática estava ligada). */
   envioMotivo: string | null;
+  /** Pedido pela conversa: resumo mostrado, pedido criado, ou não deu (null = a mensagem não era pedido). */
+  pedido?: "resumo" | "criando" | "criado" | "falhou" | null;
   // O que a equipe mandou pelo celular depois (null = o sistema ainda não escuta o celular).
   equipe: { quando: string; texto: string }[] | null;
 };
@@ -79,6 +81,9 @@ export function RascunhoCartao({ r }: { r: RascunhoTela }) {
                 {enviada && <span className="pilula pilula-grafite">Enviada ao cliente{r.envio?.quando ? ` às ${r.envio.quando}` : ""}</span>}
                 {r.envio?.estado === "falhou" && <span className="pilula pilula-urgente">Envio falhou</span>}
                 {r.envio?.estado === "enviando" && <span className="pilula pilula-neutra">Envio não confirmado</span>}
+                {r.pedido === "resumo" && <span className="pilula pilula-info">Resumo do pedido</span>}
+                {r.pedido === "criado" && <span className="pilula pilula-ok">Pedido criado</span>}
+                {(r.pedido === "falhou" || r.pedido === "criando") && <span className="pilula pilula-urgente">Pedido não confirmado</span>}
               </>}
         </span>
       </div>

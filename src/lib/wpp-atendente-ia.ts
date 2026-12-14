@@ -5,6 +5,9 @@
 // Atendente) ela ENVIA a resposta quando decidirEnvio deixa: assunto liberado,
 // mensagem recente, ninguém da equipe na conversa. As regras (vezes, textos,
 // leitura da resposta, quando enviar) estão em wpp-atendente.ts.
+// Etapa 4 (0362), interruptor "Anotar pedido pela conversa": a IA preenche o
+// campo "pedido"; o sistema confere, manda o resumo com o total e só cria o
+// pedido depois do SIM do cliente (wpp-pedido.ts e wpp-pedido-ia.ts).
 import Anthropic from "@anthropic-ai/sdk";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buscarTodas } from "@/lib/supabase/todas";
@@ -22,13 +25,16 @@ import { lerConfigPizzas } from "@/lib/pizzas-horario";
 import { emFalta } from "@/lib/sabor-em-falta";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import {
-  ESQUEMA_ATENDENTE, MAX_CORRECOES, MODELO_ATENDENTE, VALIDADE_MS, custoAtendente, decidirEnvio, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho,
+  ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, VALIDADE_MS, custoAtendente, decidirEnvio, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho,
   montarConhecimento, montarConversa, montarCorrecoes, perguntaDaVez, vezesPendentes,
   type Assunto, type DadosDaCasa, type DiaPublicado, type Envio, type MarmitaDoDia, type ModoIA, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
 } from "@/lib/wpp-atendente";
 import { mascarar, semMeioEmoji } from "@/lib/wpp-estudo";
 import { marcasDoDia, MARMITAS, type Marmitas, type QualMarmita } from "@/lib/marmitas-marcas";
 import { addDiasIso, diaSemanaIso } from "@/lib/dia-cardapio";
+import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
+import { ESQUEMA_PEDIDO, PEDE_SIM, esperaSim, lerPedidoIA, montarBlocoPedir, montarParaPedido, montarResumo, pareceSim, textosDoPedidoCriado, type PedidoIA, type Proposta } from "@/lib/wpp-pedido";
+import { agoraParaPedir, criarPedidoDaConversa, dadosParaPedir, enderecosDoCliente, montarProposta, type PropostaGuardada } from "@/lib/wpp-pedido-ia";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -180,16 +186,23 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
   return { dados, situacao };
 }
 
-type Chamada = { ok: true; rascunho: Rascunho; uso: UsoIA } | { ok: false; erro: string; uso: UsoIA; guardar: boolean };
+type Chamada = { ok: true; rascunho: Rascunho; pedido: PedidoIA | null; uso: UsoIA } | { ok: false; erro: string; uso: UsoIA; guardar: boolean };
+
+// Com o interruptor do pedido ligado, a resposta ganha o campo "pedido".
+const ESQUEMA_COM_PEDIDO = {
+  ...ESQUEMA_ATENDENTE,
+  properties: { ...ESQUEMA_ATENDENTE.properties, pedido: ESQUEMA_PEDIDO },
+  required: [...ESQUEMA_ATENDENTE.required, "pedido"],
+};
 
 /** Uma pergunta à IA. `guardar` = a falha é da resposta (não adianta repetir). */
-async function perguntar(client: Anthropic, sistema: string, conversa: string): Promise<Chamada> {
+async function perguntar(client: Anthropic, sistema: string, conversa: string, comPedido = false): Promise<Chamada> {
   let uso: UsoIA = { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 };
   try {
     const r = await client.messages.create({
       model: MODELO_ATENDENTE,
       max_tokens: 4000,
-      output_config: { effort: "medium", format: { type: "json_schema", schema: ESQUEMA_ATENDENTE } },
+      output_config: { effort: "medium", format: { type: "json_schema", schema: comPedido ? ESQUEMA_COM_PEDIDO : ESQUEMA_ATENDENTE } },
       // As instruções e o cardápio são iguais pra todos os clientes da rodada.
       // Texto cortado no meio de um emoji faz a IA recusar o pedido inteiro.
       system: [{ type: "text", text: semMeioEmoji(sistema), cache_control: { type: "ephemeral" } }],
@@ -203,7 +216,9 @@ async function perguntar(client: Anthropic, sistema: string, conversa: string): 
     const texto = r.content.map((b) => (b.type === "text" ? b.text : "")).join("");
     const rascunho = lerRascunho(texto);
     if (!rascunho) return { ok: false, erro: "a IA devolveu algo que não deu pra ler", uso, guardar: true };
-    return { ok: true, rascunho, uso };
+    let pedido: PedidoIA | null = null;
+    if (comPedido) { try { pedido = lerPedidoIA((JSON.parse(texto) as { pedido?: unknown }).pedido); } catch { pedido = null; } }
+    return { ok: true, rascunho, pedido, uso };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message.slice(0, 300) : "falhou", uso, guardar: false };
   }
@@ -235,7 +250,7 @@ function semEcoDaIA(linhas: LinhaMsg[]): LinhaMsg[] {
 const naoChegou = (m: LinhaMsg) => m.direcao === "saida" && m.status === "failed";
 
 /** Como a atendente está ligada numa empresa (wpp_config). */
-export type ConfigAtendente = { daCasa: string | null; jeito: string | null; modo?: ModoIA; assuntos?: Assunto[]; avisaEspera?: boolean };
+export type ConfigAtendente = { daCasa: string | null; jeito: string | null; modo?: ModoIA; assuntos?: Assunto[]; avisaEspera?: boolean; /** Anotar pedido pela conversa (etapa 4). */ pedidos?: boolean };
 
 /** As últimas respostas que o dono corrigiu na tela, como exemplos pra IA. */
 async function correcoesDoDono(admin: Admin, emp: string): Promise<string> {
@@ -251,14 +266,60 @@ async function correcoesDoDono(admin: Admin, emp: string): Promise<string> {
  * novo na hora (alguém da equipe ou o próprio cliente pode ter escrito enquanto
  * a IA pensava). Devolve o que guardar no rascunho.
  */
-async function enviarResposta(admin: Admin, emp: string, item: { chave: string; telefone: string; vez: Vez }, rascunho: Rascunho, rascunhoId: string, cfg: { assuntos: Assunto[]; avisaEspera: boolean }): Promise<{ envio: "enviada" | "falhou" | null; envio_motivo: string | null; envio_wa_id?: string | null; envio_em?: string }> {
+type CfgEnvio = { assuntos: Assunto[]; avisaEspera: boolean; maxEnvios?: number };
+type ItemFila = { chave: string; telefone: string; nome: string | null; vez: Vez };
+
+/** Lê a conversa de novo, na hora, e decide outra vez se esta resposta ainda pode ir. */
+async function conferirAntesDeEnviar(admin: Admin, emp: string, item: Pick<ItemFila, "chave" | "vez">, rascunho: Rascunho, cfg: CfgEnvio): Promise<Envio> {
   const { data, error } = await admin.from("whatsapp_mensagens").select(CAMPOS_MSG)
     .eq("empresa_id", emp).gte("criado_em", new Date(Date.now() - 25 * 3600_000).toISOString()).like("telefone", `%${item.chave.slice(-8)}`).order("criado_em").limit(1000);
-  if (error) return { envio: null, envio_motivo: "Não deu pra conferir a conversa antes de enviar." };
+  if (error) return { enviar: false, motivo: "Não deu pra conferir a conversa antes de enviar." };
   const conversa = semEcoDaIA(((data as LinhaMsg[] | null) ?? []).filter((m) => foneChave(m.telefone) === item.chave && !naoChegou(m))).map(paraConversa);
   // Sem a própria mensagem do cliente na leitura, a conferência não vale: não envia.
-  if (!conversa.some((m) => m.id === item.vez.ultima.id)) return { envio: null, envio_motivo: "Não deu pra conferir a conversa antes de enviar." };
-  const d = decidirEnvio({ rascunho, vez: item.vez, conversa, agora: Date.now(), assuntos: cfg.assuntos, avisaEspera: cfg.avisaEspera });
+  if (!conversa.some((m) => m.id === item.vez.ultima.id)) return { enviar: false, motivo: "Não deu pra conferir a conversa antes de enviar." };
+  return decidirEnvio({ rascunho, vez: item.vez, conversa, agora: Date.now(), assuntos: cfg.assuntos, avisaEspera: cfg.avisaEspera, maxEnvios: cfg.maxEnvios });
+}
+
+type FimDoEnvio = {
+  envio: "enviada" | "falhou" | null; envio_motivo: string | null; envio_wa_id?: string | null; envio_em?: string;
+  resposta?: string; faltou?: string | null; pedido?: PropostaGuardada | null; pedido_passo?: "resumo" | "criado" | "falhou" | null; pedido_id?: string | null;
+};
+
+/**
+ * O cliente disse SIM ao resumo: confere a conversa, cria o pedido e manda a
+ * confirmação (com Pix, o código vai sozinho numa segunda mensagem). Se alguma
+ * coisa mudou desde o resumo, não cria: manda o que mudou.
+ */
+async function criarEEnviar(admin: Admin, emp: string, item: ItemFila, rascunho: Rascunho, rascunhoId: string, cfg: CfgEnvio, guardada: Pick<Proposta, "entrada" | "total">): Promise<FimDoEnvio> {
+  const d = await conferirAntesDeEnviar(admin, emp, item, rascunho, cfg);
+  if (!d.enviar) return { envio: null, envio_motivo: d.motivo || null, resposta: "[não criou o pedido]", pedido_passo: null };
+  const mandar = (texto: string, extra?: Record<string, unknown>) => enviarTexto(item.telefone, texto, null, { empresaId: emp, payload: { origem: "ia", rascunho_id: rascunhoId, ...extra } });
+  const c = await criarPedidoDaConversa(admin, emp, guardada, { telefone: item.telefone, nomeWpp: item.nome });
+  if (!c.ok) {
+    const texto = c.mudou ? `Uma coisa mudou desde o resumo que te mandei, então confere de novo:\n\n${montarResumo(c.mudou).replace(/^Confere o seu pedido:\n\n/, "")}`
+      : c.interno ? "Vou pedir para alguém da equipe continuar com você por aqui." : c.mensagem;
+    const r = await mandar(texto, c.interno ? { espera: true } : undefined);
+    return {
+      resposta: texto, ...(c.mudou ? { pedido: c.mudou, pedido_passo: "resumo" as const } : { pedido_passo: "falhou" as const }), ...(c.interno ? { faltou: c.mensagem.slice(0, 500) } : {}),
+      ...(r.ok ? { envio: "enviada" as const, envio_motivo: null, envio_wa_id: r.waId, envio_em: new Date().toISOString() } : { envio: "falhou" as const, envio_motivo: `A Meta recusou: ${r.erro}`.slice(0, 300) }),
+    };
+  }
+  const textos = textosDoPedidoCriado({
+    numero: c.numero, total: c.total, valorPix: c.pix?.valor ?? null, copiaECola: c.pix?.copiaECola ?? null, prazoMin: PIX_PRAZO_MIN,
+    pixFalhou: c.pixFalhou, aceito: c.aceito, agendado: c.agendado, link: `${linkCardapio({})}/acompanhar/${c.id}`,
+  });
+  const r = await mandar(textos[0], { pedido_id: c.id });
+  // O código do Pix vai sozinho, pra copiar com um toque.
+  const r2 = textos[1] ? await mandar(textos[1], { pedido_id: c.id }) : null;
+  const falhou = !r.ok ? r.erro : r2 && !r2.ok ? `o código do Pix não foi (${r2.erro})` : null;
+  return {
+    resposta: textos[0], pedido_passo: "criado", pedido_id: c.id,
+    ...(falhou ? { envio: "falhou" as const, envio_motivo: `O pedido foi criado, mas a mensagem falhou: ${falhou}`.slice(0, 300) } : { envio: "enviada" as const, envio_motivo: null, envio_wa_id: r.ok ? r.waId : null, envio_em: new Date().toISOString() }),
+  };
+}
+
+async function enviarResposta(admin: Admin, emp: string, item: ItemFila, rascunho: Rascunho, rascunhoId: string, cfg: CfgEnvio): Promise<FimDoEnvio> {
+  const d = await conferirAntesDeEnviar(admin, emp, item, rascunho, cfg);
   if (!d.enviar) return { envio: null, envio_motivo: d.motivo || null };
   const r = await enviarTexto(item.telefone, d.texto, null, { empresaId: emp, payload: { origem: "ia", rascunho_id: rascunhoId, ...(d.espera ? { espera: true } : {}) } });
   if (!r.ok) return { envio: "falhou", envio_motivo: `A Meta recusou: ${r.erro}`.slice(0, 300) };
@@ -269,7 +330,8 @@ async function enviarResposta(admin: Admin, emp: string, item: { chave: string; 
 export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: ConfigAtendente, inicio = Date.now()): Promise<{ rascunhos: number; enviadas: number; falhas: number; erro: string | null }> {
   const agora = Date.now();
   const responde = sabe.modo === "responde";
-  const cfgEnvio = { assuntos: sabe.assuntos ?? [], avisaEspera: sabe.avisaEspera === true };
+  const anota = sabe.pedidos === true;
+  const cfgEnvio: CfgEnvio = { assuntos: sabe.assuntos ?? [], avisaEspera: sabe.avisaEspera === true, ...(anota ? { maxEnvios: MAX_ENVIOS_DIA_PEDIDO } : {}) };
   const desde = new Date(agora - JANELA_MS).toISOString();
   // A rotina roda a cada minuto: sem cliente escrevendo nas últimas horas, nem lê as conversas.
   const { data: recente, error: erroRecente } = await admin.from("whatsapp_mensagens").select("id")
@@ -300,7 +362,7 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
     porFone.set(k, g);
   }
 
-  const fila: { chave: string; telefone: string; nome: string | null; vez: Vez }[] = [];
+  const fila: ItemFila[] = [];
   for (const [chave, g] of porFone) {
     for (const vez of vezesPendentes(g.msgs, { depoisDe: jaFoiAte.get(chave) ?? 0, agora })) fila.push({ chave, telefone: g.telefone, nome: g.nome, vez });
   }
@@ -309,12 +371,27 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
   fila.sort((a, b) => (responde ? b.vez.ateEm - a.vez.ateEm : a.vez.ateEm - b.vez.ateEm));
   const lote = fila.slice(0, POR_RODADA);
 
-  const [{ dados, situacao }, { data: peds }, correcoes] = await Promise.all([
+  const [{ dados, situacao }, { data: peds }, correcoes, paraPedir, comPedido] = await Promise.all([
     dadosDaCasa(admin, emp, { daCasa: sabe.daCasa, jeito: sabe.jeito }, agora),
     admin.from("delivery_pedidos").select("telefone, numero_turno, status, tipo, criado_em, agendado_para, previsao_em, pix_status, forma_pagamento")
       .eq("empresa_id", emp).gte("criado_em", new Date(agora - 48 * 3600_000).toISOString()).order("criado_em", { ascending: false }).limit(1000),
     correcoesDoDono(admin, emp).catch(() => ""),
+    anota ? dadosParaPedir(admin, emp, agora) : null,
+    // Rascunhos recentes com pedido: o mais novo de cada telefone diz se há um resumo esperando o SIM.
+    anota ? admin.from("wpp_ia_rascunhos").select("telefone, ate_em, pedido, pedido_passo, envio, envio_em")
+      .eq("empresa_id", emp).not("pedido_passo", "is", null).gte("ate_em", new Date(agora - 3 * 3600_000).toISOString()).order("ate_em").limit(1000) : null,
   ]);
+  // Resumo que vale: foi enviado de verdade, há menos de 40 minutos, e nada de pedido veio depois dele.
+  type LinhaPedido = { telefone: string; ate_em: string; pedido: PropostaGuardada | null; pedido_passo: string | null; envio: string | null; envio_em: string | null };
+  const ultimoPedido = new Map<string, LinhaPedido>();
+  for (const l of ((comPedido?.data as LinhaPedido[] | null) ?? [])) { const k = foneChave(l.telefone); if (k) ultimoPedido.set(k, l); }
+  const resumoPendente = (chave: string): PropostaGuardada | null => {
+    const l = ultimoPedido.get(chave);
+    if (!l || l.pedido_passo !== "resumo" || l.envio !== "enviada" || !l.pedido || !l.envio_em) return null;
+    return agora - Date.parse(l.envio_em) <= 40 * 60_000 ? l.pedido : null;
+  };
+  const agoraPedir = paraPedir ? agoraParaPedir(paraPedir.cfg, agora) : null;
+  const horaSP = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
   const pedidosDe = new Map<string, PedidoDoCliente[]>();
   for (const p of (peds as { telefone: string | null; numero_turno: number | null; status: string; tipo: string | null; criado_em: string; agendado_para: string | null; previsao_em: string | null; pix_status: string | null }[] | null) ?? []) {
     const k = foneChave(p.telefone);
@@ -328,7 +405,7 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
     pedidosDe.set(k, lista);
   }
 
-  const sistema = `${instrucoesAtendente(dados.nome)}\n\n${montarConhecimento(dados)}${correcoes ? `\n\n${correcoes}` : ""}`;
+  const sistema = `${instrucoesAtendente(dados.nome, { anotaPedido: anota })}\n\n${montarConhecimento(dados)}${paraPedir ? `\n\n${montarBlocoPedir(paraPedir)}` : ""}${correcoes ? `\n\n${correcoes}` : ""}`;
   const client = new Anthropic({ timeout: 30_000, maxRetries: 1 });
   const total: UsoIA = { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 };
   let rascunhos = 0, enviadas = 0, falhas = 0, chamadas = 0;
@@ -338,24 +415,63 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
   const trabalhar = async () => {
     while (proximo < lote.length && Date.now() - inicio < TEMPO_MAX_MS) {
       const item = lote[proximo++];
-      const conversa = montarConversa(item.vez, { nome: item.nome, agora, situacao, pedidos: pedidosDe.get(item.chave) ?? [] });
-      const r = await perguntar(client, sistema, conversa);
-      chamadas++;
+      const pendente = anota ? resumoPendente(item.chave) : null;
+      // Confirmação é regra do sistema, não opinião da IA: há um resumo enviado esperando, a última mensagem
+      // da loja pediu o SIM, e o cliente respondeu só com o aceite (sem mudar nem perguntar nada). Nem chama a IA.
+      const ultimaDaLoja = [...item.vez.contexto].reverse().find((m) => m.direcao === "saida");
+      const confirma = responde && !!pendente && esperaSim(ultimaDaLoja?.texto) && pareceSim(perguntaDaVez(item.vez));
+      let paraPedido: string | null = null;
+      if (agoraPedir && !confirma) {
+        const enderecos = await enderecosDoCliente(admin, emp, item.telefone).catch(() => []);
+        const l = ultimoPedido.get(item.chave);
+        paraPedido = montarParaPedido({ ...agoraPedir, enderecos, resumoEsperando: pendente && l?.envio_em ? { hora: horaSP(l.envio_em), total: pendente.total } : null });
+      }
+      const conversa = montarConversa(item.vez, { nome: item.nome, agora, situacao, pedidos: pedidosDe.get(item.chave) ?? [], paraPedido });
+      const r: Chamada = confirma
+        ? { ok: true, rascunho: { assunto: "fazer_pedido", acao: "responder", resposta: "[criando o pedido]", faltou: "" }, pedido: null, uso: { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 } }
+        : await perguntar(client, sistema, conversa, anota);
+      if (!confirma) chamadas++;
       total.entrada += r.uso.entrada; total.saida += r.uso.saida; total.cacheLeitura += r.uso.cacheLeitura; total.cacheEscrita += r.uso.cacheEscrita;
       if (!r.ok) {
         falhas++;
         primeiroErro ??= r.erro;
         if (!r.guardar) continue; // rede ou chave: a próxima rodada tenta de novo
       }
+      // Pedido pela conversa: no "fechar" o texto da IA dá lugar ao resumo do sistema (com o total);
+      // no "confirmar", com o SIM do cliente a um resumo enviado, o pedido é criado depois de guardar o rascunho.
+      let rasc: Rascunho | null = r.ok ? r.rascunho : null;
+      let colunasPedido: { pedido?: PropostaGuardada; pedido_passo?: "resumo" | "criando" } = {};
+      let criar: PropostaGuardada | null = null;
+      if (r.ok && rasc && anota) {
+        const base = rasc;
+        // O que o sistema escreve sobre o pedido vai sempre no assunto "fazer pedido" (um interruptor só manda nisso).
+        const escreve = (resposta: string): Rascunho => ({ ...base, assunto: "fazer_pedido", acao: "responder", resposta });
+        const passo = r.pedido?.passo ?? "nenhum";
+        if (confirma && pendente) { criar = pendente; colunasPedido = { pedido: pendente, pedido_passo: "criando" }; }
+        else if (r.pedido && base.acao === "responder" && (passo === "fechar" || passo === "confirmar")) {
+          // A IA achou que era confirmação, mas não foi um SIM limpo ao resumo: pede o SIM.
+          if (passo === "confirmar" && pendente) rasc = escreve(PEDE_SIM);
+          // "Confirmar" logo depois de um pedido já criado (um segundo "sim", um "obrigado"): vale o que ela escreveu, sem resumo novo.
+          else if (passo === "confirmar" && ultimoPedido.get(item.chave)?.pedido_passo === "criado") { /* resposta normal */ }
+          else {
+            const c = await montarProposta(admin, emp, r.pedido, { telefone: item.telefone, nomeWpp: item.nome }).catch((e) => ({ ok: false as const, interno: true, mensagem: mensagemDe(e).slice(0, 300) }));
+            if (c.ok) { rasc = escreve(montarResumo(c.proposta)); colunasPedido = { pedido: c.proposta, pedido_passo: "resumo" }; }
+            else if (c.interno) rasc = { ...base, acao: "chamar_pessoa", resposta: "Vou pedir para alguém da equipe continuar com você por aqui.", faltou: c.mensagem.slice(0, 500) };
+            else rasc = escreve(c.mensagem);
+          }
+        }
+      }
       // Antes de guardar já dá pra saber se nem vale tentar enviar (e por quê).
-      const previa: Envio | null = responde && r.ok
-        ? decidirEnvio({ rascunho: r.rascunho, vez: item.vez, conversa: porFone.get(item.chave)?.msgs ?? [], agora: Date.now(), assuntos: cfgEnvio.assuntos, avisaEspera: cfgEnvio.avisaEspera })
+      const previa: Envio | null = responde && rasc
+        ? decidirEnvio({ rascunho: rasc, vez: item.vez, conversa: porFone.get(item.chave)?.msgs ?? [], agora: Date.now(), assuntos: cfgEnvio.assuntos, avisaEspera: cfgEnvio.avisaEspera, maxEnvios: cfgEnvio.maxEnvios })
         : null;
+      // Não vai poder enviar: o pedido não é criado, e o rascunho diz por quê.
+      if (criar && !previa?.enviar) { criar = null; colunasPedido = {}; rasc = rasc ? { ...rasc, resposta: "[não criou o pedido]" } : rasc; }
       const { data: guardado, error } = await admin.from("wpp_ia_rascunhos").insert({
         empresa_id: emp, telefone: item.telefone, nome: item.nome, ultima_msg_id: item.vez.ultima.id,
         de_em: new Date(item.vez.deEm).toISOString(), ate_em: new Date(item.vez.ateEm).toISOString(),
         pergunta: perguntaDaVez(item.vez) || "[sem texto]",
-        ...(r.ok ? { assunto: r.rascunho.assunto, acao: r.rascunho.acao, resposta: r.rascunho.resposta || null, faltou: r.rascunho.faltou || null } : { erro: r.erro }),
+        ...(rasc ? { assunto: rasc.assunto, acao: rasc.acao, resposta: rasc.resposta || null, faltou: rasc.faltou || null, ...colunasPedido } : { erro: r.ok ? null : r.erro }),
         modelo: MODELO_ATENDENTE, tokens_entrada: r.uso.entrada + r.uso.cacheLeitura + r.uso.cacheEscrita, tokens_saida: r.uso.saida, custo_usd: custoAtendente(r.uso),
         // "enviando" = esta rodada vai mandar. Só quem conseguiu guardar o rascunho envia (a vez é única no banco),
         // então duas rodadas ao mesmo tempo nunca respondem a mesma mensagem duas vezes.
@@ -365,10 +481,10 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
       if (!error && r.ok) rascunhos++;
       else if (error && error.code !== "23505") { falhas++; primeiroErro ??= error.message; }
       const id = (guardado as { id: string } | null)?.id;
-      if (!error && id && r.ok && previa?.enviar) {
-        let fim: Awaited<ReturnType<typeof enviarResposta>>;
-        try { fim = await enviarResposta(admin, emp, item, r.rascunho, id, cfgEnvio); }
-        catch (e) { fim = { envio: "falhou", envio_motivo: mensagemDe(e).slice(0, 300) }; }
+      if (!error && id && rasc && previa?.enviar) {
+        let fim: FimDoEnvio;
+        try { fim = criar ? await criarEEnviar(admin, emp, item, rasc, id, cfgEnvio, criar) : await enviarResposta(admin, emp, item, rasc, id, cfgEnvio); }
+        catch (e) { fim = { envio: "falhou", envio_motivo: mensagemDe(e).slice(0, 300), ...(criar ? { pedido_passo: "falhou" as const } : {}) }; }
         await admin.from("wpp_ia_rascunhos").update(fim).eq("id", id);
         if (fim.envio === "enviada") enviadas++;
         else if (fim.envio === "falhou") { falhas++; primeiroErro ??= fim.envio_motivo; }
@@ -393,8 +509,8 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
 /** A rotina: todas as empresas com a atendente ligada (silenciosa ou respondendo). */
 export async function rodarAtendente(): Promise<{ ok: boolean; motivo?: string; empresas: number; rascunhos: number; enviadas: number; falhas: number; erro?: string | null }> {
   const admin = createAdminClient();
-  const { data: cfgs } = await admin.from("wpp_config").select("empresa_id, ia_modo, ia_conhecimento, ia_jeito, ia_assuntos, ia_avisa_espera").in("ia_modo", ["silencioso", "responde"]);
-  const lista = (cfgs as { empresa_id: string; ia_modo: string; ia_conhecimento: string | null; ia_jeito: string | null; ia_assuntos: unknown; ia_avisa_espera: boolean | null }[] | null) ?? [];
+  const { data: cfgs } = await admin.from("wpp_config").select("empresa_id, ia_modo, ia_conhecimento, ia_jeito, ia_assuntos, ia_avisa_espera, ia_pedidos").in("ia_modo", ["silencioso", "responde"]);
+  const lista = (cfgs as { empresa_id: string; ia_modo: string; ia_conhecimento: string | null; ia_jeito: string | null; ia_assuntos: unknown; ia_avisa_espera: boolean | null; ia_pedidos: boolean | null }[] | null) ?? [];
   if (lista.length === 0) return { ok: true, motivo: "atendente desligada", empresas: 0, rascunhos: 0, enviadas: 0, falhas: 0 };
   if (!atendenteConfigurada()) return { ok: true, motivo: "falta a chave da IA (ANTHROPIC_API_KEY)", empresas: lista.length, rascunhos: 0, enviadas: 0, falhas: 0 };
   const inicio = Date.now();
@@ -403,7 +519,7 @@ export async function rodarAtendente(): Promise<{ ok: boolean; motivo?: string; 
   for (const c of lista) {
     try {
       const r = await rodarAtendenteDaEmpresa(admin, c.empresa_id, {
-        daCasa: c.ia_conhecimento, jeito: c.ia_jeito, modo: lerModoIA(c.ia_modo), assuntos: lerAssuntosLiberados(c.ia_assuntos), avisaEspera: c.ia_avisa_espera === true,
+        daCasa: c.ia_conhecimento, jeito: c.ia_jeito, modo: lerModoIA(c.ia_modo), assuntos: lerAssuntosLiberados(c.ia_assuntos), avisaEspera: c.ia_avisa_espera === true, pedidos: c.ia_pedidos === true,
       }, inicio);
       rascunhos += r.rascunhos; enviadas += r.enviadas; falhas += r.falhas; erro ??= r.erro;
     } catch (e) {

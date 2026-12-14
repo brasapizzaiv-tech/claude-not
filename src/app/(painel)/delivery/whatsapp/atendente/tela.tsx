@@ -35,6 +35,8 @@ export type DadosTela = {
   /** Assuntos em que ela responde sozinha. */
   assuntos: string[];
   avisaEspera: boolean;
+  /** Anotar pedido pela conversa (etapa 4). */
+  pedidos: boolean;
   conhecimento: string | null;
   temChave: boolean;
   escutaCelular: boolean;
@@ -51,7 +53,7 @@ export type DadosTela = {
 const SITUACAO: Record<ModoIA, string> = { desligado: "Desligada", silencioso: "Só rascunho, não envia", responde: "Respondendo os clientes sozinha" };
 
 /** A tela da atendente: rascunhos à esquerda, interruptores, números e ajustes à direita. */
-export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, cheio, modo, assuntos, avisaEspera, conhecimento, temChave, escutaCelular, r, custo, faltas, leitura, historico, estudo }: DadosTela) {
+export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, cheio, modo, assuntos, avisaEspera, pedidos, conhecimento, temChave, escutaCelular, r, custo, faltas, leitura, historico, estudo }: DadosTela) {
   const ligada = modo !== "desligado";
   const link = (v: Ver, a: string | null) => {
     const qs = new URLSearchParams();
@@ -126,7 +128,7 @@ export function TelaAtendente({ ver, assunto, contador, cartoes, noPeriodo, chei
             <p className="mt-1 text-xs opacity-70">Custo da IA no período: US$ {custo.toFixed(2).replace(".", ",")}</p>
           </div>
 
-          <Interruptores modo={modo} assuntos={assuntos} avisaEspera={avisaEspera} temChave={temChave} />
+          <Interruptores modo={modo} assuntos={assuntos} avisaEspera={avisaEspera} pedidos={pedidos} temChave={temChave} />
 
           <form action={salvarAtendente} className="cartao space-y-3 p-4 text-sm">
             <label className="block">

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { avisar, confirmar } from "@/components/dialogo";
 import { ASSUNTOS, type ModoIA } from "@/lib/wpp-atendente";
-import { liberarAssunto, mudarAvisoEspera, mudarModoIA } from "./actions";
+import { liberarAssunto, mudarAvisoEspera, mudarModoIA, mudarPedidosIA } from "./actions";
 
 type Resultado = { ok: true } | { ok: false; mensagem: string };
 
@@ -45,7 +45,7 @@ function Chave({ ligado, rotulo, detalhe, forte, aoMudar }: { ligado: boolean; r
 }
 
 /** Os interruptores da atendente: ler e escrever rascunhos, responder sozinha, e em quais assuntos. */
-export function Interruptores({ modo, assuntos, avisaEspera, temChave }: { modo: ModoIA; assuntos: string[]; avisaEspera: boolean; temChave: boolean }) {
+export function Interruptores({ modo, assuntos, avisaEspera, pedidos, temChave }: { modo: ModoIA; assuntos: string[]; avisaEspera: boolean; pedidos: boolean; temChave: boolean }) {
   const responde = modo === "responde";
 
   async function mudarLeitura(novo: boolean) {
@@ -63,6 +63,17 @@ export function Interruptores({ modo, assuntos, avisaEspera, temChave }: { modo:
     return ok ? mudarModoIA("responde") : null;
   }
 
+  async function mudarPedidos(novo: boolean) {
+    if (!novo) return mudarPedidosIA(false); // desligar é na hora, sem pergunta
+    const ok = await confirmar("Ligar o pedido pela conversa?", {
+      detalhe: "Ela passa a anotar as marmitas do cardápio do dia e os itens sem escolha (bebida, doce, porção). Antes de criar, manda o resumo com o total e espera o cliente responder SIM. "
+        + "O pedido entra no Delivery como os do link: com o aceite automático ligado, já vai para a cozinha. "
+        + "Pedido de verdade só nasce com \"Responder os clientes sozinha\" ligado; sem isso, você vê nos rascunhos o resumo que ela mandaria.",
+      okTexto: "Ligar",
+    });
+    return ok ? mudarPedidosIA(true) : null;
+  }
+
   return (
     <div className="cartao space-y-3 p-4 text-sm">
       <h2 className="font-semibold">Como ela está</h2>
@@ -72,6 +83,15 @@ export function Interruptores({ modo, assuntos, avisaEspera, temChave }: { modo:
           forte ligado={responde} rotulo="Responder os clientes sozinha"
           detalhe={responde ? "Ligada: ela está enviando as respostas." : temChave ? "Desligada: ela só escreve o rascunho." : "Falta a chave da IA neste sistema."}
           aoMudar={mudarResposta}
+        />
+        <Chave
+          ligado={pedidos} rotulo="Anotar pedido pela conversa"
+          detalhe={pedidos
+            ? !responde ? "Ligado só no rascunho: ela mostra aqui o resumo que mandaria, sem criar pedido."
+              : assuntos.includes("fazer_pedido") ? "Ligado: ela monta o pedido, manda o resumo e cria depois do SIM do cliente."
+              : "Ligado, mas o assunto \"Quer fazer um pedido\" está desligado aqui embaixo: sem ele o resumo não é enviado."
+            : "Desligado: quem quer pedir recebe o link."}
+          aoMudar={mudarPedidos}
         />
       </div>
 

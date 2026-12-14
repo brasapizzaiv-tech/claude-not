@@ -4,6 +4,8 @@ import { empresaAtualId } from "@/lib/empresa";
 import { buscarTodas } from "@/lib/supabase/todas";
 import { foneChave } from "@/lib/telefone";
 import { atendenteConfigurada, dadosDaCasa } from "@/lib/wpp-atendente-ia";
+import { montarBlocoPedir } from "@/lib/wpp-pedido";
+import { dadosParaPedir } from "@/lib/wpp-pedido-ia";
 import { situacaoHistorico, type SituacaoHistorico } from "@/lib/wpp-historico-meta";
 import type { SituacaoEstudo } from "@/lib/wpp-estudo-ia";
 import type { EstadoEstudo } from "@/lib/wpp-estudo";
@@ -22,6 +24,7 @@ type Linha = {
   id: string; telefone: string; nome: string | null; ate_em: string; pergunta: string; assunto: string | null; acao: string | null;
   resposta: string | null; faltou: string | null; erro: string | null; avaliacao: "boa" | "ruim" | "corrigida" | null; avaliacao_nota: string | null;
   resposta_corrigida: string | null; envio: "enviando" | "enviada" | "falhou" | null; envio_em: string | null; envio_motivo: string | null;
+  pedido_passo: "resumo" | "criando" | "criado" | "falhou" | null;
 };
 type Resumo = { assunto: string | null; acao: string | null; avaliacao: string | null; erro: string | null; faltou: string | null; custo_usd: number | null; envio: string | null };
 
@@ -33,7 +36,7 @@ export default async function AtendentePage({ searchParams }: { searchParams: Pr
   const desde = new Date(new Date().getTime() - DIAS * 86400_000).toISOString();
 
   let lista = supabase.from("wpp_ia_rascunhos")
-    .select("id, telefone, nome, ate_em, pergunta, assunto, acao, resposta, faltou, erro, avaliacao, avaliacao_nota, resposta_corrigida, envio, envio_em, envio_motivo")
+    .select("id, telefone, nome, ate_em, pergunta, assunto, acao, resposta, faltou, erro, avaliacao, avaliacao_nota, resposta_corrigida, envio, envio_em, envio_motivo, pedido_passo")
     .gte("criado_em", desde).order("ate_em", { ascending: false }).limit(POR_TELA);
   if (ver === "avaliar") lista = lista.is("avaliacao", null).is("erro", null);
   if (ver === "boas") lista = lista.eq("avaliacao", "boa");
@@ -43,7 +46,7 @@ export default async function AtendentePage({ searchParams }: { searchParams: Pr
   if (assunto) lista = lista.eq("assunto", assunto);
 
   const [{ data: cfg }, resumoRows, { data: linhasRaw }, { data: ecos }, { data: estudoRaw }] = await Promise.all([
-    supabase.from("wpp_config").select("ia_modo, ia_conhecimento, ia_jeito, ia_jeito_em, ia_assuntos, ia_avisa_espera").maybeSingle(),
+    supabase.from("wpp_config").select("ia_modo, ia_conhecimento, ia_jeito, ia_jeito_em, ia_assuntos, ia_avisa_espera, ia_pedidos").maybeSingle(),
     buscarTodas<Resumo>((de, ate) => supabase.from("wpp_ia_rascunhos").select("assunto, acao, avaliacao, erro, faltou, custo_usd, envio").gte("criado_em", desde).order("criado_em", { ascending: false }).order("id").range(de, ate)),
     lista,
     // Já chegou alguma resposta mandada pelo celular da loja? (só olha o período, pelo índice de 0358)
@@ -52,7 +55,7 @@ export default async function AtendentePage({ searchParams }: { searchParams: Pr
     supabase.from("wpp_ia_estudos").select("id, estado, lotes, lotes_feitos, trocas, conversas, de_em, ate_em, proposta, conferir, erro, custo_usd, criado_em")
       .in("estado", ["lendo", "pronto", "erro"]).order("criado_em", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const c = (cfg ?? {}) as { ia_modo?: string; ia_conhecimento?: string | null; ia_jeito?: string | null; ia_jeito_em?: string | null; ia_assuntos?: unknown; ia_avisa_espera?: boolean | null };
+  const c = (cfg ?? {}) as { ia_modo?: string; ia_conhecimento?: string | null; ia_jeito?: string | null; ia_jeito_em?: string | null; ia_assuntos?: unknown; ia_avisa_espera?: boolean | null; ia_pedidos?: boolean | null };
   const modo = lerModoIA(c.ia_modo);
   const linhas = (linhasRaw as Linha[] | null) ?? [];
   const escutaCelular = (ecos?.length ?? 0) > 0;
@@ -79,7 +82,7 @@ export default async function AtendentePage({ searchParams }: { searchParams: Pr
       id: l.id, quem: `${primeiro} · final ${l.telefone.replace(/\D/g, "").slice(-4)}`, quando: quando(l.ate_em),
       pergunta: l.pergunta, assunto: l.assunto, acao: l.acao, resposta: l.resposta, faltou: l.faltou, erro: l.erro,
       avaliacao: l.avaliacao, avaliacaoNota: l.avaliacao_nota, corrigida: l.resposta_corrigida,
-      envio: l.envio ? { estado: l.envio, quando: l.envio_em ? soHora.format(new Date(l.envio_em)) : null } : null, envioMotivo: l.envio_motivo,
+      envio: l.envio ? { estado: l.envio, quando: l.envio_em ? soHora.format(new Date(l.envio_em)) : null } : null, envioMotivo: l.envio_motivo, pedido: l.pedido_passo,
       equipe: escutaCelular
         ? respostasDaEquipe((k && conversas.get(k)) || [], Date.parse(l.ate_em)).slice(0, 5).map((m) => ({ quando: soHora.format(new Date(m.em)), texto: String(m.texto ?? "").slice(0, 600) }))
         : null,
@@ -105,6 +108,8 @@ export default async function AtendentePage({ searchParams }: { searchParams: Pr
   if (emp) {
     const admin = createAdminClient();
     try { leitura = montarConhecimento((await dadosDaCasa(admin, emp, { daCasa: c.ia_conhecimento ?? null, jeito: c.ia_jeito ?? null })).dados); } catch { leitura = null; }
+    // Com o pedido pela conversa ligado, mostra também o que ela pode anotar hoje.
+    if (leitura && c.ia_pedidos === true) { try { leitura += `\n\n${montarBlocoPedir(await dadosParaPedir(admin, emp))}`; } catch { /* fica sem o bloco */ } }
     // Histórico antigo do celular (0359): só os números, nada de conversa.
     try { historico = await situacaoHistorico(admin, emp); } catch { historico = null; }
   }
@@ -126,7 +131,7 @@ export default async function AtendentePage({ searchParams }: { searchParams: Pr
   return (
     <TelaAtendente
       ver={ver} assunto={assunto} contador={contador} cartoes={cartoes} noPeriodo={resumoRows.length} cheio={linhas.length === POR_TELA}
-      modo={modo} assuntos={lerAssuntosLiberados(c.ia_assuntos)} avisaEspera={c.ia_avisa_espera === true} conhecimento={c.ia_conhecimento ?? null} temChave={atendenteConfigurada()} escutaCelular={escutaCelular}
+      modo={modo} assuntos={lerAssuntosLiberados(c.ia_assuntos)} avisaEspera={c.ia_avisa_espera === true} pedidos={c.ia_pedidos === true} conhecimento={c.ia_conhecimento ?? null} temChave={atendenteConfigurada()} escutaCelular={escutaCelular}
       r={r} custo={custo} faltas={faltas} leitura={leitura} historico={historico} estudo={estudo}
     />
   );
