@@ -9,6 +9,7 @@ import { buscarTodas, buscarPorLotes } from "@/lib/supabase/todas";
 import { prazoPadraoDesde } from "@/lib/cotacao-prazo";
 import { explicarErro } from "@/lib/erro-amigavel";
 import { perfilDaSessao } from "@/lib/sessao";
+import { planoDeSincronia, type ItemAtual } from "@/lib/pedido-sincronia";
 
 export async function criarCotacao(formData: FormData) {
   const r = await criarCotacaoId(formData.get("descricao") as string | null, formData.get("contagem_id") as string | null);
@@ -336,35 +337,25 @@ const pedidoMexivel = (p: { status?: string | null; conferido_em?: string | null
 // entra o que falta, sai o que foi pra outro (ou desmarcado), e quantidade,
 // preço e marca seguem a escolha. Ex.: a Costela Janela foi pro pedido do MC
 // como exclusiva; quando a SOS também passou a vender, ela tem que sair dele.
+// Item colocado à mão no pedido (avulso, 0363) não está na comparação e fica.
 async function sincronizarPedido(supabase: Supa, pedidoId: string, itens: Escolha[]) {
   const { data: atuais } = await supabase
     .from("pedido_itens")
-    .select("id, produto_id, qtd, preco_unit, marca")
+    .select("id, produto_id, qtd, preco_unit, marca, avulso")
     .eq("pedido_id", pedidoId);
-  const quer = new Map(itens.map((i) => [i.produto_id, i]));
-  const visto = new Set<string>();
-  const sair: string[] = [];
-  let mudaram = 0;
-  for (const a of atuais ?? []) {
-    const pid = a.produto_id as string;
-    const e = quer.get(pid);
-    if (!e || visto.has(pid)) { sair.push(a.id as string); continue; }
-    visto.add(pid);
-    const preco = a.preco_unit != null ? Number(a.preco_unit) : null;
-    const precoMudou = (preco == null) !== (e.preco_unit == null) || Math.abs((preco ?? 0) - (e.preco_unit ?? 0)) > 0.005;
-    if (Math.abs(Number(a.qtd) - e.qtd) > 0.0005 || precoMudou || ((a.marca as string | null) ?? null) !== (e.marca ?? null)) {
-      await supabase.from("pedido_itens").update({ qtd: e.qtd, preco_unit: e.preco_unit, marca: e.marca ?? null }).eq("id", a.id as string);
-      mudaram++;
-    }
+  const linhas: ItemAtual[] = ((atuais as { id: string; produto_id: string; qtd: number; preco_unit: number | null; marca: string | null; avulso: boolean | null }[] | null) ?? [])
+    .map((a) => ({ id: a.id, produto_id: a.produto_id, qtd: Number(a.qtd), preco_unit: a.preco_unit != null ? Number(a.preco_unit) : null, marca: a.marca ?? null, avulso: a.avulso === true }));
+  const plano = planoDeSincronia(linhas, itens);
+  for (const m of plano.mudar) {
+    await supabase.from("pedido_itens").update({ qtd: m.qtd, preco_unit: m.preco_unit, marca: m.marca }).eq("id", m.id);
   }
-  if (sair.length > 0) await supabase.from("pedido_itens").delete().in("id", sair);
-  const novos = itens.filter((i) => !visto.has(i.produto_id));
-  if (novos.length > 0) {
+  if (plano.sair.length > 0) await supabase.from("pedido_itens").delete().in("id", plano.sair);
+  if (plano.novos.length > 0) {
     await supabase.from("pedido_itens").insert(
-      novos.map((i) => ({ pedido_id: pedidoId, produto_id: i.produto_id, qtd: i.qtd, preco_unit: i.preco_unit, marca: i.marca ?? null })),
+      plano.novos.map((i) => ({ pedido_id: pedidoId, produto_id: i.produto_id, qtd: i.qtd, preco_unit: i.preco_unit, marca: i.marca ?? null })),
     );
   }
-  return { entraram: novos.length, sairam: sair.length, mudaram, restam: visto.size + novos.length };
+  return { entraram: plano.novos.length, sairam: plano.sair.length, mudaram: plano.mudar.length, restam: plano.restam, aMao: plano.aMao };
 }
 
 // Gera os pedidos de compra a partir das escolhas (agrupadas por fornecedor).
@@ -725,14 +716,14 @@ export async function salvarMsgCotacao(texto: string) {
 async function pedidoDoItem(supabase: Supa, itemId: string) {
   const { data } = await supabase
     .from("pedido_itens")
-    .select("id, produto_id, pedidos!inner(id, cotacao_id, status, conferido_em, conf_colab_em)")
+    .select("id, produto_id, avulso, pedidos!inner(id, cotacao_id, status, conferido_em, conf_colab_em)")
     .eq("id", itemId)
     .maybeSingle();
   type P = { id: string; cotacao_id: string | null; status: string | null; conferido_em: string | null; conf_colab_em: string | null };
-  const r = data as unknown as { id: string; produto_id: string; pedidos: P | P[] } | null;
+  const r = data as unknown as { id: string; produto_id: string; avulso: boolean | null; pedidos: P | P[] } | null;
   if (!r) return null;
   const p = Array.isArray(r.pedidos) ? r.pedidos[0] : r.pedidos;
-  return p ? { itemId: r.id, produtoId: r.produto_id, pedido: p } : null;
+  return p ? { itemId: r.id, produtoId: r.produto_id, avulso: r.avulso === true, pedido: p } : null;
 }
 
 const JA_CHEGOU = "Esse pedido já chegou ou foi conferido: corrija na Conferência.";
@@ -748,7 +739,8 @@ export async function alterarQtdItemPedido(itemId: string, qtd: number) {
   const { error } = await supabase.from("pedido_itens").update({ qtd: q }).eq("id", itemId);
   if (error) return { ok: false as const, erro: explicarErro(error) };
   if (x.pedido.cotacao_id) {
-    await supabase.from("cotacao_itens").update({ qtd: q }).eq("cotacao_id", x.pedido.cotacao_id).eq("produto_id", x.produtoId);
+    // Item colocado à mão não veio da cotação: a quantidade dele mora só no pedido.
+    if (!x.avulso) await supabase.from("cotacao_itens").update({ qtd: q }).eq("cotacao_id", x.pedido.cotacao_id).eq("produto_id", x.produtoId);
     revalidatePath(`/cotacoes/${x.pedido.cotacao_id}`);
     revalidatePath(`/cotacoes/${x.pedido.cotacao_id}/pedidos`);
   }
@@ -767,11 +759,65 @@ export async function tirarItemPedido(itemId: string) {
   const { count } = await supabase.from("pedido_itens").select("id", { count: "exact", head: true }).eq("pedido_id", x.pedido.id);
   if ((count ?? 0) === 0) await supabase.from("pedidos").delete().eq("id", x.pedido.id);
   if (x.pedido.cotacao_id) {
-    await supabase.from("cotacao_itens").delete().eq("cotacao_id", x.pedido.cotacao_id).eq("produto_id", x.produtoId);
+    // Item colocado à mão sai só do pedido (o mesmo produto pode estar na cotação com outro fornecedor).
+    if (!x.avulso) await supabase.from("cotacao_itens").delete().eq("cotacao_id", x.pedido.cotacao_id).eq("produto_id", x.produtoId);
     revalidatePath(`/cotacoes/${x.pedido.cotacao_id}`);
     revalidatePath(`/cotacoes/${x.pedido.cotacao_id}/pedidos`);
   }
   return { ok: true as const, pedidoSumiu: (count ?? 0) === 0 };
+}
+
+// ── Colocar mais um produto no pedido (pedido do Rafael, 14/12/2026) ────────
+// Lembrou de mais uma coisa pra comprar daquele fornecedor: entra direto no
+// pedido, sem preço (compra direta), marcado como avulso para "Gerar pedidos"
+// não tirar. A busca é sempre no banco.
+
+async function pedidoPorId(supabase: Supa, pedidoId: string) {
+  const { data } = await supabase.from("pedidos").select("id, cotacao_id, status, conferido_em, conf_colab_em").eq("id", pedidoId).maybeSingle();
+  return data as { id: string; cotacao_id: string | null; status: string | null; conferido_em: string | null; conf_colab_em: string | null } | null;
+}
+
+export type ProdutoParaPedido = { id: string; nome: string; unidade: string; noPedido: boolean; naCotacao: boolean };
+
+export async function buscarProdutosParaPedido(pedidoId: string, q: string): Promise<ProdutoParaPedido[]> {
+  await exigirAcesso("/cotacoes");
+  const t = String(q ?? "").trim().replace(/[%_,()]/g, " ").slice(0, 60);
+  if (t.length < 2) return [];
+  const supabase = await createClient();
+  const ped = await pedidoPorId(supabase, pedidoId);
+  if (!ped) return [];
+  const { data } = await supabase.from("produtos").select("id, nome, unidade").eq("ativo", true).is("mesclado_em", null).ilike("nome", `%${t}%`).order("nome").limit(20);
+  const achados = (data as { id: string; nome: string; unidade: string | null }[] | null) ?? [];
+  if (achados.length === 0) return [];
+  const ids = achados.map((p) => p.id);
+  const [{ data: noPed }, { data: naCot }] = await Promise.all([
+    supabase.from("pedido_itens").select("produto_id").eq("pedido_id", pedidoId).in("produto_id", ids),
+    ped.cotacao_id
+      ? supabase.from("cotacao_itens").select("produto_id").eq("cotacao_id", ped.cotacao_id).gt("qtd", 0).in("produto_id", ids)
+      : Promise.resolve({ data: [] as { produto_id: string }[] }),
+  ]);
+  const noPedido = new Set(((noPed as { produto_id: string }[] | null) ?? []).map((x) => x.produto_id));
+  const naCotacao = new Set(((naCot as { produto_id: string }[] | null) ?? []).map((x) => x.produto_id));
+  return achados.map((p) => ({ id: p.id, nome: p.nome, unidade: p.unidade ?? "un", noPedido: noPedido.has(p.id), naCotacao: naCotacao.has(p.id) && !noPedido.has(p.id) }));
+}
+
+export async function adicionarItemPedido(pedidoId: string, produtoId: string, qtd: number) {
+  await exigirAcesso("/cotacoes");
+  if (!Number.isFinite(qtd) || qtd <= 0) return { ok: false as const, erro: "Digite a quantidade (maior que zero)." };
+  const supabase = await createClient();
+  const ped = await pedidoPorId(supabase, pedidoId);
+  if (!ped) return { ok: false as const, erro: "Pedido não encontrado. Atualize a tela." };
+  if (!pedidoMexivel(ped)) return { ok: false as const, erro: JA_CHEGOU };
+  const { data: prod } = await supabase.from("produtos").select("id, ativo, mesclado_em").eq("id", produtoId).maybeSingle();
+  const p = prod as { id: string; ativo: boolean | null; mesclado_em: string | null } | null;
+  if (!p || p.ativo === false || p.mesclado_em) return { ok: false as const, erro: "Esse produto não está mais ativo. Busque de novo." };
+  const JA_TEM = "Esse produto já está no pedido. Mude a quantidade na linha dele.";
+  const { data: ja } = await supabase.from("pedido_itens").select("id").eq("pedido_id", pedidoId).eq("produto_id", produtoId).limit(1).maybeSingle();
+  if (ja) return { ok: false as const, erro: JA_TEM };
+  const { error } = await supabase.from("pedido_itens").insert({ pedido_id: pedidoId, produto_id: produtoId, qtd: Math.round(qtd * 1000) / 1000, preco_unit: null, avulso: true });
+  if (error) return { ok: false as const, erro: error.code === "23505" ? JA_TEM : explicarErro(error, "Não consegui colocar o produto no pedido. Tente de novo.") };
+  if (ped.cotacao_id) revalidatePath(`/cotacoes/${ped.cotacao_id}/pedidos`);
+  return { ok: true as const };
 }
 
 /** Exclui o pedido inteiro. Os itens continuam na cotação. */

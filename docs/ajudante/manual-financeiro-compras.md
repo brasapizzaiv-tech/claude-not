@@ -136,6 +136,12 @@ Escolher o que comprar e pedir preço aos fornecedores.
 ### Ver pedidos
 Um pedido por fornecedor com itens, quantidades e total. Use "Copiar" ou "Enviar no WhatsApp".
 
+Enquanto o pedido não chegou nem foi conferido, dá para mexer nele ali mesmo:
+- **Mudar a quantidade**: digite na linha e toque em "Salvar".
+- **Adicionar produto** (lembrou de mais uma coisa para comprar daquele fornecedor): botão "Adicionar produto" embaixo dos itens → busque o produto pelo nome → toque nele → digite a quantidade → "Adicionar ao pedido". Ele entra sem preço (compra direta; o preço se confirma na entrega ou na nota) e fica com a etiqueta "colocado à mão". Gerar os pedidos de novo pela comparação não tira esse item. Produto que já está no pedido aparece apagado na busca: mude a quantidade na linha dele. Se o pedido já tinha sido enviado, use "Enviar de novo no WhatsApp" para o fornecedor receber a lista completa. Produto que ainda não existe se cadastra antes em Produtos.
+- **Tirar um item**: "✕" da linha. Item que veio da cotação sai do pedido e da cotação; item colocado à mão sai só do pedido.
+- **Excluir pedido**: some de vez; os itens continuam na cotação.
+
 ### Regras e avisos
 - Cotação com base em contagem só cota os produtos daquela contagem (mais os que você adicionou).
 - Depois de "Gerar pedidos" a cotação fica **travada**: não dá para gerar de novo por cima, para não perder pedidos e conferências. Para pedir o que faltou, use "Nova cotação com os itens que faltam".

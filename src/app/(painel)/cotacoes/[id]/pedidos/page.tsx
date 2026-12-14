@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Cotacao } from "@/lib/types";
 import { PedidoAcoes } from "./pedido-acoes";
-import { ExcluirPedido, ItensPedido } from "./pedido-editar";
+import { AdicionarItem, ExcluirPedido, ItensPedido } from "./pedido-editar";
 import { lerMarca } from "@/lib/marca";
 
 export const metadata = { title: "Pedidos" };
@@ -31,7 +31,7 @@ export default async function PedidosPage({
   const { data: pedidosData } = await supabase
     .from("pedidos")
     .select(
-      "id, fornecedor_id, status, conferido_em, conf_colab_em, enviado_em, enviado_por, fornecedores(nome, whatsapp), pedido_itens(id, qtd, preco_unit, produtos(nome, unidade))",
+      "id, fornecedor_id, status, conferido_em, conf_colab_em, enviado_em, enviado_por, fornecedores(nome, whatsapp), pedido_itens(id, qtd, preco_unit, avulso, produtos(nome, unidade))",
     )
     .eq("cotacao_id", id);
 
@@ -39,6 +39,7 @@ export default async function PedidosPage({
     id: string;
     qtd: number;
     preco_unit: number | null;
+    avulso: boolean | null;
     produtos: { nome?: string; unidade?: string } | null;
   };
   type Ped = {
@@ -66,7 +67,7 @@ export default async function PedidosPage({
       </h1>
       <p className="mt-1 text-texto-suave">
         Um pedido por fornecedor. Revise e envie pelo WhatsApp. Enquanto o pedido não chegou, dá pra corrigir a
-        quantidade, tirar um item ou excluir o pedido.
+        quantidade, adicionar um produto que faltou, tirar um item ou excluir o pedido.
       </p>
 
       {pedidos.length === 0 ? (
@@ -122,8 +123,10 @@ export default async function PedidosPage({
                     unidade: i.produtos?.unidade ?? "",
                     qtd: Number(i.qtd),
                     preco_unit: i.preco_unit != null ? Number(i.preco_unit) : null,
+                    avulso: i.avulso === true,
                   }))}
                 />
+                {mexivel && <AdicionarItem pedidoId={ped.id} fornecedor={nome} />}
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                   <PedidoAcoes pedidoId={ped.id} texto={texto} whatsapp={ped.fornecedores?.whatsapp ?? null} enviadoEm={ped.enviado_em} enviadoPor={ped.enviado_por} />
                   {mexivel && <ExcluirPedido pedidoId={ped.id} fornecedor={nome} />}
