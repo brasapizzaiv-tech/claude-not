@@ -12,6 +12,7 @@ import { codigoDaForma, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 import { TelaPagamento, type DadosPagamento } from "@/components/caixa/tela-pagamento";
 import type { Convenio } from "@/lib/convenios";
 import { AlterarCliente } from "./alterar-cliente";
+import { HistoricoCliente, type PedidoAnterior } from "./historico-cliente";
 import { emitirNfceComanda } from "../../salao/fiscal-actions";
 import { BlocoIfood, CancelarIfood, pagoNoIfood, type DadosIfood } from "../ifood-ui";
 
@@ -52,7 +53,7 @@ export type PedidoDetalhe = {
   canceladoMotivo: string | null;
   itens: { descricao: string; qtd: number; preco: number }[];
   historicoCliente: number;
-  historico: { numero: number | null; criado_em: string; status: string; tipo: string }[];
+  historico: PedidoAnterior[];
   /** Pedido que veio do iFood: o número de lá e o que o iFood mandou. */
   ifood?: { numero: string | null; dados: DadosIfood } | null;
 };
@@ -314,19 +315,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             </div>
           )}
 
-          {p.historico.length > 0 && (
-            <div className="cartao p-5">
-              <h2 className="mb-2 flex items-center gap-1.5 font-bold"><Icone nome="relogio" tamanho={15} /> Últimos pedidos do cliente</h2>
-              <div className="space-y-1">
-                {p.historico.map((h, i) => (
-                  <div key={i} className="flex items-center justify-between text-sm">
-                    <span>#{h.numero ?? "—"} · {new Date(h.criado_em).toLocaleDateString("pt-BR")}</span>
-                    <span className="text-texto-suave">{h.tipo === "retirada" ? "Retirada" : "Entrega"} · {h.status}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          <HistoricoCliente pedidos={p.historico} total={p.historicoCliente} />
         </div>
 
         {/* Direita: valores + pagamento */}

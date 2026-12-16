@@ -26,23 +26,37 @@ export default async function DeliveryDetalhePage({ params }: { params: Promise<
   const p = ped as Record<string, unknown> & { comanda_id: string | null; pdv_comandas: { numero: number } | { numero: number }[] | null };
 
   // iFood: o telefone é um 0800 igual pra todo mundo, não serve pra achar o histórico do cliente.
-  const tel = p.origem === "ifood" ? "___" : (p.telefone as string) ?? "___";
+  const tel = p.origem === "ifood" ? "___" : (p.telefone as string) || "___";
   const [{ data: itensRaw }, { data: entregadores }, colaboradores, { data: histRows, count: histCount }, { data: cfg }, convenios, fiado] = await Promise.all([
     p.comanda_id
       ? supabase.from("pdv_comanda_itens").select("descricao, qtd, preco_unit, pago").eq("comanda_id", p.comanda_id).order("criado_em")
       : Promise.resolve({ data: [] as { descricao: string; qtd: number; preco_unit: number | null }[] }),
     supabase.from("entregadores").select("id, nome").eq("ativo", true).order("nome"),
     equipeDoCaixa(supabase),
-    supabase.from("delivery_pedidos").select("id, criado_em, status, tipo, numero_turno, pdv_comandas(numero)", { count: "exact" }).eq("telefone", tel).neq("id", id).order("criado_em", { ascending: false }).limit(5),
+    supabase.from("delivery_pedidos").select("id, criado_em, status, tipo, numero_turno, comanda_id, taxa_entrega, desconto, pdv_comandas(numero)", { count: "exact" }).eq("telefone", tel).neq("id", id).order("criado_em", { ascending: false }).limit(5),
     supabase.from("delivery_config").select("config").limit(1).maybeSingle(),
     // Pra tela de pagamento (a mesma do caixa do salão): convênios e o fiado do cliente.
     conveniosDoCaixa(supabase),
     fiadoDoCliente(supabase, (p.cliente_id as string | null) ?? null),
   ]);
 
-  const historico = ((histRows as unknown as { criado_em: string; status: string; tipo: string; numero_turno: number | null; pdv_comandas: { numero: number } | { numero: number }[] | null }[]) ?? []).map((h) => {
+  const anteriores = (histRows as unknown as {
+    id: string; criado_em: string; status: string; tipo: string; numero_turno: number | null; comanda_id: string | null;
+    taxa_entrega: number | null; desconto: number | null; pdv_comandas: { numero: number } | { numero: number }[] | null;
+  }[] | null) ?? [];
+  // O que veio em cada pedido anterior (até 5 comandas): a tela mostra ao tocar na linha.
+  const comandasAntes = anteriores.map((h) => h.comanda_id).filter(Boolean) as string[];
+  const { data: itensAntes } = comandasAntes.length
+    ? await supabase.from("pdv_comanda_itens").select("comanda_id, descricao, qtd, preco_unit").in("comanda_id", comandasAntes).order("criado_em")
+    : { data: [] as { comanda_id: string; descricao: string; qtd: number; preco_unit: number | null }[] };
+  const historico = anteriores.map((h) => {
     const hc = Array.isArray(h.pdv_comandas) ? h.pdv_comandas[0] : h.pdv_comandas;
-    return { numero: h.numero_turno ?? hc?.numero ?? null, criado_em: h.criado_em, status: h.status, tipo: h.tipo };
+    return {
+      id: h.id, numero: h.numero_turno ?? hc?.numero ?? null, criado_em: h.criado_em, status: h.status, tipo: h.tipo,
+      taxaEntrega: Number(h.taxa_entrega ?? 0), desconto: Number(h.desconto ?? 0),
+      itens: (itensAntes ?? []).filter((i) => i.comanda_id === h.comanda_id)
+        .map((i) => ({ descricao: i.descricao as string, qtd: Number(i.qtd), preco: Number(i.preco_unit || 0) })),
+    };
   });
 
   const com = Array.isArray(p.pdv_comandas) ? p.pdv_comandas[0] : p.pdv_comandas;
