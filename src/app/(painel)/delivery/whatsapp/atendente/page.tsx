@@ -9,7 +9,7 @@ import { dadosParaPedir } from "@/lib/wpp-pedido-ia";
 import { situacaoHistorico, type SituacaoHistorico } from "@/lib/wpp-historico-meta";
 import type { SituacaoEstudo } from "@/lib/wpp-estudo-ia";
 import type { EstadoEstudo } from "@/lib/wpp-estudo";
-import { ASSUNTOS, lerAssuntosLiberados, lerModoIA, montarConhecimento, respostasDaEquipe, resumoRascunhos, type MsgConversa } from "@/lib/wpp-atendente";
+import { ASSUNTOS, comAutomaticas, lerAssuntosLiberados, lerModoIA, montarConhecimento, respostasDaEquipe, resumoRascunhos, textosAutomaticos, type MsgConversa } from "@/lib/wpp-atendente";
 import type { RascunhoTela } from "./rascunho";
 import { DIAS, POR_TELA, TelaAtendente, VER, type Ver } from "./tela";
 
@@ -74,6 +74,9 @@ export default async function AtendentePage({ searchParams }: { searchParams: Pr
       if (!k || !chaves.has(k)) continue;
       conversas.set(k, [...(conversas.get(k) ?? []), { id: m.id, direcao: m.direcao, texto: m.texto, tipo: m.direcao === "entrada" ? m.payload?.tipo ?? "text" : null, em: Date.parse(m.criado_em), modelo: m.template, origem: m.direcao === "saida" ? m.payload?.origem ?? null : null }]);
     }
+    // A saudação automática do celular não é resposta da equipe.
+    const automaticos = textosAutomaticos([...conversas.values()]);
+    for (const [k, v] of conversas) conversas.set(k, comAutomaticas(v, automaticos));
   }
   const cartoes: RascunhoTela[] = linhas.map((l) => {
     const primeiro = String(l.nome ?? "").trim().split(/\s+/)[0] || "Cliente";

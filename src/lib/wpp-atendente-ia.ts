@@ -25,8 +25,8 @@ import { lerConfigPizzas } from "@/lib/pizzas-horario";
 import { emFalta } from "@/lib/sabor-em-falta";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import {
-  ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, QUIETO_MS, QUIETO_RESPONDE_MS, VALIDADE_MS, custoAtendente, decidirEnvio, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho, valoresDoPedido,
-  montarConhecimento, montarConversa, montarCorrecoes, montarRefazer, perguntaDaVez, tirarCumprimentoRepetido, vezesPendentes,
+  ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, QUIETO_MS, QUIETO_RESPONDE_MS, VALIDADE_MS, comAutomaticas, custoAtendente, decidirEnvio, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho, valoresDoPedido,
+  montarConhecimento, montarConversa, montarCorrecoes, montarRefazer, perguntaDaVez, textosAutomaticos, tirarCumprimentoRepetido, vezesPendentes,
   type Assunto, type DadosDaCasa, type DiaPublicado, type Envio, type MarmitaDoDia, type ModoIA, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
 } from "@/lib/wpp-atendente";
 import { mascarar, semMeioEmoji } from "@/lib/wpp-estudo";
@@ -291,7 +291,7 @@ export async function refazerResposta(
  * novo na hora (alguém da equipe ou o próprio cliente pode ter escrito enquanto
  * a IA pensava). Devolve o que guardar no rascunho.
  */
-type CfgEnvio = { assuntos: Assunto[]; avisaEspera: boolean; maxEnvios?: number };
+type CfgEnvio = { assuntos: Assunto[]; avisaEspera: boolean; maxEnvios?: number; /** Textos que o WhatsApp do celular manda sozinho (textosAutomaticos). */ automaticos?: Set<string> };
 type ItemFila = { chave: string; telefone: string; nome: string | null; vez: Vez };
 
 /** Lê a conversa de novo, na hora, e decide outra vez se esta resposta ainda pode ir. */
@@ -299,7 +299,9 @@ async function conferirAntesDeEnviar(admin: Admin, emp: string, item: Pick<ItemF
   const { data, error } = await admin.from("whatsapp_mensagens").select(CAMPOS_MSG)
     .eq("empresa_id", emp).gte("criado_em", new Date(Date.now() - 25 * 3600_000).toISOString()).like("telefone", `%${item.chave.slice(-8)}`).order("criado_em").limit(1000);
   if (error) return { enviar: false, motivo: "Não deu pra conferir a conversa antes de enviar." };
-  const conversa = semEcoDaIA(((data as LinhaMsg[] | null) ?? []).filter((m) => foneChave(m.telefone) === item.chave && !naoChegou(m))).map(paraConversa);
+  const lida = semEcoDaIA(((data as LinhaMsg[] | null) ?? []).filter((m) => foneChave(m.telefone) === item.chave && !naoChegou(m))).map(paraConversa);
+  // A saudação automática pode ter chegado só agora, enquanto a IA pensava.
+  const conversa = comAutomaticas(lida, new Set([...(cfg.automaticos ?? []), ...textosAutomaticos([lida])]));
   // Sem a própria mensagem do cliente na leitura, a conferência não vale: não envia.
   if (!conversa.some((m) => m.id === item.vez.ultima.id)) return { enviar: false, motivo: "Não deu pra conferir a conversa antes de enviar." };
   return decidirEnvio({ rascunho, vez: item.vez, conversa, agora: Date.now(), assuntos: cfg.assuntos, avisaEspera: cfg.avisaEspera, maxEnvios: cfg.maxEnvios });
@@ -387,6 +389,11 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
     porFone.set(k, g);
   }
 
+  // Saudação que o WhatsApp do celular manda sozinho não é alguém da equipe.
+  const automaticos = textosAutomaticos([...porFone.values()].map((g) => g.msgs));
+  for (const g of porFone.values()) g.msgs = comAutomaticas(g.msgs, automaticos);
+  cfgEnvio.automaticos = automaticos;
+
   const fila: ItemFila[] = [];
   for (const [chave, g] of porFone) {
     if (soTelefones && !soTelefones.has(chave)) continue;
@@ -471,7 +478,7 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
       const pendente = anota ? resumoPendente(item.chave) : null;
       // Confirmação é regra do sistema, não opinião da IA: há um resumo enviado esperando, a última mensagem
       // da loja pediu o SIM, e o cliente respondeu só com o aceite (sem mudar nem perguntar nada). Nem chama a IA.
-      const ultimaDaLoja = [...item.vez.contexto].reverse().find((m) => m.direcao === "saida");
+      const ultimaDaLoja = [...item.vez.contexto].reverse().find((m) => m.direcao === "saida" && m.origem !== "automatica");
       const confirma = responde && !!pendente && esperaSim(ultimaDaLoja?.texto) && pareceSim(perguntaDaVez(item.vez));
       let paraPedido: string | null = null;
       if (agoraPedir && !confirma) {

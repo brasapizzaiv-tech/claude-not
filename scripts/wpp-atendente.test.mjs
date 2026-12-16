@@ -6,7 +6,7 @@ import {
   vezesPendentes, contaComoMensagem, textoDaMensagem, diasPorExtenso, montarConhecimento, montarConversa,
   instrucoesAtendente, lerRascunho, custoAtendente, resumoRascunhos, perguntaDaVez, respostasDaEquipe, ESQUEMA_ATENDENTE, ASSUNTOS,
   decidirEnvio, montarCorrecoes, montarCardapioDoDia, lerAssuntosLiberados, lerModoIA, ASSUNTOS_SEGUROS, MAX_ENVIOS_DIA, MAX_CORRECOES,
-  montarRefazer, MAX_EXPLICACAO, QUIETO_RESPONDE_MS, conversaEmAndamento, tirarCumprimentoRepetido,
+  montarRefazer, MAX_EXPLICACAO, QUIETO_RESPONDE_MS, conversaEmAndamento, tirarCumprimentoRepetido, textosAutomaticos, comAutomaticas,
 } from "../src/lib/wpp-atendente.ts";
 
 // Sábado 13/12/2026, 19:00 em São Paulo = 22:00 UTC.
@@ -514,4 +514,45 @@ test("pergunta que ficou sem resposta porque o cliente escreveu mais vai marcada
   assert.match(t, /Cliente: oi\n/);
   assert.match(t, /Cliente \(a loja ainda não respondeu\): qual o valor do rodizio\?/);
   assert.match(instrucoesAtendente("Brasa"), /a loja ainda não respondeu/);
+});
+
+// --------------------------------- saudação automática do celular (16/12/2026)
+
+const SAUDACAO = "Olá! Aqui é a Brasa Restaurante e Pizzaria. Agora nossos pedidos de delivery e retirada são feitos pelo nosso app: www.exemplo.com.br/pedir";
+const cel = (em, texto) => ({ ...loja(em, texto), origem: "celular" });
+const seg = (n) => BASE + n * 1000;
+const decideReal = (conversa, agora) => {
+  const marcada = comAutomaticas(conversa, textosAutomaticos([conversa]));
+  const vez = vezesPendentes(marcada, { depoisDe: 0, agora, quietoMs: QUIETO_RESPONDE_MS }).pop();
+  return { vez, r: vez && decidirEnvio({ rascunho: { assunto: "horario", acao: "responder", resposta: "Abrimos às 11h." }, vez, conversa: marcada, agora, assuntos: ["horario"], avisaEspera: true }) };
+};
+
+test("o caso de 16/12: a saudação do celular não cala a atendente", () => {
+  const { vez, r } = decideReal([cli(seg(0), "Boa noite"), cel(seg(5), SAUDACAO), cli(seg(8), "qual o horário amanhã?")], seg(20));
+  assert.equal(vez.mensagens.length, 2, "as duas mensagens juntas");
+  assert.equal(r.enviar, true);
+  const t = montarConversa(vez, { nome: "Ana", agora: seg(20), situacao: "x", pedidos: [] });
+  assert.match(t, /## Saudação automática[\s\S]*Aqui é a Brasa[\s\S]*## Mensagens novas/);
+  assert.doesNotMatch(t, /já está em andamento/);
+});
+
+test("a saudação gravada antes da mensagem do cliente também é reconhecida", () => {
+  const { r } = decideReal([cel(seg(0), SAUDACAO), cli(seg(2), "vocês abrem amanhã?")], seg(20));
+  assert.equal(r.enviar, true);
+});
+
+test("gente da equipe continua mandando: curta, demorada ou no meio da conversa", () => {
+  const curta = decideReal([cli(seg(0), "oi"), cel(seg(4), "Boa noite, tudo bem?"), cli(seg(8), "abrem amanhã?")], seg(20));
+  assert.equal(curta.r.enviar, false);
+  const demorada = decideReal([cli(seg(0), "oi"), cel(seg(60), SAUDACAO), cli(seg(70), "abrem amanhã?")], seg(90));
+  assert.equal(demorada.r.enviar, false);
+  const noMeio = decideReal([cli(seg(0), "oi"), cel(seg(60), "Oi!"), cli(seg(100), "me manda o rodízio"), cel(seg(103), SAUDACAO), cli(seg(110), "abrem amanhã?")], seg(130));
+  assert.equal(noMeio.r.enviar, false);
+});
+
+test("o mesmo texto já reconhecido numa conversa vale nas outras, e não aparece como resposta da equipe", () => {
+  const textos = textosAutomaticos([[cli(seg(0), "oi"), cel(seg(1), SAUDACAO)]]);
+  const outra = comAutomaticas([cli(seg(0), "oi"), cel(seg(40), SAUDACAO), cel(seg(50), "Já te respondo")], textos);
+  assert.deepEqual(outra.map((m) => m.origem ?? null), [null, "automatica", "celular"]);
+  assert.deepEqual(respostasDaEquipe(outra, seg(0)).map((m) => m.texto), ["Já te respondo"]);
 });

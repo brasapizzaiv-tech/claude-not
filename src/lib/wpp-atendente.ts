@@ -58,7 +58,7 @@ export type MsgConversa = {
   tipo: string | null;      // text, image, audio, button... (payload.tipo)
   em: number;               // ms
   modelo?: string | null;   // saída por modelo aprovado (aviso automático, campanha)
-  /** De onde saiu a mensagem da loja: "celular" (equipe), "ia" (a atendente) ou vazio (sistema). */
+  /** De onde saiu a mensagem da loja: "celular" (equipe), "automatica" (saudação do WhatsApp Business, ver comAutomaticas), "ia" (a atendente) ou vazio (sistema). */
   origem?: string | null;
   /** Mensagem da atendente só avisando que a equipe vai continuar. */
   espera?: boolean;
@@ -94,6 +94,8 @@ export type Vez = {
   contexto: MsgConversa[];    // o que veio antes (dos dois lados), mais antigo primeiro
   /** É a última vez da conversa e a loja ainda não respondeu depois dela. */
   aberta: boolean;
+  /** A saudação automática do celular que saiu junto com estas mensagens. */
+  saudacao?: string | null;
 };
 
 export const QUIETO_MS = 90_000;          // espera o cliente parar de digitar (só rascunho: ninguém está esperando)
@@ -133,10 +135,12 @@ export function vezesPendentes(
     const contexto = ord
       .filter((m) => m.em < lote[0].em && lote[0].em - m.em <= CONTEXTO_MS && (m.direcao === "saida" || contaComoMensagem(m)))
       .slice(-CONTEXTO_MAX);
-    vezes.push({ mensagens: lote, ultima, deEm: lote[0].em, ateEm: ultima.em, contexto, aberta });
+    const saudacao = ord.find((m) => m.origem === "automatica" && m.em >= lote[0].em - 60_000 && m.em <= ultima.em + 60_000)?.texto ?? null;
+    vezes.push({ mensagens: lote, ultima, deEm: lote[0].em, ateEm: ultima.em, contexto, aberta, saudacao });
   };
 
   for (const m of ord) {
+    if (m.origem === "automatica") continue; // a saudação do celular não é resposta
     if (m.direcao === "saida") {
       if (atual.length > 0) fechar(false);
       continue;
@@ -161,10 +165,39 @@ export function respostasDaEquipe(msgs: MsgConversa[], ateEm: number, janelaMs =
     if (m.em > ateEm + janelaMs) break;
     if (m.direcao === "entrada") { if (contaComoMensagem(m)) break; continue; }
     // O que a própria atendente mandou não é resposta da equipe.
-    if (!m.modelo && m.origem !== "ia") out.push(m);
+    if (!m.modelo && m.origem !== "ia" && m.origem !== "automatica") out.push(m);
   }
   return out;
 }
+
+// ------------------------------------------------ a saudação automática do celular
+
+// O WhatsApp Business do celular manda sozinho a saudação ("Olá! Aqui é...") e a
+// mensagem de ausência. Elas chegam aqui iguais ao que a equipe digita, e a
+// atendente se calava por uma hora em toda conversa nova (16/12/2026). Medido em
+// 38 saudações de verdade: saem até 3 s antes ou depois da mensagem do cliente.
+const AUTO_PERTO_MS = 5_000;
+const AUTO_LETRAS = 80;                  // ninguém digita isso em 5 s
+const AUTO_SILENCIO_MS = 30 * 60_000;    // e a conversa estava parada (senão pode ser resposta pronta da equipe)
+
+/** Os textos que a loja mandou do celular rápido demais para ser uma pessoa, no começo de uma conversa. */
+export function textosAutomaticos(conversas: MsgConversa[][]): Set<string> {
+  const out = new Set<string>();
+  for (const msgs of conversas) {
+    for (const s of msgs) {
+      const texto = String(s.texto ?? "").trim();
+      if (s.direcao !== "saida" || s.origem !== "celular" || texto.length < AUTO_LETRAS) continue;
+      const abriu = msgs.some((c) => c.direcao === "entrada" && Math.abs(c.em - s.em) <= AUTO_PERTO_MS
+        && !msgs.some((x) => x !== s && x.em < Math.min(c.em, s.em) - AUTO_PERTO_MS && x.em >= c.em - AUTO_SILENCIO_MS));
+      if (abriu) out.add(texto);
+    }
+  }
+  return out;
+}
+
+/** A conversa com as mensagens automáticas do celular marcadas: não contam como resposta da equipe. */
+export const comAutomaticas = (msgs: MsgConversa[], textos: Set<string>): MsgConversa[] =>
+  textos.size === 0 ? msgs : msgs.map((m) => (m.direcao === "saida" && m.origem === "celular" && textos.has(String(m.texto ?? "").trim()) ? { ...m, origem: "automatica" } : m));
 
 // ---------------------------------------------------------------- responder de verdade
 
@@ -199,7 +232,7 @@ export function decidirEnvio(p: {
   if (!espera && !p.assuntos.includes(r.assunto)) return { enviar: false, motivo: `O assunto "${rotuloAssunto(r.assunto)}" não está liberado para ela responder sozinha.` };
   if (!r.resposta.trim()) return { enviar: false, motivo: "Ela não escreveu resposta." };
   const depois = conversa.filter((m) => m.em > vez.ateEm);
-  if (!vez.aberta || depois.some((m) => m.direcao === "saida")) return { enviar: false, motivo: "A loja já tinha respondido." };
+  if (!vez.aberta || depois.some((m) => m.direcao === "saida" && m.origem !== "automatica")) return { enviar: false, motivo: "A loja já tinha respondido." };
   if (depois.some((m) => contaComoMensagem(m))) return { enviar: false, motivo: "O cliente escreveu de novo antes de ela responder." };
   if (agora - vez.ateEm > FRESCA_MS) return { enviar: false, motivo: "A mensagem já tinha mais de 20 minutos." };
   const daEquipe = conversa.filter((m) => m.direcao === "saida" && m.origem === "celular");
@@ -497,7 +530,7 @@ const ROTULO_STATUS: Record<string, string> = {
 const ANDAMENTO_MS = 4 * 3600_000;
 /** A loja (a atendente ou alguém da equipe) já falou com este cliente nas últimas horas: é a mesma conversa. */
 export const conversaEmAndamento = (vez: Pick<Vez, "contexto" | "deEm">): boolean =>
-  vez.contexto.some((m) => m.direcao === "saida" && !m.modelo && vez.deEm - m.em <= ANDAMENTO_MS);
+  vez.contexto.some((m) => m.direcao === "saida" && !m.modelo && m.origem !== "automatica" && vez.deEm - m.em <= ANDAMENTO_MS);
 
 const CUMPRIMENTO = /^(?:oi+e?|ol[áa]|opa|bom dia|boa tarde|boa noite)(?![\p{L}])/iu;
 // Depois de "Oi, ": uma palavra só e pontuação é o nome da pessoa ("Oi, Ana!"), menos estas.
@@ -553,18 +586,21 @@ export function montarConversa(vez: Vez, ctx: { nome: string | null; agora: numb
   if (ctx.paraPedido) L.push(ctx.paraPedido, "");
   L.push("## Conversa até aqui (mais antiga primeiro)");
   if (vez.contexto.length === 0) L.push("(nada nas últimas 24 horas)");
-  const ultimaDaLoja = vez.contexto.reduce((x, m, i) => (m.direcao === "saida" ? i : x), -1);
+  const ultimaDaLoja = vez.contexto.reduce((x, m, i) => (m.direcao === "saida" && m.origem !== "automatica" ? i : x), -1);
   for (const [i, m] of vez.contexto.entries()) {
     if (m.direcao === "entrada") L.push(`[${quando(m.em)}] Cliente${i > ultimaDaLoja ? " (a loja ainda não respondeu)" : ""}: ${textoDaMensagem(m)}`);
     else if (m.modelo) L.push(`[${quando(m.em)}] Loja (mensagem automática do sistema, modelo "${m.modelo}")`);
     else {
-      const quem = m.origem === "ia" ? "Loja (você, a atendente virtual)" : m.origem === "celular" ? "Loja (pessoa da equipe, pelo celular)" : "Loja";
+      const quem = m.origem === "ia" ? "Loja (você, a atendente virtual)" : m.origem === "celular" ? "Loja (pessoa da equipe, pelo celular)" : m.origem === "automatica" ? "Loja (saudação automática do WhatsApp, não foi uma pessoa)" : "Loja";
       L.push(`[${quando(m.em)}] ${quem}: ${String(m.texto ?? "").trim().slice(0, 1500) || "[mensagem sem texto]"}`);
     }
   }
   L.push("");
   if (conversaEmAndamento(vez)) {
     L.push("## Esta conversa já está em andamento", "A loja já falou com este cliente há pouco (veja acima). Continue de onde parou: vá direto à resposta, sem \"oi\", sem cumprimento, sem se apresentar e sem começar pelo nome do cliente, mesmo que o jeito da casa ou os exemplos comecem com um cumprimento. Use o que já foi dito e não pergunte de novo o que o cliente já respondeu.", "");
+  }
+  if (vez.saudacao?.trim()) {
+    L.push("## Saudação automática", "O WhatsApp da loja acabou de mandar sozinho, para este cliente, a mensagem abaixo. Não foi uma pessoa: responda você. Não repita o que ela já diz; se o cliente só cumprimentou, seja bem curta.", vez.saudacao.trim().slice(0, 800), "");
   }
   L.push("## Mensagens novas do cliente (é a estas que você responde)");
   for (const m of vez.mensagens) L.push(`[${quando(m.em)}] Cliente: ${textoDaMensagem(m)}`);
