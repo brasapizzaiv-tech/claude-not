@@ -24,7 +24,7 @@ export default async function ContasColabPage({ params }: { params: Promise<{ to
   const admin = createAdminClient();
   const { data } = await buscarTodas<Record<string, unknown>>((de, ate) => admin
     .from("lancamentos")
-    .select("id, nota_id, data, lancamento_em, descricao, valor, vencimento, pago, pago_em, banco, forma_pagamento, origem, ajuste, categoria_id, dre_categorias(nome, tipo), fornecedores(nome)")
+    .select("id, nota_id, grupo_id, data, lancamento_em, descricao, valor, vencimento, pago, pago_em, banco, forma_pagamento, origem, ajuste, categoria_id, dre_categorias(nome, tipo), fornecedores(nome)")
     .eq("empresa_id", colab.empresaId)
     .eq("pago", false)
     .order("vencimento", { ascending: true, nullsFirst: false }).order("id").range(de, ate)).then((data) => ({ data }));

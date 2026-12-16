@@ -408,7 +408,7 @@ Menu Estoque e compras. Precisa da permissão "Notas Fiscais".
 
 **Como fazer:**
 1. Tipo "Mercadoria" ou "Serviço" (serviço pede a categoria; "Usar sempre esta categoria" fixa para o fornecedor).
-2. Confira fornecedor, vencimento e "Competência (mês)". Boleto com custas/desconto: "Valor do boleto" e "Salvar valor do boleto". Parcelado: "Dividir em" e "Salvar parcelamento".
+2. Confira fornecedor, vencimento e "Competência (mês)". Boleto com custas/desconto: "Valor do boleto" e "Salvar valor do boleto". Um boleto que paga duas ou mais notas do mesmo fornecedor: escreva o valor do boleto inteiro; se ele fecha com a soma, a tela avisa "Este boleto parece juntar…" e é só clicar em "Juntar num boleto só" (ou abra "Este boleto paga mais de uma nota?" e marque as notas). Vira uma conta só no Contas a pagar; "Separar as notas" desfaz. Parcelado: "Dividir em" e "Salvar parcelamento".
 3. Itens: vincule ao produto, preencha "Por un." quando vem em caixa/fardo (ou o total que veio) e para quem é (casa, sócios ou funcionário). Ajuste a data de entrada se entregaram em outro dia.
 4. "Lançar no financeiro". "Cruzar com pedido" → "Vincular". Nota sem itens: "Manifestar e baixar completa".
 5. Arquivo da nota (no alto da tela): "Copiar chave" copia a chave de acesso (44 números); "Baixar XML" baixa o arquivo para mandar à contabilidade; "Ver e imprimir a nota" abre a nota inteira (emitente, itens, impostos, parcelas, transporte) e "Imprimir ou salvar em PDF".

@@ -181,7 +181,8 @@ export type NotaFiscal = {
   emit_nome: string | null;
   dest_cnpj: string | null;
   valor: number;
-  valor_boleto: number | null; // valor cobrado no boleto (com custas/juros)
+  valor_boleto: number | null; // valor cobrado no boleto (com custas/juros); em boleto junto, a parte desta nota
+  boleto_grupo?: string | null; // notas pagas pelo mesmo boleto têm o mesmo valor aqui (0366)
   data_emissao: string | null;
   vencimento: string | null;
   fornecedor_id: string | null;

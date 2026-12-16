@@ -16,6 +16,9 @@ import {
 import { Combobox } from "@/components/combobox";
 import { avisar, confirmar } from "@/components/dialogo";
 import { dataBR, numeroBR } from "@/lib/format";
+import { listaDeNotas, notasDoMesmoBoleto, type NotaIrma } from "@/lib/boleto-junto";
+import { juntarBoletoDasNotas } from "../actions";
+import { BoletoJunto, perguntarJuntar } from "./boleto-junto";
 
 const campo =
   "campo";
@@ -43,6 +46,8 @@ export function LancamentoNota({
   valorNota,
   valorBoleto,
   semConta = false,
+  numero = null,
+  irmas = [],
 }: {
   notaId: string;
   situacao: string;
@@ -60,6 +65,9 @@ export function LancamentoNota({
   valorNota: number;
   valorBoleto: number | null;
   semConta?: boolean; // marcada como lançada, mas sem conta a pagar ligada
+  numero?: string | null;
+  /** Outras notas do fornecedor que podem estar no mesmo boleto (0366). */
+  irmas?: NotaIrma[];
 }) {
   const router = useRouter();
   const [proc, start] = useTransition();
@@ -72,8 +80,12 @@ export function LancamentoNota({
   const [catSel, setCatSel] = useState(dreCategoriaId ?? "");
   const temParcelas = parcelas.length > 1;
   const [parcelar, setParcelar] = useState(temParcelas);
+  // Boleto de várias notas: o campo mostra o boleto inteiro (a nota guarda só a parte dela).
+  const juntas = irmas.filter((n) => n.junta);
+  const somaNotas = juntas.reduce((s, n) => s + n.valor, valorNota);
+  const emCampo = (v: number | null) => (v != null ? Number(v).toFixed(2).replace(".", ",") : "");
   const [boleto, setBoleto] = useState(
-    valorBoleto != null ? String(Number(valorBoleto).toFixed(2)).replace(".", ",") : "",
+    emCampo(juntas.length > 0 ? juntas.reduce((s, n) => s + (n.valorBoleto ?? n.valor), valorBoleto ?? valorNota) : valorBoleto),
   );
   const [msgBoleto, setMsgBoleto] = useState<string | null>(null);
 
@@ -123,19 +135,28 @@ export function LancamentoNota({
     setMsgBoleto(null);
     const v = num(boleto);
     start(async () => {
+      // O valor fecha com a soma de duas notas: é o mesmo boleto? (sem isso ele
+      // entrava inteiro em cada nota e a conta aparecia duas vezes)
+      const parecem = juntas.length === 0 ? notasDoMesmoBoleto(v, { valor: valorNota }, irmas) : [];
+      if (parecem.length > 0 && (await perguntarJuntar(numero, valorNota, v, parecem, "Se não for o mesmo boleto, cancele: o valor fica só nesta nota."))) {
+        const j = await juntarBoletoDasNotas([notaId, ...parecem.map((n) => n.id)], v, venc || null);
+        setMsgBoleto(j.ok ? `✓ Boleto de ${moeda(v)} juntando ${listaDeNotas([numero, ...parecem.map((n) => n.numero)])}.` : (j.erro ?? "Não consegui juntar as notas."));
+        router.refresh();
+        return;
+      }
       const r = await definirValorBoleto(notaId, v > 0 ? v : null);
       setMsgBoleto(
         r.erro
           ? r.erro
           : v > 0
             ? `✓ Boleto de ${moeda(v)} salvo${
-                Math.abs(v - valorNota) >= 0.01
-                  ? ` — diferença de ${moeda(Math.abs(v - valorNota))} ${
-                      v > valorNota ? "em custas" : "de desconto"
+                Math.abs(v - somaNotas) >= 0.01
+                  ? ` — diferença de ${moeda(Math.abs(v - somaNotas))} ${
+                      v > somaNotas ? "em custas" : "de desconto"
                     } vai para Despesas Bancárias`
                   : ""
               }.`
-            : "✓ Voltou a valer o valor da nota.",
+            : juntas.length > 0 ? "✓ Voltou a valer a soma das notas." : "✓ Voltou a valer o valor da nota.",
       );
       router.refresh();
     });
@@ -382,7 +403,8 @@ export function LancamentoNota({
             <input
               inputMode="decimal"
               value={boleto}
-              placeholder={String(valorNota.toFixed(2)).replace(".", ",")}
+              aria-label="Valor do boleto"
+              placeholder={emCampo(somaNotas)}
               onChange={(e) => setBoleto(e.target.value)}
               className={`${campo} w-32 text-right`}
             />
@@ -398,26 +420,26 @@ export function LancamentoNota({
               <button disabled={proc}
                 type="button"
                 onClick={() => {
-                  setBoleto("");
+                  setBoleto(juntas.length > 0 ? emCampo(somaNotas) : "");
                   start(async () => {
-                    await definirValorBoleto(notaId, null);
-                    setMsgBoleto("✓ Voltou a valer o valor da nota.");
+                    const r = await definirValorBoleto(notaId, null);
+                    setMsgBoleto(r.erro ? r.erro : juntas.length > 0 ? "✓ Voltou a valer a soma das notas." : "✓ Voltou a valer o valor da nota.");
                     router.refresh();
                   });
                 }}
                 className="btn-mini"
               >
-                Usar o valor da nota
+                {juntas.length > 0 ? "Usar a soma das notas" : "Usar o valor da nota"}
               </button>
             )}
           </div>
           <p className="mt-1 text-mini text-texto-suave">
-            Nota: {moeda(valorNota)}
-            {num(boleto) > 0 && Math.abs(num(boleto) - valorNota) >= 0.01 && (
+            {juntas.length > 0 ? `${juntas.length + 1} notas` : "Nota"}: {moeda(somaNotas)}
+            {num(boleto) > 0 && Math.abs(num(boleto) - somaNotas) >= 0.01 && (
               <>
                 {" · "}
-                {num(boleto) > valorNota ? "custas" : "desconto"} de{" "}
-                <b>{moeda(Math.abs(num(boleto) - valorNota))}</b> (vai para
+                {num(boleto) > somaNotas ? "custas" : "desconto"} de{" "}
+                <b>{moeda(Math.abs(num(boleto) - somaNotas))}</b> (vai para
                 Despesas Bancárias, sem mexer no CMV)
               </>
             )}
@@ -425,6 +447,19 @@ export function LancamentoNota({
           {msgBoleto && (
             <p role="status" className="mt-1 text-mini text-texto-suave">{msgBoleto}</p>
           )}
+          <BoletoJunto
+            notaId={notaId}
+            numero={numero}
+            valorNota={valorNota}
+            irmas={irmas}
+            total={num(boleto)}
+            vencimento={venc || null}
+            aoMudar={(msg, valorCampo) => {
+              setMsgBoleto(msg);
+              // Separou: o campo volta a ser o desta nota (a parte dela, com as custas se estavam aqui).
+              setBoleto(emCampo(valorCampo ?? valorBoleto));
+            }}
+          />
         </div>
       )}
 

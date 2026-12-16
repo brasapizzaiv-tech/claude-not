@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { nomeDoBoletoJunto } from "@/lib/boleto-junto";
 
 export type FiltroContas = {
   status?: string; // "aberto" (padrão) | "pagas" | "todas"
@@ -18,6 +19,10 @@ export type LinhaConta = {
   id: string;
   ids?: string[]; // lançamentos agrupados neste boleto (nota) — para pagar juntos
   nota_id?: string | null;
+  /** Boleto de várias notas (0366): as contas delas têm o mesmo grupo. */
+  grupo_id?: string | null;
+  /** As notas pagas por este boleto (preenchido ao agrupar). */
+  notas?: string[];
   /** Conta "Compra conferida": o pedido de onde ela veio (para ligar a um pagamento em dinheiro já feito). */
   pedido_id?: string | null;
   data: string | null;          // competência (mês da despesa)
@@ -42,23 +47,28 @@ export type LinhaConta = {
 };
 
 // Agrupa os lançamentos de uma MESMA nota + vencimento (= um boleto) numa linha
-// só, somando o valor. Usado só na TELA de Contas a pagar (o relatório da
+// só, somando o valor. Boleto que paga várias notas (0366) também é uma linha
+// só. Usado só na TELA de Contas a pagar (o relatório da
 // contabilidade continua detalhado por categoria).
 export function agruparContas(linhas: LinhaConta[]): LinhaConta[] {
   const grupos = new Map<string, LinhaConta>();
   const cats = new Map<string, Set<string>>();
+  const nomes = new Map<string, (string | null)[]>();
   // O ajuste entra por último para a linha do boleto herdar a descrição da nota.
   for (const l of [...linhas].sort((a, b) => Number(!!a.ajuste) - Number(!!b.ajuste))) {
     const key =
-      l.nota_id && l.origem === "nota"
+      l.nota_id && l.origem === "nota" && l.grupo_id
+        ? `boleto|${l.grupo_id}|${l.pago ? "1" : "0"}`
+        : l.nota_id && l.origem === "nota"
         ? `nota|${l.nota_id}|${l.vencimento ?? ""}|${l.pago ? "1" : "0"}`
         : `lanc|${l.id}`;
     const custas = l.ajuste ? Number(l.valor) : 0;
     // Forma e banco também: "cartão" acha as pagas no cartão de crédito.
     const texto = [l.descricao, l.fornecedores?.nome, l.dre_categorias?.nome, l.forma_pagamento, l.banco].filter(Boolean).join(" ");
+    if (!l.ajuste) nomes.set(key, [...(nomes.get(key) ?? []), l.descricao]);
     const g = grupos.get(key);
     if (!g) {
-      grupos.set(key, { ...l, ids: [l.id], custas, texto_busca: texto });
+      grupos.set(key, { ...l, ids: [l.id], notas: l.nota_id ? [l.nota_id] : [], custas, texto_busca: texto });
       // O ajuste (custas do boleto) não conta como "categoria" da linha.
       cats.set(
         key,
@@ -68,6 +78,7 @@ export function agruparContas(linhas: LinhaConta[]): LinhaConta[] {
       g.valor = Math.round((Number(g.valor) + Number(l.valor)) * 100) / 100;
       g.custas = Math.round(((g.custas ?? 0) + custas) * 100) / 100;
       g.ids!.push(l.id);
+      if (l.nota_id && !g.notas!.includes(l.nota_id)) g.notas!.push(l.nota_id);
       g.texto_busca = `${g.texto_busca ?? ""} ${texto}`;
       if (!l.ajuste && l.dre_categorias?.nome)
         cats.get(key)!.add(l.dre_categorias.nome);
@@ -75,8 +86,9 @@ export function agruparContas(linhas: LinhaConta[]): LinhaConta[] {
   }
   // Categoria mostrada: única se só tem uma; senão "Vários itens".
   for (const [key, g] of grupos) {
-    const nomes = [...(cats.get(key) ?? [])];
-    if (nomes.length > 1) g.dre_categorias = { nome: "Vários itens", tipo: "despesa" };
+    if (g.notas!.length > 1) g.descricao = nomeDoBoletoJunto(nomes.get(key) ?? []) || g.descricao;
+    const categorias = [...(cats.get(key) ?? [])];
+    if (categorias.length > 1) g.dre_categorias = { nome: "Vários itens", tipo: "despesa" };
   }
   return [...grupos.values()];
 }
@@ -95,7 +107,7 @@ export async function consultarContas(f: FiltroContas): Promise<LinhaConta[]> {
     let q = supabase
       .from("lancamentos")
       .select(
-        "id, nota_id, pedido_id, data, emissao, lancamento_em, descricao, valor, vencimento, pago, pago_em, banco, forma_pagamento, origem, ajuste, categoria_id, dre_categorias(nome, tipo), fornecedores(nome)",
+        "id, nota_id, grupo_id, pedido_id, data, emissao, lancamento_em, descricao, valor, vencimento, pago, pago_em, banco, forma_pagamento, origem, ajuste, categoria_id, dre_categorias(nome, tipo), fornecedores(nome)",
       );
 
     if (f.status === "pagas") q = q.eq("pago", true);

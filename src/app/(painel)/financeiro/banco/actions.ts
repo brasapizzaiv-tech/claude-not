@@ -207,12 +207,35 @@ export async function gerarVariasDaCategoria(itens: { transacaoId: string; categ
   return falhas ? { ok: true, erro: `${falhas} não foram lançadas (já estavam conciliadas?). Confira a lista.` } : { ok: true };
 }
 
+// O extrato aponta para um lançamento só, mas o boleto pode ser vários: a
+// mercadoria e as custas, categorias diferentes ou mais de uma nota (0366).
+// Quando o boleto inteiro fecha com o que saiu do banco, ele todo foi pago;
+// antes só o principal era marcado e o resto ficava em aberto.
+async function lancamentosDoBoleto(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  lancamentoId: string,
+  valorDoBanco: number | null | undefined,
+): Promise<string[]> {
+  const { data: l } = await supabase.from("lancamentos").select("nota_id, vencimento, grupo_id").eq("id", lancamentoId).maybeSingle();
+  if (!l || (!l.grupo_id && !l.nota_id)) return [lancamentoId];
+  let q = supabase.from("lancamentos").select("id, valor");
+  if (l.grupo_id) q = q.eq("grupo_id", l.grupo_id as string);
+  else {
+    q = q.eq("nota_id", l.nota_id as string);
+    q = l.vencimento ? q.eq("vencimento", l.vencimento as string) : q.is("vencimento", null);
+  }
+  const { data } = await q;
+  const partes = (data as { id: string; valor: number }[]) ?? [];
+  const soma = partes.reduce((s, p) => s + Number(p.valor), 0);
+  return partes.length > 1 && Math.abs(soma - Math.abs(Number(valorDoBanco ?? 0))) < 0.01 ? partes.map((p) => p.id) : [lancamentoId];
+}
+
 export async function conciliar(transacaoId: string, lancamentoId: string) {
   await exigirAcesso("/financeiro");
   const supabase = await createClient();
   const { data: t } = await supabase
     .from("transacoes_banco")
-    .select("data, descricao, banco")
+    .select("data, valor, descricao, banco")
     .eq("id", transacaoId)
     .maybeSingle();
   await supabase
@@ -220,11 +243,12 @@ export async function conciliar(transacaoId: string, lancamentoId: string) {
     .update({ lancamento_id: lancamentoId })
     .eq("id", transacaoId);
   // Conciliou = o dinheiro saiu/entrou no banco → marca a conta como paga.
+  const doBoleto = await lancamentosDoBoleto(supabase, lancamentoId, t?.valor as number | undefined);
   await supabase
     .from("lancamentos")
     .update({ pago: true, pago_em: (t?.data as string) ?? null })
-    .eq("id", lancamentoId);
-  await carimbarOrigem(supabase, [lancamentoId], t ?? {});
+    .in("id", doBoleto);
+  await carimbarOrigem(supabase, doBoleto, t ?? {});
   revalidatePath("/financeiro/banco");
   revalidatePath("/financeiro/contas");
   const aviso = await avisoDaSoma(supabase, lancamentoId);
@@ -289,18 +313,19 @@ export async function conciliarVarias(
     if (!p.lancamentoId) continue;
     const { data: t } = await supabase
       .from("transacoes_banco")
-      .select("data, descricao, banco")
+      .select("data, valor, descricao, banco")
       .eq("id", p.transacaoId)
       .maybeSingle();
     await supabase
       .from("transacoes_banco")
       .update({ lancamento_id: p.lancamentoId })
       .eq("id", p.transacaoId);
+    const doBoleto = await lancamentosDoBoleto(supabase, p.lancamentoId, t?.valor as number | undefined);
     await supabase
       .from("lancamentos")
       .update({ pago: true, pago_em: (t?.data as string) ?? null })
-      .eq("id", p.lancamentoId);
-    await carimbarOrigem(supabase, [p.lancamentoId], t ?? {});
+      .in("id", doBoleto);
+    await carimbarOrigem(supabase, doBoleto, t ?? {});
   }
   revalidatePath("/financeiro/banco");
   revalidatePath("/financeiro/contas");

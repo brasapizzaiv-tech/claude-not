@@ -13,9 +13,11 @@ import { ItemDestino } from "./item-destino";
 import { ItemTamanho } from "./item-tamanho";
 import { EntradaNota } from "./entrada-nota";
 import { LancamentoNota } from "./lancamento";
+import { notasParaOMesmoBoleto } from "./irmas";
 import { ParcelasEditor } from "./parcelas-editor";
 import { ArquivoNota } from "./arquivo-nota";
 import { ehChaveDeAcesso } from "@/lib/nfe-espelho";
+import { listaDeNotas } from "@/lib/boleto-junto";
 
 // A "baixa completa" pode tentar buscar o XML por alguns segundos.
 export const maxDuration = 60;
@@ -54,6 +56,11 @@ export default async function NotaDetalhePage({
   const lancadaEm = (lancs as { lancamento_em: string | null }[] | null)?.[0]?.lancamento_em ?? null;
   const semConta = ((notaData as { situacao?: string }).situacao === "lancada") && (qtdLanc ?? 0) === 0;
   const nota = notaData as NotaFiscal;
+
+  // Outras notas do fornecedor que podem estar no mesmo boleto (0366).
+  const irmas = await notasParaOMesmoBoleto(supabase, nota);
+  const juntas = irmas.filter((n) => n.junta);
+  const boletoInteiro = juntas.reduce((s, n) => s + (n.valorBoleto ?? n.valor), Number(nota.valor_boleto ?? nota.valor));
 
   // O arquivo XML da nota está guardado? (0365) Só a existência: o arquivo em
   // si só é lido em "Baixar XML" e em "Ver e imprimir a nota".
@@ -174,7 +181,9 @@ export default async function NotaDetalhePage({
           ? `semana de ${dataBR(nota.data_emissao)} a ${dataBR(new Date(new Date(`${nota.data_emissao}T12:00:00Z`).getTime() + 6 * 864e5).toISOString().slice(0, 10))}`
           : nota.data_emissao ? dataBR(nota.data_emissao) : "—"} ·{" "}
         {moeda(Number(nota.valor))}
-        {nota.valor_boleto != null
+        {juntas.length > 0
+          ? ` · boleto ${moeda(boletoInteiro)} junto com ${listaDeNotas(juntas.map((n) => n.numero))}`
+          : nota.valor_boleto != null
           ? ` · boleto ${moeda(Number(nota.valor_boleto))}`
           : ""}
         {nota.vencimento ? ` · vence ${dataBR(nota.vencimento)}` : ""}
@@ -214,6 +223,8 @@ export default async function NotaDetalhePage({
         valorNota={Number(nota.valor)}
         valorBoleto={nota.valor_boleto != null ? Number(nota.valor_boleto) : null}
         semConta={semConta}
+        numero={nota.numero ?? null}
+        irmas={irmas}
       />
 
       <ParcelasEditor

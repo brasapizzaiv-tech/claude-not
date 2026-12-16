@@ -283,6 +283,7 @@ Ver e dar baixa nos boletos e contas, e baixar o relatório para a contabilidade
 - **Pagar uma conta**: ajuste a data do pagamento (padrão hoje) e clique em "Pagar". Conta paga tem "Reabrir".
 - **Pagar várias**: marque as caixinhas, escolha a data e clique em "✓ Dar baixa em N". O sistema confirma a quantidade e o total.
 - **Boleto com valor diferente da nota** (juros, custas, desconto): clique no valor e digite o valor cobrado. Em conta de nota, a diferença vira um lançamento à parte em despesas bancárias e o valor da mercadoria (CMV) não muda.
+- **Um boleto que paga mais de uma nota** (pediu na segunda, complementou na terça e veio tudo junto): marque as contas das notas, todas do mesmo fornecedor, e clique em "Juntar num boleto só"; confira o valor do boleto inteiro e confirme. Elas viram uma linha só, com a etiqueta "Boleto de 2 notas", e as custas entram uma vez só. "Separar as notas" desfaz. Se uma das notas já está paga, junte pela tela da nota (Notas → abrir a nota): o boleto inteiro fica como pago.
 - Clique nos títulos "Conta" ou "Valor" para ordenar.
 - **Conta "Compra conferida" que já foi paga em dinheiro** (pedido sem nota, pago na hora com dinheiro do cofre ou do caixa): na linha dela, clique em "Já foi pago em dinheiro". Abre a lista dos pagamentos em dinheiro de valor parecido perto da data do pedido; clique em "Ligar" no certo e confirme. A conta some das abertas e o pagamento já lançado passa a ser a despesa do pedido. Não use "Pagar" nesse caso: daria a despesa duas vezes. Para desfazer, abra o pedido na Conferência e clique em "Desfazer ligação".
 - "Baixar relatório (Excel)" gera a planilha com os filtros aplicados.
@@ -306,6 +307,7 @@ Casar cada movimento do extrato com um lançamento do financeiro.
 3. Com sugestão, clique em "Conciliar" (ou "Conciliar selecionadas" / "Conciliar todas"). Sugestão longe da data mostra "confira a data" e "Conciliar assim mesmo". "Lançar nota e conciliar" lança uma nota pendente já paga.
 4. A tela lembra como a mesma transação foi lançada antes: Tarifa Pix, cesta, juros do cheque especial, parcela do empréstimo, FGTS e consórcio mostram "sempre lançado em …" e o botão "Lançar em …" (entram também no "Conciliar selecionadas"). Boleto de fornecedor só deixa a categoria já escolhida no "Lançar ▾", porque pode ter nota a caminho.
 5. Sem sugestão, "Lançar ▾": "Criar lançamento novo" (categoria + "Gerar … e conciliar"), "＋ dividir em várias categorias" (a soma tem que bater) ou "Vincular a um lançamento existente".
+   Boleto com várias partes (custas, categorias ou mais de uma nota) é conciliado inteiro: todas as partes ficam pagas.
 6. "Desfazer" tira a conciliação; se o lançamento nasceu do extrato, a tela pergunta se apaga junto.
 
 ### Regras e avisos

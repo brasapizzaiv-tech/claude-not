@@ -8,7 +8,7 @@ import { lerNfe, type NfeLida, lerResumo, soDigitos } from "@/lib/nfe";
 import { chaveDoXml } from "@/lib/nfe-espelho";
 import { guardarXmlDaNota } from "@/lib/nota-xml";
 import { buscarCupomNfce } from "@/lib/nfce-consulta";
-import { ajustarTotalBoleto, aplicarValorBoletoNota } from "@/lib/boleto";
+import { ajustarTotalBoleto, aplicarValorBoletoNota, juntarNotasNoBoleto } from "@/lib/boleto";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import { moedaBR } from "@/lib/format";
 import { exigirAcesso } from "@/lib/permissoes-server";
@@ -352,7 +352,7 @@ export async function lancarNota(
   const supabase = await createClient();
   const { data: nota } = await supabase
     .from("notas_fiscais")
-    .select("id, numero, modelo, emit_nome, valor, data_emissao, vencimento, fornecedor_id, situacao, tipo, dre_categoria_id")
+    .select("id, numero, modelo, emit_nome, valor, data_emissao, vencimento, fornecedor_id, situacao, tipo, dre_categoria_id, boleto_grupo")
     .eq("id", notaId)
     .maybeSingle();
   if (!nota || nota.situacao === "lancada") return { ok: false };
@@ -549,9 +549,19 @@ export async function lancarNota(
     .eq("id", notaId)
     .is("entrada_em", null);
 
+  // Boleto de várias notas (0366): a conta que nasceu entra no boleto das outras
+  // (mesmo vencimento, a parte dela, e já paga se o boleto já foi pago). Lançar
+  // parcelado tira a nota do boleto junto: são vários boletos dela.
+  const grupoBoleto = (nota as { boleto_grupo?: string | null }).boleto_grupo ?? null;
+  let junto = false;
+  if (grupoBoleto && usarParcelas) {
+    await supabase.from("notas_fiscais").update({ boleto_grupo: null, valor_boleto: null }).eq("id", notaId);
+  } else if (grupoBoleto) {
+    junto = (await juntarNotasNoBoleto(supabase, [notaId], await totalDoBoletoJunto(supabase, grupoBoleto), vencimento)).ok;
+  }
   // Valor do boleto informado (custas/juros/desconto) volta a valer depois de
   // lançar — a diferença entra como lançamento à parte, sem sujar o CMV.
-  await aplicarValorBoletoNota(supabase, notaId);
+  if (!junto) await aplicarValorBoletoNota(supabase, notaId);
 
   // Toda compra que entra atualiza o preço de referência do produto
   // (usado nas contagens/CMV e nas próximas cotações).
@@ -576,6 +586,51 @@ export async function lancarNota(
   return { ok: true };
 }
 
+// Boleto de várias notas (0366): as notas vivas dele.
+async function notasDoBoletoJunto(supabase: SupabaseClient, grupo: string) {
+  const { data } = await supabase
+    .from("notas_fiscais")
+    .select("id, valor, valor_boleto")
+    .eq("boleto_grupo", grupo)
+    .neq("situacao", "cancelada");
+  return (data as { id: string; valor: number; valor_boleto: number | null }[]) ?? [];
+}
+async function totalDoBoletoJunto(supabase: SupabaseClient, grupo: string) {
+  const notas = await notasDoBoletoJunto(supabase, grupo);
+  return notas.reduce((s, n) => s + Number(n.valor_boleto ?? n.valor), 0);
+}
+
+function atualizarTelasDoBoleto(notaIds: string[]) {
+  for (const id of notaIds) revalidatePath(`/notas/${id}`);
+  revalidatePath("/notas");
+  revalidatePath("/financeiro/contas");
+  revalidatePath("/financeiro/banco");
+  revalidatePath("/financeiro");
+}
+
+// Um boleto só para várias notas do mesmo fornecedor (pedido do Rafael,
+// 16/12/2026). Também usada na tela do Contas a pagar.
+export async function juntarBoletoDasNotas(notaIds: string[], total: number, vencimento: string | null = null) {
+  await exigirAcesso(["/notas", "/financeiro/contas"]);
+  const ids = [...new Set((notaIds ?? []).map(String).filter(Boolean))];
+  const venc = vencimento && /^\d{4}-\d{2}-\d{2}$/.test(vencimento) ? vencimento : null;
+  const supabase = await createClient();
+  const r = await juntarNotasNoBoleto(supabase, ids, Number(total) || 0, venc);
+  if (r.ok) atualizarTelasDoBoleto(ids);
+  return r;
+}
+
+// Desfaz: cada nota volta a ser uma conta, com a parte dela.
+export async function separarBoletoDasNotas(notaId: string) {
+  await exigirAcesso(["/notas", "/financeiro/contas"]);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("separar_boleto", { p_nota: notaId });
+  const r = data as { ok: boolean; erro?: string } | null;
+  if (error || !r) return { ok: false, erro: "Não consegui separar as notas. Confira a internet e tente de novo." };
+  if (r.ok) atualizarTelasDoBoleto([notaId]);
+  return r;
+}
+
 // Valor cobrado no boleto (com custas/juros do banco) — quase sempre diferente
 // do valor da nota. Fica guardado na nota e, se ela já estiver lançada, a
 // diferença já entra como lançamento à parte em "Despesas Bancárias".
@@ -584,12 +639,21 @@ export async function definirValorBoleto(notaId: string, valor: number | null) {
   const supabase = await createClient();
   const { data: nota } = await supabase
     .from("notas_fiscais")
-    .select("valor, situacao")
+    .select("valor, situacao, boleto_grupo")
     .eq("id", notaId)
     .maybeSingle();
   if (!nota) return { ok: false, erro: "Nota não encontrada." };
 
   const v = valor && valor > 0 ? Math.round(valor * 100) / 100 : null;
+
+  // Boleto de várias notas: o valor é o do boleto inteiro (vazio = a soma delas).
+  const grupo = (nota as { boleto_grupo?: string | null }).boleto_grupo;
+  const doBoleto = grupo ? await notasDoBoletoJunto(supabase, grupo) : [];
+  if (doBoleto.length > 1) {
+    const r = await juntarNotasNoBoleto(supabase, [notaId], v ?? doBoleto.reduce((s, n) => s + Number(n.valor), 0));
+    if (r.ok) atualizarTelasDoBoleto(doBoleto.map((n) => n.id));
+    return { ok: r.ok, erro: r.erro };
+  }
   await supabase
     .from("notas_fiscais")
     .update({ valor_boleto: v })

@@ -1,13 +1,16 @@
 "use client";
 
 import { Fragment, useMemo, useState, useTransition } from "react";
-import { Enviar } from "@/components/enviar";
-import { confirmar } from "@/components/dialogo";
+import { BotaoAcao, Enviar } from "@/components/enviar";
+import { avisar, confirmar, perguntar } from "@/components/dialogo";
 import { useRouter } from "next/navigation";
 import { dataBR } from "@/lib/format";
 import { alternarPago, ajustarValorConta, pagarVarias } from "../actions";
 import type { LinhaConta } from "./consulta";
 import { PagoEmDinheiro } from "@/components/pago-em-dinheiro";
+import { juntarBoletoDasNotas, separarBoletoDasNotas } from "@/app/(painel)/notas/actions";
+import { valorSugeridoDoBoleto } from "@/lib/boleto-junto";
+import { numeroBR } from "@/lib/format";
 
 const moeda = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -101,6 +104,17 @@ function ValorConta({ l }: { l: LinhaConta }) {
       </button>
     </form>
   );
+}
+
+// Desfaz o boleto de várias notas: cada uma volta a ser uma conta.
+async function separarNotas(l: LinhaConta) {
+  if (!l.notas?.[0]) return;
+  if (!(await confirmar("Separar as notas deste boleto?", {
+    detalhe: "Cada nota volta a ser uma conta, com o valor dela. O que já foi pago continua pago.",
+    okTexto: "Separar as notas",
+  }))) return;
+  const r = await separarBoletoDasNotas(l.notas[0]);
+  if (!r.ok) void avisar("Não separei as notas", r.erro);
 }
 
 type Selecao = { marcadas: Set<string>; alternar: (id: string) => void };
@@ -233,6 +247,15 @@ function Linhas({
                   {l.emissao ? ` · emitida ${dataBR(l.emissao)}` : ""}
                   {l.lancamento_em ? ` · lançada ${dataBR(l.lancamento_em)}` : ""}
                 </div>
+                {/* Um boleto que paga mais de uma nota (0366). */}
+                {(l.notas?.length ?? 0) > 1 && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <span className="pilula">Boleto de {l.notas!.length} notas</span>
+                    <BotaoAcao aoClicar={() => separarNotas(l)} className="btn-mini" title="Não é o mesmo boleto? Cada nota volta a ser uma conta.">
+                      Separar as notas
+                    </BotaoAcao>
+                  </div>
+                )}
                 {/* Pedido sem nota pago na hora, com dinheiro do cofre ou do caixa: liga ao pagamento já lançado. */}
                 {!l.pago && l.origem === "pedido" && l.pedido_id && ligando !== l.id && (
                   <button type="button" className="btn-mini mt-1.5" onClick={() => setLigando(l.id)} title="Esse pedido já foi pago com dinheiro do cofre ou do caixa? Ligue ao pagamento já lançado.">
@@ -368,6 +391,27 @@ export function ListaContasView({
     });
   }
 
+  // Duas ou mais notas do mesmo fornecedor marcadas: podem ser um boleto só.
+  const podeJuntar =
+    selecionadas.length > 1 &&
+    selecionadas.every((l) => l.origem === "nota" && (l.notas?.length ?? 0) > 0) &&
+    new Set(selecionadas.map((l) => l.fornecedores?.nome ?? "")).size === 1;
+  async function juntarSelecionadas() {
+    const texto = await perguntar(`Qual é o valor do boleto que paga estas ${selecionadas.length} contas?`, valorSugeridoDoBoleto(selecionadas.map((l) => Number(l.valor))).toFixed(2).replace(".", ","), {
+      detalhe: "Elas viram uma conta só. O que passar da soma das notas entra como custas do boleto.",
+      obrigatorio: true,
+      okTexto: "Juntar num boleto só",
+    });
+    if (texto == null) return;
+    const vencimentos = selecionadas.map((l) => l.vencimento).filter((v): v is string => !!v).sort();
+    const r = await juntarBoletoDasNotas(selecionadas.flatMap((l) => l.notas ?? []), numeroBR(texto), vencimentos[0] ?? null);
+    if (!r.ok) { void avisar("Não juntei as contas", r.erro); return; }
+    setMarcadas(new Set());
+    setMsgLote("✓ Agora é um boleto só.");
+    router.refresh();
+    setTimeout(() => setMsgLote(null), 4000);
+  }
+
   const filtradas = useMemo(() => {
     const q = norm(busca.trim());
     if (!q) return linhas;
@@ -467,6 +511,11 @@ export function ListaContasView({
             <>
               <button onClick={() => setMarcadas(new Set(filtradas.filter((l) => !l.pago).map((l) => l.id)))} className="btn-mini">Todas da busca</button>
               <button onClick={() => setMarcadas(new Set())} className="btn-mini">Limpar</button>
+              {podeJuntar && (
+                <BotaoAcao aoClicar={juntarSelecionadas} className="btn-mini" title="Um boleto só que paga estas notas do mesmo fornecedor">
+                  Juntar num boleto só
+                </BotaoAcao>
+              )}
               <label className="ml-auto flex items-center gap-1.5 text-xs text-texto-suave">
                 pago em
                 <input type="date" value={dataLote} onChange={(e) => setDataLote(e.target.value)} className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-xs text-texto-suave " />

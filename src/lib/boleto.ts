@@ -30,7 +30,27 @@ type LancBoleto = {
   descricao: string | null;
   valor: number;
   ajuste: boolean | null;
+  grupo_id: string | null;
 };
+
+// Um boleto que paga várias notas (0366): a conta é feita no banco, de uma vez
+// (a parte de cada nota, as custas numa nota só, o vencimento e o pagamento).
+// Chamar de novo com uma nota só do grupo refaz a conta com o novo valor.
+export async function juntarNotasNoBoleto(
+  supabase: SupabaseClient,
+  notaIds: string[],
+  total: number,
+  vencimento: string | null = null,
+): Promise<{ ok: boolean; custas?: number; viraramPagas?: boolean; erro?: string }> {
+  const { data, error } = await supabase.rpc("juntar_boleto", {
+    p_notas: notaIds,
+    p_total: round2(total),
+    p_vencimento: vencimento || null,
+  });
+  const r = data as { ok: boolean; custas?: number; viraram_pagas?: boolean; erro?: string } | null;
+  if (error || !r) return { ok: false, erro: "Não consegui juntar as notas. Confira a internet e tente de novo." };
+  return { ok: r.ok, custas: Number(r.custas ?? 0), viraramPagas: !!r.viraram_pagas, erro: r.erro };
+}
 
 async function categoriaAjuste(supabase: SupabaseClient) {
   const { data } = await supabase
@@ -65,7 +85,7 @@ export async function ajustarTotalBoleto(
   const { data } = await supabase
     .from("lancamentos")
     .select(
-      "id, nota_id, origem, data, vencimento, pago, pago_em, banco, forma_pagamento, fornecedor_id, descricao, valor, ajuste",
+      "id, nota_id, origem, data, vencimento, pago, pago_em, banco, forma_pagamento, fornecedor_id, descricao, valor, ajuste, grupo_id",
     )
     .in("id", ids);
   const linhas = (data as LancBoleto[]) ?? [];
@@ -76,6 +96,13 @@ export async function ajustarTotalBoleto(
   if (Math.abs(dif) < 0.01) return { ok: true, dif: 0 };
 
   const base = linhas.find((l) => !l.ajuste) ?? linhas[0];
+
+  // Boleto de várias notas: refaz a parte de cada uma.
+  const notas = [...new Set(linhas.map((l) => l.nota_id).filter((x): x is string => !!x))];
+  if (notas.length > 1 && base.grupo_id) {
+    const r = await juntarNotasNoBoleto(supabase, notas, novoTotal);
+    return r.ok ? { ok: true, dif } : { ok: false, erro: r.erro };
+  }
 
   // Conta que não veio de nota (manual, pedido, caixa): muda o próprio valor.
   if (base.origem !== "nota" || !base.nota_id) {
@@ -114,6 +141,7 @@ export async function ajustarTotalBoleto(
       banco: base.banco,
       forma_pagamento: base.forma_pagamento,
       ajuste: true,
+      grupo_id: base.grupo_id,
     });
   }
 
