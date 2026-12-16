@@ -14,6 +14,8 @@ import { ItemTamanho } from "./item-tamanho";
 import { EntradaNota } from "./entrada-nota";
 import { LancamentoNota } from "./lancamento";
 import { ParcelasEditor } from "./parcelas-editor";
+import { ArquivoNota } from "./arquivo-nota";
+import { ehChaveDeAcesso } from "@/lib/nfe-espelho";
 
 // A "baixa completa" pode tentar buscar o XML por alguns segundos.
 export const maxDuration = 60;
@@ -52,6 +54,13 @@ export default async function NotaDetalhePage({
   const lancadaEm = (lancs as { lancamento_em: string | null }[] | null)?.[0]?.lancamento_em ?? null;
   const semConta = ((notaData as { situacao?: string }).situacao === "lancada") && (qtdLanc ?? 0) === 0;
   const nota = notaData as NotaFiscal;
+
+  // O arquivo XML da nota está guardado? (0365) Só a existência: o arquivo em
+  // si só é lido em "Baixar XML" e em "Ver e imprimir a nota".
+  const { count: qtdXml } = await supabase
+    .from("nota_xml")
+    .select("nota_id", { count: "exact", head: true })
+    .eq("nota_id", id);
 
   const { data: itensData } = await supabase
     .from("nota_itens")
@@ -171,6 +180,9 @@ export default async function NotaDetalhePage({
         {nota.vencimento ? ` · vence ${dataBR(nota.vencimento)}` : ""}
         {lancadaEm ? ` · lançada ${dataBR(lancadaEm)}` : ""}
       </p>
+      {nota.modelo !== MODELO_RASCUNHO && ehChaveDeAcesso(nota.chave) && (
+        <ArquivoNota notaId={nota.id} chave={nota.chave} temXml={(qtdXml ?? 0) > 0} cupom={nota.modelo === "65"} />
+      )}
       {(nota as { situacao?: string }).situacao !== "cancelada" && (
         <EntradaNota
           notaId={nota.id}

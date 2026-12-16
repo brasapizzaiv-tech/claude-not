@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { ligarNotaAoPedido, ligarPedidoProvavelANota, recalcularDoItemNota, type Db as DbConf } from "@/lib/conferencia-core";
 import { lerNfe, type NfeLida, lerResumo, soDigitos } from "@/lib/nfe";
+import { chaveDoXml } from "@/lib/nfe-espelho";
+import { guardarXmlDaNota } from "@/lib/nota-xml";
 import { buscarCupomNfce } from "@/lib/nfce-consulta";
 import { ajustarTotalBoleto, aplicarValorBoletoNota } from "@/lib/boleto";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
@@ -119,7 +121,16 @@ export async function importarNota(
   // pelo próprio segredo) — não há usuário logado pra conferir.
   if (!clienteExterno) await exigirAcesso("/notas");
   const supabase = clienteExterno ?? (await createClient());
-  return gravarNotaLida(supabase, lerNfe(xmlText));
+  const nf = lerNfe(xmlText);
+  const { nota, ...r } = await gravarNotaLida(supabase, nf);
+  // Guarda o arquivo da nota (0365), para "Baixar XML" e "Ver e imprimir a
+  // nota". Vale também quando a nota já estava importada e ainda não tinha o
+  // arquivo: é assim que as antigas ganham o delas (enviar o XML de novo ou a
+  // busca da SEFAZ "desde o início"). Não guardar nunca derruba a importação.
+  const guardou = nota && chaveDoXml(xmlText) === nf.chave ? await guardarXmlDaNota(supabase, nota, xmlText) : "nao";
+  if (!r.ok && guardou === "guardado" && /já foi importada/i.test(r.erro ?? ""))
+    return { ...r, erro: "Esta nota já foi importada. O arquivo XML dela ficou guardado agora." };
+  return r;
 }
 
 // Cupom fiscal (NFC-e) lido pelo QR code: a SEFAZ devolve os itens e a nota
@@ -157,16 +168,19 @@ async function gravarNotaLida(supabase: SupabaseClient, nf: NfeLida) {
   // Já existe? Se for um resumo (sem itens), ENRIQUECE com a nota completa.
   const { data: existe } = await supabase
     .from("notas_fiscais")
-    .select("id")
+    .select("id, empresa_id")
     .eq("chave", nf.chave)
     .maybeSingle();
   if (existe) {
+    // "nota" (id e empresa) volta em todo caminho em que a nota existe: é com
+    // ela que o importarNota guarda o arquivo XML.
+    const nota = { id: existe.id as string, empresa_id: (existe.empresa_id as string | null) ?? null };
     const { count } = await supabase
       .from("nota_itens")
       .select("id", { count: "exact", head: true })
       .eq("nota_id", existe.id);
     if ((count ?? 0) > 0)
-      return { ok: false, erro: "Esta nota já foi importada." };
+      return { ok: false, erro: "Esta nota já foi importada.", nota };
 
     await supabase
       .from("notas_fiscais")
@@ -193,7 +207,7 @@ async function gravarNotaLida(supabase: SupabaseClient, nf: NfeLida) {
     await salvarParcelas(supabase, existe.id, nf.parcelas);
 
     revalidatePath("/notas");
-    return { ok: true, notaId: existe.id, enriquecida: true };
+    return { ok: true, notaId: existe.id, enriquecida: true, nota };
   }
 
   const { data: nota, error } = await supabase
@@ -211,9 +225,10 @@ async function gravarNotaLida(supabase: SupabaseClient, nf: NfeLida) {
       vencimento: nf.vencimento,
       fornecedor_id: fornecedor?.id ?? null,
     })
-    .select("id")
+    .select("id, empresa_id")
     .single();
   if (error || !nota) return { ok: false, erro: "Não foi possível salvar a nota." };
+  const criada = { id: nota.id as string, empresa_id: (nota.empresa_id as string | null) ?? null };
 
   if (nf.itens.length > 0) {
     const itens = await comProdutoVinculado(supabase, nf.itens, nf.emit_cnpj || null);
@@ -225,7 +240,7 @@ async function gravarNotaLida(supabase: SupabaseClient, nf: NfeLida) {
       // de "enriquecer", que não aplica o padrão do fornecedor — então já aplica.
       await salvarParcelas(supabase, nota.id, nf.parcelas);
       await aplicarPadraoFornecedor(supabase, nota.id, fornecedor?.id ?? null);
-      return { ok: false, erro: `A nota entrou, mas os itens não gravaram: ${eItens.message}` };
+      return { ok: false, erro: `A nota entrou, mas os itens não gravaram: ${eItens.message}`, nota: criada };
     }
   }
   await salvarParcelas(supabase, nota.id, nf.parcelas);
@@ -235,7 +250,7 @@ async function gravarNotaLida(supabase: SupabaseClient, nf: NfeLida) {
 
   // A nota entra como PENDENTE. Só vira conta a pagar quando o usuário lançar.
   revalidatePath("/notas");
-  return { ok: true, notaId: nota.id, fornecedorCasado: !!fornecedor };
+  return { ok: true, notaId: nota.id, fornecedorCasado: !!fornecedor, nota: criada };
 }
 
 // Importa um RESUMO de NF-e (resNFe do SEFAZ) — só cabeçalho, sem itens.

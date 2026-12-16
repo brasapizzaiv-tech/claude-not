@@ -21,7 +21,8 @@ export function UploadNota() {
         const r = await importarNota(xml);
         resultados.push({
           nome: f.name,
-          ok: !!r?.ok,
+          // Nota que já estava no sistema e só ganhou o arquivo XML (0365): deu certo.
+          ok: !!r?.ok || /ficou guardado/.test(r?.erro ?? ""),
           texto: r?.ok
             ? r.fornecedorCasado
               ? "importada e fornecedor reconhecido"
