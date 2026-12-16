@@ -25,8 +25,8 @@ import { lerConfigPizzas } from "@/lib/pizzas-horario";
 import { emFalta } from "@/lib/sabor-em-falta";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import {
-  ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, VALIDADE_MS, custoAtendente, decidirEnvio, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho, valoresDoPedido,
-  montarConhecimento, montarConversa, montarCorrecoes, montarRefazer, perguntaDaVez, vezesPendentes,
+  ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, QUIETO_MS, QUIETO_RESPONDE_MS, VALIDADE_MS, custoAtendente, decidirEnvio, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho, valoresDoPedido,
+  montarConhecimento, montarConversa, montarCorrecoes, montarRefazer, perguntaDaVez, tirarCumprimentoRepetido, vezesPendentes,
   type Assunto, type DadosDaCasa, type DiaPublicado, type Envio, type MarmitaDoDia, type ModoIA, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
 } from "@/lib/wpp-atendente";
 import { mascarar, semMeioEmoji } from "@/lib/wpp-estudo";
@@ -351,8 +351,8 @@ async function enviarResposta(admin: Admin, emp: string, item: ItemFila, rascunh
   return { envio: "enviada", envio_motivo: null, envio_wa_id: r.waId, envio_em: new Date().toISOString() };
 }
 
-/** Uma rodada de UMA empresa: devolve quantos rascunhos guardou, quantas respostas enviou e quantas falharam. */
-export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: ConfigAtendente, inicio = Date.now()): Promise<{ rascunhos: number; enviadas: number; falhas: number; erro: string | null }> {
+/** Uma rodada de UMA empresa (soTelefones = só estas conversas, por foneChave): devolve quantos rascunhos guardou, quantas respostas enviou e quantas falharam. */
+export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: ConfigAtendente, inicio = Date.now(), soTelefones?: Set<string>): Promise<{ rascunhos: number; enviadas: number; falhas: number; erro: string | null }> {
   const agora = Date.now();
   const responde = sabe.modo === "responde";
   const anota = sabe.pedidos === true;
@@ -389,7 +389,8 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
 
   const fila: ItemFila[] = [];
   for (const [chave, g] of porFone) {
-    for (const vez of vezesPendentes(g.msgs, { depoisDe: jaFoiAte.get(chave) ?? 0, agora })) fila.push({ chave, telefone: g.telefone, nome: g.nome, vez });
+    if (soTelefones && !soTelefones.has(chave)) continue;
+    for (const vez of vezesPendentes(g.msgs, { depoisDe: jaFoiAte.get(chave) ?? 0, agora, quietoMs: responde ? QUIETO_RESPONDE_MS : QUIETO_MS })) fila.push({ chave, telefone: g.telefone, nome: g.nome, vez });
   }
   if (fila.length === 0) return { rascunhos: 0, enviadas: 0, falhas: 0, erro: null };
   // Respondendo de verdade, quem acabou de escrever vem primeiro (ninguém espera atrás de mensagem velha).
@@ -491,7 +492,7 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
       }
       // Pedido pela conversa: no "fechar" o texto da IA dá lugar ao resumo do sistema (com o total);
       // no "confirmar", com o SIM do cliente a um resumo enviado, o pedido é criado depois de guardar o rascunho.
-      let rasc: Rascunho | null = r.ok ? r.rascunho : null;
+      let rasc: Rascunho | null = r.ok ? { ...r.rascunho, resposta: tirarCumprimentoRepetido(r.rascunho.resposta, item.vez) } : null;
       let colunasPedido: { pedido?: PropostaGuardada; pedido_passo?: "resumo" | "criando" } = {};
       let criar: PropostaGuardada | null = null;
       if (r.ok && rasc && anota) {
@@ -558,10 +559,25 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
   return { rascunhos, enviadas, falhas, erro: primeiroErro };
 }
 
-/** A rotina: todas as empresas com a atendente ligada (silenciosa ou respondendo). */
-export async function rodarAtendente(): Promise<{ ok: boolean; motivo?: string; empresas: number; rascunhos: number; enviadas: number; falhas: number; erro?: string | null }> {
+/**
+ * Chegou mensagem de cliente (webhook): espera ele parar de escrever e responde
+ * na hora, sem esperar a rotina de minuto em minuto. Só onde "Responder os
+ * clientes sozinha" está ligado. Se ele escreveu mais, quem responde é o aviso da
+ * última mensagem; se algo falhar aqui, a rotina pega na rodada seguinte.
+ */
+export async function responderNaHora(telefones: string[]): Promise<void> {
+  const chaves = new Set(telefones.map((t) => foneChave(t)).filter((k): k is string => !!k));
+  if (chaves.size === 0 || !atendenteConfigurada()) return;
+  const { count } = await createAdminClient().from("wpp_config").select("empresa_id", { count: "exact", head: true }).eq("ia_modo", "responde");
+  if (!count) return;
+  await new Promise((r) => setTimeout(r, QUIETO_RESPONDE_MS + 1_000));
+  await rodarAtendente({ soTelefones: chaves });
+}
+
+/** A rotina: todas as empresas com a atendente ligada (silenciosa ou respondendo). Com soTelefones, só as que respondem e só essas conversas. */
+export async function rodarAtendente(opts?: { soTelefones?: Set<string> }): Promise<{ ok: boolean; motivo?: string; empresas: number; rascunhos: number; enviadas: number; falhas: number; erro?: string | null }> {
   const admin = createAdminClient();
-  const { data: cfgs } = await admin.from("wpp_config").select("empresa_id, ia_modo, ia_conhecimento, ia_jeito, ia_assuntos, ia_avisa_espera, ia_pedidos").in("ia_modo", ["silencioso", "responde"]);
+  const { data: cfgs } = await admin.from("wpp_config").select("empresa_id, ia_modo, ia_conhecimento, ia_jeito, ia_assuntos, ia_avisa_espera, ia_pedidos").in("ia_modo", opts?.soTelefones ? ["responde"] : ["silencioso", "responde"]);
   const lista = (cfgs as { empresa_id: string; ia_modo: string; ia_conhecimento: string | null; ia_jeito: string | null; ia_assuntos: unknown; ia_avisa_espera: boolean | null; ia_pedidos: boolean | null }[] | null) ?? [];
   if (lista.length === 0) return { ok: true, motivo: "atendente desligada", empresas: 0, rascunhos: 0, enviadas: 0, falhas: 0 };
   if (!atendenteConfigurada()) return { ok: true, motivo: "falta a chave da IA (ANTHROPIC_API_KEY)", empresas: lista.length, rascunhos: 0, enviadas: 0, falhas: 0 };
@@ -572,7 +588,7 @@ export async function rodarAtendente(): Promise<{ ok: boolean; motivo?: string; 
     try {
       const r = await rodarAtendenteDaEmpresa(admin, c.empresa_id, {
         daCasa: c.ia_conhecimento, jeito: c.ia_jeito, modo: lerModoIA(c.ia_modo), assuntos: lerAssuntosLiberados(c.ia_assuntos), avisaEspera: c.ia_avisa_espera === true, pedidos: c.ia_pedidos === true,
-      }, inicio);
+      }, inicio, opts?.soTelefones);
       rascunhos += r.rascunhos; enviadas += r.enviadas; falhas += r.falhas; erro ??= r.erro;
     } catch (e) {
       falhas++;

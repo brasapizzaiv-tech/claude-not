@@ -96,7 +96,8 @@ export type Vez = {
   aberta: boolean;
 };
 
-export const QUIETO_MS = 90_000;          // espera o cliente parar de digitar
+export const QUIETO_MS = 90_000;          // espera o cliente parar de digitar (só rascunho: ninguém está esperando)
+export const QUIETO_RESPONDE_MS = 7_000;  // respondendo de verdade: junta as mensagens seguidas e já responde
 export const PAUSA_MS = 10 * 60_000;      // mais que isso sem escrever = outra vez
 export const VALIDADE_MS = 6 * 3600_000;  // vez mais velha que isso não vale rascunho
 const CONTEXTO_MS = 24 * 3600_000;
@@ -106,7 +107,8 @@ const CONTEXTO_MAX = 14;
  * Separa a conversa de UM telefone nas vezes em que o cliente escreveu e que
  * ainda não têm rascunho. Uma vez termina quando a loja responde (pelo celular
  * ou pelo sistema) ou quando o cliente fica mais de 10 min sem escrever. A
- * última só vale depois de 90 s de silêncio (ele pode estar digitando).
+ * última só vale depois de um silêncio (ele pode estar digitando): 90 s no modo
+ * rascunho, 7 s quando ela responde de verdade (quietoMs).
  * O contexto de cada vez para na última mensagem dela: a IA não vê o que a
  * equipe respondeu depois (senão ela copiaria a resposta).
  */
@@ -437,7 +439,10 @@ Como escrever:
 - Mensagem de WhatsApp: curta, direta, em português do Brasil, simpática sem exagero. Responda primeiro o que foi perguntado. No máximo uma pergunta de volta${anota ? " (anotando um pedido, pergunte de uma vez tudo o que falta)" : ""}.
 - Texto simples. Pode usar *negrito* em um valor ou horário importante. Sem listas longas: se o cliente pede "o cardápio" do delivery (pizzas, lanches, pratos), mande o link e, se ajudar, dois ou três exemplos. O cardápio do dia (buffet e marmitas) é a exceção: esse você escreve.
 - Na sua primeira mensagem do dia para aquele cliente (quando a loja ainda não escreveu nada hoje na conversa), diga em poucas palavras que é a atendente virtual do ${nomeLoja}. Na conversa, o que você mesma já mandou aparece como "Loja (você, a atendente virtual)" e o que uma pessoa mandou como "Loja (pessoa da equipe, pelo celular)": não se apresente de novo se já se apresentou hoje, e não contradiga o que a pessoa da equipe disse.
-- Use o primeiro nome do cliente quando souber, sem repetir em toda mensagem.
+- É uma conversa, não mensagens soltas: leia o que já foi dito antes de responder. Uma mensagem curta ("e com grelhados?", "e no sábado?", "pode ser") continua o assunto de antes: responda nesse assunto.
+- Cumprimente ("oi", "boa noite") só na primeira mensagem da conversa, ou se o cliente acabou de cumprimentar. Nas outras vá direto à resposta.
+- Mensagem marcada "(a loja ainda não respondeu)" ficou sem resposta porque o cliente escreveu mais em seguida: se era uma pergunta que ainda faz sentido, responda junto com as novas.
+- Use o primeiro nome do cliente quando souber, no máximo no cumprimento, sem repetir em toda mensagem.
 
 Campos da resposta:
 - "assunto": o tema principal das mensagens novas.
@@ -489,6 +494,32 @@ const ROTULO_STATUS: Record<string, string> = {
   pronto: "pronto", saiu: "saiu para entrega", entregue: "entregue", cancelado: "cancelado",
 };
 
+const ANDAMENTO_MS = 4 * 3600_000;
+/** A loja (a atendente ou alguém da equipe) já falou com este cliente nas últimas horas: é a mesma conversa. */
+export const conversaEmAndamento = (vez: Pick<Vez, "contexto" | "deEm">): boolean =>
+  vez.contexto.some((m) => m.direcao === "saida" && !m.modelo && vez.deEm - m.em <= ANDAMENTO_MS);
+
+const CUMPRIMENTO = /^(?:oi+e?|ol[áa]|opa|bom dia|boa tarde|boa noite)(?![\p{L}])/iu;
+// Depois de "Oi, ": uma palavra só e pontuação é o nome da pessoa ("Oi, Ana!"), menos estas.
+const NOME_CHAMADO = /^[\s,]*(?!(?:sim|não|nao|claro|tem|temos|pode|ok|certo|perfeito|isso|hoje|amanhã|tudo|bom|boa)(?![\p{L}]))[\p{L}'-]+\s*(?=[!.,])/iu;
+const SOBRA = /^(?:[\s!.,]|\p{Extended_Pictographic}|\uFE0F|\u200D|[\u{1F3FB}-\u{1F3FF}])+/u;
+const TUDO_BEM = /^(?:tudo (?:bem|bom|certo)|como vai)\s*(?:com você\s*)?\?/iu;
+
+/**
+ * Conversa andando não recomeça com "Oi, Fulano!" a cada resposta. A instrução já
+ * pede isso à IA; aqui é a garantia. Se o próprio cliente cumprimentou agora, ou
+ * se a resposta é só o cumprimento, fica como está.
+ */
+export function tirarCumprimentoRepetido(resposta: string, vez: Pick<Vez, "contexto" | "deEm" | "mensagens">): string {
+  if (!conversaEmAndamento(vez) || vez.mensagens.some((m) => CUMPRIMENTO.test(String(m.texto ?? "").trim()))) return resposta;
+  let t = resposta.trim();
+  for (let i = 0; i < 3 && CUMPRIMENTO.test(t); i++) {
+    t = t.replace(CUMPRIMENTO, "").replace(NOME_CHAMADO, "").replace(SOBRA, "").replace(TUDO_BEM, "").replace(SOBRA, "");
+  }
+  if (!t || t === resposta.trim()) return resposta;
+  return t.charAt(0).toLocaleUpperCase("pt-BR") + t.slice(1);
+}
+
 /** A conversa como a IA lê: o bloco "Agora", os pedidos do cliente e as mensagens. */
 export function montarConversa(vez: Vez, ctx: { nome: string | null; agora: number; situacao: string; pedidos: PedidoDoCliente[]; paraPedido?: string | null }): string {
   const a = partesSP(ctx.agora);
@@ -522,8 +553,9 @@ export function montarConversa(vez: Vez, ctx: { nome: string | null; agora: numb
   if (ctx.paraPedido) L.push(ctx.paraPedido, "");
   L.push("## Conversa até aqui (mais antiga primeiro)");
   if (vez.contexto.length === 0) L.push("(nada nas últimas 24 horas)");
-  for (const m of vez.contexto) {
-    if (m.direcao === "entrada") L.push(`[${quando(m.em)}] Cliente: ${textoDaMensagem(m)}`);
+  const ultimaDaLoja = vez.contexto.reduce((x, m, i) => (m.direcao === "saida" ? i : x), -1);
+  for (const [i, m] of vez.contexto.entries()) {
+    if (m.direcao === "entrada") L.push(`[${quando(m.em)}] Cliente${i > ultimaDaLoja ? " (a loja ainda não respondeu)" : ""}: ${textoDaMensagem(m)}`);
     else if (m.modelo) L.push(`[${quando(m.em)}] Loja (mensagem automática do sistema, modelo "${m.modelo}")`);
     else {
       const quem = m.origem === "ia" ? "Loja (você, a atendente virtual)" : m.origem === "celular" ? "Loja (pessoa da equipe, pelo celular)" : "Loja";
@@ -531,6 +563,9 @@ export function montarConversa(vez: Vez, ctx: { nome: string | null; agora: numb
     }
   }
   L.push("");
+  if (conversaEmAndamento(vez)) {
+    L.push("## Esta conversa já está em andamento", "A loja já falou com este cliente há pouco (veja acima). Continue de onde parou: vá direto à resposta, sem \"oi\", sem cumprimento, sem se apresentar e sem começar pelo nome do cliente, mesmo que o jeito da casa ou os exemplos comecem com um cumprimento. Use o que já foi dito e não pergunte de novo o que o cliente já respondeu.", "");
+  }
   L.push("## Mensagens novas do cliente (é a estas que você responde)");
   for (const m of vez.mensagens) L.push(`[${quando(m.em)}] Cliente: ${textoDaMensagem(m)}`);
   return L.join("\n");

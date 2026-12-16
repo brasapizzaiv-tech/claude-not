@@ -1,10 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarTexto } from "@/lib/whatsapp";
 import { responderToque } from "@/lib/whatsapp-marketing";
 import { registrarErro } from "@/lib/saude";
 import { pedeSair } from "@/lib/wpp-botao";
 import { guardarAvisoHistorico } from "@/lib/wpp-historico-meta";
+import { responderNaHora } from "@/lib/wpp-atendente-ia";
 
 // Status da Meta → status do envio de campanha/gatilho (nunca volta pra trás:
 // "lida" pode chegar antes de "entregue").
@@ -19,6 +21,7 @@ const NIVEL: Record<string, number> = { fila: 0, enviada: 1, entregue: 2, lida: 
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 120; // a atendente (IA) responde depois do "ok" pra Meta
 
 // Webhook do WhatsApp (Meta Cloud API).
 // GET: a Meta confere a URL — responde o hub.challenge se o token bater com
@@ -59,6 +62,7 @@ export async function POST(req: Request) {
   const entries = ((body as { entry?: Entry[] })?.entry ?? []);
   const agora = new Date().toISOString();
   let perdeuHistorico = false;
+  const escreveram = new Set<string>();
 
   for (const e of entries) {
     for (const ch of e.changes ?? []) {
@@ -125,6 +129,7 @@ export async function POST(req: Request) {
           pedido_id: (ped as { id: string } | null)?.id ?? null,
           payload: { nome: nomes.get(m.from) ?? null, tipo: m.type },
         });
+        if (!querSair) escreveram.add(m.from);
         // Toque no botão de um modelo de campanha ("Quero meu cupom", 0357): a
         // janela de 24 h acabou de abrir, então a resposta da campanha vai em
         // texto livre. O botão "Parar promoções" já foi tratado como SAIR.
@@ -134,6 +139,13 @@ export async function POST(req: Request) {
         }
       }
     }
+  }
+  // A atendente (IA) responde logo depois deste "ok" (a Meta não fica esperando).
+  if (escreveram.size > 0) {
+    after(async () => {
+      try { await responderNaHora([...escreveram]); }
+      catch (err) { await registrarErro("whatsapp:atendente-na-hora", err); }
+    });
   }
   // Não guardou um pacote do histórico: responde erro pra Meta mandar de novo.
   if (perdeuHistorico) return new Response("histórico não guardado", { status: 500 });

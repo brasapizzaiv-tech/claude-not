@@ -6,7 +6,7 @@ import {
   vezesPendentes, contaComoMensagem, textoDaMensagem, diasPorExtenso, montarConhecimento, montarConversa,
   instrucoesAtendente, lerRascunho, custoAtendente, resumoRascunhos, perguntaDaVez, respostasDaEquipe, ESQUEMA_ATENDENTE, ASSUNTOS,
   decidirEnvio, montarCorrecoes, montarCardapioDoDia, lerAssuntosLiberados, lerModoIA, ASSUNTOS_SEGUROS, MAX_ENVIOS_DIA, MAX_CORRECOES,
-  montarRefazer, MAX_EXPLICACAO,
+  montarRefazer, MAX_EXPLICACAO, QUIETO_RESPONDE_MS, conversaEmAndamento, tirarCumprimentoRepetido,
 } from "../src/lib/wpp-atendente.ts";
 
 // Sábado 13/12/2026, 19:00 em São Paulo = 22:00 UTC.
@@ -452,4 +452,66 @@ test("correções do dono: a explicação vai junto no exemplo, quando existe", 
   assert.match(t, /### Exemplo 1\nCliente: valores sexta à noite, pizza\nVocê tinha respondido: Mini R\$ 18\.\nO dono explicou o que estava errado: Ele queria o rodízio, não a entrega\.\nO dono corrigiu para: O rodízio é sexta e sábado à noite\./);
   assert.equal((t.match(/O dono explicou o que estava errado/g) ?? []).length, 1, "sem explicação (ou em branco) a linha não aparece");
   assert.match(t, /### Exemplo 2\nCliente: tem estacionamento\?\nVocê tinha respondido: Não sei\.\nO dono corrigiu para: Tem, na frente\./);
+});
+
+// ------------------------------------------------ seguir a conversa (16/12/2026)
+
+const iaMsg = (em, texto) => ({ ...loja(em, texto), origem: "ia" });
+const conversa1612 = () => [
+  cli(min(0), "oi"), iaMsg(min(1), "Oi, Rafael! Aqui é a atendente virtual do Brasa. Como posso ajudar? 😊"), cli(min(2), "qual o valor do rodizio?"),
+];
+
+test("respondendo de verdade: 7 s de silêncio bastam, e mensagens seguidas vão juntas", () => {
+  const msgs = [cli(min(0), "oi"), cli(min(0) + 4_000, "qual o valor do rodízio?")];
+  const op = { depoisDe: 0, quietoMs: QUIETO_RESPONDE_MS };
+  assert.equal(vezesPendentes(msgs, { ...op, agora: min(0) + 8_000 }).length, 0, "4 s depois da última: espera");
+  const v = vezesPendentes(msgs, { ...op, agora: min(0) + 12_000 });
+  assert.equal(v.length, 1);
+  assert.equal(v[0].mensagens.length, 2);
+});
+
+test("conversa em andamento: a IA é avisada de que não recomeça", () => {
+  const [vez] = vezesPendentes(conversa1612(), { depoisDe: min(0), agora: min(4) });
+  assert.equal(conversaEmAndamento(vez), true);
+  assert.match(montarConversa(vez, { nome: "Rafael", agora: min(4), situacao: "x", pedidos: [] }), /já está em andamento[\s\S]*## Mensagens novas/);
+  const [primeira] = vezesPendentes([cli(min(0), "oi")], { depoisDe: 0, agora: min(4) });
+  assert.equal(conversaEmAndamento(primeira), false);
+  assert.doesNotMatch(montarConversa(primeira, { nome: "Rafael", agora: min(4), situacao: "x", pedidos: [] }), /em andamento/);
+  // Aviso automático de pedido não é conversa; resposta de ontem também não.
+  const [aviso] = vezesPendentes([loja(min(0), "saiu", "pedido_saiu"), cli(min(2), "oi")], { depoisDe: 0, agora: min(4) });
+  assert.equal(conversaEmAndamento(aviso), false);
+  const [ontem] = vezesPendentes([iaMsg(min(-10 * 60), "Oi!"), cli(min(0), "tem marmita?")], { depoisDe: 0, agora: min(4) });
+  assert.equal(conversaEmAndamento(ontem), false);
+});
+
+test("tira o cumprimento repetido, e só ele", () => {
+  const [vez] = vezesPendentes(conversa1612(), { depoisDe: min(0), agora: min(4) });
+  const t = (r) => tirarCumprimentoRepetido(r, vez);
+  assert.equal(t("Oi, Rafael! O rodízio tem duas opções."), "O rodízio tem duas opções.");
+  assert.equal(t("Oi Rafael! 😊 O rodízio custa *R$ 89,90*."), "O rodízio custa *R$ 89,90*.");
+  assert.equal(t("Olá, boa noite! Tudo bem? o rodízio é na sexta."), "O rodízio é na sexta.");
+  assert.equal(t("Boa noite, Ana! Temos sim."), "Temos sim.");
+  assert.equal(t("Oi, sim! Temos rodízio."), "Sim! Temos rodízio.");
+  assert.equal(t("Oi, temos sim, na sexta."), "Temos sim, na sexta.");
+  assert.equal(t("O rodízio é na sexta. Boa noite!"), "O rodízio é na sexta. Boa noite!");
+  assert.equal(t("Oitenta e nove reais."), "Oitenta e nove reais.");
+  assert.equal(t("Oi, Rafael!"), "Oi, Rafael!");
+  assert.equal(t(""), "");
+});
+
+test("cumprimento fica na primeira resposta e quando o cliente cumprimenta", () => {
+  const r = "Oi, Rafael! Como posso ajudar?";
+  const [primeira] = vezesPendentes([cli(min(0), "qual o valor?")], { depoisDe: 0, agora: min(4) });
+  assert.equal(tirarCumprimentoRepetido(r, primeira), r);
+  const [denovo] = vezesPendentes([...conversa1612().slice(0, 2), cli(min(60), "Boa noite, tem pizza?")], { depoisDe: min(0), agora: min(64) });
+  assert.equal(tirarCumprimentoRepetido(r, denovo), r);
+});
+
+test("pergunta que ficou sem resposta porque o cliente escreveu mais vai marcada", () => {
+  const msgs = [...conversa1612(), cli(min(2.2), "e tem estacionamento?")];
+  const [vez] = vezesPendentes(msgs, { depoisDe: min(2), agora: min(4) });
+  const t = montarConversa(vez, { nome: "Rafael", agora: min(4), situacao: "x", pedidos: [] });
+  assert.match(t, /Cliente: oi\n/);
+  assert.match(t, /Cliente \(a loja ainda não respondeu\): qual o valor do rodizio\?/);
+  assert.match(instrucoesAtendente("Brasa"), /a loja ainda não respondeu/);
 });
