@@ -76,7 +76,7 @@ export default async function MeuPontoPage({ params, searchParams }: { params: P
   const conferido = fechamentos.has(colab.id); // a gestão fechou o mês (migration 0258)
   const precisaResponder = fechado && assina && conferido && !assinado;
   // Do mais novo pro mais antigo; dia sem batida e fora da escala não aparece, nem os que ainda vêm.
-  const dias = linhas.filter((l) => l.dia <= hoje && (l.batidas.length || l.situacao !== "fora")).reverse();
+  const dias = linhas.filter((l) => l.dia <= hoje && (l.batidas.length || l.situacao !== "fora" || l.justificativa)).reverse();
 
   return (
     <div className="mx-auto min-h-screen max-w-md bg-superficie-suave p-4 pb-24">

@@ -25,6 +25,10 @@ export type BasePonto = {
   fechados: Set<string>;
   /** Horário de cada dia da pessoa (migration 0255); undefined = sem horário, vale o jeito antigo. */
   horarioDe: (pessoaId: string) => ((dia: string, dow: number) => DiaHorario | null) | undefined;
+  /** O mesmo, sem contar a folga da escala (pra tela que marca a folga). */
+  horarioNormalDe: (pessoaId: string) => ((dia: string, dow: number) => DiaHorario | null) | undefined;
+  /** colaborador → dias de folga marcados na Escala de folgas (exceção sem horário). Não tira o prêmio. */
+  folgasEscala: Map<string, Set<string>>;
   horarios: Map<string, HorarioPonto>;
   /** colaborador → dia → nome da justificativa de dia inteiro (Férias, Atestado médico...). */
   justificativas: Map<string, Map<string, string>>;
@@ -156,20 +160,28 @@ export async function carregarBasePonto(db: Db, de: string, ate: string, opts: {
     vinculos.set(v.colaborador_id, [...(vinculos.get(v.colaborador_id) ?? []), { horario_id: v.horario_id, de: String(v.de).slice(0, 10), ate: v.ate ? String(v.ate).slice(0, 10) : null }]);
   }
   const excecoes = new Map<string, Map<string, string | null>>();
+  const folgasEscala = new Map<string, Set<string>>();
   for (const x of (excs ?? []) as { colaborador_id: string; data: string; horario_id: string | null }[]) {
     const m = excecoes.get(x.colaborador_id) ?? new Map<string, string | null>();
-    m.set(String(x.data).slice(0, 10), x.horario_id);
+    const dia = String(x.data).slice(0, 10);
+    m.set(dia, x.horario_id);
     excecoes.set(x.colaborador_id, m);
+    if (x.horario_id) continue;
+    folgasEscala.set(x.colaborador_id, (folgasEscala.get(x.colaborador_id) ?? new Set<string>()).add(dia));
+    // O espelho diz por que o dia está vazio (férias e atestado mandam).
+    const nomes = justificativas.get(x.colaborador_id) ?? new Map<string, string>();
+    if (!nomes.has(dia)) nomes.set(dia, "Folga da escala");
+    justificativas.set(x.colaborador_id, nomes);
   }
-  const horarioDe = (pessoaId: string) => {
+  const horarioCom = (comExcecoes: boolean) => (pessoaId: string) => {
     const vs = vinculos.get(pessoaId);
     if (!vs?.length) return undefined; // sem horário: segue as regras antigas
-    const ex = excecoes.get(pessoaId);
+    const ex = comExcecoes ? excecoes.get(pessoaId) : undefined;
     return (dia: string, dow: number): DiaHorario | null => {
       const id = horarioIdNoDia(dia, vs, ex);
       const h = id ? horarios.get(id) : undefined;
       return h ? diaDoHorario(h, dow) : null;
     };
   };
-  return { pessoas, batidas, batidasDia, folgas, atestados, abonos, fechados, horarioDe, horarios, justificativas, ajustes };
+  return { pessoas, batidas, batidasDia, folgas, atestados, abonos, fechados, horarioDe: horarioCom(true), horarioNormalDe: horarioCom(false), folgasEscala, horarios, justificativas, ajustes };
 }

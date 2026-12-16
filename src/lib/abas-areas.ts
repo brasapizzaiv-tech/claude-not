@@ -181,6 +181,7 @@ export const TODAS_AREAS: ConjuntoAbas[] = [
       { rotulo: "Espelhos", href: "/colaboradores/ponto/espelhos" },
       { rotulo: "Relatórios", href: "/colaboradores/ponto/relatorios" },
       { rotulo: "Horários", href: "/colaboradores/ponto/horarios" },
+      { rotulo: "Escala de folgas", href: "/colaboradores/ponto/escala" },
       { rotulo: "Justificativas", href: "/colaboradores/ponto/regras" },
     ],
   },

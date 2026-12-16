@@ -2,7 +2,7 @@
 
 Todas estas telas ficam no grupo **Equipe** do menu. Cada uma só aparece pra quem tem a permissão certa em "Usuários e permissões":
 
-- **Colaboradores** libera: Colaboradores (abas Lista, Cadastros, Semana e 10%, Assiduidade) e Ponto (abas Resumo, Diário, Espelhos, Relatórios, Horários, Justificativas).
+- **Colaboradores** libera: Colaboradores (abas Lista, Cadastros, Semana e 10%, Assiduidade) e Ponto (abas Resumo, Diário, Espelhos, Relatórios, Horários, Escala de folgas, Justificativas).
 - **Folgas (gestão)** libera: Folgas.
 - **Checklists de rotina** libera: Checklists (abas Hoje, Revisar, Apontamentos, Histórico, Modelos).
 - **Lembretes pra equipe**, **Mural do escritório** e **Feriados e eventos** liberam a tela de mesmo nome.
@@ -242,6 +242,26 @@ Cadastra os horários de trabalho (o previsto de cada dia) usados no ponto.
 - Apagar um horário que alguém já usou só deixa ele inativo.
 - Ao colocar alguém, o horário anterior vale até o dia antes; os dias anteriores não mudam.
 - Só aparece quem está marcado "Bate ponto no relógio".
+
+---
+
+## Escala de folgas (/colaboradores/ponto/escala)
+
+### Para que serve
+Marca o dia de folga da semana de cada pessoa que bate ponto (escala 5x2), quatro semanas por vez.
+
+### Como fazer
+1. Escolha a semana: "‹" / "›" anda de quatro em quatro semanas, ou escolha a data e clique em "Ver". "Esta semana" volta para hoje.
+2. Na linha da pessoa, toque no dia (ele mostra a hora de entrada): vira "Folga". Toque de novo para tirar.
+3. "falta folga" no fim da linha = a pessoa está com mais de 5 dias de trabalho naquela semana.
+
+### Regras e avisos
+- A folga da escala não conta como falta e não tira o prêmio assiduidade. No espelho o dia aparece como "Folga da escala"; quem trabalhar nesse dia faz hora extra.
+- É diferente da folga PEDIDA no app (tela Folgas), que tira o prêmio do mês.
+- Férias, atestado e feriado aparecem no dia e não dá para marcar folga em cima.
+- Só aparece quem está marcado "Bate ponto no relógio". "sem horário" = coloque a pessoa num horário em Horários.
+- Mês fechado não muda: reabra o mês em Ponto (Fechamento).
+- Não passa para o RHiD: lá a folga é marcada à parte.
 
 ---
 
