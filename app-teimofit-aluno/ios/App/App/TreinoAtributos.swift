@@ -74,6 +74,16 @@ enum TreinoAoVivo {
             depoisDaVolta?(estado.volta, estado.voltaInicio, estado.fimDescanso)
         }
     }
+
+    /// O que o relógio fez, na tela bloqueada, sem esperar a tela do treino
+    /// acordar (16/12/2026).
+    static func mudar(sessaoId: String, _ ajuste: (inout TreinoAtributos.ContentState) -> Void) async {
+        for atividade in Activity<TreinoAtributos>.activities where atividade.attributes.sessaoId == sessaoId {
+            var estado = atividade.content.state
+            ajuste(&estado)
+            await atividade.update(ActivityContent(state: estado, staleDate: estado.fimDescanso))
+        }
+    }
 }
 #endif
 

@@ -35,6 +35,12 @@ import ActivityKit
 // do treino (startWatchApp, que precisa do HealthKit do app — o Saúde) e
 // manda de volta o botão "Descanso".
 //
+// O RELÓGIO ANDA SOZINHO (16/12/2026): vão junto a `lista` (tudo que falta
+// do treino) e as `aplicadas` (os toques do relógio que a tela já contou).
+// Com o iPhone bloqueado a tela do treino dorme: os toques ficam guardados
+// (`pendentes`, que sobrevivem ao app fechado) e a tela bloqueada já muda
+// com o que o relógio diz.
+//
 // Registrado em MainViewController.swift; entra no projeto pelo
 // scripts/treino-ao-vivo-ios.rb.
 @objc(TreinoAoVivoPlugin)
@@ -105,7 +111,8 @@ public class TreinoAoVivoPlugin: CAPPlugin, CAPBridgedPlugin {
             serieTexto: call.getString("serieTexto"), proximo: call.getString("proximo"),
             exercicioId: call.getString("exercicioId"), aerobico: call.getBool("aerobico") ?? false,
             plano: call.getString("plano"), serieIndex: numero(call, "serieIndex").map { Int($0) },
-            acessorio: call.getString("acessorio"), proximoAcessorio: call.getString("proximoAcessorio")
+            acessorio: call.getString("acessorio"), proximoAcessorio: call.getString("proximoAcessorio"),
+            lista: call.getString("lista"), aplicadas: call.getString("aplicadas")
         )
 
         #if canImport(ActivityKit)
@@ -227,7 +234,11 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
     private var ligado = false
     /** Avisa a tela do treino (o plugin põe aqui o notifyListeners). */
     var aoReceberAcao: (([String: Any]) -> Void)?
-    private var pendentes: [[String: Any]] = []
+    /** Guardados no aparelho: o iPhone pode fechar o app com a tela apagada. */
+    private var pendentes: [[String: Any]] =
+        (UserDefaults.standard.array(forKey: "relogioPendentes") as? [[String: Any]]) ?? [] {
+        didSet { UserDefaults.standard.set(pendentes, forKey: "relogioPendentes") }
+    }
 
     func tirarPendentes() -> [[String: Any]] {
         fila.sync {
@@ -253,7 +264,8 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
     func mostrar(sessaoId: String, nome: String, inicio: Date, feitos: Int, total: Int,
                  atual: String?, serie: Int?, series: Int?, descansoSeg: Int?,
                  serieTexto: String?, proximo: String?, exercicioId: String?, aerobico: Bool,
-                 plano: String?, serieIndex: Int?, acessorio: String?, proximoAcessorio: String?) {
+                 plano: String?, serieIndex: Int?, acessorio: String?, proximoAcessorio: String?,
+                 lista: String?, aplicadas: String?) {
         fila.async {
             let novo = (self.estado["sessaoId"] as? String) != sessaoId
             if novo {
@@ -279,15 +291,21 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
             // O acessório do exercício ("barra neutra"), 08/12/2026.
             self.estado["acessorio"] = acessorio ?? ""
             self.estado["proximoAcessorio"] = proximoAcessorio ?? ""
+            // Tudo que falta do treino e os toques já contados (nil = sai).
+            self.estado["lista"] = lista
+            self.estado["aplicadas"] = aplicadas
             self.enviar()
             if novo { self.abrirNoRelogio() }
         }
     }
 
-    func novaVolta(descansoSeg seg: Int?) {
+    /// `inicio`: a hora do toque no relógio (o aviso pode chegar depois). Uma
+    /// volta mais velha que a de agora não vale.
+    func novaVolta(descansoSeg seg: Int?, inicio agora: Date = Date(), sessaoId: String? = nil) {
         fila.async {
-            guard self.estado["sessaoId"] != nil else { return }
-            let agora = Date()
+            guard let aberta = self.estado["sessaoId"] as? String else { return }
+            if let sessaoId, sessaoId != aberta { return }
+            if let antes = self.estado["voltaInicio"] as? Date, agora <= antes { return }
             let volta = ((self.estado["volta"] as? Int) ?? 1) + 1
             let s = seg ?? self.descansoSeg ?? 0
             self.estado["volta"] = volta
@@ -337,7 +355,9 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
     private func enviar() {
         guard temRelogio else { return }
         // Só tipos de plist: o que é nil sai do dicionário.
-        let limpo = estado.compactMapValues { $0 is NSNull ? nil : $0 }
+        var limpo = estado.compactMapValues { $0 is NSNull ? nil : $0 }
+        // O relógio ignora o que chegar fora de ordem.
+        limpo["envio"] = Date()
         try? WCSession.default.updateApplicationContext(limpo)
         if WCSession.default.isReachable {
             WCSession.default.sendMessage(limpo, replyHandler: nil, errorHandler: nil)
@@ -374,24 +394,52 @@ final class RelogioPonte: NSObject, WCSessionDelegate {
 
     /// O relógio: "descanso" recomeça a volta aqui e na tela bloqueada;
     /// "serieFeita" também (com o descanso daquela série) e avisa a tela do
-    /// treino para marcar; "esteiraFeita" só avisa (o aeróbico fica feito).
+    /// treino para marcar; "esteiraFeita" só avisa (o aeróbico fica feito), e
+    /// "pular"/"escolher" mudam a ordem. A tela bloqueada muda na hora, com o
+    /// que o relógio mandou junto (tela*).
     private func tratar(_ msg: [String: Any]) {
         let acao = msg["acao"] as? String
-        if acao == "descanso" || acao == "serieFeita" {
-            let seg = (msg["d"] as? Int).flatMap { $0 > 0 ? $0 : nil }
-            novaVolta(descansoSeg: seg)
-            #if canImport(ActivityKit)
-            if #available(iOS 16.2, *) {
-                Task { await TreinoAoVivo.novaVolta(descansoSeg: seg) }
+        let sessao = (msg["sessaoId"] as? String) ?? ""
+        let comVolta = acao == "descanso" || acao == "serieFeita"
+        let quando = (msg["quando"] as? Date) ?? Date()
+        // 0 = esta série não tem descanso (não usa o do exercício).
+        let seg = (msg["d"] as? Int) ?? 0
+        if comVolta { novaVolta(descansoSeg: seg, inicio: quando, sessaoId: sessao) }
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) {
+            let atual = msg["telaAtual"] as? String
+            let feitos = msg["telaFeitos"] as? Int
+            let serie = (msg["telaSerie"] as? Int) ?? 0
+            let series = (msg["telaSeries"] as? Int) ?? 0
+            let descanso = (msg["telaDescanso"] as? Int) ?? 0
+            Task {
+                await TreinoAoVivo.mudar(sessaoId: sessao) { e in
+                    if comVolta, quando > e.voltaInicio {
+                        e.volta += 1
+                        e.voltaInicio = quando
+                        e.fimDescanso = seg > 0 ? quando.addingTimeInterval(TimeInterval(seg)) : nil
+                    }
+                    if let atual, let feitos {
+                        e.atual = atual.isEmpty ? nil : atual
+                        e.feitos = feitos
+                        e.serie = series > 0 ? serie : nil
+                        e.series = series > 0 ? series : nil
+                        e.descansoSeg = descanso > 0 ? descanso : nil
+                    }
+                }
             }
-            #endif
         }
-        guard acao == "serieFeita" || acao == "esteiraFeita",
+        #endif
+        guard let tipo = acao, ["serieFeita", "esteiraFeita", "pular", "escolher"].contains(tipo),
               let id = msg["id"] as? String, let sessaoId = msg["sessaoId"] as? String,
               let exercicioId = msg["exercicioId"] as? String else { return }
-        var aviso: [String: Any] = ["id": id, "acao": acao!, "sessaoId": sessaoId, "exercicioId": exercicioId]
+        var aviso: [String: Any] = ["id": id, "acao": tipo, "sessaoId": sessaoId, "exercicioId": exercicioId]
         if let i = msg["i"] as? Int { aviso["i"] = i }
-        fila.async { self.pendentes.append(aviso) }
+        fila.async {
+            // O relógio manda de novo o que não foi confirmado.
+            if self.pendentes.contains(where: { ($0["id"] as? String) == id }) { return }
+            self.pendentes.append(aviso)
+        }
         DispatchQueue.main.async { self.aoReceberAcao?(aviso) }
     }
 }

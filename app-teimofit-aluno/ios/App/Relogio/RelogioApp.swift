@@ -39,25 +39,21 @@ private let apoio = Color.white.opacity(0.7)
 // cantos eram pequenos para acertar no treino. Na troca de máquina, o nome
 // é o do PRÓXIMO exercício, "Pegue: <acessório>" e um botão só, ▶ "Começar".
 // No aeróbico, "Iniciar"/"Terminar" a esteira.
+//
+// PULAR E ESCOLHER (16/12/2026, pedido do Rafael: "a barra está ocupada"):
+// tocar no nome do exercício (tem o sinal de lista ao lado) abre o que falta
+// do treino, com "Pular e fazer depois" em cima. Tocar num exercício da
+// lista passa para ele. O iPhone acompanha, e o relógio acompanha o iPhone.
 struct TelaDoTreino: View {
     @EnvironmentObject private var treino: Treino
     @Environment(\.isLuminanceReduced) private var pulsoBaixo
+    @State private var listaAberta = false
 
     var body: some View {
         if let e = treino.estado {
             NavigationStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(nomeNaTela(e))
-                        .font(.system(size: 15, weight: .semibold))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.65)
-                        .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36, alignment: .topLeading)
-                    linhaDaSerie(e)
-                        .font(.system(size: 12))
-                        .foregroundColor(apoio)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(height: 15, alignment: .leading)
+                    cabecalho(e)
 
                     // Os números são desenhados aqui, de segundo em segundo, no
                     // compasso do INÍCIO DO TREINO (ver Numeros): o estilo de
@@ -67,7 +63,7 @@ struct TelaDoTreino: View {
                                 batimentos: treino.batimentos, calorias: treino.calorias,
                                 esteira: e.aerobico ? treino.esteira : nil,
                                 distancia: treino.distancia,
-                                feito: treino.exercicioFeitoAqui(e),
+                                feito: e.lista.isEmpty,
                                 troca: treino.troca != nil,
                                 serie: serieDaVez(e))
                     }
@@ -78,6 +74,9 @@ struct TelaDoTreino: View {
                     botoes(e)
                 }
                 .ignoresSafeArea(.container, edges: .bottom)
+            }
+            .sheet(isPresented: $listaAberta) {
+                ListaDoTreino().environmentObject(treino)
             }
         } else {
             VStack(spacing: 8) {
@@ -93,10 +92,51 @@ struct TelaDoTreino: View {
         }
     }
 
+    /// O nome e a série: tocar abre o que falta do treino.
+    private func cabecalho(_ e: EstadoDoTreino) -> some View {
+        Button { listaAberta = true } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .top, spacing: 4) {
+                    Text(nomeNaTela(e))
+                        .font(.system(size: 15, weight: .semibold))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.65)
+                        .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36, alignment: .topLeading)
+                    if e.lista.count > 1 {
+                        Image(systemName: "list.bullet")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(verde)
+                            .padding(.top, 2)
+                    }
+                }
+                linhaDaSerie(e)
+                    .font(.system(size: 12))
+                    .foregroundColor(apoio)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(height: 15, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // Só o último falta: não há o que escolher (sem apagar a letra).
+        .allowsHitTesting(e.lista.count > 1)
+        .accessibilityHint("Pular ou escolher outro exercício")
+    }
+
     @ViewBuilder
     private func botoes(_ e: EstadoDoTreino) -> some View {
         HStack(spacing: 6) {
-            if e.aerobico {
+            if e.lista.isEmpty {
+                // Tudo feito: o treino é fechado no iPhone.
+                Text(e.feitos >= e.total ? "Finalize no iPhone" : "Abra o iPhone para seguir")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(verde)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            } else if e.aerobico {
                 if treino.esteira == nil {
                     BotaoGrande(icone: "play.fill", texto: "Iniciar", fundo: verde, tinta: tintaNoVerde,
                                 descricao: "Iniciar a esteira", principal: true) { treino.iniciarEsteira() }
@@ -110,34 +150,23 @@ struct TelaDoTreino: View {
             } else {
                 BotaoGrande(icone: "timer", texto: "Descanso", fundo: cinza, tinta: .white,
                             descricao: "Começar o descanso") { treino.descanso() }
-                let semSerie = treino.exercicioFeitoAqui(e) || e.plano.isEmpty
                 BotaoGrande(icone: "checkmark", texto: "Feito", fundo: verde, tinta: tintaNoVerde,
                             descricao: "Série feita", principal: true) { treino.proximaSerie() }
-                    .disabled(semSerie)
-                    .opacity(semSerie ? 0.4 : 1)
             }
         }
     }
 
-    /// O exercício da vez; na troca, o próximo (com o iPhone bloqueado ele
-    /// ainda não mandou o próximo: aí o nome vem do "Depois").
+    /// O exercício da vez (na troca de máquina, ele já é o próximo).
     private func nomeNaTela(_ e: EstadoDoTreino) -> String {
-        if let t = treino.troca {
-            let proximo = e.exercicioId == t.exercicioId ? e.proximo : e.atual
-            return proximo ?? e.nome
-        }
+        if e.lista.isEmpty { return e.feitos >= e.total ? "Treino completo!" : e.nome }
         return e.atual ?? e.nome
     }
 
     /// "2x10 · 40 kg · barra neutra" (o acessório em verde); na troca,
     /// "Pegue: triângulo" (ou "A seguir · 2x10 · 40 kg").
     private func linhaDaSerie(_ e: EstadoDoTreino) -> Text {
-        if let t = treino.troca {
-            let jaVeio = e.exercicioId != t.exercicioId
-            if let a = jaVeio ? e.acessorio : e.proximoAcessorio {
-                return Text("Pegue: ") + Text(a).foregroundColor(verde)
-            }
-            if !jaVeio { return Text("A seguir · vá para a máquina") }
+        if treino.troca != nil {
+            if let a = e.acessorio { return Text("Pegue: ") + Text(a).foregroundColor(verde) }
             return Text("A seguir · " + linhaDoExercicio(e))
         }
         let base = linhaDoExercicio(e)
@@ -145,25 +174,71 @@ struct TelaDoTreino: View {
         return Text(base.isEmpty ? "" : base + " · ") + Text(a).foregroundColor(verde)
     }
 
-    /// A série da vez em texto ("2x10 · 7 kg"), com o que foi feito aqui.
+    /// A série da vez em texto ("2x10 · 7 kg").
     private func linhaDoExercicio(_ e: EstadoDoTreino) -> String {
-        if e.aerobico { return e.serieTexto ?? "Aeróbico" }
-        if treino.exercicioFeitoAqui(e) { return "Todas as séries feitas" }
-        if let p = treino.posDaVez(e), p < e.plano.count, !e.plano[p].texto.isEmpty {
-            return e.plano[p].texto
-        }
-        if let t = e.serieTexto { return t }
+        if e.lista.isEmpty { return "\(e.feitos) de \(e.total) exercícios" }
+        if let t = e.serieTexto, !t.isEmpty { return t }
+        if e.aerobico { return "Aeróbico" }
         return "Exercício \(min(e.feitos + 1, max(e.total, 1))) de \(e.total)"
     }
 
     /// "SÉRIE 2 DE 3" — a da vez (no descanso, a que vem depois dele).
     private func serieDaVez(_ e: EstadoDoTreino) -> String? {
-        if e.aerobico { return nil }
-        if let p = treino.posDaVez(e), !e.plano.isEmpty {
-            return "SÉRIE \(min(p + 1, e.plano.count)) DE \(e.plano.count)"
+        guard !e.aerobico, let p = e.serieIndex, !e.plano.isEmpty else { return nil }
+        return "SÉRIE \(min(p + 1, e.plano.count)) DE \(e.plano.count)"
+    }
+}
+
+/// O que falta do treino: pular o da vez ou passar para outro.
+private struct ListaDoTreino: View {
+    @EnvironmentObject private var treino: Treino
+    @Environment(\.dismiss) private var fechar
+
+    private var lista: [ExercicioDaFila] { return treino.estado?.lista ?? [] }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if lista.count > 1 {
+                    Button {
+                        treino.pular()
+                        fechar()
+                    } label: {
+                        Label("Pular e fazer depois", systemImage: "forward.end.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(tintaNoVerde)
+                    }
+                    .listRowBackground(RoundedRectangle(cornerRadius: 12).fill(verde))
+                }
+                ForEach(lista) { x in
+                    Button {
+                        treino.escolher(x.id)
+                        fechar()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(x.nome)
+                                .font(.system(size: 15, weight: .semibold))
+                                .lineLimit(2)
+                            Text(detalhe(x))
+                                .font(.system(size: 12))
+                                .foregroundColor(daVez(x) ? verde : apoio)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("O que falta")
         }
-        if let s = e.serie, let n = e.series { return "SÉRIE \(s) DE \(n)" }
-        return nil
+    }
+
+    private func daVez(_ x: ExercicioDaFila) -> Bool { return x.id == lista.first?.id }
+
+    /// "Agora · 1 de 4 séries", "Ficou para depois · 0 de 3 séries".
+    private func detalhe(_ x: ExercicioDaFila) -> String {
+        let series = x.aerobico ? "Aeróbico" : "\(min(x.pos, x.series)) de \(x.series) séries"
+        if daVez(x) { return "Agora · " + series }
+        return x.depois ? "Ficou para depois · " + series : series
     }
 }
 
@@ -285,7 +360,7 @@ private struct Numeros: View {
             guard let resta = restaDoDescanso else { return "TROCA DE MÁQUINA" }
             return resta > 0 ? "DESCANSO · TROCA DE MÁQUINA" : "HORA DE COMEÇAR"
         }
-        if feito { return "EXERCÍCIO FEITO" }
+        if feito { return "TUDO FEITO" }
         if let resta = restaDoDescanso {
             if resta > 0 { return serie.map { "DESCANSO · DEPOIS \($0)" } ?? "DESCANSO" }
             return serie.map { "HORA DA \($0)" } ?? "HORA DA PRÓXIMA SÉRIE"

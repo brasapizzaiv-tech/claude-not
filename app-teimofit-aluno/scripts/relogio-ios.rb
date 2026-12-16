@@ -63,7 +63,7 @@ unless alvo
   grupo = projeto.main_group.find_subpath("Relogio", true)
   grupo.set_source_tree("<group>")
   grupo.set_path("Relogio")
-  %w[RelogioApp.swift Treino.swift].each do |arquivo|
+  %w[RelogioApp.swift Treino.swift Ordem.swift].each do |arquivo|
     alvo.source_build_phase.add_file_reference(grupo.new_reference(arquivo))
   end
   alvo.resources_build_phase.add_file_reference(grupo.new_reference("Assets.xcassets"))

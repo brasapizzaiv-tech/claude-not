@@ -32,12 +32,25 @@ import WatchKit
 // da última série contando (ou o tempo andando, se ela não tem descanso) e
 // o botão ▶ "Começar", que o aluno toca quando chegou na máquina.
 //
+// O "FEITO" QUE SUMIA (16/12/2026, aviso do Rafael): com o iPhone bloqueado
+// a tela do treino dorme, o próximo exercício não chegava aqui e o botão
+// ficava apagado. Agora o iPhone manda o treino inteiro que falta, e a tela
+// daqui é sempre "o que ele mandou por último" (`recebido`) com o que foi
+// tocado no relógio e ele ainda não confirmou (`acoes`) por cima — ver
+// Ordem.swift. O relógio anda sozinho até o fim do treino; quando o iPhone
+// acorda, aplica tudo, confirma pelos ids (`aplicadas`) e os dois batem. O
+// que não foi confirmado fica guardado e é mandado de novo.
+//
+// A MESMA ORDEM NOS DOIS (16/12/2026): tocar em outro exercício no iPhone
+// traz o relógio junto; "Pular" e escolher na lista daqui mudam o iPhone.
+//
 // OS SEGUNDOS QUE PULAVAM (08/12/2026, aviso do Rafael): o ✓ começava o
 // descanso aqui e, um ou dois segundos depois, chegava a volta do iPhone
 // com a hora DELE (ou um estado antigo, de antes da volta) e o descanso
-// pulava. Agora a volta que o relógio começou vale por 15 s contra o que o
-// iPhone mandar de igual ou mais velho (`voltaLocal`). O desenho dos
-// segundos está no RelogioApp.swift (contados a partir do início do treino).
+// pulava. Agora a volta que o relógio começou vale contra o que o iPhone
+// mandar de igual ou mais velho (`voltaLocal`), e a hora do toque vai junto
+// no aviso, para ele contar do mesmo instante. O desenho dos segundos está
+// no RelogioApp.swift (contados a partir do início do treino).
 //
 // O ACESSÓRIO (08/12/2026): "barra neutra", "triângulo" — o professor marca
 // no exercício e o relógio mostra ("Pegue: triângulo" na troca de máquina).
@@ -69,6 +82,14 @@ struct EstadoDoTreino: Equatable {
     var aerobico: Bool
     var plano: [SerieDoPlano]
     var serieIndex: Int?
+    /// Tudo que falta, na ordem (o primeiro é o da vez).
+    var lista: [ExercicioDaFila]
+    /// O site mandou a lista? (um site antigo só manda o da vez)
+    var temLista: Bool
+    /// Os toques do relógio que o iPhone já contou.
+    var aplicadas: Set<String>
+    /// Quando o iPhone mandou: um estado mais velho não passa por cima.
+    var envio: Date?
 
     init?(_ d: [String: Any]) {
         guard let sessaoId = d["sessaoId"] as? String, !sessaoId.isEmpty else { return nil }
@@ -103,26 +124,53 @@ struct EstadoDoTreino: Equatable {
         plano = SerieDoPlano.ler(d["plano"] as? String)
         let i = (d["serieIndex"] as? Int) ?? -1
         serieIndex = i >= 0 ? i : nil
-    }
-}
-
-/// Uma série do plano: "2x10 · 7 kg", o descanso dela e a posição na lista
-/// do exercício (i = -1 no exercício sem séries por linha).
-struct SerieDoPlano: Equatable {
-    var texto: String
-    var descanso: Int
-    var i: Int
-
-    static func ler(_ json: String?) -> [SerieDoPlano] {
-        guard let json, let dados = json.data(using: .utf8),
-              let lista = try? JSONSerialization.jsonObject(with: dados) as? [[String: Any]] else { return [] }
-        return lista.map { item in
-            SerieDoPlano(
-                texto: (item["t"] as? String) ?? "",
-                descanso: (item["d"] as? Int) ?? 0,
-                i: (item["i"] as? Int) ?? -1
-            )
+        envio = d["envio"] as? Date
+        aplicadas = []
+        if let dados = (d["aplicadas"] as? String)?.data(using: .utf8),
+           let ids = (try? JSONSerialization.jsonObject(with: dados)) as? [String] {
+            aplicadas = Set(ids)
         }
+        lista = []
+        temLista = false
+        if let recebida = ExercicioDaFila.ler(d["lista"] as? String) {
+            lista = recebida
+            temLista = true
+        } else if let id = exercicioId {
+            lista = [ExercicioDaFila(
+                id: id, nome: atual ?? "", aerobico: aerobico, acessorio: acessorio,
+                texto: serieTexto, plano: plano, pos: serieIndex ?? 0,
+                descanso: descansoSeg ?? 0, depois: false, ordem: 0
+            )]
+        }
+    }
+
+    /// O mesmo treino com os toques daqui por cima: o exercício da vez, a
+    /// série e o próximo saem da fila refeita.
+    func com(_ acoes: [AcaoDoRelogio]) -> EstadoDoTreino {
+        var f = FilaDoTreino(lista: lista, feitos: feitos)
+        for a in acoes { f.aplicar(a) }
+        var e = self
+        e.lista = f.emOrdem
+        e.feitos = f.feitos
+        let vez = e.lista.first
+        e.exercicioId = vez?.id
+        e.atual = vez?.nome
+        e.aerobico = vez?.aerobico ?? false
+        e.acessorio = vez?.acessorio
+        e.plano = vez?.plano ?? []
+        e.serieIndex = vez?.pos
+        e.serieTexto = vez?.texto
+        e.descansoSeg = nil
+        if let v = vez {
+            if v.descanso > 0 { e.descansoSeg = v.descanso }
+            if v.pos < v.plano.count, !v.plano[v.pos].texto.isEmpty { e.serieTexto = v.plano[v.pos].texto }
+        }
+        if temLista {
+            let depois = e.lista.count > 1 ? e.lista[1] : nil
+            e.proximo = depois?.nome
+            e.proximoAcessorio = depois?.acessorio
+        }
+        return e
     }
 }
 
@@ -149,16 +197,24 @@ final class Treino: NSObject, ObservableObject {
     /// Distância andada/corrida no treino todo (metros), para a esteira.
     @Published private(set) var distancia: Double = 0
     @Published private(set) var esteira: Esteira?
-    /// Séries já feitas aqui que o iPhone ainda não confirmou (por exercício).
-    @Published private(set) var posLocal: [String: Int] = [:]
     @Published private(set) var sessaoRodando = false
     /// Entre um exercício e o próximo (ver o topo do arquivo); nil = treinando.
     @Published private(set) var troca: Troca?
     /// O exercício cuja troca o aluno já fechou no ▶ (a confirmação do
     /// iPhone, que chega depois, não abre a troca de novo).
     private var trocaFechadaDe: String?
-    /// A volta que o relógio começou (✓ ou Descanso) e quando: ver o topo.
-    private var voltaLocal: (inicio: Date, fim: Date?, quando: Date)?
+    /// A volta que o relógio começou (✓ ou Descanso): ver o topo.
+    private var voltaLocal: (inicio: Date, fim: Date?)?
+    /// O último estado do iPhone, sem os toques daqui por cima.
+    private var recebido: EstadoDoTreino?
+    /// O que foi tocado aqui e o iPhone ainda não confirmou (fica guardado:
+    /// o app do relógio pode fechar no meio).
+    private var acoes: [AcaoDoRelogio] = [] {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(acoes), forKey: Treino.chaveDasAcoes) }
+    }
+    private static let chaveDasAcoes = "acoesDoTreino"
+    /// Quando cada toque foi mandado pela última vez.
+    private var mandadaEm: [String: Date] = [:]
 
     private let saude = HKHealthStore()
     private var sessao: HKWorkoutSession?
@@ -171,6 +227,10 @@ final class Treino: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        if let dados = UserDefaults.standard.data(forKey: Treino.chaveDasAcoes),
+           let guardadas = try? JSONDecoder().decode([AcaoDoRelogio].self, from: dados) {
+            acoes = guardadas
+        }
         if WCSession.isSupported() {
             WCSession.default.delegate = self
             WCSession.default.activate()
@@ -185,53 +245,80 @@ final class Treino: NSObject, ObservableObject {
     // O que vem do iPhone
     // ------------------------------------------------------------------
     fileprivate func receber(_ dados: [String: Any]) {
-        let recebido = EstadoDoTreino(dados)
+        let doIphone = EstadoDoTreino(dados)
         DispatchQueue.main.async {
-            if var novo = recebido, novo.ativo {
-                // A volta começada aqui vale contra a do iPhone que chega
-                // logo depois (a mesma, com a hora dele, ou uma mais velha).
-                if let l = self.voltaLocal {
-                    if Date().timeIntervalSince(l.quando) < 15,
-                       novo.voltaInicio.timeIntervalSince(l.inicio) < 5 {
-                        novo.voltaInicio = l.inicio
-                        novo.fimDescanso = l.fim
-                    } else {
-                        self.voltaLocal = nil
-                    }
-                }
-                // O iPhone já confirmou o que foi feito aqui: vale o dele.
-                if let id = novo.exercicioId, let local = self.posLocal[id],
-                   let doIphone = novo.serieIndex, doIphone >= local {
-                    self.posLocal[id] = nil
-                }
-                // Terminou um exercício (no relógio ou no iPhone) e veio o
-                // próximo: tela de troca de máquina. Desmarcou: sai dela.
-                if let antes = self.estado, antes.sessaoId == novo.sessaoId {
-                    if novo.feitos > antes.feitos, novo.exercicioId != antes.exercicioId,
-                       novo.exercicioId != nil, !novo.aerobico, self.troca == nil,
-                       let id = antes.exercicioId, id != self.trocaFechadaDe {
-                        self.troca = Troca(exercicioId: id, nome: antes.atual ?? "")
-                    } else if novo.feitos < antes.feitos {
-                        self.troca = nil
-                    }
-                } else {
-                    self.troca = nil
-                }
-                // Mudou de exercício: o que era local do anterior já não vale.
-                self.posLocal = self.posLocal.filter { $0.key == novo.exercicioId }
-                if let est = self.esteira, est.exercicioId != novo.exercicioId { self.esteira = nil }
-                // A esteira tem o próprio "Iniciar": sem tela de troca.
-                if novo.aerobico { self.troca = nil }
-                self.estado = novo
-                // Treino aberto no iPhone: a sessão de treino liga aqui também
-                // (se o app está na frente; senão, quando o aluno abrir).
-                if self.sessao == nil { self.iniciarSessao() }
-            } else {
-                self.estado = nil
-                self.troca = nil
+            guard let novo = doIphone, novo.ativo else {
+                self.limpar()
                 Task { await self.encerrarSessao() }
+                return
+            }
+            // Um estado atrasado (a fila do sistema não garante a ordem) faria
+            // o treino andar para trás.
+            if let velho = self.recebido, velho.sessaoId == novo.sessaoId,
+               let a = velho.envio, let b = novo.envio, b < a { return }
+            self.recebido = novo
+            // Confirmado pelo iPhone, ou de outro treino: já não conta.
+            // (Site antigo, sem a lista: vale só o que ele mandou.)
+            self.acoes = self.acoes.filter {
+                novo.temLista && $0.sessaoId == novo.sessaoId && !novo.aplicadas.contains($0.id)
+            }
+            let antes = self.estado
+            self.refazer()
+            self.conferirTroca(antes: antes)
+            if let est = self.esteira, est.exercicioId != self.estado?.exercicioId { self.esteira = nil }
+            self.reenviarAtrasadas()
+            // Treino aberto no iPhone: a sessão de treino liga aqui também
+            // (se o app está na frente; senão, quando o aluno abrir).
+            if self.sessao == nil { self.iniciarSessao() }
+        }
+    }
+
+    /// A tela: o que o iPhone mandou + os toques daqui + a volta daqui.
+    private func refazer() {
+        guard var e = recebido?.com(acoes) else {
+            estado = nil
+            return
+        }
+        // A volta começada aqui vale contra a do iPhone igual ou mais velha.
+        if let l = voltaLocal {
+            if e.voltaInicio.timeIntervalSince(l.inicio) < 2 {
+                e.voltaInicio = l.inicio
+                e.fimDescanso = l.fim
+            } else {
+                voltaLocal = nil
             }
         }
+        estado = e
+    }
+
+    /// Terminou um exercício (no iPhone) e veio o próximo: tela de troca de
+    /// máquina. Desmarcou, ou o aluno escolheu outro no iPhone: sai dela.
+    private func conferirTroca(antes: EstadoDoTreino?) {
+        guard let antes, let e = estado, antes.sessaoId == e.sessaoId, let vez = e.exercicioId else {
+            troca = nil
+            return
+        }
+        if e.aerobico || e.feitos < antes.feitos {
+            troca = nil
+        } else if let id = antes.exercicioId, vez != id {
+            let terminou = e.feitos > antes.feitos && !e.lista.contains(where: { $0.id == id })
+            if terminou && id != trocaFechadaDe {
+                troca = Troca(exercicioId: id, nome: antes.atual ?? "")
+            } else {
+                troca = nil
+            }
+        }
+    }
+
+    /// O treino acabou.
+    private func limpar() {
+        recebido = nil
+        estado = nil
+        troca = nil
+        trocaFechadaDe = nil
+        voltaLocal = nil
+        acoes = []
+        mandadaEm = [:]
     }
 
     /// O iPhone abriu o app com um treino (startWatchApp) ou o aluno abriu.
@@ -290,9 +377,6 @@ final class Treino: NSObject, ObservableObject {
             self.calorias = nil
             self.distancia = 0
             self.esteira = nil
-            self.posLocal = [:]
-            self.troca = nil
-            self.voltaLocal = nil
         }
         s.end()
         do {
@@ -310,42 +394,80 @@ final class Treino: NSObject, ObservableObject {
     // Os botões
     // ------------------------------------------------------------------
 
-    /// A posição da série da vez (com o que já foi feito aqui e o iPhone
-    /// ainda não confirmou).
-    func posDaVez(_ e: EstadoDoTreino) -> Int? {
-        guard !e.plano.isEmpty else { return nil }
-        let doIphone = e.serieIndex ?? 0
-        if let id = e.exercicioId, let local = posLocal[id] { return max(doIphone, local) }
-        return doIphone
-    }
-
-    /// Todas as séries (ou a esteira) do exercício da vez já feitas aqui?
-    func exercicioFeitoAqui(_ e: EstadoDoTreino) -> Bool {
-        guard let id = e.exercicioId, let local = posLocal[id] else { return false }
-        return local >= max(e.plano.count, 1)
-    }
-
-    /// "Próxima série": ver o topo do arquivo.
+    /// "Próxima série": ver o topo do arquivo. Nunca espera o iPhone: feita a
+    /// última, o próximo da lista já entra (na troca de máquina).
     func proximaSerie() {
-        guard var e = estado, let id = e.exercicioId, let p = posDaVez(e), p < e.plano.count else { return }
-        let serie = e.plano[p]
+        guard let vez = estado?.lista.first, !vez.aerobico else { return }
+        let serie = vez.pos < vez.plano.count
+            ? vez.plano[vez.pos]
+            : SerieDoPlano(texto: "", descanso: vez.descanso, i: -1)
         let agora = Date()
-        e.volta += 1
-        e.voltaInicio = agora
-        e.fimDescanso = serie.descanso > 0 ? agora.addingTimeInterval(TimeInterval(serie.descanso)) : nil
-        estado = e
-        voltaLocal = (agora, e.fimDescanso, agora)
-        posLocal[id] = p + 1
-        // A última série do exercício e ainda tem outro: troca de máquina já
-        // aqui (o iPhone bloqueado só confirma quando a tela voltar).
-        if p + 1 >= e.plano.count, e.proximo != nil {
-            troca = Troca(exercicioId: id, nome: e.atual ?? "")
+        let fim: Date? = serie.descanso > 0 ? agora.addingTimeInterval(TimeInterval(serie.descanso)) : nil
+        voltaLocal = (inicio: agora, fim: fim)
+        registrar("serieFeita", vez.id, i: serie.i, descanso: serie.descanso, quando: agora)
+        if let e = estado, let novo = e.exercicioId, novo != vez.id, !e.aerobico {
+            trocaFechadaDe = nil
+            troca = Troca(exercicioId: vez.id, nome: vez.nome)
         }
         WKInterfaceDevice.current().play(.success)
-        enviar([
-            "acao": "serieFeita", "id": UUID().uuidString, "sessaoId": e.sessaoId,
-            "exercicioId": id, "i": serie.i, "d": serie.descanso,
-        ])
+    }
+
+    /// "Pular e fazer depois": a máquina está ocupada, vai para o fim.
+    func pular() {
+        guard let e = estado, e.lista.count > 1, let vez = e.lista.first else { return }
+        esteira = nil
+        registrar("pular", vez.id)
+        if estado?.aerobico == true { troca = nil }
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    /// Escolheu na lista: é o da vez, aqui e no iPhone.
+    func escolher(_ id: String) {
+        guard let e = estado, e.lista.contains(where: { $0.id == id }) else { return }
+        troca = nil
+        guard e.exercicioId != id else { return }
+        esteira = nil
+        registrar("escolher", id)
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    /// Guarda o toque, refaz a tela na hora e manda para o iPhone.
+    private func registrar(_ acao: String, _ exercicioId: String, i: Int = -1, descanso: Int = 0, quando: Date = Date()) {
+        guard let sessaoId = recebido?.sessaoId else { return }
+        let a = AcaoDoRelogio(id: UUID().uuidString, acao: acao, sessaoId: sessaoId,
+                              exercicioId: exercicioId, i: i, descanso: descanso, quando: quando)
+        acoes.append(a)
+        refazer()
+        mandadaEm[a.id] = Date()
+        enviar(mensagem(a))
+    }
+
+    /// O toque e como a tela ficou (para a tela bloqueada do iPhone, que não
+    /// depende da tela do treino acordada).
+    private func mensagem(_ a: AcaoDoRelogio) -> [String: Any] {
+        var m: [String: Any] = [
+            "acao": a.acao, "id": a.id, "sessaoId": a.sessaoId, "exercicioId": a.exercicioId,
+            "i": a.i, "d": a.descanso, "quando": a.quando,
+        ]
+        if let e = estado {
+            m["telaAtual"] = e.atual ?? ""
+            m["telaFeitos"] = e.feitos
+            m["telaSerie"] = e.plano.isEmpty ? 0 : min((e.serieIndex ?? 0) + 1, e.plano.count)
+            m["telaSeries"] = e.plano.count
+            m["telaDescanso"] = e.descansoSeg ?? 0
+        }
+        return m
+    }
+
+    /// O que o iPhone não confirmou em 15 s vai de novo (ele não conta duas
+    /// vezes: reconhece pelo id).
+    private func reenviarAtrasadas() {
+        guard WCSession.default.activationState == .activated, WCSession.default.isReachable else { return }
+        let agora = Date()
+        for a in acoes where agora.timeIntervalSince(mandadaEm[a.id] ?? .distantPast) > 15 {
+            mandadaEm[a.id] = agora
+            WCSession.default.sendMessage(mensagem(a), replyHandler: nil, errorHandler: nil)
+        }
     }
 
     /// "Começar": chegou na máquina, a tela volta a ser a do exercício.
@@ -357,20 +479,18 @@ final class Treino: NSObject, ObservableObject {
 
     /// "Descanso": só começa o descanso da série da vez.
     func descanso() {
-        guard var e = estado else { return }
+        guard let e = estado else { return }
         let agora = Date()
         let seg: Int = {
-            if let p = posDaVez(e), p < e.plano.count { return e.plano[p].descanso }
+            if let p = e.serieIndex, p < e.plano.count { return e.plano[p].descanso }
             return e.descansoSeg ?? 0
         }()
-        e.volta += 1
-        e.voltaInicio = agora
-        e.fimDescanso = seg > 0 ? agora.addingTimeInterval(TimeInterval(seg)) : nil
-        estado = e
-        voltaLocal = (agora, e.fimDescanso, agora)
+        let fim: Date? = seg > 0 ? agora.addingTimeInterval(TimeInterval(seg)) : nil
+        voltaLocal = (inicio: agora, fim: fim)
+        refazer()
         WKInterfaceDevice.current().play(.start)
         // O iPhone recomeça a volta na tela bloqueada e manda o estado de volta.
-        enviar(["acao": "descanso", "sessaoId": e.sessaoId, "d": seg])
+        enviar(["acao": "descanso", "sessaoId": e.sessaoId, "d": seg, "quando": agora])
     }
 
     func iniciarEsteira() {
@@ -381,11 +501,10 @@ final class Treino: NSObject, ObservableObject {
 
     /// "Terminar": o aeróbico fica feito no iPhone.
     func terminarEsteira() {
-        guard let e = estado, let est = esteira else { return }
+        guard let est = esteira else { return }
         esteira = nil
-        posLocal[est.exercicioId] = max(e.plano.count, 1)
+        registrar("esteiraFeita", est.exercicioId)
         WKInterfaceDevice.current().play(.stop)
-        enviar(["acao": "esteiraFeita", "id": UUID().uuidString, "sessaoId": e.sessaoId, "exercicioId": est.exercicioId])
     }
 
     /// Para o iPhone: na hora se ele está por perto; senão, fica na fila.
@@ -427,13 +546,18 @@ extension Treino: WCSessionDelegate {
         receber(message)
     }
 
+    /// O iPhone voltou a ficar por perto: manda o que ele não confirmou.
+    func sessionReachabilityDidChange(_ session: WCSession) {
+        DispatchQueue.main.async { self.reenviarAtrasadas() }
+    }
+
     /// "encerrar": fecha a sessão (grava no Saúde) e só então responde, para o
     /// iPhone não gravar outro treino por cima.
     func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         if (message["acao"] as? String) == "encerrar" {
             Task {
                 await self.encerrarSessao()
-                await MainActor.run { self.estado = nil }
+                await MainActor.run { self.limpar() }
                 replyHandler(["ok": true])
             }
             return
