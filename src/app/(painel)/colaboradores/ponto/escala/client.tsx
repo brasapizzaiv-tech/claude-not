@@ -13,7 +13,7 @@ const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 /** Uma semana da escala: o toque no dia troca entre trabalha e folga. */
 export function SemanaEscala({ dias, linhas, hoje }: { dias: { dia: string; dow: number }[]; linhas: LinhaEscala[]; hoje: string }) {
   async function trocar(l: LinhaEscala, c: CelulaEscala) {
-    const r = await marcarFolgaEscala(l.id, c.dia, c.tipo === "trabalha");
+    const r = await marcarFolgaEscala(l.id, c.dia, c.tipo !== "folga");
     if (!r.ok) await avisar("Não deu pra mudar a folga", r.erro);
   }
   const nome = `Semana de ${dm(dias[0].dia)} a ${dm(dias[6].dia)}`;
@@ -39,10 +39,10 @@ export function SemanaEscala({ dias, linhas, hoje }: { dias: { dia: string; dow:
                 <td className="sticky left-0 z-10 bg-painel-cartao py-1 pr-2 font-medium text-texto">{l.nome}{l.semHorario && <span className="block text-xs font-normal text-aviso-texto">sem horário</span>}</td>
                 {l.celulas.map((c) => (
                   <td key={c.dia} className="px-0.5 py-1 text-center">
-                    {c.tipo === "trabalha" || c.tipo === "folga" ? (
+                    {c.tipo === "trabalha" || c.tipo === "folga" || c.tipo === "feriado" ? (
                       <BotaoAcao
                         aoClicar={() => trocar(l, c)}
-                        aria-label={`${l.nome}, ${DOW[c.dow]} ${dm(c.dia)}: ${c.tipo === "folga" ? "folga. Toque para voltar a trabalhar" : "trabalha. Toque para marcar folga"}`}
+                        aria-label={`${l.nome}, ${DOW[c.dow]} ${dm(c.dia)}: ${c.tipo === "folga" ? "folga. Toque para tirar" : `${c.tipo}. Toque para marcar folga`}`}
                         className={`inline-flex min-h-11 w-full items-center justify-center rounded-controle text-xs ${c.tipo === "folga" ? "pilula-grafite font-semibold" : "bg-superficie-suave font-numero text-texto-suave"}`}
                       >
                         {c.rotulo}

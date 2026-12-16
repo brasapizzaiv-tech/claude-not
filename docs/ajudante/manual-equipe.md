@@ -258,7 +258,7 @@ Marca o dia de folga da semana de cada pessoa que bate ponto (escala 5x2), quatr
 ### Regras e avisos
 - A folga da escala não conta como falta e não tira o prêmio assiduidade. No espelho o dia aparece como "Folga da escala"; quem trabalhar nesse dia faz hora extra.
 - É diferente da folga PEDIDA no app (tela Folgas), que tira o prêmio do mês.
-- Férias, atestado e feriado aparecem no dia e não dá para marcar folga em cima.
+- Férias e atestado aparecem no dia e não dá para marcar folga em cima. Feriado aparece como "Feriado" e dá para marcar folga, porque a casa pode abrir.
 - Só aparece quem está marcado "Bate ponto no relógio". "sem horário" = coloque a pessoa num horário em Horários.
 - Mês fechado não muda: reabra o mês em Ponto (Fechamento).
 - Não passa para o RHiD: lá a folga é marcada à parte.

@@ -5,7 +5,7 @@ import type { DiaHorario } from "./ponto-relatorio-core";
 export type CelulaEscala = {
   dia: string;
   dow: number;
-  /** trabalha e folga trocam no toque; os outros só mostram o motivo. */
+  /** trabalha, folga e feriado trocam no toque (no feriado a casa pode abrir); os outros só mostram o motivo. */
   tipo: "trabalha" | "folga" | "feriado" | "ausente" | "sem";
   rotulo: string;
 };
