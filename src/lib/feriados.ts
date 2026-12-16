@@ -105,7 +105,7 @@ export function somarDias(iso: string, n: number) {
 // ---------------------------------------------------------------------------
 
 /** Domingo de Páscoa do ano (algoritmo de Meeus/Butcher). É dele que saem o
- *  Carnaval, a Sexta-feira Santa e o Corpus Christi, que mudam todo ano. */
+ *  Sexta-feira Santa e o Corpus Christi, que mudam todo ano. */
 export function pascoa(ano: number) {
   const a = ano % 19;
   const b = Math.floor(ano / 100);
@@ -124,13 +124,13 @@ export function pascoa(ano: number) {
   return `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
 }
 
-/** Os feriados de um ano: fixos + os que dependem da Páscoa. */
+/** Os feriados de um ano: fixos + os que dependem da Páscoa. Carnaval fica de
+ *  fora: não é feriado nacional e em Ivoti não se comemora (Rafael, 16/12/2026);
+ *  aqui dentro, o ponto contava como extra as horas de quem trabalhasse. */
 export function feriadosDoAno(ano: number): { data: string; nome: string }[] {
   const p = pascoa(ano);
   return [
     { data: `${ano}-01-01`, nome: "Confraternização Universal" },
-    { data: somarDias(p, -48), nome: "Carnaval (segunda)" },
-    { data: somarDias(p, -47), nome: "Carnaval" },
     { data: somarDias(p, -2), nome: "Sexta-feira Santa" },
     { data: `${ano}-04-21`, nome: "Tiradentes" },
     { data: `${ano}-05-01`, nome: "Dia do Trabalho" },
