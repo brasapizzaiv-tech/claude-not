@@ -9,6 +9,7 @@ import { areasEPromos, calcularTaxaEntrega, criarPedidoDeliveryCore, resolverLin
 import { aplicarPromoTele } from "@/lib/delivery-areas";
 import { disponivelAgora, type Horarios } from "@/lib/disponibilidade";
 import { estadoDelivery, lerConfigHorarios, slotsAgendamento } from "@/lib/delivery-horarios";
+import { fechadosDoDelivery } from "@/lib/feriados-fechados";
 import { lerTempos, tempoDoTipo } from "@/lib/delivery-tempos";
 import { cidadeDaLista, cidadePrincipal, lerCidades, precisaEscolherCidade } from "@/lib/delivery-cidades";
 import { entregaBloqueada } from "@/lib/delivery-so-retirada";
@@ -36,17 +37,18 @@ const emLinhas = (t: string | null | undefined) => (t ?? "").split("\n").map((l)
 type CfgDelivery = { aberto?: boolean | null; config?: unknown; tempo_preparo_min?: number | null };
 
 /** O que dá para anotar HOJE: marmitas com o cardápio do dia publicado e itens sem escolha à venda agora. */
-export async function dadosParaPedir(admin: Admin, emp: string, agora = Date.now()): Promise<DadosPedir & { cfg: CfgDelivery | null }> {
+export async function dadosParaPedir(admin: Admin, emp: string, agora = Date.now()): Promise<DadosPedir & { cfg: CfgDelivery | null; /** Dias marcados "Fechado" em Feriados. */ fechados: Map<string, string> }> {
   // As opções das marmitas seguem o cardápio do dia (mesma chamada que o link faz ao abrir).
   try { await garantirMarmitasDeHoje(admin, emp); } catch { /* segue com o que está no cadastro */ }
   const hoje = diaSP(agora);
-  const [{ data: cats }, { data: itens }, { data: grupos }, { data: formas }, { data: cfg }, { data: dia }] = await Promise.all([
+  const [{ data: cats }, { data: itens }, { data: grupos }, { data: formas }, { data: cfg }, { data: dia }, fechados] = await Promise.all([
     admin.from("pdv_categorias").select("nome, horarios, canal_app, disponivel").eq("empresa_id", emp),
     admin.from("pdv_itens").select("id, nome, categoria, preco, promo_preco, horarios, combo, por_kg").eq("ativo", true).eq("canal_app", true).eq("disponivel", true).eq("empresa_id", emp).order("ordem", { nullsFirst: false }).order("nome").limit(1000),
     admin.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem, cardapio_fonte, cardapio_marmita").eq("empresa_id", emp).order("ordem").limit(1000),
     admin.from("formas_pagamento").select("nome, tipo, nome_app, pede_codigo, ativo, no_app").eq("empresa_id", emp).order("ordem").order("criado_em"),
     admin.from("delivery_config").select("aberto, config, tempo_preparo_min").eq("empresa_id", emp).maybeSingle(),
     admin.from("cardapio_dia").select("proteinas, carboidratos, marmitas").eq("empresa_id", emp).eq("data", hoje).eq("publicado", true).maybeSingle(),
+    fechadosDoDelivery(admin, emp, agora),
   ]);
 
   const catRows = (cats as { nome: string; horarios: Horarios; canal_app: boolean | null; disponivel: boolean | null }[] | null) ?? [];
@@ -114,7 +116,7 @@ export async function dadosParaPedir(admin: Admin, emp: string, agora = Date.now
     ...doApp.filter((f) => f.nome !== FORMA_PIX_APP),
   ];
   const c = (cfg as CfgDelivery | null) ?? null;
-  return { produtos, formas: listaFormas, cidades: lerCidades(c?.config), cfg: c };
+  return { produtos, formas: listaFormas, cidades: lerCidades(c?.config), cfg: c, fechados };
 }
 
 /** geo.taxaCheia = a taxa do endereço antes da promoção da tele (o núcleo aplica a promoção por conta própria ao criar). */
@@ -140,7 +142,7 @@ export async function montarProposta(admin: Admin, emp: string, p: PedidoIA, que
   // Para agora ou agendado num horário que o sistema oferece (só de hoje), como no link.
   const hcfg = lerConfigHorarios(cfg?.config);
   const tempo = tempoDoTipo(lerTempos(cfg), p.tipo);
-  const slots = slotsAgendamento(hcfg, agora, quem.tolerancia ? tempo - 10 : tempo);
+  const slots = slotsAgendamento(hcfg, agora, quem.tolerancia ? tempo - 10 : tempo, dados.fechados);
   const horario = lerHorario(p.horario);
   if (horario === null) return { ok: false, mensagem: `Não entendi o horário. ${slots.length ? `Hoje dá para agendar: ${horariosPerto(slots.map((s) => s.label), "", 8).join(", ")}.` : "Me diz se é para agora?"}` };
   let agendadoPara: string | null = null;
@@ -161,7 +163,7 @@ export async function montarProposta(admin: Admin, emp: string, p: PedidoIA, que
     agendadoPara = slot.iso;
     quando = `hoje às ${slot.label}`;
   } else {
-    const estado = estadoDelivery(hcfg, agora);
+    const estado = estadoDelivery(hcfg, agora, dados.fechados);
     if (!estado.livre) {
       return { ok: false, mensagem: slots.length
         ? `Para agora ainda não estamos aceitando pedido, mas dá para agendar para hoje: ${horariosPerto(slots.map((s) => s.label), "", 8).join(", ")}. Qual horário você quer?`
@@ -351,14 +353,14 @@ export async function enderecosDoCliente(admin: Admin, emp: string, telefone: st
 }
 
 /** O que vale agora pra anotar (para já? horários de hoje? só retirada?), igual pra todos os clientes da rodada. */
-export function agoraParaPedir(cfg: CfgDelivery | null, agora = Date.now()) {
+export function agoraParaPedir(cfg: CfgDelivery | null, agora = Date.now(), fechados?: Map<string, string>) {
   const hcfg = lerConfigHorarios(cfg?.config);
   const tempos = lerTempos(cfg);
-  const estado = estadoDelivery(hcfg, agora);
+  const estado = estadoDelivery(hcfg, agora, fechados);
   const ligado = cfg?.aberto !== false;
   return {
     paraJa: ligado && estado.livre, fechaEm: estado.fechaEm, tempoEntrega: tempos.entrega, tempoRetirada: tempos.retirada,
-    horarios: ligado ? slotsAgendamento(hcfg, agora, Math.min(tempos.entrega, tempos.retirada)).map((s) => s.label) : [],
+    horarios: ligado ? slotsAgendamento(hcfg, agora, Math.min(tempos.entrega, tempos.retirada), fechados).map((s) => s.label) : [],
     soRetirada: entregaBloqueada(cfg?.config, null, agora),
   };
 }

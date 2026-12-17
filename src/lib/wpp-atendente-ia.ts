@@ -16,7 +16,8 @@ import { foneChave } from "@/lib/telefone";
 import { pedeSair } from "@/lib/wpp-botao";
 import { linkCardapio } from "@/lib/whatsapp-marketing";
 import { enviarTexto } from "@/lib/whatsapp";
-import { estadoDelivery, lerConfigHorarios } from "@/lib/delivery-horarios";
+import { equipeFora, estadoDelivery, lerConfigHorarios } from "@/lib/delivery-horarios";
+import { fechadosDoDelivery } from "@/lib/feriados-fechados";
 import { lerTempos } from "@/lib/delivery-tempos";
 import { lerModoTaxa } from "@/lib/delivery-areas";
 import { lerCidades } from "@/lib/delivery-cidades";
@@ -25,8 +26,8 @@ import { lerConfigPizzas } from "@/lib/pizzas-horario";
 import { emFalta } from "@/lib/sabor-em-falta";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import {
-  ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, QUIETO_MS, QUIETO_RESPONDE_MS, VALIDADE_MS, comAutomaticas, custoAtendente, decidirEnvio, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho, valoresDoPedido,
-  montarConhecimento, montarConversa, montarCorrecoes, montarRefazer, perguntaDaVez, textosAutomaticos, tirarCumprimentoRepetido, vezesPendentes,
+  ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, QUIETO_MS, QUIETO_RESPONDE_MS, VALIDADE_MS, avisoEquipeFora, comAutomaticas, custoAtendente, decidirEnvio, garantirAvisoFechado, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho, valoresDoPedido,
+  montarConhecimento, montarConversa, montarCorrecoes, montarRefazer, perguntaDaVez, recadoEquipe, textosAutomaticos, tirarCumprimentoRepetido, vezesPendentes,
   type Assunto, type DadosDaCasa, type DiaPublicado, type Envio, type MarmitaDoDia, type ModoIA, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
 } from "@/lib/wpp-atendente";
 import { mascarar, semMeioEmoji } from "@/lib/wpp-estudo";
@@ -103,10 +104,10 @@ function cardapioDoDia(rows: LinhaDoDia[], hoje: string, grupos: GrupoMarmita[],
 }
 
 /** Tudo que a IA sabe sobre a casa, lido do cadastro na hora. */
-export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: string | null; jeito: string | null }, agora = Date.now()): Promise<{ dados: DadosDaCasa; situacao: string }> {
+export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: string | null; jeito: string | null }, agora = Date.now()): Promise<{ dados: DadosDaCasa; situacao: string; /** Não tem ninguém da equipe na loja agora. */ fora: boolean }> {
   const [
     { data: empresa }, { data: cfg }, { data: areas }, { data: cats }, { data: itens },
-    { data: grupos }, opcoes, { data: tamanhos }, { data: sabores }, { data: saborPrecos }, { data: cfgPizzas }, { data: doDiaRows },
+    { data: grupos }, opcoes, { data: tamanhos }, { data: sabores }, { data: saborPrecos }, { data: cfgPizzas }, { data: doDiaRows }, fechados,
   ] = await Promise.all([
     admin.from("empresas").select("nome, nome_curto").eq("id", emp).maybeSingle(),
     admin.from("delivery_config").select("origem_endereco, taxa_base, preco_km, raio_max_km, tempo_preparo_min, aberto, config, aviso").eq("empresa_id", emp).maybeSingle(),
@@ -122,13 +123,15 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
     // Cardápio do dia publicado: hoje e os próximos dias (a cozinha publica a véspera).
     admin.from("cardapio_dia").select("data, proteinas, carboidratos, especial, marmitas, fora_do_buffet")
       .eq("empresa_id", emp).eq("publicado", true).gte("data", diaSP(agora)).lte("data", addDiasIso(diaSP(agora), 3)).order("data").limit(4),
+    fechadosDoDelivery(admin, emp, agora),
   ]);
 
   const e = (empresa ?? {}) as { nome?: string | null; nome_curto?: string | null };
   const c = (cfg ?? {}) as { origem_endereco?: string | null; taxa_base?: number | null; preco_km?: number | null; raio_max_km?: number | null; tempo_preparo_min?: number | null; aberto?: boolean | null; config?: unknown; aviso?: string | null };
   const hcfg = lerConfigHorarios(c.config);
   const ligado = c.aberto !== false;
-  const estado = estadoDelivery(hcfg, agora);
+  const estado = estadoDelivery(hcfg, agora, fechados);
+  const fora = equipeFora(hcfg, agora, fechados);
   const listaAreas = ((areas as { nome: string; valor: number }[] | null) ?? []).map((a) => ({ nome: a.nome, valor: Number(a.valor) || 0 }));
 
   // Cardápio do app: o mesmo recorte do /pedir (ativo, no App e disponível),
@@ -170,6 +173,7 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
       ? { modo: "area", areas: listaAreas }
       : { modo: "distancia", base: Number(c.taxa_base) || 0, porKm: Number(c.preco_km) || 0, raioKm: Number(c.raio_max_km) > 0 ? Number(c.raio_max_km) : null },
     aviso: c.aviso ?? null,
+    diasFechados: [...fechados.keys()].filter((d) => d >= diaSP(agora)).sort(),
     cardapio,
     doDia: cardapioDoDia(
       (doDiaRows as LinhaDoDia[] | null) ?? [], diaSP(agora),
@@ -179,12 +183,13 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
     daCasa: sabe.daCasa,
     jeito: sabe.jeito,
   };
-  const situacao = !ligado
+  const doLink = !ligado
     ? "Os pedidos pelo link estão desligados pela loja agora."
     : estado.livre
       ? `O link está aceitando pedidos para agora, até as ${estado.fechaEm}.`
       : `O link não aceita pedido para agora${estado.proximaAbertura ? `; volta a aceitar ${estado.proximaAbertura.texto}` : ""}.${estado.agendamentoAberto ? " Já dá para agendar pelo link." : ""}`;
-  return { dados, situacao };
+  const situacao = [avisoEquipeFora(fora, estado.proximaAbertura?.texto ?? null), doLink].filter(Boolean).join(" ");
+  return { dados, situacao, fora: fora !== null };
 }
 
 type Chamada = { ok: true; rascunho: Rascunho; pedido: PedidoIA | null; uso: UsoIA } | { ok: false; erro: string; uso: UsoIA; guardar: boolean };
@@ -291,7 +296,7 @@ export async function refazerResposta(
  * novo na hora (alguém da equipe ou o próprio cliente pode ter escrito enquanto
  * a IA pensava). Devolve o que guardar no rascunho.
  */
-type CfgEnvio = { assuntos: Assunto[]; avisaEspera: boolean; maxEnvios?: number; /** Textos que o WhatsApp do celular manda sozinho (textosAutomaticos). */ automaticos?: Set<string> };
+type CfgEnvio = { assuntos: Assunto[]; avisaEspera: boolean; maxEnvios?: number; /** Textos que o WhatsApp do celular manda sozinho (textosAutomaticos). */ automaticos?: Set<string>; /** Não tem ninguém da equipe na loja agora. */ fora?: boolean };
 type ItemFila = { chave: string; telefone: string; nome: string | null; vez: Vez };
 
 /** Lê a conversa de novo, na hora, e decide outra vez se esta resposta ainda pode ir. */
@@ -324,7 +329,7 @@ async function criarEEnviar(admin: Admin, emp: string, item: ItemFila, rascunho:
   const c = await criarPedidoDaConversa(admin, emp, guardada, { telefone: item.telefone, nomeWpp: item.nome });
   if (!c.ok) {
     const texto = c.mudou ? `Uma coisa mudou desde o resumo que te mandei, então confere de novo:\n\n${montarResumo(c.mudou).replace(/^Confere o seu pedido:\n\n/, "")}`
-      : c.interno ? "Vou pedir para alguém da equipe continuar com você por aqui." : c.mensagem;
+      : c.interno ? recadoEquipe(cfg.fora === true) : c.mensagem;
     const r = await mandar(texto, c.interno ? { espera: true } : undefined);
     return {
       resposta: texto, ...(c.mudou ? { pedido: c.mudou, pedido_passo: "resumo" as const } : { pedido_passo: "falhou" as const }), ...(c.interno ? { faltou: c.mensagem.slice(0, 500) } : {}),
@@ -404,7 +409,7 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
   fila.sort((a, b) => (responde ? b.vez.ateEm - a.vez.ateEm : a.vez.ateEm - b.vez.ateEm));
   const lote = fila.slice(0, POR_RODADA);
 
-  const [{ dados, situacao }, { data: peds }, correcoes, paraPedir, comPedido] = await Promise.all([
+  const [{ dados, situacao, fora }, { data: peds }, correcoes, paraPedir, comPedido] = await Promise.all([
     dadosDaCasa(admin, emp, { daCasa: sabe.daCasa, jeito: sabe.jeito }, agora),
     admin.from("delivery_pedidos").select("telefone, numero_turno, status, tipo, criado_em, agendado_para, previsao_em, pix_status, forma_pagamento, comanda_id, taxa_entrega, desconto, pagamentos, troco_para, pago")
       .eq("empresa_id", emp).gte("criado_em", new Date(agora - 48 * 3600_000).toISOString()).order("criado_em", { ascending: false }).limit(1000),
@@ -414,6 +419,7 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
     anota ? admin.from("wpp_ia_rascunhos").select("telefone, ate_em, pedido, pedido_passo, envio, envio_em")
       .eq("empresa_id", emp).not("pedido_passo", "is", null).gte("ate_em", new Date(agora - 3 * 3600_000).toISOString()).order("ate_em").limit(1000) : null,
   ]);
+  cfgEnvio.fora = fora;
   // Resumo que vale: foi enviado de verdade, há menos de 40 minutos, e nada de pedido veio depois dele.
   type LinhaPedido = { telefone: string; ate_em: string; pedido: PropostaGuardada | null; pedido_passo: string | null; envio: string | null; envio_em: string | null };
   const ultimoPedido = new Map<string, LinhaPedido>();
@@ -423,7 +429,7 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
     if (!l || l.pedido_passo !== "resumo" || l.envio !== "enviada" || !l.pedido || !l.envio_em) return null;
     return agora - Date.parse(l.envio_em) <= 40 * 60_000 ? l.pedido : null;
   };
-  const agoraPedir = paraPedir ? agoraParaPedir(paraPedir.cfg, agora) : null;
+  const agoraPedir = paraPedir ? agoraParaPedir(paraPedir.cfg, agora, paraPedir.fechados) : null;
   const horaSP = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
   const pedidosDe = new Map<string, PedidoDoCliente[]>();
   type LinhaPed = {
@@ -499,7 +505,7 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
       }
       // Pedido pela conversa: no "fechar" o texto da IA dá lugar ao resumo do sistema (com o total);
       // no "confirmar", com o SIM do cliente a um resumo enviado, o pedido é criado depois de guardar o rascunho.
-      let rasc: Rascunho | null = r.ok ? { ...r.rascunho, resposta: tirarCumprimentoRepetido(r.rascunho.resposta, item.vez) } : null;
+      let rasc: Rascunho | null = r.ok ? garantirAvisoFechado({ ...r.rascunho, resposta: tirarCumprimentoRepetido(r.rascunho.resposta, item.vez) }, fora) : null;
       let colunasPedido: { pedido?: PropostaGuardada; pedido_passo?: "resumo" | "criando" } = {};
       let criar: PropostaGuardada | null = null;
       if (r.ok && rasc && anota) {
@@ -516,7 +522,7 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
           else {
             const c = await montarProposta(admin, emp, r.pedido, { telefone: item.telefone, nomeWpp: item.nome }).catch((e) => ({ ok: false as const, interno: true, mensagem: mensagemDe(e).slice(0, 300) }));
             if (c.ok) { rasc = escreve(montarResumo(c.proposta)); colunasPedido = { pedido: c.proposta, pedido_passo: "resumo" }; }
-            else if (c.interno) rasc = { ...base, acao: "chamar_pessoa", resposta: "Vou pedir para alguém da equipe continuar com você por aqui.", faltou: c.mensagem.slice(0, 500) };
+            else if (c.interno) rasc = { ...base, acao: "chamar_pessoa", resposta: recadoEquipe(fora), faltou: c.mensagem.slice(0, 500) };
             else rasc = escreve(c.mensagem);
           }
         }

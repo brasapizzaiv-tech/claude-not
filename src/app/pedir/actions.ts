@@ -12,7 +12,8 @@ import { lerConfigPizzas, pizzasAgora } from "@/lib/pizzas-horario";
 import { pixConfigurado, criarCobrancaPix, cancelarCobrancaPix, gerarTxid } from "@/lib/pix";
 import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { confirmarPixApp, registrarCobrancaApp } from "@/lib/delivery-pix";
-import { estadoDelivery, lerConfigHorarios, slotsAgendamento } from "@/lib/delivery-horarios";
+import { estadoDelivery, lerConfigHorarios, partesSP, slotsAgendamento } from "@/lib/delivery-horarios";
+import { fechadosDoDelivery } from "@/lib/feriados-fechados";
 import { lerTempos, tempoDoTipo } from "@/lib/delivery-tempos";
 import { lerCidades, precisaEscolherCidade } from "@/lib/delivery-cidades";
 import { entregaBloqueada } from "@/lib/delivery-so-retirada";
@@ -289,13 +290,16 @@ export async function enviarPedidoPublico(d: {
   if (cfg && cfg.aberto === false) return { ok: false as const, mensagem: "O delivery está fechado agora. Tente mais tarde!" };
   const hcfg = lerConfigHorarios((cfg as { config?: unknown } | null)?.config);
   const agoraMs = Date.now();
+  // Dia marcado "Fechado" em Feriados não aceita pedido, nem agendado.
+  const fechados = await fechadosDoDelivery(admin, empresaId, agoraMs);
   let agendadoPara: string | null = null;
   if (d.agendadoPara) {
     const alvo = new Date(d.agendadoPara);
     // O primeiro horário respeita o tempo de entrega/retirada de agora (com 5
     // min de tolerância pra quem escolheu e demorou pra enviar).
     const tempoTipo = tempoDoTipo(lerTempos(cfg as { tempo_preparo_min?: number | null; config?: unknown } | null), d.tipo);
-    const slot = slotsAgendamento(hcfg, agoraMs, tempoTipo - 5).find((s) => s.ms === alvo.getTime());
+    const slot = slotsAgendamento(hcfg, agoraMs, tempoTipo - 5, fechados).find((s) => s.ms === alvo.getTime());
+    if (!slot && fechados.has(partesSP(agoraMs).iso)) return { ok: false as const, mensagem: "Hoje a casa está fechada: não estamos aceitando pedido." };
     if (!slot) return { ok: false as const, mensagem: `Esse horário não está mais disponível: ${d.tipo === "retirada" ? "a retirada" : "a entrega"} está em ~${tempoTipo} min. Escolha outro horário.` };
     if (hcfg.maxPorHorario > 0) {
       const { count } = await admin.from("delivery_pedidos").select("id", { count: "exact", head: true }).eq("agendado_para", slot.iso).neq("status", "cancelado");
@@ -303,9 +307,9 @@ export async function enviarPedidoPublico(d: {
     }
     agendadoPara = slot.iso;
   } else {
-    const estado = estadoDelivery(hcfg, agoraMs);
+    const estado = estadoDelivery(hcfg, agoraMs, fechados);
     if (!estado.livre) {
-      return { ok: false as const, mensagem: estado.proximaAbertura ? `Estamos fechados agora — abrimos ${estado.proximaAbertura.texto}. Você pode agendar!` : "Estamos fechados agora." };
+      return { ok: false as const, mensagem: estado.proximaAbertura ? `Estamos fechados agora — abrimos ${estado.proximaAbertura.texto}.${estado.agendamentoAberto ? " Você pode agendar!" : ""}` : "Estamos fechados agora." };
     }
   }
 

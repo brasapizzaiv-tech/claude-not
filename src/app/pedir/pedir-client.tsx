@@ -49,6 +49,7 @@ export type HorarioPedir = {
   fechaEm: string | null;
   proximaAbertura: string | null; // "hoje às 18:30"
   podeAgendar: boolean;
+  aceitaPedido: boolean;          // um turno está aceitando pedido (agora ou agendado)
   slots: { iso: string; label: string; turno: string; lotado: boolean }[];
   pedidoMinimo: number;
   /** Antecedência mínima do agendamento (Config → Horários). */
@@ -216,12 +217,13 @@ export function PedirClient({
       // Carrinho que ficou no aparelho (fechou o app sem pedir).
       let largadoHaMin = 0;
       try {
-        const salvo = JSON.parse(lerLS("pedir_carrinho") || "null") as { cart: CartLine[]; em: number } | null;
+        const salvo = JSON.parse(lerLS("pedir_carrinho") || "null") as { cart: CartLine[]; em: number; fechado?: boolean } | null;
         if (salvo?.cart?.length && Date.now() - salvo.em < 24 * 3600000) {
           // Numera de novo: o contador recomeça a cada abertura e o próximo item
           // nascia com o mesmo número de um destes (mexer em um mexia nos dois).
           setCart(salvo.cart.map((l) => ({ ...l, uid: novoUid() })));
-          largadoHaMin = (Date.now() - salvo.em) / 60000;
+          // Montado com a casa fechada: a pessoa não tinha como pedir, não é carrinho abandonado.
+          if (!salvo.fechado) largadoHaMin = (Date.now() - salvo.em) / 60000;
         }
       } catch { /* carrinho inválido: ignora */ }
       carregouCarrinho.current = true;
@@ -244,8 +246,8 @@ export function PedirClient({
   // O carrinho fica guardado no aparelho (base do "carrinho abandonado").
   useEffect(() => {
     if (!carregouCarrinho.current) return;
-    gravarLS("pedir_carrinho", cart.length ? JSON.stringify({ cart, em: Date.now() }) : null);
-  }, [cart]);
+    gravarLS("pedir_carrinho", cart.length ? JSON.stringify({ cart, em: Date.now(), fechado: !horario.aceitaPedido }) : null);
+  }, [cart, horario.aceitaPedido]);
 
   // "Ficou parado sem escolher": N minutos com o carrinho vazio no cardápio.
   useEffect(() => {

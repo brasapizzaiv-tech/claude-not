@@ -88,7 +88,17 @@ export const hhmmDe = (ms: number) => {
   return `${String(Math.floor(p.min / 60)).padStart(2, "0")}:${String(p.min % 60).padStart(2, "0")}`;
 };
 
+/**
+ * Dias ("AAAA-MM-DD") marcados como "Fechado" em Feriados (feriados-fechados.ts):
+ * nesses dias nenhum turno vale, mesmo que o dia da semana tenha horário.
+ */
+export type DiasFechados = { has(iso: string): boolean };
+const NENHUM: DiasFechados = { has: () => false };
+/** Até quantos dias à frente procura a próxima abertura (as férias coletivas cabem aqui). */
+export const DIAS_A_FRENTE = 45;
+
 export type EstadoDelivery = {
+  fechadoHoje: boolean;                 // hoje está marcado como fechado em Feriados
   livre: boolean;                       // dá pra pedir "pra agora"
   turnoLivre: TurnoDelivery | null;
   agendamentoAberto: boolean;           // algum turno de hoje já abriu o agendamento
@@ -97,29 +107,70 @@ export type EstadoDelivery = {
 };
 
 // Situação agora: aberto pra pedidos livres? quando abre de novo?
-export function estadoDelivery(cfg: ConfigHorarios, agora = Date.now()): EstadoDelivery {
+export function estadoDelivery(cfg: ConfigHorarios, agora = Date.now(), fechados: DiasFechados = NENHUM): EstadoDelivery {
   const p = partesSP(agora);
+  const fechadoHoje = fechados.has(p.iso);
   let turnoLivre: TurnoDelivery | null = null;
   let agendamentoAberto = false;
   for (const t of cfg.turnos) {
-    if (!t.dias.includes(p.dow)) continue;
+    if (fechadoHoje || !t.dias.includes(p.dow)) continue;
     if (p.min >= minutos(t.livreAbre) && p.min < minutos(t.livreFecha)) turnoLivre = t;
     if (p.min >= minutos(t.agendaAbre) && p.min < minutos(t.livreFecha)) agendamentoAberto = true;
   }
   // Próxima abertura: hoje (turno que ainda vai abrir) ou nos próximos dias.
   let proxima: { texto: string; ms: number } | null = null;
-  for (let d = 0; d < 8 && !proxima; d++) {
+  for (let d = 0; d < DIAS_A_FRENTE && !proxima; d++) {
     const iso = addDiasIso(p.iso, d), dow = dowDe(iso);
+    if (fechados.has(iso)) continue;
     const cands = cfg.turnos
       .filter((t) => t.dias.includes(dow) && (d > 0 || minutos(t.livreAbre) > p.min))
       .sort((a, b) => minutos(a.livreAbre) - minutos(b.livreAbre));
     if (cands[0]) {
       const t = cands[0];
-      const quando = d === 0 ? "hoje" : d === 1 ? "amanhã" : DIAS_NOME[dow];
+      // De uma semana em diante só o nome do dia confunde ("segunda" qual?): vai com a data.
+      const quando = d === 0 ? "hoje" : d === 1 ? "amanhã" : d < 7 ? DIAS_NOME[dow] : `${DIAS_NOME[dow]}, ${iso.slice(8, 10)}/${iso.slice(5, 7)},`;
       proxima = { texto: `${quando} às ${t.livreAbre}`, ms: msDeSP(iso, minutos(t.livreAbre)) };
     }
   }
-  return { livre: !!turnoLivre, turnoLivre, agendamentoAberto, fechaEm: turnoLivre?.livreFecha ?? null, proximaAbertura: proxima };
+  return { fechadoHoje, livre: !!turnoLivre, turnoLivre, agendamentoAberto, fechaEm: turnoLivre?.livreFecha ?? null, proximaAbertura: proxima };
+}
+
+/**
+ * O turno em que o app aceita pedido neste momento (para agora ou agendado), ou
+ * null com a casa fechada. Dois momentos do mesmo turno devolvem o mesmo texto.
+ */
+export function turnoAberto(cfg: ConfigHorarios, ms = Date.now(), fechados: DiasFechados = NENHUM): string | null {
+  const p = partesSP(ms);
+  if (fechados.has(p.iso)) return null;
+  const t = cfg.turnos.find((x) => x.dias.includes(p.dow) && p.min >= Math.min(minutos(x.agendaAbre), minutos(x.livreAbre)) && p.min < minutos(x.livreFecha));
+  return t ? `${p.iso}|${t.id}` : null;
+}
+
+/**
+ * Lembrete de carrinho (e o cupom dele) só faz sentido se a pessoa PODIA ter
+ * pedido e não pediu: montou com a casa aceitando pedido, e o mesmo turno ainda
+ * aceita. Quem montou com a casa fechada não abandonou nada (Rafael, 17/12/2026).
+ */
+export function lembrarCarrinho(cfg: ConfigHorarios, montadoEm: number, agora = Date.now(), fechados: DiasFechados = NENHUM): boolean {
+  const t = turnoAberto(cfg, agora, fechados);
+  return t !== null && turnoAberto(cfg, montadoEm, fechados) === t;
+}
+
+// A equipe chega antes de abrir (cozinha) e fica um pouco depois de fechar.
+const EQUIPE_CHEGA_MIN = 180;
+const EQUIPE_SAI_MIN = 60;
+/** Por que não tem ninguém da equipe na loja agora; null = tem gente. */
+export type EquipeFora = "dia_fechado" | "encerrou" | "nao_abriu" | "intervalo" | null;
+export function equipeFora(cfg: ConfigHorarios, agora = Date.now(), fechados: DiasFechados = NENHUM): EquipeFora {
+  // Sem dia nenhum cadastrado não dá pra saber: não inventa que não tem ninguém.
+  if (!cfg.turnos.some((t) => t.dias.length > 0)) return null;
+  const p = partesSP(agora);
+  const doDia = fechados.has(p.iso) ? [] : cfg.turnos.filter((t) => t.dias.includes(p.dow));
+  if (doDia.length === 0) return "dia_fechado";
+  const janelas = doDia.map((t) => ({ de: minutos(t.livreAbre) - EQUIPE_CHEGA_MIN, ate: minutos(t.livreFecha) + EQUIPE_SAI_MIN }));
+  if (janelas.some((j) => p.min >= j.de && p.min < j.ate)) return null;
+  if (janelas.every((j) => p.min < j.de)) return "nao_abriu";
+  return janelas.every((j) => p.min >= j.ate) ? "encerrou" : "intervalo";
 }
 
 export type SlotAgendamento = { iso: string; label: string; turno: string; ms: number };
@@ -134,9 +185,10 @@ export const folgaAgendamento = (cfg: Pick<ConfigHorarios, "antecedenciaMin">, t
 // folgaMin: o tempo de entrega/retirada do dia (topo do Delivery). Vale o MAIOR
 // dos dois: com a entrega em 60 min, agendar pra daqui a 30 furava a fila
 // (aviso do Rafael, 12/12/2026).
-export function slotsAgendamento(cfg: ConfigHorarios, agora = Date.now(), folgaMin = 0): SlotAgendamento[] {
+export function slotsAgendamento(cfg: ConfigHorarios, agora = Date.now(), folgaMin = 0, fechados: DiasFechados = NENHUM): SlotAgendamento[] {
   const folga = folgaAgendamento(cfg, folgaMin);
   const p = partesSP(agora);
+  if (fechados.has(p.iso)) return [];
   const out: SlotAgendamento[] = [];
   for (const t of cfg.turnos) {
     if (!t.dias.includes(p.dow)) continue;

@@ -385,6 +385,8 @@ O que já está decidido para uma data; aparece sozinho na TV da cozinha e no mu
 3. Em cada data, escolha "Abre normal", "Fechado" ou "Abre diferente" e escreva o detalhe (ex.: só o almoço, fecha às 14h).
 4. Para tirar: confirme 'Tirar "..." da lista?'.
 
+Data marcada "Fechado" fecha também o app de pedidos (delivery e retirada, inclusive agendado) naquele dia ou período, e a atendente do WhatsApp diz que a casa está fechada. O iFood não segue esta tela: pause a loja nesse dia em Delivery → Config, aba "iFood" ("num período que eu escolho").
+
 Enquanto não decidir, a data fica "Ainda não decidido" e as telas mostram "a definir".
 
 **Eventos marcados**

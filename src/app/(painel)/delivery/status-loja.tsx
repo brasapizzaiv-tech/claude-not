@@ -15,7 +15,7 @@ import { definirDeliveryAberto, definirSoRetirada, definirTemposDelivery } from 
 import { hhmmSP } from "@/lib/delivery-so-retirada";
 import { opcoesCom, type TemposDelivery } from "@/lib/delivery-tempos";
 
-export function StatusLoja({ horarios, aberto, tempos, soRetiradaAte = null }: { horarios: ConfigHorarios; aberto: boolean; tempos: TemposDelivery; soRetiradaAte?: string | null }) {
+export function StatusLoja({ horarios, aberto, tempos, soRetiradaAte = null, diasFechados = [] }: { /** Dias marcados "Fechado" em Feriados. */ diasFechados?: string[]; horarios: ConfigHorarios; aberto: boolean; tempos: TemposDelivery; soRetiradaAte?: string | null }) {
   const router = useRouter();
   const [t, setT] = useState(tempos);
   const [salvando, setSalvando] = useState(false);
@@ -33,11 +33,12 @@ export function StatusLoja({ horarios, aberto, tempos, soRetiradaAte = null }: {
     const t = setInterval(() => setAgora(Date.now()), 30000);
     return () => clearInterval(t);
   }, []);
-  const e = estadoDelivery(horarios, agora);
+  const e = estadoDelivery(horarios, agora, new Set(diasFechados));
 
   let pilula = "pilula-neutra";
   let titulo = "FECHADO";
   let detalhe = e.proximaAbertura ? `abre ${e.proximaAbertura.texto}` : "sem horário cadastrado";
+  if (e.fechadoHoje) detalhe = `hoje está marcado como fechado em Feriados${e.proximaAbertura ? `; abre ${e.proximaAbertura.texto}` : ""}`;
   if (!aberto) {
     pilula = "pilula-urgente";
     titulo = "FECHADO NA MÃO";

@@ -7,7 +7,8 @@ import { empresaAtualId } from "@/lib/empresa";
 import { disponivelAgora, type Horarios } from "@/lib/disponibilidade";
 import { pixConfigurado } from "@/lib/pix";
 import { listarFormas } from "@/lib/formas-pagamento-server";
-import { estadoDelivery, lerConfigHorarios, slotsAgendamento } from "@/lib/delivery-horarios";
+import { estadoDelivery, lerConfigHorarios, slotsAgendamento, turnoAberto } from "@/lib/delivery-horarios";
+import { fechadosDoDelivery } from "@/lib/feriados-fechados";
 import { PedirClient } from "./pedir-client";
 import { carregarVitrine } from "@/lib/vitrine";
 import { buscarTodas } from "@/lib/supabase/todas";
@@ -111,10 +112,12 @@ export default async function PedirPage() {
   // Horários: aberto pra agora? dá pra agendar? quais horários (e quais lotaram)?
   const ligado = (cfg as { aberto?: boolean } | null)?.aberto !== false;
   const hcfg = lerConfigHorarios((cfg as { config?: unknown } | null)?.config);
-  const estado = estadoDelivery(hcfg, agora);
+  // Dia marcado "Fechado" em Feriados não aceita pedido, nem agendado.
+  const fechados = await fechadosDoDelivery(admin, empresaId, agora);
+  const estado = estadoDelivery(hcfg, agora, fechados);
   // A lista vai com a folga do tipo mais rápido; a tela filtra pelo tipo escolhido.
   const temposHoje = lerTempos(cfg as { tempo_preparo_min?: number; config?: unknown } | null);
-  const slots = slotsAgendamento(hcfg, agora, Math.min(temposHoje.entrega, temposHoje.retirada));
+  const slots = slotsAgendamento(hcfg, agora, Math.min(temposHoje.entrega, temposHoje.retirada), fechados);
   const ocupacao = new Map<string, number>();
   if (slots.length) {
     const { data: ags } = await admin
@@ -133,6 +136,7 @@ export default async function PedirPage() {
     fechaEm: estado.fechaEm,
     proximaAbertura: estado.proximaAbertura?.texto ?? null,
     podeAgendar: ligado && slots.length > 0,
+    aceitaPedido: ligado && turnoAberto(hcfg, agora, fechados) !== null,
     slots: slots.map((s) => ({ iso: s.iso, label: s.label, turno: s.turno, lotado: hcfg.maxPorHorario > 0 && (ocupacao.get(s.iso) ?? 0) >= hcfg.maxPorHorario })),
     pedidoMinimo: hcfg.pedidoMinimo,
     antecedenciaMin: hcfg.antecedenciaMin,
@@ -158,6 +162,9 @@ export default async function PedirPage() {
     tamanhos: new Set(pizzaTam.map((t) => t.id)),
     sabores: new Set(pizzaSab.map((t) => t.id)),
   });
+  // Casa fechada: quem está só olhando não "ficou parado" nem "abandonou" nada,
+  // então esses dois cupons não aparecem (Rafael, 17/12/2026).
+  if (!horario.aceitaPedido) { vitrine.gatilhos.parado = null; vitrine.gatilhos.abandonado = null; }
   const comComplemento = new Set(((gruposItem as { item_id: string }[]) ?? []).map((g) => g.item_id));
 
   return (

@@ -5,6 +5,7 @@
 // Convênio (Kern) fica fora: é produção à parte, sai por etiqueta.
 import { createAdminClient } from "@/lib/supabase/admin";
 import { estadoDelivery, lerConfigHorarios } from "@/lib/delivery-horarios";
+import { fechadosDoDelivery } from "@/lib/feriados-fechados";
 import { lerMetaTv, metaDoDia } from "@/lib/meta-tv";
 import { metaDoSalao, type LinhaMeta } from "@/lib/metas-salao";
 import { buscarPorLotes } from "@/lib/supabase/todas";
@@ -66,7 +67,7 @@ export async function deliveryTv(empresaId?: string | null, agora = Date.now()):
   let qc = admin.from("delivery_config").select("config").limit(1);
   if (empresaId) qc = qc.eq("empresa_id", empresaId);
   const { data: cfg } = await qc.maybeSingle();
-  const estado = estadoDelivery(lerConfigHorarios((cfg as { config?: unknown } | null)?.config), agora);
+  const estado = estadoDelivery(lerConfigHorarios((cfg as { config?: unknown } | null)?.config), agora, await fechadosDoDelivery(admin, empresaId ?? null, agora));
   // Meta do dia da semana (vazio = padrão).
   const metaN = Number(metaDoDia(lerMetaTv((cfg as { config?: unknown } | null)?.config), new Date(`${hoje}T12:00:00Z`).getUTCDay(), turno) ?? NaN);
 

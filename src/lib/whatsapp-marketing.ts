@@ -10,6 +10,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { buscarTodas } from "@/lib/supabase/todas";
 import { enviarModeloWpp, enviarTexto, telefoneWa, whatsappConfigurado } from "@/lib/whatsapp";
 import { foneChave } from "@/lib/telefone";
+import { lembrarCarrinho, lerConfigHorarios } from "@/lib/delivery-horarios";
+import { fechadosDoDelivery } from "@/lib/feriados-fechados";
 import { GATILHO_TESTE, LEMBRETE_LIMITE_H, RESPOSTA_CUPOM_ENCERRADO, cupomValendo, horaDoLembrete, textoDoBotao, type CupomSituacao } from "@/lib/wpp-botao";
 
 export const SITE = "https://www.brasarestaurante.com.br";
@@ -230,6 +232,24 @@ async function rodarLembretes(admin: Admin, emp: string): Promise<number> {
   return mandou;
 }
 
+/**
+ * Carrinho abandonado: de quem dá pra lembrar agora. Montou com a casa aceitando
+ * pedido e o mesmo turno ainda aceita; com a casa fechada ninguém recebe (o
+ * cupom VOLTA10 ia de quarta à noite pra quem não tinha como pedir, 17/12/2026).
+ */
+async function carrinhosPraLembrar(admin: Admin, emp: string, clientes: string[], agora = Date.now()): Promise<Set<string>> {
+  if (clientes.length === 0) return new Set();
+  const { data: cfg, error } = await admin.from("delivery_config").select("aberto, config").eq("empresa_id", emp).maybeSingle();
+  if (error || (cfg as { aberto?: boolean | null } | null)?.aberto === false) return new Set();
+  const hcfg = lerConfigHorarios((cfg as { config?: unknown } | null)?.config);
+  const fechados = await fechadosDoDelivery(admin, emp, agora);
+  // Só os recentes: o gatilho olha as últimas 6 horas.
+  const carrinhos = await buscarTodas<{ cliente_id: string; atualizado_em: string }>((de, ate) => admin.from("vitrine_carrinhos").select("cliente_id, atualizado_em")
+    .eq("empresa_id", emp).is("fechado_em", null).not("cliente_id", "is", null).gte("atualizado_em", new Date(agora - 7 * 3600_000).toISOString()).order("telefone").range(de, ate));
+  const quem = new Set(clientes);
+  return new Set(carrinhos.filter((c) => quem.has(c.cliente_id) && lembrarCarrinho(hcfg, Date.parse(c.atualizado_em), agora, fechados)).map((c) => c.cliente_id));
+}
+
 export async function rodarDisparos() {
   if (!whatsappConfigurado()) return { ok: false as const, motivo: "WhatsApp não configurado" };
   const admin = createAdminClient();
@@ -263,8 +283,11 @@ export async function rodarDisparos() {
       for (const g of lista) {
         if (restante <= 0) break;
         const { data: cands } = await admin.rpc("wpp_candidatos", { p_empresa: emp, p_chave: g.chave, p_dias: g.dias ?? GATILHOS.find((x) => x.chave === g.chave)?.dias?.padrao ?? 0, p_intervalo: cfg.intervalo_auto_dias });
-        for (const c of ((cands ?? []) as { cliente_id: string; nome: string; telefone: string; ref: string; extra: Record<string, unknown> | null }[])) {
+        const candidatos = (cands ?? []) as { cliente_id: string; nome: string; telefone: string; ref: string; extra: Record<string, unknown> | null }[];
+        const lembrar = g.chave === "carrinho_abandonado" ? await carrinhosPraLembrar(admin, emp, candidatos.map((c) => c.cliente_id)) : null;
+        for (const c of candidatos) {
           if (restante <= 0) break;
+          if (lembrar && !lembrar.has(c.cliente_id)) continue;
           if (bloqueados.has(c.cliente_id)) continue;
           const { data: novo } = await admin.from("wpp_envios").insert({
             empresa_id: emp, gatilho: g.chave, ref: c.ref, cliente_id: c.cliente_id, telefone: c.telefone, nome: c.nome, modelo: g.modelo, status: "fila",

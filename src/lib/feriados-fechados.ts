@@ -4,8 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 // com período quando tem data_fim). Antes, cada parte do sistema tinha a sua
 // lista digitada à mão (bloqueios das marmitas, bloqueios das reservas) e o
 // feriado marcado em /feriados não fechava nada (auditoria MAR-02, 08/11/2026).
-// Quem usa: app das marmitas do convênio, reservas do site e a virada do
-// cardápio do dia (TV e app da equipe).
+// Quem usa: app das marmitas do convênio, reservas do site, a virada do
+// cardápio do dia (TV e app da equipe) e os pedidos do app (delivery-horarios.ts).
 
 type Db = SupabaseClient<any, any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -30,6 +30,12 @@ export function expandirFechados(linhas: FeriadoFechado[], de: string, ate: stri
     }
   }
   return out;
+}
+
+/** Os dias fechados que interessam aos horários de pedido: de ontem até a próxima abertura possível. */
+export function fechadosDoDelivery(db: Db, empresaId: string | null, agora = Date.now()): Promise<Map<string, string>> {
+  const hoje = new Date(agora).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  return diasFechados(db, empresaId, somaDias(hoje, -1), somaDias(hoje, 45));
 }
 
 /** Dias fechados por feriado entre `de` e `ate` (YYYY-MM-DD). Erro no banco = nenhum (não trava a tela). */

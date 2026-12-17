@@ -7,6 +7,7 @@ import {
   instrucoesAtendente, lerRascunho, custoAtendente, resumoRascunhos, perguntaDaVez, respostasDaEquipe, ESQUEMA_ATENDENTE, ASSUNTOS,
   decidirEnvio, montarCorrecoes, montarCardapioDoDia, lerAssuntosLiberados, lerModoIA, ASSUNTOS_SEGUROS, MAX_ENVIOS_DIA, MAX_CORRECOES,
   montarRefazer, MAX_EXPLICACAO, QUIETO_RESPONDE_MS, conversaEmAndamento, tirarCumprimentoRepetido, textosAutomaticos, comAutomaticas,
+  avisoEquipeFora, recadoEquipe, garantirAvisoFechado,
 } from "../src/lib/wpp-atendente.ts";
 
 // Sábado 13/12/2026, 19:00 em São Paulo = 22:00 UTC.
@@ -555,4 +556,33 @@ test("o mesmo texto já reconhecido numa conversa vale nas outras, e não aparec
   const outra = comAutomaticas([cli(seg(0), "oi"), cel(seg(40), SAUDACAO), cel(seg(50), "Já te respondo")], textos);
   assert.deepEqual(outra.map((m) => m.origem ?? null), [null, "automatica", "celular"]);
   assert.deepEqual(respostasDaEquipe(outra, seg(0)).map((m) => m.texto), ["Já te respondo"]);
+});
+
+test("loja vazia: o bloco Agora diz que não há ninguém e quando a casa abre", () => {
+  assert.equal(avisoEquipeFora(null, "amanhã às 11:00"), "");
+  assert.match(avisoEquipeFora("encerrou", "amanhã às 11:00"), /já FECHOU por hoje e não há mais ninguém da equipe.*abre de novo amanhã;/);
+  assert.match(avisoEquipeFora("dia_fechado", "segunda, 04/01, às 11:00"), /FECHADA o dia todo.*segunda, 04\/01;/);
+  assert.match(avisoEquipeFora("nao_abriu", null), /ainda não chegou/);
+  const t = instrucoesAtendente("Brasa");
+  assert.match(t, /estamos fechados e que a equipe não está presente/);
+  assert.match(t, /nunca escreva "alguém da equipe continua o atendimento"/);
+});
+
+test("assunto para a equipe com a loja vazia sempre diz que estamos fechados", () => {
+  const r = (resposta, acao = "chamar_pessoa") => ({ assunto: "reserva", acao, resposta, faltou: "" });
+  const prometeu = r("Certo! Alguém da equipe continua o atendimento por aqui 😊");
+  assert.equal(garantirAvisoFechado(prometeu, false), prometeu, "com gente na loja fica como está");
+  assert.match(garantirAvisoFechado(prometeu, true).resposta, /continua o atendimento por aqui 😊\n\nAgora estamos fechados e a equipe não está presente\./);
+  const jaDisse = r("Hoje já estamos fechados e a equipe não está mais aqui. Assim que a gente voltar, amanhã, alguém te responde.");
+  assert.equal(garantirAvisoFechado(jaDisse, true), jaDisse, "não repete");
+  assert.match(garantirAvisoFechado(r("A sua mesa ainda não está confirmada, a equipe vai ver."), true).resposta, /estamos fechados/, "'não está confirmada' não é aviso de fechado");
+  const comum = r("O rodízio é sexta e sábado.", "responder");
+  assert.equal(garantirAvisoFechado(comum, true), comum, "resposta normal não ganha aviso");
+  assert.match(recadoEquipe(false), /alguém da equipe continuar/); assert.match(recadoEquipe(true), /Assim que a gente voltar/);
+});
+
+test("dias fechados da agenda de Feriados entram no que a IA sabe", () => {
+  const casa = { nome: "Brasa", endereco: null, link: "x", deliveryLigado: true, turnos: [], pedidoMinimo: 0, tempos: { entrega: 50, retirada: 30 }, cidades: [], taxa: { modo: "area", areas: [] }, aviso: null, cardapio: [], pizzas: null, daCasa: null };
+  assert.match(montarConhecimento({ ...casa, diasFechados: ["2026-12-25", "2026-12-28"] }), /a casa NÃO abre \(feriado ou recesso\).*25\/12, 28\/12\./);
+  assert.doesNotMatch(montarConhecimento(casa), /NÃO abre/);
 });
