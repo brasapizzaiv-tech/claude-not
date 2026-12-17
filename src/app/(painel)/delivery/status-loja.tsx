@@ -37,7 +37,7 @@ export function StatusLoja({ horarios, aberto, tempos, soRetiradaAte = null, dia
 
   let pilula = "pilula-neutra";
   let titulo = "FECHADO";
-  let detalhe = e.proximaAbertura ? `abre ${e.proximaAbertura.texto}` : "sem horário cadastrado";
+  let detalhe = e.proximaAbertura ? `${e.proximoAgendamento ? `agendamento abre ${e.proximoAgendamento}; pedido pra agora ` : "abre "}${e.proximaAbertura.texto}` : "sem horário cadastrado";
   if (e.fechadoHoje) detalhe = `hoje está marcado como fechado em Feriados${e.proximaAbertura ? `; abre ${e.proximaAbertura.texto}` : ""}`;
   if (!aberto) {
     pilula = "pilula-urgente";

@@ -48,6 +48,7 @@ export type HorarioPedir = {
   livre: boolean;                 // pode pedir pra agora
   fechaEm: string | null;
   proximaAbertura: string | null; // "hoje às 18:30"
+  quandoAbre: string | null;      // com o agendamento fechado: "dá pra agendar a partir de hoje às 08:30; sem agendar, a partir de hoje às 11:00"
   podeAgendar: boolean;
   aceitaPedido: boolean;          // um turno está aceitando pedido (agora ou agendado)
   slots: { iso: string; label: string; turno: string; lotado: boolean }[];
@@ -862,7 +863,7 @@ export function PedirClient({
                 </div>
               )}
               {!aberto && !horario.podeAgendar && (
-                <p className="mb-4 rounded-cartao bg-rose-500/10 px-3 py-2 text-sm text-rose-600">Estamos fechados{horario.proximaAbertura ? ` — abrimos ${horario.proximaAbertura}` : ""}.</p>
+                <p className="mb-4 rounded-cartao bg-rose-500/10 px-3 py-2 text-sm text-rose-600">Estamos fechados{horario.quandoAbre ? `: ${horario.quandoAbre}` : ""}.</p>
               )}
             </>
           )}
@@ -1015,7 +1016,7 @@ export function PedirClient({
         <div className={`mx-3 mt-3 rounded-controle px-4 py-2.5 text-center text-sm font-semibold ${horario.podeAgendar ? "bg-info-fundo text-info-texto" : "bg-urgente-fundo text-urgente-texto"}`}>
           {horario.podeAgendar
             ? `Fechado agora${horario.proximaAbertura ? ` — abrimos ${horario.proximaAbertura}` : ""}. Mas você já pode AGENDAR seu pedido!`
-            : `Estamos fechados${horario.proximaAbertura ? ` — abrimos ${horario.proximaAbertura}` : " agora"}. Pode olhar o cardápio à vontade.`}
+            : `Estamos fechados${horario.quandoAbre ? `: ${horario.quandoAbre}` : " agora"}. Pode olhar o cardápio à vontade.`}
         </div>
       )}
       {aviso && (

@@ -335,7 +335,7 @@ export function montarParaPedido(c: {
   L.push(c.paraJa
     ? `Para já: sim${c.fechaEm ? `, até as ${c.fechaEm}` : ""} (entrega em média ${c.tempoEntrega} min; retirada em média ${c.tempoRetirada} min).`
     : "Para já: não (a casa não está aceitando pedido para agora).");
-  L.push(c.horarios.length ? `Horários de hoje para agendar: ${c.horarios.join(", ")}.` : "Horários de hoje para agendar: nenhum.");
+  L.push(c.horarios.length ? `Horários de hoje para agendar: ${c.horarios.join(", ")}.` : "Horários de hoje para agendar: nenhum. (O bloco \"Agora\" diz quando o agendamento abre.)");
   if (c.soRetirada) L.push("Agora só com retirada no balcão (sem entrega).");
   if (c.enderecos.length) L.push(`Endereços em que este cliente já recebeu: ${c.enderecos.map((e, i) => `${i + 1}) ${e}`).join("  ")}`);
   L.push(c.resumoEsperando

@@ -7,7 +7,7 @@ import {
   instrucoesAtendente, lerRascunho, custoAtendente, resumoRascunhos, perguntaDaVez, respostasDaEquipe, ESQUEMA_ATENDENTE, ASSUNTOS,
   decidirEnvio, montarCorrecoes, montarCardapioDoDia, lerAssuntosLiberados, lerModoIA, ASSUNTOS_SEGUROS, MAX_ENVIOS_DIA, MAX_CORRECOES,
   montarRefazer, MAX_EXPLICACAO, QUIETO_RESPONDE_MS, conversaEmAndamento, tirarCumprimentoRepetido, textosAutomaticos, comAutomaticas,
-  avisoEquipeFora, recadoEquipe, garantirAvisoFechado,
+  avisoEquipeFora, recadoEquipe, garantirAvisoFechado, primeiroNome, quandoNoLink,
 } from "../src/lib/wpp-atendente.ts";
 
 // Sábado 13/12/2026, 19:00 em São Paulo = 22:00 UTC.
@@ -90,8 +90,8 @@ const CASA = {
 test("o que a IA sabe: horários, taxa por área, cardápio, pizzas e o texto do dono", () => {
   const t = montarConhecimento(CASA);
   assert.match(t, /Link para pedir \(entrega e retirada no balcão\): https:\/\/exemplo\.com\/pedir/);
-  assert.match(t, /- Almoço: seg a sáb, das 11:15 às 13:20 \(dá para agendar no mesmo dia a partir das 08:30\)/);
-  assert.match(t, /- Noite: sex e sáb, das 18:30 às 22:00/);
+  assert.match(t, /- Almoço: seg a sáb, pedido agendado a partir das 08:30; pedido para agora das 11:15 às 13:20/);
+  assert.match(t, /- Noite: sex e sáb, pedido agendado a partir das [\d:]+; pedido para agora das 18:30 às 22:00/);
   assert.match(t, /entrega em 50 min, retirada em 20 min/);
   assert.match(t, /Pedido mínimo: R\$ 25,00\./);
   assert.match(t, /Taxa de entrega por área: Centro R\$ 8,00; Bairro Longe R\$ 14,50\./);
@@ -124,7 +124,7 @@ test("a conversa: agora, primeiro nome, pedidos e as mensagens novas separadas d
     pedidos: [{ numero: "nº 14", status: "saiu", tipo: "entrega", em: min(-40), agendadoPara: null, previsaoEm: min(10), esperandoPix: false }],
   });
   assert.match(t, /## Agora\nsábado, 12\/12, 19:03\. O link está aceitando pedidos para agora, até as 22:00\./);
-  assert.match(t, /Nome no WhatsApp: maria\n/);
+  assert.match(t, /Nome no WhatsApp: Maria\n/);
   assert.doesNotMatch(t, /silva/);
   assert.match(t, /- Pedido nº 14 de 18:20; entrega; situação: saiu para entrega; previsão 19:10/);
   assert.match(t, /\[sex 11\/12 23:00\] Cliente: ontem pedi e veio certo/);
@@ -135,7 +135,7 @@ test("a conversa: agora, primeiro nome, pedidos e as mensagens novas separadas d
 test("a conversa: sem pedido, sem nome, Pix esperando", () => {
   const [vez] = vezesPendentes([cli(min(0), "oi")], { depoisDe: 0, agora: min(3) });
   const t = montarConversa(vez, { nome: null, agora: min(3), situacao: "x", pedidos: [] });
-  assert.match(t, /Nome no WhatsApp: \(sem nome\)/);
+  assert.match(t, /Nome no WhatsApp: \(sem nome/);
   assert.match(t, /Nenhum pedido deste telefone nos últimos 2 dias\./);
   assert.match(t, /\(nada nas últimas 24 horas\)/);
   const t2 = montarConversa(vez, { nome: "Ana", agora: min(3), situacao: "x", pedidos: [{ numero: null, status: "pendente", tipo: "retirada", em: min(-5), agendadoPara: min(60), previsaoEm: null, esperandoPix: true }] });
@@ -585,4 +585,50 @@ test("dias fechados da agenda de Feriados entram no que a IA sabe", () => {
   const casa = { nome: "Brasa", endereco: null, link: "x", deliveryLigado: true, turnos: [], pedidoMinimo: 0, tempos: { entrega: 50, retirada: 30 }, cidades: [], taxa: { modo: "area", areas: [] }, aviso: null, cardapio: [], pizzas: null, daCasa: null };
   assert.match(montarConhecimento({ ...casa, diasFechados: ["2026-12-25", "2026-12-28"] }), /a casa NÃO abre \(feriado ou recesso\).*25\/12, 28\/12\./);
   assert.doesNotMatch(montarConhecimento(casa), /NÃO abre/);
+});
+
+// Auditoria de 17/12/2026: os erros pequenos vistos nas respostas de verdade.
+test("auditoria: só chama pelo nome quando parece nome", () => {
+  for (const [de, para] of [["estefane ✨", "Estefane"], ["MARIA SILVA", "Maria"], ["João Pedro", "João"], ["💖 Ana", "Ana"], ["Em", ""], ["M.", ""], ["", ""], [null, ""], ["💖", ""], ["Loja do Zé", ""], ["AnaPaula", "AnaPaula"], ["rafa123", ""], ["~Bia~", "Bia"]])
+    assert.equal(primeiroNome(de), para, String(de));
+});
+test("auditoria: o cardápio de hoje para de ser oferecido depois do almoço", () => {
+  const dia = { rotulo: "Hoje, quarta-feira 16/12", buffet: { carnes: ["Peixe assado"], acompanhamentos: [], especial: [] }, marmitas: [] };
+  assert.doesNotMatch(montarCardapioDoDia([dia]), /JÁ TERMINOU/);
+  assert.match(montarCardapioDoDia([{ ...dia, passou: true }]), /O almoço de hoje JÁ TERMINOU/);
+});
+test("auditoria: 'evento fechado' e 'voltar a falar' não contam como aviso de casa fechada", () => {
+  const r = (resposta) => ({ assunto: "reserva", acao: "chamar_pessoa", resposta, faltou: "" });
+  for (const t of ["Para evento fechado, alguém da equipe continua por aqui.", "A equipe vai voltar a falar com você.", "Certo! Alguém da equipe continua o atendimento por aqui para fazer a reserva 😊"])
+    assert.match(garantirAvisoFechado(r(t), true).resposta, /Agora estamos fechados/, t);
+  for (const t of ["Hoje já estamos fechados. Amanhã alguém te responde.", "A casa está fechada hoje.", "Quando a equipe voltar, na segunda, alguém te responde.", "A equipe não está mais aqui hoje.", "Já fechamos por hoje."])
+    assert.equal(garantirAvisoFechado(r(t), true).resposta, t, t);
+});
+test("auditoria: as instruções cobrem os deslizes encontrados", () => {
+  for (const anotaPedido of [false, true]) {
+    const t = instrucoesAtendente("Brasa", { anotaPedido });
+    assert.match(t, /nunca ofereça fazer isso \("quer que eu reserve\?"/);
+    assert.match(t, /Nunca diga por conta própria que há ou que não há vaga/);
+    assert.match(t, /conta a partir da hora em que o pedido foi feito, não da saída/);
+    assert.match(t, /traz uma pergunta ou um pedido do cliente nunca é "nao_responder"/);
+    assert.match(t, /a partir de quando dá para pedir AGENDANDO/);
+    assert.match(t, /é só perguntar, use "conversa"/);
+  }
+});
+
+test("auditoria: pizza 'todos os dias' no cadastro vira sexta e sábado, que é quando o link abre à noite", () => {
+  const turnos = [
+    { nome: "Almoço", dias: [1, 2, 3, 4, 5, 6], agendaAbre: "08:30", livreAbre: "11:00", livreFecha: "13:20" },
+    { nome: "Noite", dias: [5, 6], agendaAbre: "15:00", livreAbre: "19:00", livreFecha: "22:30" },
+  ];
+  const t = (ini, fim) => [{ ini, fim }];
+  assert.equal(quandoNoLink({ dias: [], turnos: t("14:00", "23:59") }, turnos), "no turno Noite, sex e sáb");
+  assert.equal(quandoNoLink({ dias: [3, 4, 5, 6], turnos: t("14:00", "23:59") }, turnos), "no turno Noite, sex e sáb");
+  assert.equal(quandoNoLink({ dias: [1, 2, 3, 4, 5, 6], turnos: t("00:00", "13:30") }, turnos), "no turno Almoço, seg a sáb");
+  assert.equal(quandoNoLink({ dias: [6], turnos: t("00:00", "14:00") }, turnos), "no turno Almoço, sáb", "Premium");
+  assert.equal(quandoNoLink({ dias: [5, 6] }, turnos), "no turno Almoço, sex e sáb e no turno Noite, sex e sáb");
+  assert.equal(quandoNoLink(null, turnos), null);
+  assert.equal(quandoNoLink({ dias: [0, 1, 2, 3, 4, 5, 6], turnos: t("00:00", "23:59") }, turnos), null, "sempre que o link abre");
+  assert.equal(quandoNoLink({ dias: [5], turnos: t("22:00", "02:00") }, turnos), "no turno Noite, sex", "passa da meia-noite");
+  assert.match(quandoNoLink({ dias: [0] }, turnos), /não dá para pedir/);
 });

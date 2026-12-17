@@ -12,7 +12,7 @@ import { lerConfigPizzas, pizzasAgora } from "@/lib/pizzas-horario";
 import { pixConfigurado, criarCobrancaPix, cancelarCobrancaPix, gerarTxid } from "@/lib/pix";
 import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { confirmarPixApp, registrarCobrancaApp } from "@/lib/delivery-pix";
-import { estadoDelivery, lerConfigHorarios, partesSP, slotsAgendamento } from "@/lib/delivery-horarios";
+import { estadoDelivery, lerConfigHorarios, partesSP, slotsAgendamento, textoAbertura } from "@/lib/delivery-horarios";
 import { fechadosDoDelivery } from "@/lib/feriados-fechados";
 import { lerTempos, tempoDoTipo } from "@/lib/delivery-tempos";
 import { lerCidades, precisaEscolherCidade } from "@/lib/delivery-cidades";
@@ -309,7 +309,7 @@ export async function enviarPedidoPublico(d: {
   } else {
     const estado = estadoDelivery(hcfg, agoraMs, fechados);
     if (!estado.livre) {
-      return { ok: false as const, mensagem: estado.proximaAbertura ? `Estamos fechados agora — abrimos ${estado.proximaAbertura.texto}.${estado.agendamentoAberto ? " Você pode agendar!" : ""}` : "Estamos fechados agora." };
+      return { ok: false as const, mensagem: estado.proximaAbertura ? `Estamos fechados agora: ${textoAbertura(estado)}.${estado.agendamentoAberto ? " Você já pode agendar!" : ""}` : "Estamos fechados agora." };
     }
   }
 

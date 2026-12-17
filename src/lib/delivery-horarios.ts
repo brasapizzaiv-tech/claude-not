@@ -104,6 +104,8 @@ export type EstadoDelivery = {
   agendamentoAberto: boolean;           // algum turno de hoje já abriu o agendamento
   fechaEm: string | null;               // "13:20" — quando a janela livre atual fecha
   proximaAbertura: { texto: string; ms: number } | null; // "hoje às 18:30" / "quarta às 18:30"
+  /** Com o agendamento ainda fechado: quando ele abre ("hoje às 08:30"), se for antes dos pedidos pra agora. */
+  proximoAgendamento: string | null;
 };
 
 // Situação agora: aberto pra pedidos livres? quando abre de novo?
@@ -119,6 +121,7 @@ export function estadoDelivery(cfg: ConfigHorarios, agora = Date.now(), fechados
   }
   // Próxima abertura: hoje (turno que ainda vai abrir) ou nos próximos dias.
   let proxima: { texto: string; ms: number } | null = null;
+  let proximoAgendamento: string | null = null;
   for (let d = 0; d < DIAS_A_FRENTE && !proxima; d++) {
     const iso = addDiasIso(p.iso, d), dow = dowDe(iso);
     if (fechados.has(iso)) continue;
@@ -130,9 +133,10 @@ export function estadoDelivery(cfg: ConfigHorarios, agora = Date.now(), fechados
       // De uma semana em diante só o nome do dia confunde ("segunda" qual?): vai com a data.
       const quando = d === 0 ? "hoje" : d === 1 ? "amanhã" : d < 7 ? DIAS_NOME[dow] : `${DIAS_NOME[dow]}, ${iso.slice(8, 10)}/${iso.slice(5, 7)},`;
       proxima = { texto: `${quando} às ${t.livreAbre}`, ms: msDeSP(iso, minutos(t.livreAbre)) };
+      if (!agendamentoAberto && minutos(t.agendaAbre) < minutos(t.livreAbre)) proximoAgendamento = `${quando} às ${t.agendaAbre}`;
     }
   }
-  return { fechadoHoje, livre: !!turnoLivre, turnoLivre, agendamentoAberto, fechaEm: turnoLivre?.livreFecha ?? null, proximaAbertura: proxima };
+  return { fechadoHoje, livre: !!turnoLivre, turnoLivre, agendamentoAberto, fechaEm: turnoLivre?.livreFecha ?? null, proximaAbertura: proxima, proximoAgendamento };
 }
 
 /**
@@ -171,6 +175,28 @@ export function equipeFora(cfg: ConfigHorarios, agora = Date.now(), fechados: Di
   if (janelas.some((j) => p.min >= j.de && p.min < j.ate)) return null;
   if (janelas.every((j) => p.min < j.de)) return "nao_abriu";
   return janelas.every((j) => p.min >= j.ate) ? "encerrou" : "intervalo";
+}
+
+/** "dá pra agendar a partir de hoje às 08:30; sem agendar, a partir de hoje às 11:00": pro app e pra conversa. "" = não sabe. */
+export function textoAbertura(e: Pick<EstadoDelivery, "proximaAbertura" | "proximoAgendamento">): string {
+  const livre = e.proximaAbertura?.texto;
+  if (!livre) return "";
+  return e.proximoAgendamento ? `dá pra agendar a partir de ${e.proximoAgendamento}; sem agendar, a partir de ${livre}` : `abrimos ${livre}`;
+}
+
+/**
+ * O que dizer (à IA) sobre pedir agora: pedido pra agora e pedido agendado são
+ * coisas diferentes. Antes ia só "volta às 11:00", e às 8:16 a IA disse que não
+ * dava pra pedir antes disso, com o agendamento abrindo às 8:30 (17/12/2026).
+ */
+export function situacaoDosPedidos(e: EstadoDelivery): string {
+  if (e.livre) return `O link está aceitando pedidos para agora, até as ${e.fechaEm}.`;
+  const livre = e.proximaAbertura?.texto;
+  if (e.agendamentoAberto) return `O cliente JÁ PODE pedir pelo link neste momento, agendando um horário de hoje.${livre ? ` Pedido para agora, sem horário marcado, só ${livre}.` : ""}`;
+  if (!livre) return "O link não aceita pedido agora.";
+  return e.proximoAgendamento
+    ? `O link não aceita pedido neste momento. Pedido agendado (o cliente escolhe um horário daquele dia) abre ${e.proximoAgendamento}; pedido para agora, sem horário marcado, abre ${livre}.`
+    : `O link não aceita pedido neste momento; volta a aceitar ${livre}.`;
 }
 
 export type SlotAgendamento = { iso: string; label: string; turno: string; ms: number };

@@ -2,7 +2,7 @@
 // Rode: node --test scripts/delivery-horarios.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HORARIOS_PADRAO, equipeFora, estadoDelivery, lembrarCarrinho, slotsAgendamento, lerConfigHorarios, hhmmDe, turnoAberto } from "../src/lib/delivery-horarios.ts";
+import { HORARIOS_PADRAO, equipeFora, estadoDelivery, lembrarCarrinho, slotsAgendamento, lerConfigHorarios, hhmmDe, situacaoDosPedidos, textoAbertura, turnoAberto } from "../src/lib/delivery-horarios.ts";
 
 const sp = (iso, hhmm) => Date.parse(`${iso}T${hhmm}:00-03:00`);
 const cfg = HORARIOS_PADRAO;
@@ -107,4 +107,19 @@ test("equipe na loja: três horas antes de abrir até uma hora depois de fechar"
   assert.equal(e("2026-12-20", "12:00"), "dia_fechado", "domingo");
   assert.equal(e("2026-12-25", "12:00", FECHADOS), "dia_fechado", "Natal");
   assert.equal(equipeFora({ ...cfg, turnos: [] }, sp("2026-12-16", "21:12")), null, "sem horário cadastrado não inventa");
+});
+
+test("antes de o agendamento abrir: diz os dois horários (o caso das 8:16)", () => {
+  const e = (dia, h, f) => estadoDelivery(cfg, sp(dia, h), f);
+  const cedo = e("2026-12-17", "08:16");
+  assert.equal(cedo.proximoAgendamento, "hoje às 08:30");
+  assert.match(situacaoDosPedidos(cedo), /agendado .* abre hoje às 08:30; pedido para agora, sem horário marcado, abre hoje às 11:15/);
+  assert.equal(textoAbertura(cedo), "dá pra agendar a partir de hoje às 08:30; sem agendar, a partir de hoje às 11:15");
+  const aberto = e("2026-12-17", "09:00");
+  assert.equal(aberto.proximoAgendamento, null);
+  assert.match(situacaoDosPedidos(aberto), /JÁ PODE pedir pelo link neste momento, agendando.*só hoje às 11:15/);
+  assert.equal(e("2026-12-18", "14:00").proximoAgendamento, "hoje às 15:00", "sexta à tarde: o agendamento da noite");
+  assert.equal(e("2026-12-17", "20:00").proximoAgendamento, "amanhã às 08:30");
+  assert.equal(e("2026-12-25", "10:00", FECHADOS).proximoAgendamento, "amanhã às 08:30", "pula o feriado");
+  assert.match(situacaoDosPedidos(e("2026-12-17", "12:00")), /aceitando pedidos para agora, até as 13:20/);
 });

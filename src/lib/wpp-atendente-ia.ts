@@ -16,18 +16,18 @@ import { foneChave } from "@/lib/telefone";
 import { pedeSair } from "@/lib/wpp-botao";
 import { linkCardapio } from "@/lib/whatsapp-marketing";
 import { enviarTexto } from "@/lib/whatsapp";
-import { equipeFora, estadoDelivery, lerConfigHorarios } from "@/lib/delivery-horarios";
+import { equipeFora, estadoDelivery, lerConfigHorarios, situacaoDosPedidos } from "@/lib/delivery-horarios";
 import { fechadosDoDelivery } from "@/lib/feriados-fechados";
 import { lerTempos } from "@/lib/delivery-tempos";
 import { lerModoTaxa } from "@/lib/delivery-areas";
 import { lerCidades } from "@/lib/delivery-cidades";
-import { resumoHorarios, type Horarios } from "@/lib/disponibilidade";
+import type { Horarios } from "@/lib/disponibilidade";
 import { lerConfigPizzas } from "@/lib/pizzas-horario";
 import { emFalta } from "@/lib/sabor-em-falta";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import {
   ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, QUIETO_MS, QUIETO_RESPONDE_MS, VALIDADE_MS, avisoEquipeFora, comAutomaticas, custoAtendente, decidirEnvio, garantirAvisoFechado, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho, valoresDoPedido,
-  montarConhecimento, montarConversa, montarCorrecoes, montarRefazer, perguntaDaVez, recadoEquipe, textosAutomaticos, tirarCumprimentoRepetido, vezesPendentes,
+  montarConhecimento, montarConversa, montarCorrecoes, montarRefazer, perguntaDaVez, quandoNoLink, recadoEquipe, textosAutomaticos, tirarCumprimentoRepetido, vezesPendentes,
   type Assunto, type DadosDaCasa, type DiaPublicado, type Envio, type MarmitaDoDia, type ModoIA, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
 } from "@/lib/wpp-atendente";
 import { mascarar, semMeioEmoji } from "@/lib/wpp-estudo";
@@ -49,6 +49,9 @@ const JANELA_MS = 30 * 3600_000;
 
 const diaSP = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 const DIA_SEMANA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+// O cardápio do dia é o do almoço, e o almoço mais tarde (sábado) vai até as 14:00.
+const ALMOCO_ACABA = "14:00";
+const horaSPde = (ms: number) => new Date(ms - 3 * 3600_000).toISOString().slice(11, 16);
 const emLinhas = (t: string | null | undefined) => (t ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 
 type LinhaDoDia = { data: string; proteinas: string | null; carboidratos: string | null; especial: string | null; marmitas: Marmitas | null; fora_do_buffet: string[] | null };
@@ -61,7 +64,7 @@ type GrupoMarmita = { item_id: string; nome: string; min: number | null; max: nu
  * do link, marmitas-marcas.ts), com a regra de escolha do grupo no cadastro.
  * Casa sem cardápio do dia e sem marmita ligada a ele: lista vazia.
  */
-function cardapioDoDia(rows: LinhaDoDia[], hoje: string, grupos: GrupoMarmita[], itens: Map<string, { nome: string; preco: number }>): DiaPublicado[] {
+function cardapioDoDia(rows: LinhaDoDia[], hoje: string, almocoAcabou: boolean, grupos: GrupoMarmita[], itens: Map<string, { nome: string; preco: number }>): DiaPublicado[] {
   const ligados = grupos.filter((g) => g.cardapio_marmita && itens.has(g.item_id));
   if (rows.length === 0 && ligados.length === 0) return [];
   const rotulo = (data: string) => {
@@ -97,7 +100,7 @@ function cardapioDoDia(rows: LinhaDoDia[], hoje: string, grupos: GrupoMarmita[],
   };
   const out: DiaPublicado[] = [];
   const deHoje = rows.find((r) => r.data === hoje);
-  out.push(deHoje ? umDia(deHoje) : { rotulo: rotulo(hoje), buffet: null, marmitas: [] });
+  out.push(deHoje ? { ...umDia(deHoje), passou: almocoAcabou } : { rotulo: rotulo(hoje), buffet: null, marmitas: [] });
   const proximo = rows.find((r) => r.data > hoje);
   if (proximo) out.push(umDia(proximo));
   return out;
@@ -145,9 +148,9 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
   const ordemCat = [...categorias.map((x) => x.nome), ...linhas.map((i) => i.categoria)].filter((n, i, a) => a.indexOf(n) === i);
   const cardapio = ordemCat.map((nome) => ({
     categoria: nome,
-    quando: resumoHorarios(categorias.find((x) => x.nome === nome)?.horarios ?? null),
+    quando: quandoNoLink(categorias.find((x) => x.nome === nome)?.horarios, hcfg.turnos),
     itens: linhas.filter((i) => i.categoria === nome).map((i) => ({
-      nome: i.nome, preco: aPartir.get(i.id) ?? i.preco, descricao: i.descricao, quando: resumoHorarios(i.horarios), combo: i.combo,
+      nome: i.nome, preco: aPartir.get(i.id) ?? i.preco, descricao: i.descricao, quando: quandoNoLink(i.horarios, hcfg.turnos), combo: i.combo,
     })),
   }));
 
@@ -176,18 +179,16 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
     diasFechados: [...fechados.keys()].filter((d) => d >= diaSP(agora)).sort(),
     cardapio,
     doDia: cardapioDoDia(
-      (doDiaRows as LinhaDoDia[] | null) ?? [], diaSP(agora),
+      (doDiaRows as LinhaDoDia[] | null) ?? [], diaSP(agora), horaSPde(agora) >= ALMOCO_ACABA,
       (grupos as GrupoMarmita[] | null) ?? [], new Map(linhas.filter((i) => !i.combo).map((i) => [i.id, { nome: i.nome, preco: i.preco }])),
     ),
-    pizzas: tams.length ? { quando: resumoHorarios(pizzasCfg.horarios), ligadas: pizzasCfg.disponivel, tamanhos: tams, sabores: saboresOk.map((s) => s.nome) } : null,
+    pizzas: tams.length ? { quando: quandoNoLink(pizzasCfg.horarios, hcfg.turnos), ligadas: pizzasCfg.disponivel, tamanhos: tams, sabores: saboresOk.map((s) => s.nome) } : null,
     daCasa: sabe.daCasa,
     jeito: sabe.jeito,
   };
   const doLink = !ligado
     ? "Os pedidos pelo link estão desligados pela loja agora."
-    : estado.livre
-      ? `O link está aceitando pedidos para agora, até as ${estado.fechaEm}.`
-      : `O link não aceita pedido para agora${estado.proximaAbertura ? `; volta a aceitar ${estado.proximaAbertura.texto}` : ""}.${estado.agendamentoAberto ? " Já dá para agendar pelo link." : ""}`;
+    : situacaoDosPedidos(estado);
   const situacao = [avisoEquipeFora(fora, estado.proximaAbertura?.texto ?? null), doLink].filter(Boolean).join(" ");
   return { dados, situacao, fora: fora !== null };
 }

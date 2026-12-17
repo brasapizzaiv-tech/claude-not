@@ -8,7 +8,7 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 import { areasEPromos, calcularTaxaEntrega, criarPedidoDeliveryCore, resolverLinhas, tituloDaEtapa, type LinhaPedido } from "@/lib/delivery-core";
 import { aplicarPromoTele } from "@/lib/delivery-areas";
 import { disponivelAgora, type Horarios } from "@/lib/disponibilidade";
-import { estadoDelivery, lerConfigHorarios, slotsAgendamento } from "@/lib/delivery-horarios";
+import { estadoDelivery, lerConfigHorarios, slotsAgendamento, textoAbertura } from "@/lib/delivery-horarios";
 import { fechadosDoDelivery } from "@/lib/feriados-fechados";
 import { lerTempos, tempoDoTipo } from "@/lib/delivery-tempos";
 import { cidadeDaLista, cidadePrincipal, lerCidades, precisaEscolherCidade } from "@/lib/delivery-cidades";
@@ -167,7 +167,7 @@ export async function montarProposta(admin: Admin, emp: string, p: PedidoIA, que
     if (!estado.livre) {
       return { ok: false, mensagem: slots.length
         ? `Para agora ainda não estamos aceitando pedido, mas dá para agendar para hoje: ${horariosPerto(slots.map((s) => s.label), "", 8).join(", ")}. Qual horário você quer?`
-        : `Estamos fechados agora${estado.proximaAbertura ? `; voltamos a aceitar pedido ${estado.proximaAbertura.texto}` : ""}.` };
+        : `Estamos fechados agora${textoAbertura(estado) ? `: ${textoAbertura(estado)}` : ""}.` };
     }
     quando = `agora (${p.tipo === "retirada" ? "pronto para retirar" : "entrega"} em média em ${tempo} min)`;
   }

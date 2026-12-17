@@ -7,7 +7,7 @@ import { empresaAtualId } from "@/lib/empresa";
 import { disponivelAgora, type Horarios } from "@/lib/disponibilidade";
 import { pixConfigurado } from "@/lib/pix";
 import { listarFormas } from "@/lib/formas-pagamento-server";
-import { estadoDelivery, lerConfigHorarios, slotsAgendamento, turnoAberto } from "@/lib/delivery-horarios";
+import { estadoDelivery, lerConfigHorarios, slotsAgendamento, textoAbertura, turnoAberto } from "@/lib/delivery-horarios";
 import { fechadosDoDelivery } from "@/lib/feriados-fechados";
 import { PedirClient } from "./pedir-client";
 import { carregarVitrine } from "@/lib/vitrine";
@@ -135,6 +135,7 @@ export default async function PedirPage() {
     livre: ligado && estado.livre,
     fechaEm: estado.fechaEm,
     proximaAbertura: estado.proximaAbertura?.texto ?? null,
+    quandoAbre: textoAbertura(estado) || null,
     podeAgendar: ligado && slots.length > 0,
     aceitaPedido: ligado && turnoAberto(hcfg, agora, fechados) !== null,
     slots: slots.map((s) => ({ iso: s.iso, label: s.label, turno: s.turno, lotado: hcfg.maxPorHorario > 0 && (ocupacao.get(s.iso) ?? 0) >= hcfg.maxPorHorario })),
