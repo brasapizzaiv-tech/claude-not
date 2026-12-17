@@ -41,10 +41,13 @@ codesign --force --sign - "$APP"
 SISTEMA="$(xcrun simctl list runtimes available | grep -i watchos | tail -1 | grep -o 'com.apple.CoreSimulator.SimRuntime.watchOS[-0-9]*')"
 echo "sistema: $SISTEMA"
 for TAMANHO in 40mm 41mm 45mm 46mm 49mm; do
-  TIPO="$(xcrun simctl list devicetypes | grep -i "watch" | grep "$TAMANHO" | tail -1 | grep -o 'com.apple.CoreSimulator.SimDeviceType[^)]*' || true)"
-  [ -n "$TIPO" ] || { echo "sem simulador de $TAMANHO"; continue; }
-  APARELHO="$(xcrun simctl create "fotos-$TAMANHO" "$TIPO" "$SISTEMA" 2>/dev/null || true)"
-  [ -n "$APARELHO" ] || { echo "$TAMANHO não roda em $SISTEMA"; continue; }
+  # O modelo mais novo desse tamanho que o sistema aceita.
+  APARELHO=""
+  for TIPO in $(xcrun simctl list devicetypes | grep -i "watch" | grep "$TAMANHO" | grep -o 'com.apple.CoreSimulator.SimDeviceType[^)]*' | tail -r); do
+    R="$(xcrun simctl create "fotos-$TAMANHO" "$TIPO" "$SISTEMA" 2>&1 || true)"
+    if [[ "$R" =~ ^[0-9A-F-]{36}$ ]]; then APARELHO="$R"; echo "$TAMANHO: $TIPO"; break; fi
+  done
+  [ -n "$APARELHO" ] || { echo "sem simulador de $TAMANHO"; continue; }
   xcrun simctl boot "$APARELHO"
   xcrun simctl bootstatus "$APARELHO" -b > /dev/null
   xcrun simctl install "$APARELHO" "$APP"
