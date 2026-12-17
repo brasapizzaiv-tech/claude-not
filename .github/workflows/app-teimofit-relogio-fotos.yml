@@ -1,0 +1,37 @@
+# Fotos das telas do app do relógio (TeimoFit) no simulador, para conferir
+# texto cortado em cada tamanho. NÃO envia nada para a Apple: sem segredos,
+# sem assinatura, sem versão nova. Ver app-teimofit-aluno/scripts/relogio-fotos.sh.
+name: TeimoFit relógio (fotos das telas)
+
+on:
+  push:
+    branches: ["teimofit-relogio-*"]
+    paths:
+      - "app-teimofit-aluno/ios/App/Relogio/**"
+      - "app-teimofit-aluno/scripts/relogio-fotos.sh"
+      - ".github/workflows/app-teimofit-relogio-fotos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fotos:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode 26
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+          xcrun simctl list runtimes available
+      - name: Fotos
+        run: bash app-teimofit-aluno/scripts/relogio-fotos.sh "$RUNNER_TEMP/fotos"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-relogio
+          path: ${{ runner.temp }}/fotos
+          retention-days: 14
+          if-no-files-found: warn

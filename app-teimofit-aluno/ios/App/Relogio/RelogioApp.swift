@@ -11,8 +11,13 @@ struct RelogioApp: App {
 
     var body: some Scene {
         WindowGroup {
+            #if FOTOS
+            // Só no teste das telas (scripts/relogio-fotos.sh), nunca na loja.
+            TelaDeFoto().environmentObject(treino)
+            #else
             TelaDoTreino()
                 .environmentObject(treino)
+            #endif
         }
     }
 }
@@ -44,6 +49,12 @@ private let apoio = Color.white.opacity(0.7)
 // tocar no nome do exercício (tem o sinal de lista ao lado) abre o que falta
 // do treino, com "Pular e fazer depois" em cima. Tocar num exercício da
 // lista passa para ele. O iPhone acompanha, e o relógio acompanha o iPhone.
+//
+// NADA CORTADO (17/12/2026, foto do Rafael): a linha de baixo do nome é só
+// "4 séries · 16 kg" (quem escreve é o site, textoNoRelogio em series.ts — a
+// explicação da professora fica no celular); o nome comprido diminui e, em
+// último caso, perde o que está entre parênteses; e o botão que não cabe com
+// o ícone fica só com o nome, sem encostar na borda.
 struct TelaDoTreino: View {
     @EnvironmentObject private var treino: Treino
     @Environment(\.isLuminanceReduced) private var pulsoBaixo
@@ -97,10 +108,7 @@ struct TelaDoTreino: View {
         Button { listaAberta = true } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .top, spacing: 4) {
-                    Text(nomeNaTela(e))
-                        .font(.system(size: 15, weight: .semibold))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.65)
+                    NomeQueCabe(nome: nomeNaTela(e))
                         .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36, alignment: .topLeading)
                     if e.lista.count > 1 {
                         Image(systemName: "list.bullet")
@@ -218,7 +226,7 @@ private struct ListaDoTreino: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(x.nome)
                                 .font(.system(size: 15, weight: .semibold))
-                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                             Text(detalhe(x))
                                 .font(.system(size: 12))
                                 .foregroundColor(daVez(x) ? verde : apoio)
@@ -242,6 +250,42 @@ private struct ListaDoTreino: View {
     }
 }
 
+/// O nome do exercício no espaço de duas linhas, sem "…": a letra diminui e,
+/// se ainda não couber, sai o que está entre parênteses ("(com explicação)").
+private struct NomeQueCabe: View {
+    let nome: String
+
+    private var curto: String {
+        let s = nome
+            .replacingOccurrences(of: "\\s*\\([^()]*\\)", with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        return s.isEmpty ? nome : s
+    }
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            texto(nome, 15)
+            texto(nome, 13)
+            texto(curto, 15)
+            texto(curto, 13)
+            texto(curto, 11)
+            Text(curto)
+                .font(.system(size: 11, weight: .semibold))
+                .lineLimit(3)
+                .minimumScaleFactor(0.7)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(nome)
+    }
+
+    private func texto(_ t: String, _ tamanho: CGFloat) -> some View {
+        Text(t)
+            .font(.system(size: tamanho, weight: .semibold))
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// Os botões de baixo: grandes, com o nome escrito (pedido do Rafael,
 /// 08/12/2026 — os redondos dos cantos eram difíceis de acertar).
 private struct BotaoGrande: View {
@@ -256,14 +300,22 @@ private struct BotaoGrande: View {
 
     var body: some View {
         Button(action: acao) {
-            HStack(spacing: 4) {
-                Image(systemName: icone)
-                    .font(.system(size: 15, weight: .bold))
+            // Com o ícone quando cabe com folga; senão, só o nome (no 41 mm o
+            // "Descanso" com o ícone encostava na borda da tela).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) {
+                    Image(systemName: icone)
+                        .font(.system(size: 14, weight: .bold))
+                    Text(texto)
+                        .font(.system(size: 15, weight: .semibold))
+                        .lineLimit(1)
+                }
                 Text(texto)
                     .font(.system(size: 15, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
+            .padding(.horizontal, 8)
             .foregroundColor(tinta)
             .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
             .background(Capsule().fill(fundo))
@@ -401,3 +453,18 @@ private struct ToqueDuplo: ViewModifier {
         }
     }
 }
+
+#if FOTOS
+/// As telas do teste (scripts/relogio-fotos.sh): o caso vem na variável FOTO.
+private struct TelaDeFoto: View {
+    @EnvironmentObject private var treino: Treino
+    private let caso = ProcessInfo.processInfo.environment["FOTO"] ?? "descanso"
+
+    var body: some View {
+        Group {
+            if caso == "lista" { ListaDoTreino() } else { TelaDoTreino() }
+        }
+        .onAppear { treino.posarParaFoto(caso) }
+    }
+}
+#endif

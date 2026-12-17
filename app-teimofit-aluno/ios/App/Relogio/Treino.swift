@@ -323,6 +323,9 @@ final class Treino: NSObject, ObservableObject {
 
     /// O iPhone abriu o app com um treino (startWatchApp) ou o aluno abriu.
     func iniciarSessao() {
+        #if FOTOS
+        return
+        #else
         guard sessao == nil, HKHealthStore.isHealthDataAvailable() else { return }
         let gravar: Set<HKSampleType> = [HKObjectType.workoutType()]
         var ler: Set<HKObjectType> = [HKObjectType.workoutType()]
@@ -333,6 +336,7 @@ final class Treino: NSObject, ObservableObject {
             guard ok, let self else { return }
             DispatchQueue.main.async { self.abrirSessao() }
         }
+        #endif
     }
 
     private func abrirSessao() {
@@ -598,3 +602,44 @@ extension Treino: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate {
         }
     }
 }
+
+#if FOTOS
+// O teste das telas (scripts/relogio-fotos.sh): treinos inventados, com os
+// nomes e os pesos que mais apertam a tela. Não entra no app da loja.
+extension Treino {
+    func posarParaFoto(_ caso: String) {
+        let agora = Date()
+        func exercicio(_ id: String, _ nome: String, _ textos: [String], pos: Int = 0, acessorio: String? = nil) -> [String: Any] {
+            var d: [String: Any] = [
+                "id": id, "n": nome, "a": false, "pos": pos, "d": 90, "dep": false,
+                "p": textos.map { ["t": $0, "d": 90, "i": 0] as [String: Any] },
+            ]
+            if let acessorio { d["ac"] = acessorio }
+            return d
+        }
+        let supino = exercicio("1", "Supino reto com Halteres*", ["4 séries · 14 kg"] + Array(repeating: "4 séries · 16 kg", count: 3), pos: 1)
+        let comprido = exercicio("2", "Abdução quadril 4 apoios com elástico (estabilização lombar e força de glúteos)",
+                                 Array(repeating: "4 séries · 102,5 kg", count: 4), acessorio: "Barra neutra")
+        let puxada = exercicio("3", "Puxada neutra *alongar, puxar e esmagar as escápulas", Array(repeating: "12 séries · 7,5 kg", count: 12), pos: 9)
+        let lista: [[String: Any]]
+        switch caso {
+        case "comprido", "troca-acessorio": lista = [comprido, supino, puxada]
+        case "puxada": lista = [puxada, supino]
+        default: lista = [supino, comprido, puxada]
+        }
+        let ordenada = lista.enumerated().map { n, d in d.merging(["o": n]) { _, b in b } }
+        let json = String(data: (try? JSONSerialization.data(withJSONObject: ordenada)) ?? Data(), encoding: .utf8) ?? "[]"
+        var d: [String: Any] = [
+            "ativo": true, "sessaoId": "foto", "nome": "Treino A", "inicio": agora.addingTimeInterval(-399),
+            "feitos": 2, "total": 9, "volta": 2, "voltaInicio": agora.addingTimeInterval(-20), "lista": json, "envio": agora,
+        ]
+        if caso != "comprido" { d["fimDescanso"] = agora.addingTimeInterval(64) }
+        receber(d)
+        DispatchQueue.main.async {
+            self.batimentos = 142
+            self.calorias = 239
+            if caso.hasPrefix("troca") { self.troca = Troca(exercicioId: "0", nome: "Remada") }
+        }
+    }
+}
+#endif
