@@ -34,6 +34,9 @@ private let verde = Color(red: 0xBE / 255, green: 0xF2 / 255, blue: 0x64 / 255)
 private let tintaNoVerde = Color(red: 0x0B / 255, green: 0x1A / 255, blue: 0x00 / 255)
 private let cinza = Color(white: 0.17)
 private let apoio = Color.white.opacity(0.7)
+/// Relógio de 40, 41 e 44 mm: o conteúdo passava da altura e subia até a
+/// hora do sistema, em cima do nome. O cronômetro fica um pouco menor.
+private let telaBaixa = WKInterfaceDevice.current().screenBounds.height < 230
 
 // A tela do treino no relógio (4ª versão, prévia aprovada pelo Rafael em
 // 08/12/2026): TUDO NO MESMO LUGAR em todo exercício — o nome com o espaço
@@ -268,6 +271,7 @@ private struct NomeQueCabe: View {
             texto(nome, 13)
             texto(curto, 15)
             texto(curto, 13)
+            texto(curto, 12)
             texto(curto, 11)
             Text(curto)
                 .font(.system(size: 11, weight: .semibold))
@@ -358,12 +362,12 @@ private struct Numeros: View {
                 .minimumScaleFactor(0.7)
                 .frame(height: 13)
             Text(grande)
-                .font(.system(size: 40, weight: .semibold, design: .rounded))
+                .font(.system(size: telaBaixa ? 34 : 40, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundColor(pulsoBaixo ? verde.opacity(0.6) : verde)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .frame(height: 44)
+                .frame(height: telaBaixa ? 34 : 44)
             HStack(spacing: 8) {
                 Text("TOTAL " + relogio(total))
                     .font(.system(size: 12, weight: .semibold))

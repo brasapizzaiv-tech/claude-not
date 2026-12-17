@@ -40,7 +40,7 @@ codesign --force --sign - "$APP"
 
 SISTEMA="$(xcrun simctl list runtimes available | grep -i watchos | tail -1 | grep -o 'com.apple.CoreSimulator.SimRuntime.watchOS[-0-9]*')"
 echo "sistema: $SISTEMA"
-for TAMANHO in 40mm 41mm 45mm 46mm 49mm; do
+for TAMANHO in 40mm 41mm 44mm 45mm 46mm 49mm; do
   # O modelo mais novo desse tamanho que o sistema aceita.
   APARELHO=""
   for TIPO in $(xcrun simctl list devicetypes | grep -i "watch" | grep "$TAMANHO" | grep -o 'com.apple.CoreSimulator.SimDeviceType[^)]*' | tail -r); do
