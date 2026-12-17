@@ -152,6 +152,18 @@ export function FechamentoZ({
               </div>
             )}
 
+            {pend && pend.depois.length > 0 && (
+              <div className="mb-3 rounded-cartao bg-destaque p-3 text-sm text-texto">
+                <p className="font-bold">{pend.depois.length === 1 ? "Fica 1 encomenda para a noite" : `Ficam ${pend.depois.length} encomendas para a noite`}</p>
+                <p className="mt-0.5 text-xs text-texto-suave">Não impede de fechar. Na hora da entrega, abra o caixa da noite para receber.</p>
+                <ul className="mt-2 space-y-1">
+                  {pend.depois.map((d, i) => (
+                    <li key={`n${i}`}>Delivery #{d.numero ?? "?"} · {d.nome} · para {horaDe(d.para)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <div className="space-y-1 rounded-cartao bg-superficie-suave p-3 text-sm">
               <div className="flex justify-between text-texto-suave">
                 <span>Saldo inicial (troco)</span>

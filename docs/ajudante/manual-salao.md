@@ -96,7 +96,7 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
 
 **Regras e avisos do caixa**
 - "O caixa está fechado. Abra o caixa antes de receber."
-- O Z não fecha com comanda aberta com valor a receber nem com delivery em aberto. A tela lista quais são; receba (ou exclua a comanda aberta por engano) e toque em "Conferir de novo". Delivery com motoboy: Delivery → aba Caixa dos motoboys.
+- O Z não fecha com comanda aberta com valor a receber nem com delivery em aberto. A tela lista quais são; receba (ou exclua a comanda aberta por engano) e toque em "Conferir de novo". Delivery com motoboy: Delivery → aba Caixa dos motoboys. Encomenda agendada para a noite (a partir das 16:00) não impede fechar o caixa do almoço: aparece como "Fica 1 encomenda para a noite" e é recebida no caixa da noite, que precisa ser aberto na hora da entrega.
 - Desconto de 100% não fecha a conta: use a forma Cortesia.
 - "Passa do limite": o cliente passou do limite de crédito do fiado.
 - "O vale só tem R$ X": lance esse valor no vale e o resto em outra forma.
