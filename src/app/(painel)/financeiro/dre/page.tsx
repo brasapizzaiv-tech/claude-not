@@ -1,16 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import type { DreTipo } from "@/lib/types";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
-import { faturamentoPorDia, somarFaturamento } from "@/lib/faturamento";
-import { buscarTodas } from "@/lib/supabase/todas";
-import { taxaDoMes } from "@/lib/maquininhas";
-import { buscarConferencia } from "@/lib/maquininhas-busca";
-
-function somarDiasISO(dia: string, n: number) {
-  const [a, m, d] = dia.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
-}
+import { calcularDre } from "@/lib/dre-calculo";
 
 const moeda = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -64,147 +55,13 @@ export default async function DrePage({
     sp.mes && /^\d{4}-\d{2}$/.test(sp.mes)
       ? sp.mes
       : hojeSP().slice(0, 7);
-  const ini = `${mes}-01`;
-  const fim = `${desloca(mes, 1)}-01`;
-
   const supabase = await createClient();
-  const [{ data }, fatDias] = await Promise.all([
-    buscarTodas<Record<string, unknown>>((de, ate) => supabase
-      .from("lancamentos")
-      .select("valor, data, origem, dre_categorias(nome, tipo, grupo, ordem)")
-      .gte("data", ini)
-      .lt("data", fim).order("id").range(de, ate)).then((data) => ({ data })),
-    // Receita REAL, dia a dia: a planilha nos dias importados, o caixa do
-    // sistema nos outros (src/lib/faturamento.ts). Antes só a planilha: desde
-    // set/2026 o DRE ficava sem receita.
-    faturamentoPorDia(supabase, ini, somarDiasISO(fim, -1)),
-  ]);
-  // Dias que já têm faturamento (planilha ou caixa): a receita lançada pelo
-  // fechamento do caixa (origem 'caixa') nesses dias NÃO entra de novo.
-  const diasComPlanilha = new Set(fatDias.map((f) => f.dia));
-  const fonteFat = somarFaturamento(fatDias);
-
-  type L = {
-    valor: number;
-    data: string;
-    origem: string | null;
-    dre_categorias: {
-      nome?: string;
-      tipo?: DreTipo;
-      grupo?: string;
-      ordem?: number;
-    } | null;
-  };
-  const lancs = (data as unknown as L[]) ?? [];
-
-  const porTipo: Record<string, number> = {};
-  const porCategoria = new Map<string, { nome: string; tipo: string; grupo: string; ordem: number; total: number }>();
-  const porGrupo = new Map<string, { tipo: string; total: number }>();
-  for (const l of lancs) {
-    const c = l.dre_categorias;
-    if (!c?.tipo) continue;
-    if (c.tipo === "receita" && l.origem === "caixa" && diasComPlanilha.has(l.data)) continue;
-    const v = Number(l.valor);
-    porTipo[c.tipo] = (porTipo[c.tipo] ?? 0) + v;
-    const key = `${c.tipo}|${c.nome}`;
-    const ex = porCategoria.get(key);
-    if (ex) ex.total += v;
-    else
-      porCategoria.set(key, {
-        nome: c.nome ?? "—",
-        tipo: c.tipo,
-        grupo: c.grupo ?? "",
-        ordem: c.ordem ?? 0,
-        total: v,
-      });
-    const g = porGrupo.get(c.grupo ?? "");
-    if (g) g.total += v;
-    else porGrupo.set(c.grupo ?? "", { tipo: c.tipo, total: v });
-  }
-
-  // Faturamento da planilha entra como Receita Bruta; lançamentos de receita
-  // (exceto os do caixa em dias já cobertos, filtrados acima) somam por cima.
-  let fatAlmoco = 0;
-  let fatNoite = 0;
-  for (const f of fatDias) {
-    fatAlmoco += f.almoco;
-    fatNoite += f.noite;
-  }
-  fatAlmoco = Math.round(fatAlmoco * 100) / 100;
-  fatNoite = Math.round(fatNoite * 100) / 100;
-  if (fatAlmoco > 0 || fatNoite > 0) {
-    porTipo["receita"] = (porTipo["receita"] ?? 0) + fatAlmoco + fatNoite;
-    if (fatAlmoco > 0)
-      porCategoria.set("receita|Faturamento Almoço (real)", { nome: "Faturamento Almoço (real)", tipo: "receita", grupo: "Receita Bruta", ordem: -2, total: fatAlmoco });
-    if (fatNoite > 0)
-      porCategoria.set("receita|Faturamento Noite (real)", { nome: "Faturamento Noite (real)", tipo: "receita", grupo: "Receita Bruta", ordem: -1, total: fatNoite });
-    const g = porGrupo.get("Receita Bruta");
-    if (g) g.total += fatAlmoco + fatNoite;
-    else porGrupo.set("Receita Bruta", { tipo: "receita", total: fatAlmoco + fatNoite });
-  }
-
-  // Tarifas das maquininhas (29/11/2026): elas saem descontadas dos depósitos,
-  // então nunca viravam lançamento. Se o mês tem a taxa real lançada (categorias
-  // "Cartão de Crédito e Débito" / "Tickets", como as do relatório da Sifra),
-  // vale ela; senão, a calculada pela conferência das maquininhas (o que passou
-  // × taxa combinada + aluguel), a partir de out/2026, quando o pinpad começou.
-  const CATS_TARIFA = ["Cartão de Crédito e Débito", "Tickets"];
-  const temTarifaLancada = lancs.some((l) => l.dre_categorias?.tipo === "tarifa" && CATS_TARIFA.includes(l.dre_categorias?.nome ?? ""));
-  let tarifaCalculada = 0;
-  if (!temTarifaLancada && mes >= "2026-10") {
-    const conf = await buscarConferencia(supabase, mes);
-    const t = taxaDoMes(conf.grupos, conf.fixos);
-    const partes = [
-      { nome: "Cartão de Crédito e Débito (calculado)", total: t.cartao, ordem: 0 },
-      { nome: "Tickets / vales (calculado)", total: t.vales, ordem: 1 },
-    ].filter((x) => x.total > 0);
-    for (const x of partes) {
-      porCategoria.set(`tarifa|${x.nome}`, { nome: x.nome, tipo: "tarifa", grupo: "Tarifas", ordem: x.ordem, total: x.total });
-      tarifaCalculada += x.total;
-    }
-    if (tarifaCalculada > 0) {
-      porTipo["tarifa"] = (porTipo["tarifa"] ?? 0) + tarifaCalculada;
-      const g = porGrupo.get("Tarifas");
-      if (g) g.total += tarifaCalculada;
-      else porGrupo.set("Tarifas", { tipo: "tarifa", total: tarifaCalculada });
-    }
-  }
-
-  // "Mostrar todas": semeia as categorias/grupos zerados para o DRE completo.
-  if (mostrarTodas) {
-    const { data: allCats } = await supabase
-      .from("dre_categorias")
-      .select("nome, tipo, grupo, ordem")
-      .eq("ativo", true);
-    for (const c of (allCats as { nome: string; tipo: string; grupo: string; ordem: number }[]) ?? []) {
-      const key = `${c.tipo}|${c.nome}`;
-      if (!porCategoria.has(key))
-        porCategoria.set(key, {
-          nome: c.nome,
-          tipo: c.tipo,
-          grupo: c.grupo ?? "",
-          ordem: c.ordem ?? 0,
-          total: 0,
-        });
-      if (!porGrupo.has(c.grupo ?? ""))
-        porGrupo.set(c.grupo ?? "", { tipo: c.tipo, total: 0 });
-    }
-  }
-
-  const t = (tipo: string) => porTipo[tipo] ?? 0;
-  const receitaBruta = t("receita");
-  const deducoes = t("deducao");
-  const receitaLiquida = receitaBruta - deducoes;
-  const cmv = t("cmv");
-  const cmo = t("cmo");
-  const tarifa = t("tarifa");
-  const imposto = t("imposto");
-  const custosVar = cmv + cmo + tarifa + imposto;
-  const margem = receitaLiquida - custosVar;
-  const despFixas = t("despesa_fixa");
-  const financeira = t("financeira");
-  const resultado = margem - despFixas - financeira;
-  const naoOper = t("nao_operacional");
+  // A conta mora em src/lib/dre-calculo.ts (a mesma do conector do Claude).
+  const {
+    receitaBruta, receitaLiquida, cmv, cmo, tarifa, imposto,
+    margem, despFixas, financeira, resultado, naoOper,
+    porCategoria, porGrupo, fonteFat, tarifaCalculada,
+  } = await calcularDre(supabase, mes, { mostrarTodas });
 
   const base = receitaBruta || 1;
   const pct = (n: number) => `${((n / base) * 100).toFixed(1)}%`;

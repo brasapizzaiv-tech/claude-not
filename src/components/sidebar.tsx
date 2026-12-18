@@ -270,6 +270,7 @@ export function Sidebar({
         ...so(admin, { href: "/aparencia", label: "Aparência da empresa", icon: "brilho" }),
         ...so(admin, { href: "/formas-pagamento", label: "Formas de pagamento", icon: "cartao" }),
         ...so(admin, { href: "/sugestoes", label: "Sugestões do sistema", icon: "conversa", aviso: sugestoes || undefined }),
+        ...so(admin, { href: "/conector", label: "Conector do Claude", icon: "brilho" }),
       ],
     },
   ];

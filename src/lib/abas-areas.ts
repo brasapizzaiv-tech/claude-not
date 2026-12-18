@@ -250,6 +250,7 @@ export const DESTINOS_SOLTOS: Destino[] = [
   { nome: "Aparência da empresa", area: "Configurações", href: "/aparencia", palavras: "cores logo" },
   { nome: "Formas de pagamento", area: "Configurações", href: "/formas-pagamento" },
   { nome: "Sugestões do sistema", area: "Configurações", href: "/sugestoes" },
+  { nome: "Conector do Claude", area: "Configurações", href: "/conector", palavras: "ia inteligencia artificial mcp" },
 ];
 // Outros nomes pras telas das abas (o que a equipe digita).
 const PALAVRAS_ABAS: Record<string, string> = {

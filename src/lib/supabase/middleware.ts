@@ -102,7 +102,12 @@ export async function updateSession(request: NextRequest) {
     // Qual versão está no ar: toda tela pergunta, logada ou não.
     path === "/api/versao" ||
     // Arquivos do app nativo do entregador (ponte do Capacitor), sem login.
-    path.startsWith("/app/");
+    path.startsWith("/app/") ||
+    // Conector do Claude (0367): o Claude chega com o próprio acesso (Bearer),
+    // nunca com o cookie do login; cada rota confere o dela.
+    path === "/mcp" ||
+    path.startsWith("/oauth/") ||
+    path.startsWith("/.well-known/oauth-");
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

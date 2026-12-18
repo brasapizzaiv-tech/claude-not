@@ -22,7 +22,7 @@ Entre parênteses, as abas de cada área (desde 29/11/2026).
 - **Equipe:** "Mural do escritório", "Feriados e eventos", "Lembretes", "Colaboradores" (Lista, Cadastros, Semana e 10%, Assiduidade), "Ponto" (Resumo, Diário, Espelhos, Relatórios, Horários, Escala de folgas, Justificativas), "Folgas", "Compras internas" e "Checklists" (Hoje, Revisar, Apontamentos, Histórico, Modelos).
 - **Financeiro:** "Movimentações" (Movimentações, Categorias do DRE), "Contas a pagar", "Conferir o dinheiro" (Fechamento de caixa, Conciliação bancária, Fatura do cartão), "Relatórios" (DRE, CMV / Consumo, Orçamento, Vendas, Produtos vendidos, Buffet: livre × quilo) e "Cofre".
 - **Site e apps:** "Reservas" (Reservas, Reservas de hoje), "Cardápio do dia" e "Marmitas (convênio)".
-- **Configurações:** "Fiscal" (Config fiscal, Perfis fiscais), "Impressões" (Central de impressões, Downloads), "Saúde do sistema", "Clientes (NF-e)", "Usuários e permissões", "Aparência da empresa", "Formas de pagamento" e "Sugestões do sistema" (só o dono).
+- **Configurações:** "Fiscal" (Config fiscal, Perfis fiscais), "Impressões" (Central de impressões, Downloads), "Saúde do sistema", "Clientes (NF-e)", "Usuários e permissões", "Aparência da empresa", "Formas de pagamento", "Sugestões do sistema" e "Conector do Claude" (só o dono).
 
 ## Coisas que valem para todas as telas
 
@@ -41,3 +41,13 @@ Além do painel, o sistema tem apps abertos pelo celular: o app da equipe (cada 
 ## Sugestões para o sistema
 
 Quando alguém quer fazer algo que o sistema ainda não tem, pode pedir ao Ajudante para mandar a ideia ao desenvolvedor. O Ajudante mostra um cartão com a sugestão; ao clicar em "Confirmar", ela vai para a lista "Sugestões do sistema" (menu "Configurações"), que só o dono vê. Lá o dono marca cada uma como "Feito" ou "Descartar".
+
+## Conector do Claude (perguntar ao Claude sobre o restaurante)
+
+O dono que assina o Claude (claude.ai) pode ligar o sistema nele e fazer perguntas do jeito que quiser: "quanto vendemos na semana passada?", "quais contas vencem esta semana?", "como foi o resultado de novembro?". Só o login do dono liga.
+
+Como ligar: menu "Configurações" → "Conector do Claude". A tela mostra o endereço do conector e o botão "Copiar". No Claude: Configurações → Conectores → "Adicionar conector personalizado", dar o nome Motelli, colar o endereço e salvar. Depois clicar em "Conectar": abre o sistema, entrar com o login do dono e clicar em "Permitir".
+
+O que o Claude consegue: consultar vendas, caixa, delivery, estoque, compras, equipe e o financeiro (contas a pagar, resultado do mês e fechamentos do caixa). Ele também prepara as mesmas tarefas do botão Ajuda (lembrete, presença, cotação, cadastro de produto…), mas nada acontece sozinho: ele manda um link, o dono abre no sistema, confere e clica em "Confirmar" em até 15 minutos. Se passar do prazo, é só pedir de novo ao Claude. Ele não vê senhas nem telefone, CPF, endereço ou e-mail dos clientes.
+
+Para desligar: na mesma tela, em "Conexões ligadas", clicar em "Desligar" ao lado da conexão. O Claude perde o acesso na hora. Para voltar a usar, é só conectar de novo pelo Claude.
