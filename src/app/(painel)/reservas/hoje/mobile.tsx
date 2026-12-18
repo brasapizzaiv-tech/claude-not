@@ -3,8 +3,10 @@
 import { Icone } from "@/components/icone";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { dataBR } from "@/lib/format";
+import { rotuloMesa } from "@/lib/montar-salao";
 import { marcarChegou, atribuirMesa } from "../actions";
 
 export type ResMobile = {
@@ -43,12 +45,15 @@ export function ReservasHoje({
   reservas,
   base = "/reservas/hoje",
   acoes = { marcarChegou, atribuirMesa },
+  temMapa = false,
 }: {
   dia: string;
   hoje: string;
   reservas: ResMobile[];
   base?: string;
   acoes?: AcoesRecepcao;
+  /** O salão deste dia foi montado (Reservas → Montar o salão). */
+  temMapa?: boolean;
 }) {
   const router = useRouter();
   const [proc, start] = useTransition();
@@ -99,6 +104,11 @@ export function ReservasHoje({
           <input type="checkbox" checked={soFaltam} onChange={(e) => setSoFaltam(e.target.checked)} />
           Mostrar só quem ainda não chegou
         </label>
+        {temMapa && (
+          <Link href={`${base}/mapa?dia=${dia}`} className="btn-secundario mt-1 flex min-h-11 w-full items-center justify-center">
+            <Icone nome="mapa" tamanho={16} className="mr-1.5" /> Ver o mapa do salão
+          </Link>
+        )}
         {erro && <p role="alert" className="mt-1 text-center text-sm font-semibold text-urgente-texto">{erro}</p>}
       </div>
 
@@ -151,7 +161,7 @@ export function ReservasHoje({
                   />
                 ) : (
                   <button onClick={() => setEditMesa(r.id)} className="min-h-11 rounded-controle border border-borda-forte px-3 text-sm font-medium text-texto-suave">
-                    {r.mesa ? `Mesa ${r.mesa}` : "definir"}
+                    {r.mesa ? rotuloMesa(r.mesa) : "definir"}
                   </button>
                 )}
               </div>

@@ -56,6 +56,12 @@ export async function salvarReserva(id: string, d: DadosReserva) {
   const pessoas = Math.max(0, d.adultos) + Math.max(0, d.criancas);
   if (pessoas < 1) return { ok: false, erro: "Precisa de pelo menos uma pessoa." };
 
+  // Mudou de dia ou de turno: a mesa era do dia antigo. Se ninguém escreveu
+  // outra, sai, pra recepção não sentar o grupo na mesa errada.
+  const { data: antes } = await supabase.from("reservas").select("data, turno, mesa").eq("id", id).maybeSingle();
+  const mudouDeDia = !!antes && (antes.data !== d.data || antes.turno !== d.turno);
+  const mesa = mudouDeDia && limpo(d.mesa) === limpo(antes.mesa) ? null : limpo(d.mesa);
+
   const { error } = await supabase
     .from("reservas")
     .update({
@@ -68,7 +74,7 @@ export async function salvarReserva(id: string, d: DadosReserva) {
       adultos: d.adultos,
       criancas: d.criancas,
       lugar: limpo(d.lugar),
-      mesa: limpo(d.mesa),
+      mesa,
       ocasiao: limpo(d.ocasiao),
       observacao: limpo(d.observacao),
       ...(d.status ? { status: d.status } : {}),

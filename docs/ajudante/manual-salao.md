@@ -278,12 +278,27 @@ Quando não tem pedido do rodízio, a TV da cozinha mostra relógio, data e este
 - *Quem ligou:* "Lançar reserva (quem ligou)" → "Salvar reserva".
 - *Fechar datas:* dia, turno (ou "Dia todo"), motivo opcional → "Fechar". Some do site; "liberar" reabre.
 - "Ajustes: lotação e mensagens": "Máx. reservas", "Máx. pessoas" e "Grupo grande" por turno, e os textos (use {nome}, {data}, {turno}) → "Salvar ajustes".
-- "Ver no celular" abre a tela de hoje.
+- "Montar o salão" abre a planta para pôr cada reserva nas mesas (ver abaixo). "Ver no celular" abre a tela de hoje.
 
 **Regras:** reserva precisa de nome, telefone e dia, e pelo menos uma pessoa. A partir do número de "Grupo grande", a reserva do site entra como "aguardando" para confirmarem as mesas antes. Situações: nova, aguardando, confirmada, cancelada.
 
+### Montar o salão (/reservas/salao)
+**Para que serve:** a planta do salão e do deck, em escala, para juntar as mesas conforme as reservas. Uma montagem por dia e turno. Quem tem a permissão Reservas monta; a recepção só vê.
+
+**Como fazer**
+- Reservas → "Montar o salão" (já abre no dia escolhido). Troque o dia pelas setas ou pela data, e o turno em "Almoço" / "Rodízio" (o número ao lado é quantas pessoas).
+- *Juntar:* arraste a mesa até a outra; elas grudam. *Levar o grupo:* arraste a plaquinha com o nome.
+- *Virar:* toque na mesa e em "Virar", ou dê dois toques nela. "Virar fileira" vira as mesas juntas. A mesa de 2 se vira sozinha ao entrar na fileira.
+- *Pôr a reserva:* toque nela na lista e depois na mesa (no computador dá para arrastar). Um grupo grande pode ficar em duas fileiras: repita com a outra. "Tirar da mesa" desfaz.
+- *Cadeira na ponta:* toque na mesa e no + da ponta; toque na cadeira para tirar. Sem isso, ninguém conta na ponta.
+- *Mesa com cadeado* (cantos com banco): toque nela e em "Soltar" para poder arrastar.
+- *Quem não tem reserva:* "Grupo sem reserva" → nome e pessoas → "Pôr na lista".
+- "Desfazer" (ou Ctrl+Z) volta um passo; "Salão normal" põe tudo no lugar de sempre; "Imagem" baixa o desenho; "Imprimir" sai em uma folha deitada com a lista.
+
+**Regras e avisos:** salva sozinho e escreve as mesas em cada reserva (aparecem em Reservas e na recepção). Cada grupo mostra "cabe", "faltam X lugares" ou "sem mesa". Vermelho = cadeira apertada, ou mesa batendo em parede, banco ou outra mesa. Se aparecer "Outra pessoa mexeu nesta montagem", toque em "Abrir a versão nova". Reserva que muda de dia ou turno perde a mesa.
+
 ### Reservas de hoje no celular (/reservas/hoje)
-Tela da recepção: reservas do dia com totais (reservas, pessoas, chegaram), "Mostrar só quem ainda não chegou", definir a mesa e "✓ Chegou".
+Tela da recepção: reservas do dia com totais (reservas, pessoas, chegaram), "Mostrar só quem ainda não chegou", definir a mesa e "✓ Chegou". Se o salão do dia foi montado, "Ver o mapa do salão" mostra a planta: tocando no nome, só as mesas daquele grupo ficam coloridas. No app da equipe, quem tem a caixinha Recepção vê o mesmo.
 
 ---
 

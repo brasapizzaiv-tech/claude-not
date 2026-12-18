@@ -208,6 +208,7 @@ export const TODAS_AREAS: ConjuntoAbas[] = [
     nome: "Reservas",
     abas: [
       { rotulo: "Reservas", href: "/reservas" },
+      { rotulo: "Montar o salão", href: "/reservas/salao" },
       { rotulo: "Reservas de hoje", href: "/reservas/hoje" },
     ],
   },

@@ -4,8 +4,10 @@ import { Icone } from "@/components/icone";
 import { confirmar } from "@/components/dialogo";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { dataBR } from "@/lib/format";
+import { rotuloMesa } from "@/lib/montar-salao";
 import {
   apagarReserva,
   bloquearData,
@@ -202,12 +204,14 @@ export function AgendaReservas({
     <div className="pagina">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="titulo-pagina">Reservas</h1>
-        <a
-          href="/reservas/hoje"
-          className="btn-principal min-h-11 px-4 text-sm"
-        >
-          <Icone nome="celular" tamanho={15} className="mr-1.5" /> Ver no celular
-        </a>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/reservas/salao?dia=${dia}`} className="btn-principal min-h-11 px-4 text-sm">
+            <Icone nome="mapa" tamanho={15} className="mr-1.5" /> Montar o salão
+          </Link>
+          <a href="/reservas/hoje" className="btn-secundario min-h-11 px-4 text-sm">
+            <Icone nome="celular" tamanho={15} className="mr-1.5" /> Ver no celular
+          </a>
+        </div>
       </div>
       <p className="mt-1 text-texto-suave">
         As reservas do site caem aqui. Confirme, remarque, feche datas e lance a
@@ -414,7 +418,7 @@ function CartaoReserva({
         )}
         {r.mesa && (
           <span className="rounded-full border border-orange-400 px-2 py-0.5 text-mini font-medium text-orange-600">
-            mesa {r.mesa}
+            {rotuloMesa(r.mesa).toLowerCase()}
           </span>
         )}
       </div>

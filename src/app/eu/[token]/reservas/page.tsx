@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { ReservasHoje } from "@/app/(painel)/reservas/hoje/mobile";
 import { atribuirMesaApp, colabRecepcao, marcarChegouApp, reservasDoDiaApp } from "./actions";
 
@@ -31,6 +32,9 @@ export default async function ReservasAppPage({
     );
   }
 
+  const { count: mapas } = await createAdminClient()
+    .from("salao_montagens").select("turno", { count: "exact", head: true }).eq("empresa_id", colab.empresaId).eq("data", dia);
+
   return (
     <div className="min-h-screen bg-painel-fundo">
       <div className="mx-auto flex w-full max-w-xl items-center justify-between px-4 pt-3">
@@ -42,6 +46,7 @@ export default async function ReservasAppPage({
         hoje={hoje}
         reservas={reservas}
         base={`/eu/${token}/reservas`}
+        temMapa={!!mapas}
         acoes={{
           marcarChegou: marcarChegouApp.bind(null, token),
           atribuirMesa: atribuirMesaApp.bind(null, token),
