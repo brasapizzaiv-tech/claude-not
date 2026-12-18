@@ -122,4 +122,10 @@ test("antes de o agendamento abrir: diz os dois horários (o caso das 8:16)", ()
   assert.equal(e("2026-12-17", "20:00").proximoAgendamento, "amanhã às 08:30");
   assert.equal(e("2026-12-25", "10:00", FECHADOS).proximoAgendamento, "amanhã às 08:30", "pula o feriado");
   assert.match(situacaoDosPedidos(e("2026-12-17", "12:00")), /aceitando pedidos para agora, até as 13:20/);
+  // Sexta 18/12, 20:42: ela disse "ou agendar a partir das 15h". O que já abriu não leva hora.
+  for (const t of [situacaoDosPedidos(e("2026-12-18", "20:42")), situacaoDosPedidos(aberto)]) {
+    assert.match(t, /já abriu: não diga ao cliente a hora/);
+    assert.doesNotMatch(t, /15:00|08:30/);
+  }
+  assert.doesNotMatch(situacaoDosPedidos(cedo), /já abriu/);
 });

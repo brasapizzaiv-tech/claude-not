@@ -632,3 +632,12 @@ test("auditoria: pizza 'todos os dias' no cadastro vira sexta e sábado, que é 
   assert.equal(quandoNoLink({ dias: [5], turnos: t("22:00", "02:00") }, turnos), "no turno Noite, sex", "passa da meia-noite");
   assert.match(quandoNoLink({ dias: [0] }, turnos), /não dá para pedir/);
 });
+
+test("pergunta aberta sobre funcionamento: salão e entrega, sem hora que já passou", () => {
+  for (const anotaPedido of [false, true]) {
+    const t = instrucoesAtendente("Brasa", { anotaPedido });
+    assert.match(t, /estão atendendo hoje\?.*responda as duas coisas.*rodízio/);
+    assert.match(t, /Se a pessoa já disse o que quer .* responda só aquilo/);
+    assert.match(t, /O que já abriu não se anuncia como se ainda fosse abrir/);
+  }
+});

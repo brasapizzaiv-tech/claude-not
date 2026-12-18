@@ -188,11 +188,14 @@ export function textoAbertura(e: Pick<EstadoDelivery, "proximaAbertura" | "proxi
  * O que dizer (à IA) sobre pedir agora: pedido pra agora e pedido agendado são
  * coisas diferentes. Antes ia só "volta às 11:00", e às 8:16 a IA disse que não
  * dava pra pedir antes disso, com o agendamento abrindo às 8:30 (17/12/2026).
+ * E a hora em que o agendamento JÁ abriu não interessa mais: às 20:42 ela disse
+ * "ou agendar um horário a partir das 15h" (18/12/2026).
  */
 export function situacaoDosPedidos(e: EstadoDelivery): string {
-  if (e.livre) return `O link está aceitando pedidos para agora, até as ${e.fechaEm}.`;
+  const jaAbriu = " O agendamento deste turno já abriu: não diga ao cliente a hora em que ele abriu, porque ela já passou.";
+  if (e.livre) return `O link está aceitando pedidos para agora, até as ${e.fechaEm}.${jaAbriu}`;
   const livre = e.proximaAbertura?.texto;
-  if (e.agendamentoAberto) return `O cliente JÁ PODE pedir pelo link neste momento, agendando um horário de hoje.${livre ? ` Pedido para agora, sem horário marcado, só ${livre}.` : ""}`;
+  if (e.agendamentoAberto) return `O cliente JÁ PODE pedir pelo link neste momento, agendando um horário de hoje.${livre ? ` Pedido para agora, sem horário marcado, só ${livre}.` : ""}${jaAbriu}`;
   if (!livre) return "O link não aceita pedido agora.";
   return e.proximoAgendamento
     ? `O link não aceita pedido neste momento. Pedido agendado (o cliente escolhe um horário daquele dia) abre ${e.proximoAgendamento}; pedido para agora, sem horário marcado, abre ${livre}.`
