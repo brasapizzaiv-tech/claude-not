@@ -18,6 +18,7 @@ import {
   type DestNota, type LinhaNota, type ModeloNota, type PadroesFiscais, type PerfilNota,
 } from "@/lib/fiscal/avulsa";
 import { explicarErro } from "@/lib/erro-amigavel";
+import { itensEnviados } from "@/lib/fiscal/itens-enviados";
 import { saldoFiado } from "@/lib/fiado-saldo";
 
 const ACESSO = ["/salao", "/financeiro"];
@@ -296,15 +297,20 @@ export async function emitirNotaAvulsa(input: EmitirAvulsa) {
   const cfgFocus = { token, ambiente };
 
   let r: FocusResposta;
+  // O que foi pra Focus em cada item: guardado na nota (nfce_emitidas.itens).
+  const origens = linhas.map((l) => ({ itemId: l.itemId, perfilId: perfilDe(l)?.id ?? null }));
+  let itensDaNota: ReturnType<typeof itensEnviados>;
   if (input.modelo === "nfe") {
     // Série da NF-e: a da Config fiscal se tiver; vazio = a configurada no painel do Focus.
     const serie = (cfg.nfe_serie || "").trim() || undefined;
     const payload = montarNfe({ dest: input.dest, linhas, perfilDe, pad, forma: input.forma, observacao: input.observacao, cnpjEmitente: cfg.cnpj, serie, homologacao: ambiente === "homologacao" });
+    itensDaNota = itensEnviados(payload.items, origens);
     r = await emitirNfe(cfgFocus, ref, payload);
     if (r.ok) r = await aguardarNfe(cfgFocus, ref, r);
   } else {
     const serie = (cfg.nfce_serie || "").trim() || undefined;
     const payload = montarNfceAvulsa({ dest: input.dest, linhas, perfilDe, pad, forma: input.forma, cnpjEmitente: cfg.cnpj, serie });
+    itensDaNota = itensEnviados(payload.items, origens);
     r = await emitirNfce(cfgFocus, ref, payload);
   }
 
@@ -324,7 +330,7 @@ export async function emitirNotaAvulsa(input: EmitirAvulsa) {
     cliente_id: input.dest.clienteId,
     destinatario: input.dest.nome.trim() || null,
     comanda_ids: input.comandaIds.length ? input.comandaIds : null,
-    itens: linhas,
+    itens: itensDaNota,
     observacao: input.observacao.trim() || null,
     baixa_saldo: baixaSaldo,
     caixa_forma: caixaForma,

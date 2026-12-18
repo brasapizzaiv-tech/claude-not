@@ -15,6 +15,7 @@ import { atualizarPelaFocus, type LinhaNota } from "@/lib/fiscal/conferir-notas"
 import { buffetNaNota, linhasDaNota, unidadeDaLinha, type ItemCoberto } from "@/lib/fiscal/recebimento-nota";
 import { explicarErro } from "@/lib/erro-amigavel";
 import { docValido, MSG_DOC_INVALIDO } from "@/lib/fiscal/cnpj";
+import { itensEnviados, type OrigemDoItem } from "@/lib/fiscal/itens-enviados";
 
 // Mapa das nossas formas de pagamento -> código da NFC-e (Focus/SEFAZ).
 const FORMA_FOCUS: Record<string, string> = {
@@ -274,6 +275,8 @@ async function emitirNfceCore(supabase: ClienteSupabase, comandaIds: string[], d
   };
 
   const items: FocusItem[] = [];
+  // De onde veio cada item (mesma ordem de items): vai pra nfce_emitidas.itens.
+  const origens: OrigemDoItem[] = [];
   let total = 0;
   let n = 0;
   // FIS-06: por quilo sai o peso real (KG); livre sai 1 UN. `qtd` da linha do
@@ -305,6 +308,7 @@ async function emitirNfceCore(supabase: ClienteSupabase, comandaIds: string[], d
       icms_origem: "0",
       icms_situacao_tributaria: CSOSN,
     });
+    origens.push({ itemId: null, perfilId: null });
   }
   for (const it of itensData ?? []) {
     const qtd = Number(it.qtd) || 0;
@@ -334,6 +338,7 @@ async function emitirNfceCore(supabase: ClienteSupabase, comandaIds: string[], d
       ...(pf?.cest ? { cest: pf.cest } : {}),
       ...(pf ? { pis_situacao_tributaria: pf.pis_cst || "49", cofins_situacao_tributaria: pf.cofins_cst || "49" } : {}),
     });
+    origens.push({ itemId: (it.item_id as string | null) ?? null, perfilId: pf?.id ?? null });
   }
   total = Math.round(total * 100) / 100;
   if (items.length === 0 || total <= 0) return { ok: false, mensagem: "Comanda sem itens/valor para emitir." };
@@ -394,6 +399,10 @@ async function emitirNfceCore(supabase: ClienteSupabase, comandaIds: string[], d
   const iso = bras.toISOString().slice(0, 19) + "-03:00";
   const ref = `cmd-${comandaId.slice(0, 8)}-${Date.now()}`;
 
+  // O que vai pra Focus em cada item (NCM, CFOP, CSOSN, CST...), já com o
+  // desconto: a nota guarda o que saiu nela, mesmo que o perfil mude depois.
+  const itensDaNota = itensEnviados(items, origens);
+
   // Registra a tentativa ANTES de mandar (status "enviando"): se a função cair
   // no meio, a próxima sabe qual ref perguntar à Focus em vez de emitir outra.
   const { data: reservada } = await supabase.from("nfce_emitidas").insert({
@@ -405,6 +414,7 @@ async function emitirNfceCore(supabase: ClienteSupabase, comandaIds: string[], d
     ref,
     status: "enviando",
     valor: liquido,
+    itens: itensDaNota,
   }).select("id").single();
 
   const r = await emitirNfce(
@@ -443,7 +453,7 @@ async function emitirNfceCore(supabase: ClienteSupabase, comandaIds: string[], d
     gravada = { id: reservada.id as string };
   } else {
     gravada = (await supabase.from("nfce_emitidas").insert({
-      comanda_id: comandaId, comanda_ids: ids, recebimento_id: rec?.id ?? null, modelo: "nfce", ambiente, ref, valor: liquido, ...resultado,
+      comanda_id: comandaId, comanda_ids: ids, recebimento_id: rec?.id ?? null, modelo: "nfce", ambiente, ref, valor: liquido, itens: itensDaNota, ...resultado,
     }).select("id").single()).data;
   }
 
