@@ -1033,9 +1033,15 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
             </div>
           </div>
         )}
-        {temMarcaSalvando
-          ? <span role="status" className="pilula pilula-info">Salvando {salvandoMarca.size} {salvandoMarca.size === 1 ? "marcação" : "marcações"}… não saia da tela</span>
-          : pending && <span className="text-xs text-texto-fraco">salvando…</span>}
+        {/* O aviso de "salvando" flutua no pé da tela: dentro da barra ele quebrava
+            linha a cada clique e a tabela inteira pulava pra baixo e voltava. */}
+        {(temMarcaSalvando || pending) && (
+          <span role="status" className="pilula pilula-info pointer-events-none fixed bottom-4 left-1/2 z-40 -translate-x-1/2 shadow-lg">
+            {temMarcaSalvando
+              ? `Salvando ${salvandoMarca.size} ${salvandoMarca.size === 1 ? "marcação" : "marcações"}… não saia da tela`
+              : "Salvando…"}
+          </span>
+        )}
         {erro && <span role="alert" className="text-xs text-urgente-texto">{erro}</span>}
       </div>
       {avisoMarcas && (
