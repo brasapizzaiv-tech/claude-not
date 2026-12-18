@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { pinConfere } from "@/lib/pin-colaborador";
-import { MESAS_MAX, mesaExiste, type PedidoRodizio, type FracaoRodizio } from "@/lib/rodizio";
+import { SEM_MOLHO, MESAS_MAX, mesaExiste, type PedidoRodizio, type FracaoRodizio } from "@/lib/rodizio";
 import { explicarErro } from "@/lib/erro-amigavel";
 
 // Garçom pelo app pessoal: colaborador ativo, com "faz garçom" e PIN batendo.
@@ -92,8 +92,8 @@ export async function lancarPedidoRodizio(
 }
 
 // ── Massas do rodízio ──────────────────────────────────────────────────────
-// A folha da mesa lista as massas e os molhos; a pessoa escolhe um de cada e
-// ganha uma porção pequena. A lista é a do cadastro (Rodízio → Massas).
+// A folha da mesa lista as massas e os molhos; a pessoa escolhe um de cada
+// (ou a massa sem molho) e ganha uma porção pequena. A lista é a do cadastro (Rodízio → Massas).
 export type OpcaoMassa = { id: string; nome: string };
 
 export async function massasRodizio(token: string): Promise<{ massas: OpcaoMassa[]; molhos: OpcaoMassa[] }> {
@@ -136,8 +136,8 @@ export async function lancarMassaRodizio(
   const { massas, molhos } = await massasRodizio(token);
   const massa = massas.find((m) => m.id === input.massaId);
   if (!massa) return { ok: false as const, mensagem: "Escolha a massa na lista." };
-  const molho = input.molhoId ? molhos.find((m) => m.id === input.molhoId) : null;
-  if (molhos.length > 0 && !molho) return { ok: false as const, mensagem: "Escolha o molho na lista." };
+  const molho = input.molhoId === SEM_MOLHO.id ? SEM_MOLHO : input.molhoId ? molhos.find((m) => m.id === input.molhoId) : null;
+  if (molhos.length > 0 && !molho) return { ok: false as const, mensagem: "Escolha o molho na lista, ou Sem molho." };
 
   const admin = createAdminClient();
   const { data: criado, error } = await admin.from("pedidos_rodizio").insert({

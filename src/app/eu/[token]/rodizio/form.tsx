@@ -7,9 +7,9 @@ import { confirmar } from "@/components/dialogo";
 // observação, enviar. Depois de enviar limpa o pedido mas MANTÉM a mesa — o
 // mesmo garçom costuma lançar mais de um pedido da mesma mesa.
 // Quando a casa tem massas cadastradas (Rodízio → Massas), aparece a escolha
-// "Pizza | Massa": na massa é uma massa + um molho, sem fração.
+// "Pizza | Massa": na massa é uma massa + um molho (ou Sem molho), sem fração.
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { MESAS_MAX, mesaExiste, FRACAO_ROTULO, STATUS_COR, ehMassa, nomeDoPedido, normalizar, rotuloMolho, rotuloStatus, tempoEspera, type FracaoRodizio, type PedidoRodizio } from "@/lib/rodizio";
+import { MESAS_MAX, mesaExiste, FRACAO_ROTULO, STATUS_COR, ehMassa, nomeDoPedido, SEM_MOLHO, normalizar, rotuloMolho, rotuloStatus, tempoEspera, type FracaoRodizio, type PedidoRodizio } from "@/lib/rodizio";
 import { cancelarPedidoRodizio, lancarMassaRodizio, lancarPedidoRodizio, pedidosDaMesa, type OpcaoMassa, type SaborRodizio } from "./rodizio-actions";
 
 export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { token: string; sabores: SaborRodizio[]; massas?: OpcaoMassa[]; molhos?: OpcaoMassa[] }) {
@@ -61,7 +61,7 @@ export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { toke
     setMsg(null);
     if (!mesaOk) { setMsg(`Essa mesa não existe. Mesa de 1 a ${MESAS_MAX}.`); return; }
     if (!massa) { setMsg("Escolha a massa."); return; }
-    if (molhos.length > 0 && !molho) { setMsg("Escolha o molho."); return; }
+    if (molhos.length > 0 && !molho) { setMsg("Escolha o molho, ou Sem molho."); return; }
     start(async () => {
       try {
         const r = await lancarMassaRodizio(token, { mesa: mesaNum, massaId: massa.id, molhoId: molho?.id ?? null, quantidade: qtd, observacao: obs });
@@ -152,7 +152,7 @@ export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { toke
             <div className="cartao p-3">
               <p className="mb-2 text-xs font-semibold text-texto-fraco">Molho</p>
               <div className="grid grid-cols-2 gap-2">
-                {molhos.map((m) => (
+                {[...molhos, SEM_MOLHO].map((m) => (
                   <button key={m.id} type="button" aria-pressed={molho?.id === m.id} onClick={() => setMolho(m)} className={btnOpcao(molho?.id === m.id)}>{m.nome}</button>
                 ))}
               </div>

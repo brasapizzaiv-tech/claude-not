@@ -90,6 +90,11 @@ export function nomeDoPedido(p: Pick<PedidoRodizio, "sabor" | "tipo" | "molho">)
   return ehMassa(p) && molho ? `${p.sabor.trim()} · ${rotuloMolho(molho)}` : p.sabor.trim();
 }
 
+/** Tem quem queira só a massa (18/12/2026). Fica gravado no pedido, como um molho:
+ *  assim a cozinha lê "Sem molho" e não acha que o garçom esqueceu de marcar.
+ *  O id não existe na tabela; quem não mandar nada continua sendo avisado. */
+export const SEM_MOLHO = { id: "sem-molho", nome: "Sem molho" };
+
 /** "Bolonhesa" → "molho Bolonhesa"; "Molho branco" e "Na manteiga" ficam como estão. */
 export function rotuloMolho(molho: string): string {
   const m = molho.trim();

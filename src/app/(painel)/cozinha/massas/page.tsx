@@ -18,7 +18,7 @@ export default async function MassasRodizioPage() {
         <div>
           <h1 className="titulo-pagina"><Icone nome="panela" tamanho={22} className="mr-2" /> Massas do rodízio</h1>
           <p className="mt-1 max-w-3xl text-sm text-texto-suave">
-            A pessoa escolhe uma massa e um molho na folha da mesa e ganha uma porção pequena. O garçom lança no app (Rodízio → Massa) e o pedido aparece na TV da cozinha, na TV da saída e no tablet, junto com as pizzas.
+            A pessoa escolhe uma massa e um molho na folha da mesa e ganha uma porção pequena. Quem quiser pode pedir só a massa: no app do garçom já existe o botão “Sem molho”, não precisa cadastrar. O garçom lança no app (Rodízio → Massa) e o pedido aparece na TV da cozinha, na TV da saída e no tablet, junto com as pizzas.
           </p>
         </div>
         {ativas > 0 ? (

@@ -255,10 +255,10 @@ Escolha o período e clique em "Ver": pizzas pedidas, doces, massas, tempo médi
 
 Menu Rodízio → aba "Massas". É a lista de massas e de molhos que a pessoa escolhe na folha da mesa: uma massa + um molho, e vem uma porção pequena. A mesma lista vale pra folha, pro app do garçom e pro que a cozinha lê.
 
-- *Cadastrar:* em "Massas" (ou "Molhos"), escreva o nome e toque em "+ Adicionar".
+- *Cadastrar:* em "Massas" (ou "Molhos"), escreva o nome e toque em "+ Adicionar". "Sem molho" já existe no app do garçom, não precisa cadastrar.
 - *Em cada linha:* a chave "Na folha" / "Fora da folha" (desligada sai da folha e do app do garçom, mas fica guardada: use quando acabou a massa hoje); "↑" e "↓" mudam a ordem; "Renomear"; a lixeira exclui de vez.
 - *Folha da mesa:* botão "Folha da mesa" → "Imprimir". Sai uma folha A4 deitada com duas cópias; corte no meio. Na janela de impressão: "Paisagem" e margens "Nenhuma". Mudou a lista? Imprima de novo.
-- *Como o garçom lança:* app da equipe → "Rodízio" → digite a mesa → toque em "Massa" → escolha a massa e o molho → "Porções" → "Enviar para a cozinha". Dá pra cancelar na lista da mesa enquanto a cozinha não marcou pronto. O botão "Massa" só aparece no app quando existe pelo menos uma massa ligada no cadastro.
+- *Como o garçom lança:* app da equipe → "Rodízio" → digite a mesa → toque em "Massa" → escolha a massa e o molho (ou "Sem molho", pra quem quer só a massa) → "Porções" → "Enviar para a cozinha". Dá pra cancelar na lista da mesa enquanto a cozinha não marcou pronto. O botão "Massa" só aparece no app quando existe pelo menos uma massa ligada no cadastro.
 - A massa do rodízio não entra na comanda nem tem valor: faz parte do rodízio.
 - *Papel na cozinha:* cada massa lançada também sai impressa (mesa em letra grande, massa, molho, observação, hora e garçom) na impressora que tiver a caixinha "Recebe as massas do rodízio" marcada em Configurações → Estação de impressão. Sem nenhuma impressora marcada, a massa aparece só na TV e no tablet. Se o garçom cancela a massa, sai outro papel escrito "CANCELADA — NÃO FAZER". Pizza do rodízio continua sem papel.
 
