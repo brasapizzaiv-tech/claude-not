@@ -139,7 +139,7 @@ declaração):
 - Recurso principal que usa a localização em segundo plano:
 
 ```
-Rastreamento do entregador durante o turno. Com o rastreamento ligado, o restaurante que cadastrou o entregador vê a posição dele no mapa do painel de delivery e estima o tempo até o cliente. A posição é enviada a cada 15 segundos.
+Rastreamento do entregador durante o turno. Com o rastreamento ligado, o restaurante que cadastrou o entregador vê a posição dele no mapa do painel de delivery e estima o tempo até o cliente. A posição é enviada a cada poucos segundos.
 ```
 
 - Por que precisa ser em segundo plano:

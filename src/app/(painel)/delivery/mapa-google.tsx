@@ -8,6 +8,7 @@ import { pinoUrl } from "@/lib/mapa-icones";
 // "Maps JavaScript API". Sem a chave, o board cai no OpenStreetMap (mapa.tsx).
 import { useEffect, useRef, useState } from "react";
 import type { PinoPedido, BoyPino } from "./mapa";
+import { acompanharMotoboys, haQuanto } from "./acompanhar-motoboys";
 
 const COR: Record<string, string> = {
   pendente: "#e11d48",
@@ -34,7 +35,9 @@ function carregarGoogle(chave: string): Promise<void> {
   return carregando;
 }
 
-export function MapaPedidosGoogle({ pinos, origem, chave, boys = [] }: {
+const NENHUM: BoyPino[] = [];
+
+export function MapaPedidosGoogle({ pinos, origem, chave, boys = NENHUM }: {
   pinos: PinoPedido[];
   origem: { lat: number; lng: number } | null;
   chave: string;
@@ -45,6 +48,13 @@ export function MapaPedidosGoogle({ pinos, origem, chave, boys = [] }: {
   const infoRef = useRef<google.maps.InfoWindow | null>(null);
   const [pronto, setPronto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // A tela se atualiza de 30 em 30 s e manda listas novas com o mesmo conteúdo:
+  // comparando o texto, os pinos só são refeitos quando algo mudou de verdade.
+  const dados = JSON.stringify({ pinos, origem });
+  // Mexeu no mapa (arrastou, deu zoom): o enquadramento passa a ser da pessoa.
+  const mexeu = useRef(false);
+  const boysRef = useRef(new Map<string, google.maps.Marker>());
+  const segueRef = useRef<ReturnType<typeof acompanharMotoboys> | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -68,9 +78,21 @@ export function MapaPedidosGoogle({ pinos, origem, chave, boys = [] }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave]);
 
+  function enquadrar() {
+    const map = mapRef.current;
+    if (!map) return;
+    const lugares = [...pinos, ...boys];
+    if (!lugares.length) return;
+    const b = new google.maps.LatLngBounds();
+    for (const p of lugares) b.extend({ lat: p.lat, lng: p.lng });
+    if (origem) b.extend(origem);
+    map.fitBounds(b, 60);
+  }
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !pronto) return;
+    const { pinos, origem } = JSON.parse(dados) as { pinos: PinoPedido[]; origem: { lat: number; lng: number } | null };
     const marcadores: google.maps.Marker[] = [];
     const info = infoRef.current!;
 
@@ -109,43 +131,54 @@ export function MapaPedidosGoogle({ pinos, origem, chave, boys = [] }: {
       });
       marcadores.push(m);
     }
-    // Entregadores: pino de bicicleta com o nome e há quanto tempo mandou a posição.
-    for (const b of boys) {
-      const min = Math.max(0, Math.round((Date.now() - new Date(b.em).getTime()) / 60000));
-      const m = new google.maps.Marker({
-        map,
-        position: { lat: b.lat, lng: b.lng },
-        title: `${b.nome} · ${min <= 1 ? "agora" : `há ${min} min`}`,
-        icon: {
-          url: pinoUrl("entregador", 30),
-          scaledSize: new google.maps.Size(30, 30),
-          anchor: new google.maps.Point(15, 15),
-        },
-        zIndex: 3,
-      });
-      m.addListener("click", () => { info.setContent(`<div style="font:13px system-ui;color:#222"><b>${esc(b.nome)}</b><br/>${min <= 1 ? "agora" : `há ${min} min`}</div>`); info.open({ map, anchor: m }); });
-      marcadores.push(m);
-    }
-    if (pinos.length > 0 || boys.length > 0) {
-      const b = new google.maps.LatLngBounds();
-      for (const p of pinos) b.extend({ lat: p.lat, lng: p.lng });
-      for (const y of boys) b.extend({ lat: y.lat, lng: y.lng });
-      if (origem) b.extend(origem);
-      map.fitBounds(b, 60);
-    }
+    if (!mexeu.current) enquadrar();
     return () => { marcadores.forEach((m) => m.setMap(null)); info.close(); };
-  }, [pinos, origem, pronto, boys]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dados, pronto]);
+
+  // Entregadores: pino de bicicleta que anda sem parar (GPS do app).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !pronto) return;
+    const marcas = boysRef.current;
+    const ultimo = new Map<string, { nome: string; ms: number }>();
+    const segue = acompanharMotoboys({
+      mover(id, nome, pos, ms) {
+        ultimo.set(id, { nome, ms });
+        const ja = marcas.get(id);
+        if (ja) { ja.setPosition(pos); return; }
+        const m = new google.maps.Marker({
+          map,
+          position: pos,
+          title: nome,
+          icon: { url: pinoUrl("entregador", 30), scaledSize: new google.maps.Size(30, 30), anchor: new google.maps.Point(15, 15) },
+          zIndex: 3,
+        });
+        m.addListener("click", () => {
+          const u = ultimo.get(id)!;
+          infoRef.current!.setContent(`<div style="font:13px system-ui;color:#222"><b>${esc(u.nome)}</b><br/>${haQuanto(u.ms)}</div>`);
+          infoRef.current!.open({ map, anchor: m });
+        });
+        marcas.set(id, m);
+      },
+      tirar(id) { marcas.get(id)?.setMap(null); marcas.delete(id); },
+    });
+    segueRef.current = segue;
+    return () => { segueRef.current = null; segue.parar(); };
+  }, [pronto]);
+  useEffect(() => { segueRef.current?.conhecidos(boys); }, [boys, pronto]);
 
   return (
     <div>
-      <div ref={divRef} className="h-[70vh] w-full overflow-hidden cartao bg-superficie-suave" />
+      <div ref={divRef} onPointerDownCapture={() => { mexeu.current = true; }} onWheelCapture={() => { mexeu.current = true; }} className="h-[70vh] w-full overflow-hidden cartao bg-superficie-suave" />
       {erro && <p role="alert" className="mt-2 text-sm text-urgente-texto">{erro} Confira a chave do navegador (GOOGLE_MAPS_BROWSER_KEY) e a restrição de domínio.</p>}
-      <div className="mt-2 flex flex-wrap gap-3 text-xs text-texto-suave">
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-texto-suave">
         {Object.entries({ pendente: "Pendente", aceito: "Aceito", em_preparo: "Em preparo", pronto: "Pronto", saiu: "Saiu" }).map(([k, lbl]) => (
           <span key={k} className="flex items-center gap-1">
             <span className="inline-block h-3 w-3 rounded-full" style={{ background: COR[k] }} /> {lbl}
           </span>
         ))}
+        <button type="button" className="btn-mini" onClick={() => { mexeu.current = false; enquadrar(); }}>Mostrar tudo no mapa</button>
         <span className="ml-auto">Só pedidos de entrega com endereço localizado aparecem no mapa.</span>
       </div>
     </div>

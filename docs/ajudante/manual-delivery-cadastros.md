@@ -24,7 +24,7 @@ Menu Operação. Precisa da permissão "Delivery".
 **Para que serve:** tocar os pedidos de entrega e retirada (app do cliente, iFood, WhatsApp, telefone, Instagram, balcão, convênio). Pedido novo do app toca som e aparece na hora.
 
 **Como fazer:**
-1. A tela abre em lista. "Ver em quadro" mostra colunas por etapa; "Ver no mapa" mostra pedidos e motoboys.
+1. A tela abre em lista. "Ver em quadro" mostra colunas por etapa; "Ver no mapa" mostra pedidos e motoboys. O motoboy anda no mapa quase ao vivo (uns 10 segundos atrás), com o rastreamento ligado no app dele; some depois de 20 minutos sem posição. Depois que você arrasta ou dá zoom, o mapa fica onde você deixou; "Mostrar tudo no mapa" enquadra de novo.
 2. Filtros: "Em andamento", "Novos", "Na cozinha", "Prontos", "Na rua", "Entregues", turno, entrega/retirada e origem. A busca acha número, cliente ou telefone.
 3. Som: clique no sino (o navegador só toca depois de um clique na página).
 4. Aceitar: escolha o tempo prometido e clique em "Aceitar pedido" (ou "Aceitar" no quadro).

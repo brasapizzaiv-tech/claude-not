@@ -7,6 +7,7 @@ import { pinoHtml } from "@/lib/mapa-icones";
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { acompanharMotoboys, haQuanto } from "./acompanhar-motoboys";
 
 export type PinoPedido = {
   id: string;
@@ -29,13 +30,28 @@ const COR: Record<string, string> = {
 
 export type BoyPino = { id: string; nome: string; lat: number; lng: number; em: string };
 
-export function MapaPedidos({ pinos, origem, boys = [] }: {
+const NENHUM: BoyPino[] = [];
+
+export function MapaPedidos({ pinos, origem, boys = NENHUM }: {
   pinos: PinoPedido[];
   origem: { lat: number; lng: number } | null;
   boys?: BoyPino[];
 }) {
   const divRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
+  // As mesmas regras do mapa do Google (mapa-google.tsx): pino só é refeito
+  // quando muda, e o enquadramento é da pessoa depois que ela mexe.
+  const dados = JSON.stringify({ pinos, origem });
+  const mexeu = useRef(false);
+  const segueRef = useRef<ReturnType<typeof acompanharMotoboys> | null>(null);
+
+  function enquadrar() {
+    const lugares = [...pinos, ...boys];
+    if (!mapRef.current || !lugares.length) return;
+    const b = L.latLngBounds(lugares.map((p) => [p.lat, p.lng] as [number, number]));
+    if (origem) b.extend([origem.lat, origem.lng]);
+    mapRef.current.fitBounds(b.pad(0.2));
+  }
 
   useEffect(() => {
     if (!divRef.current || mapRef.current) return;
@@ -53,6 +69,7 @@ export function MapaPedidos({ pinos, origem, boys = [] }: {
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    const { pinos, origem } = JSON.parse(dados) as { pinos: PinoPedido[]; origem: { lat: number; lng: number } | null };
     const camada = L.layerGroup().addTo(map);
 
     if (origem) {
@@ -72,37 +89,42 @@ export function MapaPedidos({ pinos, origem, boys = [] }: {
           `<a href="/delivery/${p.id}">abrir pedido →</a>`,
         );
     }
-    if (pinos.length > 0) {
-      const b = L.latLngBounds(pinos.map((p) => [p.lat, p.lng] as [number, number]));
-      if (origem) b.extend([origem.lat, origem.lng]);
-      map.fitBounds(b.pad(0.2));
-    }
+    if (!mexeu.current) enquadrar();
     return () => { camada.remove(); };
-  }, [pinos, origem]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dados]);
 
-  // Entregadores (GPS do app): pino de bicicleta com nome e há quanto tempo.
-  const boysRef = useRef<L.LayerGroup | null>(null);
+  // Entregadores (GPS do app): pino de bicicleta com o nome, andando sem parar.
   useEffect(() => {
-    const map = mapRef.current; if (!map) return;
-    if (!boysRef.current) boysRef.current = L.layerGroup().addTo(map);
-    const g = boysRef.current; g.clearLayers();
-    for (const b of boys) {
-      const min = Math.max(0, Math.round((Date.now() - new Date(b.em).getTime()) / 60000));
-      L.marker([b.lat, b.lng], { icon: L.divIcon({ className: "", html: pinoHtml("entregador"), iconSize: [32, 32], iconAnchor: [16, 16] }) })
-        .addTo(g)
-        .bindTooltip(`${b.nome} · ${min <= 1 ? "agora" : `há ${min} min`}`, { permanent: true, direction: "top", offset: [0, -12] });
-    }
-  }, [boys]);
+    const map = mapRef.current;
+    if (!map) return;
+    const marcas = new Map<string, L.Marker>();
+    const segue = acompanharMotoboys({
+      mover(id, nome, pos, ms) {
+        const rotulo = `${nome} · ${haQuanto(ms)}`;
+        const ja = marcas.get(id);
+        if (ja) { ja.setLatLng(pos); if (ja.getTooltip()?.getContent() !== rotulo) ja.setTooltipContent(rotulo); return; }
+        marcas.set(id, L.marker(pos, { icon: L.divIcon({ className: "", html: pinoHtml("entregador"), iconSize: [32, 32], iconAnchor: [16, 16] }) })
+          .addTo(map)
+          .bindTooltip(rotulo, { permanent: true, direction: "top", offset: [0, -12] }));
+      },
+      tirar(id) { marcas.get(id)?.remove(); marcas.delete(id); },
+    });
+    segueRef.current = segue;
+    return () => { segueRef.current = null; segue.parar(); };
+  }, []);
+  useEffect(() => { segueRef.current?.conhecidos(boys); }, [boys]);
 
   return (
     <div>
-      <div ref={divRef} className="h-[70vh] w-full overflow-hidden rounded-cartao bg-painel-cartao" />
-      <div className="mt-2 flex flex-wrap gap-3 text-xs text-texto-suave">
+      <div ref={divRef} onPointerDownCapture={() => { mexeu.current = true; }} onWheelCapture={() => { mexeu.current = true; }} className="h-[70vh] w-full overflow-hidden rounded-cartao bg-painel-cartao" />
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-texto-suave">
         {Object.entries({ pendente: "Pendente", aceito: "Aceito", em_preparo: "Em preparo", pronto: "Pronto", saiu: "Saiu" }).map(([k, lbl]) => (
           <span key={k} className="flex items-center gap-1">
             <span className="inline-block h-3 w-3 rounded-full" style={{ background: COR[k] }} /> {lbl}
           </span>
         ))}
+        <button type="button" className="btn-mini" onClick={() => { mexeu.current = false; enquadrar(); }}>Mostrar tudo no mapa</button>
         <span className="ml-auto">Só pedidos de entrega com endereço localizado aparecem no mapa.</span>
       </div>
     </div>

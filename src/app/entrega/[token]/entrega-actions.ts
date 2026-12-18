@@ -315,7 +315,7 @@ export async function marcarEntregue(token: string, id: string, recebido: { form
   return { ok: true as const };
 }
 
-// Posição do GPS (a cada ~15 s com o app aberto).
+// Posição do GPS (a cada ~4 s andando; parado, o celular não manda).
 export async function registrarPosicao(token: string, lat: number, lng: number, precisao: number | null) {
   const b = await boyDoToken(token);
   if (!b) return { ok: false as const };

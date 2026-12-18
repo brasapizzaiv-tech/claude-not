@@ -14,7 +14,9 @@ import { SairDoAparelho } from "@/components/sair-do-aparelho";
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const hhmm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : "");
 const hojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-const GPS_INTERVALO_MS = 15000;
+// 4 s (eram 15): a 40 km/h, 15 s são 170 m, e o mapa do painel pulava de esquina
+// em esquina. O GPS já fica ligado o tempo todo; só o envio é mais seguido.
+const GPS_INTERVALO_MS = 4000;
 
 // Dentro do app nativo (Capacitor) existe window.Capacitor; aí o GPS vai pelo
 // plugin de segundo plano (serviço nativo, funciona com a tela apagada).
