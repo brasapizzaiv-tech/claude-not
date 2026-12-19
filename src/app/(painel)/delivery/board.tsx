@@ -4,6 +4,7 @@ import { Icone, type NomeIcone } from "@/components/icone";
 import { avisar, confirmar, perguntar } from "@/components/dialogo";
 
 import Link from "next/link";
+import { moedaBR } from "@/lib/format";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -324,9 +325,10 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
       return v === "kanban" || v === "mapa" || v === "cards" ? v : "lista";
     } catch { return "lista"; }
   });
+  // O mapa também (Rafael, 18/12/2026: "não aparece o resto dos pedidos entregues").
   // Em Cards abre em "Todos" (como no sistema antigo: todos os pedidos do turno
   // em sequência, a cor do cartão diz a etapa); nas outras, "Em andamento".
-  const [fStatus, setFStatus] = useState<string>(() => (visao === "cards" ? "todos" : "ativos"));
+  const [fStatus, setFStatus] = useState<string>(() => (visao === "cards" || visao === "mapa" ? "todos" : "ativos"));
   const [fTipo, setFTipo] = useState<string>("todos");
   const [fOrigem, setFOrigem] = useState<string>("todos");
   // Turno (numeração recomeça a cada um). O filtro SEGUE o turno de agora:
@@ -383,7 +385,7 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
 
   function mudarVisao(v: "lista" | "cards" | "kanban" | "mapa") {
     setVisao(v);
-    if (v === "cards") setFStatus("todos");
+    if (v === "cards" || v === "mapa") setFStatus("todos");
     try { localStorage.setItem("delivery_visao2", v); } catch { /* sem storage */ }
   }
 
@@ -478,10 +480,18 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
   const contagem = (k: string) => base.filter((FILTROS.find((x) => x.k === k) ?? FILTROS[0]).casa).length;
 
   const cardProps = { nowMs, proc, entregadores, atrasado, avancar, irPara, trocarEntregador, imprimir };
-  const ativos = base.filter((p) => p.status !== "entregue" && p.status !== "cancelado");
-  const pinos = ativos
-    .filter((p) => p.tipo === "entrega" && p.lat != null && p.lng != null)
-    .map((p) => ({ id: p.id, numero: p.numero, nome: p.nome, status: p.status, lat: Number(p.lat), lng: Number(p.lng), entregadorNome: p.entregadorNome, bairro: p.bairro }));
+  // O mapa segue os filtros de cima, como as outras visões. Cancelado não aparece.
+  const doMapa = lista.filter((p) => p.tipo === "entrega" && p.status !== "cancelado");
+  const pinos = doMapa
+    .filter((p) => p.lat != null && p.lng != null)
+    .sort((a, b) => a.criado_em.localeCompare(b.criado_em))
+    .map((p) => ({
+      id: p.id, numero: p.numero, nome: p.nome, status: p.status, lat: Number(p.lat), lng: Number(p.lng), entregadorNome: p.entregadorNome,
+      endereco: [[p.logradouro, p.numero_casa].filter(Boolean).join(", "), p.complemento, p.bairro].filter(Boolean).join(" · "),
+      total: moedaBR(p.subtotal + Number(p.taxa_entrega || 0) - Number(p.desconto || 0)),
+      criadoEm: p.criado_em, agendadoPara: p.agendado_para, saiuEm: p.saiu_em, entregueEm: p.entregue_em,
+    }));
+  const semLugar = doMapa.length - pinos.length;
 
   return (
     <div className="pagina flex flex-col gap-4">
@@ -565,7 +575,7 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
       </div>
 
       {visao === "mapa" ? (
-        googleKey ? <MapaPedidosGoogle pinos={pinos} origem={origemMapa} chave={googleKey} boys={boys} /> : <MapaPedidos pinos={pinos} origem={origemMapa} boys={boys} />
+        googleKey ? <MapaPedidosGoogle pinos={pinos} origem={origemMapa} chave={googleKey} boys={boys} semLugar={semLugar} /> : <MapaPedidos pinos={pinos} origem={origemMapa} boys={boys} semLugar={semLugar} />
       ) : visao === "cards" ? (
         lista.length === 0 ? (
           <p className="cartao py-10 text-center text-sm text-texto-suave">Nenhum pedido neste filtro. Para lançar um, use &quot;Pedido por telefone&quot;.</p>

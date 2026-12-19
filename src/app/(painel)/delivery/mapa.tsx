@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { acompanharMotoboys, haQuanto } from "./acompanhar-motoboys";
+import { ETAPA_MAPA, pinoPedidoSvg, resumoDoPino, separarJuntos, tamanhoPino } from "./pino-pedido";
 
 export type PinoPedido = {
   id: string;
@@ -17,25 +18,23 @@ export type PinoPedido = {
   lat: number;
   lng: number;
   entregadorNome: string | null;
-  bairro: string | null;
-};
-
-const COR: Record<string, string> = {
-  pendente: "#e11d48",
-  aceito: "#2563eb",
-  em_preparo: "#d97706",
-  pronto: "#059669",
-  saiu: "#4f46e5",
+  endereco: string;
+  total: string;
+  criadoEm: string;
+  agendadoPara: string | null;
+  saiuEm: string | null;
+  entregueEm: string | null;
 };
 
 export type BoyPino = { id: string; nome: string; lat: number; lng: number; em: string };
 
 const NENHUM: BoyPino[] = [];
 
-export function MapaPedidos({ pinos, origem, boys = NENHUM }: {
+export function MapaPedidos({ pinos, origem, boys = NENHUM, semLugar = 0 }: {
   pinos: PinoPedido[];
   origem: { lat: number; lng: number } | null;
   boys?: BoyPino[];
+  semLugar?: number; // entregas do filtro sem endereço no mapa
 }) {
   const divRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -43,6 +42,7 @@ export function MapaPedidos({ pinos, origem, boys = NENHUM }: {
   // quando muda, e o enquadramento é da pessoa depois que ela mexe.
   const dados = JSON.stringify({ pinos, origem });
   const mexeu = useRef(false);
+  const aberto = useRef<string | null>(null); // pedido com o balão aberto: continua aberto quando a tela se atualiza
   const segueRef = useRef<ReturnType<typeof acompanharMotoboys> | null>(null);
 
   function enquadrar() {
@@ -71,6 +71,7 @@ export function MapaPedidos({ pinos, origem, boys = NENHUM }: {
     if (!map) return;
     const { pinos, origem } = JSON.parse(dados) as { pinos: PinoPedido[]; origem: { lat: number; lng: number } | null };
     const camada = L.layerGroup().addTo(map);
+    let trocando = false;
 
     if (origem) {
       L.marker([origem.lat, origem.lng], {
@@ -78,19 +79,19 @@ export function MapaPedidos({ pinos, origem, boys = NENHUM }: {
         title: "Restaurante",
       }).addTo(camada).bindPopup("<b>Brasa</b><br/>Ponto de partida");
     }
-    for (const p of pinos) {
-      const cor = COR[p.status] ?? "#71717a";
-      L.circleMarker([p.lat, p.lng], { radius: 10, color: "#fff", weight: 2, fillColor: cor, fillOpacity: 0.95 })
-        .addTo(camada)
-        .bindPopup(
-          `<b>#${p.numero ?? "—"} ${p.nome}</b><br/>` +
-          `${p.bairro ?? ""}<br/>` +
-          `Status: ${p.status.replace("_", " ")}${p.entregadorNome ? `<br/>Motoboy: ${p.entregadorNome}` : ""}<br/>` +
-          `<a href="/delivery/${p.id}">abrir pedido →</a>`,
-        );
+    for (const p of separarJuntos(pinos)) {
+      const { l, a } = tamanhoPino(p.status);
+      const m = L.marker([p.lat, p.lng], {
+        icon: L.divIcon({ html: `<div style="line-height:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))">${pinoPedidoSvg(p)}</div>`, className: "", iconSize: [l, a], iconAnchor: [l / 2 - p.dx, a - 2], popupAnchor: [p.dx, -a + 6] }),
+        title: `nº ${p.numero ?? "—"} ${p.nome}`,
+        zIndexOffset: p.status === "entregue" ? -500 : 0,
+      }).addTo(camada).bindPopup(resumoDoPino(p), { autoPan: false });
+      m.on("click", () => { aberto.current = p.id; });
+      m.getPopup()?.on("remove", () => { if (!trocando && aberto.current === p.id) aberto.current = null; });
+      if (aberto.current === p.id) m.openPopup();
     }
     if (!mexeu.current) enquadrar();
-    return () => { camada.remove(); };
+    return () => { trocando = true; camada.remove(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dados]);
 
@@ -119,13 +120,13 @@ export function MapaPedidos({ pinos, origem, boys = NENHUM }: {
     <div>
       <div ref={divRef} onPointerDownCapture={() => { mexeu.current = true; }} onWheelCapture={() => { mexeu.current = true; }} className="h-[70vh] w-full overflow-hidden rounded-cartao bg-painel-cartao" />
       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-texto-suave">
-        {Object.entries({ pendente: "Pendente", aceito: "Aceito", em_preparo: "Em preparo", pronto: "Pronto", saiu: "Saiu" }).map(([k, lbl]) => (
+        {Object.entries(ETAPA_MAPA).map(([k, e]) => (
           <span key={k} className="flex items-center gap-1">
-            <span className="inline-block h-3 w-3 rounded-full" style={{ background: COR[k] }} /> {lbl}
+            <span className="inline-block h-3 w-3 rounded-full" style={{ background: e.cor }} /> {e.rotulo}
           </span>
         ))}
         <button type="button" className="btn-mini" onClick={() => { mexeu.current = false; enquadrar(); }}>Mostrar tudo no mapa</button>
-        <span className="ml-auto">Só pedidos de entrega com endereço localizado aparecem no mapa.</span>
+        <span className="ml-auto">{semLugar > 0 ? `${semLugar} ${semLugar === 1 ? "entrega não aparece: o endereço não foi localizado" : "entregas não aparecem: os endereços não foram localizados"}.` : "Toque no número para ver o pedido."}</span>
       </div>
     </div>
   );

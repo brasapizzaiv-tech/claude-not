@@ -9,14 +9,7 @@ import { pinoUrl } from "@/lib/mapa-icones";
 import { useEffect, useRef, useState } from "react";
 import type { PinoPedido, BoyPino } from "./mapa";
 import { acompanharMotoboys, haQuanto } from "./acompanhar-motoboys";
-
-const COR: Record<string, string> = {
-  pendente: "#e11d48",
-  aceito: "#2563eb",
-  em_preparo: "#d97706",
-  pronto: "#059669",
-  saiu: "#4f46e5",
-};
+import { ETAPA_MAPA, esc, pinoPedidoUrl, resumoDoPino, separarJuntos, tamanhoPino } from "./pino-pedido";
 
 // Carrega o script do Google uma vez só (mesmo com o board remontando).
 let carregando: Promise<void> | null = null;
@@ -37,11 +30,12 @@ function carregarGoogle(chave: string): Promise<void> {
 
 const NENHUM: BoyPino[] = [];
 
-export function MapaPedidosGoogle({ pinos, origem, chave, boys = NENHUM }: {
+export function MapaPedidosGoogle({ pinos, origem, chave, boys = NENHUM, semLugar = 0 }: {
   pinos: PinoPedido[];
   origem: { lat: number; lng: number } | null;
   chave: string;
   boys?: BoyPino[]; // entregadores (GPS do app), últimos 20 min
+  semLugar?: number; // entregas do filtro sem endereço no mapa
 }) {
   const divRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
@@ -53,6 +47,7 @@ export function MapaPedidosGoogle({ pinos, origem, chave, boys = NENHUM }: {
   const dados = JSON.stringify({ pinos, origem });
   // Mexeu no mapa (arrastou, deu zoom): o enquadramento passa a ser da pessoa.
   const mexeu = useRef(false);
+  const aberto = useRef<string | null>(null); // pedido com o balão aberto: continua aberto quando a tela se atualiza
   const boysRef = useRef(new Map<string, google.maps.Marker>());
   const segueRef = useRef<ReturnType<typeof acompanharMotoboys> | null>(null);
 
@@ -71,6 +66,7 @@ export function MapaPedidosGoogle({ pinos, origem, chave, boys = NENHUM }: {
           clickableIcons: false,
         });
         infoRef.current = new google.maps.InfoWindow();
+        infoRef.current.addListener("closeclick", () => { aberto.current = null; });
         setPronto(true);
       })
       .catch((e: Error) => { if (vivo) setErro(e.message); });
@@ -108,27 +104,21 @@ export function MapaPedidosGoogle({ pinos, origem, chave, boys = NENHUM }: {
         },
         zIndex: 1,
       });
-      m.addListener("click", () => { info.setContent("<b>Brasa</b><br/>Ponto de partida"); info.open({ map, anchor: m }); });
+      m.addListener("click", () => { aberto.current = null; info.setContent("<b>Brasa</b><br/>Ponto de partida"); info.open({ map, anchor: m }); });
       marcadores.push(m);
     }
-    for (const p of pinos) {
-      const cor = COR[p.status] ?? "#71717a";
+    for (const p of separarJuntos(pinos)) {
+      const { l, a } = tamanhoPino(p.status);
       const m = new google.maps.Marker({
         map,
         position: { lat: p.lat, lng: p.lng },
-        title: `#${p.numero ?? "—"} ${p.nome}`,
-        icon: { path: google.maps.SymbolPath.CIRCLE, scale: 11, fillColor: cor, fillOpacity: 0.95, strokeColor: "#fff", strokeWeight: 2 },
-        zIndex: 2,
+        title: `nº ${p.numero ?? "—"} ${p.nome}`,
+        icon: { url: pinoPedidoUrl(p), scaledSize: new google.maps.Size(l, a), anchor: new google.maps.Point(l / 2 - p.dx, a - 2) },
+        zIndex: p.status === "entregue" ? 1 : 2,
       });
-      m.addListener("click", () => {
-        info.setContent(
-          `<div style="font:13px system-ui;color:#222"><b>#${p.numero ?? "—"} ${esc(p.nome)}</b><br/>` +
-          `${esc(p.bairro ?? "")}<br/>` +
-          `Status: ${p.status.replace("_", " ")}${p.entregadorNome ? `<br/>Motoboy: ${esc(p.entregadorNome)}` : ""}<br/>` +
-          `<a href="/delivery/${p.id}" style="color:#C78340;font-weight:600">abrir pedido →</a></div>`,
-        );
-        info.open({ map, anchor: m });
-      });
+      const abrir = () => { aberto.current = p.id; info.setContent(resumoDoPino(p)); info.open({ map, anchor: m }); };
+      m.addListener("click", abrir);
+      if (aberto.current === p.id) abrir();
       marcadores.push(m);
     }
     if (!mexeu.current) enquadrar();
@@ -155,6 +145,7 @@ export function MapaPedidosGoogle({ pinos, origem, chave, boys = NENHUM }: {
           zIndex: 3,
         });
         m.addListener("click", () => {
+          aberto.current = null;
           const u = ultimo.get(id)!;
           infoRef.current!.setContent(`<div style="font:13px system-ui;color:#222"><b>${esc(u.nome)}</b><br/>${haQuanto(u.ms)}</div>`);
           infoRef.current!.open({ map, anchor: m });
@@ -173,18 +164,14 @@ export function MapaPedidosGoogle({ pinos, origem, chave, boys = NENHUM }: {
       <div ref={divRef} onPointerDownCapture={() => { mexeu.current = true; }} onWheelCapture={() => { mexeu.current = true; }} className="h-[70vh] w-full overflow-hidden cartao bg-superficie-suave" />
       {erro && <p role="alert" className="mt-2 text-sm text-urgente-texto">{erro} Confira a chave do navegador (GOOGLE_MAPS_BROWSER_KEY) e a restrição de domínio.</p>}
       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-texto-suave">
-        {Object.entries({ pendente: "Pendente", aceito: "Aceito", em_preparo: "Em preparo", pronto: "Pronto", saiu: "Saiu" }).map(([k, lbl]) => (
+        {Object.entries(ETAPA_MAPA).map(([k, e]) => (
           <span key={k} className="flex items-center gap-1">
-            <span className="inline-block h-3 w-3 rounded-full" style={{ background: COR[k] }} /> {lbl}
+            <span className="inline-block h-3 w-3 rounded-full" style={{ background: e.cor }} /> {e.rotulo}
           </span>
         ))}
         <button type="button" className="btn-mini" onClick={() => { mexeu.current = false; enquadrar(); }}>Mostrar tudo no mapa</button>
-        <span className="ml-auto">Só pedidos de entrega com endereço localizado aparecem no mapa.</span>
+        <span className="ml-auto">{semLugar > 0 ? `${semLugar} ${semLugar === 1 ? "entrega não aparece: o endereço não foi localizado" : "entregas não aparecem: os endereços não foram localizados"}.` : "Toque no número para ver o pedido."}</span>
       </div>
     </div>
   );
-}
-
-function esc(s: string) {
-  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 }
