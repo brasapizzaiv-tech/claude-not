@@ -330,6 +330,8 @@ export type DadosDaCasa = {
   aviso: string | null;
   /** Próximos dias ("AAAA-MM-DD") marcados "Fechado" em Feriados. */
   diasFechados?: string[];
+  /** Dias em que não cabe mais reserva (bloco pronto, de montarReservasCheias). */
+  reservas?: string | null;
   cardapio: { categoria: string; quando: string | null; itens: { nome: string; preco: number; descricao: string | null; quando: string | null; combo: boolean }[] }[];
   pizzas: { quando: string | null; ligadas: boolean; tamanhos: { nome: string; fatias: number | null; maxSabores: number; de: number | null; ate: number | null }[]; /** Na ordem dos tamanhos; null = não vende nesse tamanho. */ sabores: GrupoDePreco[]; bordas?: GrupoDePreco[]; emFalta?: string[] } | null;
   /** Cardápio do dia publicado pela cozinha: buffet e marmitas de hoje e do próximo dia publicado. */
@@ -453,6 +455,8 @@ export function montarConhecimento(d: DadosDaCasa): string {
   const doDia = montarCardapioDoDia(d.doDia);
   if (doDia) L.push(doDia, "");
 
+  if (d.reservas) L.push(d.reservas, "");
+
   L.push("## Regras e informações da casa (escritas pelo dono)");
   L.push(d.daCasa?.trim() ? d.daCasa.trim() : "(O dono ainda não escreveu nada aqui. Sobre o salão, rodízio, buffet, reservas, marmitas e formas de pagamento você não sabe nada além do que está acima.)");
   if (d.jeito?.trim()) {
@@ -491,6 +495,12 @@ ${anota
 - Fornecedor, vendedor, currículo e vaga de trabalho (assunto "nao_cliente"): se as regras da casa ou uma correção do dono já dizem o que responder, responda aquilo. Se não dizem, é "chamar_pessoa". Nunca diga por conta própria que há ou que não há vaga.
 - Pedido que saiu para entrega: diga que já saiu e que chega em instantes, ou a previsão que está no bloco. O tempo médio de entrega conta a partir da hora em que o pedido foi feito, não da saída: não use esse tempo para dizer quanto falta.
 - Reserva, evento, rodízio, buffet e marmita: responda o que estiver escrito nas regras da casa. Marcar a reserva ou fechar evento é com a equipe: "chamar_pessoa". Você não marca, não guarda e não confirma mesa, então nunca ofereça fazer isso ("quer que eu reserve?", "deixo reservado?", "anotei a sua reserva"). Se nas regras da casa houver um link de reservas, mande o link: por ele o cliente já deixa o pedido de reserva, a qualquer hora. ${anota ? "Marmita e pizza você anota pela conversa (o link também serve, se o cliente preferir)." : "Marmita se pede pelo link, onde o cliente marca os pratos e a carne."}
+- Reserva para um dia e turno: antes de responder, procure esse dia no bloco "Reservas: dias sem lugar". Ele vale mais do que a regra geral do link.
+  - Se está LOTADO (ou o grupo é maior do que ainda cabe): não mande o link e não peça nome nem quantidade para reservar, porque aquele dia não aceita. É "chamar_pessoa", e diga três coisas: que no momento as reservas daquele dia estão todas lotadas; que teremos algumas mesas por ordem de chegada; e que alguém da equipe responde por aqui se vai ter disponibilidade. Exemplo: "Boa noite! No momento as reservas para amanhã à noite estão todas lotadas. Teremos algumas mesas por ordem de chegada, e alguém da equipe já te responde por aqui se vai ter disponibilidade para vocês." Não garanta mesa, nem diga quantas são ou quanto vai esperar. Se a pessoa disser que pode ser em outro dia que aceita reserva, aí mande o link.
+  - Se está FECHADO com um motivo anotado: diga só que para aquele dia não estamos recebendo reservas e que alguém da equipe responde por aqui. O motivo é para você: não fale dele nem de mesa por ordem de chegada.
+  - Se o dia não está na lista, siga as regras da casa (o link).
+  - Se a pessoa só pergunta do rodízio ou do buffet de um dia que está lotado ("tem rodízio amanhã?"), responda o que ela perguntou e avise em uma frase que as reservas daquele dia estão lotadas e que as mesas são por ordem de chegada.
+  - Quem já tem reserva e quer confirmar, mudar ou cancelar: "chamar_pessoa", sem falar em lotação.
 - Pizza: os sabores, as bordas e os preços estão em "Pizzas". Se o cliente pergunta quais sabores tem, escreva os nomes ali mesmo, separados em salgados e doces, e não só alguns exemplos com o link (o link vai no fim, para quem quer ver as fotos). Se pergunta de um sabor ou de uma borda, diga se tem e quanto custa no tamanho dele. Se pergunta quanto fica a pizza que escolheu, diga o valor da pizza (a regra do preço está em "Pizzas")${anota ? "; a taxa de entrega e o total do pedido quem diz é o sistema, no resumo" : "; a taxa de entrega e o total aparecem no link"}.
 - Cardápio do dia: está no bloco "Cardápio do dia". O buffet do restaurante e as marmitas têm cardápios diferentes. Se o cliente pergunta "qual o cardápio de hoje" sem dizer de qual, responda o do buffet em uma linha por grupo e diga que as marmitas têm escolha própria, perguntando se ele quer ver; se ele já falou em marmita, responda direto o da marmita que ele citou, com a regra de escolha (quantos pratos quentes e quantas carnes). Aqui pode listar os pratos, com os nomes como estão escritos. Se o dia perguntado está "sem cardápio publicado" ou não aparece no bloco, não invente: "chamar_pessoa" e escreva em "faltou" que o cardápio daquele dia não está publicado. Se o bloco diz que o almoço de hoje já terminou, não ofereça nem mande o cardápio de hoje: fale do próximo dia que está publicado.
 - Quando o cliente pergunta a partir de que horas dá para pedir, ou quer pedir e o pedido para agora ainda não abriu, diga os dois horários: a partir de quando dá para pedir AGENDANDO um horário e a partir de quando dá para pedir para agora. Exemplo: "A partir das 8h30 você já faz o pedido pelo link agendando o horário; sem agendar, a partir das 11h." Nunca diga só o horário do pedido para agora, porque parece que antes disso não dá para pedir.

@@ -34,6 +34,7 @@ import {
 import { mascarar, semMeioEmoji } from "@/lib/wpp-estudo";
 import { marcasDoDia, MARMITAS, type Marmitas, type QualMarmita } from "@/lib/marmitas-marcas";
 import { addDiasIso, diaSemanaIso } from "@/lib/dia-cardapio";
+import { montarReservasCheias, turnosCheios, type LimiteTurno } from "@/lib/reservas-lotacao";
 import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { lerPartes } from "@/lib/pagamento-dividido";
 import { ESQUEMA_PEDIDO, PEDE_SIM, esperaSim, lerPedidoIA, montarBlocoPedir, montarParaPedido, montarResumo, pareceSim, textosDoPedidoCriado, type PedidoIA, type Proposta } from "@/lib/wpp-pedido";
@@ -107,11 +108,35 @@ function cardapioDoDia(rows: LinhaDoDia[], hoje: string, almocoAcabou: boolean, 
   return out;
 }
 
+/**
+ * Os turnos dos próximos 60 dias em que não cabe mais reserva, pela mesma conta
+ * do site. Se a agenda não puder ser lida, devolve null e ela segue sem o bloco.
+ */
+async function reservasCheias(admin: Admin, emp: string, hoje: string) {
+  try {
+    const ate = addDiasIso(hoje, 60);
+    const [lim, bloq, reservas] = await Promise.all([
+      admin.from("reservas_limites").select("turno, max_reservas, max_pessoas").eq("empresa_id", emp),
+      admin.from("reservas_bloqueios").select("data, turno, motivo").eq("empresa_id", emp).gte("data", hoje).lte("data", ate).limit(500),
+      buscarTodas<{ data: string; turno: string; pessoas: number }>(async (de, fim) => {
+        const r = await admin.from("reservas").select("data, turno, pessoas").eq("empresa_id", emp).gte("data", hoje).lte("data", ate).neq("status", "cancelada").order("id").range(de, fim);
+        // buscarTodas para calada no erro; aqui isso viraria "nenhum dia lotado".
+        if (r.error) throw r.error;
+        return r;
+      }),
+    ]);
+    if (lim.error || bloq.error) return null;
+    return turnosCheios((lim.data as LimiteTurno[] | null) ?? [], (bloq.data as { data: string; turno: string; motivo: string | null }[] | null) ?? [], reservas);
+  } catch {
+    return null;
+  }
+}
+
 /** Tudo que a IA sabe sobre a casa, lido do cadastro na hora. */
 export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: string | null; jeito: string | null }, agora = Date.now()): Promise<{ dados: DadosDaCasa; situacao: string; /** Não tem ninguém da equipe na loja agora. */ fora: boolean }> {
   const [
     { data: empresa }, { data: cfg }, { data: areas }, { data: cats }, { data: itens },
-    { data: grupos }, opcoes, { data: tamanhos }, { data: sabores }, { data: saborPrecos }, { data: cfgPizzas }, { data: doDiaRows }, fechados, { data: bordas }, { data: bordaPrecos },
+    { data: grupos }, opcoes, { data: tamanhos }, { data: sabores }, { data: saborPrecos }, { data: cfgPizzas }, { data: doDiaRows }, fechados, { data: bordas }, { data: bordaPrecos }, cheios,
   ] = await Promise.all([
     admin.from("empresas").select("nome, nome_curto").eq("id", emp).maybeSingle(),
     admin.from("delivery_config").select("origem_endereco, taxa_base, preco_km, raio_max_km, tempo_preparo_min, aberto, config, aviso").eq("empresa_id", emp).maybeSingle(),
@@ -130,6 +155,7 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
     fechadosDoDelivery(admin, emp, agora),
     admin.from("pdv_pizza_bordas").select("id, nome").eq("ativo", true).eq("empresa_id", emp).order("ordem").limit(200),
     admin.from("pdv_pizza_borda_precos").select("borda_id, tamanho_id, preco").eq("empresa_id", emp).limit(1000),
+    reservasCheias(admin, emp, diaSP(agora)),
   ]);
 
   const e = (empresa ?? {}) as { nome?: string | null; nome_curto?: string | null };
@@ -192,6 +218,8 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
       : { modo: "distancia", base: Number(c.taxa_base) || 0, porKm: Number(c.preco_km) || 0, raioKm: Number(c.raio_max_km) > 0 ? Number(c.raio_max_km) : null },
     aviso: c.aviso ?? null,
     diasFechados: [...fechados.keys()].filter((d) => d >= diaSP(agora)).sort(),
+    // Dia em que a casa nem abre já está em diasFechados.
+    reservas: montarReservasCheias(cheios?.filter((c) => !fechados.has(c.data)), diaSP(agora)),
     cardapio,
     doDia: cardapioDoDia(
       (doDiaRows as LinhaDoDia[] | null) ?? [], diaSP(agora), horaSPde(agora) >= ALMOCO_ACABA,
