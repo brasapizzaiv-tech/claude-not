@@ -54,18 +54,27 @@ function desenhar(doc: PDFKit.PDFDocument, fe: number, pad: number, W: number, d
   return doc.y;
 }
 
-export async function gerarMarmitaPdf(d: MarmitaPdfDados, cfg?: EtiquetaConfig | null): Promise<Buffer> {
+// Letra padrão: a MESMA em todas as etiquetas (pedido do Rafael, 18/12/2026;
+// antes crescia até 1,45 quando tinha pouco texto). 1,17 coube nos 2.127
+// pedidos do Kern de 06/11 a 18/12, em 60×60. Só diminui se não couber.
+const LETRA_PADRAO = 1.17;
+
+function medidas(cfg?: EtiquetaConfig | null) {
   const Wmm = Math.min(Math.max(cfg?.largura || 55, 25), 120);
   const Hmm = Math.min(Math.max(cfg?.altura || 55, 25), 120);
   const Pmm = Math.min(Math.max(cfg?.margem ?? 3, 0), 10);
   const feBase = Math.min(Math.max((cfg?.escala || 100) / 100, 0.6), 1.6);
-  const width = Wmm * MM, height = Hmm * MM, pad = Pmm * MM, W = width - pad * 2;
+  const width = Wmm * MM, height = Hmm * MM, pad = Pmm * MM;
+  return { width, height, pad, W: width - pad * 2, feBase };
+}
 
-  // Maior letra em que tudo cabe: começa 45% maior que o padrão (marmita com
-  // 1 prato fica grande) e encolhe até caber (até 14 vezes).
+/** Tamanho da letra desta etiqueta: o padrão, ou menos quando o texto não cabe. */
+export function letraDaMarmita(d: MarmitaPdfDados, cfg?: EtiquetaConfig | null): number {
+  const { width, height, pad, W, feBase } = medidas(cfg);
+
   // O pdfkit abre uma página nova sozinho quando o texto passa do fim — por
   // isso conferimos também o número de páginas (senão "cabe" numa 2ª etiqueta).
-  let fe = feBase * 1.45;
+  let fe = feBase * LETRA_PADRAO;
   for (let i = 0; i < 14; i++) {
     const m = new PDFDocument({ size: [width, height], margin: 0, bufferPages: true });
     const fim = desenhar(m, fe, pad, W, d);
@@ -74,6 +83,12 @@ export async function gerarMarmitaPdf(d: MarmitaPdfDados, cfg?: EtiquetaConfig |
     if (paginas === 1 && fim <= height - pad) break;
     fe *= 0.9;
   }
+  return fe;
+}
+
+export async function gerarMarmitaPdf(d: MarmitaPdfDados, cfg?: EtiquetaConfig | null): Promise<Buffer> {
+  const { width, height, pad, W } = medidas(cfg);
+  const fe = letraDaMarmita(d, cfg);
 
   const doc = new PDFDocument({ size: [width, height], margin: 0 });
   const chunks: Buffer[] = [];
