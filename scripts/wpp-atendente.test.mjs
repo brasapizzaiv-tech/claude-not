@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   vezesPendentes, contaComoMensagem, textoDaMensagem, diasPorExtenso, montarConhecimento, montarConversa,
-  instrucoesAtendente, lerRascunho, custoAtendente, resumoRascunhos, perguntaDaVez, respostasDaEquipe, ESQUEMA_ATENDENTE, ASSUNTOS,
+  instrucoesAtendente, juntarPorPreco, lerRascunho, custoAtendente, resumoRascunhos, perguntaDaVez, respostasDaEquipe, ESQUEMA_ATENDENTE, ASSUNTOS,
   decidirEnvio, montarCorrecoes, montarCardapioDoDia, lerAssuntosLiberados, lerModoIA, ASSUNTOS_SEGUROS, MAX_ENVIOS_DIA, MAX_CORRECOES,
   montarRefazer, MAX_EXPLICACAO, QUIETO_RESPONDE_MS, conversaEmAndamento, tirarCumprimentoRepetido, textosAutomaticos, comAutomaticas,
   avisoEquipeFora, recadoEquipe, garantirAvisoFechado, primeiroNome, quandoNoLink,
@@ -83,7 +83,7 @@ const CASA = {
     { categoria: "Lanches", quando: null, itens: [{ nome: "Xis salada", preco: 32, descricao: "Pão, bife e salada", quando: null, combo: false }, { nome: "Combo família", preco: 99.9, descricao: null, quando: "Sex, Sáb · 18:00–22:00", combo: true }] },
     { categoria: "Vazia", quando: null, itens: [] },
   ],
-  pizzas: { quando: "Sex, Sáb · 18:30–22:00", ligadas: true, tamanhos: [{ nome: "Grande", fatias: 8, maxSabores: 2, de: 70, ate: 95 }, { nome: "Broto", fatias: 4, maxSabores: 1, de: 40, ate: 40 }], sabores: ["Calabresa", "Marguerita"] },
+  pizzas: { quando: "Sex, Sáb · 18:30–22:00", ligadas: true, tamanhos: [{ nome: "Grande", fatias: 8, maxSabores: 2, de: 70, ate: 95 }, { nome: "Broto", fatias: 4, maxSabores: 1, de: 40, ate: 40 }], sabores: [{ precos: [70, 40], nomes: ["Calabresa"] }, { precos: [95, null], nomes: ["Camarão"] }], bordas: [{ precos: [15, null], nomes: ["Borda de Catupiry"] }], emFalta: ["Marguerita"] },
   daCasa: "Rodízio de pizzas sexta e sábado à noite: R$ 69,90 por pessoa.",
 };
 
@@ -101,7 +101,7 @@ test("o que a IA sabe: horários, taxa por área, cardápio, pizzas e o texto do
   assert.match(t, /### Pizzas \(só Sex, Sáb · 18:30–22:00\)/);
   assert.match(t, /- Grande \(8 fatias\), até 2 sabores: de R\$ 70,00 a R\$ 95,00, conforme o sabor/);
   assert.match(t, /- Broto \(4 fatias\), até 1 sabor: R\$ 40,00/);
-  assert.match(t, /Sabores: Calabresa, Marguerita\./);
+  assert.match(t, /Sabores, com o preço da pizza em cada tamanho:/);
   assert.match(t, /Rodízio de pizzas sexta e sábado à noite: R\$ 69,90 por pessoa\./);
   assert.doesNotMatch(t, /DESLIGADOS/);
 });
@@ -640,4 +640,24 @@ test("pergunta aberta sobre funcionamento: salão e entrega, sem hora que já pa
     assert.match(t, /Se a pessoa já disse o que quer .* responda só aquilo/);
     assert.match(t, /O que já abriu não se anuncia como se ainda fosse abrir/);
   }
+});
+
+// 18/12/2026: a equipe mandou o cardápio em PDF e a atendente ficou muda uma hora.
+test("arquivo, curtida ou foto solta da equipe não cala a atendente; texto e áudio calam", () => {
+  const agora = Date.parse("2026-12-18T21:17:30-03:00");
+  const decidir = (texto) => decidirEnvio({
+    rascunho: { assunto: "cardapio", acao: "responder", resposta: "Tem sim!" }, vez: { ateEm: agora - 20_000, aberta: true }, agora, assuntos: ["cardapio"], avisaEspera: true,
+    conversa: [{ id: "1", direcao: "saida", texto, tipo: null, em: agora - 4 * 60_000, modelo: null, origem: "celular" }, { id: "2", direcao: "entrada", texto: "Tem coca ?", tipo: "text", em: agora - 20_000, modelo: null }],
+  });
+  for (const t of ["[document]", "[reaction]", "[image]", "[sticker]"]) assert.equal(decidir(t).enviar, true, t);
+  for (const t of ["sim, temos cocacola", "[audio]"]) assert.equal(decidir(t).enviar, false, t);
+});
+
+test("preço de sabor e de borda por tamanho, e o que está em falta", () => {
+  const t = montarConhecimento(CASA);
+  assert.match(t, /- Grande R\$ 70,00 \| Broto R\$ 40,00: Calabresa\./);
+  assert.match(t, /- Grande R\$ 95,00: Camarão\./);
+  assert.match(t, /- Grande \+R\$ 15,00: Borda de Catupiry\./);
+  assert.match(t, /Sabores em falta hoje \(não tem\): Marguerita\./);
+  assert.deepEqual(juntarPorPreco([{ nome: "A", precos: [1, 2] }, { nome: "B", precos: [3, null] }, { nome: "C", precos: [1, 2] }, { nome: "D", precos: [null, null] }]), [{ precos: [1, 2], nomes: ["A", "C"] }, { precos: [3, null], nomes: ["B"] }]);
 });

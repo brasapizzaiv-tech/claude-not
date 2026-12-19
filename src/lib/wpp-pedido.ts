@@ -4,7 +4,9 @@
 // sistema (wpp-pedido-ia.ts). O pedido só nasce depois de o cliente responder
 // SIM ao resumo que o sistema mandou.
 
-export type ItemIA = { produto: string; qtd: number; pratos: string[]; carnes: string[]; outras: string[]; obs: string };
+export type ItemIA = { produto: string; qtd: number; pratos: string[]; carnes: string[]; outras: string[]; obs: string;
+  /** Só na pizza: os sabores e a borda ("" = sem borda). Faltam no resumo guardado antes de 18/12/2026. */
+  sabores?: string[]; borda?: string };
 export const PASSOS = ["nenhum", "montando", "fechar", "confirmar"] as const;
 export type Passo = (typeof PASSOS)[number];
 export type PedidoIA = {
@@ -30,8 +32,8 @@ export const ESQUEMA_PEDIDO = {
       type: "array",
       items: {
         type: "object",
-        properties: { produto: TEXTO, qtd: { type: "integer" }, pratos: LISTA, carnes: LISTA, outras: LISTA, obs: TEXTO },
-        required: ["produto", "qtd", "pratos", "carnes", "outras", "obs"],
+        properties: { produto: TEXTO, qtd: { type: "integer" }, pratos: LISTA, carnes: LISTA, outras: LISTA, sabores: LISTA, borda: TEXTO, obs: TEXTO },
+        required: ["produto", "qtd", "pratos", "carnes", "outras", "sabores", "borda", "obs"],
         additionalProperties: false,
       },
     },
@@ -60,7 +62,7 @@ export function lerPedidoIA(v: unknown): PedidoIA | null {
     const produto = txt(i.produto, 80);
     if (!produto) return [];
     const qtd = Math.min(20, Math.max(1, Math.round(Number(i.qtd) || 1)));
-    return [{ produto, qtd, pratos: lista(i.pratos), carnes: lista(i.carnes), outras: lista(i.outras), obs: txt(i.obs, 200) }];
+    return [{ produto, qtd, pratos: lista(i.pratos), carnes: lista(i.carnes), outras: lista(i.outras), sabores: lista(i.sabores), borda: txt(i.borda, 80), obs: txt(i.obs, 200) }];
   });
   const troco = Number(o.troco_para ?? o.trocoPara);
   return {
@@ -85,15 +87,17 @@ export type Achado<T> = { um: T } | { varios: T[] } | null;
  * Acha um nome numa lista: igual (sem acento/caixa); senão, o ÚNICO que contém
  * o que foi dito ("frango" → "Frango grelhado"). Dois ou mais contendo
  * ("arroz" → branco, integral) não é chute: devolve os candidatos.
+ * `exato` = só aceita a opção que CONTÉM o que foi dito, nunca o contrário: numa
+ * lista de sabores, "Frango com Bacon" (que não existe) não pode virar "Bacon".
  */
-export function acharNome<T extends { nome: string }>(opcoes: T[], dito: string): Achado<T> {
+export function acharNome<T extends { nome: string }>(opcoes: T[], dito: string, exato = false): Achado<T> {
   const d = semPlural(normNome(dito));
   if (!d) return null;
   const igual = opcoes.filter((o) => semPlural(normNome(o.nome)) === d);
   if (igual.length >= 1) return { um: igual[0] };
   const contem = opcoes.filter((o) => {
     const n = semPlural(normNome(o.nome));
-    return ` ${n} `.includes(` ${d} `) || ` ${d} `.includes(` ${n} `);
+    return ` ${n} `.includes(` ${d} `) || (!exato && ` ${d} `.includes(` ${n} `));
   });
   if (contem.length === 1) return { um: contem[0] };
   if (contem.length > 1) return { varios: contem };
@@ -107,7 +111,9 @@ export type EscolhaPedir = { id: string; titulo: string; papel: "pratos" | "carn
 /** Produto que a IA pode anotar: marmita (com escolhas) ou item simples (sem). */
 export type ProdutoPedir = { id: string; nome: string; preco: number; escolhas: EscolhaPedir[] };
 export type FormaPedir = { nome: string; rotulo: string; tipo: string; explica?: string };
-export type DadosPedir = { produtos: ProdutoPedir[]; formas: FormaPedir[]; cidades: string[] };
+/** Um tamanho de pizza, com os sabores e as bordas à venda NELE (preço do sabor = a pizza inteira daquele sabor). */
+export type PizzaPedir = { id: string; nome: string; maxSabores: number; sabores: OpcaoPedir[]; bordas: OpcaoPedir[] };
+export type DadosPedir = { pizzas?: PizzaPedir[]; produtos: ProdutoPedir[]; formas: FormaPedir[]; cidades: string[] };
 
 const reais = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 const quantos = (e: Pick<EscolhaPedir, "min" | "max">) =>
@@ -118,11 +124,12 @@ export function montarBlocoPedir(d: DadosPedir): string {
   const L: string[] = ["## Pedido pela conversa (o que você pode anotar)"];
   const marmitas = d.produtos.filter((p) => p.escolhas.length > 0);
   const simples = d.produtos.filter((p) => p.escolhas.length === 0);
-  if (marmitas.length === 0 && simples.length === 0) {
+  const pizzas = d.pizzas ?? [];
+  if (marmitas.length === 0 && simples.length === 0 && pizzas.length === 0) {
     L.push("Agora não há nada que dê para anotar pela conversa: quem quer pedir recebe o link.");
     return L.join("\n");
   }
-  L.push("Só o que está neste bloco, com estes nomes. O resto do cardápio (pizza, combo e o que não aparece aqui) continua pelo link.");
+  L.push(`Só o que está neste bloco, com estes nomes. O resto do cardápio (${pizzas.length ? "" : "pizza, "}combo e o que não aparece aqui) continua pelo link.`);
   for (const m of marmitas) {
     L.push("", `### ${m.nome} (${reais(m.preco)})`);
     for (const e of m.escolhas) {
@@ -130,6 +137,11 @@ export function montarBlocoPedir(d: DadosPedir): string {
       const campo = e.papel === "pratos" ? "pratos" : e.papel === "carnes" ? "carnes" : "outras";
       L.push(`- ${e.titulo} (${quantos(e)}${e.repete ? ", pode repetir" : ""}; vai no campo "${campo}"): ${ops || "nada disponível hoje"}.`);
     }
+  }
+  if (pizzas.length) {
+    L.push("", "### Pizza (sabores, bordas e preços estão em \"Pizzas\", no cardápio acima)");
+    for (const p of pizzas) L.push(`- ${p.nome}: ${p.maxSabores > 1 ? `de 1 a ${p.maxSabores} sabores` : "1 sabor"}${p.bordas.length ? ", borda recheada se o cliente quiser" : ", sem borda recheada"}.`);
+    L.push("Em \"produto\" vai o tamanho, com o nome desta lista; em \"sabores\", os nomes dos sabores; em \"borda\", o nome da borda (vazio = sem borda).");
   }
   if (simples.length) {
     L.push("", "### Itens sem escolha (o preço está no cardápio acima)", `${simples.map((p) => p.nome).join("; ")}.`);
@@ -145,23 +157,69 @@ export function montarBlocoPedir(d: DadosPedir): string {
 
 export type LinhaConversa =
   | { kind: "item"; itemId: string; qtd: number; obs?: string }
-  | { kind: "combo"; itemId: string; opcaoIds: string[]; qtd: number; obs?: string };
+  | { kind: "combo"; itemId: string; opcaoIds: string[]; qtd: number; obs?: string }
+  | { kind: "pizza"; tamanhoId: string; saborIds: string[]; bordaId: string | null; qtd: number; obs?: string };
 /** Um item como vai no resumo (o preço entra depois, do cadastro). */
 export type ItemResumo = { qtd: number; nome: string; partes: { titulo: string; nomes: string[] }[]; obs: string; preco?: number };
 export type Resolvido = { ok: true; linhas: LinhaConversa[]; itens: ItemResumo[] } | { ok: false; mensagem: string };
 
 const juntar = (nomes: string[]) => (nomes.length <= 1 ? nomes.join("") : `${nomes.slice(0, -1).join(", ")} ou ${nomes[nomes.length - 1]}`);
 
+const semBorda = (t: string) => normNome(t).replace(/^(com )?bordas? (recheada )?((de|do|com) )?/, "").trim();
+
+/** Uma pizza: tamanho, sabores (até o máximo do tamanho) e borda, só com o que está à venda naquele tamanho. */
+function resolverPizzaDita(it: ItemIA, pizzas: PizzaPedir[], qtd: number): { ok: true; linha: LinhaConversa; resumo: ItemResumo } | { ok: false; mensagem: string } {
+  const a = acharNome(pizzas, it.produto);
+  if (!a || "varios" in a) return { ok: false, mensagem: `Qual o tamanho da pizza? Temos ${juntar((a && "varios" in a ? a.varios : pizzas).map((p) => p.nome))}.` };
+  const p = a.um;
+  const sabores: OpcaoPedir[] = [];
+  for (const dito of it.sabores ?? []) {
+    const s = acharNome(p.sabores, dito, true);
+    if (!s) return { ok: false, mensagem: `Hoje não temos o sabor "${dito}" na ${p.nome}. Quer trocar por outro?` };
+    if ("varios" in s) return { ok: false, mensagem: `O sabor "${dito}" pode ser ${juntar(s.varios.slice(0, 8).map((o) => o.nome))}. Qual você quer?` };
+    if (!sabores.some((x) => x.id === s.um.id)) sabores.push(s.um);
+  }
+  if (sabores.length === 0) return { ok: false, mensagem: `Quais sabores você quer na ${p.nome}? ${p.maxSabores > 1 ? `Dá para escolher até ${p.maxSabores}.` : "Ela vai com 1 sabor."}` };
+  if (sabores.length > p.maxSabores) return { ok: false, mensagem: `A ${p.nome} vai com até ${p.maxSabores} ${p.maxSabores === 1 ? "sabor" : "sabores"}, e você escolheu ${sabores.length}. Qual fica de fora?` };
+  let borda: OpcaoPedir | null = null;
+  const dita = semBorda(it.borda ?? "");
+  if (dita && !/^(nao|sem|nenhuma|normal|tradicional|comum|simples)\b/.test(dita)) {
+    if (p.bordas.length === 0) return { ok: false, mensagem: `A ${p.nome} não tem borda recheada. Pode ser sem borda?` };
+    const b = acharNome(p.bordas.map((o) => ({ nome: semBorda(o.nome), o })), dita, true);
+    if (!b) return { ok: false, mensagem: `Não temos a borda "${it.borda}" na ${p.nome}. Tem: ${p.bordas.map((o) => o.nome).join(", ")}.` };
+    if ("varios" in b) return { ok: false, mensagem: `A borda pode ser ${juntar(b.varios.map((x) => x.o.nome))}. Qual você quer?` };
+    borda = b.um.o;
+  }
+  return {
+    ok: true,
+    linha: { kind: "pizza", tamanhoId: p.id, saborIds: sabores.map((s) => s.id), bordaId: borda?.id ?? null, qtd, ...(it.obs ? { obs: it.obs } : {}) },
+    resumo: {
+      qtd, nome: p.nome, obs: it.obs,
+      partes: [
+        { titulo: sabores.length > 1 ? "Sabores" : "Sabor", nomes: sabores.map((s) => s.nome) },
+        ...(borda ? [{ titulo: "Borda", nomes: [`${borda.nome.replace(/^borda (de )?/i, "")}${borda.preco > 0 ? ` (+${reais(borda.preco)}, já no preço)` : ""}`] }] : []),
+      ],
+    },
+  };
+}
+
 /**
  * Confere o que a IA anotou contra o que existe HOJE: produto, cada escolha e a
  * regra de cada grupo (mínimo, máximo, repetir). Qualquer coisa fora volta como
  * uma mensagem pronta para o cliente, e o pedido não segue.
  */
-export function resolverItens(itens: ItemIA[], produtos: ProdutoPedir[]): Resolvido {
+export function resolverItens(itens: ItemIA[], produtos: ProdutoPedir[], pizzas: PizzaPedir[] = []): Resolvido {
   if (itens.length === 0) return { ok: false, mensagem: "Me diz o que você quer pedir?" };
   const linhas: LinhaConversa[] = [];
   const resumo: ItemResumo[] = [];
   for (const it of itens) {
+    if (pizzas.length && ((it.sabores ?? []).length > 0 || acharNome(pizzas, it.produto))) {
+      const z = resolverPizzaDita(it, pizzas, Math.min(20, Math.max(1, Math.round(it.qtd) || 1)));
+      if (!z.ok) return z;
+      linhas.push(z.linha);
+      resumo.push(z.resumo);
+      continue;
+    }
     const ach = acharNome(produtos, it.produto);
     if (!ach) return { ok: false, mensagem: `Não consigo anotar "${it.produto}" por aqui. Pelo link dá para pedir o cardápio todo.` };
     if ("varios" in ach) return { ok: false, mensagem: `"${it.produto}" pode ser ${juntar(ach.varios.map((p) => p.nome))}. Qual você quer?` };

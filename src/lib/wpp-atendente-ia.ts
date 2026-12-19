@@ -24,9 +24,10 @@ import { lerCidades } from "@/lib/delivery-cidades";
 import type { Horarios } from "@/lib/disponibilidade";
 import { lerConfigPizzas } from "@/lib/pizzas-horario";
 import { emFalta } from "@/lib/sabor-em-falta";
+import { bordasDoTamanho } from "@/lib/pizza-borda";
 import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import {
-  ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, QUIETO_MS, QUIETO_RESPONDE_MS, VALIDADE_MS, avisoEquipeFora, comAutomaticas, custoAtendente, decidirEnvio, garantirAvisoFechado, instrucoesAtendente, lerAssuntosLiberados, lerModoIA, lerRascunho, valoresDoPedido,
+  ESQUEMA_ATENDENTE, MAX_CORRECOES, MAX_ENVIOS_DIA_PEDIDO, MODELO_ATENDENTE, QUIETO_MS, QUIETO_RESPONDE_MS, VALIDADE_MS, avisoEquipeFora, comAutomaticas, custoAtendente, decidirEnvio, garantirAvisoFechado, instrucoesAtendente, juntarPorPreco, lerAssuntosLiberados, lerModoIA, lerRascunho, valoresDoPedido,
   montarConhecimento, montarConversa, montarCorrecoes, montarRefazer, perguntaDaVez, quandoNoLink, recadoEquipe, textosAutomaticos, tirarCumprimentoRepetido, vezesPendentes,
   type Assunto, type DadosDaCasa, type DiaPublicado, type Envio, type MarmitaDoDia, type ModoIA, type MsgConversa, type PedidoDoCliente, type Rascunho, type UsoIA, type Vez,
 } from "@/lib/wpp-atendente";
@@ -110,7 +111,7 @@ function cardapioDoDia(rows: LinhaDoDia[], hoje: string, almocoAcabou: boolean, 
 export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: string | null; jeito: string | null }, agora = Date.now()): Promise<{ dados: DadosDaCasa; situacao: string; /** Não tem ninguém da equipe na loja agora. */ fora: boolean }> {
   const [
     { data: empresa }, { data: cfg }, { data: areas }, { data: cats }, { data: itens },
-    { data: grupos }, opcoes, { data: tamanhos }, { data: sabores }, { data: saborPrecos }, { data: cfgPizzas }, { data: doDiaRows }, fechados,
+    { data: grupos }, opcoes, { data: tamanhos }, { data: sabores }, { data: saborPrecos }, { data: cfgPizzas }, { data: doDiaRows }, fechados, { data: bordas }, { data: bordaPrecos },
   ] = await Promise.all([
     admin.from("empresas").select("nome, nome_curto").eq("id", emp).maybeSingle(),
     admin.from("delivery_config").select("origem_endereco, taxa_base, preco_km, raio_max_km, tempo_preparo_min, aberto, config, aviso").eq("empresa_id", emp).maybeSingle(),
@@ -127,6 +128,8 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
     admin.from("cardapio_dia").select("data, proteinas, carboidratos, especial, marmitas, fora_do_buffet")
       .eq("empresa_id", emp).eq("publicado", true).gte("data", diaSP(agora)).lte("data", addDiasIso(diaSP(agora), 3)).order("data").limit(4),
     fechadosDoDelivery(admin, emp, agora),
+    admin.from("pdv_pizza_bordas").select("id, nome").eq("ativo", true).eq("empresa_id", emp).order("ordem").limit(200),
+    admin.from("pdv_pizza_borda_precos").select("borda_id, tamanho_id, preco").eq("empresa_id", emp).limit(1000),
   ]);
 
   const e = (empresa ?? {}) as { nome?: string | null; nome_curto?: string | null };
@@ -155,13 +158,25 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
   }));
 
   const pizzasCfg = lerConfigPizzas(Object.fromEntries(((cfgPizzas as { chave: string; valor: string }[] | null) ?? []).map((r) => [r.chave, r.valor])));
-  const saboresOk = ((sabores as { id: string; nome: string; em_falta_ate: string | null }[] | null) ?? []).filter((s) => !emFalta(s.em_falta_ate, agora));
+  const todosSabores = (sabores as { id: string; nome: string; em_falta_ate: string | null }[] | null) ?? [];
+  const saboresOk = todosSabores.filter((s) => !emFalta(s.em_falta_ate, agora));
   const idsOk = new Set(saboresOk.map((s) => s.id));
   const precos = ((saborPrecos as { sabor_id: string; tamanho_id: string; preco: number }[] | null) ?? []).filter((p) => idsOk.has(p.sabor_id) && Number(p.preco) > 0);
   const tams = ((tamanhos as { id: string; nome: string; max_sabores: number; fatias: number | null }[] | null) ?? []).map((t) => {
     const vs = precos.filter((p) => p.tamanho_id === t.id).map((p) => Number(p.preco));
     return { nome: t.nome, fatias: t.fatias, maxSabores: Number(t.max_sabores) || 1, de: vs.length ? Math.min(...vs) : null, ate: vs.length ? Math.max(...vs) : null };
   });
+
+  // O preço de cada sabor e de cada borda em cada tamanho, juntando os que custam igual.
+  const tamRows = (tamanhos as { id: string; nome: string }[] | null) ?? [];
+  const precoSabor = new Map(precos.map((p) => [`${p.tamanho_id}|${p.sabor_id}`, Number(p.preco)]));
+  const bordaLinhas = (bordaPrecos as { borda_id: string; tamanho_id: string; preco: number }[] | null) ?? [];
+  const bordaRows = (bordas as { id: string; nome: string }[] | null) ?? [];
+  const bordasPor = new Map(tamRows.map((t) => [t.id, new Set(bordasDoTamanho(bordaRows, bordaLinhas, t.id).map((b) => b.id))]));
+  const precosDosSabores = juntarPorPreco(saboresOk.map((s) => ({ nome: s.nome, precos: tamRows.map((t) => precoSabor.get(`${t.id}|${s.id}`) ?? null) })));
+  const precosDasBordas = juntarPorPreco(bordaRows.map((b) => ({
+    nome: b.nome, precos: tamRows.map((t) => (bordasPor.get(t.id)?.has(b.id) ? Number(bordaLinhas.find((p) => p.borda_id === b.id && p.tamanho_id === t.id)?.preco ?? 0) : null)),
+  })));
 
   const dados: DadosDaCasa = {
     nome: e.nome_curto?.trim() || e.nome?.trim() || "restaurante",
@@ -182,7 +197,7 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
       (doDiaRows as LinhaDoDia[] | null) ?? [], diaSP(agora), horaSPde(agora) >= ALMOCO_ACABA,
       (grupos as GrupoMarmita[] | null) ?? [], new Map(linhas.filter((i) => !i.combo).map((i) => [i.id, { nome: i.nome, preco: i.preco }])),
     ),
-    pizzas: tams.length ? { quando: quandoNoLink(pizzasCfg.horarios, hcfg.turnos), ligadas: pizzasCfg.disponivel, tamanhos: tams, sabores: saboresOk.map((s) => s.nome) } : null,
+    pizzas: tams.length ? { quando: quandoNoLink(pizzasCfg.horarios, hcfg.turnos), ligadas: pizzasCfg.disponivel, tamanhos: tams, sabores: precosDosSabores, bordas: precosDasBordas, emFalta: todosSabores.filter((s) => emFalta(s.em_falta_ate, agora)).map((s) => s.nome) } : null,
     daCasa: sabe.daCasa,
     jeito: sabe.jeito,
   };

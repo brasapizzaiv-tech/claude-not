@@ -23,9 +23,13 @@ import { FORMA_PIX_APP, registrarCobrancaApp } from "@/lib/delivery-pix";
 import { aceitarPedidoAuto, aceiteAutomaticoLigado } from "@/lib/delivery-aceite";
 import { foneCandidatos, foneDigitos } from "@/lib/telefone";
 import { moedaBR } from "@/lib/format";
+import { lerConfigPizzas, pizzasAgora } from "@/lib/pizzas-horario";
+import { bordasDoTamanho } from "@/lib/pizza-borda";
+import { emFalta } from "@/lib/sabor-em-falta";
+import { buscarTodas } from "@/lib/supabase/todas";
 import {
   acharNome, horariosPerto, lerHorario, normNome, resolverItens,
-  type DadosPedir, type EscolhaPedir, type FormaPedir, type PedidoIA, type ProdutoPedir, type Proposta,
+  type DadosPedir, type EscolhaPedir, type FormaPedir, type PedidoIA, type PizzaPedir, type ProdutoPedir, type Proposta,
 } from "@/lib/wpp-pedido";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -36,12 +40,39 @@ const emLinhas = (t: string | null | undefined) => (t ?? "").split("\n").map((l)
 
 type CfgDelivery = { aberto?: boolean | null; config?: unknown; tempo_preparo_min?: number | null };
 
+/**
+ * As pizzas à venda na hora `quando` (a do pedido: agora ou a agendada), como o
+ * link mostra: dentro do horário das pizzas, sem sabor em falta, e só o que tem
+ * preço naquele tamanho.
+ */
+export async function pizzasParaPedir(admin: Admin, emp: string, quando = Date.now()): Promise<PizzaPedir[]> {
+  const { data: cfg } = await admin.from("pdv_config").select("chave, valor").eq("empresa_id", emp).like("chave", "pizzas_%");
+  const config = lerConfigPizzas(Object.fromEntries(((cfg as { chave: string; valor: string }[] | null) ?? []).map((r) => [r.chave, r.valor])));
+  if (!pizzasAgora(config, quando)) return [];
+  const [{ data: tams }, { data: sabs }, precos, { data: bords }, { data: bPrecos }] = await Promise.all([
+    admin.from("pdv_pizza_tamanhos").select("id, nome, max_sabores").eq("empresa_id", emp).order("ordem"),
+    admin.from("pdv_pizza_sabores").select("id, nome, em_falta_ate").eq("ativo", true).eq("empresa_id", emp).order("ordem").limit(1000),
+    buscarTodas<{ sabor_id: string; tamanho_id: string; preco: number }>((de, ate) => admin.from("pdv_pizza_sabor_precos").select("sabor_id, tamanho_id, preco").eq("empresa_id", emp).order("sabor_id").order("tamanho_id").range(de, ate)),
+    admin.from("pdv_pizza_bordas").select("id, nome").eq("ativo", true).eq("empresa_id", emp).order("ordem").limit(200),
+    admin.from("pdv_pizza_borda_precos").select("borda_id, tamanho_id, preco").eq("empresa_id", emp).limit(1000),
+  ]);
+  const sabores = ((sabs as { id: string; nome: string; em_falta_ate: string | null }[] | null) ?? []).filter((s) => !emFalta(s.em_falta_ate));
+  const bordas = (bords as { id: string; nome: string }[] | null) ?? [];
+  const precosBorda = (bPrecos as { borda_id: string; tamanho_id: string; preco: number }[] | null) ?? [];
+  const preco = new Map(precos.map((p) => [`${p.tamanho_id}|${p.sabor_id}`, Number(p.preco) || 0]));
+  return ((tams as { id: string; nome: string; max_sabores: number | null }[] | null) ?? []).map((t) => ({
+    id: t.id, nome: t.nome.trim(), maxSabores: Math.max(1, Number(t.max_sabores) || 1),
+    sabores: sabores.map((s) => ({ id: s.id, nome: s.nome.trim(), preco: preco.get(`${t.id}|${s.id}`) ?? 0 })).filter((s) => s.preco > 0),
+    bordas: bordasDoTamanho(bordas, precosBorda, t.id).map((b) => ({ id: b.id, nome: b.nome.trim(), preco: Number(precosBorda.find((p) => p.borda_id === b.id && p.tamanho_id === t.id)?.preco ?? 0) })),
+  })).filter((t) => t.sabores.length > 0);
+}
+
 /** O que dá para anotar HOJE: marmitas com o cardápio do dia publicado e itens sem escolha à venda agora. */
 export async function dadosParaPedir(admin: Admin, emp: string, agora = Date.now()): Promise<DadosPedir & { cfg: CfgDelivery | null; /** Dias marcados "Fechado" em Feriados. */ fechados: Map<string, string> }> {
   // As opções das marmitas seguem o cardápio do dia (mesma chamada que o link faz ao abrir).
   try { await garantirMarmitasDeHoje(admin, emp); } catch { /* segue com o que está no cadastro */ }
   const hoje = diaSP(agora);
-  const [{ data: cats }, { data: itens }, { data: grupos }, { data: formas }, { data: cfg }, { data: dia }, fechados] = await Promise.all([
+  const [{ data: cats }, { data: itens }, { data: grupos }, { data: formas }, { data: cfg }, { data: dia }, fechados, pizzas] = await Promise.all([
     admin.from("pdv_categorias").select("nome, horarios, canal_app, disponivel").eq("empresa_id", emp),
     admin.from("pdv_itens").select("id, nome, categoria, preco, promo_preco, horarios, combo, por_kg").eq("ativo", true).eq("canal_app", true).eq("disponivel", true).eq("empresa_id", emp).order("ordem", { nullsFirst: false }).order("nome").limit(1000),
     admin.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem, cardapio_fonte, cardapio_marmita").eq("empresa_id", emp).order("ordem").limit(1000),
@@ -49,6 +80,7 @@ export async function dadosParaPedir(admin: Admin, emp: string, agora = Date.now
     admin.from("delivery_config").select("aberto, config, tempo_preparo_min").eq("empresa_id", emp).maybeSingle(),
     admin.from("cardapio_dia").select("proteinas, carboidratos, marmitas").eq("empresa_id", emp).eq("data", hoje).eq("publicado", true).maybeSingle(),
     fechadosDoDelivery(admin, emp, agora),
+    pizzasParaPedir(admin, emp, agora),
   ]);
 
   const catRows = (cats as { nome: string; horarios: Horarios; canal_app: boolean | null; disponivel: boolean | null }[] | null) ?? [];
@@ -116,7 +148,7 @@ export async function dadosParaPedir(admin: Admin, emp: string, agora = Date.now
     ...doApp.filter((f) => f.nome !== FORMA_PIX_APP),
   ];
   const c = (cfg as CfgDelivery | null) ?? null;
-  return { produtos, formas: listaFormas, cidades: lerCidades(c?.config), cfg: c, fechados };
+  return { pizzas, produtos, formas: listaFormas, cidades: lerCidades(c?.config), cfg: c, fechados };
 }
 
 /** geo.taxaCheia = a taxa do endereço antes da promoção da tele (o núcleo aplica a promoção por conta própria ao criar). */
@@ -135,7 +167,7 @@ export async function montarProposta(admin: Admin, emp: string, p: PedidoIA, que
   const cfg = dados.cfg;
   if (cfg && cfg.aberto === false) return { ok: false, mensagem: "Os pedidos estão fechados agora. Assim que a casa abrir de novo eu anoto." };
 
-  const res = resolverItens(p.itens, dados.produtos);
+  const res = resolverItens(p.itens, dados.produtos, dados.pizzas);
   if (!res.ok) return res;
   if (p.tipo !== "entrega" && p.tipo !== "retirada") return { ok: false, mensagem: "É para entrega ou para retirar no balcão?" };
 
@@ -170,6 +202,11 @@ export async function montarProposta(admin: Admin, emp: string, p: PedidoIA, que
         : `Estamos fechados agora${textoAbertura(estado) ? `: ${textoAbertura(estado)}` : ""}.` };
     }
     quando = `agora (${p.tipo === "retirada" ? "pronto para retirar" : "entrega"} em média em ${tempo} min)`;
+  }
+
+  // Agendado: a pizza tem que estar à venda naquela hora, não só agora (a mesma regra do link).
+  if (agendadoPara && res.linhas.some((l) => l.kind === "pizza") && (await pizzasParaPedir(admin, emp, Date.parse(agendadoPara))).length === 0) {
+    return { ok: false, mensagem: `Para as ${horario} não temos pizza. Quer outro horário?` };
   }
 
   if (p.tipo === "entrega" && entregaBloqueada(cfg?.config, agendadoPara, agora)) {

@@ -191,10 +191,10 @@ test("instruções: sem o interruptor o texto é o de sempre; com ele, ela anota
   const com = instrucoesAtendente("Brasa", { anotaPedido: true });
   assert.ok(!com.includes("Você não anota pedido na conversa"));
   assert.match(com, /Você anota pedido pela conversa, mas só do que está no bloco "Pedido pela conversa"/);
-  assert.match(com, /Nunca escreva total, taxa de entrega nem "pedido confirmado"/);
+  assert.match(com, /Nunca escreva o total do pedido, a taxa de entrega nem "pedido confirmado"/);
   assert.match(com, /"confirmar": a última mensagem da loja é o resumo/);
   assert.match(com, /termine com: "Se estiver tudo certo, responda \*SIM\* para eu confirmar\."/);
-  assert.match(com, /Marmita você anota pela conversa/);
+  assert.match(com, /Marmita e pizza você anota pela conversa/);
   assert.match(com, /"pedido": o que está em "Anotando um pedido"/);
 });
 
@@ -208,4 +208,51 @@ test("o bloco do pedido entra na conversa antes das mensagens; o limite de respo
   const base = { rascunho: { assunto: "fazer_pedido", acao: "responder", resposta: "oi" }, vez: { ateEm: agora - 60_000, aberta: true }, conversa: daIA, agora, assuntos: ["fazer_pedido"], avisaEspera: false };
   assert.equal(decidirEnvio(base).enviar, false);
   assert.equal(decidirEnvio({ ...base, maxEnvios: MAX_ENVIOS_DIA_PEDIDO }).enviar, true);
+});
+
+// 18/12/2026: a cliente escolheu a pizza inteira pela conversa e a atendente só sabia mandar o link.
+const op = (id, nome, preco) => ({ id, nome, preco });
+const PIZZAS = [
+  { id: "broto", nome: "Pizza Broto 25cm", maxSabores: 1, sabores: [op("cal", "Calabresa com Cebola", 62)], bordas: [] },
+  { id: "grande", nome: "Pizza Grande 35cm", maxSabores: 3,
+    sabores: [op("lom", "Lombo Canadense", 86), op("abx", "Lombo com Abacaxi", 86), op("4q", "Quatro Queijos", 86), op("fc", "Frango com Catupiry", 86), op("bac", "Bacon", 86)],
+    bordas: [op("bc", "Borda de Catupiry", 15), op("bmc", "Borda Milho Catupiry", 15), op("bv", "Borda Vulcão Catupiry", 25)] },
+];
+const pizza = (o) => ({ produto: "Pizza Grande 35cm", qtd: 1, pratos: [], carnes: [], outras: [], sabores: [], borda: "", obs: "", ...o });
+
+test("pizza pela conversa: tamanho, três sabores e borda viram a linha do pedido", () => {
+  const r = resolverItens([pizza({ sabores: ["lombo canadense", "quatro queijos", "frango com catupiry"], borda: "borda de catupiry" }), item({ produto: "coca", pratos: [] })], PRODUTOS, PIZZAS);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.linhas[0], { kind: "pizza", tamanhoId: "grande", saborIds: ["lom", "4q", "fc"], bordaId: "bc", qtd: 1 });
+  assert.equal(r.linhas[1].kind, "item");
+  assert.deepEqual(r.itens[0].partes, [{ titulo: "Sabores", nomes: ["Lombo Canadense", "Quatro Queijos", "Frango com Catupiry"] }, { titulo: "Borda", nomes: ["Catupiry (+R$ 15,00, já no preço)"] }]);
+  const g = resolverItens([pizza({ produto: "grande", sabores: ["Bacon"], borda: "catupiry", qtd: 2 })], PRODUTOS, PIZZAS);
+  assert.deepEqual([g.linhas[0].bordaId, g.linhas[0].qtd], ["bc", 2]);
+  for (const b of ["", "sem borda", "borda normal", "não"]) assert.equal(resolverItens([pizza({ sabores: ["Bacon"], borda: b })], PRODUTOS, PIZZAS).linhas[0].bordaId, null, b);
+});
+
+test("pizza pela conversa: na dúvida pergunta, nunca troca o sabor", () => {
+  const msg = (o) => { const r = resolverItens([pizza(o)], PRODUTOS, PIZZAS); assert.equal(r.ok, false); return r.mensagem; };
+  assert.match(msg({ produto: "pizza", sabores: ["Bacon"] }), /Qual o tamanho da pizza\? Temos Pizza Broto 25cm ou Pizza Grande 35cm/);
+  assert.match(msg({}), /Quais sabores você quer na Pizza Grande 35cm\? Dá para escolher até 3/);
+  assert.match(msg({ sabores: ["lombo"] }), /pode ser Lombo Canadense ou Lombo com Abacaxi/);
+  assert.match(msg({ sabores: ["Frango com Bacon"] }), /não temos o sabor "Frango com Bacon"/, "não vira Bacon");
+  assert.match(msg({ sabores: ["Lombo Canadense", "Bacon", "Quatro Queijos", "Frango com Catupiry"] }), /até 3 sabores, e você escolheu 4/);
+  assert.match(msg({ sabores: ["Bacon"], borda: "cheddar" }), /Não temos a borda "cheddar".*Borda de Catupiry/);
+  assert.match(msg({ produto: "Pizza Broto 25cm", sabores: ["calabresa"], borda: "catupiry" }), /não tem borda recheada/);
+  // Fora do horário das pizzas a lista vem vazia: não anota.
+  assert.match(resolverItens([pizza({ sabores: ["Bacon"] })], PRODUTOS).mensagem, /Não consigo anotar "Pizza Grande 35cm"/);
+});
+
+test("resumo guardado antes da pizza (sem sabores nem borda) continua valendo", () => {
+  const { sabores: _s, borda: _b, ...velho } = pizza({ produto: "coca" });
+  assert.equal(resolverItens([velho], PRODUTOS, PIZZAS).ok, true);
+  assert.deepEqual([_s, _b], [[], ""]);
+});
+
+test("o bloco do pedido diz como anotar a pizza", () => {
+  const t = montarBlocoPedir({ produtos: [], pizzas: PIZZAS, formas: [], cidades: [] });
+  assert.match(t, /- Pizza Broto 25cm: 1 sabor, sem borda recheada\./);
+  assert.match(t, /- Pizza Grande 35cm: de 1 a 3 sabores, borda recheada se o cliente quiser\./);
+  assert.match(t, /O resto do cardápio \(combo e/);
 });

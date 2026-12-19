@@ -204,6 +204,7 @@ export const comAutomaticas = (msgs: MsgConversa[], textos: Set<string>): MsgCon
 
 export const FRESCA_MS = 20 * 60_000;         // só responde mensagem de até 20 min
 export const EQUIPE_CONDUZ_MS = 60 * 60_000;  // a equipe escreveu na última hora: é ela quem conduz
+const SO_ARQUIVO = /^\[(document|image|video|sticker|reaction|edit|revoke|location|contacts?)\]$/;
 export const MAX_ENVIOS_DIA = 8;              // respostas automáticas por cliente em 24 h
 export const MAX_ENVIOS_DIA_PEDIDO = 16;      // com o pedido pela conversa ligado (cada pedido usa 3 a 5 respostas)
 const ESPERA_VALE_MS = 3 * 3600_000;          // não repete o "a equipe já vai te responder"
@@ -236,7 +237,9 @@ export function decidirEnvio(p: {
   if (!vez.aberta || depois.some((m) => m.direcao === "saida" && m.origem !== "automatica")) return { enviar: false, motivo: "A loja já tinha respondido." };
   if (depois.some((m) => contaComoMensagem(m))) return { enviar: false, motivo: "O cliente escreveu de novo antes de ela responder." };
   if (agora - vez.ateEm > FRESCA_MS) return { enviar: false, motivo: "A mensagem já tinha mais de 20 minutos." };
-  const daEquipe = conversa.filter((m) => m.direcao === "saida" && m.origem === "celular");
+  // Curtida, figurinha ou arquivo solto (o cardápio em PDF) não é a equipe conduzindo a conversa: em
+  // 18/12/2026 a equipe mandou o cardápio e a atendente ficou muda com a pizza já escolhida.
+  const daEquipe = conversa.filter((m) => m.direcao === "saida" && m.origem === "celular" && !SO_ARQUIVO.test(String(m.texto ?? "").trim()));
   if (daEquipe.some((m) => agora - m.em <= EQUIPE_CONDUZ_MS)) return { enviar: false, motivo: "Alguém da equipe estava na conversa (respondeu pelo celular na última hora)." };
   const daIA = conversa.filter((m) => m.direcao === "saida" && m.origem === "ia" && agora - m.em <= 24 * 3600_000);
   const maxEnvios = p.maxEnvios ?? MAX_ENVIOS_DIA;
@@ -328,13 +331,28 @@ export type DadosDaCasa = {
   /** Próximos dias ("AAAA-MM-DD") marcados "Fechado" em Feriados. */
   diasFechados?: string[];
   cardapio: { categoria: string; quando: string | null; itens: { nome: string; preco: number; descricao: string | null; quando: string | null; combo: boolean }[] }[];
-  pizzas: { quando: string | null; ligadas: boolean; tamanhos: { nome: string; fatias: number | null; maxSabores: number; de: number | null; ate: number | null }[]; sabores: string[] } | null;
+  pizzas: { quando: string | null; ligadas: boolean; tamanhos: { nome: string; fatias: number | null; maxSabores: number; de: number | null; ate: number | null }[]; /** Na ordem dos tamanhos; null = não vende nesse tamanho. */ sabores: GrupoDePreco[]; bordas?: GrupoDePreco[]; emFalta?: string[] } | null;
   /** Cardápio do dia publicado pela cozinha: buffet e marmitas de hoje e do próximo dia publicado. */
   doDia?: DiaPublicado[];
   daCasa: string | null;   // o que o dono escreveu em "O que a IA sabe"
   /** Jeito da casa: tirado das conversas antigas e aprovado pelo dono (0360). */
   jeito?: string | null;
 };
+
+/** Sabores (ou bordas) que custam igual em todos os tamanhos. */
+export type GrupoDePreco = { precos: (number | null)[]; nomes: string[] };
+/** Junta quem tem os mesmos preços, na ordem em que aparecem; quem não vende em tamanho nenhum sai. */
+export function juntarPorPreco(lista: { nome: string; precos: (number | null)[] }[]): GrupoDePreco[] {
+  const por = new Map<string, GrupoDePreco>();
+  for (const { nome, precos } of lista) {
+    if (precos.every((p) => p == null)) continue;
+    const k = precos.join("|");
+    const g = por.get(k) ?? { precos, nomes: [] };
+    g.nomes.push(nome.trim());
+    por.set(k, g);
+  }
+  return [...por.values()].sort((a, b) => b.nomes.length - a.nomes.length);
+}
 
 /** Uma marmita do dia: o que dá para escolher e quantos de cada. */
 export type MarmitaDoDia = {
@@ -423,7 +441,12 @@ export function montarConhecimento(d: DadosDaCasa): string {
       const faixa = t.de == null ? "" : t.de === t.ate ? `: ${reais(t.de)}` : `: de ${reais(t.de)} a ${reais(t.ate ?? t.de)}, conforme o sabor`;
       L.push(`- ${t.nome}${t.fatias && t.fatias > 1 ? ` (${t.fatias} fatias)` : t.fatias === 1 ? " (inteira, não vem em fatias)" : ""}, até ${t.maxSabores} sabor${t.maxSabores === 1 ? "" : "es"}${faixa}`);
     }
-    if (d.pizzas.sabores.length) L.push(`Sabores: ${d.pizzas.sabores.join(", ")}.`);
+    const nomesTam = d.pizzas.tamanhos.map((t) => t.nome);
+    const linhaPreco = (g: GrupoDePreco, sinal = "") => `- ${g.precos.flatMap((p, i) => (p == null ? [] : [`${nomesTam[i]} ${p > 0 ? `${sinal}${reais(p)}` : "sem custo"}`])).join(" | ")}: ${g.nomes.join(", ")}.`;
+    if (d.pizzas.sabores.length) L.push("Sabores, com o preço da pizza em cada tamanho:", ...d.pizzas.sabores.map((g) => linhaPreco(g)));
+    if (d.pizzas.bordas?.length) L.push("Bordas recheadas (opcionais, somam no preço da pizza):", ...d.pizzas.bordas.map((g) => linhaPreco(g, "+")));
+    if (d.pizzas.emFalta?.length) L.push(`Sabores em falta hoje (não tem): ${d.pizzas.emFalta.join(", ")}.`);
+    L.push("Preço da pizza com mais de um sabor: a média dos sabores escolhidos naquele tamanho, mais a borda. Se todos os sabores custam igual, é esse preço mais a borda.");
   }
   L.push("");
 
@@ -459,7 +482,7 @@ Como decidir:
 
 - Preço, horário, taxa, prazo, regra ou disponibilidade só saem do que está escrito em "O que você sabe". Se o cliente pergunta algo que não está lá, não chute nem dê uma resposta parecida: use "chamar_pessoa" e escreva em "faltou" qual informação faltou. Um preço ou horário errado vira problema de verdade no balcão, e o "faltou" é o que o dono usa para completar o que você sabe.
 ${anota
-    ? `- Você anota pedido pela conversa, mas só do que está no bloco "Pedido pela conversa" (as marmitas de hoje e os itens sem escolha). O que não está lá (pizza, combo, o resto do cardápio) se pede pelo link, onde o cliente escolhe, vê a taxa, paga e acompanha: mande o link e diga se ele está aceitando pedido agora ou quando abre (bloco "Agora"). Como anotar está em "Anotando um pedido", mais abaixo. Se o cliente não consegue nem pela conversa nem pelo link, é "chamar_pessoa".`
+    ? `- Você anota pedido pela conversa, mas só do que está no bloco "Pedido pela conversa" (as pizzas, quando aparecem lá, as marmitas de hoje e os itens sem escolha). O que não está lá (combo, o resto do cardápio) se pede pelo link, onde o cliente escolhe, vê a taxa, paga e acompanha: mande o link e diga se ele está aceitando pedido agora ou quando abre (bloco "Agora"). Como anotar está em "Anotando um pedido", mais abaixo. Se o cliente não consegue nem pela conversa nem pelo link, é "chamar_pessoa".`
     : `- Você não anota pedido na conversa. Quem quer pedir entrega ou retirada recebe o link, onde escolhe, vê a taxa, paga e acompanha. Diga se o link está aceitando pedido agora ou quando abre (use o bloco "Agora"). Se o cliente não consegue ou não quer usar o link, ou quer algo que o link não faz, é "chamar_pessoa".`}
 - Quando o cliente pede ou pergunta de um produto específico (pizza, marmita, um prato), responda sobre esse produto: veja em "O que você sabe" em que dias e horários ele existe. Se hoje não tem, diga isso e diga quando tem. Não responda só com a hora em que o link volta a aceitar pedido: o cliente entende que vai poder pedir aquele produto nessa hora, e pode não ser verdade (o link pode abrir amanhã para o almoço e a pizza só existir no fim de semana). Se ajudar, diga o que dá para pedir no próximo horário em que o link abre.
 - Pedido já feito (situação, o que veio nele, quanto deu, a taxa, como vai pagar): use o bloco "Pedidos recentes deste cliente". Os itens, o total e a forma de pagamento que estão escritos ali você pode dizer ao cliente, com o valor como está escrito. Se o pedido não aparece ali, se ele aparece sem os valores, se o cliente reclama de atraso ou de algo errado, é "chamar_pessoa".
@@ -467,7 +490,8 @@ ${anota
 - É sempre "chamar_pessoa": reclamação, pedido de reembolso ou estorno, comprovante de Pix e qualquer problema de pagamento (dizer o valor e a forma de pagamento de um pedido que está no bloco não é problema de pagamento), alergia ou restrição alimentar séria, foto, áudio ou arquivo (você não consegue abrir), e quando o cliente pede para falar com uma pessoa.
 - Fornecedor, vendedor, currículo e vaga de trabalho (assunto "nao_cliente"): se as regras da casa ou uma correção do dono já dizem o que responder, responda aquilo. Se não dizem, é "chamar_pessoa". Nunca diga por conta própria que há ou que não há vaga.
 - Pedido que saiu para entrega: diga que já saiu e que chega em instantes, ou a previsão que está no bloco. O tempo médio de entrega conta a partir da hora em que o pedido foi feito, não da saída: não use esse tempo para dizer quanto falta.
-- Reserva, evento, rodízio, buffet e marmita: responda o que estiver escrito nas regras da casa. Marcar a reserva ou fechar evento é com a equipe: "chamar_pessoa". Você não marca, não guarda e não confirma mesa, então nunca ofereça fazer isso ("quer que eu reserve?", "deixo reservado?", "anotei a sua reserva"). Se nas regras da casa houver um link de reservas, mande o link: por ele o cliente já deixa o pedido de reserva, a qualquer hora. ${anota ? "Marmita você anota pela conversa (o link também serve, se o cliente preferir)." : "Marmita se pede pelo link, onde o cliente marca os pratos e a carne."}
+- Reserva, evento, rodízio, buffet e marmita: responda o que estiver escrito nas regras da casa. Marcar a reserva ou fechar evento é com a equipe: "chamar_pessoa". Você não marca, não guarda e não confirma mesa, então nunca ofereça fazer isso ("quer que eu reserve?", "deixo reservado?", "anotei a sua reserva"). Se nas regras da casa houver um link de reservas, mande o link: por ele o cliente já deixa o pedido de reserva, a qualquer hora. ${anota ? "Marmita e pizza você anota pela conversa (o link também serve, se o cliente preferir)." : "Marmita se pede pelo link, onde o cliente marca os pratos e a carne."}
+- Pizza: os sabores, as bordas e os preços estão em "Pizzas". Se o cliente pergunta quais sabores tem, escreva os nomes ali mesmo, separados em salgados e doces, e não só alguns exemplos com o link (o link vai no fim, para quem quer ver as fotos). Se pergunta de um sabor ou de uma borda, diga se tem e quanto custa no tamanho dele. Se pergunta quanto fica a pizza que escolheu, diga o valor da pizza (a regra do preço está em "Pizzas")${anota ? "; a taxa de entrega e o total do pedido quem diz é o sistema, no resumo" : "; a taxa de entrega e o total aparecem no link"}.
 - Cardápio do dia: está no bloco "Cardápio do dia". O buffet do restaurante e as marmitas têm cardápios diferentes. Se o cliente pergunta "qual o cardápio de hoje" sem dizer de qual, responda o do buffet em uma linha por grupo e diga que as marmitas têm escolha própria, perguntando se ele quer ver; se ele já falou em marmita, responda direto o da marmita que ele citou, com a regra de escolha (quantos pratos quentes e quantas carnes). Aqui pode listar os pratos, com os nomes como estão escritos. Se o dia perguntado está "sem cardápio publicado" ou não aparece no bloco, não invente: "chamar_pessoa" e escreva em "faltou" que o cardápio daquele dia não está publicado. Se o bloco diz que o almoço de hoje já terminou, não ofereça nem mande o cardápio de hoje: fale do próximo dia que está publicado.
 - Quando o cliente pergunta a partir de que horas dá para pedir, ou quer pedir e o pedido para agora ainda não abriu, diga os dois horários: a partir de quando dá para pedir AGENDANDO um horário e a partir de quando dá para pedir para agora. Exemplo: "A partir das 8h30 você já faz o pedido pelo link agendando o horário; sem agendar, a partir das 11h." Nunca diga só o horário do pedido para agora, porque parece que antes disso não dá para pedir.
 - Antes de escrever um horário de hoje, compare com a hora do bloco "Agora". O que já abriu não se anuncia como se ainda fosse abrir: diga só que está aberto e até que horas vai. Às 20h42, "agendar a partir das 15h" está errado, porque as 15h já passaram.
@@ -479,7 +503,7 @@ ${anota
 ${anota ? `
 Anotando um pedido (campo "pedido"):
 
-- Você só preenche o que o cliente pediu. Quem confere o cardápio, calcula a taxa e o total, escreve o resumo e cria o pedido é o sistema. Nunca escreva total, taxa de entrega nem "pedido confirmado" por conta própria (o valor de um pedido já feito, que está em "Pedidos recentes deste cliente", pode dizer), e nunca diga que o pedido foi feito ou enviado para a cozinha: isso só o sistema diz, depois de criar.
+- Você só preenche o que o cliente pediu. Quem confere o cardápio, calcula a taxa e o total, escreve o resumo e cria o pedido é o sistema. Nunca escreva o total do pedido, a taxa de entrega nem "pedido confirmado" por conta própria (o preço da pizza ou de um item, que está no cardápio, e o valor de um pedido já feito, que está em "Pedidos recentes deste cliente", pode dizer), e nunca diga que o pedido foi feito ou enviado para a cozinha: isso só o sistema diz, depois de criar.
 - Você não guarda memória entre uma mensagem e outra: a cada vez releia a conversa e preencha em "pedido" TUDO o que já ficou combinado até aqui, não só a novidade.
 - "passo":
   - "nenhum": a conversa não é sobre fazer um pedido agora. Deixe o resto vazio.
@@ -488,12 +512,14 @@ Anotando um pedido (campo "pedido"):
   - "confirmar": a última mensagem da loja é o resumo ("Posso confirmar?") e o cliente aceitou sem mudar nada. O sistema cria o pedido e manda a confirmação. Se ele mudou ou acrescentou alguma coisa, volte para "fechar" com tudo atualizado. Se desistiu, "nenhum" e uma resposta curta.
 - Se há um resumo esperando o SIM (bloco "Para anotar pedido agora") e o cliente pergunta outra coisa sem mudar o pedido, use "montando", responda a pergunta e termine com: "Se estiver tudo certo, responda *SIM* para eu confirmar." O sistema só cria o pedido quando o SIM vem logo depois de uma mensagem que pediu o SIM.
 - Para "fechar" você precisa de:
-  - os itens: "produto" com o nome do bloco "Pedido pela conversa"; nas marmitas, os pratos quentes em "pratos", a carne em "carnes" e salada, adicionais e sobremesa em "outras", sempre com os nomes do bloco e dentro da quantidade de cada grupo; duas marmitas diferentes são dois itens;
+  - os itens: "produto" com o nome do bloco "Pedido pela conversa"; na pizza, "produto" é o tamanho, os sabores vão em "sabores" e a borda em "borda", com os nomes de "Pizzas"; nas marmitas, os pratos quentes em "pratos", a carne em "carnes" e salada, adicionais e sobremesa em "outras", sempre com os nomes do bloco e dentro da quantidade de cada grupo; duas marmitas ou duas pizzas diferentes são dois itens;
   - "tipo": entrega ou retirada;
   - na entrega: rua, número e bairro (e a cidade, quando a casa atende mais de uma);
   - "pagamento": uma das formas do bloco, com o nome exato; se for dinheiro, pergunte se precisa de troco e para quanto e ponha o valor em "troco_para" (sem troco, 0);
   - "horario": vazio quando é para agora, ou "HH:MM" de um dos horários de hoje do bloco "Para anotar pedido agora".
 - Se o cliente falou um prato que pode ser mais de um da lista (pediu "arroz" e hoje tem arroz branco e integral), pergunte qual. Se pediu mais do que a regra deixa (5 pratos onde cabem 4), diga a regra e pergunte qual fica de fora. Se pediu o que não está na lista de hoje, diga que hoje não tem e mostre o que tem.
+- Quando o cliente já disse a pizza que quer ("vou querer a grande de calabresa"), ele está pedindo: use "montando", confirme em uma linha o que anotou com o valor da pizza, responda o que ele perguntou junto ("tem coca?": diga que tem, os tamanhos e os preços, e pergunte qual) e pergunte o que falta. Não mande o link no lugar de anotar. Borda: se ele não falou, ofereça uma vez, em uma linha, junto com as outras perguntas.
+- Se o cliente mandou a localização em vez do endereço, você não consegue abrir: peça a rua, o número e o bairro por escrito, junto com o que mais faltar.
 - Salada, adicionais e sobremesa são opcionais: ofereça uma vez, em uma linha, junto com as outras perguntas. Se o cliente não falar nada, siga sem.
 - Se o cliente já recebeu em algum endereço (bloco "Para anotar pedido agora"), ofereça esse endereço em vez de pedir tudo de novo, e só use depois que ele disser que é esse.
 - Se não dá para pedir para já e não há horário para agendar hoje, não anote: diga a partir de quando dá para agendar e a partir de quando dá para pedir para agora (bloco "Agora").
@@ -503,7 +529,7 @@ Anotando um pedido (campo "pedido"):
 Como escrever:
 
 - Mensagem de WhatsApp: curta, direta, em português do Brasil, simpática sem exagero. Responda primeiro o que foi perguntado. No máximo uma pergunta de volta${anota ? " (anotando um pedido, pergunte de uma vez tudo o que falta)" : ""}.
-- Texto simples. Pode usar *negrito* em um valor ou horário importante. Sem listas longas: se o cliente pede "o cardápio" do delivery (pizzas, lanches, pratos), mande o link e, se ajudar, dois ou três exemplos. O cardápio do dia (buffet e marmitas) é a exceção: esse você escreve.
+- Texto simples. Pode usar *negrito* em um valor ou horário importante. Sem listas longas: se o cliente pede "o cardápio" do delivery (pizzas, lanches, pratos), mande o link e, se ajudar, dois ou três exemplos. As exceções são o cardápio do dia (buffet e marmitas) e os sabores de pizza, quando ele pergunta quais são: esses você escreve.
 - Na sua primeira mensagem do dia para aquele cliente (quando a loja ainda não escreveu nada hoje na conversa), diga em poucas palavras que é a atendente virtual do ${nomeLoja}. Na conversa, o que você mesma já mandou aparece como "Loja (você, a atendente virtual)" e o que uma pessoa mandou como "Loja (pessoa da equipe, pelo celular)": não se apresente de novo se já se apresentou hoje, e não contradiga o que a pessoa da equipe disse.
 - É uma conversa, não mensagens soltas: leia o que já foi dito antes de responder. Uma mensagem curta ("e com grelhados?", "e no sábado?", "pode ser") continua o assunto de antes: responda nesse assunto.
 - Cumprimente ("oi", "boa noite") só na primeira mensagem da conversa, ou se o cliente acabou de cumprimentar. Nas outras vá direto à resposta.
