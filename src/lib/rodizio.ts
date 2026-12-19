@@ -31,6 +31,8 @@ export const MESAS_PULADAS: readonly number[] = [13];
 export const mesaExiste = (n: number) => Number.isInteger(n) && n >= 1 && n <= MESAS_MAX && !MESAS_PULADAS.includes(n);
 export const ESPERA_ALERTA_MIN = 8;      // pendente há mais que isso fica vermelho
 export const PRONTO_SOME_SEG = 90;       // "pronto" some da TV depois disso
+export const PEDIDO_ABERTO_MAX_H = 10;   // aberto há mais que isso sai das TVs
+export const VIRADA_DIA_H = 5;           // às 5h (Brasília) o que ficou da noite sai das TVs
 export const CARDS_POR_COLUNA = 7;       // cabe na TV sem rolar (cartão medido em vh)
 
 export const FRACAO_ROTULO: Record<FracaoRodizio, string> = {
@@ -49,6 +51,17 @@ export const STATUS_COR: Record<StatusRodizio, { fundo: string; borda: string; t
   pronto:   { fundo: "#1c2e20", borda: "#7ec98a", texto: "#c3e6c9", rotulo: "PRONTO" },
   cancelado:{ fundo: "#2b211b", borda: "#57463b", texto: "#9b8878", rotulo: "CANCELADO" },
 };
+
+// Pedido aberto feito antes disto foi esquecido (ninguém marcou "Pronto") e não
+// prende mais as TVs no quadro. Vale o limite mais recente entre 10 h atrás e a
+// última virada do dia: só com as 10 h, uma pizza das 23h de sexta segurava a
+// TV até as 9h de sábado, bem na hora do cardápio (19/12/2026).
+export function abertoDesdeTv(agora = Date.now()): string {
+  const DIA = 86400000;
+  const corte = (VIRADA_DIA_H + 3) * 3600000; // Brasília = UTC−3, sem horário de verão
+  const virada = Math.floor((agora - corte) / DIA) * DIA + corte;
+  return new Date(Math.max(virada, agora - PEDIDO_ABERTO_MAX_H * 3600000)).toISOString();
+}
 
 // Minutos desde uma data.
 export function minutosDesde(iso: string, agora = Date.now()): number {

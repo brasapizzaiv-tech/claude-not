@@ -1,7 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { empresaAtualId } from "@/lib/empresa";
-import type { PedidoRodizio } from "@/lib/rodizio";
-import { PEDIDO_ABERTO_MAX_H } from "@/lib/rodizio-server";
+import { abertoDesdeTv, type PedidoRodizio } from "@/lib/rodizio";
 import { ehGrelhado, numeroDaMesa, PRONTO_SAIDA_SEG, type DadosSaida, type GrelhadoSemMesa, type MesaSaida } from "@/lib/saida-rodizio";
 
 // Tudo que a TV da saída mostra, numa consulta (cliente administrativo: a TV
@@ -11,7 +10,7 @@ export async function dadosSaida(): Promise<DadosSaida> {
   const empresaId = await empresaAtualId().catch(() => null);
   const agora = Date.now();
   const prontoDesde = new Date(agora - (PRONTO_SAIDA_SEG + 15) * 1000).toISOString();
-  const abertoDesde = new Date(agora - PEDIDO_ABERTO_MAX_H * 3600 * 1000).toISOString();
+  const abertoDesde = abertoDesdeTv(agora);
 
   let qCom = admin.from("pdv_comandas").select("id, numero, mesa, obs_mesa, atencao_mesa, atencao_mesa_em").eq("status", "aberta").limit(1000);
   let qRod = admin.from("pdv_itens").select("id, nome").ilike("categoria", "rod%zio");
