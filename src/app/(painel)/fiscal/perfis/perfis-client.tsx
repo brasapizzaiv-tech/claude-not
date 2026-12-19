@@ -6,17 +6,20 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { salvarPerfilFiscal, excluirPerfilFiscal, definirPerfilCategoria, definirPerfilItem } from "../actions";
 import { Janela } from "@/components/janela";
+import type { Oficial } from "@/lib/fiscal/reforma";
+import { ReformaDoPerfil } from "./reforma-do-perfil";
 
-export type Perfil = { id: string; nome: string; ncm: string | null; cest: string | null; cfop: string; csosn: string; origem: string; unidade: string; pis_cst: string; cofins_cst: string; homologado: boolean; obs: string | null; ativo: boolean; is_cst: string | null; is_classificacao: string | null; is_aliquota: number | null; ibs_cbs_cst: string | null; ibs_cbs_classificacao: string | null; ibs_uf_aliquota: number | null; ibs_mun_aliquota: number | null; cbs_aliquota: number | null };
+export type Perfil = { id: string; nome: string; ncm: string | null; cest: string | null; cfop: string; csosn: string; origem: string; unidade: string; pis_cst: string; cofins_cst: string; homologado: boolean; obs: string | null; ativo: boolean; is_cst: string | null; is_classificacao: string | null; ibs_cbs_cst: string | null; ibs_cbs_classificacao: string | null; c_ativ_sn: string };
+export type Oficiais = { classes: Oficial[]; csts: Oficial[]; atividades: Oficial[] };
 export type Categoria = { id: string; nome: string; perfil_fiscal_id: string | null };
 export type ItemCard = { id: string; nome: string; categoria: string | null; perfil_fiscal_id: string | null };
 
 const inputCls =
   "rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
 
-const VAZIO: Omit<Perfil, "id" | "ativo"> = { nome: "", ncm: "", cest: "", cfop: "5102", csosn: "102", origem: "0", unidade: "UN", pis_cst: "49", cofins_cst: "49", homologado: false, obs: "", is_cst: "", is_classificacao: "", is_aliquota: null, ibs_cbs_cst: "", ibs_cbs_classificacao: "", ibs_uf_aliquota: null, ibs_mun_aliquota: null, cbs_aliquota: null };
+const VAZIO: Omit<Perfil, "id" | "ativo"> = { nome: "", ncm: "", cest: "", cfop: "5102", csosn: "102", origem: "0", unidade: "UN", pis_cst: "49", cofins_cst: "49", homologado: false, obs: "", is_cst: "", is_classificacao: "", ibs_cbs_cst: "", ibs_cbs_classificacao: "", c_ativ_sn: "01" };
 
-export function PerfisClient({ perfis, categorias, itens, padrao }: { perfis: Perfil[]; categorias: Categoria[]; itens: ItemCard[]; padrao: { ncm: string; cfop: string; csosn: string } }) {
+export function PerfisClient({ perfis, categorias, itens, oficiais, padrao }: { perfis: Perfil[]; categorias: Categoria[]; itens: ItemCard[]; oficiais: Oficiais; padrao: { ncm: string; cfop: string; csosn: string } }) {
   const router = useRouter();
   const [pend, start] = useTransition();
   const [editando, setEditando] = useState<(Omit<Perfil, "id" | "ativo"> & { id?: string }) | null>(null);
@@ -101,7 +104,7 @@ export function PerfisClient({ perfis, categorias, itens, padrao }: { perfis: Pe
                   <td className="px-3 py-2 font-mono text-xs">{p.unidade}</td>
                   <td className="px-3 py-2 text-xs">{p.homologado ? <span className="pilula pilula-ok">✓ contador</span> : <span className="text-aviso-texto">pendente</span>}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
-                    <button onClick={() => setEditando({ id: p.id, nome: p.nome, ncm: p.ncm ?? "", cest: p.cest ?? "", cfop: p.cfop, csosn: p.csosn, origem: p.origem, unidade: p.unidade, pis_cst: p.pis_cst, cofins_cst: p.cofins_cst, homologado: p.homologado, obs: p.obs ?? "", is_cst: p.is_cst, is_classificacao: p.is_classificacao, is_aliquota: p.is_aliquota, ibs_cbs_cst: p.ibs_cbs_cst, ibs_cbs_classificacao: p.ibs_cbs_classificacao, ibs_uf_aliquota: p.ibs_uf_aliquota, ibs_mun_aliquota: p.ibs_mun_aliquota, cbs_aliquota: p.cbs_aliquota })} className="btn-mini mr-3">Editar</button>
+                    <button onClick={() => setEditando({ id: p.id, nome: p.nome, ncm: p.ncm ?? "", cest: p.cest ?? "", cfop: p.cfop, csosn: p.csosn, origem: p.origem, unidade: p.unidade, pis_cst: p.pis_cst, cofins_cst: p.cofins_cst, homologado: p.homologado, obs: p.obs ?? "", is_cst: p.is_cst, is_classificacao: p.is_classificacao, ibs_cbs_cst: p.ibs_cbs_cst, ibs_cbs_classificacao: p.ibs_cbs_classificacao, c_ativ_sn: p.c_ativ_sn })} className="btn-mini mr-3">Editar</button>
                     <button disabled={pend}
                       onClick={async () => { if (await confirmar(`Excluir o perfil "${p.nome}"? Categorias e itens que usam ele voltam pro padrão.`)) run(() => excluirPerfilFiscal(p.id)); }}
                       className="btn-mini btn-perigo"
@@ -282,19 +285,7 @@ export function PerfisClient({ perfis, categorias, itens, padrao }: { perfis: Pe
                 </select>
               </div>
             </div>
-            <details className="rounded-controle border border-borda p-2">
-              <summary className="cursor-pointer text-xs font-semibold text-texto-suave">Reforma tributária (IS, IBS/CBS) — informativo em 2026</summary>
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                <div><label className="mb-1 block text-mini text-texto-suave">CST do IS</label><input name="is_cst" defaultValue={editando.is_cst ?? ""} placeholder="000" className={`${inputCls} w-full font-mono`} /></div>
-                <div><label className="mb-1 block text-mini text-texto-suave">Alíquota IS (%)</label><input name="is_aliquota" defaultValue={editando.is_aliquota ?? ""} inputMode="decimal" className={`${inputCls} w-full`} /></div>
-                <div><label className="mb-1 block text-mini text-texto-suave">Classif. trib. IS</label><input name="is_classificacao" defaultValue={editando.is_classificacao ?? ""} placeholder="000001" className={`${inputCls} w-full font-mono`} /></div>
-                <div><label className="mb-1 block text-mini text-texto-suave">CST IBS/CBS</label><input name="ibs_cbs_cst" defaultValue={editando.ibs_cbs_cst ?? ""} placeholder="000" className={`${inputCls} w-full font-mono`} /></div>
-                <div className="col-span-2"><label className="mb-1 block text-mini text-texto-suave">Classif. trib. IBS/CBS</label><input name="ibs_cbs_classificacao" defaultValue={editando.ibs_cbs_classificacao ?? ""} placeholder="000001" className={`${inputCls} w-full font-mono`} /></div>
-                <div><label className="mb-1 block text-mini text-texto-suave">IBS estadual (%)</label><input name="ibs_uf_aliquota" defaultValue={editando.ibs_uf_aliquota ?? ""} inputMode="decimal" className={`${inputCls} w-full`} /></div>
-                <div><label className="mb-1 block text-mini text-texto-suave">IBS municipal (%)</label><input name="ibs_mun_aliquota" defaultValue={editando.ibs_mun_aliquota ?? ""} inputMode="decimal" className={`${inputCls} w-full`} /></div>
-                <div><label className="mb-1 block text-mini text-texto-suave">CBS (%)</label><input name="cbs_aliquota" defaultValue={editando.cbs_aliquota ?? ""} inputMode="decimal" className={`${inputCls} w-full`} /></div>
-              </div>
-            </details>
+            <ReformaDoPerfil perfil={editando} oficiais={oficiais} />
             <div>
               <label className="mb-1 block text-xs text-texto-suave">Observação</label>
               <input name="obs" defaultValue={editando.obs ?? ""} className={`${inputCls} w-full`} />

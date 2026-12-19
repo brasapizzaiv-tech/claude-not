@@ -3,6 +3,8 @@ import { Enviar } from "@/components/enviar";
 import { createClient } from "@/lib/supabase/server";
 import { salvarConfigFiscal } from "./actions";
 import { TesteNota } from "./teste-nota";
+import { LocalFiscal } from "./local-fiscal";
+import { APURACOES, MODOS_CALCULADORA, REGIMES, type Oficial } from "@/lib/fiscal/reforma";
 
 export const metadata = { title: "Configuração fiscal (NF-e / NFC-e)" };
 
@@ -24,6 +26,11 @@ export default async function FiscalPage() {
   const cfg: Record<string, string> = {};
   for (const r of data ?? []) cfg[r.chave] = r.valor ?? "";
   const v = (k: string) => cfg[k] ?? "";
+  const [{ data: municipios }, { data: versao }] = await Promise.all([
+    supabase.from("fiscal_tabelas_oficiais").select("codigo, descricao, grupo").eq("lista", "municipio").eq("grupo", v("uf") || "-").order("descricao").limit(1000),
+    supabase.from("fiscal_tabelas_oficiais").select("versao").eq("lista", "cclasstrib").limit(1).maybeSingle(),
+  ]);
+  const simples = (v("crt") || "1") !== "3";
 
   return (
     <div className="pagina">
@@ -61,11 +68,9 @@ export default async function FiscalPage() {
             <Campo nome="cnpj" def={v("cnpj")} label="CNPJ" ph="00.000.000/0000-00" />
             <Campo nome="ie" def={v("ie")} label="Inscrição Estadual" />
             <div>
-              <label className="mb-1 block text-xs text-texto-suave">Regime (CRT)</label>
-              <select name="crt" defaultValue={v("crt") || "1"} className={campo}>
-                <option value="1">1 — Simples Nacional</option>
-                <option value="2">2 — Simples (excesso sublimite)</option>
-                <option value="3">3 — Regime Normal</option>
+              <label htmlFor="fiscal-crt" className="mb-1 block text-xs text-texto-suave">Regime tributário</label>
+              <select id="fiscal-crt" name="crt" defaultValue={v("crt") || "1"} className={campo}>
+                {REGIMES.map((r) => <option key={r.valor} value={r.valor}>{r.nome}</option>)}
               </select>
             </div>
           </div>
@@ -77,9 +82,7 @@ export default async function FiscalPage() {
             </div>
             <Campo nome="numero" def={v("numero")} label="Número" />
             <Campo nome="bairro" def={v("bairro")} label="Bairro" />
-            <Campo nome="municipio" def={v("municipio")} label="Município" />
-            <Campo nome="uf" def={v("uf")} label="UF" ph="RS" />
-            <Campo nome="cod_municipio" def={v("cod_municipio")} label="Cód. IBGE município" />
+            <LocalFiscal uf={v("uf")} municipio={v("municipio")} codigo={v("cod_municipio")} lista={(municipios as Oficial[]) ?? []} />
           </div>
         </section>
 
@@ -125,6 +128,31 @@ export default async function FiscalPage() {
             </div>
             <Campo nome="csc_id" def={v("csc_id")} label="ID do CSC" />
           </div>
+        </section>
+
+        {/* Reforma tributária: só cadastro, a emissão não lê nada daqui */}
+        <section className="cartao p-4">
+          <h2 className="mb-1 text-sm font-semibold text-texto">Reforma tributária (IBS e CBS)</h2>
+          <p className="mb-3 max-w-3xl text-mini text-texto-fraco">Por enquanto é só cadastro. Nada deste quadro muda a nota que sai hoje.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {simples && (
+              <div>
+                <label htmlFor="fiscal-apuracao" className="mb-1 block text-xs text-texto-suave">Como a empresa paga o IBS e a CBS</label>
+                <select id="fiscal-apuracao" name="ibscbs_apuracao" defaultValue={v("ibscbs_apuracao")} className={campo}>
+                  {APURACOES.map((a) => <option key={a.valor} value={a.valor}>{a.nome}</option>)}
+                </select>
+                <p className="mt-1 text-mini text-texto-fraco">Quem decide é o contador. Deixe como está até a resposta.</p>
+              </div>
+            )}
+            <div>
+              <p className="mb-1 text-xs text-texto-suave">Calculadora da Receita</p>
+              <p className="flex min-h-11 flex-wrap items-center gap-2 text-sm">
+                <span className={`pilula ${(v("calculadora_modo") || "desligada") === "desligada" ? "pilula-neutra" : "pilula-ok"}`}>{MODOS_CALCULADORA[v("calculadora_modo")] ?? "Desligada"}</span>
+                {versao?.versao && <span className="text-texto-suave">Listas oficiais: versão {versao.versao}</span>}
+              </p>
+            </div>
+          </div>
+          {simples && <Link href="/fiscal/aliquotas" className="btn-mini mt-3">Alíquotas do Simples do mês</Link>}
         </section>
 
         {/* Padrões fiscais (para o buffet, que não tem item) */}

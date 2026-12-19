@@ -370,12 +370,13 @@ Só o dono.
 
 **Para que serve:** dados da empresa e do emissor de NF-e/NFC-e.
 
-**Como fazer:** preencha Empresa (razão social, CNPJ, IE, regime, endereço), Emissor (emissor, ambiente "Homologação (teste)" ou "Produção (valendo)", séries, token, token de homologação, CSC e ID) e Padrões (NCM do buffet, CFOP e CSOSN). "Salvar configuração fiscal". "Emitir nota de teste" confere tudo em homologação.
+**Como fazer:** preencha Empresa (razão social, CNPJ, IE, regime tributário, endereço; a UF e o município se escolhem da lista e o código do IBGE vai junto), Emissor (emissor, ambiente "Homologação (teste)" ou "Produção (valendo)", séries, token, token de homologação, CSC e ID) e Padrões (NCM do buffet, CFOP e CSOSN). "Salvar configuração fiscal". "Emitir nota de teste" confere tudo em homologação.
 
 **Regras e avisos:**
 - O certificado fica no painel do emissor. Token e CSC salvos não aparecem; para trocar, cole o novo (vazio mantém).
 - Homologação e produção têm tokens diferentes: trocou o ambiente, troque o token.
 - Em produção toda NFC-e vale de verdade e a nota de teste não roda; o teste é uma venda de R$ 1 no caixa (cancelável em até 30 minutos).
+- "Reforma tributária (IBS e CBS)": só cadastro, não muda a nota que sai hoje. "Como a empresa paga o IBS e a CBS" fica em "Esperando o contador" até ele responder. "Calculadora da Receita" está "Desligada" e não se liga por esta tela.
 
 ## Perfis fiscais (/fiscal/perfis)
 
@@ -386,6 +387,18 @@ Só o dono.
 **Como fazer:** "1. Perfis fiscais": "+ Novo perfil" e "Salvar" (marque "Perfil homologado pelo contador" só depois da conferência). "2. Perfil por categoria do cardápio": escolha o perfil de cada categoria. "3. Exceções por item": só quando o item foge da categoria.
 
 **Regras e avisos:** o item usa o perfil dele, senão o da categoria, senão o padrão da Config fiscal. "NCM tem 8 dígitos.", "CEST tem 7 dígitos", "CFOP tem 4 dígitos." Excluir perfil faz quem usava voltar ao padrão. Perfil errado gera multa.
+
+**Reforma tributária no perfil:** dentro de "Editar", o quadro "Reforma tributária (IBS e CBS)" tem a situação tributária (CST), a classificação (cClassTrib) e a atividade no Simples, escolhidas da lista oficial da Receita. Escolher a classificação já põe o CST dela. É só cadastro: a nota ainda não leva nada disso. Quem diz a classificação certa é o contador; sem a resposta dele, deixe como está.
+
+## Alíquotas do Simples do mês (/fiscal/aliquotas)
+
+Só o dono.
+
+**Para que serve:** guardar, mês a mês, quanto de CBS e de IBS a empresa do Simples paga, a partir de janeiro de 2027. Os números saem do PGDAS-D, o programa em que o contador calcula o DAS.
+
+**Como fazer:** em "Lançar um mês", escolha o mês, de onde veio (PGDAS-D ou contador), o anexo (restaurante é o Anexo I), digite CBS e IBS em porcentagem e toque em "Salvar alíquotas". Em "Meses lançados" dá para "Editar" e "Excluir".
+
+**Regras e avisos:** é só cadastro por enquanto, nada vai para a nota. "Esse mês já está lançado para esse anexo. Use Editar na lista." O IBS só fica vazio quando a empresa passou do sublimite.
 
 ## Notas de entrada (/notas)
 

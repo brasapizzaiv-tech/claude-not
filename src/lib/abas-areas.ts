@@ -217,6 +217,7 @@ export const TODAS_AREAS: ConjuntoAbas[] = [
     abas: [
       { rotulo: "Config fiscal", href: "/fiscal" },
       { rotulo: "Perfis fiscais", href: "/fiscal/perfis" },
+      { rotulo: "Alíquotas do Simples", href: "/fiscal/aliquotas" },
     ],
   },
   ABAS_IMPRESSOES,

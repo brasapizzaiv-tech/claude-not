@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { emitirNfce, type FocusAmbiente } from "@/lib/fiscal/focus";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { explicarErro } from "@/lib/erro-amigavel";
+import { APURACOES, conferirAliquota, conferirClassificacao, type Oficial } from "@/lib/fiscal/reforma";
 
 // Segredos da configuração: a tela não mostra o valor; campo vazio mantém o atual.
 const SEGREDOS = new Set(["emissor_token", "emissor_token_homologacao", "csc"]);
@@ -40,6 +41,10 @@ export async function salvarConfigFiscal(formData: FormData) {
     "nfe_serie",
     "emissor_token_homologacao",
   ];
+  // "Como a empresa paga o IBS/CBS" só aparece na tela para quem é do Simples;
+  // sem o campo, fica o que estava. calculadora_modo NÃO é gravado por aqui.
+  const apuracao = lerCampo(formData, "ibscbs_apuracao");
+  if (apuracao !== null && APURACOES.some((a) => a.valor === apuracao)) campos.push("ibscbs_apuracao");
   // A chave desta tabela virou o par empresa + nome (migration 0189), então
   // o upsert precisa dizer os dois — senão ele tentaria bater só pelo nome e
   // sobrescreveria o ajuste de outro restaurante.
@@ -47,8 +52,50 @@ export async function salvarConfigFiscal(formData: FormData) {
   const linhas = campos
     .map((chave) => ({ empresa_id: empresaId, chave, valor: ((formData.get(chave) as string) ?? "").trim() }))
     .filter((l) => !(SEGREDOS.has(l.chave) && !l.valor));
-  await supabase.from("config_fiscal").upsert(linhas, { onConflict: "empresa_id,chave" });
+  const { error } = await supabase.from("config_fiscal").upsert(linhas, { onConflict: "empresa_id,chave" });
+  // Antes a falha passava calada e a tela parecia ter salvo.
+  if (error) throw new Error(explicarErro(error));
   revalidatePath("/fiscal");
+}
+
+const lerCampo = (f: FormData, k: string) => (f.has(k) ? String(f.get(k) ?? "").trim() : null);
+
+/** Municípios de uma UF, da lista oficial da Receita (o maior estado tem 853). */
+export async function municipiosDaUf(uf: string): Promise<Oficial[]> {
+  await exigirAcesso("/fiscal");
+  if (!/^[A-Z]{2}$/.test(uf)) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("fiscal_tabelas_oficiais").select("codigo, descricao, grupo")
+    .eq("lista", "municipio").eq("grupo", uf).order("descricao").limit(1000);
+  if (error) throw new Error(explicarErro(error));
+  return (data as Oficial[]) ?? [];
+}
+
+// ---------- Alíquotas do Simples do mês (migration 0369) ----------
+export async function salvarAliquotaSimples(f: FormData): Promise<{ ok: boolean; mensagem?: string }> {
+  await exigirAcesso("/fiscal");
+  const c = conferirAliquota(Object.fromEntries(f));
+  if ("erro" in c) return { ok: false, mensagem: c.erro };
+  const supabase = await createClient();
+  const id = lerCampo(f, "id");
+  const { data, error } = id
+    ? await supabase.from("simples_aliquotas_efetivas").update({ ...c.dados, informado_em: new Date().toISOString() }).eq("id", id).select("id")
+    : await supabase.from("simples_aliquotas_efetivas").insert(c.dados).select("id");
+  if (error?.code === "23505") return { ok: false, mensagem: "Esse mês já está lançado para esse anexo. Use Editar na lista." };
+  if (error) return { ok: false, mensagem: explicarErro(error) };
+  if (!data?.length) return { ok: false, mensagem: "Esse mês não existe mais. Recarregue a página." };
+  revalidatePath("/fiscal/aliquotas");
+  return { ok: true };
+}
+
+export async function excluirAliquotaSimples(id: string): Promise<{ ok: boolean; mensagem?: string }> {
+  await exigirAcesso("/fiscal");
+  const supabase = await createClient();
+  const { error } = await supabase.from("simples_aliquotas_efetivas").delete().eq("id", id);
+  if (error) return { ok: false, mensagem: explicarErro(error) };
+  revalidatePath("/fiscal/aliquotas");
+  return { ok: true };
 }
 
 // Emite uma NFC-e de TESTE em homologação, para validar token + certificado +
@@ -134,7 +181,6 @@ export async function emitirNotaTeste() {
 
 // ---------- Perfis fiscais ----------
 const soDigitos = (v: unknown) => String(v ?? "").replace(/\D/g, "");
-const numOuNull = (v: unknown) => { const t = String(v ?? "").trim().replace(",", "."); return t === "" ? null : (Number(t) || 0); };
 
 export async function salvarPerfilFiscal(fd: FormData) {
   await exigirAcesso("/fiscal");
@@ -148,6 +194,22 @@ export async function salvarPerfilFiscal(fd: FormData) {
   if (cest && cest.length !== 7) return { ok: false, mensagem: "CEST tem 7 dígitos (ex.: 0302100)." };
   const cfop = soDigitos(fd.get("cfop"));
   if (cfop.length !== 4) return { ok: false, mensagem: "CFOP tem 4 dígitos." };
+  // CST e cClassTrib só da lista oficial. O que já estava gravado e ninguém
+  // mexeu não impede salvar o resto.
+  const cst = soDigitos(fd.get("ibs_cbs_cst"));
+  const classe = soDigitos(fd.get("ibs_cbs_classificacao"));
+  const atividade = soDigitos(fd.get("c_ativ_sn")) || "01";
+  const [{ data: oficiais, error: erroLista }, { data: antes }] = await Promise.all([
+    supabase.from("fiscal_tabelas_oficiais").select("lista, codigo, descricao, grupo, modelos")
+      .in("lista", ["cst_ibscbs", "cclasstrib", "cativsn"]),
+    id ? supabase.from("perfis_fiscais").select("ibs_cbs_cst, ibs_cbs_classificacao").eq("id", id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  if (erroLista) return { ok: false, mensagem: explicarErro(erroLista) };
+  const da = (lista: string) => (oficiais ?? []).filter((o) => o.lista === lista && (lista === "cst_ibscbs" || o.modelos?.includes("65")));
+  const erroClasse = conferirClassificacao({ cst, classe }, da("cclasstrib"), da("cst_ibscbs"),
+    antes ? { cst: antes.ibs_cbs_cst ?? "", classe: antes.ibs_cbs_classificacao ?? "" } : undefined);
+  if (erroClasse) return { ok: false, mensagem: erroClasse };
+  if (!da("cativsn").some((a) => a.codigo === atividade)) return { ok: false, mensagem: "Escolha a atividade do Simples na lista." };
   const dados = {
     nome,
     ncm: ncm || null,
@@ -160,15 +222,14 @@ export async function salvarPerfilFiscal(fd: FormData) {
     cofins_cst: soDigitos(fd.get("cofins_cst")) || "49",
     homologado: fd.get("homologado") === "on",
     obs: ((fd.get("obs") as string) || "").trim() || null,
-    // Reforma tributária (só guardados por enquanto)
+    // Reforma tributária (só guardados por enquanto). Os percentuais
+    // (is_aliquota, ibs_uf_aliquota, ibs_mun_aliquota, cbs_aliquota) saíram da
+    // tela em 19/12/2026: ficam no banco como estão e não são gravados aqui.
     is_cst: soDigitos(fd.get("is_cst")) || null,
     is_classificacao: soDigitos(fd.get("is_classificacao")) || null,
-    is_aliquota: numOuNull(fd.get("is_aliquota")),
-    ibs_cbs_cst: soDigitos(fd.get("ibs_cbs_cst")) || null,
-    ibs_cbs_classificacao: soDigitos(fd.get("ibs_cbs_classificacao")) || null,
-    ibs_uf_aliquota: numOuNull(fd.get("ibs_uf_aliquota")),
-    ibs_mun_aliquota: numOuNull(fd.get("ibs_mun_aliquota")),
-    cbs_aliquota: numOuNull(fd.get("cbs_aliquota")),
+    ibs_cbs_cst: cst || null,
+    ibs_cbs_classificacao: classe || null,
+    c_ativ_sn: atividade,
   };
   const { error } = id
     ? await supabase.from("perfis_fiscais").update(dados).eq("id", id)
