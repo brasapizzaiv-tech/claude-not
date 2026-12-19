@@ -116,6 +116,9 @@ const contasAPagar: Ferramenta = {
       ? [...contas].sort((a, b) => (a.vencimento ?? "").localeCompare(b.vencimento ?? ""))
       : [...contas].sort((a, b) => (b.pago_em ?? "").localeCompare(a.pago_em ?? ""));
     const lista = ordenadas.slice(0, 40).map((c) => ({
+      codigo: c.id,
+      // Corrigir e excluir só vale para a conta lançada à mão.
+      lancada_a_mao: c.origem === "manual",
       vencimento: c.vencimento,
       descricao: (c.descricao ?? "").slice(0, 80),
       fornecedor: c.fornecedores?.nome ?? null,
@@ -327,4 +330,22 @@ const caixaFechamentos: Ferramenta = {
   },
 };
 
-export const FERRAMENTAS_FINANCEIRO: Ferramenta[] = [contasAPagar, resultadoDoMes, caixaFechamentos];
+// 4) Categorias — tela Financeiro > Categorias do DRE. Só os nomes, por grupo.
+const categoriasFinanceiras: Ferramenta = {
+  nome: "categorias_financeiras",
+  descricao:
+    "Lista as categorias de despesa do financeiro (Categorias do DRE), separadas por grupo. Use antes de lançar uma conta ou de criar " +
+    "uma categoria, para achar a que já existe. Não traz valores: para isso use resultado_do_mes ou contas_a_pagar.",
+  telas: ["/financeiro"],
+  parametros: { type: "object", properties: {}, required: [], additionalProperties: false },
+  async executar(db, _args, ctx) {
+    const { data, error } = await db.from("dre_categorias").select("grupo, nome").eq("empresa_id", ctx.empresaId).eq("ativo", true)
+      .not("tipo", "in", "(receita,deducao)").order("ordem").order("nome").limit(1000);
+    if (error) throw new Error("Não consegui ler as categorias agora. Tente de novo.");
+    const grupos: Record<string, string[]> = {};
+    for (const c of (data as { grupo: string; nome: string }[] | null) ?? []) (grupos[c.grupo] ??= []).push(c.nome);
+    return { grupos };
+  },
+};
+
+export const FERRAMENTAS_FINANCEIRO: Ferramenta[] = [contasAPagar, resultadoDoMes, caixaFechamentos, categoriasFinanceiras];

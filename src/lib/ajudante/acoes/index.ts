@@ -4,12 +4,16 @@ import { ACOES_RECADOS } from "./recados";
 import { ACOES_ESTOQUE } from "./estoque";
 import { ACOES_CADASTROS } from "./cadastros";
 import { ACOES_SUGESTOES } from "./sugestoes";
+import { ACOES_FINANCEIRO } from "./financeiro";
 
 // Todas as ações do Ajudante, numa ordem fixa (a ordem entra no cache).
 export const ACOES: Acao[] = [...ACOES_EQUIPE, ...ACOES_RECADOS, ...ACOES_ESTOQUE, ...ACOES_CADASTROS, ...ACOES_SUGESTOES];
 
+/** As do conector do Claude: as do Ajudante e as do financeiro. */
+export const ACOES_CONECTOR: Acao[] = [...ACOES, ...ACOES_FINANCEIRO];
+
 const nomes = new Set<string>();
-for (const a of ACOES) {
+for (const a of ACOES_CONECTOR) {
   if (!a.nome.startsWith("acao_")) throw new Error(`Ação do Ajudante sem prefixo acao_: ${a.nome}`);
   if (nomes.has(a.nome)) throw new Error(`Ação do Ajudante repetida: ${a.nome}`);
   nomes.add(a.nome);

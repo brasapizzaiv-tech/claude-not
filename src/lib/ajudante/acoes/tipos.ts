@@ -7,8 +7,9 @@ import type { Db, ContextoFerramenta, EsquemaJson } from "../ferramentas/tipos";
 //     "Confirmar" / "Cancelar".
 //  3. Só o clique da pessoa em "Confirmar" chama `executar`, que usa a MESMA
 //     função (server action) da tela do painel — mesmas travas e permissões.
-// Por enquanto só o dono usa ações. Dinheiro (caixa, contas, pagamentos,
-// notas fiscais) nunca entra aqui.
+// Por enquanto só o dono usa ações. Dinheiro fica de fora (caixa, pagamentos,
+// notas fiscais), com uma exceção, só no conector do Claude (19/12/2026):
+// contas a pagar e categorias (financeiro.ts). Nenhuma ação move dinheiro.
 
 export type AcaoPreparada = {
   /** Uma frase: o que vai acontecer. Ex.: "Aprovar a folga de Fulana no sábado, 22/11". */

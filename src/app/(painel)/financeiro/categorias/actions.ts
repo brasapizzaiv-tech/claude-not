@@ -90,7 +90,8 @@ export async function renomearCategoriaDre(id: string, nome: string, grupo: stri
 export async function alternarCategoriaDre(id: string, ativo: boolean) {
   await exigirAcesso("/financeiro");
   const supabase = await createClient();
-  await supabase.from("dre_categorias").update({ ativo }).eq("id", id);
+  const { error } = await supabase.from("dre_categorias").update({ ativo }).eq("id", id);
+  if (error) return { ok: false as const, erro: "Não consegui salvar. Tente de novo." };
   revalidatePath("/financeiro/categorias");
   return { ok: true as const };
 }

@@ -2,7 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { perfilDaSessao, usuarioDaSessao } from "@/lib/sessao";
 import { podeAcessar } from "@/lib/permissoes";
 import { modulosDaEmpresa } from "@/lib/modulos-empresa";
-import { ACOES, ACOES_SO_DONO, ACAO_VALIDADE_MIN } from "@/lib/ajudante/acoes";
+import { ACOES_CONECTOR, ACOES_SO_DONO, ACAO_VALIDADE_MIN } from "@/lib/ajudante/acoes";
 
 // Ajudante, etapa 3: o clique em "Confirmar" ou "Cancelar" no cartão de uma
 // ação que a IA preparou (ajudante_acoes, migration 0316). Só aqui a ação
@@ -11,7 +11,7 @@ import { ACOES, ACOES_SO_DONO, ACAO_VALIDADE_MIN } from "@/lib/ajudante/acoes";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const POR_NOME = new Map(ACOES.map((a) => [a.nome, a]));
+const POR_NOME = new Map(ACOES_CONECTOR.map((a) => [a.nome, a]));
 
 function resposta(status: number, corpo: { ok: boolean; mensagem: string; situacao?: string }) {
   return Response.json(corpo, { status });

@@ -39,7 +39,7 @@ export async function criarLancamento(formData: FormData) {
   const dias = Math.max(1, Number(formData.get("dias")) || 30);
 
   if (repeticao === "nenhuma" || vezes <= 1) {
-    await supabase.from("lancamentos").insert({
+    const { error } = await supabase.from("lancamentos").insert({
       data: dataLanc,
       categoria_id,
       descricao,
@@ -55,6 +55,8 @@ export async function criarLancamento(formData: FormData) {
       // competência (conta de julho paga em agosto tem competência 07, baixa 08).
       pago_em: pago ? pagoEmInformado || vencimento || dataLanc : null,
     });
+    // Antes a falha passava calada e parecia ter lançado.
+    if (error) throw new Error(explicarErro(error));
   } else {
     // Parcelado = divide o total; Mensal/fixo = repete o mesmo valor.
     const base = vencimento || dataLanc;
@@ -84,7 +86,8 @@ export async function criarLancamento(formData: FormData) {
         pago_em: null,
       });
     }
-    await supabase.from("lancamentos").insert(linhas);
+    const { error } = await supabase.from("lancamentos").insert(linhas);
+    if (error) throw new Error(explicarErro(error));
   }
 
   revalidatePath("/financeiro");
@@ -153,6 +156,32 @@ export async function editarLancamento(
   revalidatePath("/financeiro");
   revalidatePath("/financeiro/contas");
   return { ok: true };
+}
+
+// Corrige só o que foi pedido numa conta lançada à mão (conector do Claude). Não
+// encosta em "pago" nem na data do pagamento, ao contrário do editarLancamento.
+export async function corrigirLancamento(
+  id: string,
+  muda: { descricao?: string; valor?: number; vencimento?: string; data?: string; categoria_id?: string },
+) {
+  await exigirAcesso("/financeiro");
+  const supabase = await createClient();
+  const campos: Record<string, string | number> = {};
+  if (muda.descricao) campos.descricao = muda.descricao;
+  if (muda.valor != null) {
+    if (!(muda.valor > 0)) return { ok: false as const, erro: "O valor precisa ser maior que zero." };
+    campos.valor = muda.valor;
+  }
+  if (muda.vencimento) campos.vencimento = muda.vencimento;
+  if (muda.data) campos.data = muda.data;
+  if (muda.categoria_id) campos.categoria_id = muda.categoria_id;
+  if (Object.keys(campos).length === 0) return { ok: false as const, erro: "Nada para corrigir." };
+  const { data, error } = await supabase.from("lancamentos").update(campos).eq("id", id).eq("origem", "manual").select("id");
+  if (error) return { ok: false as const, erro: explicarErro(error) };
+  if (!data?.length) return { ok: false as const, erro: "Não achei essa conta. Nada mudou." };
+  revalidatePath("/financeiro");
+  revalidatePath("/financeiro/contas");
+  return { ok: true as const };
 }
 
 // Salva o orçamento (metas) de um mês.

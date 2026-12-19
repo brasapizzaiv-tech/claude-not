@@ -208,6 +208,10 @@ export const TITULOS: Record<string, string> = {
   contas_a_pagar: "Contas a pagar",
   resultado_do_mes: "Resultado do mês (DRE)",
   caixa_fechamentos: "Fechamentos do caixa",
+  categorias_financeiras: "Categorias do financeiro",
+  acao_lancar_conta: "Lançar conta a pagar",
+  acao_corrigir_conta: "Corrigir conta a pagar",
+  acao_excluir_conta: "Excluir conta a pagar",
 };
 
 export function tituloDa(nome: string): string {

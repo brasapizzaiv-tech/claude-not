@@ -4,7 +4,7 @@ import { podeAcessar } from "@/lib/permissoes";
 import { MANUAL } from "@/lib/ajudante/manual";
 import { FERRAMENTAS } from "@/lib/ajudante/ferramentas";
 import { FERRAMENTAS_FINANCEIRO } from "@/lib/ajudante/ferramentas/financeiro";
-import { ACOES, ACAO_VALIDADE_MIN } from "@/lib/ajudante/acoes";
+import { ACOES_CONECTOR, ACAO_VALIDADE_MIN } from "@/lib/ajudante/acoes";
 import type { Db } from "@/lib/ajudante/ferramentas/tipos";
 import { acessoDoToken, type Pessoa } from "@/lib/conector/servidor";
 import { buscarNoManual, responderCorpo, tituloDa, type Ambiente, type Consulta } from "@/lib/conector/mcp-core";
@@ -16,7 +16,8 @@ import { origemDoPedido } from "@/lib/conector/endereco";
 // (/conectar). Cada pergunta passa por aqui: confere o acesso, relê o perfil
 // (quem deixou de ser dono perde na hora) e roda:
 //  - as consultas de LEITURA do Ajudante, mais as do financeiro;
-//  - as AÇÕES do Ajudante, que só PREPARAM o pedido (ajudante_acoes): ele
+//  - as AÇÕES do Ajudante e as do financeiro (contas a pagar e categorias),
+//    que só PREPARAM o pedido (ajudante_acoes): ele
 //    acontece quando o dono abre o link no sistema e clica em Confirmar, pela
 //    mesma rota do cartão do Ajudante (/api/ajudante/acao).
 // O banco vai preso à empresa pelo adminDaEmpresa, como nos apps por link.
@@ -52,6 +53,7 @@ function instrucoes(p: Pessoa, hoje: string): string {
     `Hoje é ${hoje} (horário de Brasília); a semana começa na segunda.`,
     "As consultas só LEEM os dados desta empresa. As ferramentas que começam com acao_ NÃO fazem nada sozinhas: preparam um pedido e devolvem um link; a ação só acontece quando o dono abre o link no sistema e clica em Confirmar. Sempre mostre esse link ao dono e diga que ainda falta confirmar; nunca diga que a ação já foi feita.",
     "Antes de preparar uma ação, confira com o dono o que vai ser feito (quem, quando, quanto).",
+    "No financeiro dá para preparar: lançar, corrigir, marcar como paga e excluir conta a pagar, e criar ou mudar categoria. Veja antes em categorias_financeiras e contas_a_pagar (campo codigo) o que já existe. Marcar como paga só registra: nenhuma ferramenta paga, faz Pix ou move dinheiro. Caixa, cofre e notas fiscais são só pela tela.",
     "Para dúvidas de como usar o sistema (telas, botões, passos), use como_usar_o_sistema.",
     "Nunca invente números: use as consultas e diga sempre o período consultado. Valores em reais (R$ 1.234,56), datas no formato dia/mês.",
     "Telefone, CPF, endereço e e-mail de clientes não estão disponíveis por aqui.",
@@ -102,7 +104,7 @@ export async function POST(req: Request) {
   const pode = (telas: string[]) => telas.some((t) => podeAcessar(t, pessoa.dono, pessoa.permissoes, empresa.modulos));
 
   const leituras = [...FERRAMENTAS, ...FERRAMENTAS_FINANCEIRO].filter((f) => pode(f.telas));
-  const acoes = ACOES.filter((a) => pode(a.telas));
+  const acoes = ACOES_CONECTOR.filter((a) => pode(a.telas));
   const leituraPorNome = new Map(leituras.map((f) => [f.nome, f]));
   const acaoPorNome = new Map(acoes.map((a) => [a.nome, a]));
   const origem = origemDoPedido(req);

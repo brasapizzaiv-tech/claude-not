@@ -256,7 +256,10 @@ export function CategoriasDreClient({ linhas }: { linhas: CategoriaDre[] }) {
                               Renomear
                             </button>
                             <button
-                              onClick={() => comSalvar(async () => { await alternarCategoriaDre(c.id, !c.ativo); })}
+                              onClick={() => comSalvar(async () => {
+                                const r = await alternarCategoriaDre(c.id, !c.ativo);
+                                if (!r.ok) void avisar(r.erro);
+                              })}
                               disabled={salvando}
                               className="btn-mini"
                             >
