@@ -7,7 +7,9 @@ import { useRouter } from "next/navigation";
 import { salvarPerfilFiscal, excluirPerfilFiscal, definirPerfilCategoria, definirPerfilItem } from "../actions";
 import { Janela } from "@/components/janela";
 import type { Oficial } from "@/lib/fiscal/reforma";
+import { semPerfilFiscal } from "@/lib/fiscal/sem-perfil";
 import { ReformaDoPerfil } from "./reforma-do-perfil";
+import { TestarCalculo } from "./testar-calculo";
 
 export type Perfil = { id: string; nome: string; ncm: string | null; cest: string | null; cfop: string; csosn: string; origem: string; unidade: string; pis_cst: string; cofins_cst: string; homologado: boolean; obs: string | null; ativo: boolean; is_cst: string | null; is_classificacao: string | null; ibs_cbs_cst: string | null; ibs_cbs_classificacao: string | null; c_ativ_sn: string };
 export type Oficiais = { classes: Oficial[]; csts: Oficial[]; atividades: Oficial[] };
@@ -19,12 +21,13 @@ const inputCls =
 
 const VAZIO: Omit<Perfil, "id" | "ativo"> = { nome: "", ncm: "", cest: "", cfop: "5102", csosn: "102", origem: "0", unidade: "UN", pis_cst: "49", cofins_cst: "49", homologado: false, obs: "", is_cst: "", is_classificacao: "", ibs_cbs_cst: "", ibs_cbs_classificacao: "", c_ativ_sn: "01" };
 
-export function PerfisClient({ perfis, categorias, itens, oficiais, padrao }: { perfis: Perfil[]; categorias: Categoria[]; itens: ItemCard[]; oficiais: Oficiais; padrao: { ncm: string; cfop: string; csosn: string } }) {
+export function PerfisClient({ perfis, categorias, itens, oficiais, padrao, podeTestar, verSemPerfil }: { perfis: Perfil[]; categorias: Categoria[]; itens: ItemCard[]; oficiais: Oficiais; padrao: { ncm: string; cfop: string; csosn: string }; podeTestar: boolean; verSemPerfil: boolean }) {
   const router = useRouter();
   const [pend, start] = useTransition();
   const [editando, setEditando] = useState<(Omit<Perfil, "id" | "ativo"> & { id?: string }) | null>(null);
   const [busca, setBusca] = useState("");
-  const [soExcecoes, setSoExcecoes] = useState(false);
+  const [mostrar, setMostrar] = useState<"todos" | "sem" | "excecao">(verSemPerfil ? "sem" : "todos");
+  const [testando, setTestando] = useState<Perfil | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
   const perfilDe = useMemo(() => new Map(perfis.map((p) => [p.id, p])), [perfis]);
@@ -43,12 +46,12 @@ export function PerfisClient({ perfis, categorias, itens, oficiais, padrao }: { 
     return { perfil: null, fonte: "padrao" as const };
   }
 
+  const semPerfil = semPerfilFiscal(itens, categorias);
+  const idsSemPerfil = new Set(semPerfil.map((i) => i.id));
   const itensFiltrados = itens
     .filter((i) => !busca || i.nome.toLowerCase().includes(busca.toLowerCase()) || (i.categoria ?? "").toLowerCase().includes(busca.toLowerCase()))
-    .filter((i) => !soExcecoes || !!i.perfil_fiscal_id)
+    .filter((i) => mostrar === "todos" || (mostrar === "sem" ? idsSemPerfil.has(i.id) : !!i.perfil_fiscal_id))
     .sort((a, b) => (a.categoria ?? "").localeCompare(b.categoria ?? "") || a.nome.localeCompare(b.nome));
-
-  const semPerfil = itens.filter((i) => efetivo(i).fonte === "padrao").length;
 
   function run(fn: () => Promise<{ ok: boolean; mensagem?: string } | void>, okMsg?: string) {
     setMsg(null);
@@ -74,7 +77,7 @@ export function PerfisClient({ perfis, categorias, itens, oficiais, padrao }: { 
           <h2 className="text-lg font-semibold">1. Perfis fiscais</h2>
           <button onClick={() => setEditando({ ...VAZIO })} className="btn-principal min-h-11 px-3 text-sm">+ Novo perfil</button>
         </div>
-        <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
+        <div className="relative overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="rotulo text-left">
               <tr>
@@ -105,6 +108,7 @@ export function PerfisClient({ perfis, categorias, itens, oficiais, padrao }: { 
                   <td className="px-3 py-2 text-xs">{p.homologado ? <span className="pilula pilula-ok">✓ contador</span> : <span className="text-aviso-texto">pendente</span>}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     <button onClick={() => setEditando({ id: p.id, nome: p.nome, ncm: p.ncm ?? "", cest: p.cest ?? "", cfop: p.cfop, csosn: p.csosn, origem: p.origem, unidade: p.unidade, pis_cst: p.pis_cst, cofins_cst: p.cofins_cst, homologado: p.homologado, obs: p.obs ?? "", is_cst: p.is_cst, is_classificacao: p.is_classificacao, ibs_cbs_cst: p.ibs_cbs_cst, ibs_cbs_classificacao: p.ibs_cbs_classificacao, c_ativ_sn: p.c_ativ_sn })} className="btn-mini mr-3">Editar</button>
+                    {podeTestar && <button type="button" onClick={() => setTestando(p)} className="btn-mini mr-3">Testar cálculo</button>}
                     <button disabled={pend}
                       onClick={async () => { if (await confirmar(`Excluir o perfil "${p.nome}"? Categorias e itens que usam ele voltam pro padrão.`)) run(() => excluirPerfilFiscal(p.id)); }}
                       className="btn-mini btn-perigo"
@@ -146,22 +150,24 @@ export function PerfisClient({ perfis, categorias, itens, oficiais, padrao }: { 
             </div>
           ))}
         </div>
-        {semPerfil > 0 && (
-          <p className="mt-2 text-xs text-aviso-texto dark:text-amber-400"><Icone nome="alerta" tamanho={13} className="mr-1" /> {semPerfil} {semPerfil === 1 ? "item ainda cai" : "itens ainda caem"} no padrão da config (categoria sem perfil).</p>
+        {semPerfil.length > 0 && (
+          <p className="mt-2 text-xs text-aviso-texto dark:text-amber-400"><Icone nome="alerta" tamanho={13} className="mr-1" /> {semPerfil.length === 1 ? "1 produto sem perfil fiscal: na nota ele sai" : `${semPerfil.length} produtos sem perfil fiscal: na nota eles saem`} com o padrão da config.</p>
         )}
       </section>
 
       {/* 3. Exceções por item */}
-      <section>
+      <section id="itens" className="scroll-mt-4">
         <h2 className="mb-1 text-lg font-semibold">3. Exceções por item</h2>
         <p className="mb-2 text-sm text-texto-suave">Só se um item precisar de perfil diferente da categoria (ex.: uma água dentro de &quot;Bebidas&quot;). Em branco = herda da categoria.</p>
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <input aria-label="Buscar item ou categoria" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar item ou categoria…" className={`${inputCls} w-64`} />
-          <label className="flex items-center gap-1.5 text-sm text-texto-suave">
-            <input type="checkbox" checked={soExcecoes} onChange={(e) => setSoExcecoes(e.target.checked)} /> só com exceção
-          </label>
+          <select aria-label="Quais produtos mostrar" value={mostrar} onChange={(e) => setMostrar(e.target.value as typeof mostrar)} className="campo w-60">
+            <option value="todos">Todos os produtos</option>
+            <option value="sem">Sem perfil fiscal ({semPerfil.length})</option>
+            <option value="excecao">Só com exceção</option>
+          </select>
         </div>
-        <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
+        <div className="relative overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="rotulo text-left">
               <tr>
@@ -172,6 +178,7 @@ export function PerfisClient({ perfis, categorias, itens, oficiais, padrao }: { 
               </tr>
             </thead>
             <tbody className="divide-y divide-borda">
+              {itensFiltrados.length === 0 && <tr><td colSpan={4} className="px-3 py-6 text-center text-texto-suave">{mostrar === "sem" && !busca ? "Todos os produtos têm perfil fiscal." : "Nenhum produto aqui."}</td></tr>}
               {itensFiltrados.map((i) => {
                 const ef = efetivo(i);
                 return (
@@ -204,6 +211,8 @@ export function PerfisClient({ perfis, categorias, itens, oficiais, padrao }: { 
           </table>
         </div>
       </section>
+
+      {testando && <TestarCalculo perfil={testando} oficiais={oficiais} onFechar={() => setTestando(null)} />}
 
       {/* Modal do perfil */}
       {editando && (

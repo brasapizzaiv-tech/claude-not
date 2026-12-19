@@ -384,11 +384,11 @@ Só o dono.
 
 **Para que serve:** NCM, CEST, CFOP, CSOSN, origem, unidade e PIS/COFINS por grupo de produtos.
 
-**Como fazer:** "1. Perfis fiscais": "+ Novo perfil" e "Salvar" (marque "Perfil homologado pelo contador" só depois da conferência). "2. Perfil por categoria do cardápio": escolha o perfil de cada categoria. "3. Exceções por item": só quando o item foge da categoria.
+**Como fazer:** "1. Perfis fiscais": "+ Novo perfil" e "Salvar" (marque "Perfil homologado pelo contador" só depois da conferência). "2. Perfil por categoria do cardápio": escolha o perfil de cada categoria. "3. Exceções por item": só quando o item foge da categoria; a lista ao lado da busca mostra "Todos os produtos", "Sem perfil fiscal" ou "Só com exceção".
 
 **Regras e avisos:** o item usa o perfil dele, senão o da categoria, senão o padrão da Config fiscal. "NCM tem 8 dígitos.", "CEST tem 7 dígitos", "CFOP tem 4 dígitos." Excluir perfil faz quem usava voltar ao padrão. Perfil errado gera multa.
 
-**Reforma tributária no perfil:** dentro de "Editar", o quadro "Reforma tributária (IBS e CBS)" tem a situação tributária (CST), a classificação (cClassTrib) e a atividade no Simples, escolhidas da lista oficial da Receita. Escolher a classificação já põe o CST dela. É só cadastro: a nota ainda não leva nada disso. Quem diz a classificação certa é o contador; sem a resposta dele, deixe como está.
+**Reforma tributária no perfil:** dentro de "Editar", o quadro "Reforma tributária (IBS e CBS)" tem a situação tributária (CST), a classificação (cClassTrib) e a atividade no Simples, escolhidas da lista oficial da Receita. Escolher a classificação já põe o CST dela. É só cadastro: a nota ainda não leva nada disso. Quem diz a classificação certa é o contador; sem a resposta dele, deixe como está. O botão "Testar cálculo" só aparece quando a calculadora da Receita está instalada: usa uma alíquota de TESTE (a do exemplo da Receita, não a da empresa), não salva nada no perfil e não muda nota.
 
 ## Alíquotas do Simples do mês (/fiscal/aliquotas)
 

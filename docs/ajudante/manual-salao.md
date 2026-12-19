@@ -175,7 +175,7 @@ Lista as sangrias e se viraram despesa no financeiro. Para classificar as antiga
 
 ## Cardápio (/salao/cardapio)
 
-**Para que serve:** um cardápio só para salão, garçom, PDV e app do cliente. Fica em Operação → Cardápio e config. Tem duas abas: "Cardápio" e "Buffet, serviço e cupom".
+**Para que serve:** um cardápio só para salão, garçom, PDV e app do cliente. Fica em Operação → Cardápio e config. Tem duas abas: "Cardápio" e "Buffet, serviço e cupom". Se houver produto ativo sem perfil fiscal, um aviso no alto diz quantos são ("X produtos sem perfil fiscal"); o dono tem o botão "Ver e resolver", que abre os Perfis fiscais já na lista deles.
 
 **Como fazer**
 - *Achar:* as categorias ficam na coluna da esquerda (com a quantidade de produtos e um aviso em vermelho se estão indisponíveis, sem canal ou fora do horário). Clique numa para ver os produtos dela. "Buscar produto", no alto da coluna, procura em todas.

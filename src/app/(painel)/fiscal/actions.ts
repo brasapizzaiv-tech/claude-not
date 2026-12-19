@@ -7,6 +7,9 @@ import { emitirNfce, type FocusAmbiente } from "@/lib/fiscal/focus";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { explicarErro } from "@/lib/erro-amigavel";
 import { APURACOES, conferirAliquota, conferirClassificacao, type Oficial } from "@/lib/fiscal/reforma";
+import { calculadoraInstalada, calcularSimples } from "@/lib/fiscal/calculadora";
+import { aliquotasDeTeste, lerValor, montarPedido, PRIMEIRA_DATA } from "@/lib/fiscal/calculadora/simples";
+import { usuarioDaSessao } from "@/lib/sessao";
 
 // Segredos da configuração: a tela não mostra o valor; campo vazio mantém o atual.
 const SEGREDOS = new Set(["emissor_token", "emissor_token_homologacao", "csc"]);
@@ -237,6 +240,47 @@ export async function salvarPerfilFiscal(fd: FormData) {
   if (error) return { ok: false, mensagem: explicarErro(error) };
   revalidatePath("/fiscal/perfis");
   return { ok: true };
+}
+
+export type ResultadoTeste =
+  | { ok: false; mensagem: string }
+  | { ok: true; cbs: number | null; ibs: number | null; versaoApp: string | null; versaoBase: string | null };
+
+// Botão "Testar cálculo": um item do perfil na calculadora da Receita, com a
+// alíquota de TESTE. Grava só em tributos_calculos (teste = true); não toca no
+// perfil, nas alíquotas do mês nem em nota.
+export async function testarCalculoPerfil(p: { perfilId: string; classe: string; valor: string }): Promise<ResultadoTeste> {
+  await exigirAcesso("/fiscal");
+  if (!calculadoraInstalada()) return { ok: false, mensagem: "A calculadora da Receita ainda não está instalada." };
+  const baseCalculo = lerValor(p.valor);
+  if (!baseCalculo) return { ok: false, mensagem: "Escreva o valor do produto. Ex.: 100,00" };
+  const cClassTrib = soDigitos(p.classe);
+  const supabase = await createClient();
+  const [{ data: perfil, error }, { data: classe }, { data: cfg }, { user }, empresaId] = await Promise.all([
+    supabase.from("perfis_fiscais").select("id, ncm, c_ativ_sn").eq("id", p.perfilId).maybeSingle(),
+    supabase.from("fiscal_tabelas_oficiais").select("modelos").eq("lista", "cclasstrib").eq("codigo", cClassTrib).maybeSingle(),
+    supabase.from("config_fiscal").select("chave, valor").in("chave", ["crt", "ncm_buffet"]),
+    usuarioDaSessao(),
+    empresaAtualId(),
+  ]);
+  if (error) return { ok: false, mensagem: explicarErro(error) };
+  if (!perfil) return { ok: false, mensagem: "Esse perfil não existe mais. Atualize a tela." };
+  if (!empresaId) return { ok: false, mensagem: "Não achei a empresa deste login. Entre de novo." };
+  if (!classe?.modelos?.includes("65")) return { ok: false, mensagem: "Escolha a classificação na lista." };
+  const c = Object.fromEntries((cfg ?? []).map((l) => [l.chave, l.valor ?? ""]));
+  const crt = c.crt || "1";
+  if (crt !== "1" && crt !== "2") return { ok: false, mensagem: "Esta calculadora é só para empresa do Simples Nacional." };
+  const ncm = perfil.ncm || soDigitos(c.ncm_buffet) || "21069090";
+  const r = await calcularSimples(
+    montarPedido({
+      id: `teste-${perfil.id}`, data: PRIMEIRA_DATA, documento: "65", crt, aliquotas: aliquotasDeTeste(),
+      itens: [{ cAtivSN: perfil.c_ativ_sn || "01", cClassTrib, ncm, baseCalculo }],
+    }),
+    { empresaId, usuarioId: user?.id ?? null, perfilId: perfil.id, teste: true },
+  );
+  if (r.situacao !== "ok") return { ok: false, mensagem: r.erro ?? "A calculadora não fez a conta." };
+  if (!r.id) return { ok: false, mensagem: "A conta saiu, mas não deu para gravar o teste. Tente de novo." };
+  return { ok: true, cbs: r.cbs, ibs: r.ibs, versaoApp: r.versaoApp, versaoBase: r.versaoBase };
 }
 
 export async function excluirPerfilFiscal(id: string) {
