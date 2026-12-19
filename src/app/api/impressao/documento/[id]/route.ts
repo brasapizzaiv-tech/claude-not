@@ -14,6 +14,7 @@ import { gerarComprovanteTefEscPos } from "@/lib/tef-comprovante-escpos";
 import { baixarXmlNfce, type FocusAmbiente } from "@/lib/fiscal/focus";
 import { gerarNfceCupomPdf } from "@/lib/nfce-cupom-pdf";
 import { gerarNfceCupomEscPos } from "@/lib/nfce-cupom-escpos";
+import { servicoForaDaNota, type ItemCoberto } from "@/lib/fiscal/recebimento-nota";
 import { gerarValeEscPos, gerarValePdf } from "@/lib/vale-cupom";
 import { qrDaEntrega } from "@/lib/qr-pdf";
 import { rotuloMolho } from "@/lib/rodizio";
@@ -151,7 +152,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     // agente salvava como .pdf e a impressora não abria, e o cupom ficava preso
     // na fila tentando pra sempre.
     const [{ data: nota }, { data: impN }] = await Promise.all([
-      admin.from("nfce_emitidas").select("url_danfe, url_xml, ambiente").eq("id", job.ref_id).maybeSingle(),
+      admin.from("nfce_emitidas").select("url_danfe, url_xml, ambiente, valor, recebimento_id").eq("id", job.ref_id).maybeSingle(),
       job.impressora_id
         ? admin.from("impressoras").select("comanda_config").eq("id", job.impressora_id).maybeSingle()
         : Promise.resolve({ data: null }),
@@ -163,12 +164,22 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const xml = await baixarXmlNfce({ token, ambiente: (nota?.ambiente as FocusAmbiente) || "producao" }, origem);
     if (!xml) return new Response("nao consegui baixar o XML da nota", { status: 502 });
     const largN = ((impN as { comanda_config?: { largura?: number } | null } | null)?.comanda_config?.largura) ?? 80;
+    // Os 10% não entram na nota: o cupom mostra à parte o serviço e o total pago.
+    const [{ data: receb }, { data: cfgServico }] = nota?.recebimento_id
+      ? await Promise.all([
+          admin.from("pdv_recebimentos").select("valor, itens").eq("empresa_id", empresaId).eq("id", nota.recebimento_id as string).maybeSingle(),
+          admin.from("pdv_config").select("valor").eq("empresa_id", empresaId).eq("chave", "servico_percent").maybeSingle(),
+        ])
+      : [{ data: null }, { data: null }];
+    const servico = receb
+      ? servicoForaDaNota(Number(receb.valor), Number(nota?.valor), (receb.itens as ItemCoberto[] | null) ?? [], Number(cfgServico?.valor ?? 0))
+      : null;
     if (formato === "escpos") {
       // Bytes crus pra térmica (agente 1.1.4+): 48 colunas no papel de 80 mm, 32 no de 58 mm.
-      const bytes = gerarNfceCupomEscPos(xml, larguraUtil(largN) <= 48 ? 32 : 48, await logoDaBrasa(baseUrl));
+      const bytes = gerarNfceCupomEscPos(xml, larguraUtil(largN) <= 48 ? 32 : 48, await logoDaBrasa(baseUrl), servico);
       return new Response(new Uint8Array(bytes), { headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
     }
-    pdf = await gerarNfceCupomPdf(xml, larguraUtil(largN), await logoDaBrasa(baseUrl));
+    pdf = await gerarNfceCupomPdf(xml, larguraUtil(largN), await logoDaBrasa(baseUrl), servico);
   } else if (job.tipo === "tef") {
     // Comprovante do cartão: as linhas vieram do gerenciador de TEF (via cliente).
     const [{ data: tr }, { data: impT }] = await Promise.all([

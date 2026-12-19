@@ -199,6 +199,7 @@ Lista as sangrias e se viraram despesa no financeiro. Para classificar as antiga
 
 **Como fazer**
 - Buscar por comanda, número da nota ou chave (Enter), filtrar por status e modelo, "Buscar". "XLS" baixa a planilha.
+- *Serviço (10%) no cupom:* a nota fiscal sai só com o consumo. Quando o cliente pagou o serviço no caixa do salão, o cupom impresso mostra embaixo, fora da nota, "Serviço 10%" e "TOTAL PAGO" (o valor que saiu no banco ou no cartão dele).
 - Em cada nota: "Imprimir" (manda para a impressora de NFC-e), "PDF", "XML", "Consultar" (NF-e que ficou processando) e "Cancelar".
 - *Cancelar uma nota:* "Cancelar" → justificativa com pelo menos 15 caracteres → "Cancelar a nota". É cancelada na Receita e não dá para desfazer. Se a SEFAZ demorar, a situação atualiza sozinha em até meia hora.
 - *Nota avulsa:* "+ Nota avulsa (NF-e / NFC-e)".

@@ -75,6 +75,25 @@ export function linhasDaNota(cobertos: ItemCoberto[], variasComandas: boolean): 
   return out;
 }
 
+/** O serviço que o cliente pagou junto, mas que não entra na nota fiscal. */
+export type ServicoForaDaNota = { percentual: number; valor: number; totalPago: number };
+
+/**
+ * A NFC-e sai só com o consumo: quem pagou os 10% via R$ 271,00 no cupom e
+ * R$ 298,10 no banco (18/12/2026). Devolve o serviço e o total pago pro cupom
+ * impresso mostrar, fora da parte fiscal.
+ * Só quando a diferença entre o recebido e a nota É o serviço (percentual sobre
+ * o consumo, antes do desconto); acréscimo digitado e outras sobras dão null.
+ */
+export function servicoForaDaNota(pago: number, valorNota: number, itens: ItemCoberto[], percentual: number): ServicoForaDaNota | null {
+  if (!(pago > 0) || !(valorNota > 0) || !(percentual > 0)) return null;
+  const valor = r2(pago - valorNota);
+  if (!(valor > 0.05)) return null;
+  const consumo = itens.reduce((s, i) => s + (Number(i.valor) || 0), 0);
+  if (Math.abs(valor - (consumo * percentual) / 100) > 0.05) return null;
+  return { percentual, valor, totalPago: r2(pago) };
+}
+
 /** Unidade da linha: KG no buffet e no item vendido por peso; senão a do perfil (UN). */
 export function unidadeDaLinha(l: LinhaNota, porKg: boolean, unidadePerfil: string | null | undefined) {
   if (l.tipo === "buffet" || porKg) return "KG";

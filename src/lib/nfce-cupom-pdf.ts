@@ -1,6 +1,7 @@
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import { PNG } from "pngjs";
+import type { ServicoForaDaNota } from "@/lib/fiscal/recebimento-nota";
 
 // Cupom da NFC-e (DANFE simplificado) gerado por nós, a partir do XML autorizado.
 //
@@ -138,7 +139,7 @@ export function lerXml(xml: string) {
 }
 export type NfceCupom = ReturnType<typeof lerXml>;
 
-function desenhar(doc: PDFKit.PDFDocument, d: NfceCupom, W: number, qrPng: Buffer | null, logo: Buffer | null) {
+function desenhar(doc: PDFKit.PDFDocument, d: NfceCupom, W: number, qrPng: Buffer | null, logo: Buffer | null, servico: ServicoForaDaNota | null) {
   const pad = 7;
   const cw = W - pad * 2;
   doc.fillColor("#000");
@@ -218,6 +219,13 @@ function desenhar(doc: PDFKit.PDFDocument, d: NfceCupom, W: number, qrPng: Buffe
   }
   linha();
 
+  // ---------- serviço (não faz parte da nota fiscal) ----------
+  if (servico) {
+    par(`Serviço ${servico.percentual.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`, `R$ ${brl(servico.valor)}`, 10);
+    par("TOTAL PAGO", `R$ ${brl(servico.totalPago)}`, 11, true);
+    linha();
+  }
+
   // ---------- consulta / chave ----------
   centro("Consulte pela Chave de Acesso em", 8.5, false, 1);
   centro(d.urlChave || "www.sefaz.rs.gov.br/nfce/consulta", 8.5, true, 4);
@@ -244,7 +252,7 @@ function desenhar(doc: PDFKit.PDFDocument, d: NfceCupom, W: number, qrPng: Buffe
 }
 
 // Gera o cupom a partir do XML autorizado da NFC-e.
-export async function gerarNfceCupomPdf(xml: string, larguraMm = 80, logoPng?: Buffer | null): Promise<Buffer> {
+export async function gerarNfceCupomPdf(xml: string, larguraMm = 80, logoPng?: Buffer | null, servico?: ServicoForaDaNota | null): Promise<Buffer> {
   const d = lerXml(xml);
   const W = Math.min(Math.max(larguraMm || 72, 44), 110) * MM;
 
@@ -259,7 +267,7 @@ export async function gerarNfceCupomPdf(xml: string, larguraMm = 80, logoPng?: B
 
   // Duas passadas: a primeira só mede a altura, pra não sobrar papel.
   const medidor = new PDFDocument({ size: [W, 4000], margin: 0 });
-  const yFinal = desenhar(medidor, d, W, qrPng, logo);
+  const yFinal = desenhar(medidor, d, W, qrPng, logo, servico ?? null);
   medidor.end();
   const h = Math.max(Math.ceil(yFinal + 10), W + 20);
 
@@ -267,7 +275,7 @@ export async function gerarNfceCupomPdf(xml: string, larguraMm = 80, logoPng?: B
   const chunks: Buffer[] = [];
   doc.on("data", (x: Buffer) => chunks.push(x));
   const fim = new Promise<Buffer>((res) => doc.on("end", () => res(Buffer.concat(chunks))));
-  desenhar(doc, d, W, qrPng, logo);
+  desenhar(doc, d, W, qrPng, logo, servico ?? null);
   doc.end();
   return fim;
 }

@@ -2,7 +2,7 @@
 // Rode: node --test scripts/recebimento-nota.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { linhasDaNota, unidadeDaLinha } from "../src/lib/fiscal/recebimento-nota.ts";
+import { linhasDaNota, servicoForaDaNota, unidadeDaLinha } from "../src/lib/fiscal/recebimento-nota.ts";
 
 const A = "00000000-0000-4000-8000-00000000000a";
 
@@ -45,4 +45,23 @@ test("linha sem valor coberto ou sem preço não entra", () => {
     { tipo: "buffet", comanda_id: A, numero: 1, preco: 0, valor: 0 },
   ], false);
   assert.equal(l.length, 0);
+});
+
+const consumo = (...v) => v.map((valor) => ({ tipo: "item", comanda_id: A, linha_id: null, item_id: null, descricao: "x", qtd: 1, preco_unit: valor, valor }));
+
+test("serviço fora da nota: a comanda 152 (nota 271,00, pagou 298,10)", () => {
+  const itens = consumo(92.67, 25, 14, 15, 15, 14, 95.33);
+  assert.deepEqual(servicoForaDaNota(298.1, 271, itens, 10), { percentual: 10, valor: 27.1, totalPago: 298.1 });
+});
+
+test("serviço fora da nota: com desconto, os 10% são sobre o consumo cheio", () => {
+  assert.deepEqual(servicoForaDaNota(216.09, 195.51, consumo(205.8), 10), { percentual: 10, valor: 20.58, totalPago: 216.09 });
+});
+
+test("serviço fora da nota: sem serviço, centavo de arredondamento ou acréscimo não mostram nada", () => {
+  assert.equal(servicoForaDaNota(89.9, 89.9, consumo(89.9), 10), null);
+  assert.equal(servicoForaDaNota(101.8, 101.79, consumo(101.79), 10), null);
+  assert.equal(servicoForaDaNota(65.74, 36.97, consumo(36.97), 10), null); // acréscimo, não é 10%
+  assert.equal(servicoForaDaNota(140.29, 147.67, consumo(147.67), 10), null);
+  assert.equal(servicoForaDaNota(298.1, 271, consumo(271), 0), null); // casa sem serviço
 });

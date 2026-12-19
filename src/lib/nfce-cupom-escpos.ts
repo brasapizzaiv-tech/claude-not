@@ -1,5 +1,6 @@
 import { CupomEscPos, pngParaBits, qrBits } from "@/lib/escpos";
 import { lerXml, type NfceCupom } from "@/lib/nfce-cupom-pdf";
+import type { ServicoForaDaNota } from "@/lib/fiscal/recebimento-nota";
 
 // Cupom da NFC-e em ESC/POS — mesmo conteúdo do PDF (nfce-cupom-pdf.ts), mas
 // com a fonte da própria impressora térmica: sai preto e nítido como o cupom
@@ -11,6 +12,7 @@ const qtd = (s: string) => {
   const v = n2(s);
   return Number.isInteger(v) ? String(v) : v.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 };
+const pct = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 const cnpjBonito = (s: string) =>
   s.length === 14 ? s.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : s;
 const cpfBonito = (s: string) =>
@@ -23,7 +25,7 @@ const dataBonita = (iso: string) => {
     : d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
-function desenhar(c: CupomEscPos, d: NfceCupom, logo: Buffer | null) {
+function desenhar(c: CupomEscPos, d: NfceCupom, logo: Buffer | null, servico: ServicoForaDaNota | null) {
   const cols = c.cols;
   c.init().alinhar("c");
 
@@ -65,6 +67,13 @@ function desenhar(c: CupomEscPos, d: NfceCupom, logo: Buffer | null) {
   if (d.tributos > 0.004) c.paragrafo(`Tributos aprox. R$ ${brl(d.tributos)} — Lei 12.741/2012`);
   c.tracejada();
 
+  // ---------- serviço (não faz parte da nota fiscal) ----------
+  if (servico) {
+    c.dupla(`Serviço ${pct(servico.percentual)}%${cols <= 32 ? "" : " (fora da nota)"}`, `R$ ${brl(servico.valor)}`);
+    c.negrito(true).dupla("TOTAL PAGO", `R$ ${brl(servico.totalPago)}`).negrito(false);
+    c.tracejada();
+  }
+
   // ---------- consulta / chave ----------
   c.alinhar("c");
   c.linha("Consulte pela Chave de Acesso em");
@@ -96,9 +105,9 @@ function desenhar(c: CupomEscPos, d: NfceCupom, logo: Buffer | null) {
 }
 
 // Gera o cupom (bytes ESC/POS) a partir do XML autorizado da NFC-e.
-export function gerarNfceCupomEscPos(xml: string, cols: 32 | 48 = 48, logo?: Buffer | null): Buffer {
+export function gerarNfceCupomEscPos(xml: string, cols: 32 | 48 = 48, logo?: Buffer | null, servico?: ServicoForaDaNota | null): Buffer {
   const d = lerXml(xml);
   const c = new CupomEscPos(cols);
-  desenhar(c, d, logo ?? null);
+  desenhar(c, d, logo ?? null, servico ?? null);
   return c.bytes();
 }
