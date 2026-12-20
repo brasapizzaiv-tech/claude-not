@@ -208,7 +208,7 @@ function CodigoEntrega({ pedidoId, status, entrega }: { pedidoId: string; status
       <div className="rounded-controle bg-superficie-suave p-3">
         <div className="rotulo">Código de entrega do cliente</div>
         <span className="pilula pilula-ok">entrega confirmada com código</span>
-        <div className="mt-1 text-xs text-texto-suave">Conferido com o iFood {entrega.conferidoPor === "loja" ? "pela loja" : "pelo entregador"}{hhmm(entrega.conferidoEm) ? ` às ${hhmm(entrega.conferidoEm)}` : ""}.</div>
+        <div className="mt-1 text-xs text-texto-suave">{entrega.conferidoPor === "ifood" ? "O iFood avisou que o código foi conferido" : `Conferido com o iFood ${entrega.conferidoPor === "loja" ? "pela loja" : "pelo entregador"}`}{hhmm(entrega.conferidoEm) ? ` às ${hhmm(entrega.conferidoEm)}` : ""}.</div>
       </div>
     );
   }

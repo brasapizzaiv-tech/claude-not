@@ -7,6 +7,7 @@
 import { ErroIfood, ifoodConfigurado, verificarCodigoEntrega } from "@/lib/ifood/api";
 import { limparCodigoEntrega, type EntregaIfood } from "@/lib/ifood/pedido";
 import { registrarErro } from "@/lib/saude";
+import { createAdminClient } from "@/lib/supabase/admin";
 // Quem chama passa o cliente do banco que já está preso à empresa certa (o app
 // do entregador: adminDaEmpresa; o painel: o cliente de quem está logado).
 import type { Db } from "@/lib/delivery-core";
@@ -43,9 +44,10 @@ export async function conferirCodigoEntrega(db: Db, p: PedidoDoCodigo, digitado:
     return { ok: false, motivo: "ifood", mensagem: CODIGO_SEM_IFOOD };
   };
   if (!p.ifood_pedido_id || !ifoodConfigurado()) return semResposta();
-  let confere: boolean;
+  let confere: boolean | null;
+  let resposta = "";
   try {
-    confere = await verificarCodigoEntrega(p.ifood_pedido_id, codigo);
+    ({ confere, resposta } = await verificarCodigoEntrega(p.ifood_pedido_id, codigo));
   } catch (e) {
     // 400/422: o iFood recusou o que foi digitado. O resto é o iFood sem
     // responder, fora do ar ou sem achar o pedido: não é culpa do código.
@@ -56,12 +58,35 @@ export async function conferirCodigoEntrega(db: Db, p: PedidoDoCodigo, digitado:
     }
     confere = false;
   }
+  // Antes de dizer "não confere": o iFood pode ter conferido mesmo assim (foi o
+  // que aconteceu no pedido de 19/12/2026). O aviso dele chega em ~1 s.
+  if (confere !== true && (await ifoodAvisouConferido(p.ifood_pedido_id))) confere = true;
+  if (confere === null) {
+    // Resposta que não deu pra entender: não acusa o código. Fica anotada
+    // (sem dado de cliente: só o que o iFood respondeu) pra ajustar a leitura.
+    await registrarErro("ifood:codigo-entrega", "Resposta do iFood ao código de entrega não entendida", { pedido: p.id, por, resposta }, p.empresa_id ?? null);
+    return semResposta();
+  }
   if (!confere) {
     await anotar(db, p, (a) => ({ ...a, erradas: (Number(a.erradas) || 0) + 1 }));
     return { ok: false, motivo: "errado", mensagem: CODIGO_ERRADO };
   }
   await anotar(db, p, (a) => ({ ...a, conferidoEm: new Date().toISOString(), conferidoPor: por }));
   return { ok: true };
+}
+
+/**
+ * O iFood já avisou que o código foi conferido (DDCS) ou que o pedido foi
+ * concluído (CON)? Olha os avisos guardados, três vezes com 1 s entre elas.
+ */
+async function ifoodAvisouConferido(ifoodPedidoId: string): Promise<boolean> {
+  const admin = createAdminClient();
+  for (let i = 0; i < 3; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 1000));
+    const { data } = await admin.from("ifood_eventos").select("id").eq("pedido_id", ifoodPedidoId).in("codigo", ["DDCS", "CON"]).limit(1);
+    if (((data as { id: string }[] | null) ?? []).length > 0) return true;
+  }
+  return false;
 }
 
 /** Entregue sem conferir: fica anotado pra loja ver (e conferir depois, se conseguir o código). */

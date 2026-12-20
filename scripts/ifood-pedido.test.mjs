@@ -214,9 +214,15 @@ test("código de entrega: a resposta do iFood (o guia diz valid, a referência d
   assert.equal(codigoConfere({ success: true }), true);
   assert.equal(codigoConfere({ valid: false }), false);
   assert.equal(codigoConfere({ success: false }), false);
-  assert.equal(codigoConfere({ valid: "true" }), false);
-  assert.equal(codigoConfere({}), false);
-  assert.equal(codigoConfere(null), false);
+  // Só um "não" escrito é recusa; o que não dá pra entender é null (quem chama
+  // olha os avisos do iFood antes de acusar o código).
+  assert.equal(codigoConfere({ valid: "true" }), true);
+  assert.equal(codigoConfere({ isValid: true }), true);
+  assert.equal(codigoConfere({ success: "false" }), false);
+  assert.equal(codigoConfere({}), null);
+  assert.equal(codigoConfere(null), null);
+  assert.equal(codigoConfere(""), null);
+  assert.equal(codigoConfere({ outra: 1 }), null);
 });
 
 test("código de entrega: sem código só depois de uma tentativa (código recusado ou iFood sem responder)", () => {

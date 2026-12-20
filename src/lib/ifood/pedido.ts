@@ -299,7 +299,8 @@ export function lerPedidoIfood(o: PedidoIfood): PedidoLido {
 export type EntregaIfood = {
   /** O iFood confirmou o código nesta hora. */
   conferidoEm?: string | null;
-  conferidoPor?: "entregador" | "loja" | null;
+  /** ifood = o próprio iFood avisou que o código foi conferido (evento DDCS). */
+  conferidoPor?: "entregador" | "loja" | "ifood" | null;
   /**
    * Entregue sem conferir, e por quê: o cliente não tinha o código, o iFood não
    * respondeu, ou o app do entregador estava numa versão sem o campo.
@@ -342,12 +343,20 @@ export function limparCodigoEntrega(texto: unknown): string | null {
 }
 
 /**
- * A resposta do iFood ao código. O guia dele mostra { "valid": true } e a
- * referência da API { "success": true }: vale qualquer um dos dois.
+ * A resposta do iFood ao código: true = confere, false = não confere, null =
+ * não deu pra entender. O guia dele mostra { "valid": true } e a referência da
+ * API { "success": true }. No primeiro pedido de verdade com código (19/12/2026)
+ * o sistema leu "não confere" e o iFood confirmou o código no mesmo segundo
+ * (aviso DDCS): por isso só um "não" escrito conta como recusa, e quem chama
+ * olha os avisos do iFood antes de dizer ao entregador que o código está errado.
  */
-export function codigoConfere(resposta: unknown): boolean {
-  const r = (resposta ?? null) as { valid?: unknown; success?: unknown } | null;
-  return r?.valid === true || r?.success === true;
+export function codigoConfere(resposta: unknown): boolean | null {
+  if (!resposta || typeof resposta !== "object") return null;
+  const r = resposta as Record<string, unknown>;
+  const valores = ["valid", "success", "isValid", "validated"].map((k) => r[k]).filter((v) => v !== undefined);
+  if (valores.some((v) => v === true || v === "true")) return true;
+  if (valores.some((v) => v === false || v === "false")) return false;
+  return null;
 }
 
 // ---------- eventos ----------

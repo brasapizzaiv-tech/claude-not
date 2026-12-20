@@ -207,12 +207,15 @@ export async function acaoPedido(pedidoId: string, acao: AcaoIfood): Promise<voi
 
 /**
  * Entrega da casa: confere com o iFood o código de entrega que o cliente falou
- * na porta. true = confere (o iFood conclui o pedido); false = código errado.
- * iFood fora do ar ou recusando a chamada estoura ErroIfood.
+ * na porta. confere true = confere (o iFood conclui o pedido); false = código
+ * errado; null = resposta que não deu pra entender (`resposta` traz o que veio,
+ * curto, pra anotar). iFood fora do ar ou recusando a chamada estoura ErroIfood.
  */
-export async function verificarCodigoEntrega(pedidoId: string, codigo: string): Promise<boolean> {
+export async function verificarCodigoEntrega(pedidoId: string, codigo: string): Promise<{ confere: boolean | null; resposta: string }> {
   const r = await chamar("POST", `/order/v1.0/orders/${encodeURIComponent(pedidoId)}/verifyDeliveryCode`, { code: codigo });
-  return codigoConfere(r.json);
+  let resposta = "";
+  try { resposta = `${r.status} ${JSON.stringify(r.json) ?? ""}`.slice(0, 200); } catch { resposta = String(r.status); }
+  return { confere: codigoConfere(r.json), resposta };
 }
 
 export type MotivoCancelamento = { codigo: string; descricao: string };

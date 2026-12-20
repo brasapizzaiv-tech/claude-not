@@ -173,6 +173,16 @@ async function tratarEvento(ev: EventoGuardado, loja: Loja | null): Promise<stri
     if (atual) await juntarNoResumo(db, ped, { disputa: { ...atual, aberta: false, resultado: String((meta as { status?: string }).status ?? "").slice(0, 40), fechouEm: new Date().toISOString() } });
     return null;
   }
+  if (codigo === "DDCS") {
+    // Entrega da casa: o iFood avisa que o código do cliente foi conferido
+    // (pelo nosso app ou por outro caminho, como o link de confirmação do iFood).
+    await juntarNoResumo(db, ped, (atual) => {
+      const entrega = (atual.entrega ?? {}) as Record<string, unknown>;
+      if (entrega.conferidoEm) return null;
+      return { entrega: { ...entrega, conferidoEm: ev.dados?.createdAt ?? new Date().toISOString(), conferidoPor: "ifood" } };
+    });
+    return null;
+  }
   if (codigo === "ADR") {
     // Entrega do iFood: quem vem buscar.
     const m = meta as { workerName?: string; workerVehicleType?: string };
@@ -188,12 +198,15 @@ function motivoDoCancelamento(ev: EventoIfood | null): string {
   return `Cancelado no iFood${motivo ? `: ${motivo}` : ""}`.slice(0, 200);
 }
 
-async function juntarNoResumo(db: Db, ped: PedidoDaqui, mais: Record<string, unknown>) {
+// `mais` pode ser uma função do resumo lido agora (null = não muda nada).
+async function juntarNoResumo(db: Db, ped: PedidoDaqui, mais: Record<string, unknown> | ((atual: Record<string, unknown>) => Record<string, unknown> | null)) {
   // Lê de novo antes de juntar: o painel (cancelar, responder ao cliente) grava
   // no mesmo campo e não pode ser atropelado por uma leitura velha.
   const { data } = await db.from("delivery_pedidos").select("ifood").eq("id", ped.id).maybeSingle();
   const atual = ((data as { ifood: PedidoDaqui["ifood"] } | null)?.ifood ?? ped.ifood ?? {}) as Record<string, unknown>;
-  const novo = { ...atual, ...mais } as NonNullable<PedidoDaqui["ifood"]>;
+  const extra = typeof mais === "function" ? mais(atual) : mais;
+  if (!extra) return;
+  const novo = { ...atual, ...extra } as NonNullable<PedidoDaqui["ifood"]>;
   await db.from("delivery_pedidos").update({ ifood: novo }).eq("id", ped.id);
   ped.ifood = novo;
 }
