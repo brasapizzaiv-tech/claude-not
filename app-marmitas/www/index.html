@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Motelli Marmitas</title>
+<link rel="stylesheet" href="estilo.css">
+<!-- A porta de entrada mora DENTRO do app: precisa aparecer antes de existir
+     internet. O código da empresa vira o endereço da página dela em
+     motelli.com.br/api/convenio/ativar. -->
+<script>
+  if (!/[?&]sair=1/.test(location.search)) document.documentElement.classList.add("conferindo");
+  // Se em 8 s não saiu para lugar nenhum, mostra a entrada.
+  setTimeout(function () { if (!window.__indo) document.documentElement.classList.remove("conferindo"); }, 8000);
+</script>
+</head>
+<body>
+<main id="abrindo" aria-live="polite"><h1>Motelli Marmitas</h1><p>Abrindo…</p></main>
+<main id="entrada">
+  <svg viewBox="10 17 80 66" aria-hidden="true"><rect x="10" y="17" width="80" height="66" rx="15" fill="#D9CBBB"/><rect x="17" y="24" width="66" height="22" rx="8" fill="#F3D79A"/><rect x="17" y="51" width="30.5" height="25" rx="8" fill="#8A3B22"/><rect x="52.5" y="51" width="30.5" height="25" rx="8" fill="#6FA544"/></svg>
+  <h1>Sua marmita, pedida pelo celular</h1>
+  <p>Para quem trabalha numa empresa com convênio de marmitas.</p>
+  <form id="f">
+    <label for="codigo">Código da empresa</label>
+    <input id="codigo" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20" placeholder="Escrito no aviso das marmitas" aria-describedby="aviso">
+    <button id="entrar" type="submit">Entrar</button>
+    <p id="aviso" role="status">Só na primeira vez. Depois o aplicativo abre direto.</p>
+  </form>
+  <button id="demo" type="button" class="mini">Ver uma demonstração</button>
+</main>
+<script>
+(function () {
+  "use strict";
+  var CHAVE = "marmitas_endereco";
+  var CENTRAL = "https://motelli.com.br/api/convenio/ativar";
+  // A MESMA lista do capacitor.config.ts: endereço de fora nunca abre aqui dentro.
+  var DOMINIOS = ["brasarestaurante.com.br", "motelli.com.br"];
+  var $ = function (id) { return document.getElementById(id); };
+  var ocupado = false;
+
+  function diz(texto, ruim) { $("aviso").textContent = texto || ""; $("aviso").className = ruim ? "erro" : ""; }
+  function valido(url) {
+    var m = /^https:\/\/([a-z0-9.-]+)\/marmitas(\?demo=1)?$/.exec(String(url || ""));
+    return !!m && DOMINIOS.some(function (d) { return m[1] === d || m[1].slice(-(d.length + 1)) === "." + d; });
+  }
+  function irPara(url) { window.__indo = true; window.location.replace(url); }
+
+  // O endereço fica na memória do próprio app (Preferences), que o iPhone não
+  // apaga; o localStorage é só a reserva.
+  function nativo() { var c = window.Capacitor; return c && typeof c.nativePromise === "function" ? c : null; }
+  function comPrazo(p, ms) {
+    return Promise.race([p.catch(function () { return null; }), new Promise(function (ok) { setTimeout(function () { ok(null); }, ms); })]);
+  }
+  function guardar(url) {
+    try { localStorage.setItem(CHAVE, url); } catch (e) { /* segue */ }
+    var c = nativo();
+    return c ? comPrazo(c.nativePromise("Preferences", "set", { key: CHAVE, value: url }), 1500) : Promise.resolve();
+  }
+  function esquecer() {
+    try { localStorage.removeItem(CHAVE); } catch (e) { /* segue */ }
+    var c = nativo();
+    if (c) c.nativePromise("Preferences", "remove", { key: CHAVE }).catch(function () {});
+  }
+  function lerGuardado() {
+    var local = null;
+    try { local = localStorage.getItem(CHAVE); } catch (e) { /* segue */ }
+    var c = nativo();
+    if (!c) return Promise.resolve(local);
+    return comPrazo(c.nativePromise("Preferences", "get", { key: CHAVE }), 1500).then(function (r) { return (r && r.value) || local; });
+  }
+
+  if (/[?&]sair=1/.test(location.search)) {
+    esquecer();
+    try { history.replaceState(null, "", location.pathname); } catch (e) { /* segue */ }
+  } else {
+    lerGuardado().then(function (url) {
+      if (valido(url)) irPara(url);
+      else document.documentElement.classList.remove("conferindo");
+    });
+  }
+
+  function entrar(codigo) {
+    if (ocupado) return;
+    if (codigo.replace(/[^a-z0-9]/gi, "").length < 3) { diz("Digite o código da sua empresa.", true); $("codigo").focus(); return; }
+    ocupado = true; $("entrar").disabled = $("demo").disabled = true;
+    diz("Procurando a empresa…");
+    function fim(texto) { ocupado = false; $("entrar").disabled = $("demo").disabled = false; diz(texto, true); }
+    var corte = new AbortController(), relogio = setTimeout(function () { corte.abort(); }, 15000);
+    fetch(CENTRAL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo: codigo }), cache: "no-store", signal: corte.signal })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        clearTimeout(relogio);
+        if (!j || !valido(j.url)) { fim((j && j.erro) || "Não deu certo agora. Tente de novo em instantes."); return; }
+        diz("Abrindo " + j.nome + "…");
+        // A demonstração não fica guardada: da próxima vez pede o código de novo.
+        if (/demo=1$/.test(j.url)) irPara(j.url);
+        else guardar(j.url).then(function () { irPara(j.url); });
+      })
+      .catch(function () { clearTimeout(relogio); fim("Sem resposta. Confira a internet do celular e tente de novo."); });
+  }
+  $("f").addEventListener("submit", function (e) { e.preventDefault(); entrar($("codigo").value.trim()); });
+  $("demo").addEventListener("click", function () { entrar("DEMO"); });
+})();
+</script>
+</body>
+</html>

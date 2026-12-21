@@ -88,6 +88,9 @@ app-teimofit-professor/node_modules/
 # app do vendedor das distribuidoras (Motelli Vendas): idem
 app-vendas/node_modules/
 app-vendas/*.apk
+# app das marmitas dos convênios (Motelli Marmitas): idem
+app-marmitas/node_modules/
+app-marmitas/*.apk
 # Firebase dos apps: vem dos segredos no build, nunca no git (repositório público)
 **/google-services.json
 **/GoogleService-Info.plist

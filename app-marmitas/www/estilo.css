@@ -1,0 +1,24 @@
+/* Paleta do painel (src/lib/paleta.ts): esta tela mora dentro do app e não carrega nada do site. */
+:root { --fundo: #FFF8EF; --cartao: #fff; --marca: #E57A2C; --sobre: #1C120C; --texto: #1C120C; --medio: #6E635B; --linha: #A08E7E; --erro: #B42A18; --link: #A3440F; }
+@media (prefers-color-scheme: dark) {
+  :root { --fundo: #140D09; --cartao: #1F1611; --sobre: #140D09; --texto: #FFF6EC; --medio: #B8A595; --linha: #7A6656; --erro: #FF8A66; --link: #FFB25E; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 17px/1.45 system-ui, -apple-system, Roboto, Arial, sans-serif; -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; }
+main { min-height: 100vh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; padding: calc(28px + env(safe-area-inset-top, 0px)) 24px calc(28px + env(safe-area-inset-bottom, 0px)); }
+svg { width: 116px; height: 96px; margin: 0 0 20px -2px; }
+h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 8px; }
+p { margin: 0; color: var(--medio); }
+label { display: block; font-weight: 700; margin: 28px 0 8px; }
+input { width: 100%; height: 56px; padding: 0 16px; font-family: inherit; font-size: 22px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--texto); background: var(--cartao); border: 1.5px solid var(--linha); border-radius: 14px; -webkit-user-select: text; user-select: text; }
+input::placeholder { color: var(--medio); font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 17px; }
+button { width: 100%; min-height: 54px; margin-top: 14px; border: 0; border-radius: 14px; background: var(--marca); color: var(--sobre); font-family: inherit; font-size: 18px; font-weight: 700; line-height: 1.2; }
+button[disabled] { opacity: .6; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+button.mini { width: auto; min-height: 44px; padding: 0 16px; margin-top: 24px; align-self: flex-start; background: none; border: 1.5px solid var(--linha); color: var(--texto); font-size: 16px; }
+#aviso { min-height: 50px; margin-top: 12px; }
+#aviso.erro { color: var(--erro); }
+/* Quem já entrou vai direto, sem ver a tela do código. */
+#abrindo { display: none; }
+html.conferindo #entrada { display: none; }
+html.conferindo #abrindo { display: flex; align-items: center; text-align: center; }
