@@ -3,7 +3,7 @@ import { CONTATO_EMAIL, CORES, FONTE_TITULO } from "../marca";
 
 export const metadata: Metadata = {
   title: "Política de privacidade · Motelli",
-  description: "O que o Motelli, o app Motelli Entregador e as conexões com o WhatsApp e o Instagram coletam, por quê, por quanto tempo e como pedir ou apagar seus dados.",
+  description: "O que o Motelli, os apps Motelli Entregador e Motelli Marmitas e as conexões com o WhatsApp e o Instagram coletam, por quê, por quanto tempo e como pedir ou apagar seus dados.",
 };
 
 // A empresa responsável só aparece aqui, porque a LGPD manda dizer quem
@@ -14,7 +14,7 @@ const RESPONSAVEL = {
   cnpj: "67.140.718/0001-54",
 };
 
-const ATUALIZADA_EM = "10 de dezembro de 2026";
+const ATUALIZADA_EM = "21 de dezembro de 2026";
 
 // A política é escrita como conversa, não como contrato: quem lê é o
 // entregador ou o dono do restaurante, no celular. Cada seção responde uma
@@ -23,7 +23,7 @@ const SECOES: { titulo: string; id?: string; paragrafos: (string | string[])[] }
   {
     titulo: "Do que esta política trata",
     paragrafos: [
-      "Do aplicativo Motelli Entregador, disponível na Google Play, das telas do sistema Motelli que o entregador abre por ele, da conexão do Motelli com o WhatsApp Business do restaurante e da conexão do Motelli TV (o painel de telas) com o Instagram do estabelecimento. O Motelli é um sistema de gestão para restaurantes; cada restaurante que o usa é responsável pelos dados das pessoas que trabalham com ele, e o Motelli guarda e processa esses dados em nome do restaurante.",
+      "Do aplicativo Motelli Entregador, disponível na Google Play, das telas do sistema Motelli que o entregador abre por ele, do aplicativo Motelli Marmitas, da conexão do Motelli com o WhatsApp Business do restaurante e da conexão do Motelli TV (o painel de telas) com o Instagram do estabelecimento. O Motelli é um sistema de gestão para restaurantes; cada restaurante que o usa é responsável pelos dados das pessoas que trabalham com ele, e o Motelli guarda e processa esses dados em nome do restaurante.",
     ],
   },
   {
@@ -33,7 +33,7 @@ const SECOES: { titulo: string; id?: string; paragrafos: (string | string[])[] }
     ],
   },
   {
-    titulo: "O que o app coleta",
+    titulo: "O que o app do entregador coleta",
     paragrafos: [
       "Identificação do entregador: nome e telefone, cadastrados pelo restaurante, e o link pessoal de acesso, que funciona como a senha do entregador dentro do app.",
       "Localização precisa: enquanto o app está em uso e também em segundo plano, com a tela apagada ou o app fechado, durante o período em que o entregador está ativo para entregas. O Android mostra uma notificação fixa sempre que a localização está sendo enviada. A posição vai para o sistema do restaurante que cadastrou o entregador.",
@@ -47,6 +47,19 @@ const SECOES: { titulo: string; id?: string; paragrafos: (string | string[])[] }
     paragrafos: [
       "Para o restaurante distribuir as entregas, ver onde cada entregador está, dizer ao cliente quando o pedido chega e fechar o acerto do dia. A localização em segundo plano existe porque o entregador está na rua com o celular no bolso: sem ela, o restaurante só saberia a posição quando o app estivesse aberto na tela.",
       "A localização não é usada para publicidade e não é vendida nem cedida a terceiros.",
+    ],
+  },
+  {
+    titulo: "Motelli Marmitas",
+    id: "marmitas",
+    paragrafos: [
+      "É o aplicativo de quem trabalha numa empresa que tem convênio de marmitas com um restaurante. A mesma página também abre no navegador. O restaurante é o responsável pelos dados e o Motelli guarda e processa em nome dele.",
+      "Cadastro: nome e, se a empresa usar, matrícula. Quem informa é a empresa ou o restaurante. Como não há senha, quem abre a página da empresa pode procurar o próprio nome na lista de quem pede.",
+      "Pedidos: os pratos escolhidos, a filial e o dia. Pesquisa, aviso de marmita errada e voto nos pratos: o que a pessoa responder, sempre opcional.",
+      "Foto: só se a pessoa quiser mandar uma ao avisar que a marmita veio errada. A câmera ou a galeria só abre quando ela toca no botão, e o app só recebe a foto escolhida. O local e os dados do celular são retirados da foto antes de ela ser guardada.",
+      "Avisos: se a pessoa ativar, um código do aparelho serve para avisar que os pedidos abriram ou estão fechando. Dá para desligar no próprio app. Quem entrega os avisos são os serviços do Google e da Apple.",
+      "A empresa vê quem pediu e o que pediu, para conferir o convênio. As respostas da pesquisa, os votos e as fotos ficam só com o restaurante. O app não usa localização, não mostra anúncios, não recebe pagamento e não vende nem cede dados.",
+      "Esses dados ficam guardados enquanto o convênio existir, ou até a pessoa pedir a exclusão. O aplicativo é para maiores de 16 anos.",
     ],
   },
   {
@@ -79,7 +92,7 @@ const SECOES: { titulo: string; id?: string; paragrafos: (string | string[])[] }
   {
     titulo: "Por quanto tempo",
     paragrafos: [
-      "As posições enviadas pelo app são apagadas automaticamente depois de 90 dias. O cadastro do entregador fica enquanto ele estiver ativo no restaurante e pelo prazo que a lei exigir para registros de trabalho e pagamento. Quando o restaurante desativa o entregador, o link pessoal deixa de funcionar na hora.",
+      "As posições enviadas pelo app do entregador são apagadas automaticamente depois de 90 dias. O cadastro do entregador fica enquanto ele estiver ativo no restaurante e pelo prazo que a lei exigir para registros de trabalho e pagamento. Quando o restaurante desativa o entregador, o link pessoal deixa de funcionar na hora.",
     ],
   },
   {
@@ -106,7 +119,7 @@ const SECOES: { titulo: string; id?: string; paragrafos: (string | string[])[] }
   },
   {
     titulo: "Idade mínima",
-    paragrafos: ["O app é para quem trabalha com entregas e não se destina a menores de 18 anos."],
+    paragrafos: ["O Motelli Entregador é para quem trabalha com entregas e não se destina a menores de 18 anos."],
   },
   {
     titulo: "Mudanças nesta política",
