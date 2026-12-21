@@ -6,9 +6,7 @@
 <title>Brasa Restaurante e Pizzaria — Ivoti/RS</title>
 <meta name="description" content="Buffet de almoço de segunda a sábado, rodízio de pizzas e massas (ou com grelhados) na sexta e no sábado, delivery e marmitas. Ivoti/RS.">
 <meta name="theme-color" content="#211915">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;700&family=Karla:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="/site/gabarito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="canonical" href="https://www.brasarestaurante.com.br/">
 <link rel="icon" href="/icon.png">
 <meta property="og:type" content="website">
@@ -108,829 +106,698 @@ window.brasaCookies=function(aceitou){
 };
 </script>
 <style>
-
+@font-face{font-family:Gabarito;font-weight:400 900;font-display:swap;src:url(/site/gabarito.woff2) format("woff2")}
 :root{
-  --escuro:#211915;
-  --escuro-2:#2C221C;
-  --escuro-3:#382B23;
-  --laranja:#C78340;
-  --laranja-forte:#A96729;
-  --branco:#FFFFFF;
-  --texto:#E8DED5;
-  --suave:#B2A196;
-  --linha:rgba(255,255,255,.12);
-  --max:1100px;
+  --laranja:#C78340; --laranja-claro:#E9A562; --laranja-texto:#8F5115;
+  --cafe:#211915; --cafe-2:#30251F; --cafe-linha:#4A3B32;
+  --fundo:#211915; --reserva:#2A201A; --painel:#30251F; --cinza:#30251F; --campo:#211915; --linha:#4A3B32; --contorno:#8F7D72;
+  --texto:#FBF3EA; --suave:#D9CFC8; --marcado:var(--laranja); --no-marcado:var(--cafe); --no-marcado-2:var(--cafe);
+  --dia:var(--laranja); --no-dia:var(--cafe); --no-dia-2:var(--cafe); --erro:#FFB09E; --certo:#8FDCAC; color-scheme:dark;
+  --sobre-cafe:#D9CFC8; --lado:clamp(18px,5vw,72px);
 }
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
-
-body{
-  background:var(--escuro);color:var(--texto);
-  font-family:'Karla',system-ui,-apple-system,'Segoe UI',sans-serif;
-  font-size:18px;line-height:1.65;-webkit-font-smoothing:antialiased;
-}
-.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
-h1,h2,h3{font-family:'Bitter',Georgia,serif;font-weight:700;line-height:1.15;color:var(--branco)}
-.college{font-family:'Karla',system-ui,sans-serif;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:Gabarito,"Trebuchet MS",sans-serif;font-size:18px;line-height:1.5;color:var(--texto);background:var(--fundo)}
+img{display:block;width:100%;height:100%;object-fit:cover}
 a{color:inherit}
-a:focus-visible,button:focus-visible{outline:2px solid var(--laranja);outline-offset:3px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--laranja);outline-offset:3px}
+section,.ancora{scroll-margin-top:76px}
+h1,h2,h3{line-height:1.06;letter-spacing:-.015em;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(34px,4.6vw,58px)}
+h3{font-size:24px;letter-spacing:-.005em}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.miolo{padding-inline:var(--lado);max-width:1440px;margin-inline:auto}
 
-/* topo: transparente sobre a foto e ganha fundo ao rolar */
-header{position:fixed;top:0;left:0;right:0;z-index:60;border-bottom:1px solid transparent;
-  transition:background .35s ease,border-color .35s ease,box-shadow .35s ease}
-header.menu-aberto{background:#1B1410;border-bottom-color:var(--linha)}
-header.rolou{background:rgba(27,20,16,.92);backdrop-filter:blur(12px) saturate(1.2);
-  border-bottom-color:var(--linha);box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.topo{display:flex;align-items:center;gap:22px;max-width:1240px;margin:0 auto;padding:16px 24px;transition:padding .35s ease}
-header.rolou .topo{padding:10px 24px}
-.topo .marca{display:block;flex:none}
-.topo img{height:52px;width:auto;display:block;transition:height .35s ease}
-header.rolou .topo img{height:42px}
-.nav{display:flex;gap:26px;margin-left:8px}
-.nav a{font-size:15px;text-decoration:none;color:var(--texto);opacity:.85;position:relative;padding:4px 0;transition:opacity .2s,color .2s}
-.nav a::after{content:"";position:absolute;left:0;right:100%;bottom:0;height:2px;background:var(--laranja);transition:right .28s ease}
-.nav a:hover{opacity:1;color:var(--branco)}
-.nav a:hover::after{right:0}
-.status{margin-left:auto;display:flex;align-items:center;gap:9px;font-size:13px;color:var(--suave);white-space:nowrap}
-.bolinha{width:9px;height:9px;border-radius:50%;background:#6B5A4E;flex:none}
-.status.aberto{color:var(--branco)}
-.status.aberto .bolinha{background:#7FB069;box-shadow:0 0 0 4px rgba(127,176,105,.2);animation:pulsa 2.6s ease-in-out infinite}
-@keyframes pulsa{0%,100%{box-shadow:0 0 0 4px rgba(127,176,105,.2)}50%{box-shadow:0 0 0 9px rgba(127,176,105,.04)}}
-.btn-topo{flex:none;display:inline-block;padding:10px 20px;font-size:15px;text-decoration:none;
-  background:var(--laranja);color:#1B120C;border-radius:999px;font-weight:700;transition:background .2s,transform .2s}
-.btn-topo:hover{background:var(--laranja-forte);color:#fff;transform:translateY(-1px)}
-.hamburguer{display:none;margin-left:auto;background:none;border:1px solid var(--linha);color:var(--texto);
-  width:44px;height:44px;border-radius:12px;font-size:20px;cursor:pointer;line-height:1}
-.menu-mobile{display:none;flex-direction:column;background:#1B1410;
-  border-top:1px solid var(--linha);box-shadow:0 24px 40px rgba(0,0,0,.55)}
-.menu-mobile a{padding:16px 24px;text-decoration:none;color:var(--texto);border-bottom:1px solid var(--linha);font-size:17px}
-.menu-mobile.aberto{display:flex}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:10px 24px;border-radius:10px;border:2px solid transparent;font-weight:700;font-size:18px;line-height:1.2;text-decoration:none;text-align:center;transition:background-color .15s,color .15s}
+.btn-cheio{background:var(--laranja);color:var(--cafe)}
+.btn-cheio:hover{background:var(--laranja-claro)}
+.btn-contorno{border-color:currentColor;background:none}
+.btn-contorno:hover{background:var(--texto);color:var(--fundo);border-color:var(--texto)}
+.escuro .btn-contorno:hover{background:#fff;color:var(--cafe);border-color:#fff}
 
-/* hero: ocupa a tela, com a foto se aproximando devagar */
-.hero{position:relative;display:flex;align-items:center;min-height:94vh;padding:150px 0 110px;
-  border-bottom:1px solid var(--linha);overflow:hidden}
-.hero::before{content:"";position:absolute;inset:-3%;z-index:0;
-  background:url(/site/img/deck-a-noite.jpg) center 60%/cover;
-  animation:aproxima 28s ease-in-out infinite alternate}
-.hero::after{content:"";position:absolute;inset:0;z-index:1;
-  background:linear-gradient(90deg,rgba(27,20,16,.95) 0%,rgba(27,20,16,.8) 45%,rgba(27,20,16,.3) 100%),
-             linear-gradient(180deg,rgba(27,20,16,.75) 0%,rgba(27,20,16,0) 34%,rgba(27,20,16,.94) 100%)}
-@keyframes aproxima{from{transform:scale(1)}to{transform:scale(1.09)}}
-.hero .wrap{max-width:var(--max);position:relative;z-index:2}
-.hero .texto{max-width:660px}
-.rolar{position:absolute;left:50%;bottom:26px;z-index:2;transform:translateX(-50%);
-  color:var(--suave);font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;text-decoration:none;
-  display:flex;flex-direction:column;align-items:center;gap:9px}
-.rolar i{display:block;width:1px;height:40px;background:linear-gradient(var(--laranja),transparent);
-  animation:desce 2.2s ease-in-out infinite}
-@keyframes desce{0%,100%{opacity:.25;transform:scaleY(.55)}50%{opacity:1;transform:scaleY(1)}}
-.eyebrow{font-size:13.5px;color:var(--laranja);margin-bottom:20px}
-h1{font-size:clamp(34px,4.8vw,56px);letter-spacing:-.005em;text-shadow:0 2px 24px rgba(0,0,0,.5)}
-h1 span{color:var(--laranja)}
-.hero p.intro{margin-top:22px;color:var(--texto);font-size:19.5px;max-width:46ch}
-.botoes{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
-.btn{display:inline-block;padding:15px 32px;font-size:18px;text-decoration:none;border:1px solid var(--laranja);
-  font-family:'Bitter',Georgia,serif;font-weight:600;letter-spacing:.01em;transition:background .2s,color .2s,border-color .2s}
-.btn-cheio{background:var(--laranja);color:#1B120C}
-.btn-cheio:hover{background:var(--laranja-forte);border-color:var(--laranja-forte);color:#fff}
-.btn-vazio{color:var(--texto);border-color:rgba(255,255,255,.4);background:rgba(33,25,21,.5)}
-.btn-vazio:hover{border-color:var(--branco);color:var(--branco)}
+/* topo */
+.topo{position:sticky;top:0;z-index:30;background:var(--cafe);color:#fff}
+.topo .miolo{display:flex;align-items:center;gap:28px;min-height:72px}
+.topo .marca{flex:none;padding:6px 0}
+.topo .marca img{height:66px;width:auto}
+.topo nav{display:flex;gap:26px;margin-left:auto}
+.topo nav a{text-decoration:none;font-weight:600;padding:12px 0}
+.topo nav a:hover{color:var(--laranja-claro)}
+.situacao{display:flex;align-items:center;gap:9px;font-weight:600;font-size:16px;color:var(--sobre-cafe);white-space:nowrap}
+.situacao i{width:10px;height:10px;border-radius:50%;background:#A08F84}
+.situacao.aberto{color:#fff}.situacao.aberto i{background:#58C27D}
+.topo .btn{min-height:46px;font-size:17px;padding:8px 18px}
 
-/* fotos: a primeira ocupa quatro lugares; clicar amplia */
-.fotos{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.foto{position:relative;overflow:hidden;background:var(--escuro-2);cursor:zoom-in;border:0;padding:0;
-  display:block;width:100%;text-align:left;color:inherit;font:inherit}
-.foto:first-child{grid-column:span 2;grid-row:span 2}
-.foto img{width:100%;height:100%;aspect-ratio:3/4;object-fit:cover;display:block;
-  transition:transform .6s cubic-bezier(.2,.7,.3,1)}
-.foto:first-child img{aspect-ratio:auto}
-.foto:hover img{transform:scale(1.06)}
-.foto figcaption{position:absolute;left:0;right:0;bottom:0;padding:42px 18px 15px;font-size:16px;color:#fff;
-  background:linear-gradient(180deg,rgba(27,20,16,0),rgba(27,20,16,.92));
-  transform:translateY(4px);opacity:.92;transition:transform .3s,opacity .3s}
-.foto:hover figcaption{transform:none;opacity:1}
-.foto .lupa-icone{position:absolute;top:12px;right:14px;font-size:17px;color:#fff;opacity:0;
-  text-shadow:0 2px 8px rgba(0,0,0,.6);transition:opacity .3s}
-.foto:hover .lupa-icone{opacity:.9}
+.menu{display:none;border:0!important;position:relative}
+.menu summary{list-style:none;display:grid;place-items:center;min-height:46px;padding:0 16px;border:2px solid var(--cafe-linha);border-radius:10px;font-size:17px}
+.menu summary::-webkit-details-marker{display:none}
+.menu[open] summary{background:var(--laranja);color:var(--cafe);border-color:var(--laranja)}
+.menu>div{position:absolute;right:0;top:calc(100% + 10px);width:min(290px,86vw);background:var(--painel);color:var(--texto);border-radius:12px;padding:8px 20px;gap:0;box-shadow:0 12px 32px rgba(15,10,8,.55)}
+.menu a{display:flex;align-items:center;min-height:52px;text-decoration:none;font-weight:600;font-size:19px}
+.menu a+a{border-top:1px solid var(--linha)}
 
-/* foto ampliada */
-.lupa{position:fixed;inset:0;z-index:100;background:rgba(15,11,9,.96);backdrop-filter:blur(6px);
-  display:none;align-items:center;justify-content:center;padding:24px}
-.lupa.aberta{display:flex}
-.lupa img{max-width:min(1100px,92vw);max-height:80vh;object-fit:contain;box-shadow:0 30px 80px rgba(0,0,0,.6)}
-.lupa .legenda{position:absolute;bottom:26px;left:0;right:0;text-align:center;color:var(--texto);font-size:16px}
-.lupa button{position:absolute;background:rgba(255,255,255,.08);border:1px solid var(--linha);color:#fff;
-  width:52px;height:52px;border-radius:999px;font-size:22px;cursor:pointer;transition:background .2s}
-.lupa button:hover{background:rgba(255,255,255,.18)}
-.lupa .fechar{top:22px;right:22px}
-.lupa .anterior{left:22px;top:50%;transform:translateY(-50%)}
-.lupa .proxima{right:22px;top:50%;transform:translateY(-50%)}
+/* abertura: a foto e os dias */
+.abertura{background:var(--cafe);color:#fff}
+.palco{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);min-height:clamp(340px,47vh,520px)}
+.fala{padding:clamp(28px,4vw,64px) clamp(24px,3vw,56px) clamp(34px,4vw,60px) max(var(--lado),calc((100vw - 1440px)/2 + var(--lado)));display:flex;flex-direction:column;justify-content:center;gap:20px}
+.fala h1{font-size:clamp(42px,5.2vw,78px);font-weight:900;letter-spacing:-.028em;line-height:.98}
+.fala p{font-size:clamp(18px,1.5vw,21px);color:var(--sobre-cafe);max-width:34ch}
+.retrato{position:relative;overflow:hidden;background:var(--cafe-2)}
+.retrato img{position:absolute;inset:0;opacity:0;transition:opacity .45s}
+.retrato img.ativa{opacity:1}
 
-/* botão flutuante do WhatsApp */
-/* aviso de cookies */
-.aviso-cookies{position:fixed;left:0;right:0;bottom:0;z-index:80;background:var(--escuro-2);border-top:1px solid var(--linha);
-  box-shadow:0 -12px 30px rgba(0,0,0,.45);padding:16px 20px}
-.aviso-cookies[hidden]{display:none}
-.aviso-cookies .dentro{max-width:var(--max);margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}
-.aviso-cookies p{flex:1 1 300px;font-size:16px;line-height:1.5;color:var(--texto)}
-.aviso-cookies .botoes{display:flex;gap:10px;flex-wrap:wrap}
-.aviso-cookies button{min-height:46px;padding:0 22px;font-family:'Bitter',Georgia,serif;font-weight:600;font-size:16px;cursor:pointer;
-  border:1px solid rgba(255,255,255,.4);background:transparent;color:var(--texto)}
-.aviso-cookies button.sim{background:var(--laranja);border-color:var(--laranja);color:#1B120C}
-.zap-flutua{position:fixed;right:20px;bottom:20px;z-index:70;display:flex;align-items:center;gap:10px;
-  background:#25D366;color:#0B2E19;text-decoration:none;padding:14px 20px 14px 16px;border-radius:999px;
-  font-weight:700;font-size:16px;box-shadow:0 12px 30px rgba(0,0,0,.45);
-  opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .35s,transform .35s,visibility .35s,background .2s}
-.zap-flutua.visivel{opacity:1;visibility:visible;transform:none}
-.zap-flutua:hover{background:#1FBA59}
-.zap-flutua svg{width:26px;height:26px;flex:none;fill:#0B2E19}
+.dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dia{border:0;background:var(--cafe-2);color:#fff;text-align:left;padding:14px 16px 16px;border-radius:12px 12px 0 0;min-height:84px;display:flex;flex-direction:column;gap:3px}
+.dia b{font-size:21px;font-weight:800;line-height:1.15;white-space:nowrap}
+.dia span{font-size:15.5px;line-height:1.25;color:var(--sobre-cafe)}
+.dia:hover{background:var(--cafe-linha)}
+.dia.tem-rodizio span{color:var(--laranja-claro)}
+.dia.fechado b,.dia.fechado span{color:#B3A59C}
+.dia[aria-selected=true]{background:var(--dia)}
+.dia[aria-selected=true] b{color:var(--no-dia)}
+.dia[aria-selected=true] span{color:var(--no-dia-2)}
+.dia:focus-visible{outline-offset:-5px}
 
-/* entrada suave ao rolar */
-.surge{opacity:0;transform:translateY(24px);transition:opacity .75s ease,transform .75s cubic-bezier(.2,.7,.3,1)}
-.surge.visto{opacity:1;transform:none}
+.do-dia{background:var(--painel);color:var(--texto);border-top:4px solid var(--dia)}
+.do-dia .miolo{display:grid;grid-template-columns:1fr 1fr;gap:0 clamp(28px,5vw,80px);padding-block:30px 36px}
+.refeicao{display:grid;grid-template-columns:1fr auto;gap:4px 24px;align-items:end;align-content:start}
+.refeicao+.refeicao{border-left:1px solid var(--linha);padding-left:clamp(28px,5vw,80px)}
+.refeicao h3{font-size:30px}
+.refeicao .quando{color:var(--suave);grid-column:1}
+.valores{grid-column:1;display:flex;flex-wrap:wrap;gap:8px 30px;margin-top:10px}
+.valores div{line-height:1.2}
+.valores span{display:block;font-size:16px;color:var(--suave)}
+.valores b{font-size:28px;font-weight:800;letter-spacing:-.01em}
+.refeicao .btn{grid-column:2;grid-row:1/4;align-self:end}
+.refeicao .recado{grid-column:1/-1;color:var(--suave);max-width:44ch}
+.refeicao.so-recado{grid-template-columns:1fr;justify-items:start;gap:10px}
+.refeicao.so-recado .btn{grid-column:1;grid-row:auto}
+.aviso-ferias{background:var(--laranja);color:var(--cafe);font-weight:600}
+.aviso-ferias .miolo{padding-block:14px;display:flex;flex-wrap:wrap;gap:2px 28px}
 
-/* Ao chegar por um link com #ancora, o título não fica escondido atrás do topo fixo. */
-section[id]{scroll-margin-top:92px}
+/* almoço */
+#almoco{padding-block:clamp(56px,7vw,104px)}
+.almoco{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(32px,5vw,80px);align-items:start}
+.lide{color:var(--suave);margin-top:14px;max-width:56ch}
+.pratos{margin-top:32px;display:grid;gap:26px}
+.pratos h3{margin-bottom:6px;font-size:22px}
+.pratos ul{list-style:none;padding:0;columns:2;column-gap:32px}
+.pratos li{padding:9px 0;border-bottom:1px solid var(--linha);break-inside:avoid}
+.pratos .especial{background:var(--cinza);padding:18px 20px;border-radius:12px}
+.pratos .especial ul{columns:1}.pratos .especial li{border:0;padding:0;font-size:21px;font-weight:700}
+.sem-cardapio{background:var(--cinza);padding:26px;border-radius:12px;display:grid;gap:16px;justify-items:start}
+.foto-alta{aspect-ratio:4/5;overflow:hidden;border-radius:4px}
+table{border-collapse:collapse;width:100%}
+.tabela{margin-top:30px}
+.tabela caption{text-align:left;font-weight:800;font-size:22px;padding-bottom:6px}
+.tabela th,.tabela td{text-align:left;padding:11px 0;border-bottom:1px solid var(--linha);font-weight:500}
+.tabela thead th{color:var(--suave);font-weight:500;font-size:16px;padding-block:4px}
+.tabela td{font-weight:700}.tabela td:last-child,.tabela th:last-child{text-align:right}
 
-/* cardápio do dia */
-#cardapio .quadro-cardapio{border:1px solid var(--linha);background:var(--escuro-2);padding:28px 26px}
-#cardapio .grupos{display:grid;grid-template-columns:1fr 1fr;gap:26px 32px}
-#cardapio .grupo h3{margin:0 0 10px}
-#cardapio .selo{display:inline-block;background:var(--laranja);color:#1B120C;
-  font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:3px 10px}
-#cardapio ul{list-style:none;padding:0;margin:0}
-#cardapio ul li{padding:2px 0;color:var(--texto)}
-#cardapio .precos{display:flex;gap:14px;justify-content:center;margin-top:26px;flex-wrap:wrap}
-#cardapio .preco-selo{background:var(--laranja);color:#1B120C;padding:10px 26px;text-align:center;min-width:132px}
-#cardapio .preco-selo b{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
-#cardapio .preco-selo span{font-size:23px;font-weight:700}
-#cardapio .sem-cardapio{border:1px solid var(--linha);background:var(--escuro-2);padding:30px 26px;text-align:center}
-#cardapio .sem-cardapio p{margin:0 0 16px;color:var(--suave)}
-@media(max-width:700px){#cardapio .grupos{grid-template-columns:1fr;gap:22px}}
+.marmitas{margin-top:clamp(48px,6vw,80px);background:var(--cinza);border-radius:16px;padding:clamp(24px,3.4vw,44px);display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:24px clamp(28px,4vw,64px);align-items:center}
+.marmitas h3{font-size:34px}.marmitas p{color:var(--suave);margin:8px 0 20px}
+.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.tres div{padding:4px 20px;border-left:1px solid var(--linha)}
+.tres b{display:block;font-size:34px;font-weight:800;line-height:1.15}
+.tres strong{font-size:19px}.tres span{display:block;color:var(--suave);font-size:16px;line-height:1.35}
 
-/* vídeos */
-.videos{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.video h3{font-size:17.5px;margin-bottom:10px;color:var(--laranja);font-family:'Bitter',Georgia,serif}
-.moldura{position:relative;width:100%;aspect-ratio:.62;border:1px solid var(--linha);background:var(--escuro-2);overflow:hidden}
-.moldura iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+/* rodízio */
+.escuro{background:var(--cafe);color:#fff}
+#rodizio .fotos-rodizio{display:grid;grid-template-columns:6fr 4fr 5fr;height:clamp(240px,31vw,460px);gap:4px}
+#rodizio .fotos-rodizio>div{overflow:hidden}
+#rodizio>.miolo{padding-block:clamp(44px,5vw,76px) clamp(56px,7vw,104px)}
+.rodizio{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:36px clamp(32px,6vw,96px)}
+.escuro .lide{color:var(--sobre-cafe)}
+.dois{display:grid;gap:0}
+.dois>div{display:grid;grid-template-columns:1fr auto;gap:2px 20px;align-items:baseline;padding:18px 0;border-bottom:1px solid var(--cafe-linha)}
+.dois>div:first-child{padding-top:0}
+.dois strong{font-size:23px}.dois b{font-size:clamp(34px,3.4vw,46px);font-weight:900;letter-spacing:-.02em;line-height:1}
+.dois span{grid-column:1/-1;color:var(--sobre-cafe)}
+.criancas{color:var(--sobre-cafe);margin-top:18px}
+.criancas b{color:#fff}
+.rodizio .acoes{margin-top:28px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.festa{margin-top:26px;padding:18px 20px;border-radius:12px;background:var(--cafe-2);color:var(--sobre-cafe)}
+.festa b{color:#fff}
 
-/* seções */
-section{padding:70px 0;border-bottom:1px solid var(--linha)}
-h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:12px}
-.sub{color:var(--suave);font-size:17px;margin-bottom:34px}
+/* pizza em casa */
+#pizza{background:var(--laranja);color:var(--cafe)}
+.pizza{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.pizza .foto-pizza{min-height:420px;overflow:hidden}
+.pizza .texto{padding:clamp(40px,5vw,76px) max(var(--lado),calc((100vw - 1440px)/2 + var(--lado))) clamp(40px,5vw,76px) clamp(28px,4vw,64px)}
+.pizza .texto>p{margin-top:14px;max-width:44ch}
+.tamanhos{margin:4px 0 28px;display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
+.tamanhos div{display:flex;justify-content:space-between;align-items:baseline;padding:11px 0;border-bottom:1px solid rgba(33,25,21,.35)}
+.tamanhos b{font-size:24px;font-weight:800}
+.nota{margin:-14px 0 24px;font-size:16px}
+.btn-cafe{background:var(--cafe);color:#fff}.btn-cafe:hover{background:var(--cafe-linha)}
 
-/* horários */
-.quadro{border:1px solid var(--linha);background:var(--escuro-2)}
-.linha-dia{display:grid;grid-template-columns:120px 1fr 1.25fr;gap:18px;font-size:16.5px;padding:16px 22px;border-bottom:1px solid var(--linha);align-items:baseline}
-.linha-dia:last-child{border-bottom:none}
-.cabecalho{background:var(--escuro-3);font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--suave);
-  font-family:'Bitter',Georgia,serif;font-weight:600}
-.dia{font-size:14.5px;color:var(--branco)}
-.hora{font-size:16.5px}
-.fechado{color:#7A6A5F}
-.linha-dia.hoje{background:linear-gradient(90deg,rgba(199,131,64,.18),transparent);border-left:3px solid var(--laranja);padding-left:19px}
-.linha-dia.hoje .dia{color:var(--laranja)}
-.nota{margin-top:16px;font-size:17px;color:var(--suave)}
+/* a casa */
+#casa{padding-block:clamp(56px,7vw,104px)}
+.casa-topo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px clamp(32px,5vw,80px);align-items:end}
+.casa-topo ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:20px 28px}
+.casa-topo li{color:var(--suave)}.casa-topo li b{display:block;color:var(--texto);font-size:21px}
+.mural{margin-top:38px;display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:clamp(110px,13.5vw,200px);gap:8px}
+.mural button{border:0;padding:0;background:var(--cinza);overflow:hidden;border-radius:4px;grid-row:span 2;grid-column:span 3}
+.mural .larga{grid-column:span 6}
+.mural img{transition:transform .4s}.mural button:hover img{transform:scale(1.03)}
+.filmes{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.filmes span{font-weight:700;margin-right:6px}
+.filmes button{border:2px solid var(--contorno);background:none;border-radius:10px;min-height:48px;padding:8px 18px;font-weight:600}
+.filmes button:hover{border-color:var(--laranja)}
 
-/* fim de ano (some sozinho em 04/01/2027) */
-#fim-de-ano[hidden]{display:none}
-#fim-de-ano .linha-dia{grid-template-columns:200px 1fr 1.25fr}
-#fim-de-ano .hora b{color:var(--branco);white-space:nowrap}
-.ferias{margin-top:18px;background:var(--laranja);color:#1B1410;padding:20px 22px;font-size:18px}
-.ferias b{display:block;font-size:22px;font-family:'Bitter',Georgia,serif}
-@media(max-width:700px){#fim-de-ano .linha-dia{grid-template-columns:1fr;gap:4px}#fim-de-ano .cabecalho{display:none}}
+/* reserva */
+#reservas{background:var(--reserva);padding-block:clamp(56px,7vw,104px)}
+.reserva{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(32px,5vw,80px);align-items:start}
+.ficha{background:var(--painel);border-radius:16px;padding:clamp(20px,3vw,40px);display:grid;gap:28px}
+.pergunta{border:0;padding:0;min-width:0}
+.pergunta legend,.rotulo{font-weight:700;font-size:20px;padding:0;margin-bottom:10px;display:block}
+.fichas{display:flex;flex-wrap:wrap;gap:8px}
+.fichas button{border:2px solid var(--contorno);background:var(--campo);border-radius:10px;min-height:50px;padding:8px 16px;font-weight:600;line-height:1.2}
+.fichas button:hover{border-color:var(--laranja)}
+.fichas button[aria-pressed=true]{background:var(--marcado);border-color:var(--marcado);color:var(--no-marcado)}
+.fichas small{display:block;font-size:15px;font-weight:500;color:var(--suave)}
+.fichas button[aria-pressed=true] small{color:var(--no-marcado-2)}
+.espelho{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+.lado-a-lado{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.contador{display:grid;grid-template-columns:52px 1fr 52px;border:2px solid var(--contorno);border-radius:10px;overflow:hidden;max-width:220px}
+.contador button{border:0;background:var(--reserva);font-size:26px;font-weight:700;min-height:52px}
+.contador button:hover{background:var(--linha)}
+.contador input{border:0;background:var(--campo);text-align:center;font-weight:800;font-size:22px;width:100%;min-width:0;appearance:textfield;-moz-appearance:textfield}
+.contador input::-webkit-inner-spin-button{appearance:none}
+.contador button:focus-visible,.contador input:focus-visible{outline-offset:-4px}
+.campo input,.campo select,.campo textarea,#r-data{width:100%;min-height:52px;border:2px solid var(--contorno);border-radius:10px;background:var(--campo);padding:10px 14px}
+.campo textarea{min-height:92px;resize:vertical}
+.campo label{font-weight:700;display:block;margin-bottom:6px}
+.campo small,.pequena{color:var(--suave);font-size:16px;display:block;margin-top:6px}
+details{border-top:1px solid var(--linha)}
+details:last-of-type{border-bottom:1px solid var(--linha)}
+summary{cursor:pointer;font-weight:700;padding:14px 0;min-height:52px;font-size:19px}
+details>div{padding:4px 0 20px;display:grid;gap:18px}
+details>p{padding:0 0 18px;color:var(--suave)}
+#r-aviso{font-weight:600;color:var(--erro)}#r-aviso.bom{color:var(--certo)}#r-aviso:empty{display:none}
+#r-enviar{width:100%;min-height:60px;font-size:20px}
+.regras h3{font-size:30px;margin-bottom:14px}
 
-/* serviços */
-.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:1px;background:var(--linha);border:1px solid var(--linha)}
-.card{background:var(--escuro-2);padding:28px 26px;position:relative;transition:background .3s}
-.card::before{content:"";position:absolute;left:0;top:0;height:3px;width:0;background:var(--laranja);transition:width .35s ease}
-.card:hover{background:var(--escuro-3)}
-.card:hover::before{width:100%}
-.card h3{font-size:22px;margin-bottom:9px}
-.card p{font-size:16.5px;color:var(--suave)}
+footer{background:var(--cafe);color:var(--sobre-cafe);padding-block:clamp(44px,5vw,72px)}
+.pe{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.pe h3{color:#fff;margin-bottom:8px}
+.pe a,.creditos a{display:inline-flex;align-items:center;min-height:46px}
+.creditos span{align-self:center}
+.creditos{margin-top:36px;padding-top:18px;border-top:1px solid var(--cafe-linha);font-size:16px;display:flex;gap:24px;flex-wrap:wrap}
 
-/* preços */
-.precos{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
-.preco{background:var(--escuro-2);border:1px solid var(--linha);padding:26px 24px}
-.preco h3{font-size:23px;margin-bottom:4px}
-.preco .quando{font-size:13px;color:var(--laranja);text-transform:uppercase;letter-spacing:.12em;
-  font-weight:700;margin-bottom:16px}
-.preco .item{display:flex;justify-content:space-between;gap:14px;align-items:baseline;
-  padding:9px 0;border-bottom:1px solid var(--linha);font-size:16.5px}
-.preco .item:last-of-type{border-bottom:none}
-.preco .item b{color:var(--branco);white-space:nowrap;font-weight:700}
-.preco .obs{font-size:14.5px;color:var(--suave);margin-top:14px}
-.preco .inclui{font-size:15px;color:var(--suave);margin-top:12px;line-height:1.55}
+.barra{display:none}
+.aviso-cookies{position:fixed;inset:auto 0 0;z-index:50;background:var(--painel);border-top:2px solid var(--laranja)}
+.aviso-cookies .miolo{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding-block:14px}
+.aviso-cookies p{flex:1 1 320px;font-size:16px;line-height:1.4}
+.aviso-cookies .botoes{display:flex;gap:10px}.aviso-cookies .btn{min-height:48px;font-size:17px}
+.btn:disabled{opacity:.65;cursor:default}
+.lupa{border:0;padding:0;background:none;max-width:none;max-height:none;width:100vw;height:100dvh;color:#fff}
+.lupa::backdrop{background:rgba(20,14,11,.93)}
+.lupa .palco-lupa{width:100%;height:100%;display:grid;place-items:center;padding:64px 16px 72px}
+.lupa img{width:auto;height:auto;max-width:100%;max-height:calc(100dvh - 140px);object-fit:contain}
+.lupa iframe{border:0;width:min(400px,100%);height:min(700px,100%);background:#fff;border-radius:8px}
+.lupa button{position:absolute;border:0;background:var(--laranja);color:var(--cafe);border-radius:10px;min-width:52px;min-height:52px;font-weight:700;padding:0 16px}
+.lupa .fechar{top:12px;right:12px}.lupa .ant{left:12px;bottom:12px}.lupa .prox{right:12px;bottom:12px}
+.lupa p{position:absolute;bottom:24px;left:120px;right:120px;text-align:center}
 
-/* reservas */
-.reserva{display:grid;grid-template-columns:1.15fr .85fr;gap:52px;align-items:start}
-.regras li{list-style:none;padding:16px 0;border-bottom:1px solid var(--linha);font-size:17px}
-.regras li:last-child{border-bottom:none}
-.regras b{display:block;font-family:'Bitter',Georgia,serif;font-weight:600;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;
-  color:var(--laranja);margin-bottom:5px;font-weight:400}
-.caixa{background:var(--escuro-2);border:1px solid var(--linha);padding:32px 30px}
-.caixa h3{font-size:25px;margin-bottom:12px}
-.caixa p{color:var(--suave);font-size:17px;margin-bottom:24px}
-
-/* formulário */
-.campos{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.campo{display:flex;flex-direction:column;gap:6px}
-.campo.largo{grid-column:1 / -1}
-.campo label{font-family:'Bitter',Georgia,serif;font-weight:600;font-size:12.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--laranja)}
-.campo input,.campo select,.campo textarea{
-  background:var(--escuro);border:1px solid var(--linha);color:var(--texto);
-  font-family:'Karla',system-ui,sans-serif;font-size:17px;padding:13px 14px;border-radius:0;width:100%}
-.campo input:focus,.campo select:focus,.campo textarea:focus{outline:none;border-color:var(--laranja)}
-.campo textarea{resize:vertical;min-height:64px}
-.campo small{color:#8C7E74;font-size:14px}
-.aviso{margin-top:14px;font-size:16px;color:var(--laranja);min-height:20px}
-.enviar{margin-top:18px;width:100%;text-align:center;cursor:pointer;font-size:19px;padding:17px}
-button.enviar{font-family:'Bitter',Georgia,serif;font-weight:600}
-
-/* rodapé */
-footer{padding:54px 0 70px}
-.pe{display:flex;flex-wrap:wrap;gap:44px;justify-content:space-between}
-.pe h4{font-size:12.5px;color:var(--laranja);margin-bottom:10px;font-weight:400}
-.pe p,.pe a{font-size:17px;color:var(--suave);text-decoration:none;display:block}
-.pe a:hover{color:var(--branco)}
-.creditos{margin-top:46px;padding-top:22px;border-top:1px solid var(--linha);font-size:13.5px;color:#7A6A5F}
-
-@media(max-width:1000px){
-  .nav{display:none}
-  .btn-topo{display:none}
-  .hamburguer{display:block}
-  .status{margin-left:auto}
+@media (max-width:1020px){
+  .topo nav{display:none}.situacao{margin-left:auto}.menu{display:block}
+  .dias{grid-template-columns:repeat(7,minmax(126px,1fr));overflow-x:auto;scrollbar-width:none}.dias::-webkit-scrollbar{display:none}.dia b{font-size:19px}
+  .refeicao{grid-template-columns:1fr}.refeicao .btn{grid-column:1;grid-row:auto;margin-top:14px;justify-self:start}
+  .mural button{grid-column:span 4}.mural .larga{grid-column:span 8}
+  .marmitas{grid-template-columns:1fr}
 }
-@media(max-width:430px){
-  .status{display:none}
+@media (max-width:760px){
+  body{font-size:17px;padding-bottom:70px}
+  section,.ancora{scroll-margin-top:65px}
+  .topo .miolo{min-height:62px;gap:14px}.topo .marca img{height:54px}.topo .btn{display:none}
+  .palco{display:flex;flex-direction:column-reverse;min-height:0}
+  .retrato{height:min(44vh,360px)}
+  .fala{padding:22px var(--lado) 24px;gap:12px}
+  .dias{display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin-inline:calc(var(--lado)*-1);padding-inline:var(--lado)}
+  .dias::-webkit-scrollbar{display:none}
+  .dia{flex:0 0 118px;scroll-snap-align:center;min-height:86px;padding:12px 13px 14px}.dia b{font-size:19px}
+  .do-dia .miolo{grid-template-columns:1fr;padding-block:22px 28px}
+  .refeicao .btn{justify-self:stretch}
+  .refeicao+.refeicao{border-left:0;padding-left:0;border-top:1px solid var(--linha);margin-top:24px;padding-top:22px}
+  .almoco,.rodizio,.pizza,.casa-topo,.reserva{grid-template-columns:minmax(0,1fr)}
+  .almoco .foto-alta{aspect-ratio:4/3;order:-1}
+  .pratos li{padding:8px 0}
+  .tres{grid-template-columns:1fr}.tres div{border-left:0;border-top:1px solid var(--linha);padding:12px 0;display:grid;grid-template-columns:1fr auto}.tres b{font-size:26px;grid-row:1;grid-column:2}.tres span{grid-column:1/-1}
+  #rodizio .fotos-rodizio{grid-template-columns:1fr 1fr;height:auto}
+  #rodizio .fotos-rodizio>div{aspect-ratio:1}
+  #rodizio .fotos-rodizio>div:last-child{grid-column:span 2;aspect-ratio:2/1}
+  .pizza .foto-pizza{min-height:0;aspect-ratio:3/2}.pizza .texto{padding:32px var(--lado) 44px}
+  .tamanhos{grid-template-columns:1fr}
+  .casa-topo ul{grid-template-columns:1fr;gap:14px}
+  .mural{grid-template-columns:1fr 1fr;grid-auto-rows:auto}
+  .mural button{grid-column:auto;grid-row:auto;aspect-ratio:3/4}.mural .larga{grid-column:span 2;aspect-ratio:16/9}
+  .ficha{margin-inline:calc(var(--lado)*-1 + 8px);padding:22px 16px}
+  .lado-a-lado{gap:12px}
+  .acoes .btn,.pizza .btn,.marmitas .btn{width:100%}
+  .pe{grid-template-columns:1fr}
+  .barra{position:fixed;inset:auto 0 0;z-index:40;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--cafe);transition:transform .2s}
+  .barra a{min-height:54px;border-radius:10px;display:grid;place-items:center;text-decoration:none;font-weight:700;color:#fff;background:var(--cafe-linha)}
+  .barra a:first-child{background:var(--laranja);color:var(--cafe)}
+  .aviso-cookies{bottom:calc(70px + env(safe-area-inset-bottom))}.aviso-cookies p{flex-basis:100%}.aviso-cookies .botoes{width:100%}.aviso-cookies .btn{flex:1;width:auto}
+  .barra.some{transform:translateY(110%);visibility:hidden}
 }
-@media(max-width:900px){
-  .videos{grid-template-columns:repeat(2,1fr)}
-  .fotos{grid-template-columns:repeat(2,1fr)}
-  .foto:first-child{grid-column:span 2;grid-row:auto}
-  .foto:first-child img{aspect-ratio:16/10}
-}
-@media(max-width:820px){
-  .reserva{grid-template-columns:1fr;gap:36px}
-  .hero{background-position:center}
-}
-@media(max-width:600px){
-  .hero{min-height:86vh;padding:120px 0 90px}
-  .lupa button{width:44px;height:44px}
-  .lupa .anterior{left:8px}
-  .lupa .proxima{right:8px}
-  .zap-flutua{right:14px;bottom:14px;padding:13px 17px 13px 14px;font-size:15px}
-  section{padding:54px 0}
-  .fotos{grid-template-columns:1fr 1fr;gap:10px}
-  .videos{grid-template-columns:1fr;gap:26px}
-  .linha-dia{grid-template-columns:88px 1fr;gap:10px;padding:15px 16px;font-size:16px}
-  .linha-dia .noite{grid-column:2}
-  .cabecalho{display:none}
-  .linha-dia.hoje{padding-left:13px}
-  .topo img{height:44px}
-}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 
-<header id="topo">
-  <div class="topo">
-    <a href="#inicio" class="marca" aria-label="Brasa Restaurante e Pizzaria">
-      <img src="/site/img/logo-brasa.png" alt="Brasa Restaurante e Pizzaria" width="300" height="104" fetchpriority="high">
-    </a>
-    <nav class="nav">
-      <a href="#cardapio">Cardápio</a>
-      <a href="#horarios">Horários</a>
-      <a href="#fotos">Fotos</a>
-      <a href="#precos">Valores</a>
-      <a href="#reservas">Reservas</a>
-    </nav>
-    <div class="status college" id="status">
-      <span class="bolinha"></span><span id="status-texto">Horarios</span>
-    </div>
-    <a class="btn-topo" href="/pedir">Pedir delivery</a>
-    <button class="hamburguer" id="abrir-menu" aria-label="Abrir o menu" aria-expanded="false">☰</button>
-  </div>
-  <nav class="menu-mobile" id="menu-mobile">
-    <a href="#cardapio">Cardápio de hoje</a>
-    <a href="#horarios">Horários</a>
-    <a href="#fotos">Fotos</a>
-    <a href="#precos">Valores</a>
-    <a href="#reservas">Reservas</a>
-    <a href="/pedir">Pedir delivery</a>
+<header class="topo"><div class="miolo">
+  <a class="marca" href="#inicio" aria-label="Brasa Restaurante e Pizzaria, início"><img src="/site/img/logo-brasa.png" alt="Brasa Restaurante e Pizzaria"></a>
+  <nav aria-label="Seções">
+    <a href="#almoco">Almoço</a><a href="#rodizio">Rodízio</a><a href="#pizza">Pizza em casa</a><a href="#casa">A casa</a><a href="#reservas">Reservas</a>
   </nav>
-</header>
+  <span class="situacao" id="situacao"><i></i><span></span></span>
+  <a class="btn btn-cheio" href="/pedir">Pedir em casa</a>
+  <details class="menu" id="menu"><summary>Menu</summary><div><a href="#almoco">Almoço e marmitas</a><a href="#rodizio">Rodízio</a><a href="#pizza">Pizza em casa</a><a href="#casa">A casa e fotos</a><a href="#reservas">Reservas</a></div></details>
+</div></header>
 
-<main>
+<main id="principal">
+<section class="abertura" id="inicio">
+  <div class="palco">
+    <div class="fala"><h1 id="chamada">Buffet no almoço, rodízio de pizza na sexta e no sábado</h1><p id="apoio">Em Ivoti, de segunda a sábado.</p></div>
+    <div class="retrato"><img id="foto-almoco" class="ativa" width="1500" height="1111" src="/site/img/novo/almoco-carne-salsichao-e-salada.webp" srcset="/site/img/novo/almoco-carne-salsichao-e-salada-760.webp 760w, /site/img/novo/almoco-carne-salsichao-e-salada.webp 1500w" sizes="(max-width:760px) 100vw, 58vw" alt="Prato do buffet com carne, salsichão e saladas"><img id="foto-rodizio" width="1500" height="1125" data-src="/site/img/novo/pizza-bacon-queijo-coalho-e-barbecue.webp" data-srcset="/site/img/novo/pizza-bacon-queijo-coalho-e-barbecue-760.webp 760w, /site/img/novo/pizza-bacon-queijo-coalho-e-barbecue.webp 1500w" sizes="(max-width:760px) 100vw, 58vw" alt="Fatia de pizza de bacon com queijo coalho e barbecue saindo da pedra"></div>
+  </div>
+  <span class="ancora" id="horarios"></span>
+  <div class="miolo"><div class="dias" id="dias" role="tablist" aria-label="Escolha o dia"></div></div>
+  <div class="do-dia"><div class="miolo" id="do-dia" role="tabpanel" aria-live="polite"></div></div>
+  <div class="aviso-ferias" id="fim-de-ano" hidden><div class="miolo" id="ferias-texto"></div></div>
+</section>
 
-<section class="hero" id="inicio">
-  <div class="wrap">
-    <div class="texto">
-      <p class="eyebrow college">Ivoti · Rio Grande do Sul</p>
-      <h1>Buffet no almoço.<br><span>Rodízio na sexta e no sábado.</span></h1>
-      <p class="intro">Mais de 60 sabores de pizza entre salgadas e doces, passando na mesa junto com as massas a cada rodada. No almoço, comida de casa com buffet de saladas e sobremesas.</p>
-      <div class="botoes">
-        <a class="btn btn-cheio" href="#reservas">Reservar mesa</a>
-        <a class="btn btn-vazio" href="#cardapio">Cardápio de hoje</a>
-        <a class="btn btn-vazio" href="/pedir">Pedir delivery</a>
+<section id="almoco">
+  <span class="ancora" id="cardapio"></span>
+  <div class="miolo">
+    <div class="almoco">
+      <div>
+        <h2 id="cardapio-titulo">O buffet de hoje</h2>
+        <p class="lide">Comida de casa, com buffet de saladas e mesa de sobremesas. Você escolhe entre o livre e o quilo.</p>
+        <div class="pratos" id="cardapio-conteudo"><p>Carregando o cardápio...</p></div>
+      </div>
+      <div>
+        <div class="foto-alta"><img width="1000" height="1031" src="/site/img/novo/prato-do-buffet-de-almoco.webp" srcset="/site/img/novo/prato-do-buffet-de-almoco-760.webp 760w, /site/img/novo/prato-do-buffet-de-almoco.webp 1000w" sizes="(max-width:760px) 50vw, 40vw" alt="Prato do almoço com salsichão, carne grelhada e salada" loading="lazy"></div>
+        <span class="ancora" id="precos"></span>
+        <table class="tabela" id="tabela-buffet"></table>
       </div>
     </div>
-  </div>
-  <a class="rolar" href="#cardapio">ver o cardápio<i></i></a>
-</section>
-
-<section id="fim-de-ano" hidden>
-  <div class="wrap">
-    <h2>Horário de fim de ano</h2>
-    <p class="sub">De 21 de dezembro a 3 de janeiro.</p>
-    <div class="quadro" id="semana-natal">
-      <div class="linha-dia cabecalho"><span>Dia</span><span>Funcionamento</span><span>Buffet do almoço</span></div>
-      <div class="linha-dia" data-de="2026-12-21" data-ate="2026-12-23"><span class="dia college">Seg 21 a qua 23</span><span class="hora">Almoço, das 11h15 às 13h30</span><span class="hora">Cardápio especial: livre <b>R$ 46,90</b> · quilo <b>R$ 99,90</b></span></div>
-      <div class="linha-dia" data-de="2026-12-24" data-ate="2026-12-24"><span class="dia college">Quinta 24</span><span class="hora">Almoço, das 11h15 às 13h30</span><span class="hora">Cardápio especial: livre <b>R$ 68,90</b> · quilo <b>R$ 149,90</b></span></div>
-      <div class="linha-dia" data-de="2026-12-25" data-ate="2026-12-25"><span class="dia college">Sexta 25 · Natal</span><span class="hora fechado">Fechado</span><span class="hora fechado"></span></div>
-      <div class="linha-dia" data-de="2026-12-26" data-ate="2026-12-26"><span class="dia college">Sábado 26</span><span class="hora">Almoço, das 11h15 às 14h, e rodízio, das 19h às 22h30</span><span class="hora">Livre <b>R$ 68,90</b> · quilo <b>R$ 149,90</b></span></div>
-      <div class="linha-dia" data-de="2026-12-27" data-ate="2026-12-27"><span class="dia college">Domingo 27</span><span class="hora fechado">Fechado</span><span class="hora fechado"></span></div>
-    </div>
-    <p class="ferias"><b>Férias de 28/12 a 03/01</b>Voltamos na segunda, 4 de janeiro.</p>
-  </div>
-</section>
-
-<section id="cardapio">
-  <div class="wrap">
-    <h2>Cardápio de hoje</h2>
-    <p class="sub" id="cardapio-dia">Buffet do almoço, de segunda a sábado.</p>
-    <div id="cardapio-conteudo">
-      <div class="sem-cardapio"><p>Carregando o cardápio...</p></div>
+    <div class="marmitas">
+      <div><h3>Marmitas</h3><p>Do dia e tradicional, de segunda a sábado. A premium, só no sábado.</p><a class="btn btn-contorno" href="/pedir">Pedir marmita</a></div>
+      <div class="tres">
+        <div><strong>Do dia</strong><b class="num">R$ 27</b><span>Vianda redonda, cardápio reduzido</span></div>
+        <div><strong>Tradicional</strong><b class="num">R$ 37</b><span>Vianda de 4 divisórias</span></div>
+        <div><strong>Premium</strong><b class="num">R$ 47</b><span>Vianda de 4 divisórias</span></div>
+      </div>
     </div>
   </div>
 </section>
 
-<section id="horarios">
-  <div class="wrap">
-    <h2>Horário de funcionamento</h2>
-    <p class="sub">O dia de hoje aparece destacado.</p>
-
-    <div class="quadro">
-      <div class="linha-dia cabecalho"><span>Dia</span><span>Almoço</span><span>Noite</span></div>
-      <div class="linha-dia" data-dia="1"><span class="dia college">Segunda</span><span class="hora">11h15 às 13h30</span><span class="hora noite fechado">Fechado</span></div>
-      <div class="linha-dia" data-dia="2"><span class="dia college">Terça</span><span class="hora">11h15 às 13h30</span><span class="hora noite fechado">Fechado</span></div>
-      <div class="linha-dia" data-dia="3"><span class="dia college">Quarta</span><span class="hora">11h15 às 13h30</span><span class="hora noite fechado">Fechado</span></div>
-      <div class="linha-dia" data-dia="4"><span class="dia college">Quinta</span><span class="hora">11h15 às 13h30</span><span class="hora noite fechado">Fechado</span></div>
-      <div class="linha-dia" data-dia="5"><span class="dia college">Sexta</span><span class="hora">11h15 às 13h30</span><span class="hora noite">Rodízio e delivery das 19h às 22h30</span></div>
-      <div class="linha-dia" data-dia="6"><span class="dia college">Sábado</span><span class="hora">11h15 às 14h</span><span class="hora noite">Rodízio e delivery das 19h às 22h30</span></div>
-      <div class="linha-dia" data-dia="0"><span class="dia college">Domingo</span><span class="hora fechado">Fechado</span><span class="hora noite fechado">Fechado</span></div>
-    </div>
-
-    <p class="nota">Delivery na sexta e no sábado, pelo <a href="/pedir" style="color:var(--laranja)">app de pedidos</a> ou pelo WhatsApp.</p>
+<section id="rodizio" class="escuro">
+  <div class="fotos-rodizio">
+    <div><img width="1200" height="1008" src="/site/img/novo/pizza-doce-kit-kat-com-morango.webp" srcset="/site/img/novo/pizza-doce-kit-kat-com-morango-760.webp 760w, /site/img/novo/pizza-doce-kit-kat-com-morango.webp 1200w" sizes="(max-width:760px) 50vw, 40vw" alt="Pizza doce de Kit Kat com morangos" loading="lazy"></div>
+    <div><img width="1000" height="1005" src="/site/img/novo/pizza-de-entrevero.webp" srcset="/site/img/novo/pizza-de-entrevero-760.webp 760w, /site/img/novo/pizza-de-entrevero.webp 1000w" sizes="(max-width:760px) 50vw, 40vw" alt="Fatia de pizza de entrevero com o queijo esticando" loading="lazy"></div>
+    <div><img width="1000" height="926" src="/site/img/novo/pizza-de-queijos-com-nachos.webp" srcset="/site/img/novo/pizza-de-queijos-com-nachos-760.webp 760w, /site/img/novo/pizza-de-queijos-com-nachos.webp 1000w" sizes="(max-width:760px) 100vw, 34vw" alt="Pizza de queijos com nachos" loading="lazy"></div>
   </div>
-</section>
-
-<section id="servicos">
-  <div class="wrap">
-    <h2>O que servimos</h2>
-    <p class="sub">De segunda a sábado, em Ivoti.</p>
-    <div class="grade">
-      <div class="card"><h3>Buffet de almoço</h3><p>Comida de casa todos os dias, com buffet de saladas e sobremesas. Também no quilo.</p></div>
-      <div class="card"><h3>Rodízio completo</h3><p>Pizzas e massas passando na mesa, com saladas, batata frita, anéis de cebola e polenta. Na opção com grelhados, as carnes passam também. Refrigerante incluso: Coca-Cola 1 litro e Fruki Guaraná 600 ml.</p></div>
-      <div class="card"><h3>Delivery e marmitas</h3><p>Pizza em casa na sexta e no sábado. Marmita do dia, tradicional e premium de sábado.</p></div>
-      <div class="card"><h3>Área kids</h3><p>Espaço para as crianças com recreacionista, para a família almoçar ou jantar com calma.</p></div>
-      <div class="card"><h3>Deck aconchegante</h3><p>Mesas no deck e salão renovado, com aquecedor a gás para os dias frios.</p></div>
-      <div class="card"><h3>Eventos e grupos</h3><p>Aniversários, batizados e eventos fechados. Fale com a gente para montar o seu.</p></div>
-    </div>
-  </div>
-</section>
-
-<section id="fotos">
-  <div class="wrap">
-    <h2>O Brasa por dentro</h2>
-    <p class="sub">Um pouco do que espera por você.</p>
-    <div class="fotos">
-      <figure class="foto" role="button" tabindex="0" data-foto="/site/img/buffet-de-almoco-servido-nas-cubas.jpg" data-legenda="Buffet do almoço"><img src="/site/img/buffet-de-almoco-servido-nas-cubas.jpg" alt="Buffet de almoço servido nas cubas" loading="lazy"><span class="lupa-icone" aria-hidden="true">⤢</span><figcaption>Buffet do almoço</figcaption></figure>
-      <figure class="foto" role="button" tabindex="0" data-foto="/site/img/buffet-de-saladas.jpg" data-legenda="Buffet de saladas"><img src="/site/img/buffet-de-saladas.jpg" alt="Buffet de saladas" loading="lazy"><span class="lupa-icone" aria-hidden="true">⤢</span><figcaption>Buffet de saladas</figcaption></figure>
-      <figure class="foto" role="button" tabindex="0" data-foto="/site/img/mesa-de-sobremesas.jpg" data-legenda="Sobremesas"><img src="/site/img/mesa-de-sobremesas.jpg" alt="Mesa de sobremesas" loading="lazy"><span class="lupa-icone" aria-hidden="true">⤢</span><figcaption>Sobremesas</figcaption></figure>
-      <figure class="foto" role="button" tabindex="0" data-foto="/site/img/pizza-salgada-com-fatia-sendo-servida.jpg" data-legenda="Pizza salgada"><img src="/site/img/pizza-salgada-com-fatia-sendo-servida.jpg" alt="Pizza salgada com fatia sendo servida" loading="lazy"><span class="lupa-icone" aria-hidden="true">⤢</span><figcaption>Pizza salgada</figcaption></figure>
-      <figure class="foto" role="button" tabindex="0" data-foto="/site/img/pizza-doce-de-morango-com-chocolate.jpg" data-legenda="Morango com chocolate"><img src="/site/img/pizza-doce-de-morango-com-chocolate.jpg" alt="Pizza doce de morango com chocolate" loading="lazy"><span class="lupa-icone" aria-hidden="true">⤢</span><figcaption>Morango com chocolate</figcaption></figure>
-      <figure class="foto" role="button" tabindex="0" data-foto="/site/img/duas-pizzas-doces-na-mesa.jpg" data-legenda="Pizzas doces"><img src="/site/img/duas-pizzas-doces-na-mesa.jpg" alt="Duas pizzas doces na mesa" loading="lazy"><span class="lupa-icone" aria-hidden="true">⤢</span><figcaption>Pizzas doces</figcaption></figure>
-      <figure class="foto" role="button" tabindex="0" data-foto="/site/img/deck-com-mesas-postas-e-aquecedor-a-gas.jpg" data-legenda="Deck aquecido"><img src="/site/img/deck-com-mesas-postas-e-aquecedor-a-gas.jpg" alt="Deck com mesas postas e aquecedor a gás" loading="lazy"><span class="lupa-icone" aria-hidden="true">⤢</span><figcaption>Deck aquecido</figcaption></figure>
-      <figure class="foto" role="button" tabindex="0" data-foto="/site/img/drinks-em-taca-no-bar.jpg" data-legenda="Drinks do bar"><img src="/site/img/drinks-em-taca-no-bar.jpg" alt="Drinks em taça no bar" loading="lazy"><span class="lupa-icone" aria-hidden="true">⤢</span><figcaption>Drinks do bar</figcaption></figure>
-      <figure class="foto" role="button" tabindex="0" data-foto="/site/img/soda-italiana-de-morango.jpg" data-legenda="Sodas italianas"><img src="/site/img/soda-italiana-de-morango.jpg" alt="Soda italiana de morango" loading="lazy"><span class="lupa-icone" aria-hidden="true">⤢</span><figcaption>Sodas italianas</figcaption></figure>
-    </div>
-  </div>
-</section>
-
-<section id="videos">
-  <div class="wrap">
-    <h2>No vídeo</h2>
-    <p class="sub">Direto do nosso Instagram.</p>
-    <div class="videos">
-      <div class="video">
-        <h3>O restaurante</h3>
-        <div class="moldura"><iframe src="https://www.instagram.com/reel/DaLBkvkRfSR/embed" title="O restaurante" loading="lazy" allowfullscreen scrolling="no"></iframe></div>
-      </div>
-      <div class="video">
-        <h3>Pizza salgada</h3>
-        <div class="moldura"><iframe src="https://www.instagram.com/reel/Da6Isuqhg7f/embed" title="Pizza salgada" loading="lazy" allowfullscreen scrolling="no"></iframe></div>
-      </div>
-      <div class="video">
-        <h3>Pizza doce</h3>
-        <div class="moldura"><iframe src="https://www.instagram.com/reel/DaqMgsiRLtG/embed" title="Pizza doce" loading="lazy" allowfullscreen scrolling="no"></iframe></div>
-      </div>
-      <div class="video">
-        <h3>Como chegar</h3>
-        <div class="moldura"><iframe src="https://www.instagram.com/reel/DaV1DlDsqr6/embed" title="Como chegar" loading="lazy" allowfullscreen scrolling="no"></iframe></div>
-      </div>
-    </div>
-  </div>
-</section>
-<section id="precos">
-  <div class="wrap">
-    <h2>Valores</h2>
-    <p class="sub">Preços por pessoa, com crianças pagando conforme a idade.</p>
-    <div class="precos">
-
-      <div class="preco">
-        <h3>Rodízio</h3>
-        <p class="quando">Sexta e sábado à noite</p>
-        <div class="item"><span>Tradicional — pizzas e massas</span><b>R$ 89,90</b></div>
-        <div class="item"><span>Com grelhados — pizzas, massas e grelhados</span><b>R$ 104,90</b></div>
-        <div class="item"><span>0 a 6 anos</span><b>não pagam</b></div>
-        <div class="item"><span>7 a 12 anos</span><b>meia</b></div>
-        <div class="item"><span>13 anos ou mais</span><b>valor normal</b></div>
-        <p class="inclui">Os dois incluem saladas, batata frita, anéis de cebola e polenta. O com grelhados traz também as carnes na mesa.</p>
-        <p class="inclui" style="color:var(--branco)"><b>Refrigerante incluso:</b> Coca-Cola 1 litro e Fruki Guaraná 600 ml.</p>
-        <p class="obs">Para a meia é preciso apresentar documento com a idade.</p>
-      </div>
-
-      <div class="preco">
-        <h3>Buffet de almoço</h3>
-        <p class="quando">Segunda a sábado</p>
-        <div id="buffet-natal" hidden>
-        <div class="item"><span>Seg 21 a qua 23 — livre</span><b>R$ 46,90</b></div>
-        <div class="item"><span>Seg 21 a qua 23 — por quilo</span><b>R$ 99,90</b></div>
-        <div class="item"><span>Qui 24 e sáb 26 — livre</span><b>R$ 68,90</b></div>
-        <div class="item"><span>Qui 24 e sáb 26 — por quilo</span><b>R$ 149,90</b></div>
-        <p class="obs">Valores desta semana, com cardápio especial até quinta.</p>
-        </div>
-        <div id="buffet-normal">
-        <div class="item"><span>Seg a qui — livre</span><b>R$ 41,90</b></div>
-        <div class="item"><span>Seg a qui — por quilo</span><b>R$ 94,90</b></div>
-        <div class="item"><span>Sexta — livre</span><b>R$ 46,90</b></div>
-        <div class="item"><span>Sexta — por quilo</span><b>R$ 99,90</b></div>
-        <div class="item"><span>Sábado — livre</span><b>R$ 68,90</b></div>
-        <div class="item"><span>Sábado — por quilo</span><b>R$ 149,90</b></div>
-        </div>
-      </div>
-
-      <div class="preco">
-        <h3>Pizzas à la carte</h3>
-        <p class="quando">Sexta e sábado</p>
-        <div class="item"><span>Mini</span><b>a partir de R$ 18</b></div>
-        <div class="item"><span>Pequena</span><b>a partir de R$ 62</b></div>
-        <div class="item"><span>Média</span><b>a partir de R$ 74</b></div>
-        <div class="item"><span>Grande</span><b>a partir de R$ 86</b></div>
-        <p class="obs">Sabores premium têm valor diferente.</p>
-      </div>
-
-      <div class="preco">
-        <h3>Marmitas</h3>
-        <p class="quando">Do dia e tradicional: seg a sáb</p>
-        <div class="item"><span>Do dia</span><b>R$ 27</b></div>
-        <div class="item"><span>Tradicional</span><b>R$ 37</b></div>
-        <div class="item"><span>Premium — só sábado</span><b>R$ 47</b></div>
-        <p class="inclui">A do dia vem em vianda redonda, com cardápio reduzido. A tradicional e a premium vêm em vianda quadrada de 4 divisórias.</p>
-        <p style="margin-top:16px"><a class="btn btn-vazio" href="/pedir">Pedir marmita</a></p>
-      </div>
-
-    </div>
-  </div>
-</section>
-
-<section id="reservas">
-  <div class="wrap reserva">
+  <div class="miolo"><div class="rodizio">
     <div>
-      <h2>Reservas</h2>
-      <p class="sub">Como funciona a sua mesa.</p>
-      <ul class="regras">
-        <li><b>Almoço</b>A mesa fica garantida até 11h45, com 15 minutos de tolerância. Depois desse horário ela pode ser liberada.</li>
-        <li><b>Rodízio</b>A mesa fica garantida até 19h45, com 10 minutos de tolerância. A partir das 19h45 o atendimento passa a ser por ordem de chegada.</li>
-        <li><b>Atraso ou desistência</b>Imprevistos acontecem. Avise a gente o quanto antes pelo WhatsApp: dentro do possível seguramos a mesa por mais tempo, e assim conseguimos organizar a casa para todo mundo.</li>
-        <li><b>Grupos</b>Pode reservar para quantas pessoas quiser, temos espaço amplo. Acima de 12 pessoas a reserva entra como pedido e a gente confirma as mesas com você.</li>
-        <li><b>Crianças</b>Até 6 anos não pagam. De 7 a 12 anos pagam meia. A partir de 13 anos pagam integral, mediante documento. Diga quantas crianças vão para separarmos as cadeirinhas altas.</li>
-        <li><b>Aniversário</b>Com 5 pagantes, o aniversariante não paga. Com 10 pagantes, ganha também um drink.</li>
+      <h2>Rodízio na sexta e no sábado</h2>
+      <p class="lide">Das 19h às 22h30. Mais de 60 sabores de pizza, salgados e doces, passando na mesa junto com as massas. Saladas, batata frita, anéis de cebola e polenta também entram.</p>
+      <div class="acoes"><button class="btn btn-cheio" type="button" data-reservar="Rodízio">Reservar rodízio</button></div>
+    </div>
+    <div>
+      <div class="dois">
+        <div><strong>Tradicional</strong><b class="num">R$ 89,90</b><span>Pizzas e massas</span></div>
+        <div><strong>Com grelhados</strong><b class="num">R$ 104,90</b><span>Pizzas, massas e as carnes passando na mesa</span></div>
+      </div>
+      <p class="criancas"><b>Refrigerante incluso:</b> Coca-Cola 1 litro e Fruki Guaraná 600 ml.</p>
+      <p class="criancas"><b>Crianças:</b> até 6 anos não pagam, de 7 a 12 pagam meia (com documento).</p>
+      <p class="festa"><b>Aniversário:</b> com 5 pagantes, o aniversariante não paga. Com 10, ganha também um drink.</p>
+    </div>
+  </div></div>
+</section>
+
+<section id="pizza"><div class="pizza">
+  <div class="foto-pizza"><img width="1500" height="1052" src="/site/img/novo/mini-pizzas-na-mesa.webp" srcset="/site/img/novo/mini-pizzas-na-mesa-760.webp 760w, /site/img/novo/mini-pizzas-na-mesa.webp 1500w" sizes="(max-width:760px) 100vw, 58vw" alt="Mãos pegando cinco mini pizzas, salgadas e doces" loading="lazy"></div>
+  <div class="texto">
+    <h2>Pizza em casa</h2>
+    <p>Entrega na sexta e no sábado, das 19h às 22h30. Você monta o pedido pelo celular. Também dá para pedir pizza à la carte aqui na mesa.</p>
+    <p><b>Preços a partir de:</b></p>
+    <div class="tamanhos">
+      <div><span>Mini</span><b class="num">R$ 18</b></div><div><span>Pequena</span><b class="num">R$ 62</b></div>
+      <div><span>Média</span><b class="num">R$ 74</b></div><div><span>Grande</span><b class="num">R$ 86</b></div>
+    </div>
+    <p class="nota">Sabores premium têm valor diferente.</p>
+    <a class="btn btn-cafe" href="/pedir">Pedir pizza</a>
+  </div>
+</div></section>
+
+<section id="casa">
+  <span class="ancora" id="servicos"></span><span class="ancora" id="fotos"></span>
+  <div class="miolo">
+    <div class="casa-topo">
+      <h2>Venha com a família toda</h2>
+      <ul>
+        <li><b>Área kids</b>Com recreacionista, para comer com calma.</li>
+        <li><b>Deck aquecido</b>Mesas ao ar livre, com aquecedor a gás no frio.</li>
+        <li><b>Festas e grupos</b>Aniversários, batizados e eventos fechados.</li>
       </ul>
     </div>
-    <div class="caixa">
-      <h3>Fazer uma reserva</h3>
-      <p>Preencha os dados e envie. A reserva chega no nosso WhatsApp e a gente confirma por lá.</p>
-
-      <div class="campos">
-        <div class="campo largo">
-          <label for="r-nome">Nome completo</label>
-          <input id="r-nome" type="text" autocomplete="name" placeholder="Seu nome">
-        </div>
-        <div class="campo largo">
-          <label for="r-fone">Telefone / WhatsApp</label>
-          <input id="r-fone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(51) 90000-0000">
-        </div>
-        <div class="campo">
-          <label for="r-data">Dia</label>
-          <input id="r-data" type="date">
-        </div>
-        <div class="campo">
-          <label for="r-horario">Turno</label>
-          <select id="r-horario"></select>
-        </div>
-        <div class="campo largo">
-          <label for="r-chegada">Horário de chegada</label>
-          <select id="r-chegada"></select>
-          <small id="r-regra"></small>
-        </div>
-        <div class="campo">
-          <label for="r-adultos">Adultos</label>
-          <input id="r-adultos" type="number" min="0" max="60" step="1" value="2">
-        </div>
-        <div class="campo">
-          <label for="r-criancas">Crianças</label>
-          <input id="r-criancas" type="number" min="0" max="30" step="1" value="0">
-          <small>Assim já separamos as cadeirinhas altas.</small>
-        </div>
-        <div class="campo largo">
-          <label for="r-lugar">Onde prefere</label>
-          <select id="r-lugar">
-            <option>Tanto faz</option>
-            <option>Salão</option>
-            <option>Deck</option>
-          </select>
-        </div>
-        <div class="campo largo">
-          <label for="r-ocasiao">Ocasião</label>
-          <select id="r-ocasiao">
-            <option>Só uma reserva</option>
-            <option>Aniversário</option>
-            <option>Outra data especial</option>
-          </select>
-        </div>
-        <div class="campo largo">
-          <label for="r-nasc">Data de nascimento</label>
-          <input id="r-nasc" type="date">
-          <small>Opcional. É como avisamos das novidades do seu mês.</small>
-        </div>
-        <div class="campo largo">
-          <label for="r-obs">Alguma observação</label>
-          <textarea id="r-obs" placeholder="Cadeirão, mesa perto da área kids, alergia..."></textarea>
-        </div>
-      </div>
-
-      <p class="aviso" id="r-aviso"></p>
-      <button class="btn btn-cheio enviar" id="r-enviar" type="button">Enviar reserva</button>
-      <p style="margin-top:14px;font-size:15px;color:#8C7E74">Usamos seus dados só para organizar a reserva e avisar das novidades do Brasa. Para pedir a remoção, é só falar com a gente no WhatsApp.</p>
+    <div class="mural" id="mural">
+      <button type="button" class="larga" aria-label="Ampliar: o deck à noite"><img width="1400" height="787" src="/site/img/novo/deck-a-noite.webp" srcset="/site/img/novo/deck-a-noite-760.webp 760w, /site/img/novo/deck-a-noite.webp 1400w" sizes="(max-width:760px) 100vw, 45vw" alt="O deck à noite" loading="lazy"></button>
+      <button type="button" aria-label="Ampliar: mesas no deck"><img width="540" height="720" src="/site/img/novo/deck-com-aquecedor.webp" alt="Mesas postas no deck, com aquecedor a gás" loading="lazy"></button>
+      <button type="button" aria-label="Ampliar: buffet de saladas"><img width="540" height="720" src="/site/img/novo/buffet-de-saladas.webp" alt="Buffet de saladas" loading="lazy"></button>
+      <button type="button" aria-label="Ampliar: buffet do almoço"><img width="540" height="720" src="/site/img/novo/buffet-de-almoco.webp" alt="Buffet do almoço" loading="lazy"></button>
+      <button type="button" aria-label="Ampliar: drink de morango"><img width="800" height="840" src="/site/img/novo/drink-de-morango.webp" alt="Drink de morango" loading="lazy"></button>
+      <button type="button" class="larga" aria-label="Ampliar: drinks do bar"><img width="1200" height="800" src="/site/img/novo/drinks-de-frutas-na-mesa.webp" srcset="/site/img/novo/drinks-de-frutas-na-mesa-760.webp 760w, /site/img/novo/drinks-de-frutas-na-mesa.webp 1200w" sizes="(max-width:760px) 100vw, 45vw" alt="Cinco drinks de frutas na mesa" loading="lazy"></button>
     </div>
+    <div class="filmes ancora" id="videos"><span>Veja em vídeo:</span>
+      <button type="button" data-video="DaLBkvkRfSR">O restaurante</button><button type="button" data-video="Da6Isuqhg7f">Pizza salgada</button><button type="button" data-video="DaqMgsiRLtG">Pizza doce</button><button type="button" data-video="DaV1DlDsqr6">Como chegar</button>
     </div>
   </div>
 </section>
 
+<section id="reservas"><div class="miolo reserva">
+  <div class="ficha">
+    <h2>Reserve sua mesa</h2>
+    <fieldset class="pergunta"><legend>Que dia?</legend>
+      <div class="fichas" id="f-dias"></div>
+      <div id="outro-dia" hidden style="margin-top:10px"><label class="pequena" for="r-data" style="margin-bottom:6px">Escolha no calendário</label><input id="r-data" type="date"></div>
+    </fieldset>
+    <fieldset class="pergunta"><legend>Almoço ou rodízio?</legend>
+      <div class="fichas" id="f-turno"></div>
+      <select id="r-horario" class="espelho" tabindex="-1" aria-hidden="true"></select>
+    </fieldset>
+    <fieldset class="pergunta"><legend>Que horas vocês chegam?</legend>
+      <div class="fichas" id="f-chegada"></div>
+      <select id="r-chegada" class="espelho" tabindex="-1" aria-hidden="true"></select>
+      <small class="pequena" id="r-regra"></small>
+    </fieldset>
+    <div class="lado-a-lado">
+      <div><label class="rotulo" for="r-adultos">Adultos</label><div class="contador"><button type="button" data-soma="-1" aria-label="Menos um adulto">−</button><input id="r-adultos" type="number" inputmode="numeric" min="0" max="60" value="2"><button type="button" data-soma="1" aria-label="Mais um adulto">+</button></div></div>
+      <div><label class="rotulo" for="r-criancas">Crianças</label><div class="contador"><button type="button" data-soma="-1" aria-label="Menos uma criança">−</button><input id="r-criancas" type="number" inputmode="numeric" min="0" max="30" value="0"><button type="button" data-soma="1" aria-label="Mais uma criança">+</button></div></div>
+    </div>
+    <div class="campo"><label for="r-nome">Seu nome completo</label><input id="r-nome" type="text" autocomplete="name"></div>
+    <div class="campo"><label for="r-fone">Seu WhatsApp</label><input id="r-fone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(51) 90000-0000"></div>
+    <details><summary>Salão ou deck, aniversário, observação</summary><div>
+      <div class="campo"><label for="r-lugar">Onde prefere</label><select id="r-lugar"><option>Tanto faz</option><option>Salão</option><option>Deck</option></select></div>
+      <div class="campo"><label for="r-ocasiao">Ocasião</label><select id="r-ocasiao"><option>Só uma reserva</option><option>Aniversário</option><option>Outra data especial</option></select></div>
+      <div class="campo"><label for="r-nasc">Data de nascimento (opcional)</label><input id="r-nasc" type="date"><small>É como avisamos das novidades do seu mês.</small></div>
+      <div class="campo"><label for="r-obs">Alguma observação</label><textarea id="r-obs" placeholder="Cadeirão, mesa perto da área kids, alergia..."></textarea></div>
+    </div></details>
+    <div>
+      <p id="r-aviso" role="status" aria-live="polite" style="margin-bottom:12px"></p>
+      <button class="btn btn-cheio" id="r-enviar" type="button">Reservar</button>
+      <small class="pequena">A reserva chega no nosso WhatsApp e a gente confirma por lá. Usamos seus dados só para organizar a reserva e avisar das novidades do Brasa.</small>
+    </div>
+  </div>
+  <div class="regras">
+    <h3>Como funciona a sua mesa</h3>
+    <details open><summary>Até que horas a mesa fica guardada</summary><p>No almoço, até 11h45, com 15 minutos de tolerância. No rodízio, até 19h45, com 10 minutos de tolerância. Depois disso o atendimento é por ordem de chegada.</p></details>
+    <details><summary>Vou atrasar ou não vou conseguir ir</summary><p>Avise a gente o quanto antes pelo WhatsApp. Dentro do possível, seguramos a mesa por mais tempo.</p></details>
+    <details><summary>Somos um grupo grande</summary><p>Pode reservar para quantas pessoas quiser. Acima de 12, a reserva entra como pedido e a gente confirma as mesas com você.</p></details>
+    <details><summary>Vou levar crianças</summary><p>Até 6 anos não pagam. De 7 a 12 pagam meia. A partir de 13 pagam integral. Diga quantas vão, para separarmos as cadeirinhas altas.</p></details>
+    <p style="margin-top:24px"><a class="btn btn-contorno" href="https://wa.me/5551980229859" target="_blank" rel="noopener">Falar no WhatsApp</a></p>
+  </div>
+</div></section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <div class="pe">
-      <div>
-        <h4 class="college">Onde estamos</h4>
-        <p>Av. Pres. Lucena, 1243 — Bom Jardim<br>Ivoti / RS · 93900-000</p>
-      </div>
-      <div>
-        <h4 class="college">Contato</h4>
-        <a href="tel:+5551980229859">(51) 98022-9859</a>
-        <a href="https://wa.me/5551980229859" target="_blank" rel="noopener">WhatsApp</a>
-      </div>
-      <div>
-        <h4 class="college">Pedidos</h4>
-        <a href="/pedir">Pedir delivery</a>
-        <a href="https://instagram.com/brasarestauranteiv" target="_blank" rel="noopener">@brasarestauranteiv</a>
-      </div>
-    </div>
-    <p class="creditos">Brasa Restaurante e Pizzaria · Ivoti / RS ·
-      <a href="/login" style="color:inherit;opacity:.75">Equipe</a></p>
+<footer><div class="miolo">
+  <div class="pe">
+    <div><h3>Onde estamos</h3><p>Av. Pres. Lucena, 1243, Bom Jardim<br>Ivoti/RS, 93900-000</p><a href="https://www.google.com/maps/search/?api=1&query=Brasa+Restaurante+e+Pizzaria+Ivoti" target="_blank" rel="noopener">Abrir no mapa</a></div>
+    <div><h3>Horários</h3><p>Almoço: segunda a sexta, 11h15 às 13h30. Sábado, 11h15 às 14h.<br>Rodízio e entrega: sexta e sábado, 19h às 22h30.<br>Domingo fechado.</p></div>
+    <div><h3>Fale com a gente</h3><a href="tel:+5551980229859">(51) 98022-9859</a><br><a href="https://wa.me/5551980229859" target="_blank" rel="noopener">WhatsApp</a><br><a href="https://instagram.com/brasarestauranteiv" target="_blank" rel="noopener">@brasarestauranteiv</a></div>
   </div>
-</footer>
+  <div class="creditos"><span>Brasa Restaurante e Pizzaria</span><a href="/login">Equipe</a></div>
+</div></footer>
 
-<div class="lupa" id="lupa" role="dialog" aria-modal="true" aria-label="Foto ampliada">
-  <button class="fechar" id="lupa-fechar" aria-label="Fechar">✕</button>
-  <button class="anterior" id="lupa-anterior" aria-label="Foto anterior">‹</button>
-  <img id="lupa-img" src="" alt="">
-  <button class="proxima" id="lupa-proxima" aria-label="Próxima foto">›</button>
-  <p class="legenda" id="lupa-legenda"></p>
-</div>
+<nav class="barra" id="barra" aria-label="Atalhos"><a href="#reservas">Reservar</a><a href="/pedir">Pedir</a><a href="https://wa.me/5551980229859" target="_blank" rel="noopener">WhatsApp</a></nav>
 
-<a class="zap-flutua" id="zap-flutua" href="https://wa.me/5551980229859" target="_blank" rel="noopener">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2m0 18.02c-1.53 0-3.03-.41-4.34-1.19l-.31-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.39c0-4.54 3.7-8.23 8.24-8.23a8.2 8.2 0 0 1 8.23 8.24c0 4.54-3.7 8.23-8.24 8.23m4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.16.25-.64.81-.79.98-.14.16-.29.18-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.24-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.48c-.16 0-.43.06-.65.31-.22.25-.85.83-.85 2.03s.87 2.35.99 2.51c.12.16 1.71 2.61 4.15 3.66.58.25 1.03.4 1.39.51.58.19 1.11.16 1.53.1.47-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.11-.22-.17-.47-.29"/></svg>
-  Fale com a gente
-</a>
+<dialog class="lupa" id="lupa" aria-label="Foto ou vídeo ampliado"><div class="palco-lupa" id="lupa-palco"></div><p id="lupa-legenda"></p><button type="button" class="ant">Anterior</button><button type="button" class="prox">Próxima</button><button type="button" class="fechar">Fechar</button></dialog>
 
 <script>
 (function(){
-  // Horários usados no aviso "Aberto agora". Ajuste junto com a tabela acima.
-  var grade={0:[],1:[["11:15","13:30"]],2:[["11:15","13:30"]],3:[["11:15","13:30"]],
-             4:[["11:15","13:30"]],5:[["11:15","13:30"],["19:00","22:30"]],
-             6:[["11:15","14:00"],["19:00","22:30"]]};
-  function min(h){var p=h.split(":");return p[0]*60+ +p[1];}
-  var d=new Date(), dia=d.getDay(), agora=d.getHours()*60+d.getMinutes();
-  var linha=document.querySelector('.linha-dia[data-dia="'+dia+'"]');
-  if(linha){linha.classList.add("hoje");}
+  var $=function(id){return document.getElementById(id);};
+  /* a hora vem sempre daqui: o teste troca a data por esta porta */
+  function agora(){ return window.__agora ? new Date(window.__agora) : new Date(); }
+  function iso(x){return x.getFullYear()+"-"+("0"+(x.getMonth()+1)).slice(-2)+"-"+("0"+x.getDate()).slice(-2);}
+  function deIso(s){var p=s.split("-");return new Date(+p[0],p[1]-1,+p[2]);}
+  function somaDias(d,n){return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);}
+  function minutos(d){return d.getHours()*60+d.getMinutes();}
+  function reais(v){return "R$ "+Number(v).toFixed(2).replace(".",",");}
+  function limpa(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+  var NOMES=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
 
-  /* ---- fim de ano 2026: aparece e some sozinho pela data ---- */
-  function diaIso(x){return x.getFullYear()+"-"+("0"+(x.getMonth()+1)).slice(-2)+"-"+("0"+x.getDate()).slice(-2);}
-  var FECHADOS=[["2026-12-25","2026-12-25","Fechado (Natal)"],["2026-12-28","2027-01-03","Fechado (férias)"]];
-  function motivoFechado(iso){
-    for(var i=0;i<FECHADOS.length;i++){ if(iso>=FECHADOS[i][0]&&iso<=FECHADOS[i][1]) return FECHADOS[i][2]; }
-    return "";
+  /* ---- o que a casa tem em cada dia: um lugar só ---- */
+  var FECHADOS=[["2026-12-25","2026-12-25","Natal"],["2026-12-28","2027-01-03","férias"]];
+  var ESPECIAL=[["2026-12-21","2026-12-23",46.9,99.9],["2026-12-24","2026-12-24",68.9,149.9]];
+  var DO_SISTEMA=null; /* preço de hoje que veio do sistema, junto do cardápio */
+  function noDia(s){
+    var d=deIso(s),n=d.getDay(),i;
+    if(n===0) return {fechado:"domingo"};
+    for(i=0;i<FECHADOS.length;i++) if(s>=FECHADOS[i][0]&&s<=FECHADOS[i][1]) return {fechado:FECHADOS[i][2]};
+    var livre=n===6?68.9:n===5?46.9:41.9, quilo=n===6?149.9:n===5?99.9:94.9, especial=false;
+    for(i=0;i<ESPECIAL.length;i++) if(s>=ESPECIAL[i][0]&&s<=ESPECIAL[i][1]){livre=ESPECIAL[i][2];quilo=ESPECIAL[i][3];especial=true;}
+    if(DO_SISTEMA&&DO_SISTEMA.data===s){livre=DO_SISTEMA.livre||livre;quilo=DO_SISTEMA.quilo||quilo;}
+    return {almoco:{ate:n===6?840:810,texto:n===6?"11h15 às 14h":"11h15 às 13h30",livre:livre,quilo:quilo,especial:especial},rodizio:n>=5};
   }
-  var hojeIso=diaIso(d);
-  if(hojeIso>="2026-12-20"&&hojeIso<="2027-01-03"){
-    document.getElementById("fim-de-ano").hidden=false;
-    [].forEach.call(document.querySelectorAll("#semana-natal [data-de]"),function(l){
-      if(hojeIso>=l.dataset.de&&hojeIso<=l.dataset.ate) l.classList.add("hoje");
-    });
+  function acabou(s){ /* nada mais para servir hoje */
+    var a=agora(); if(s!==iso(a)) return false;
+    var c=noDia(s); if(c.fechado) return true;
+    return minutos(a)>=(c.rodizio?1350:c.almoco.ate);
   }
-  if(hojeIso>="2026-12-27") document.getElementById("semana-natal").hidden=true;
-  if(hojeIso>="2026-12-20"&&hojeIso<="2026-12-26"){
-    document.getElementById("buffet-natal").hidden=false;
-    document.getElementById("buffet-normal").hidden=true;
+  function primeiroDia(rodizio){
+    var a=agora();
+    for(var i=0;i<21;i++){var s=iso(somaDias(a,i)),c=noDia(s); if(c.fechado||acabou(s)) continue; if(rodizio&&!c.rodizio) continue; if(rodizio&&i===0&&minutos(a)>1125) continue; return s;}
+    return iso(a);
   }
-  /* a tabela da semana mostra "Fechado" nos dias de folga desta semana */
-  [].forEach.call(document.querySelectorAll(".linha-dia[data-dia]"),function(l){
-    var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());
-    x.setDate(x.getDate()-((dia+6)%7)+((+l.dataset.dia+6)%7));
-    var m=motivoFechado(diaIso(x));
-    if(m&&+l.dataset.dia!==0){ [].forEach.call(l.querySelectorAll(".hora"),function(h,i){ h.textContent=i?"Fechado":m; h.classList.add("fechado"); }); }
-  });
-  var fechadoHoje=motivoFechado(hojeIso);
-  if(fechadoHoje) grade[dia]=[];
+  function chamaDia(s){var h=agora(); if(s===iso(h)) return "Hoje"; if(s===iso(somaDias(h,1))) return "Amanhã"; return NOMES[deIso(s).getDay()];}
 
-  var aberto=(grade[dia]||[]).some(function(f){return agora>=min(f[0])&&agora<min(f[1]);});
-  var caixa=document.getElementById("status");
-  document.getElementById("status-texto").textContent=aberto?"Aberto agora":"Fechado agora";
-  if(aberto){caixa.classList.add("aberto");}
-
-  /* ---- topo: fundo ao rolar e menu do celular ---- */
-  var cabecalho=document.getElementById("topo"),
-      botaoMenu=document.getElementById("abrir-menu"),
-      menuCel=document.getElementById("menu-mobile"),
-      zapFlutua=document.getElementById("zap-flutua");
-
-  /* O botão flutuante some na área de reservas, para não tapar o formulário. */
-  var naReserva=false;
-  function aoRolar(){
-    var y=window.scrollY;
-    cabecalho.classList.toggle("rolou", y>60);
-    zapFlutua.classList.toggle("visivel", y>420 && !naReserva);
-  }
-  if("IntersectionObserver" in window){
-    new IntersectionObserver(function(es){
-      naReserva=es[0].isIntersecting;
-      aoRolar();
-    },{threshold:.15}).observe(document.getElementById("reservas"));
-  }
-  window.addEventListener("scroll", aoRolar, {passive:true});
-  aoRolar();
-
-  botaoMenu.addEventListener("click", function(){
-    var aberto=menuCel.classList.toggle("aberto");
-    cabecalho.classList.toggle("menu-aberto", aberto);
-    botaoMenu.setAttribute("aria-expanded", aberto ? "true" : "false");
-    botaoMenu.textContent = aberto ? "✕" : "☰";
-  });
-  menuCel.addEventListener("click", function(e){
-    if(e.target.tagName==="A"){
-      menuCel.classList.remove("aberto");
-      cabecalho.classList.remove("menu-aberto");
-      botaoMenu.setAttribute("aria-expanded","false");
-      botaoMenu.textContent="☰";
+  var escolhido="";
+  function pintarDias(){
+    var a=agora(),html="";
+    for(var i=0;i<7;i++){
+      var d=somaDias(a,i),s=iso(d),c=noDia(s);
+      html+='<button type="button" role="tab" class="dia'+(c.rodizio?" tem-rodizio":"")+(c.fechado?" fechado":"")+'" data-dia="'+s+'" aria-selected="'+(s===escolhido)+'" tabindex="'+(s===escolhido?0:-1)+'"><b>'+(i===0?"Hoje":NOMES[d.getDay()])+", "+d.getDate()+'</b><span>'+(c.fechado?"Fechado":c.rodizio?"Almoço e rodízio":"Almoço")+'</span></button>';
     }
+    $("dias").innerHTML=html;
+  }
+  function btnReservar(s,turno){return '<button type="button" class="btn btn-cheio" data-reservar="'+turno+'" data-em="'+s+'">Reservar '+turno.toLowerCase()+'</button>';}
+  function pintarDia(){
+    var s=escolhido,c=noDia(s),a=agora(),ehHoje=s===iso(a),m=minutos(a),quem=chamaDia(s),html="",modo;
+    if(c.fechado){
+      var volta=primeiroDia(false);
+      $("chamada").textContent=quem+" não abrimos";
+      $("apoio").textContent=c.fechado==="Natal"?"Feliz Natal! A gente volta no sábado, no almoço e no rodízio.":c.fechado==="férias"?"Estamos de férias. Voltamos na segunda, 4 de janeiro.":"Domingo é o nosso descanso.";
+      html='<div class="refeicao so-recado"><h3>Próximo almoço</h3><p class="recado">'+chamaDia(volta)+", dia "+deIso(volta).getDate()+", das "+noDia(volta).almoco.texto+'.</p>'+btnReservar(volta,"Almoço")+'</div>';
+      modo="almoco";
+    } else {
+      modo=c.rodizio&&(!ehHoje||m>=c.almoco.ate)?"rodizio":"almoco";
+      if(modo==="rodizio"){ $("chamada").textContent=quem+" tem rodízio de pizza"; $("apoio").textContent="Mais de 60 sabores, salgados e doces, passando na mesa junto com as massas."; }
+      else { $("chamada").textContent=quem+(c.almoco.especial?" tem buffet especial":" tem buffet de almoço"); $("apoio").textContent="Comida de casa, saladas e sobremesas, das "+c.almoco.texto+"."; }
+      var fim=ehHoje&&m>=c.almoco.ate, semRes=ehHoje&&m>705;
+      html='<div class="refeicao"><h3>Almoço</h3><p class="quando">'+c.almoco.texto+(c.almoco.especial?", cardápio especial":"")+'</p><div class="valores"><div><span>Buffet livre</span><b class="num">'+reais(c.almoco.livre)+'</b></div><div><span>Por quilo</span><b class="num">'+reais(c.almoco.quilo)+'</b></div></div>'+
+        (fim?'<p class="recado">O almoço de hoje já encerrou.</p>':semRes?'<p class="recado">Pode vir sem reserva: agora é por ordem de chegada.</p>':btnReservar(s,"Almoço"))+'</div>';
+    }
+    if(c.rodizio){
+      var r='<div class="refeicao"><h3>Rodízio de pizza</h3><p class="quando">19h às 22h30</p><div class="valores"><div><span>Tradicional</span><b class="num">R$ 89,90</b></div><div><span>Com grelhados</span><b class="num">R$ 104,90</b></div></div>'+
+        (ehHoje&&m>1125?'<p class="recado">Pode vir sem reserva: agora é por ordem de chegada.</p>':btnReservar(s,"Rodízio"))+'</div>';
+      html=modo==="rodizio"?r+html:html+r;
+    } else {
+      var p=primeiroDia(true);
+      html+='<div class="refeicao so-recado"><h3>Rodízio de pizza</h3><p class="recado">Toda sexta e sábado, das 19h às 22h30. O próximo é '+NOMES[deIso(p).getDay()].toLowerCase()+", dia "+deIso(p).getDate()+'.</p>'+btnReservar(p,"Rodízio")+'</div>';
+    }
+    $("do-dia").innerHTML=html;
+    $("foto-almoco").classList.toggle("ativa",modo==="almoco");
+    if(modo==="rodizio"&&!$("foto-rodizio").src){var fr=$("foto-rodizio");fr.srcset=fr.dataset.srcset;fr.src=fr.dataset.src;}
+    $("foto-rodizio").classList.toggle("ativa",modo==="rodizio");
+    return modo;
+  }
+  $("dias").addEventListener("click",function(e){var b=e.target.closest("[data-dia]"); if(!b) return; escolhido=b.dataset.dia; pintarDias(); pintarDia(); $("dias").querySelector('[aria-selected=true]').focus({preventScroll:true});});
+  $("dias").addEventListener("keydown",function(e){
+    var v=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0; if(!v) return; e.preventDefault();
+    var l=[].slice.call($("dias").children),i=l.findIndex(function(x){return x.dataset.dia===escolhido;}); l[(i+v+l.length)%l.length].click();
   });
 
-  /* ---- entrada suave das seções (só com JS: sem script, nada some) ---- */
-  var suave=!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if(suave && "IntersectionObserver" in window){
-    var alvos=document.querySelectorAll("section h2, section .sub, .quadro, .grade, .fotos > *, .videos > *, .precos > *, .regras, .caixa, #cardapio-conteudo, .pe");
-    alvos.forEach(function(el,i){
-      el.classList.add("surge");
-      el.style.transitionDelay=((i%4)*70)+"ms";
-    });
-    var observador=new IntersectionObserver(function(entradas){
-      entradas.forEach(function(e){
-        if(e.isIntersecting){ e.target.classList.add("visto"); observador.unobserve(e.target); }
-      });
-    },{rootMargin:"0px 0px -8% 0px",threshold:.08});
-    alvos.forEach(function(el){ observador.observe(el); });
+  function pintarTabela(){
+    var h=iso(agora()), natal=h>="2026-12-20"&&h<="2026-12-26";
+    var linhas=natal?[["Seg 21 a qua 23",46.9,99.9],["Quinta 24 e sábado 26",68.9,149.9]]:[["Segunda a quinta",41.9,94.9],["Sexta",46.9,99.9],["Sábado",68.9,149.9]];
+    $("tabela-buffet").innerHTML='<caption>'+(natal?"Valores desta semana":"Valores do buffet")+'</caption><thead><tr><th scope="col">Dia</th><th scope="col">Livre</th><th scope="col">Quilo</th></tr></thead><tbody>'+linhas.map(function(l){return '<tr><th scope="row">'+l[0]+'</th><td class="num">'+reais(l[1])+'</td><td class="num">'+reais(l[2])+'</td></tr>';}).join("")+'</tbody>';
   }
-
-  /* ---- foto ampliada ---- */
-  var galeria=[].slice.call(document.querySelectorAll(".foto[data-foto]")),
-      lupa=document.getElementById("lupa"),
-      lupaImg=document.getElementById("lupa-img"),
-      lupaLegenda=document.getElementById("lupa-legenda"),
-      atualLupa=0;
-
-  function abrirLupa(i){
-    atualLupa=(i+galeria.length)%galeria.length;
-    var f=galeria[atualLupa];
-    lupaImg.src=f.dataset.foto;
-    lupaImg.alt=f.querySelector("img") ? f.querySelector("img").alt : "";
-    lupaLegenda.textContent=f.dataset.legenda||"";
-    lupa.classList.add("aberta");
-    document.body.style.overflow="hidden";
+  function pintarSituacao(){
+    var a=agora(),c=noDia(iso(a)),m=minutos(a);
+    var aberto=!c.fechado&&((m>=675&&m<c.almoco.ate)||(c.rodizio&&m>=1140&&m<1350));
+    $("situacao").classList.toggle("aberto",aberto); $("situacao").lastChild.textContent=aberto?"Aberto agora":!c.fechado&&m<675?"Abre às 11h15":c.rodizio&&m<1140?"Abre às 19h":"Fechado agora";
   }
-  function fecharLupa(){
-    lupa.classList.remove("aberta");
-    document.body.style.overflow="";
-  }
-  galeria.forEach(function(f,i){
-    f.addEventListener("click", function(){ abrirLupa(i); });
-    f.addEventListener("keydown", function(e){
-      if(e.key==="Enter"||e.key===" "){ e.preventDefault(); abrirLupa(i); }
-    });
-  });
-  document.getElementById("lupa-fechar").addEventListener("click", fecharLupa);
-  document.getElementById("lupa-anterior").addEventListener("click", function(e){ e.stopPropagation(); abrirLupa(atualLupa-1); });
-  document.getElementById("lupa-proxima").addEventListener("click", function(e){ e.stopPropagation(); abrirLupa(atualLupa+1); });
-  lupa.addEventListener("click", function(e){ if(e.target===lupa||e.target===lupaImg) fecharLupa(); });
-  document.addEventListener("keydown", function(e){
-    if(!lupa.classList.contains("aberta")) return;
-    if(e.key==="Escape") fecharLupa();
-    if(e.key==="ArrowLeft") abrirLupa(atualLupa-1);
-    if(e.key==="ArrowRight") abrirLupa(atualLupa+1);
-  });
-  /* arrastar o dedo no celular */
-  var toqueX=null;
-  lupa.addEventListener("touchstart", function(e){ toqueX=e.changedTouches[0].clientX; }, {passive:true});
-  lupa.addEventListener("touchend", function(e){
-    if(toqueX===null) return;
-    var d=e.changedTouches[0].clientX-toqueX;
-    if(Math.abs(d)>50) abrirLupa(atualLupa+(d<0?1:-1));
-    toqueX=null;
-  }, {passive:true});
 
   /* ---- cardápio do dia ---- */
-  /* O var FONE só é preenchido mais abaixo, então aqui vai o número direto. */
-  var ZAP="5551980229859";
-  var SEMANA=["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
-  function reais(v){
-    return v==null ? "" : Number(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+  function bloco(t,l,cl){return l&&l.length?'<div class="'+(cl||"")+'"><h3>'+t+'</h3><ul>'+l.map(function(i){return "<li>"+limpa(i)+"</li>";}).join("")+'</ul></div>':"";}
+  function recado(t){return '<div class="sem-cardapio"><p>'+t+'</p><a class="btn btn-contorno" href="https://wa.me/5551980229859?text='+encodeURIComponent("Olá! Qual é o cardápio de hoje no Brasa?")+'" target="_blank" rel="noopener">Perguntar no WhatsApp</a></div>';}
+  var temCardapio=false;
+  function cardapio(){
+    var c=noDia(iso(agora())),alvo=$("cardapio-conteudo");
+    $("cardapio-titulo").textContent=c.fechado?"Buffet de almoço":"O buffet de hoje";
+    if(c.fechado){alvo.innerHTML='<div class="sem-cardapio"><p>'+(c.fechado==="férias"?"Estamos de férias. Voltamos na segunda, 4 de janeiro.":c.fechado==="Natal"?"Hoje não abrimos. Feliz Natal!":"Domingo não abrimos. O cardápio de segunda aparece aqui de manhã.")+'</p></div>';return;}
+    fetch("/api/cardapio").then(function(r){if(!r.ok) throw 0;return r.json();}).then(function(x){
+      if(!x.tem||!x.hoje){alvo.innerHTML=recado("O cardápio de hoje ainda não foi publicado. Chame a gente que a gente conta o que tem.");return;}
+      temCardapio=true;
+      if(!DO_SISTEMA||DO_SISTEMA.data!==x.data||DO_SISTEMA.livre!==x.preco_livre||DO_SISTEMA.quilo!==x.preco_kg){DO_SISTEMA={data:x.data,livre:x.preco_livre,quilo:x.preco_kg};if(escolhido===x.data) pintarDia();}
+      alvo.innerHTML=bloco("Especial do dia",x.especial,"especial")+bloco("Carnes e molhos",x.proteinas)+bloco("Acompanhamentos",x.carboidratos);
+    }).catch(function(){if(!temCardapio) alvo.innerHTML=recado("Não consegui carregar o cardápio agora. Confira sua conexão ou chame a gente.");});
   }
-  function bloco(titulo,itens){
-    if(!itens||!itens.length) return "";
-    return '<div class="grupo"><h3><span class="selo">'+titulo+'</span></h3><ul>'+
-      itens.map(function(i){return "<li>"+i.replace(/[<>]/g,"")+"</li>";}).join("")+"</ul></div>";
+
+  /* ---- reserva ---- */
+  var data=$("r-data"),horario=$("r-horario"),chegada=$("r-chegada"),aviso=$("r-aviso"),preferido="",bloqueados=[],LIM={},LOT={};
+  var CHEGADAS={"Almoço":["11h15","11h30","11h45"],"Rodízio":["19h00","19h15","19h30","19h45"]};
+  var REGRAS={"Almoço":"Mesa garantida até 11h45, com 15 minutos de tolerância.","Rodízio":"Mesa garantida até 19h45, com 10 minutos de tolerância."};
+  function turno(){return horario.value.indexOf("Rodízio")===0?"Rodízio":"Almoço";}
+  function diz(t,bom){aviso.textContent=t;aviso.classList.toggle("bom",!!bom);}
+  function num(id){return parseInt($(id).value||"0",10)||0;}
+  function tarde(s,t){return s===iso(agora())&&minutos(agora())>(t==="Almoço"?705:1125);}
+  function pintarFichasDias(){
+    var a=agora(),html="",n=0;
+    for(var i=0;i<30&&n<8;i++){var d=somaDias(a,i),s=iso(d),c=noDia(s); if(c.fechado||(tarde(s,"Almoço")&&(!c.rodizio||tarde(s,"Rodízio")))) continue; n++;
+      html+='<button type="button" data-v="'+s+'" aria-pressed="'+(data.value===s)+'">'+(i===0?"Hoje":NOMES[d.getDay()].slice(0,3))+", "+d.getDate()+"/"+(d.getMonth()+1)+'<small>'+(c.rodizio?"Tem rodízio":"Almoço")+'</small></button>';}
+    var fora=data.value&&html.indexOf('data-v="'+data.value+'"')<0;
+    $("f-dias").innerHTML=html+'<button type="button" data-v="outro" aria-pressed="'+!!fora+'">'+(fora?deIso(data.value).toLocaleDateString("pt-BR"):"Outro dia")+'<small>Calendário</small></button>';
   }
-  (function cardapioDoDia(){
-    var alvo=document.getElementById("cardapio-conteudo"),
-        sub=document.getElementById("cardapio-dia");
-    var semCardapio='<div class="sem-cardapio">'+
-      '<p>O cardápio de hoje ainda não foi publicado. Chame a gente no WhatsApp que a gente conta o que tem hoje.</p>'+
-      '<a class="btn btn-cheio" href="https://wa.me/'+ZAP+'?text='+
-      encodeURIComponent("Olá! Qual é o cardápio de hoje no Brasa?")+'" target="_blank" rel="noopener">Perguntar no WhatsApp</a></div>';
-    /* CRN-09: sem internet ou servidor fora não é "não publicado". */
-    var naoCarregou='<div class="sem-cardapio">'+
-      '<p>Não consegui carregar o cardápio agora. Confira sua conexão ou chame a gente no WhatsApp.</p>'+
-      '<a class="btn btn-cheio" href="https://wa.me/'+ZAP+'?text='+
-      encodeURIComponent("Olá! Qual é o cardápio de hoje no Brasa?")+'" target="_blank" rel="noopener">Perguntar no WhatsApp</a></div>';
+  function dataBR(v){return v.split("-").reverse().join("/");}
+  function espelhar(){
+    $("r-enviar").disabled=false;
+    [[horario,"f-turno"],[chegada,"f-chegada"]].forEach(function(p){
+      $(p[1]).innerHTML=[].map.call(p[0].options,function(o,i){var t=o.textContent.split(", "); return '<button type="button" data-i="'+i+'" aria-pressed="'+(p[0].selectedIndex===i)+'">'+t[0]+(t[1]?'<small>'+t[1]+'</small>':'')+'</button>';}).join("");
+    });
+    $("r-regra").textContent=horario.options.length?REGRAS[turno()]:"";
+    var q=num("r-adultos")+num("r-criancas");
+    $("r-enviar").textContent=data.value&&horario.options.length?"Reservar "+turno().toLowerCase()+", "+deIso(data.value).getDate()+"/"+(deIso(data.value).getMonth()+1)+", para "+q+(q===1?" pessoa":" pessoas"):"Reservar";
+  }
+  function trocaTurno(){chegada.innerHTML=CHEGADAS[turno()].map(function(o){return "<option>"+o+"</option>";}).join(""); espelhar();}
+  function trocaDia(){
+    var s=data.value,c=s?noDia(s):null; bloqueados=[];LOT={};diz(""); pintarFichasDias();
+    horario.innerHTML=chegada.innerHTML="";
+    if(!c){espelhar();return;}
+    if(c.fechado){diz(c.fechado==="domingo"?"Domingo não abrimos. Escolha outro dia.":"Nesse dia não abrimos ("+c.fechado+"). Escolha outro.");espelhar();return;}
+    var o=[]; if(!tarde(s,"Almoço")) o.push("Almoço, "+c.almoco.texto); if(c.rodizio&&!tarde(s,"Rodízio")) o.push("Rodízio, 19h às 22h30");
+    if(!o.length){diz("Para hoje já passou do horário de reservar. Pode vir sem reserva, por ordem de chegada.");espelhar();return;}
+    horario.innerHTML=o.map(function(t){return "<option>"+t+"</option>";}).join("");
+    var q=preferido||(c.rodizio?"Rodízio":"Almoço"),i=o.findIndex(function(t){return t.indexOf(q)===0;}); horario.selectedIndex=i<0?0:i;
+    trocaTurno();
+    fetch("/api/reservas?data="+encodeURIComponent(s)).then(function(r){return r.json();}).then(function(d){
+      if(data.value!==s) return;
+      LIM=d.limites||LIM;LOT=d.lotacao||{};bloqueados=(d.bloqueios||[]).map(function(b){return b.turno;});
+      if(bloqueados.length) diz(bloqueados.indexOf("Dia todo")>-1?"Esse dia está fechado para reservas. Escolha outro.":"Nesse dia o "+bloqueados.join(" e o ").toLowerCase()+" já está fechado.");
+    }).catch(function(){});
+  }
+  $("f-dias").addEventListener("click",function(e){var b=e.target.closest("button"); if(!b) return;
+    if(b.dataset.v==="outro"){$("outro-dia").hidden=false;data.focus();return;}
+    $("outro-dia").hidden=true;preferido="";data.value=b.dataset.v;trocaDia();$("f-dias").querySelector('[aria-pressed=true]').focus({preventScroll:true});});
+  data.addEventListener("change",function(){preferido="";trocaDia();});
+  $("f-turno").addEventListener("click",function(e){var b=e.target.closest("button");if(b){horario.selectedIndex=+b.dataset.i;diz("");trocaTurno();$("f-turno").children[+b.dataset.i].focus({preventScroll:true});}});
+  $("f-chegada").addEventListener("click",function(e){var b=e.target.closest("button");if(b){chegada.selectedIndex=+b.dataset.i;espelhar();$("f-chegada").children[+b.dataset.i].focus({preventScroll:true});}});
+  document.querySelectorAll(".contador").forEach(function(c){var i=c.querySelector("input");
+    c.addEventListener("click",function(e){var v=e.target.dataset.soma;if(!v) return;i.value=Math.min(+i.max,Math.max(+i.min,(+i.value||0)+ +v));grupo();});
+    i.addEventListener("input",grupo);});
+  function grupo(){var q=num("r-adultos")+num("r-criancas"),g=(LIM[turno()]||{}).grupo_grande||12;
+    if(q>=g) diz("Grupo de "+q+" pessoas: a reserva entra como pedido e a equipe confirma se há mesas."); else if(aviso.textContent.indexOf("Grupo de")===0) diz(""); espelhar();}
+  document.addEventListener("click",function(e){var b=e.target.closest("[data-reservar]"); if(!b) return; mexeu=true;
+    preferido=b.dataset.reservar;data.value=b.dataset.em||primeiroDia(preferido==="Rodízio");$("outro-dia").hidden=true;trocaDia();$("reservas").scrollIntoView();});
+  $("r-enviar").addEventListener("click",function(){
+    var nome=$("r-nome").value.trim(),fone=$("r-fone").value.trim(),q=num("r-adultos")+num("r-criancas"),t=turno();
+    function falta(m,id){diz(m);if(id) $(id).focus();}
+    if(!data.value) return falta("Escolha o dia da reserva.");
+    if(!horario.options.length) return falta("Escolha um dia em que a casa abre.");
+    if(q<1) return falta("Quantas pessoas vão?","r-adultos");
+    if(!nome) return falta("Falta o seu nome.","r-nome");
+    if(!fone) return falta("Falta o seu WhatsApp.","r-fone");
+    if(tarde(data.value,t)) return falta("Já passou do horário de reservar para hoje. Pode vir sem reserva, por ordem de chegada.");
+    if(bloqueados.indexOf("Dia todo")>-1||bloqueados.indexOf(t)>-1) return falta("Esse horário está fechado para reservas. Escolha outro dia ou nos chame no WhatsApp.");
+    var ad=num("r-adultos"),cr=num("r-criancas"),lim=LIM[t]||{},uso=LOT[t]||{reservas:0,pessoas:0};
+    if(lim.max_pessoas&&uso.pessoas+q>lim.max_pessoas) return falta("Já estamos com as mesas tomadas nesse horário. Escolha outro dia ou nos chame no WhatsApp.");
+    if(lim.max_reservas&&uso.reservas>=lim.max_reservas) return falta("As reservas desse horário se esgotaram. Escolha outro dia ou nos chame no WhatsApp.");
+    var grande=q>=(lim.grupo_grande||12),nasc=$("r-nasc").value,obs=$("r-obs").value.trim();
+    var linhas=[grande?"Pedido de reserva para grupo pelo site do Brasa":"Reserva pelo site do Brasa","","Nome: "+nome,"Telefone: "+fone,"Dia: "+dataBR(data.value),"Horário: "+horario.value,"Chegada prevista: "+chegada.value,
+      "Pessoas: "+q+" ("+ad+(ad===1?" adulto":" adultos")+(cr?" e "+cr+(cr===1?" criança":" crianças"):"")+")","Onde: "+$("r-lugar").value,"Ocasião: "+$("r-ocasiao").value];
+    if(cr) linhas.push("Precisa de "+cr+" cadeirinha(s) alta(s)");
+    if(nasc) linhas.push("Nascimento: "+dataBR(nasc));
+    if(obs) linhas.push("Observação: "+obs);
+    if(grande) linhas.push("","Aguardando a equipe confirmar se há mesas para o grupo.");
+    var zap="https://wa.me/5551980229859?text="+encodeURIComponent(linhas.join("\n"));
+    /* o celular às vezes barra a janela aberta sozinha: o botão na tela garante o caminho */
+    function pelaMao(texto,bom){diz(texto,bom);var l=document.createElement("a");l.className="btn btn-contorno";l.href=zap;l.target="_blank";l.rel="noopener";l.dataset.semConversao="1";l.textContent="Abrir o WhatsApp";l.style.cssText="display:flex;margin-top:12px";aviso.appendChild(l);window.open(zap,"_blank");}
+    var botao=$("r-enviar");
+    diz("Enviando sua reserva...",true);botao.disabled=true;
+    /* sem resposta em 10 s, segue pelo WhatsApp */
+    var ctl=("AbortController" in window)?new AbortController():null,relogio=ctl&&setTimeout(function(){ctl.abort();},10000);
+    fetch("/api/reservas",{method:"POST",signal:ctl?ctl.signal:undefined,headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      nome:nome,telefone:fone,data:data.value,turno:t,chegada:chegada.value,adultos:ad,criancas:cr,lugar:$("r-lugar").value,ocasiao:$("r-ocasiao").value,nascimento:nasc||null,observacao:obs||null,canal:canalDaVisita()})
+    }).then(function(r){return r.json().catch(function(){return {};}).then(function(d){return {ok:r.ok,status:r.status,corpo:d};});}).then(function(res){
+      clearTimeout(relogio);
+      /* a casa recusou (fechado, lotado, dado faltando): mostra o motivo e não abre o WhatsApp */
+      if(!res.ok){if(res.status>=500) throw new Error("servidor");botao.disabled=false;diz(res.corpo.erro||"Não consegui registrar.");return;}
+      botao.textContent=res.corpo.status==="aguardando"?"Pedido enviado":"Reserva enviada"; /* mexer na reserva libera o botão de novo */
+      if(window.brasaConversao) window.brasaConversao("reserva");
+      pelaMao(res.corpo.status==="aguardando"?"Pedido enviado. Como é um grupo maior, vamos conferir as mesas e confirmar com você pelo WhatsApp.":"Reserva enviada. Vamos confirmar com você pelo WhatsApp.",true);
+    }).catch(function(){clearTimeout(relogio);botao.disabled=false;pelaMao("Não consegui registrar aqui. Mande pelo WhatsApp que a gente anota.");});
+  });
 
-    /* Busca ao abrir, de novo a cada 60 s e quando a aba volta a aparecer:
-       a cozinha publica pelo app e o site já mostra, sem recarregar. */
-    function carregar(){
-    if(fechadoHoje){
-      sub.textContent=fechadoHoje;
-      alvo.innerHTML='<div class="sem-cardapio"><p>'+(hojeIso>="2026-12-28"
-        ?"Estamos de férias. Voltamos na segunda, 4 de janeiro."
-        :"Hoje não abrimos. Feliz Natal! Voltamos amanhã, no almoço e no rodízio.")+'</p></div>';
-      return;
+  /* Por onde a pessoa chegou: lido do endereço da página na hora de reservar,
+     sem guardar nada no aparelho. Vai só um rótulo, nunca o código do clique. */
+  function canalDaVisita(){
+    /* A Meta às vezes cola a etiqueta DEPOIS do "#reservas"; por isso lê os dois pedaços. */
+    var q=(location.search||"")+"&"+(location.hash||"").replace(/^#[^?&]*[?&]?/,"");
+    q="?"+q.replace(/^[?&]+/,"");
+    var m=/[?&]utm_source=([^&#]+)/.exec(q);
+    if(m){
+      var u=""; try{ u=decodeURIComponent(m[1]); }catch(e){}
+      u=u.toLowerCase().replace(/[^a-z0-9_.-]/g,"").slice(0,40);
+      if(u) return u;
     }
-    fetch("/api/cardapio").then(function(r){ if(!r.ok) throw new Error("servidor"); return r.json(); }).then(function(c){
-      if(!c.tem||!c.hoje){ alvo.innerHTML=semCardapio; return; }
-      sub.textContent=SEMANA[new Date(c.data+"T12:00:00").getDay()]+" · buffet do almoço";
-      var grupos=bloco("Proteínas",c.proteinas)+bloco("Carboidratos",c.carboidratos)+
-                 bloco("Especial do dia",c.especial);
-      var precos="";
-      if(c.preco_livre!=null||c.preco_kg!=null){
-        precos='<div class="precos">'+
-          (c.preco_livre!=null?'<div class="preco-selo"><b>Livre</b><span>'+reais(c.preco_livre)+"</span></div>":"")+
-          (c.preco_kg!=null?'<div class="preco-selo"><b>Kg</b><span>'+reais(c.preco_kg)+"</span></div>":"")+
-        "</div>";
-      }
-      alvo.innerHTML='<div class="quadro-cardapio"><div class="grupos">'+grupos+"</div>"+precos+"</div>";
-    }).catch(function(){ if(!alvo.innerHTML) alvo.innerHTML=naoCarregou; });
-    }
-    carregar();
-    setInterval(carregar,60000);
-    document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") carregar(); });
-  })();
+    if(/[?&](gclid|gbraid|wbraid)=/.test(q)) return "anuncio_google";
+    if(/[?&]fbclid=/.test(q)) return "instagram_facebook";
+    return null;
+  }
 
-  /* ---- formulário de reserva ---- */
-  /* A reserva passa pela API do sistema: quem valida e grava é o servidor,
-     então não existe nenhuma chave de banco aqui no código do site. */
-  var API="/api/reservas";
+  /* ---- fotos e vídeos ampliados ---- */
+  var fotos=[].slice.call(document.querySelectorAll("#mural button")),lupa=$("lupa"),qual=0;
+  function abre(i){qual=(i+fotos.length)%fotos.length;var g=fotos[qual].querySelector("img"),n=new Image();n.src=g.getAttribute("src");n.alt=g.alt;$("lupa-palco").replaceChildren(n);$("lupa-legenda").textContent=g.alt;lupa.querySelector(".ant").hidden=lupa.querySelector(".prox").hidden=false;if(!lupa.open) lupa.showModal();}
+  fotos.forEach(function(b,i){b.addEventListener("click",function(){abre(i);});});
+  $("videos").addEventListener("click",function(e){var b=e.target.closest("[data-video]");if(!b) return;var f=document.createElement("iframe");f.src="https://www.instagram.com/reel/"+b.dataset.video+"/embed";f.title=b.textContent;f.allowFullscreen=true;$("lupa-palco").replaceChildren(f);$("lupa-legenda").textContent="";lupa.querySelector(".ant").hidden=lupa.querySelector(".prox").hidden=true;lupa.showModal();});
+  lupa.querySelector(".ant").addEventListener("click",function(){abre(qual-1);});lupa.querySelector(".prox").addEventListener("click",function(){abre(qual+1);});
+  lupa.querySelector(".fechar").addEventListener("click",function(){lupa.close();});
+  lupa.addEventListener("click",function(e){if(e.target.id==="lupa-palco") lupa.close();});
+  lupa.addEventListener("close",function(){$("lupa-palco").replaceChildren();});
+  lupa.addEventListener("keydown",function(e){if(lupa.querySelector(".ant").hidden) return;if(e.key==="ArrowRight") abre(qual+1);if(e.key==="ArrowLeft") abre(qual-1);});
+
+  if("IntersectionObserver" in window) new IntersectionObserver(function(l){$("barra").classList.toggle("some",l[0].isIntersecting);},{rootMargin:"-25% 0px -25% 0px"}).observe($("reservas"));
+
+  $("menu").addEventListener("click",function(e){if(e.target.tagName==="A") this.open=false;});
+  document.addEventListener("click",function(e){if(!e.target.closest("#menu")) $("menu").open=false;});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&$("menu").open){$("menu").open=false;$("menu").firstChild.focus();}});
+
+  function tudo(){
+    var h=iso(agora()); escolhido=acabou(h)&&!noDia(h).fechado?primeiroDia(false):h;
+    if(noDia(h).fechado==="domingo") escolhido=primeiroDia(false);
+    pintarDias(); var modo=pintarDia(); pintarTabela(); pintarSituacao(); cardapio();
+    /* sexta e sábado à noite o rodízio vem antes do almoço */
+    if(modo==="rodizio") $("principal").insertBefore($("rodizio"),$("almoco")); else $("principal").insertBefore($("rodizio"),$("pizza"));
+    var f=$("fim-de-ano"); f.hidden=!(h>="2026-12-20"&&h<="2027-01-03");
+    $("ferias-texto").innerHTML=(h<="2026-12-25"?"<span>Sexta, 25 de dezembro: fechado.</span>":"")+"<span>Férias de 28 de dezembro a 3 de janeiro. Voltamos na segunda, 4 de janeiro.</span>";
+    data.min=h; preferido=""; data.value=primeiroDia(true); trocaDia();
+  }
+  /* aba aberta por horas: troca de dia, fim do almoço e hora de reservar mudam sozinhos,
+     menos se a pessoa já começou a preencher a reserva */
+  function fase(){var a=agora(),m=minutos(a);return iso(a)+[675,705,810,840,1125,1140,1350].filter(function(x){return m>=x;}).length;}
+  var ultima="",mexeu=false;
+  $("reservas").addEventListener("input",function(){mexeu=true;});$("reservas").addEventListener("click",function(){mexeu=true;});$("dias").addEventListener("click",function(){mexeu=true;});
+  function minuto(){if(fase()!==ultima&&!mexeu){ultima=fase();tudo();}else{pintarSituacao();cardapio();}}
+  window.brasaPinta=tudo; ultima=fase(); tudo();
+  setInterval(minuto,60000);
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible") minuto();});
 
   /* Quem chega por um link para uma seção (o anúncio manda para "#reservas"):
      - a Meta às vezes entrega "#reservas?utm_source=...", e o navegador não acha
@@ -953,242 +820,14 @@ footer{padding:54px 0 70px}
     [0,700,1800,3500].forEach(function(ms){ setTimeout(ir,ms); });
     window.addEventListener("load",function(){ setTimeout(ir,50); });
   })();
-
-  /* Por onde a pessoa chegou: lido do endereço da página na hora de reservar,
-     sem guardar nada no aparelho. Vai só um rótulo, nunca o código do clique. */
-  function canalDaVisita(){
-    /* A Meta às vezes cola a etiqueta DEPOIS do "#reservas"; por isso lê os dois pedaços. */
-    var q=(location.search||"")+"&"+(location.hash||"").replace(/^#[^?&]*[?&]?/,"");
-    q="?"+q.replace(/^[?&]+/,"");
-    var m=/[?&]utm_source=([^&#]+)/.exec(q);
-    if(m){
-      var u=""; try{ u=decodeURIComponent(m[1]); }catch(e){}
-      u=u.toLowerCase().replace(/[^a-z0-9_.-]/g,"").slice(0,40);
-      if(u) return u;
-    }
-    if(/[?&](gclid|gbraid|wbraid)=/.test(q)) return "anuncio_google";
-    if(/[?&]fbclid=/.test(q)) return "instagram_facebook";
-    return null;
-  }
-
-  var FONE="5551980229859";
-  var data=document.getElementById("r-data"),
-      horario=document.getElementById("r-horario"),
-      chegada=document.getElementById("r-chegada"),
-      aviso=document.getElementById("r-aviso");
-  var bloqueadosDoDia=[];
-  var LIMITES={};       /* limites por turno, vindos do banco */
-  var LOTACAO={};       /* quantas pessoas já reservadas no dia escolhido */
-
-  function hoje(){var d=new Date();return d.toISOString().slice(0,10);}
-  data.min=hoje();
-
-  function diaDaData(v){
-    var p=v.split("-");
-    return new Date(+p[0],+p[1]-1,+p[2]).getDay();
-  }
-
-  /* limites da casa (grupo grande, lotação máxima) */
-  fetch(API).then(function(r){return r.json();})
-    .then(function(d){ LIMITES=d.limites||{}; })
-    .catch(function(){});
-
-  function checarDia(v){
-    bloqueadosDoDia=[]; LOTACAO={};
-    fetch(API+"?data="+encodeURIComponent(v))
-      .then(function(r){return r.json();})
-      .then(function(d){
-        LIMITES=d.limites||LIMITES;
-        LOTACAO=d.lotacao||{};
-        var lista=d.bloqueios||[];
-        if(!lista.length) return;
-        bloqueadosDoDia=lista.map(function(b){return b.turno;});
-        aviso.textContent = bloqueadosDoDia.indexOf("Dia todo")>-1
-          ? "Esse dia está fechado para reservas. Escolha outro."
-          : "Nesse dia o "+bloqueadosDoDia.join(" e o ")+" já está fechado.";
-      }).catch(function(){});
-  }
-
-  var CHEGADAS={
-    "Almoço":["11h15","11h30","11h45"],
-    "Rodízio":["19h00","19h15","19h30","19h45"]
-  };
-  var REGRAS={
-    "Almoço":"Mesa garantida até 11h45, com 15 minutos de tolerância.",
-    "Rodízio":"Mesa garantida até 19h45, com 10 minutos de tolerância. Depois disso, por ordem de chegada."
-  };
-  var LIMITE_PEDIDO={ "Almoço":"11:45", "Rodízio":"18:45" };
-
-  function turnoEscolhido(){
-    return horario.value.indexOf("Rodízio")===0?"Rodízio":"Almoço";
-  }
-
-  function atualizarChegada(){
-    var t=turnoEscolhido(), lista=CHEGADAS[t]||[];
-    chegada.innerHTML=lista.map(function(o){return '<option>'+o+'</option>';}).join("");
-    document.getElementById("r-regra").textContent=REGRAS[t]||"";
-  }
-
-  function agoraHHMM(){
-    var d=new Date();
-    return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);
-  }
-
-  function tardeDemais(dia,turno){
-    if(dia!==hoje()) return false;
-    var lim=LIMITE_PEDIDO[turno];
-    return lim ? agoraHHMM()>lim : false;
-  }
-
-  function opcoes(){
-    var v=data.value, opts=[];
-    horario.innerHTML="";
-    aviso.textContent="";
-    if(!v){horario.innerHTML='<option>Escolha o dia primeiro</option>';chegada.innerHTML="";return;}
-    var d=diaDaData(v);
-    if(d===0){
-      aviso.textContent="Domingo não abrimos. Escolha outro dia.";
-      horario.innerHTML='<option>Fechado</option>';
-      chegada.innerHTML="";
-      return;
-    }
-    opts.push(d===6?"Almoço — 11h15 às 14h":"Almoço — 11h15 às 13h30");
-    if(d===5||d===6){opts.push("Rodízio — 19h às 22h30");}
-    else{aviso.textContent="Nesse dia abrimos só no almoço. O rodízio é sexta e sábado.";}
-    horario.innerHTML=opts.map(function(o){return '<option>'+o+'</option>';}).join("");
-    atualizarChegada();
-    checarDia(v);
-  }
-  horario.addEventListener("change",function(){atualizarChegada();aviso.textContent="";});
-  data.addEventListener("change",opcoes);
-  opcoes();
-
-  function avisarGrupo(){
-    var turno=turnoEscolhido();
-    var lim=LIMITES[turno]||{}, g=lim.grupo_grande||12;
-    var total=numero("r-adultos")+numero("r-criancas");
-    if(total>=g){
-      aviso.textContent="Grupo de "+total+" pessoas: a reserva entra como pedido e a equipe confirma se há mesas.";
-    } else if(aviso.textContent.indexOf("Grupo de")===0){
-      aviso.textContent="";
-    }
-  }
-  document.getElementById("r-adultos").addEventListener("input",avisarGrupo);
-  document.getElementById("r-criancas").addEventListener("input",avisarGrupo);
-
-  function valor(id){return (document.getElementById(id).value||"").trim();}
-  function numero(id){return parseInt(valor(id)||"0",10)||0;}
-
-  function dataBR(v){
-    if(!v) return "";
-    var p=v.split("-");
-    return p[2]+"/"+p[1]+"/"+p[0];
-  }
-
-  document.getElementById("r-enviar").addEventListener("click",function(){
-    var nome=valor("r-nome"), fone=valor("r-fone"), dia=valor("r-data");
-    var adultos=numero("r-adultos"), criancas=numero("r-criancas"), pessoas=adultos+criancas;
-
-    if(!nome){aviso.textContent="Falta o seu nome.";return;}
-    if(!fone){aviso.textContent="Falta o seu telefone.";return;}
-    if(!dia){aviso.textContent="Escolha o dia da reserva.";return;}
-    if(diaDaData(dia)===0){aviso.textContent="Domingo não abrimos. Escolha outro dia.";return;}
-    if(pessoas<1){aviso.textContent="Quantas pessoas vão?";return;}
-
-    var turno=turnoEscolhido();
-    if(tardeDemais(dia,turno)){
-      aviso.textContent = turno==="Almoço"
-        ? "Já passou das 11h45, o horário limite para reservar o almoço de hoje. Pode vir sem reserva: atendemos por ordem de chegada."
-        : "Já passou das 18h45, o horário limite para reservar o rodízio de hoje. Pode vir sem reserva: atendemos por ordem de chegada.";
-      return;
-    }
-    if(bloqueadosDoDia.indexOf("Dia todo")>-1||bloqueadosDoDia.indexOf(turno)>-1){
-      aviso.textContent="Esse horário está fechado para reservas. Escolha outro dia ou nos chame no WhatsApp.";
-      return;
-    }
-
-    var lim=LIMITES[turno]||{}, uso=LOTACAO[turno]||{reservas:0,pessoas:0};
-    var maxPessoas=lim.max_pessoas||0, maxReservas=lim.max_reservas||0;
-    var grupoGrande=lim.grupo_grande||12;
-
-    if(maxPessoas && uso.pessoas+pessoas>maxPessoas){
-      aviso.textContent="Já estamos com as mesas tomadas nesse horário. Escolha outro dia ou nos chame no WhatsApp.";
-      return;
-    }
-    if(maxReservas && uso.reservas>=maxReservas){
-      aviso.textContent="As reservas desse horário se esgotaram. Escolha outro dia ou nos chame no WhatsApp.";
-      return;
-    }
-
-    var grande = pessoas>=grupoGrande;
-    var status = grande ? "aguardando" : "nova";
-
-    var linhas=[
-      grande?"Pedido de reserva para grupo — site do Brasa":"Reserva pelo site do Brasa",
-      "",
-      "Nome: "+nome,
-      "Telefone: "+fone,
-      "Dia: "+dataBR(dia),
-      "Horário: "+horario.value,
-      "Chegada prevista: "+chegada.value,
-      "Pessoas: "+pessoas+" ("+adultos+" adultos"+(criancas?" e "+criancas+" crianças":"")+")",
-      "Onde: "+valor("r-lugar"),
-      "Ocasião: "+valor("r-ocasiao")
-    ];
-    if(criancas>0){linhas.push("Precisa de "+criancas+" cadeirinha(s) alta(s)");}
-    if(valor("r-nasc")){linhas.push("Nascimento: "+dataBR(valor("r-nasc")));}
-    if(valor("r-obs")){linhas.push("Observação: "+valor("r-obs"));}
-    if(grande){linhas.push("", "Aguardando a equipe confirmar se há mesas para o grupo.");}
-
-    function irParaWhatsApp(){
-      window.open("https://wa.me/"+FONE+"?text="+encodeURIComponent(linhas.join("\n")),"_blank");
-    }
-
-    aviso.textContent="Enviando sua reserva...";
-    /* CRN-09: sem resposta em 10 s, segue pelo WhatsApp (antes ficava "Enviando..." pra sempre). */
-    var ctl=("AbortController" in window)?new AbortController():null;
-    if(ctl) setTimeout(function(){ ctl.abort(); },10000);
-    fetch(API,{
-      method:"POST",
-      signal:ctl?ctl.signal:undefined,
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        nome:nome, telefone:fone, data:dia, turno:turno,
-        chegada:chegada.value, adultos:adultos, criancas:criancas,
-        lugar:valor("r-lugar"), ocasiao:valor("r-ocasiao"),
-        nascimento:valor("r-nasc")||null, observacao:valor("r-obs")||null,
-        canal:canalDaVisita()
-      })
-    }).then(function(r){
-      return r.json().catch(function(){return {};}).then(function(d){
-        return {ok:r.ok, status:r.status, corpo:d};
-      });
-    }).then(function(res){
-      /* A casa recusou (dia fechado, lotado, dado faltando): mostra o motivo
-         e não abre o WhatsApp — senão a pessoa acha que reservou. */
-      if(!res.ok){
-        if(res.status<500){ aviso.textContent=res.corpo.erro||"Não consegui registrar."; return; }
-        throw new Error("servidor");
-      }
-      aviso.textContent = res.corpo.status==="aguardando"
-        ? "Pedido enviado. Como é um grupo maior, vamos conferir as mesas e confirmar com você pelo WhatsApp."
-        : "Reserva enviada. Vamos confirmar com você pelo WhatsApp.";
-      if(window.brasaConversao) window.brasaConversao("reserva");
-      irParaWhatsApp();
-    }).catch(function(){
-      aviso.textContent="Não consegui registrar aqui. Vamos pelo WhatsApp.";
-      irParaWhatsApp();
-    });
-  });
 })();
 </script>
-
 <div class="aviso-cookies" id="aviso-cookies" role="region" aria-label="Aviso de cookies" hidden>
-  <div class="dentro">
+  <div class="miolo">
     <p>Usamos cookies para saber se os nossos anúncios trazem reservas e pedidos. Você pode aceitar ou recusar; o site funciona igual nos dois casos.</p>
     <div class="botoes">
-      <button type="button" data-cookies="nao">Recusar</button>
-      <button type="button" class="sim" data-cookies="sim">Aceitar</button>
+      <button type="button" class="btn btn-contorno" data-cookies="nao">Recusar</button>
+      <button type="button" class="btn btn-cheio" data-cookies="sim">Aceitar</button>
     </div>
   </div>
 </div>
@@ -1211,7 +850,7 @@ footer{padding:54px 0 70px}
    lugar da página (inclui os botões montados depois, como os do cardápio). */
 document.addEventListener("click",function(e){
   var a=e.target&&e.target.closest?e.target.closest("a[href]"):null;
-  if(!a||!window.brasaConversao) return;
+  if(!a||!window.brasaConversao||a.dataset.semConversao) return;
   var h=a.getAttribute("href")||"";
   if(h.indexOf("wa.me")>-1||h.indexOf("mandarpedido.com/whatsapp")>-1) window.brasaConversao("whatsapp");
   else if(h.indexOf("tel:")===0) window.brasaConversao("telefone");
