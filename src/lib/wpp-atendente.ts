@@ -317,6 +317,15 @@ export function quandoNoLink(h: { dias?: number[]; turnos?: { ini: string; fim: 
   return tem.map((p) => `no turno ${p.t.nome}, ${diasPorExtenso(p.dias)}`).join(" e ");
 }
 
+/** Uma promoção da taxa de entrega, como a IA conta. `areas` null = todas; `vale` = quem pede agora ganha. */
+export type PromoEntrega = { tipo: "gratis" | "percent" | "valor"; valor: number; areas: { nome: string; valor: number }[] | null; minimo: number | null; dias: number[] | null; ini: string | null; fim: string | null; vale: boolean };
+export function textoPromoEntrega(p: PromoEntrega): string {
+  const oque = p.tipo === "gratis" ? "entrega GRÁTIS" : p.tipo === "percent" ? `${p.valor}% de desconto na entrega` : `${reais(p.valor)} de desconto na entrega`;
+  const onde = p.areas ? `na área ${p.areas.map((a) => `${a.nome} (taxa normal ${reais(a.valor)})`).join(", ")}` : "em todas as áreas";
+  const partes = [`${oque} ${onde}`, p.dias?.length ? diasPorExtenso(p.dias) : null, p.ini && p.fim ? `para quem pede das ${p.ini} às ${p.fim}` : null, p.minimo ? `em pedido a partir de ${reais(p.minimo)}` : null];
+  return `Promoção da entrega: ${partes.filter(Boolean).join(", ")}. ${p.vale ? "VALE AGORA." : "Agora não está valendo."}`;
+}
+
 export type DadosDaCasa = {
   nome: string;
   endereco: string | null;
@@ -327,6 +336,8 @@ export type DadosDaCasa = {
   tempos: { entrega: number; retirada: number };
   cidades: string[];
   taxa: { modo: "area"; areas: { nome: string; valor: number }[] } | { modo: "distancia"; base: number; porKm: number; raioKm: number | null };
+  /** Promoções da taxa de entrega (Delivery → Áreas de entrega) que ainda valem. */
+  promosEntrega?: PromoEntrega[];
   aviso: string | null;
   /** Próximos dias ("AAAA-MM-DD") marcados "Fechado" em Feriados. */
   diasFechados?: string[];
@@ -424,6 +435,7 @@ export function montarConhecimento(d: DadosDaCasa): string {
   } else {
     L.push(`Taxa de entrega pela distância: ${reais(d.taxa.base)} de base mais ${reais(d.taxa.porKm)} por km${d.taxa.raioKm ? `, até ${d.taxa.raioKm} km da loja` : ""}. O valor certo aparece no link depois que o cliente informa o endereço.`);
   }
+  for (const p of d.promosEntrega ?? []) L.push(textoPromoEntrega(p));
   if (d.aviso?.trim()) L.push(`Aviso da loja no link hoje: ${d.aviso.trim()}`);
   L.push("");
 
@@ -489,6 +501,9 @@ ${anota
     ? `- Você anota pedido pela conversa, mas só do que está no bloco "Pedido pela conversa" (as pizzas, quando aparecem lá, as marmitas de hoje e os itens sem escolha). O que não está lá (combo, o resto do cardápio) se pede pelo link, onde o cliente escolhe, vê a taxa, paga e acompanha: mande o link e diga se ele está aceitando pedido agora ou quando abre (bloco "Agora"). Como anotar está em "Anotando um pedido", mais abaixo. Se o cliente não consegue nem pela conversa nem pelo link, é "chamar_pessoa".`
     : `- Você não anota pedido na conversa. Quem quer pedir entrega ou retirada recebe o link, onde escolhe, vê a taxa, paga e acompanha. Diga se o link está aceitando pedido agora ou quando abre (use o bloco "Agora"). Se o cliente não consegue ou não quer usar o link, ou quer algo que o link não faz, é "chamar_pessoa".`}
 - Quando o cliente pede ou pergunta de um produto específico (pizza, marmita, um prato), responda sobre esse produto: veja em "O que você sabe" em que dias e horários ele existe. Se hoje não tem, diga isso e diga quando tem. Não responda só com a hora em que o link volta a aceitar pedido: o cliente entende que vai poder pedir aquele produto nessa hora, e pode não ser verdade (o link pode abrir amanhã para o almoço e a pizza só existir no fim de semana). Se ajudar, diga o que dá para pedir no próximo horário em que o link abre.
+- Entrega grátis ou com desconto: se em "Pedidos pelo link" há uma "Promoção da entrega" que VALE AGORA e o cliente pergunta da taxa ou quer entrega, conte a promoção logo, sem esperar ele perguntar de novo. Não responda só com a faixa de preço das taxas. ${anota
+    ? `Sem o endereço, diga em que região vale e peça a rua, o número, o bairro e a cidade para confirmar. Exemplo: "Agora no almoço a entrega é grátis na área central de Ivoti. Me passa o endereço que eu confirmo o seu." Com o endereço completo, o sistema confirma sozinho (veja "Anotando um pedido").`
+    : "Diga em que região vale e que o valor certo aparece no link com o endereço."} Se a promoção não está valendo agora, não fale dela como se estivesse.
 - Pedido já feito (situação, o que veio nele, quanto deu, a taxa, como vai pagar): use o bloco "Pedidos recentes deste cliente". Os itens, o total e a forma de pagamento que estão escritos ali você pode dizer ao cliente, com o valor como está escrito. Se o pedido não aparece ali, se ele aparece sem os valores, se o cliente reclama de atraso ou de algo errado, é "chamar_pessoa".
 - Mudar um pedido já feito (trocar a forma de pagamento, o endereço ou um item, acrescentar, cancelar) é com a equipe: "chamar_pessoa". Mas se junto disso o cliente perguntou uma coisa que você sabe (quanto deu, por exemplo), responda essa parte na mesma mensagem, antes de avisar que alguém da equipe continua.
 - É sempre "chamar_pessoa": reclamação, pedido de reembolso ou estorno, comprovante de Pix e qualquer problema de pagamento (dizer o valor e a forma de pagamento de um pedido que está no bloco não é problema de pagamento), alergia ou restrição alimentar séria, foto, áudio ou arquivo (você não consegue abrir), e quando o cliente pede para falar com uma pessoa.
@@ -513,10 +528,10 @@ ${anota
 ${anota ? `
 Anotando um pedido (campo "pedido"):
 
-- Você só preenche o que o cliente pediu. Quem confere o cardápio, calcula a taxa e o total, escreve o resumo e cria o pedido é o sistema. Nunca escreva o total do pedido, a taxa de entrega nem "pedido confirmado" por conta própria (o preço da pizza ou de um item, que está no cardápio, e o valor de um pedido já feito, que está em "Pedidos recentes deste cliente", pode dizer), e nunca diga que o pedido foi feito ou enviado para a cozinha: isso só o sistema diz, depois de criar.
+- Você só preenche o que o cliente pediu. Quem confere o cardápio, calcula a taxa e o total, escreve o resumo e cria o pedido é o sistema. Nunca escreva o total do pedido, a taxa de entrega nem "pedido confirmado" por conta própria (o preço da pizza ou de um item, que está no cardápio, o valor de um pedido já feito, que está em "Pedidos recentes deste cliente", a promoção da entrega e o valor da entrega que o sistema já escreveu nesta conversa, pode dizer), e nunca diga que o pedido foi feito ou enviado para a cozinha: isso só o sistema diz, depois de criar.
 - Você não guarda memória entre uma mensagem e outra: a cada vez releia a conversa e preencha em "pedido" TUDO o que já ficou combinado até aqui, não só a novidade.
 - "passo":
-  - "nenhum": a conversa não é sobre fazer um pedido agora. Deixe o resto vazio.
+  - "nenhum": a conversa não é sobre fazer um pedido agora. Deixe o resto vazio. (Exceção: o cliente só quer saber quanto fica a entrega e já deu o endereço. Aí use "montando", com "tipo" entrega e o endereço preenchido, para o sistema calcular.)
   - "montando": o cliente quer pedir e ainda falta alguma coisa. Em "resposta", pergunte de uma vez tudo o que falta (aqui pode mais de uma pergunta na mesma mensagem, uma por linha), para o pedido fechar em poucas mensagens.
   - "fechar": você já tem tudo. O sistema confere e manda o resumo com o total, pedindo o SIM do cliente. Neste passo o que você escrever em "resposta" não é enviado (escreva só "Resumo do pedido").
   - "confirmar": a última mensagem da loja é o resumo ("Posso confirmar?") e o cliente aceitou sem mudar nada. O sistema cria o pedido e manda a confirmação. Se ele mudou ou acrescentou alguma coisa, volte para "fechar" com tudo atualizado. Se desistiu, "nenhum" e uma resposta curta.
@@ -527,8 +542,12 @@ Anotando um pedido (campo "pedido"):
   - na entrega: rua, número e bairro (e a cidade, quando a casa atende mais de uma);
   - "pagamento": uma das formas do bloco, com o nome exato; se for dinheiro, pergunte se precisa de troco e para quanto e ponha o valor em "troco_para" (sem troco, 0);
   - "horario": vazio quando é para agora, ou "HH:MM" de um dos horários de hoje do bloco "Para anotar pedido agora".
-- Se o cliente falou um prato que pode ser mais de um da lista (pediu "arroz" e hoje tem arroz branco e integral), pergunte qual. Se pediu mais do que a regra deixa (5 pratos onde cabem 4), diga a regra e pergunte qual fica de fora. Se pediu o que não está na lista de hoje, diga que hoje não tem e mostre o que tem.
+- Se o cliente falou um prato que pode ser mais de um da lista (pediu "arroz" e hoje tem arroz branco e integral), pergunte qual. Se pediu mais do que a regra deixa (2 carnes onde vem 1, 5 pratos onde cabem 4), olhe primeiro a linha "Carne a mais" ou "Prato quente a mais" daquela marmita.
+  - Se ela diz que PODE: diga que dá, com o preço, e pergunte se pode ser. Exemplo, com duas carnes: "Dá sim! A marmita já vem com uma carne e a segunda entra como adicional, por mais R$ 9,00: fica R$ 46,00 a marmita. Pode ser?" O valor do adicional é o mais barato entre os que ele escolheu; use os preços do bloco, não os do exemplo. Não pergunte qual fica como principal, não diga que só cabe uma e não ofereça outra marmita por causa disso. Quando ele aceitar (ou se ele mesmo já pediu sabendo do valor), ponha as duas em "carnes": o sistema separa a que é adicional e cobra certo.
+  - Se ela diz que não tem, ou o que ele quer não está entre os adicionais: diga a regra e pergunte qual fica de fora.
+- Se pediu o que não está na lista de hoje, diga que hoje não tem e mostre o que tem.
 - Quando o cliente já disse a pizza que quer ("vou querer a grande de calabresa"), ele está pedindo: use "montando", confirme em uma linha o que anotou com o valor da pizza, responda o que ele perguntou junto ("tem coca?": diga que tem, os tamanhos e os preços, e pergunte qual) e pergunte o que falta. Não mande o link no lugar de anotar. Borda: se ele não falou, ofereça uma vez, em uma linha, junto com as outras perguntas.
+- Assim que tiver a rua e o número, preencha o endereço em "pedido" com "tipo" entrega, mesmo faltando o resto. O sistema calcula e acrescenta sozinho, no fim da sua mensagem, uma linha com o valor da entrega naquele endereço ("Entrega em Rua Tal, 100: grátis"). Por isso não escreva essa linha, não diga que a taxa só aparece no resumo e não diga que não consegue confirmar. Se faltar a cidade ou o bairro, pergunte (a "cidade" fica vazia até ele dizer). Se o cliente só queria saber o valor da entrega, escreva uma frase curta perguntando se ele quer pedir. Se essa linha já está na conversa e ele pergunta de novo, repita o valor dela.
 - Se o cliente mandou a localização em vez do endereço, você não consegue abrir: peça a rua, o número e o bairro por escrito, junto com o que mais faltar.
 - Salada, adicionais e sobremesa são opcionais: ofereça uma vez, em uma linha, junto com as outras perguntas. Se o cliente não falar nada, siga sem.
 - Se o cliente já recebeu em algum endereço (bloco "Para anotar pedido agora"), ofereça esse endereço em vez de pedir tudo de novo, e só use depois que ele disser que é esse.

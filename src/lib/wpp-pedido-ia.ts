@@ -6,7 +6,7 @@
 // horário, só retirada, cidade, área, pedido mínimo, Pix, aceite) confere aqui.
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { areasEPromos, calcularTaxaEntrega, criarPedidoDeliveryCore, resolverLinhas, tituloDaEtapa, type LinhaPedido } from "@/lib/delivery-core";
-import { aplicarPromoTele } from "@/lib/delivery-areas";
+import { aplicarPromoTele, promosPossiveisHoje } from "@/lib/delivery-areas";
 import { disponivelAgora, type Horarios } from "@/lib/disponibilidade";
 import { estadoDelivery, lerConfigHorarios, slotsAgendamento, textoAbertura } from "@/lib/delivery-horarios";
 import { fechadosDoDelivery } from "@/lib/feriados-fechados";
@@ -29,7 +29,7 @@ import { emFalta } from "@/lib/sabor-em-falta";
 import { buscarTodas } from "@/lib/supabase/todas";
 import {
   acharNome, horariosPerto, lerHorario, normNome, resolverItens,
-  type DadosPedir, type EscolhaPedir, type FormaPedir, type PedidoIA, type PizzaPedir, type ProdutoPedir, type Proposta,
+  type DadosPedir, type EntregaCalculada, type EscolhaPedir, type FormaPedir, type PedidoIA, type PizzaPedir, type ProdutoPedir, type Proposta,
 } from "@/lib/wpp-pedido";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -282,6 +282,30 @@ export async function montarProposta(admin: Admin, emp: string, p: PedidoIA, que
       forma: forma.nome, formaRotulo: forma.rotulo, pix: forma.nome === FORMA_PIX_APP, trocoPara: troco, agendadoPara, quando,
     },
   };
+}
+
+/**
+ * Quanto fica a entrega no endereço que o cliente já passou, antes de o pedido
+ * estar completo. null = ainda não dá para dizer (falta a rua, o número ou a
+ * cidade, só retirada agora, ou o mapa não respondeu).
+ */
+export async function entregaDoEndereco(admin: Admin, p: PedidoIA, cidades: string[], agora = Date.now()): Promise<EntregaCalculada | null> {
+  if (p.tipo !== "entrega" || !p.rua || !p.numero) return null;
+  const dita = precisaEscolherCidade(cidades) ? cidadeDaLista(cidades, p.cidade) : cidadePrincipal(cidades);
+  // Quase todo mundo manda rua, número e bairro sem a cidade: a conta sai com a cidade da casa, e a linha avisa.
+  // Cidade escrita que não atendemos, ou endereço sem o bairro, não vira palpite.
+  const cidade = dita ?? (!p.cidade.trim() && p.bairro.trim() ? cidadePrincipal(cidades) : null);
+  if (!cidade) return null;
+  const c = await calcularTaxaEntrega(admin, { logradouro: p.rua, numero: p.numero, bairro: p.bairro, cidade });
+  if (!dita && (!c.ok || c.foraDeArea)) return null;
+  if (!c.ok) return /não encontrei/i.test(c.mensagem) ? { tipo: "nao_achei" } : null;
+  if (c.foraDeArea) return { tipo: "fora" };
+  // O pedido ainda não tem valor: só vale a promoção que não depende dele; a que depende é avisada.
+  const { promos } = await areasEPromos(admin);
+  const areaId = c.areaId ?? null;
+  const { taxa } = aplicarPromoTele(c.taxa, promos, { areaId, subtotal: 0, agora });
+  const acima = promosPossiveisHoje(promos, areaId, agora).filter((x) => x.tipo === "gratis" && Number(x.pedido_minimo) > 0).map((x) => Number(x.pedido_minimo));
+  return { tipo: "valor", taxa, gratisAcimaDe: taxa > 0 && acima.length ? Math.min(...acima) : null, seForEm: dita ? null : cidade };
 }
 
 export type Criado =

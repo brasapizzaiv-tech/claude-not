@@ -119,6 +119,13 @@ const reais = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 const quantos = (e: Pick<EscolhaPedir, "min" | "max">) =>
   e.min > 0 && e.max > e.min ? `de ${e.min} a ${e.max}` : e.min > 0 && e.max === e.min ? `${e.min}` : e.max > 0 ? `até ${e.max}` : e.min > 0 ? `${e.min} ou mais` : "quantos quiser";
 
+const mesmoNome = (a: string, b: string) => semPlural(normNome(a)) === semPlural(normNome(b));
+/** O adicional pago que é a mesma comida desta opção ("Costelinha suína assada" da carne → a do grupo Adicionais). */
+const adicionalDe = (escolhas: EscolhaPedir[], nome: string): OpcaoPedir | null =>
+  escolhas.filter((e) => e.papel === "outras").flatMap((e) => e.opcoes).find((o) => o.preco > 0 && mesmoNome(o.nome, nome)) ?? null;
+const temAMais = (p: ProdutoPedir, papel: "carnes" | "pratos") =>
+  p.escolhas.some((e) => e.papel === papel && e.opcoes.some((o) => adicionalDe(p.escolhas, o.nome)));
+
 /** O bloco "Pedido pela conversa" do que a IA sabe: só o que ela pode anotar. */
 export function montarBlocoPedir(d: DadosPedir): string {
   const L: string[] = ["## Pedido pela conversa (o que você pode anotar)"];
@@ -137,6 +144,17 @@ export function montarBlocoPedir(d: DadosPedir): string {
       const campo = e.papel === "pratos" ? "pratos" : e.papel === "carnes" ? "carnes" : "outras";
       L.push(`- ${e.titulo} (${quantos(e)}${e.repete ? ", pode repetir" : ""}; vai no campo "${campo}"): ${ops || "nada disponível hoje"}.`);
     }
+    // Segunda carne (21/12/2026): a cliente pediu duas e a atendente insistia em "só uma" ou oferecia outra marmita.
+    for (const e of m.escolhas) {
+      if (e.papel === "outras" || e.max < 1) continue;
+      const pagos = e.opcoes.flatMap((o) => { const a = adicionalDe(m.escolhas, o.nome); return a ? [`${o.nome} +${reais(a.preco)}`] : []; });
+      const oque = e.papel === "carnes" ? "Carne a mais" : "Prato quente a mais";
+      if (pagos.length) L.push(`- ${oque}: PODE, como adicional pago: ${pagos.join("; ")}. Já vem com ${e.max}; o que passar disso é cobrado, e o sistema cobra sempre o mais barato dos escolhidos. Escreva todos em "${e.papel}".`);
+      else if (e.papel === "carnes" && e.opcoes.length) {
+        const onde = marmitas.filter((x) => x !== m && temAMais(x, "carnes")).map((x) => x.nome);
+        L.push(`- ${oque}: esta marmita não tem${onde.length ? ` (quem quer mais carne pode pedir a ${juntar(onde)})` : ""}.`);
+      }
+    }
   }
   if (pizzas.length) {
     L.push("", "### Pizza (sabores, bordas e preços estão em \"Pizzas\", no cardápio acima)");
@@ -149,7 +167,7 @@ export function montarBlocoPedir(d: DadosPedir): string {
   L.push("", "### Pagamento (escreva em \"pagamento\" o nome exato)");
   for (const f of d.formas) L.push(`- ${f.nome}${f.rotulo !== f.nome ? ` (diga ao cliente: "${f.rotulo}")` : ""}${f.explica ? `: ${f.explica}` : ""}`);
   if (d.cidades.length > 1) L.push("", `Entrega: a casa atende ${d.cidades.join(", ")}. Pergunte a cidade junto com o endereço.`);
-  L.push("A taxa de entrega e o total quem calcula é o sistema, pelo endereço: não calcule nem prometa valor de taxa.");
+  L.push("A taxa de entrega e o total quem calcula é o sistema, pelo endereço: não calcule nem prometa valor de taxa. A promoção da entrega (em \"Pedidos pelo link\") você pode contar.");
   return L.join("\n");
 }
 
@@ -204,6 +222,39 @@ function resolverPizzaDita(it: ItemIA, pizzas: PizzaPedir[], qtd: number): { ok:
 }
 
 /**
+ * O cliente quis mais carnes (ou pratos quentes) do que vem na marmita: o que
+ * passa vira adicional pago, se a casa vende aquela comida como adicional. Entre
+ * os escolhidos, o mais barato é o cobrado. Não deu (nome em dúvida, sem
+ * adicional): devolve como veio, e a conferência de sempre explica a regra.
+ */
+function passarParaAdicional(it: ItemIA, escolhas: EscolhaPedir[]): ItemIA {
+  let saida = it;
+  for (const papel of ["carnes", "pratos"] as const) {
+    const grupos = escolhas.filter((e) => e.papel === papel);
+    if (grupos.length !== 1 || grupos[0].max < 1) continue;
+    const g = grupos[0];
+    let ditos: OpcaoPedir[] = [];
+    let claro = true;
+    for (const nome of saida[papel]) {
+      const a = acharNome(g.opcoes, nome);
+      if (!a || "varios" in a) { claro = false; break; }
+      ditos.push(a.um);
+    }
+    if (!claro) continue;
+    if (!g.repete) ditos = ditos.filter((o, i) => ditos.findIndex((x) => x.id === o.id) === i);
+    const sobra = ditos.length - g.max;
+    if (sobra <= 0) continue;
+    // Do mais barato para o mais caro; no empate sai o que o cliente falou por último.
+    const pagos = ditos.map((o, i) => ({ i, extra: adicionalDe(escolhas, o.nome) })).filter((x): x is { i: number; extra: OpcaoPedir } => !!x.extra)
+      .sort((a, b) => a.extra.preco - b.extra.preco || b.i - a.i).slice(0, sobra);
+    if (pagos.length < sobra) continue;
+    const saem = new Set(pagos.map((x) => x.i));
+    saida = { ...saida, [papel]: ditos.filter((_, i) => !saem.has(i)).map((o) => o.nome), outras: [...saida.outras, ...pagos.map((x) => x.extra.nome)] };
+  }
+  return saida;
+}
+
+/**
  * Confere o que a IA anotou contra o que existe HOJE: produto, cada escolha e a
  * regra de cada grupo (mínimo, máximo, repetir). Qualquer coisa fora volta como
  * uma mensagem pronta para o cliente, e o pedido não segue.
@@ -212,7 +263,8 @@ export function resolverItens(itens: ItemIA[], produtos: ProdutoPedir[], pizzas:
   if (itens.length === 0) return { ok: false, mensagem: "Me diz o que você quer pedir?" };
   const linhas: LinhaConversa[] = [];
   const resumo: ItemResumo[] = [];
-  for (const it of itens) {
+  for (const anotado of itens) {
+    let it = anotado;
     if (pizzas.length && ((it.sabores ?? []).length > 0 || acharNome(pizzas, it.produto))) {
       const z = resolverPizzaDita(it, pizzas, Math.min(20, Math.max(1, Math.round(it.qtd) || 1)));
       if (!z.ok) return z;
@@ -230,6 +282,7 @@ export function resolverItens(itens: ItemIA[], produtos: ProdutoPedir[], pizzas:
       resumo.push({ qtd, nome: p.nome, partes: [], obs: it.obs });
       continue;
     }
+    it = passarParaAdicional(it, p.escolhas);
     const escolhidas = new Map<string, OpcaoPedir[]>();
     const ditos: { nome: string; papel: EscolhaPedir["papel"] }[] = [
       ...it.pratos.map((nome) => ({ nome, papel: "pratos" as const })),
@@ -271,9 +324,9 @@ export function resolverItens(itens: ItemIA[], produtos: ProdutoPedir[], pizzas:
     resumo.push({
       qtd, nome: p.nome, obs: it.obs,
       partes: p.escolhas.filter((e) => (escolhidas.get(e.id) ?? []).length > 0).map((e) => {
-        const cont = new Map<string, number>();
-        for (const o of escolhidas.get(e.id) ?? []) cont.set(o.nome, (cont.get(o.nome) ?? 0) + 1);
-        return { titulo: e.titulo, nomes: [...cont].map(([nome, k]) => (k > 1 ? `${k}× ${nome}` : nome)) };
+        const cont = new Map<string, { k: number; preco: number }>();
+        for (const o of escolhidas.get(e.id) ?? []) cont.set(o.nome, { k: (cont.get(o.nome)?.k ?? 0) + 1, preco: o.preco });
+        return { titulo: e.titulo, nomes: [...cont].map(([nome, { k, preco }]) => `${k > 1 ? `${k}× ` : ""}${nome}${preco > 0 ? ` (+${reais(preco * k)}, já no preço)` : ""}`) };
       }),
     });
   }
@@ -298,6 +351,23 @@ export function horariosPerto(rotulos: string[], pedido: string, quantos = 6): s
   const min = (r: string) => Number(r.slice(0, 2)) * 60 + Number(r.slice(3, 5));
   const alvo = /^\d{2}:\d{2}$/.test(pedido) ? min(pedido) : 0;
   return [...rotulos].sort((a, b) => Math.abs(min(a) - alvo) - Math.abs(min(b) - alvo)).slice(0, quantos).sort();
+}
+
+// ---------------------------------------------------------------- valor da entrega no meio da conversa
+
+/**
+ * Com o endereço na mão, o sistema já diz quanto fica a entrega, sem esperar o
+ * resumo (21/12/2026: a cliente passou o endereço, a tele estava grátis e
+ * ninguém contou). `chave` serve para não repetir a mesma linha na conversa.
+ */
+export type EntregaCalculada = { tipo: "valor"; taxa: number; /** Pedido mínimo da promoção que ainda pode valer. */ gratisAcimaDe?: number | null; /** O cliente ainda não disse a cidade: a conta foi feita com esta. */ seForEm?: string | null } | { tipo: "fora" } | { tipo: "nao_achei" };
+export function linhaDaEntrega(end: { rua: string; numero: string }, e: EntregaCalculada): { linha: string; chave: string } {
+  const onde = `${end.rua}, ${end.numero}`;
+  const fim = e.tipo === "valor" ? `: *${e.taxa > 0 ? reais(e.taxa) : "grátis"}*` : e.tipo === "fora" ? " fica fora da nossa área de entrega" : " eu não encontrei no mapa";
+  const linha = e.tipo === "valor" ? `Entrega em ${onde}${fim}${e.taxa > 0 && e.gratisAcimaDe ? ` (grátis em pedido a partir de ${reais(e.gratisAcimaDe)})` : ""}${e.seForEm ? `, se for em ${e.seForEm}` : ""}`
+    : e.tipo === "fora" ? `O endereço ${onde}${fim}. Se quiser, dá para retirar no balcão.`
+      : `O endereço ${onde}${fim}. Me confirma a rua, o número e o bairro?`;
+  return { linha, chave: `, ${end.numero}${fim}` };
 }
 
 // ---------------------------------------------------------------- resumo e confirmação

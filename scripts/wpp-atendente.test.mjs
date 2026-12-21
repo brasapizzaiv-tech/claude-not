@@ -106,6 +106,15 @@ test("o que a IA sabe: horários, taxa por área, cardápio, pizzas e o texto do
   assert.doesNotMatch(t, /DESLIGADOS/);
 });
 
+test("promoção da entrega: a IA lê onde, quando e se vale agora; nas instruções, conta logo", () => {
+  const promo = { tipo: "gratis", valor: 0, areas: [{ nome: "Centro", valor: 8 }], minimo: null, dias: [1, 2, 3, 4, 5, 6], ini: "08:00", fim: "13:39", vale: true };
+  const t = montarConhecimento({ ...CASA, promosEntrega: [promo] });
+  assert.match(t, /Promoção da entrega: entrega GRÁTIS na área Centro \(taxa normal R\$ 8,00\), seg a sáb, para quem pede das 08:00 às 13:39\. VALE AGORA\./);
+  assert.match(montarConhecimento({ ...CASA, promosEntrega: [{ ...promo, areas: null, minimo: 60, dias: null, ini: null, fim: null, vale: false }] }), /entrega GRÁTIS em todas as áreas, em pedido a partir de R\$ 60,00\. Agora não está valendo\./);
+  assert.ok(!montarConhecimento(CASA).includes("Promoção da entrega"));
+  for (const anotaPedido of [true, false]) assert.match(instrucoesAtendente("Brasa", { anotaPedido }), /conte a promoção logo/);
+});
+
 test("o que a IA sabe: taxa pela distância, link desligado e nada escrito pelo dono", () => {
   const t = montarConhecimento({ ...CASA, deliveryLigado: false, taxa: { modo: "distancia", base: 6, porKm: 1.5, raioKm: 8 }, daCasa: "  ", pizzas: null, aviso: "Hoje sem entrega no interior" });
   assert.match(t, /ATENÇÃO: os pedidos pelo link estão DESLIGADOS/);

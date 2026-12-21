@@ -19,7 +19,7 @@ import { enviarTexto } from "@/lib/whatsapp";
 import { equipeFora, estadoDelivery, lerConfigHorarios, situacaoDosPedidos } from "@/lib/delivery-horarios";
 import { fechadosDoDelivery } from "@/lib/feriados-fechados";
 import { lerTempos } from "@/lib/delivery-tempos";
-import { lerModoTaxa } from "@/lib/delivery-areas";
+import { lerModoTaxa, promosPossiveisHoje, type PromoTele } from "@/lib/delivery-areas";
 import { lerCidades } from "@/lib/delivery-cidades";
 import type { Horarios } from "@/lib/disponibilidade";
 import { lerConfigPizzas } from "@/lib/pizzas-horario";
@@ -37,8 +37,8 @@ import { addDiasIso, diaSemanaIso } from "@/lib/dia-cardapio";
 import { montarReservasCheias, turnosCheios, type LimiteTurno } from "@/lib/reservas-lotacao";
 import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { lerPartes } from "@/lib/pagamento-dividido";
-import { ESQUEMA_PEDIDO, PEDE_SIM, esperaSim, lerPedidoIA, montarBlocoPedir, montarParaPedido, montarResumo, pareceSim, textosDoPedidoCriado, type PedidoIA, type Proposta } from "@/lib/wpp-pedido";
-import { agoraParaPedir, criarPedidoDaConversa, dadosParaPedir, enderecosDoCliente, montarProposta, type PropostaGuardada } from "@/lib/wpp-pedido-ia";
+import { ESQUEMA_PEDIDO, PEDE_SIM, esperaSim, lerPedidoIA, linhaDaEntrega, montarBlocoPedir, montarParaPedido, montarResumo, pareceSim, textosDoPedidoCriado, type PedidoIA, type Proposta } from "@/lib/wpp-pedido";
+import { agoraParaPedir, criarPedidoDaConversa, dadosParaPedir, enderecosDoCliente, entregaDoEndereco, montarProposta, type PropostaGuardada } from "@/lib/wpp-pedido-ia";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -136,11 +136,11 @@ async function reservasCheias(admin: Admin, emp: string, hoje: string) {
 export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: string | null; jeito: string | null }, agora = Date.now()): Promise<{ dados: DadosDaCasa; situacao: string; /** Não tem ninguém da equipe na loja agora. */ fora: boolean }> {
   const [
     { data: empresa }, { data: cfg }, { data: areas }, { data: cats }, { data: itens },
-    { data: grupos }, opcoes, { data: tamanhos }, { data: sabores }, { data: saborPrecos }, { data: cfgPizzas }, { data: doDiaRows }, fechados, { data: bordas }, { data: bordaPrecos }, cheios,
+    { data: grupos }, opcoes, { data: tamanhos }, { data: sabores }, { data: saborPrecos }, { data: cfgPizzas }, { data: doDiaRows }, fechados, { data: bordas }, { data: bordaPrecos }, cheios, { data: promosTele },
   ] = await Promise.all([
     admin.from("empresas").select("nome, nome_curto").eq("id", emp).maybeSingle(),
     admin.from("delivery_config").select("origem_endereco, taxa_base, preco_km, raio_max_km, tempo_preparo_min, aberto, config, aviso").eq("empresa_id", emp).maybeSingle(),
-    admin.from("delivery_areas").select("nome, valor").eq("ativo", true).eq("empresa_id", emp).order("ordem"),
+    admin.from("delivery_areas").select("id, nome, valor").eq("ativo", true).eq("empresa_id", emp).order("ordem"),
     admin.from("pdv_categorias").select("nome, ordem, horarios, canal_app, disponivel").eq("empresa_id", emp).order("ordem"),
     admin.from("pdv_itens").select("id, nome, categoria, preco, promo_preco, descricao, horarios, combo").eq("ativo", true).eq("canal_app", true).eq("disponivel", true).eq("empresa_id", emp).order("ordem", { nullsFirst: false }).order("nome").limit(1000),
     admin.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem, cardapio_fonte, cardapio_marmita").eq("empresa_id", emp).order("ordem").limit(1000),
@@ -156,6 +156,7 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
     admin.from("pdv_pizza_bordas").select("id, nome").eq("ativo", true).eq("empresa_id", emp).order("ordem").limit(200),
     admin.from("pdv_pizza_borda_precos").select("borda_id, tamanho_id, preco").eq("empresa_id", emp).limit(1000),
     reservasCheias(admin, emp, diaSP(agora)),
+    admin.from("delivery_promocoes_tele").select("id, nome, tipo, valor, area_ids, pedido_minimo, dias, hora_ini, hora_fim, validade, ativo").eq("ativo", true).eq("empresa_id", emp),
   ]);
 
   const e = (empresa ?? {}) as { nome?: string | null; nome_curto?: string | null };
@@ -164,7 +165,17 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
   const ligado = c.aberto !== false;
   const estado = estadoDelivery(hcfg, agora, fechados);
   const fora = equipeFora(hcfg, agora, fechados);
-  const listaAreas = ((areas as { nome: string; valor: number }[] | null) ?? []).map((a) => ({ nome: a.nome, valor: Number(a.valor) || 0 }));
+  const listaAreas = ((areas as { id: string; nome: string; valor: number }[] | null) ?? []).map((a) => ({ id: a.id, nome: a.nome, valor: Number(a.valor) || 0 }));
+  const porArea = lerModoTaxa(c.config, listaAreas.length > 0) === "area";
+  const promosEntrega = ((promosTele as PromoTele[] | null) ?? []).filter((p) => !p.validade || p.validade >= diaSP(agora)).flatMap((p) => {
+    const alvo = p.area_ids?.length ? listaAreas.filter((a) => p.area_ids!.includes(a.id)) : null;
+    // Promoção só de áreas que não existem mais (ou com a taxa por distância) não vale para ninguém.
+    if (alvo && (alvo.length === 0 || !porArea)) return [];
+    return [{
+      tipo: p.tipo, valor: Number(p.valor) || 0, areas: alvo?.map((a) => ({ nome: a.nome, valor: a.valor })) ?? null, minimo: Number(p.pedido_minimo) > 0 ? Number(p.pedido_minimo) : null,
+      dias: p.dias, ini: p.hora_ini, fim: p.hora_fim, vale: promosPossiveisHoje([p], alvo?.[0].id ?? null, agora).length > 0,
+    }];
+  });
 
   // Cardápio do app: o mesmo recorte do /pedir (ativo, no App e disponível),
   // mas sem esconder o que está fora do horário: a IA diz QUANDO tem.
@@ -213,7 +224,8 @@ export async function dadosDaCasa(admin: Admin, emp: string, sabe: { daCasa: str
     pedidoMinimo: hcfg.pedidoMinimo,
     tempos: lerTempos(c),
     cidades: lerCidades(c.config),
-    taxa: lerModoTaxa(c.config, listaAreas.length > 0) === "area"
+    promosEntrega,
+    taxa: porArea
       ? { modo: "area", areas: listaAreas }
       : { modo: "distancia", base: Number(c.taxa_base) || 0, porKm: Number(c.preco_km) || 0, raioKm: Number(c.raio_max_km) > 0 ? Number(c.raio_max_km) : null },
     aviso: c.aviso ?? null,
@@ -569,6 +581,14 @@ export async function rodarAtendenteDaEmpresa(admin: Admin, emp: string, sabe: C
             else if (c.interno) rasc = { ...base, acao: "chamar_pessoa", resposta: recadoEquipe(fora), faltou: c.mensagem.slice(0, 500) };
             else rasc = escreve(c.mensagem);
           }
+        }
+      }
+      // Já tem o endereço: o valor da entrega vai na hora, sem esperar o resumo. É do sistema, como o total.
+      if (r.ok && rasc && paraPedir && !pendente && r.pedido?.passo === "montando" && rasc.acao === "responder" && rasc.resposta && !agoraPedir?.soRetirada) {
+        const e = await entregaDoEndereco(admin, r.pedido, paraPedir.cidades).catch(() => null);
+        if (e) {
+          const { linha, chave } = linhaDaEntrega(r.pedido, e);
+          if (!item.vez.contexto.some((m) => m.direcao === "saida" && m.texto?.includes(chave))) rasc = { ...rasc, resposta: `${rasc.resposta.trim()}\n\n${linha}` };
         }
       }
       // Antes de guardar já dá pra saber se nem vale tentar enviar (e por quê).

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  acharNome, horariosPerto, lerHorario, lerPedidoIA, montarBlocoPedir, montarParaPedido, montarResumo, normNome, pareceSim, esperaSim, resolverItens, textosDoPedidoCriado, ESQUEMA_PEDIDO, FRASE_CONFIRMA, PEDE_SIM,
+  acharNome, horariosPerto, lerHorario, lerPedidoIA, montarBlocoPedir, montarParaPedido, montarResumo, normNome, pareceSim, esperaSim, resolverItens, linhaDaEntrega, textosDoPedidoCriado, ESQUEMA_PEDIDO, FRASE_CONFIRMA, PEDE_SIM,
 } from "../src/lib/wpp-pedido.ts";
 import { instrucoesAtendente, decidirEnvio, montarConversa, MAX_ENVIOS_DIA, MAX_ENVIOS_DIA_PEDIDO } from "../src/lib/wpp-atendente.ts";
 
@@ -48,7 +48,7 @@ test("itens: marmita vira combo com as opções certas; item simples vira item",
   assert.deepEqual(r.linhas[1], { kind: "item", itemId: "coca", qtd: 2 });
   assert.deepEqual(r.itens[0].partes, [
     { titulo: "Pratos quentes", nomes: ["2× Arroz branco", "Feijão"] }, { titulo: "Carne", nomes: ["Frango grelhado"] },
-    { titulo: "Salada", nomes: ["SALADA: Beterraba e cenoura ralada"] }, { titulo: "Adicionais", nomes: ["Batata Frita"] },
+    { titulo: "Salada", nomes: ["SALADA: Beterraba e cenoura ralada"] }, { titulo: "Adicionais", nomes: ["Batata Frita (+R$ 6,00, já no preço)"] },
   ]);
 });
 
@@ -70,7 +70,7 @@ test("itens: fora da regra volta como pergunta pronta para o cliente, sem pedido
   assert.match(msg([item({ pratos: ["arroz", "feijão"] })]), /"arroz" pode ser Arroz branco ou Arroz integral/);
   assert.match(msg([item({ pratos: ["lasanha"] })]), /não tem "lasanha"\. Tem: Arroz branco, Arroz integral, Feijão, Massa caseira, Batata frita\./);
   assert.match(msg([item({ carnes: ["frango"] })]), /falta escolher pratos quentes \(de 1 a 4\)/);
-  assert.match(msg([item({ pratos: ["arroz branco", "arroz integral", "feijão", "massa", "batata frita"] })]), /de 1 a 4 em pratos quentes, e você escolheu 5\. Qual fica de fora\?/);
+  assert.match(msg([item({ pratos: ["arroz branco", "arroz integral", "feijão", "massa", "arroz branco"] })]), /de 1 a 4 em pratos quentes, e você escolheu 5\. Qual fica de fora\?/);
   assert.match(msg([item({ pratos: ["feijão"], carnes: ["frango", "bife"] })]), /até 1 em carne, e você escolheu 2/);
   assert.match(msg([item({ produto: "Marmita do Dia", pratos: ["feijão"] })]), /Marmita do Dia falta escolher pratos quentes \(de 2 a 4\)/);
 });
@@ -255,4 +255,57 @@ test("o bloco do pedido diz como anotar a pizza", () => {
   assert.match(t, /- Pizza Broto 25cm: 1 sabor, sem borda recheada\./);
   assert.match(t, /- Pizza Grande 35cm: de 1 a 3 sabores, borda recheada se o cliente quiser\./);
   assert.match(t, /O resto do cardápio \(combo e/);
+});
+
+// 21/12/2026: a cliente pediu duas carnes na Tradicional e a atendente insistiu em "só uma" e ofereceu outra marmita.
+const HOJE = {
+  id: "trad", nome: "Marmita Tradicional", preco: 37,
+  escolhas: [
+    { id: "g-pratos", titulo: "Pratos quentes", papel: "pratos", min: 1, max: 4, repete: true, opcoes: [op("arroz", "Arroz branco", 0), op("feijao", "Feijão", 0), op("pure", "Purê de batata", 0), op("massa", "Massa caseira", 0), op("lasanha", "Lasanha", 0)] },
+    { id: "g-carne", titulo: "Carne", papel: "carnes", min: 0, max: 1, repete: true, opcoes: [op("grelhada", "Carne grelhada", 0), op("costelinha", "Costelinha suína assada", 0), op("laranja", "Frango com molho de laranja", 0)] },
+    { id: "g-adic", titulo: "Adicionais", papel: "outras", min: 0, max: 2, repete: true, opcoes: [op("a-grelhada", "Carne Grelhada", 13), op("a-costelinha", "Costelinha Suína Assada", 9), op("a-arroz", "Arroz Branco", 5), op("a-pure", "Purê de Batata", 6)] },
+  ],
+};
+test("segunda carne: vai como adicional e cobra a mais barata, em qualquer ordem", () => {
+  for (const carnes of [["Carne grelhada", "Costelinha suína assada"], ["costelinha", "grelhada"]]) {
+    const r = resolverItens([item({ pratos: ["arroz", "feijão", "purê", "massa"], carnes })], [HOJE]);
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.linhas[0].opcaoIds, ["arroz", "feijao", "pure", "massa", "grelhada", "a-costelinha"]);
+    assert.deepEqual(r.itens[0].partes.at(-1), { titulo: "Adicionais", nomes: ["Costelinha Suína Assada (+R$ 9,00, já no preço)"] });
+  }
+});
+test("segunda carne: a que não é vendida como adicional fica sendo a da marmita; sem adicional nenhum, explica a regra", () => {
+  const r = resolverItens([item({ pratos: ["arroz"], carnes: ["grelhada", "frango com molho de laranja"] })], [HOJE]);
+  assert.deepEqual(r.linhas[0].opcaoIds, ["arroz", "laranja", "a-grelhada"]);
+  assert.match(resolverItens([item({ pratos: ["arroz"], carnes: ["laranja", "laranja"] })], [HOJE]).mensagem, /até 1 em carne, e você escolheu 2/);
+  // A IA já separou: fica como ela pôs.
+  assert.deepEqual(resolverItens([item({ pratos: ["arroz"], carnes: ["costelinha"], outras: ["Carne Grelhada"] })], [HOJE]).linhas[0].opcaoIds, ["arroz", "costelinha", "a-grelhada"]);
+  // Quatro carnes: três adicionais não cabem nos dois do grupo.
+  assert.match(resolverItens([item({ pratos: ["arroz"], carnes: ["grelhada", "grelhada", "costelinha", "costelinha"] })], [HOJE]).mensagem, /até 2 em adicionais, e você escolheu 3/);
+});
+test("quinto prato quente: também entra como adicional quando existe", () => {
+  const r = resolverItens([item({ pratos: ["arroz", "feijão", "purê", "massa", "lasanha"] })], [HOJE]);
+  assert.deepEqual(r.linhas[0].opcaoIds, ["feijao", "pure", "massa", "lasanha", "a-arroz"]);
+});
+test("o bloco diz com o preço que a carne a mais pode, e onde não pode", () => {
+  const t = montarBlocoPedir({ produtos: [HOJE, DIA], formas: [], cidades: [] });
+  assert.match(t, /- Carne a mais: PODE, como adicional pago: Carne grelhada \+R\$ 13,00; Costelinha suína assada \+R\$ 9,00\. Já vem com 1;/);
+  assert.match(t, /- Prato quente a mais: PODE, como adicional pago: Arroz branco \+R\$ 5,00; Purê de batata \+R\$ 6,00\./);
+  assert.match(t, /- Carne a mais: esta marmita não tem \(quem quer mais carne pode pedir a Marmita Tradicional\)\./);
+  const com = instrucoesAtendente("Brasa", { anotaPedido: true });
+  assert.match(com, /Não pergunte qual fica como principal, não diga que só cabe uma e não ofereça outra marmita/);
+});
+test("valor da entrega no meio da conversa: grátis, com taxa, fora da área e sem achar", () => {
+  const end = { rua: "Rua Tal", numero: "100" };
+  const g = linhaDaEntrega(end, { tipo: "valor", taxa: 0 });
+  assert.equal(g.linha, "Entrega em Rua Tal, 100: *grátis*");
+  // A mesma entrega com a rua escrita de outro jeito não se repete.
+  assert.ok(linhaDaEntrega({ rua: "R. Tal", numero: "100" }, { tipo: "valor", taxa: 0 }).linha.includes(g.chave));
+  assert.equal(linhaDaEntrega(end, { tipo: "valor", taxa: 6, gratisAcimaDe: 60 }).linha, "Entrega em Rua Tal, 100: *R$ 6,00* (grátis em pedido a partir de R$ 60,00)");
+  // Sem a cidade ainda: avisa com qual fez a conta, e não repete depois que ele confirma.
+  const semCidade = linhaDaEntrega(end, { tipo: "valor", taxa: 0, seForEm: "Ivoti" }).linha;
+  assert.equal(semCidade, "Entrega em Rua Tal, 100: *grátis*, se for em Ivoti");
+  assert.ok(semCidade.includes(g.chave));
+  assert.match(linhaDaEntrega(end, { tipo: "fora" }).linha, /fora da nossa área de entrega\. Se quiser, dá para retirar/);
+  assert.match(linhaDaEntrega(end, { tipo: "nao_achei" }).linha, /não encontrei no mapa\. Me confirma a rua/);
 });
