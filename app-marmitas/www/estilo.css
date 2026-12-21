@@ -1,8 +1,6 @@
 /* Paleta do painel (src/lib/paleta.ts): esta tela mora dentro do app e não carrega nada do site. */
-:root { --fundo: #FFF8EF; --cartao: #fff; --marca: #E57A2C; --sobre: #1C120C; --texto: #1C120C; --medio: #6E635B; --linha: #A08E7E; --erro: #B42A18; --link: #A3440F; }
-@media (prefers-color-scheme: dark) {
-  :root { --fundo: #140D09; --cartao: #1F1611; --sobre: #140D09; --texto: #FFF6EC; --medio: #B8A595; --linha: #7A6656; --erro: #FF8A66; --link: #FFB25E; }
-}
+/* Só claro, como a página do pedido que abre em seguida. */
+:root { color-scheme: light; --fundo: #FFF8EF; --cartao: #fff; --marca: #E57A2C; --sobre: #1C120C; --texto: #1C120C; --medio: #6E635B; --linha: #A08E7E; --erro: #B42A18; --link: #A3440F; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--fundo); color: var(--texto); font: 17px/1.45 system-ui, -apple-system, Roboto, Arial, sans-serif; -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; }
 main { min-height: 100vh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; padding: calc(28px + env(safe-area-inset-top, 0px)) 24px calc(28px + env(safe-area-inset-bottom, 0px)); }
@@ -16,6 +14,7 @@ button { width: 100%; min-height: 54px; margin-top: 14px; border: 0; border-radi
 button[disabled] { opacity: .6; }
 :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 button.mini { width: auto; min-height: 44px; padding: 0 16px; margin-top: 24px; align-self: flex-start; background: none; border: 1.5px solid var(--linha); color: var(--texto); font-size: 16px; }
+a.mini { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; margin-top: 8px; color: var(--link); font-size: 15px; }
 #aviso { min-height: 50px; margin-top: 12px; }
 #aviso.erro { color: var(--erro); }
 /* Quem já entrou vai direto, sem ver a tela do código. */

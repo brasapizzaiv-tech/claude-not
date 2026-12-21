@@ -335,7 +335,7 @@
     const e = eu();
     if (e) pessoa(e.id).then((d) => { dados = Object.assign(d, { id: e.id }); cartoes(); }).catch((x) => { if (x.status === 404) { guardar('kern_eu', null); cartoes(); } });
     if (!noApp()) return;
-    $('#pqRodape').innerHTML = '<button type="button" class="pq-troca" data-pq="empresa">Trocar de empresa</button>';
+    $('#pqRodape').innerHTML = '<button type="button" class="pq-troca" data-pq="empresa">Trocar de empresa</button> <a class="link" style="display:inline-flex;align-items:center;min-height:44px;padding:0 6px" href="https://motelli.com.br/privacidade#marmitas" target="_blank" rel="noopener">Política de privacidade</a>';
     if (!PUBLICO.avisos) return;
     try {
       const g = ler('kern_avisos') || {}, r = await plugin('checkPermissions');
@@ -370,6 +370,16 @@
     if (a.id === 'pqBusca') { S.busca = a.value; $('#pqNomes').innerHTML = nomes(); }
     if (a.dataset.chave) { aviso[a.dataset.chave] = a.checked; $('[data-pq="ativar"]').disabled = !(aviso.abrir || aviso.fechar); }
   });
+
+  // O botão "voltar" do Android pergunta aqui (MainActivity do aplicativo).
+  // Diz true quando a página já cuidou; false deixa o aplicativo ir para trás.
+  window.motelliVoltar = () => {
+    if (S) { if (!S.indo && !S.lendo) { depois = null; fechar(); } return true; }
+    const vendo = (id) => { const e = $(id); return !!e && !e.classList.contains('hidden'); };
+    if (vendo('#colStep2')) { colReset(false); return true; }
+    if (vendo('#colSucesso')) { colReset(true); return true; }
+    return false;
+  };
 
   window.PQ = { inicio, antesDoPedido, ocupado: () => !!S };
 })();
