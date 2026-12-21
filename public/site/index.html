@@ -44,6 +44,10 @@
     { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday"], "opens": "11:15", "closes": "13:30" },
     { "@type": "OpeningHoursSpecification", "dayOfWeek": "Saturday", "opens": "11:15", "closes": "14:00" },
     { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Friday","Saturday"], "opens": "19:00", "closes": "22:30" }
+  ],
+  "specialOpeningHoursSpecification": [
+    { "@type": "OpeningHoursSpecification", "validFrom": "2026-12-25", "validThrough": "2026-12-25", "opens": "00:00", "closes": "00:00" },
+    { "@type": "OpeningHoursSpecification", "validFrom": "2026-12-28", "validThrough": "2027-01-03", "opens": "00:00", "closes": "00:00" }
   ]
 }
 </script>
@@ -289,6 +293,14 @@ h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:12px}
 .linha-dia.hoje .dia{color:var(--laranja)}
 .nota{margin-top:16px;font-size:17px;color:var(--suave)}
 
+/* fim de ano (some sozinho em 04/01/2027) */
+#fim-de-ano[hidden]{display:none}
+#fim-de-ano .linha-dia{grid-template-columns:200px 1fr 1.25fr}
+#fim-de-ano .hora b{color:var(--branco);white-space:nowrap}
+.ferias{margin-top:18px;background:var(--laranja);color:#1B1410;padding:20px 22px;font-size:18px}
+.ferias b{display:block;font-size:22px;font-family:'Bitter',Georgia,serif}
+@media(max-width:700px){#fim-de-ano .linha-dia{grid-template-columns:1fr;gap:4px}#fim-de-ano .cabecalho{display:none}}
+
 /* serviços */
 .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:1px;background:var(--linha);border:1px solid var(--linha)}
 .card{background:var(--escuro-2);padding:28px 26px;position:relative;transition:background .3s}
@@ -428,6 +440,22 @@ footer{padding:54px 0 70px}
   <a class="rolar" href="#cardapio">ver o cardápio<i></i></a>
 </section>
 
+<section id="fim-de-ano" hidden>
+  <div class="wrap">
+    <h2>Horário de fim de ano</h2>
+    <p class="sub">De 21 de dezembro a 3 de janeiro.</p>
+    <div class="quadro" id="semana-natal">
+      <div class="linha-dia cabecalho"><span>Dia</span><span>Funcionamento</span><span>Buffet do almoço</span></div>
+      <div class="linha-dia" data-de="2026-12-21" data-ate="2026-12-23"><span class="dia college">Seg 21 a qua 23</span><span class="hora">Almoço, das 11h15 às 13h30</span><span class="hora">Cardápio especial: livre <b>R$ 46,90</b> · quilo <b>R$ 99,90</b></span></div>
+      <div class="linha-dia" data-de="2026-12-24" data-ate="2026-12-24"><span class="dia college">Quinta 24</span><span class="hora">Almoço, das 11h15 às 13h30</span><span class="hora">Cardápio especial: livre <b>R$ 68,90</b> · quilo <b>R$ 149,90</b></span></div>
+      <div class="linha-dia" data-de="2026-12-25" data-ate="2026-12-25"><span class="dia college">Sexta 25 · Natal</span><span class="hora fechado">Fechado</span><span class="hora fechado"></span></div>
+      <div class="linha-dia" data-de="2026-12-26" data-ate="2026-12-26"><span class="dia college">Sábado 26</span><span class="hora">Almoço, das 11h15 às 14h, e rodízio, das 19h às 22h30</span><span class="hora">Livre <b>R$ 68,90</b> · quilo <b>R$ 149,90</b></span></div>
+      <div class="linha-dia" data-de="2026-12-27" data-ate="2026-12-27"><span class="dia college">Domingo 27</span><span class="hora fechado">Fechado</span><span class="hora fechado"></span></div>
+    </div>
+    <p class="ferias"><b>Férias de 28/12 a 03/01</b>Voltamos na segunda, 4 de janeiro.</p>
+  </div>
+</section>
+
 <section id="cardapio">
   <div class="wrap">
     <h2>Cardápio de hoje</h2>
@@ -537,12 +565,21 @@ footer{padding:54px 0 70px}
       <div class="preco">
         <h3>Buffet de almoço</h3>
         <p class="quando">Segunda a sábado</p>
+        <div id="buffet-natal" hidden>
+        <div class="item"><span>Seg 21 a qua 23 — livre</span><b>R$ 46,90</b></div>
+        <div class="item"><span>Seg 21 a qua 23 — por quilo</span><b>R$ 99,90</b></div>
+        <div class="item"><span>Qui 24 e sáb 26 — livre</span><b>R$ 68,90</b></div>
+        <div class="item"><span>Qui 24 e sáb 26 — por quilo</span><b>R$ 149,90</b></div>
+        <p class="obs">Valores desta semana, com cardápio especial até quinta.</p>
+        </div>
+        <div id="buffet-normal">
         <div class="item"><span>Seg a qui — livre</span><b>R$ 41,90</b></div>
         <div class="item"><span>Seg a qui — por quilo</span><b>R$ 94,90</b></div>
         <div class="item"><span>Sexta — livre</span><b>R$ 46,90</b></div>
         <div class="item"><span>Sexta — por quilo</span><b>R$ 99,90</b></div>
         <div class="item"><span>Sábado — livre</span><b>R$ 68,90</b></div>
         <div class="item"><span>Sábado — por quilo</span><b>R$ 149,90</b></div>
+        </div>
       </div>
 
       <div class="preco">
@@ -701,6 +738,36 @@ footer{padding:54px 0 70px}
   var d=new Date(), dia=d.getDay(), agora=d.getHours()*60+d.getMinutes();
   var linha=document.querySelector('.linha-dia[data-dia="'+dia+'"]');
   if(linha){linha.classList.add("hoje");}
+
+  /* ---- fim de ano 2026: aparece e some sozinho pela data ---- */
+  function diaIso(x){return x.getFullYear()+"-"+("0"+(x.getMonth()+1)).slice(-2)+"-"+("0"+x.getDate()).slice(-2);}
+  var FECHADOS=[["2026-12-25","2026-12-25","Fechado (Natal)"],["2026-12-28","2027-01-03","Fechado (férias)"]];
+  function motivoFechado(iso){
+    for(var i=0;i<FECHADOS.length;i++){ if(iso>=FECHADOS[i][0]&&iso<=FECHADOS[i][1]) return FECHADOS[i][2]; }
+    return "";
+  }
+  var hojeIso=diaIso(d);
+  if(hojeIso>="2026-12-20"&&hojeIso<="2027-01-03"){
+    document.getElementById("fim-de-ano").hidden=false;
+    [].forEach.call(document.querySelectorAll("#semana-natal [data-de]"),function(l){
+      if(hojeIso>=l.dataset.de&&hojeIso<=l.dataset.ate) l.classList.add("hoje");
+    });
+  }
+  if(hojeIso>="2026-12-27") document.getElementById("semana-natal").hidden=true;
+  if(hojeIso>="2026-12-20"&&hojeIso<="2026-12-26"){
+    document.getElementById("buffet-natal").hidden=false;
+    document.getElementById("buffet-normal").hidden=true;
+  }
+  /* a tabela da semana mostra "Fechado" nos dias de folga desta semana */
+  [].forEach.call(document.querySelectorAll(".linha-dia[data-dia]"),function(l){
+    var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+    x.setDate(x.getDate()-((dia+6)%7)+((+l.dataset.dia+6)%7));
+    var m=motivoFechado(diaIso(x));
+    if(m&&+l.dataset.dia!==0){ [].forEach.call(l.querySelectorAll(".hora"),function(h,i){ h.textContent=i?"Fechado":m; h.classList.add("fechado"); }); }
+  });
+  var fechadoHoje=motivoFechado(hojeIso);
+  if(fechadoHoje) grade[dia]=[];
+
   var aberto=(grade[dia]||[]).some(function(f){return agora>=min(f[0])&&agora<min(f[1]);});
   var caixa=document.getElementById("status");
   document.getElementById("status-texto").textContent=aberto?"Aberto agora":"Fechado agora";
@@ -833,6 +900,13 @@ footer{padding:54px 0 70px}
     /* Busca ao abrir, de novo a cada 60 s e quando a aba volta a aparecer:
        a cozinha publica pelo app e o site já mostra, sem recarregar. */
     function carregar(){
+    if(fechadoHoje){
+      sub.textContent=fechadoHoje;
+      alvo.innerHTML='<div class="sem-cardapio"><p>'+(hojeIso>="2026-12-28"
+        ?"Estamos de férias. Voltamos na segunda, 4 de janeiro."
+        :"Hoje não abrimos. Feliz Natal! Voltamos amanhã, no almoço e no rodízio.")+'</p></div>';
+      return;
+    }
     fetch("/api/cardapio").then(function(r){ if(!r.ok) throw new Error("servidor"); return r.json(); }).then(function(c){
       if(!c.tem||!c.hoje){ alvo.innerHTML=semCardapio; return; }
       sub.textContent=SEMANA[new Date(c.data+"T12:00:00").getDay()]+" · buffet do almoço";
