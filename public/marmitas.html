@@ -2,13 +2,18 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pedidos de Marmita — Kern</title>
+<link rel="manifest" href="/marmitas.webmanifest">
+<link rel="icon" href="/icons/kern-192.png">
+<link rel="apple-touch-icon" href="/icons/kern-apple.png">
+<meta name="apple-mobile-web-app-title" content="Marmitas">
+<meta name="theme-color" content="#ffffff">
 <style>
   :root{--bg:#f3f4f6;--card:#ffffff;--card2:#f7f8fa;--line:#e2e5ea;--txt:#1a2330;--muted:#6b7280;--accent:#e30613;--accent2:#f07e00;--danger:#d92d20;--ok:#12905a}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px;line-height:1.4;-webkit-text-size-adjust:100%}
-  header{position:sticky;top:0;z-index:5;background:#ffffffee;backdrop-filter:blur(6px);padding:14px 16px calc(14px + env(safe-area-inset-top));border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  header{position:sticky;top:0;z-index:5;background:#ffffffee;backdrop-filter:blur(6px);padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
   header .logo{font-size:24px}
   header h1{font-size:17px;margin:0;font-weight:700}
   header .sub{font-size:12px;color:var(--muted);margin-top:2px}
@@ -97,6 +102,37 @@
     .et-l b{font-weight:800}
   }
 .pill.num{background:#111;color:#fff;font-weight:700}
+  /* ===== Pesquisa, votação e avisos (marmitas-pesquisa.js) ===== */
+  .card h2.pq-t{font-size:20px;line-height:1.25;text-transform:none;letter-spacing:0;color:var(--txt);margin:0 0 4px}
+  .pq-s{margin:0 0 12px}
+  .pq-r{display:block;font-size:16px;font-weight:700;color:var(--txt);margin:16px 0 6px}
+  .pq-linha{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;text-align:left;background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:12px}
+  .pq-linha svg{flex:none}.pq-linha b{display:block}.pq-linha small,.pq-chave small{display:block;color:#5b6472;font-size:14px;font-weight:400}
+  .pq-marmita{background:linear-gradient(#e4e6e9,#cfd3d8);border-radius:22px;padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3px #b3b9c0;margin:10px 0 14px}
+  .pq-vao{border-radius:14px;min-height:72px;padding:10px 12px;font-weight:700;font-size:15px;line-height:1.2;text-align:left;color:#2a1a0e;box-shadow:inset 0 3px 7px rgba(40,20,0,.2);display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:0;overflow-wrap:anywhere}
+  .pq-vao.cheio{grid-column:1/-1}
+  .pq-vao em{font-style:normal;font-size:13px;font-weight:600}
+  .pq-vao.mal{outline:4px solid var(--accent);outline-offset:-1px}
+  .pq-vao.mal em{background:var(--accent);color:#fff;border-radius:99px;padding:1px 8px;align-self:flex-start}
+  .pq-caras{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .pq-caras button{min-height:92px;border:1px solid #aeb5bf;background:#fff;color:var(--txt);border-radius:14px;font-size:15px;line-height:1.15;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+  .pq-caras button[aria-pressed=true]{background:var(--txt);color:#fff;border-color:var(--txt)}
+  .pq-fichas{display:flex;flex-wrap:wrap;gap:8px}
+  .pq-ficha{min-height:44px;padding:8px 15px;border-radius:99px;border:1px solid #aeb5bf;background:#fff;color:var(--txt);font-size:15px;font-weight:500}
+  .pq-ficha[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .pq-ficha.v[aria-pressed=true]{background:#1e7a43;border-color:#1e7a43}
+  .pq-fotos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pq-fotos button{margin:0;min-height:52px;display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:var(--txt);border:1px solid #aeb5bf;font-size:15px;line-height:1.15;padding:8px}
+  .pq-foto{margin-top:16px}.pq-foto img{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:14px}
+  .pq-nomes{margin-top:10px}.pq-nomes button{min-height:48px}
+  .pq-chave{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:60px;margin:0;padding:10px 0;color:var(--txt);font-size:16px;border-top:1px solid var(--line);cursor:pointer}
+  .pq-chave input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:30px;border-radius:99px;background:#8a93a0;position:relative;margin:0;cursor:pointer;transition:background .15s}
+  .pq-chave input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
+  .pq-chave input:checked{background:#1e7a43}.pq-chave input:checked::after{transform:translateX(22px)}
+  button.pq-troca{background:none;color:var(--accent);min-height:44px;padding:0 6px;font-size:14px;text-decoration:underline}
+  .pq-passos{margin:0;padding-left:22px;line-height:1.5}.pq-passos li{margin-bottom:10px}
+  .pq-feito{margin:0 0 6px;font-weight:700}
+  button:focus-visible,a:focus-visible,.pq-chave input:focus-visible{outline:3px solid #2b58a8;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -108,11 +144,15 @@
     <div style="flex:1"><h1 id="colTitulo">Faça seu pedido</h1><div class="sub" id="colSub">Convênio Kern</div></div>
   </header>
   <main>
+    <div id="pqTela" class="hidden"></div>
+    <div id="colPedido">
     <div id="colAviso" class="aviso hidden"></div>
+    <div id="pqCartoes"></div>
     <div id="colFechado" class="card hidden center"><div class="big">🔒</div><p id="colFechadoMsg">Os pedidos de hoje já encerraram.</p></div>
 
     <div id="colStep1" class="card">
       <h2>1. Encontre seu nome</h2>
+      <div id="pqContinuar"></div>
       <input type="search" id="colBusca" placeholder="Digite seu nome..." oninput="colBuscar()" autocomplete="off">
       <div class="resultLista" id="colResultados" style="margin-top:10px"></div>
     </div>
@@ -149,6 +189,7 @@
     </div>
 
     <p class="center" style="margin-top:8px"><a class="link" href="#admin">Área administrativa</a></p>
+    </div>
   </main>
 </div>
 
@@ -335,6 +376,7 @@
 <div id="printArea"></div>
 <div id="toast" class="toast"></div>
 
+<script src="/marmitas-pesquisa.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const PERM_LABELS={pedidos_add:'Lançar pedidos',pedidos_edit:'Editar/remover pedidos',cardapio:'Gerenciar cardápios',relatorio:'Ver relatório',colaboradores:'Gerenciar colaboradores',ajustes:'Ajustes gerais',usuarios:'Gerenciar usuários'};
@@ -441,22 +483,24 @@ async function iniciarColaborador(){
   $('#colAviso').innerHTML=`⏰ Pedido para <b>${fmtDiaBR(PUBLICO.data)}</b> · até ${PUBLICO.horaLimite} do dia da entrega.`+(bq?'<br>'+bq:'');
   $('#colAviso').classList.remove('hidden');
   $('#colSucesso').classList.add('hidden'); $('#colStep2').classList.add('hidden'); $('#colStep1').classList.remove('hidden');
-  COL_SEL=null; FILIAL_COL=''; $('#colBusca').value=''; $('#colResultados').innerHTML='';
+  COL_SEL=null; FILIAL_COL=''; $('#pqCartoes').classList.remove('hidden'); $('#colBusca').value=''; $('#colResultados').innerHTML='';
   renderCardapioLista(PUBLICO.cardapioHoje||{pratos:[],proteinas:[],salada:''});
   if(PUBLICO.semCardapio){ $('#colFechado').classList.remove('hidden'); $('#colStep1').classList.add('hidden'); $('#colFechadoMsg').innerHTML=`O cardápio de <b>${fmtDiaBR(PUBLICO.data)}</b> ainda não foi publicado.<br>Volte mais tarde.`; }
   else if(!PUBLICO.aberto){ $('#colFechado').classList.remove('hidden'); $('#colStep1').classList.add('hidden'); $('#colFechadoMsg').innerHTML=`Os pedidos abrem às <b>${PUBLICO.horaAbertura}</b> (véspera) e vão até <b>${PUBLICO.horaLimite}</b> do dia da entrega.<br>Próximo pedido: <b>${fmtDiaBR(PUBLICO.data)}</b>.`; }
   else $('#colFechado').classList.add('hidden');
+  if(window.PQ) PQ.inicio();
 }
 // Página que ficou aberta (celular no bolso) e voltou: se o dia ou o cardápio
 // mudaram nesse meio tempo, recarrega em vez de deixar mandar pedido velho.
 document.addEventListener('visibilitychange',async()=>{
-  if(document.visibilityState!=='visible'||location.hash==='#admin'||!PUBLICO) return;
+  if(document.visibilityState!=='visible'||location.hash==='#admin'||!PUBLICO||(window.PQ&&PQ.ocupado())) return;
   if(Date.now()-PUBLICO_EM<60000) return;
   try{
     const r=await fetch('/api/marmitas/publico',{cache:'no-store'}); if(!r.ok) return;
     const novo=await r.json();
-    const chave=p=>JSON.stringify([p.data,p.aberto,p.semCardapio,p.cardapioHoje]);
-    if(chave(novo)!==chave(PUBLICO)){ toast('O cardápio foi atualizado — confira seu pedido.',false,5000); iniciarColaborador(); }
+    // Quem está montando o pedido só é interrompido se o dia ou o cardápio mudou.
+    const chave=p=>JSON.stringify([p.data,p.aberto,p.semCardapio,p.cardapioHoje,...(COL_SEL?[]:[p.errada,p.votacao])]);
+    if(chave(novo)!==chave(PUBLICO)){ if(JSON.stringify([novo.data,novo.cardapioHoje])!==JSON.stringify([PUBLICO.data,PUBLICO.cardapioHoje])) toast('O cardápio foi atualizado — confira seu pedido.',false,5000); iniciarColaborador(); }
     else PUBLICO_EM=Date.now();
   }catch(e){}
 });
@@ -468,7 +512,14 @@ function colBuscar(){
 }
 function colSelecionar(id){
   COL_SEL=arr(PUBLICO.colaboradores).find(c=>c.id===id); if(!COL_SEL)return;
+  // Antes do pedido, a pergunta da última marmita (se houver).
+  if(window.PQ) PQ.antesDoPedido(COL_SEL,colAbrirPedido); else colAbrirPedido();
+}
+function colAbrirPedido(){
+  if(!COL_SEL)return;
   $('#colNome').textContent=COL_SEL.nome;
+  // Montando o pedido, os outros botões saem da frente: abrir a votação perderia o que já foi escolhido.
+  $('#pqCartoes').classList.add('hidden');
   $('#colStep1').classList.add('hidden'); $('#colStep2').classList.remove('hidden');
   FILIAL_COL=''; segFiliais('colFiliais','colPickFilial','');
   const card=PUBLICO.cardapioHoje||{pratos:[],proteinas:[],salada:''};
@@ -491,7 +542,7 @@ function renderCardapioLista(card){
     (sl?`<h3>Salada</h3><div style="opacity:.85">${escapeHtml(sl)}</div>`:'');
 }
 function colPickFilial(f){ FILIAL_COL=f; segFiliais('colFiliais','colPickFilial',f); }
-function colReset(recarrega){ if(recarrega) iniciarColaborador(); else { COL_SEL=null; $('#colStep2').classList.add('hidden'); $('#colStep1').classList.remove('hidden'); } }
+function colReset(recarrega){ if(recarrega) iniciarColaborador(); else { COL_SEL=null; $('#pqCartoes').classList.remove('hidden'); $('#colStep2').classList.add('hidden'); $('#colStep1').classList.remove('hidden'); } }
 async function colConfirmar(){
   if(!COL_SEL) return;
   if(!FILIAL_COL) return toast('Escolha a filial',true);
@@ -501,7 +552,7 @@ async function colConfirmar(){
     await fetch('/api/marmitas/publico/pedido',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:PUBLICO.data,colaboradorId:COL_SEL.id,filial:FILIAL_COL,pratos:m.pratos,proteina:m.proteina,salada:m.salada})}).then(async r=>{const d=await r.json();if(!r.ok){const e=new Error(d.erro||'Erro');e.recarregar=!!d.recarregar;throw e;}return d;});
     $('#colStep2').classList.add('hidden');
     $('#colResumo').textContent=`${COL_SEL.nome} · ${FILIAL_COL} · ${textoPratos(m.pratos)}${m.proteina?' · '+m.proteina:''}${m.salada?' · salada: '+m.salada:''}`;
-    $('#colSucesso').classList.remove('hidden');
+    $('#colSucesso').classList.remove('hidden'); $('#pqCartoes').classList.remove('hidden');
   }catch(e){ toast(e.message,true,e.recarregar?7000:2600); if(e.recarregar) setTimeout(iniciarColaborador,1500); }
 }
 

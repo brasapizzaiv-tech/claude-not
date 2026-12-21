@@ -2,8 +2,12 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { buscarTodas } from "@/lib/supabase/todas";
-import { diasFechados } from "@/lib/feriados-fechados";
-import { empresaAtualId } from "@/lib/empresa";
+import { getCfg } from "@/lib/marmitas-cfg";
+import {
+  addDias, agoraBR, bloqueado, diaSemana, fmtDia, itensForaDoCardapio, janelaPedido, limpaLista, parseLista,
+  resolveCardapioHoje, segundaDe, semanaPara, temCardapio, todosBloqueios, type Cfg,
+} from "@/lib/marmitas-regras";
+import { extrasPublico, rotaPesquisa } from "@/lib/kern-publico";
 import { hashSenha, senhaBate, senhaEmTexto, impressao, SENHA_MIN } from "@/lib/marmitas-senha";
 import { registrarErro } from "@/lib/saude";
 
@@ -26,181 +30,19 @@ async function erpDono(): Promise<boolean> {
 type Db = ReturnType<typeof createAdminClient>;
 
 const PERMISSOES = ["pedidos_add", "pedidos_edit", "cardapio", "relatorio", "colaboradores", "ajustes", "usuarios"];
-const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
 const MAX_PRATOS = 4;
 
 const json = (o: unknown, s = 200) => NextResponse.json(o, { status: s });
 const erro = (m: string, s = 400) => NextResponse.json({ erro: m }, { status: s });
 
-function agoraBR() {
-  const t = new Date(Date.now() - 3 * 3600 * 1000);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return { data: `${t.getUTCFullYear()}-${p(t.getUTCMonth() + 1)}-${p(t.getUTCDate())}`, hora: `${p(t.getUTCHours())}:${p(t.getUTCMinutes())}` };
-}
-function diaSemana(data: string) { const [y, m, d] = data.split("-").map(Number); return DIAS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; }
-function parseLista(v: unknown): string[] { try { const a = JSON.parse((v as string) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } }
 function normSalada(v: unknown) { if (v == null) return ""; if (typeof v === "string") return v && v !== "0" ? v : ""; if (v === 1 || v === true) return "Salada"; return ""; }
-function parseObj<T>(v: unknown, def: T): T { try { const o = JSON.parse((v as string) || "null"); return o && typeof o === "object" ? o : def; } catch { return def; } }
 function novoId() { return crypto.randomUUID().replace(/-/g, "").slice(0, 10); }
-function limpaLista(v: unknown, max: number): string[] { const a = (Array.isArray(v) ? v : []).map((x) => String(x).trim()).filter(Boolean); return max ? a.slice(0, max) : a; }
 
-function semanasVazias() {
-  const diaVazio = () => ({ pratos: [], proteinas: [], salada: "" });
-  const dias = () => ({ seg: diaVazio(), ter: diaVazio(), qua: diaVazio(), qui: diaVazio(), sex: diaVazio(), sab: diaVazio() });
-  return [1, 2, 3, 4].map((n) => ({ id: "s" + n, nome: "Semana " + n, dias: dias() }));
-}
-
-type Cfg = {
-  nomeConvenio: string; horaLimite: string; horaAbertura: string; horaEntrega: string; bloquearAposLimite: boolean;
-  filiais: string[]; usuarios: { id: string; nome: string; senha: string; permissoes: string[] }[];
-  colaboradores: { id: string; nome: string; matricula?: string }[];
-  // Dias sem marmita (feriados): o app pula esses dias.
-  bloqueios: { data: string; motivo: string }[];
-  // Feriados com a casa fechada (tela /feriados). Somam aos bloqueios acima,
-  // mas não são gravados junto: apagar o feriado lá libera aqui (MAR-02).
-  feriados: { data: string; motivo: string }[];
-  cardapios: {
-    semanas: { id: string; nome: string; dias: Record<string, { pratos: string[]; proteinas: string[]; salada: string }> }[];
-    ativo: string | null;
-    // segunda-feira (YYYY-MM-DD) → id da semana que vale a partir dali
-    programacao?: Record<string, string>;
-  };
-  // Exceção por data (marmitas_dia_excecao): a cozinha trocou o cardápio SÓ
-  // desse dia, sem mexer na rotação. Gravada pelo painel/app da equipe.
-  excecoes: Record<string, { pratos: string[]; proteinas: string[]; salada: string }>;
-};
-
-async function getCfg(db: Db): Promise<Cfg> {
-  const hoje = agoraBR().data;
-  const [{ data }, { data: excRows }, fechados] = await Promise.all([
-    db.from("mkt_config").select("chave, valor"),
-    // MAR-08: o histórico (relatório, reimpressão) olha dias antigos — com só
-    // hoje−2, a exceção sumia e o dia mostrava o cardápio da rotação. São poucas
-    // (2 em 11/11/2026): carrega todas.
-    db.from("marmitas_dia_excecao").select("data, pratos, proteinas, salada").order("data", { ascending: false }).limit(1000),
-    diasFechados(db as Parameters<typeof diasFechados>[0], await empresaAtualId().catch(() => null), addDias(hoje, -7), addDias(hoje, 120)),
-  ]);
-  const excecoes: Cfg["excecoes"] = {};
-  for (const e of (excRows as { data: string; pratos: unknown; proteinas: unknown; salada: string | null }[]) ?? []) {
-    excecoes[e.data] = { pratos: limpaLista(e.pratos, 0), proteinas: limpaLista(e.proteinas, 0), salada: String(e.salada ?? "").trim() };
-  }
-  const m: Record<string, string> = {};
-  for (const row of data || []) m[row.chave] = row.valor;
-  const cardapios = parseObj<Cfg["cardapios"]>(m.cardapios, { semanas: semanasVazias(), ativo: null });
-  if (!Array.isArray(cardapios.semanas) || cardapios.semanas.length !== 4) cardapios.semanas = semanasVazias();
-  return {
-    nomeConvenio: m.nomeConvenio ?? "Kern",
-    horaLimite: m.horaLimite ?? "08:30",
-    horaAbertura: m.horaAbertura ?? "14:00",
-    horaEntrega: m.horaEntrega ?? "12:00",
-    bloquearAposLimite: (m.bloquearAposLimite ?? "1") === "1",
-    filiais: parseLista(m.filiais).length ? parseLista(m.filiais) : ["Filial 1", "Filial 2", "Filial 3"],
-    usuarios: parseLista(m.usuarios) as unknown as Cfg["usuarios"],
-    colaboradores: parseLista(m.colaboradores) as unknown as Cfg["colaboradores"],
-    bloqueios: (parseLista(m.bloqueios) as unknown as { data?: string; motivo?: string }[])
-      .filter((b) => b && typeof b.data === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.data))
-      .map((b) => ({ data: b.data as string, motivo: String(b.motivo || "").trim() })),
-    feriados: [...fechados].map(([d, nome]) => ({ data: d, motivo: `Feriado (${nome})` })),
-    cardapios,
-    excecoes,
-  };
-}
-function bloqueado(cfg: Cfg, data: string) {
-  return cfg.bloqueios.find((b) => b.data === data) ?? cfg.feriados.find((b) => b.data === data) ?? null;
-}
-// Bloqueios do app + feriados fechados, sem repetir data (pro aviso na tela).
-function todosBloqueios(cfg: Cfg) {
-  const vistos = new Set(cfg.bloqueios.map((b) => b.data));
-  return [...cfg.bloqueios, ...cfg.feriados.filter((f) => !vistos.has(f.data))];
-}
 async function setCfg(db: Db, chave: string, valor: unknown) {
   await db.from("mkt_config").upsert({ chave, valor: String(valor) });
 }
 function configPublica(cfg: Cfg) {
   return { nomeConvenio: cfg.nomeConvenio, horaLimite: cfg.horaLimite, horaAbertura: cfg.horaAbertura, horaEntrega: cfg.horaEntrega, bloquearAposLimite: cfg.bloquearAposLimite, filiais: cfg.filiais, precisaLogin: cfg.usuarios.length > 0 };
-}
-function addDias(data: string, n: number) {
-  const [y, m, d] = data.split("-").map(Number);
-  const t = new Date(Date.UTC(y, m - 1, d + n));
-  const p = (x: number) => String(x).padStart(2, "0");
-  return `${t.getUTCFullYear()}-${p(t.getUTCMonth() + 1)}-${p(t.getUTCDate())}`;
-}
-function segundaDe(data: string) {
-  const [y, m, d] = data.split("-").map(Number);
-  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return addDias(data, dow === 0 ? -6 : 1 - dow);
-}
-const DIAS_NOME = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-function fmtDia(data: string) {
-  const [y, m, d] = data.split("-").map(Number);
-  return `${DIAS_NOME[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
-}
-// Qual semana do cadastro vale para uma data. A programação guarda, por
-// segunda-feira, a semana escolhida; a partir da última programada a rotação
-// segue sozinha (1→2→3→4→1). Sem programação, a "ativa" vale pra semana atual.
-// Isso resolve o sábado às 14h: os pedidos de segunda já abrem com a semana
-// seguinte, sem depender de alguém "ativar" na mão antes.
-function semanaPara(cfg: Cfg, data: string) {
-  const semanas = cfg.cardapios.semanas;
-  if (!semanas.length) return null;
-  const seg = segundaDe(data);
-  let ancDesde: string | null = null;
-  let ancId: string | null = null;
-  for (const [desde, id] of Object.entries(cfg.cardapios.programacao || {})) {
-    if (desde <= seg && (!ancDesde || desde > ancDesde)) { ancDesde = desde; ancId = id; }
-  }
-  if (!ancDesde) { ancDesde = segundaDe(agoraBR().data); ancId = cfg.cardapios.ativo; }
-  const idx = semanas.findIndex((s) => s.id === ancId);
-  if (idx < 0) return null;
-  const dif = Math.round((Date.parse(seg + "T00:00:00Z") - Date.parse(ancDesde + "T00:00:00Z")) / (7 * 86400000));
-  const n = semanas.length;
-  return semanas[(((idx + dif) % n) + n) % n];
-}
-function resolveCardapioHoje(cfg: Cfg, data: string) {
-  const exc = cfg.excecoes[data];
-  if (exc) return { pratos: exc.pratos, proteinas: exc.proteinas, salada: exc.salada };
-  const sem = semanaPara(cfg, data);
-  const dia = sem && sem.dias ? sem.dias[diaSemana(data)] : null;
-  return dia ? { pratos: dia.pratos || [], proteinas: dia.proteinas || [], salada: dia.salada || "" } : { pratos: [], proteinas: [], salada: "" };
-}
-function temCardapio(cfg: Cfg, data: string) {
-  const c = resolveCardapioHoje(cfg, data);
-  return c.pratos.length > 0 || c.proteinas.length > 0;
-}
-// Dia sem entrega: domingo ou dia bloqueado (feriado). Um dia sem cardápio NÃO
-// é pulado (antes era, e o pedido ia parar até uma semana à frente, com o
-// cardápio velho daquele dia) — fica "aguardando cardápio".
-function semEntrega(cfg: Cfg, data: string) {
-  return diaSemana(data) === "dom" || !!bloqueado(cfg, data);
-}
-function proximoDiaEntrega(cfg: Cfg, data: string) {
-  let d = data;
-  for (let i = 0; i < 30 && semEntrega(cfg, d); i++) d = addDias(d, 1);
-  return d;
-}
-// Janela de pedido: para o dia de ENTREGA D, os pedidos abrem às `horaAbertura`
-// do último dia de entrega antes de D (sábado, no caso da segunda; ou a
-// véspera do feriado) e fecham às `horaLimite` de D. Descobre para qual dia
-// dá pra pedir agora e se está aberto.
-function janelaPedido(cfg: Cfg, ag: { data: string; hora: string }) {
-  // Ainda dá pra pedir para HOJE (abriu ontem, fecha hoje no limite)?
-  if (!semEntrega(cfg, ag.data) && ag.hora <= cfg.horaLimite) {
-    return { alvo: ag.data, aberto: true };
-  }
-  const alvo = proximoDiaEntrega(cfg, addDias(ag.data, 1));
-  let vespera = addDias(alvo, -1);
-  for (let i = 0; i < 30 && semEntrega(cfg, vespera); i++) vespera = addDias(vespera, -1);
-  const aberto = ag.data > vespera || (ag.data === vespera && ag.hora >= cfg.horaAbertura);
-  return { alvo, aberto };
-}
-// Itens do pedido que não estão no cardápio do dia (tela desatualizada).
-function itensForaDoCardapio(card: { pratos: string[]; proteinas: string[] }, p: Pedido) {
-  const n = (s: string) => s.trim().toLowerCase();
-  const pratos = new Set(card.pratos.map(n));
-  const prots = new Set(card.proteinas.map(n));
-  const fora = p.pratos.filter((x) => !pratos.has(n(x)));
-  if (p.proteina && !prots.has(n(p.proteina))) fora.push(p.proteina);
-  return fora;
 }
 // ----- Senha e tentativas (auditoria SEC-06) -----
 // A contagem mora no banco (mkt_login_erro / mkt_login_travado, migration
@@ -344,7 +186,7 @@ async function handle(req: NextRequest, rota: string[]) {
     const semCardapio = !temCardapio(cfg, alvo);
     // Feriados dos próximos 10 dias, pro aviso na tela do colaborador.
     const proximosBloqueios = todosBloqueios(cfg).filter((b) => b.data >= ag.data && b.data <= addDias(ag.data, 10)).sort((a, b) => (a.data < b.data ? -1 : 1));
-    return json({ nomeConvenio: cfg.nomeConvenio, filiais: cfg.filiais, horaLimite: cfg.horaLimite, horaAbertura: cfg.horaAbertura, horaEntrega: cfg.horaEntrega, data: alvo, aberto, semCardapio, semana: semanaPara(cfg, alvo)?.nome ?? null, cardapioHoje: resolveCardapioHoje(cfg, alvo), colaboradores: disponiveis, proximosBloqueios });
+    return json({ nomeConvenio: cfg.nomeConvenio, filiais: cfg.filiais, horaLimite: cfg.horaLimite, horaAbertura: cfg.horaAbertura, horaEntrega: cfg.horaEntrega, data: alvo, aberto, semCardapio, semana: semanaPara(cfg, alvo)?.nome ?? null, cardapioHoje: resolveCardapioHoje(cfg, alvo), colaboradores: disponiveis, ...(await extrasPublico(db, cfg)), proximosBloqueios });
   }
   if (path === "/api/publico/pedido" && method === "POST") {
     const ag = agoraBR();
@@ -388,6 +230,10 @@ async function handle(req: NextRequest, rota: string[]) {
       throw e;
     }
   }
+
+  // Pesquisa, votação e avisos no celular (0371).
+  const extra = await rotaPesquisa(db, cfg, path, method, url, body);
+  if (extra) return extra;
 
   // ===== LOGIN =====
   if (path === "/api/login" && method === "POST") {

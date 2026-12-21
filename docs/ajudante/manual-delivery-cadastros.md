@@ -273,6 +273,20 @@ Menu Operação. Precisa da permissão "Delivery".
 
 **Regras e avisos:** filial sem cliente não gera pedido. O botão só atualiza se o delivery ainda não saiu. O endereço vem do cadastro do cliente (complete rua e número em Clientes). As etiquetas saem pelo app do convênio.
 
+## Pesquisa das marmitas da Kern (/delivery/kern/pesquisa)
+
+**Para que serve:** ver o que os funcionários da Kern acharam das marmitas, resolver marmita que veio errada e fazer votação de pratos. Só o Brasa vê; a Kern não vê as respostas.
+
+**Como fazer:**
+1. Abra Delivery, aba "Kern", botão "Pesquisa: o que acharam das marmitas". "Semana anterior" e "Próxima semana" mudam o período.
+2. Marmita errada: resolva com a pessoa e toque em "Marcar resolvido" ("Voltar para resolver" desfaz). Se a pessoa mandou foto, ela aparece ao lado; toque nela para abrir grande.
+3. Votação: escolha até que dia fica aberta, desmarque os pratos que não quer na lista e toque em "Abrir a votação". "Encerrar agora" fecha antes; "Reabrir" volta enquanto o prazo não passou. Só uma por vez.
+4. Ajustes: ligue ou desligue a pergunta e o aviso de marmita errada, marque quem da equipe recebe no celular (precisa do aplicativo Motelli Equipe) e quantos minutos antes a Kern é avisada de que os pedidos vão fechar.
+
+**No aplicativo da Kern:** antes do pedido seguinte a pessoa responde "Boa", "Mais ou menos" ou "Ruim" sobre a última marmita (até 7 dias) e pode pular. "Minha marmita de hoje veio errada" aparece da hora da entrega até as 14:00; ali a pessoa diz o que aconteceu e pode tirar uma foto ou escolher uma da galeria (opcional). Cada pessoa vota uma vez e pode mudar o voto até o fim.
+
+**Avisos no celular da Kern:** a pessoa toca em "Receber avisos no celular". Um aviso sai quando os pedidos abrem e outro antes de fechar, só para quem ainda não pediu. No Android funciona direto e aparece "Instalar o aplicativo"; no iPhone, primeiro é preciso abrir no Safari, tocar em Compartilhar e "Adicionar à Tela de Início". Dia sem entrega ou sem cardápio publicado não avisa.
+
 ## Relatórios do delivery (/delivery/relatorios)
 
 **Para que serve:** "Hoje", "7 dias" ou "30 dias": pedidos, faturamento, ticket médio, a receber e cancelados; tabelas por origem, bairro, forma de pagamento e entregador.

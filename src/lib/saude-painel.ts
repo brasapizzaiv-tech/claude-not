@@ -71,6 +71,7 @@ const ROTINAS: { chave: string; nome: string; atraso: number; de: ModuloKey[] }[
   { chave: "rotina:whatsapp-estudo", nome: "Estudo das conversas do WhatsApp (IA)", atraso: 20 * MIN, de: ["delivery"] },
   { chave: "rotina:delivery-pix", nome: "Pix do app de pedidos (confere e lança no caixa)", atraso: 20 * MIN, de: ["delivery"] },
   { chave: "rotina:delivery-agendados", nome: "Pedidos agendados vão pra cozinha na hora", atraso: 20 * MIN, de: ["delivery"] },
+  { chave: "rotina:kern-avisos", nome: "Avisos no celular do app das marmitas da Kern", atraso: 20 * MIN, de: ["delivery"] },
   { chave: "rotina:avisos-manha", nome: "Resumo da manhã no celular da equipe", atraso: 26 * HORA, de: ["colaboradores"] },
   { chave: "rotina:entrega-limpar", nome: "Limpeza das posições dos entregadores", atraso: 26 * HORA, de: ["delivery"] },
 ];

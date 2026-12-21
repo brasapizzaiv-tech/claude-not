@@ -55,6 +55,7 @@ export default async function KernDeliveryPage() {
         De segunda a sábado, às 08:35, o sistema junta as marmitas pedidas no app do convênio (que fecha às {horaLimite}) e cria um pedido de delivery por filial,
         agendado pras {horaEntrega}. O pedido vai como &quot;Saldo cliente&quot;: ao receber, vira conta a receber da Kern. As etiquetas continuam saindo pelo app do convênio.
       </p>
+      <Link href="/delivery/kern/pesquisa" className="btn-secundario mb-5 text-sm"><Icone nome="grafico" tamanho={18} /> Pesquisa: o que acharam das marmitas</Link>
 
       <form action={salvarKernDelivery} className="mb-6 flex flex-col gap-4 rounded-cartao bg-painel-cartao p-4">
         <label className="flex items-center gap-3 text-sm font-semibold">
