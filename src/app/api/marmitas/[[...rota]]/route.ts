@@ -1,6 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import { buscarTodas } from "@/lib/supabase/todas";
 import { getCfg } from "@/lib/marmitas-cfg";
 import {
@@ -8,28 +7,16 @@ import {
   resolveCardapioHoje, segundaDe, semanaPara, temCardapio, todosBloqueios, type Cfg,
 } from "@/lib/marmitas-regras";
 import { extrasPublico, rotaPesquisa } from "@/lib/kern-publico";
-import { hashSenha, senhaBate, senhaEmTexto, impressao, SENHA_MIN } from "@/lib/marmitas-senha";
+import { cardapiosExtra, podeLancarDoKern, rotaAdmin, salvarCardapios } from "@/lib/kern-admin";
+import { acessoDoKern, acessoDoPainel, entrarNoKern, lerUsos, marcarUso, PERMISSOES, sairDoKern, type AcessoKern } from "@/lib/kern-acesso";
+import { gerarSenha, hashSenha, senhaBate, senhaEmTexto, impressao, SENHA_MIN } from "@/lib/marmitas-senha";
 import { registrarErro } from "@/lib/saude";
-
-// Login unificado: quem está logado no ERP como "dono" é admin das marmitas.
-async function erpDono(): Promise<boolean> {
-  try {
-    const supa = await createClient();
-    const { data: { user } } = await supa.auth.getUser();
-    if (!user) return false;
-    const { data } = await supa.from("profiles").select("papel").eq("id", user.id).single();
-    return data?.papel === "dono";
-  } catch {
-    return false;
-  }
-}
 
 // Sistema de Marmitas portado do Worker Cloudflare para Next.js + Supabase.
 // Mantém o mesmo contrato de API e a mesma autenticação (cabeçalho X-Senha).
 
 type Db = ReturnType<typeof createAdminClient>;
 
-const PERMISSOES = ["pedidos_add", "pedidos_edit", "cardapio", "relatorio", "colaboradores", "ajustes", "usuarios"];
 const MAX_PRATOS = 4;
 
 const json = (o: unknown, s = 200) => NextResponse.json(o, { status: s });
@@ -39,7 +26,8 @@ function normSalada(v: unknown) { if (v == null) return ""; if (typeof v === "st
 function novoId() { return crypto.randomUUID().replace(/-/g, "").slice(0, 10); }
 
 async function setCfg(db: Db, chave: string, valor: unknown) {
-  await db.from("mkt_config").upsert({ chave, valor: String(valor) });
+  const { error } = await db.from("mkt_config").upsert({ chave, valor: String(valor) });
+  if (error) throw new Error(error.message);
 }
 function configPublica(cfg: Cfg) {
   return { nomeConvenio: cfg.nomeConvenio, horaLimite: cfg.horaLimite, horaAbertura: cfg.horaAbertura, horaEntrega: cfg.horaEntrega, bloquearAposLimite: cfg.bloquearAposLimite, filiais: cfg.filiais, precisaLogin: cfg.usuarios.length > 0 };
@@ -92,25 +80,35 @@ async function usuarioDaSenha(db: Db, cfg: Cfg, senha: string) {
     }
   }
   conferidas.set(impressao(senha), { id: u.id, hash, ate: Date.now() + 10 * 60 * 1000 });
-  return u;
+  return { ...u, senha: hash };
 }
 
-async function resolveUsuario(db: Db, cfg: Cfg, req: NextRequest) {
-  // Sem usuários cadastrados só o dono logado no ERP administra (antes qualquer
-  // um virava administrador — e apagar o último usuário abria a API inteira).
+// Três jeitos de entrar: a tela do painel (login do sistema), a entrada do
+// convênio (/kern, cookie) e a página antiga (senha no cabeçalho). As telas novas
+// dizem qual é em x-entrada: assim o dono logado testa o /kern vendo só o que o
+// convênio vê.
+async function resolveUsuario(db: Db, cfg: Cfg, req: NextRequest): Promise<(AcessoKern & { doKern?: boolean }) | null> {
+  const entrada = req.headers.get("x-entrada");
+  if (entrada === "painel") return acessoDoPainel();
+  if (entrada === "kern") {
+    const u = await acessoDoKern(cfg);
+    if (u?.id) await marcarUso(db, u.id, cfg.usuarios.map((x) => x.id));
+    return u ? { ...u, doKern: true } : null;
+  }
   const senha = req.headers.get("x-senha") || "";
   if (senha) {
     const lembrado = daMemoria(cfg, senha);
-    if (lembrado) return { nome: lembrado.nome, permissoes: lembrado.permissoes || [] };
+    if (lembrado) return { id: lembrado.id, nome: lembrado.nome, permissoes: lembrado.permissoes || [] };
   }
-  // Dono logado no sistema entra antes de qualquer trava: uma senha velha
+  // Quem está logado no sistema entra antes de qualquer trava: uma senha velha
   // guardada no navegador dele não pode travar o restaurante.
-  if (await erpDono()) return { nome: "Administrador", permissoes: PERMISSOES.slice() };
+  const doPainel = await acessoDoPainel();
+  if (doPainel) return doPainel;
   if (!senha) return null;
   const ip = ipDe(req);
   if (await travado(db, ip)) return null;
   const u = await usuarioDaSenha(db, cfg, senha);
-  if (u) return { nome: u.nome, permissoes: u.permissoes || [] };
+  if (u) return { id: u.id, nome: u.nome, permissoes: u.permissoes || [] };
   await contarErro(db, ip);
   return null;
 }
@@ -243,9 +241,10 @@ async function handle(req: NextRequest, rota: string[]) {
       const lembrado = daMemoria(cfg, senha);
       if (lembrado) return json({ ok: true, nome: lembrado.nome, permissoes: lembrado.permissoes || [] });
     }
-    // Dono logado no sistema entra sem depender da senha; se a senha guardada
+    // Quem está logado no sistema entra sem depender da senha; se a senha guardada
     // no navegador estiver velha, a página apaga (esquecerSenha).
-    if (await erpDono()) return json({ ok: true, nome: "Administrador", permissoes: PERMISSOES.slice(), ...(senha ? { esquecerSenha: true } : {}) });
+    const doPainel = await acessoDoPainel();
+    if (doPainel) return json({ ok: true, nome: doPainel.nome, permissoes: doPainel.permissoes, ...(senha ? { esquecerSenha: true } : {}) });
     if (senha) {
       if (await travado(db, ip)) return json({ ok: false, erro: "Muitas tentativas erradas. Espere 15 minutos e tente de novo." }, 429);
       const u = await usuarioDaSenha(db, cfg, senha);
@@ -254,20 +253,45 @@ async function handle(req: NextRequest, rota: string[]) {
     }
     return json({ ok: false });
   }
+  // Entrada do administrativo do convênio (/kern): a mesma senha e a mesma trava,
+  // mas o que fica no aparelho é um cookie que a página não consegue ler.
+  if (path === "/api/entrar" && method === "POST") {
+    const ip = ipDe(req);
+    const senha = String(body?.senha || "").trim();
+    if (!senha) return erro("Escreva a senha.");
+    if (await travado(db, ip)) return erro("Muitas tentativas erradas. Espere 15 minutos e tente de novo.", 429);
+    const u = await usuarioDaSenha(db, cfg, senha);
+    if (!u) {
+      await contarErro(db, ip);
+      return erro("Senha errada. Confira e tente de novo, ou peça outra para o Brasa.", 403);
+    }
+    await entrarNoKern(u);
+    return json({ ok: true });
+  }
+  if (path === "/api/sair" && method === "POST") {
+    await sairDoKern();
+    return json({ ok: true });
+  }
   if (path === "/api/config" && method === "GET") return json(configPublica(cfg));
 
   // A partir daqui exige usuário
   const user = await resolveUsuario(db, cfg, req);
   if (!user) return erro("Acesso negado.", 401);
 
-  // ===== IMPRESSÃO NA ELGIN (pelo agente de impressão) =====
+  const admin = await rotaAdmin(db, cfg, user, path, method, url, body, saidaPedido);
+  if (admin) return admin;
+
+  // ===== IMPRESSÃO (pelo agente de impressão) =====
   // Qual impressora está marcada pras marmitas na Central de Impressões.
   if (path === "/api/impressora" && method === "GET") {
+    // A impressora é do Brasa: o convênio não imprime etiqueta nela.
+    if (!pode(user, "pedidos_edit")) return json({ ok: false, nome: null });
     const { data: imp } = await db.from("impressoras").select("id, nome").eq("recebe_marmitas", true).eq("ativo", true).limit(1).maybeSingle();
     return json({ ok: !!imp, nome: imp?.nome ?? null });
   }
   // Manda os pedidos pra fila; o agente imprime uma etiqueta por pedido.
   if (path === "/api/imprimir" && method === "POST") {
+    if (!pode(user, "pedidos_edit")) return erro("Só o Brasa imprime as etiquetas.", 403);
     const ids = limpaLista(body?.ids, 500);
     if (!ids.length) return erro("Nada para imprimir");
     const { data: imp } = await db.from("impressoras").select("id, nome").eq("recebe_marmitas", true).eq("ativo", true).limit(1).maybeSingle();
@@ -275,19 +299,20 @@ async function handle(req: NextRequest, rota: string[]) {
     const { data: peds } = await db.from("mkt_pedidos").select("id").in("id", ids);
     const existem = new Set((peds || []).map((p) => p.id as string));
     const validos = ids.filter((id) => existem.has(id));
-    if (!validos.length) return erro("Pedidos nao encontrados");
+    if (!validos.length) return erro("Esses pedidos não existem mais. Recarregue a página.");
     const { error } = await db.from("impressao_fila").insert(validos.map((id) => ({ tipo: "marmita", ref_id: id, impressora_id: imp.id })));
     if (error) return erro("Falha ao enfileirar: " + error.message, 500);
     return json({ ok: true, quantidade: validos.length, impressora: imp.nome });
   }
 
   if (path === "/api/config" && method === "POST") {
-    if (!pode(user, "ajustes")) return erro("Sem permissao (ajustes).", 403);
-    // CRN-08: o pedido de delivery da Kern é montado às 08:35 (vercel.json). Um
+    if (!pode(user, "ajustes")) return erro("Sem permissão para mudar os ajustes.", 403);
+    // CRN-08: o pedido de delivery do Kern é montado às 08:35 (vercel.json). Um
     // limite depois disso deixaria marmita pedida fora do delivery do dia.
     if (body?.horaLimite != null && (!/^\d{2}:\d{2}$/.test(String(body.horaLimite)) || String(body.horaLimite) > "08:30")) {
-      return erro("A hora limite vai até 08:30: às 08:35 o sistema monta o pedido de delivery da Kern com o que foi pedido.", 400);
+      return erro("A hora limite vai até 08:30: às 08:35 o sistema monta o pedido de delivery do Kern com o que foi pedido.", 400);
     }
+    for (const h of [body?.horaLimite, body?.horaAbertura, body?.horaEntrega]) if (h != null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(h))) return erro("Preencha os três horários.");
     if (body?.nomeConvenio != null) await setCfg(db, "nomeConvenio", body.nomeConvenio);
     if (body?.horaLimite != null) await setCfg(db, "horaLimite", body.horaLimite);
     if (body?.horaAbertura != null) await setCfg(db, "horaAbertura", body.horaAbertura);
@@ -298,20 +323,24 @@ async function handle(req: NextRequest, rota: string[]) {
   }
 
   if (path === "/api/usuarios") {
-    if (!pode(user, "usuarios")) return erro("Sem permissao (usuarios).", 403);
-    if (method === "GET") return json(cfg.usuarios.map((u) => ({ id: u.id, nome: u.nome, permissoes: u.permissoes || [] })));
+    if (!pode(user, "usuarios")) return erro("Só o dono cria e troca senhas.", 403);
+    if (method === "GET") {
+      const usos = await lerUsos(db);
+      return json(cfg.usuarios.map((u) => ({ id: u.id, nome: u.nome, permissoes: u.permissoes || [], entrou: usos[u.id] ?? null })));
+    }
     if (method === "POST") {
       const lista = cfg.usuarios.slice();
       const nome = String(body?.nome || "").trim();
-      const senha = String(body?.senha || "").trim();
+      // gerar: o sistema cria a senha e mostra uma vez só (telas novas).
+      const senha = body?.gerar ? gerarSenha() : String(body?.senha || "").trim();
       const permissoes = (Array.isArray(body?.permissoes) ? body.permissoes : []).filter((p: string) => PERMISSOES.includes(p));
-      if (!nome) return erro("Informe o nome do usuario");
+      if (!nome) return erro("Escreva o nome de quem vai usar");
       // Senha nova com pelo menos 6 caracteres e guardada como hash (SEC-06).
       if (senha && senha.length < SENHA_MIN) return erro(`A senha precisa ter pelo menos ${SENHA_MIN} caracteres.`);
       if (senha && lista.some((u) => u.id !== body?.id && senhaBate(u.senha, senha))) return erro("Essa senha já é de outro usuário. Escolha outra.");
       if (body?.id) {
         const i = lista.findIndex((u) => u.id === body.id);
-        if (i < 0) return erro("Usuario nao encontrado");
+        if (i < 0) return erro("Esse acesso não existe mais. Recarregue a página.");
         lista[i] = { ...lista[i], nome, permissoes, senha: senha ? hashSenha(senha) : lista[i].senha };
       } else {
         if (!senha) return erro("Informe a senha do novo usuario");
@@ -319,7 +348,7 @@ async function handle(req: NextRequest, rota: string[]) {
       }
       conferidas.clear();
       await setCfg(db, "usuarios", JSON.stringify(lista));
-      return json({ ok: true });
+      return json({ ok: true, ...(body?.gerar ? { senha } : {}) });
     }
     if (method === "DELETE") {
       const id = url.searchParams.get("id");
@@ -331,11 +360,17 @@ async function handle(req: NextRequest, rota: string[]) {
 
   if (path === "/api/colaboradores") {
     if (method === "GET") { if (!pode(user, "colaboradores") && !pode(user, "pedidos_add")) return erro("Sem permissao.", 403); return json(cfg.colaboradores); }
-    if (!pode(user, "colaboradores")) return erro("Sem permissao (colaboradores).", 403);
+    if (!pode(user, "colaboradores")) return erro("Sem permissão para mexer nos funcionários.", 403);
     if (method === "POST") {
       const lista = cfg.colaboradores.slice();
       if (Array.isArray(body?.lote)) {
-        for (const nome of (body.lote as unknown[]).map((x) => String(x).trim()).filter(Boolean)) lista.push({ id: novoId(), nome, matricula: "" });
+        // Quem já está na lista não entra de novo (colar a lista inteira outra vez).
+        const nomes = (body.lote as unknown[]).map((x) => String(x).trim()).filter(Boolean);
+        const tem = new Set(lista.map((c) => String(c.nome).trim().toLowerCase()));
+        for (const nome of nomes) if (!tem.has(nome.toLowerCase())) { tem.add(nome.toLowerCase()); lista.push({ id: novoId(), nome, matricula: "" }); }
+        await setCfg(db, "colaboradores", JSON.stringify(lista));
+        const novos = lista.length - cfg.colaboradores.length;
+        return json({ ok: true, novos, repetidos: nomes.length - novos });
       } else {
         const nome = String(body?.nome || "").trim();
         if (!nome) return erro("Informe o nome");
@@ -354,51 +389,15 @@ async function handle(req: NextRequest, rota: string[]) {
   }
 
   if (path === "/api/cardapios") {
-    if (!pode(user, "cardapio")) return erro("Sem permissao (cardapio).", 403);
+    if (!pode(user, "cardapio")) return erro("Sem permissão para mudar o cardápio.", 403);
     const estaSeg = segundaDe(agoraBR().data);
     const proxSeg = addDias(estaSeg, 7);
     const infoSemana = (seg: string) => {
       const s = semanaPara(cfg, seg);
       return { inicio: seg, fim: addDias(seg, 5), id: s?.id ?? null, nome: s?.nome ?? null, programada: !!(cfg.cardapios.programacao || {})[seg] };
     };
-    if (method === "GET") return json({ ...cfg.cardapios, programacao: cfg.cardapios.programacao || {}, estaSemana: infoSemana(estaSeg), proximaSemana: infoSemana(proxSeg) });
-    if (method === "POST") {
-      const semanas = Array.isArray(body?.semanas) ? (body.semanas as Cfg["cardapios"]["semanas"]) : cfg.cardapios.semanas;
-      const limpo = semanas.slice(0, 4).map((s, idx) => {
-        const dias: Record<string, { pratos: string[]; proteinas: string[]; salada: string }> = {};
-        for (const dk of ["seg", "ter", "qua", "qui", "sex", "sab"]) {
-          const d = (s.dias && s.dias[dk]) || { pratos: [], proteinas: [], salada: "" };
-          dias[dk] = { pratos: limpaLista(d.pratos, 5), proteinas: limpaLista(d.proteinas, 2), salada: String(d.salada || "").trim() };
-        }
-        return { id: s.id || "s" + (idx + 1), nome: String(s.nome || "Semana " + (idx + 1)).trim(), dias };
-      });
-      const ids = new Set(limpo.map((s) => s.id));
-      // Programação por segunda-feira (YYYY-MM-DD → id). Guarda só as últimas 12 semanas.
-      const progIn = body?.programacao && typeof body.programacao === "object" ? (body.programacao as Record<string, unknown>) : cfg.cardapios.programacao || {};
-      const completa: Record<string, string> = {};
-      for (const [k, v] of Object.entries(progIn)) {
-        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && ids.has(String(v))) completa[segundaDe(k)] = String(v);
-      }
-      const programacao: Record<string, string> = {};
-      for (const [k, v] of Object.entries(completa)) if (k >= addDias(estaSeg, -84)) programacao[k] = v;
-      // A poda das semanas antigas não pode apagar a âncora da rotação (MAR-01 da
-      // auditoria, 08/11/2026): se não sobrou nenhuma até esta semana, ancora a
-      // semana atual com o que a programação COMPLETA dá pra ela — e não com o
-      // "ativo" guardado, que pode estar semanas atrasado.
-      if (!Object.keys(programacao).some((k) => k <= estaSeg) && Object.keys(completa).length) {
-        const atual = semanaPara({ ...cfg, cardapios: { semanas: limpo, ativo: cfg.cardapios.ativo, programacao: completa } }, estaSeg)?.id;
-        if (atual) programacao[estaSeg] = atual;
-      }
-      // Compatibilidade com o "ativar semana" antigo (manda só `ativo`): vale pra esta semana.
-      const ativoBody = typeof body?.ativo === "string" ? body.ativo : null;
-      if (ativoBody && ids.has(ativoBody) && ativoBody !== cfg.cardapios.ativo && !(body?.programacao)) programacao[estaSeg] = ativoBody;
-      // Sem programação nenhuma, fixa a semana atual pra rotação partir dela.
-      if (!Object.keys(programacao).length && cfg.cardapios.ativo && ids.has(cfg.cardapios.ativo)) programacao[estaSeg] = cfg.cardapios.ativo;
-      const cfgNovo: Cfg = { ...cfg, cardapios: { semanas: limpo, ativo: cfg.cardapios.ativo, programacao } };
-      const ativo = semanaPara(cfgNovo, estaSeg)?.id ?? null;
-      await setCfg(db, "cardapios", JSON.stringify({ semanas: limpo, ativo, programacao }));
-      return json({ ok: true, ativo });
-    }
+    if (method === "GET") return json({ ...cfg.cardapios, programacao: cfg.cardapios.programacao || {}, estaSemana: infoSemana(estaSeg), proximaSemana: infoSemana(proxSeg), ...cardapiosExtra(cfg) });
+    if (method === "POST") return salvarCardapios(db, cfg, body);
   }
 
   if (path === "/api/cardapio" && method === "GET") {
@@ -409,7 +408,7 @@ async function handle(req: NextRequest, rota: string[]) {
   // ===== DIAS SEM MARMITA (feriados) =====
   if (path === "/api/bloqueios") {
     if (method === "GET") return json(cfg.bloqueios.sort((a, b) => (a.data < b.data ? -1 : 1)));
-    if (!pode(user, "ajustes") && !pode(user, "cardapio")) return erro("Sem permissao (ajustes ou cardapio).", 403);
+    if (!pode(user, "ajustes") && !pode(user, "cardapio")) return erro("Sem permissão para fechar um dia.", 403);
     if (method === "POST") {
       const data = String(body?.data || "").trim();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return erro("Informe a data");
@@ -417,7 +416,8 @@ async function handle(req: NextRequest, rota: string[]) {
       const lista = cfg.bloqueios.filter((b) => b.data !== data);
       lista.push({ data, motivo });
       await setCfg(db, "bloqueios", JSON.stringify(lista));
-      return json({ ok: true });
+      const { count } = await db.from("mkt_pedidos").select("id", { count: "exact", head: true }).eq("data", data);
+      return json({ ok: true, pedidos: count ?? 0 });
     }
     if (method === "DELETE") {
       const data = url.searchParams.get("data") || "";
@@ -437,38 +437,53 @@ async function handle(req: NextRequest, rota: string[]) {
       return json(lista);
     }
     if (method === "POST") {
-      if (!pode(user, "pedidos_add")) return erro("Sem permissao (lancar pedidos).", 403);
+      if (!pode(user, "pedidos_add")) return erro("Sem permissão para lançar pedidos.", 403);
       const data = String(body?.data || agoraBR().data);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return erro("Escolha o dia.");
+      const fechado = user.doKern ? podeLancarDoKern(cfg, data) : null;
+      if (fechado) return erro(fechado, 409);
       const p = pedidoDoBody(body || {}, "buffet");
+      if (user.doKern) {
+        // O convênio lança só para gente da lista dele, com o que tem no cardápio.
+        const c = cfg.colaboradores.find((x) => x.id === p.colaboradorId);
+        if (!c) return erro("Escolha a pessoa na lista. Se não estiver nela, adicione em Funcionários.");
+        if (!cfg.filiais.includes(p.filial)) return erro("Escolha a filial.");
+        const fora = itensForaDoCardapio(resolveCardapioHoje(cfg, data), p);
+        if (fora.length) return erro(`"${fora[0]}" não está no cardápio deste dia. Recarregue a página.`, 409);
+        p.cliente = c.nome; p.matricula = c.matricula || "";
+      }
       const v = validaPedido(p); if (v) return erro(v);
-      if (p.colaboradorId && (await jaPediu(db, data, p.colaboradorId))) return erro("Esse colaborador ja tem pedido neste dia.", 409);
+      if (p.colaboradorId && (await jaPediu(db, data, p.colaboradorId))) return erro("Essa pessoa já tem pedido neste dia.", 409);
       try {
         return json(await inserePedido(db, data, p), 201);
       } catch (e) {
         // MAR-08: dois cliques juntos — o índice único segura o segundo; antes dava "Erro interno".
-        if ((e as { code?: string }).code === "23505") return erro("Esse colaborador ja tem pedido neste dia.", 409);
+        if ((e as { code?: string }).code === "23505") return erro("Essa pessoa já tem pedido neste dia.", 409);
         throw e;
       }
     }
     if (method === "PUT") {
-      if (!pode(user, "pedidos_edit")) return erro("Sem permissao (editar pedidos).", 403);
+      if (!pode(user, "pedidos_edit")) return erro("Sem permissão para editar pedidos.", 403);
       const id = url.searchParams.get("id") || (body?.id as string);
       if (!id) return erro("Informe o id");
       const p = pedidoDoBody(body || {}, (body?.origem as string) || "buffet");
       const v = validaPedido(p); if (v) return erro(v);
-      await db.from("mkt_pedidos").update({ filial: p.filial, cliente: p.cliente, matricula: p.matricula, pratos: JSON.stringify(p.pratos), proteina: p.proteina, salada: p.salada }).eq("id", id);
+      const { data: mudou, error } = await db.from("mkt_pedidos").update({ filial: p.filial, cliente: p.cliente, matricula: p.matricula, pratos: JSON.stringify(p.pratos), proteina: p.proteina, salada: p.salada }).eq("id", id).select("id");
+      if (error) throw new Error(error.message);
+      if (!mudou?.length) return erro("Esse pedido não existe mais. Recarregue a página.", 409);
       return json({ ok: true });
     }
     if (method === "DELETE") {
-      if (!pode(user, "pedidos_edit")) return erro("Sem permissao (remover pedidos).", 403);
+      if (!pode(user, "pedidos_edit")) return erro("Sem permissão para excluir pedidos.", 403);
       const id = url.searchParams.get("id");
-      await db.from("mkt_pedidos").delete().eq("id", id ?? "");
+      const { error } = await db.from("mkt_pedidos").delete().eq("id", id ?? "");
+      if (error) throw new Error(error.message);
       return json({ ok: true });
     }
   }
 
   if (path === "/api/relatorio" && method === "GET") {
-    if (!pode(user, "relatorio")) return erro("Sem permissao (relatorio).", 403);
+    if (!pode(user, "relatorio")) return erro("Sem permissão para ver o relatório.", 403);
     let de = url.searchParams.get("de");
     let ate = url.searchParams.get("ate");
     const mes = url.searchParams.get("mes");
@@ -478,7 +493,7 @@ async function handle(req: NextRequest, rota: string[]) {
     // Em páginas: um mês passa de 1000 marmitas (1,4 mil em set/2026) e o banco
     // corta cada consulta em 1000 — o relatório do mês vinha incompleto.
     const lst = await buscarTodas<Row>((ini, fim) =>
-      db.from("mkt_pedidos").select("filial,cliente,matricula,pratos,proteina,salada").gte("data", de).lte("data", ate).order("id").range(ini, fim),
+      db.from("mkt_pedidos").select("data,filial,cliente,matricula,pratos,proteina,salada").gte("data", de).lte("data", ate).order("id").range(ini, fim),
     );
     const fMap = new Map<string, Map<string, { cliente: string; matricula: string; quantidade: number }>>();
     const cPratos: Record<string, number> = {}, cProt: Record<string, number> = {}, cSalada: Record<string, number> = {};
@@ -497,7 +512,7 @@ async function handle(req: NextRequest, rota: string[]) {
       return { filial, quantidade: porPessoa.reduce((s, x) => s + x.quantidade, 0), porPessoa };
     });
     const lista = (o: Record<string, number>) => Object.entries(o).map(([nome, quantidade]) => ({ nome, quantidade })).sort((a, b) => b.quantidade - a.quantidade);
-    return json({ de, ate, quantidadeTotal: lst.length, porFilial, consumo: { pratos: lista(cPratos), proteinas: lista(cProt), saladas: lista(cSalada) } });
+    return json({ de, ate, quantidadeTotal: lst.length, dias: new Set(lst.map((p) => p.data)).size, porFilial, consumo: { pratos: lista(cPratos), proteinas: lista(cProt), saladas: lista(cSalada) } });
   }
 
   return erro("Rota nao encontrada", 404);

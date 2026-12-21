@@ -25,7 +25,7 @@ export async function salvarKernDelivery(fd: FormData) {
     clientes,
     atualizado_em: new Date().toISOString(),
   }, { onConflict: "empresa_id" });
-  revalidatePath("/delivery/kern");
+  revalidatePath("/delivery/kern/ajustes");
 }
 
 // Botão "Gerar agora": mesmo caminho da rotina das 08:35, pro dia de hoje.
@@ -36,7 +36,7 @@ export async function gerarKernAgora() {
   if (!empresaId) return { ok: false, mensagem: "Empresa não encontrada.", filiais: [] };
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const r = await gerarPedidosKern(empresaId, hoje);
-  revalidatePath("/delivery/kern");
+  revalidatePath("/delivery/kern/ajustes");
   revalidatePath("/delivery");
   return r;
 }

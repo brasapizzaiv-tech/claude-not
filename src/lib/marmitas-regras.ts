@@ -1,4 +1,4 @@
-// Regras do app das marmitas da Kern que não dependem do banco: qual semana
+// Regras do app das marmitas do Kern que não dependem do banco: qual semana
 // vale, qual o próximo dia de entrega e se dá para pedir agora. Saíram da rota
 // /api/marmitas (21/12/2026) para a rotina de avisos usar a mesma conta.
 // Sem import de propósito: o teste roda direto no node.

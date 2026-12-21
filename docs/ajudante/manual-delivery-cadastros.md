@@ -265,27 +265,57 @@ Menu Operação. Precisa da permissão "Delivery".
 
 **Regras e avisos:** antes das 15h é almoço, depois noite. No almoço, a regra dos fixos cobre as primeiras teles grátis e paga as seguintes; tele cobrada paga a área. Confira o recebido com o caixa antes.
 
-## Pedido automático do convênio de marmitas (aba "Kern" do Delivery)
+## Marmitas do Kern: pedidos e etiquetas (/delivery/kern)
 
-**Para que serve:** de segunda a sábado, às 08:35, junta as marmitas pedidas no app do convênio e cria um pedido de delivery por filial, agendado, em "Saldo cliente" (vira conta a receber da empresa conveniada).
-
-**Como fazer:** marque "Criar os pedidos sozinho às 08:35", escolha o "Item cobrado por marmita" e o cliente de cada filial, "Salvar". Pedido que entrou depois das 08:35: "Gerar ou atualizar os pedidos de hoje".
-
-**Regras e avisos:** filial sem cliente não gera pedido. O botão só atualiza se o delivery ainda não saiu. O endereço vem do cadastro do cliente (complete rua e número em Clientes). As etiquetas saem pelo app do convênio.
-
-## Pesquisa das marmitas da Kern (/delivery/kern/pesquisa)
-
-**Para que serve:** ver o que os funcionários da Kern acharam das marmitas, resolver marmita que veio errada e fazer votação de pratos. Só o Brasa vê; a Kern não vê as respostas.
+**Para que serve:** ver os pedidos de marmita do dia, imprimir as etiquetas e a lista de conferência. As outras partes ficam nas abas da mesma tela: Pedidos, Cardápio, Funcionários, Relatório, Pesquisa e Ajustes.
 
 **Como fazer:**
-1. Abra Delivery, aba "Kern", botão "Pesquisa: o que acharam das marmitas". "Semana anterior" e "Próxima semana" mudam o período.
+1. Abra Delivery, aba "Kern". As setas mudam o dia (pulam o domingo) e as pílulas filtram a filial.
+2. "Imprimir as que faltam" manda só as etiquetas que ainda não saíram. "Imprimir todas" manda de novo e pede confirmação. A impressora é a marcada para marmitas em Impressoras; sem ela, abre uma folha no navegador.
+3. "Lista de conferência" abre uma folha A4 por filial para conferir a entrega.
+4. "Lançar pedido": digite o nome, toque na pessoa, escolha filial, até 4 porções, proteína e salada. O lápis edita, a lixeira exclui.
+
+**Regras e avisos:** a lista se atualiza sozinha a cada minuto e antes de imprimir. Pedido lançado para hoje depois das 08:35 não entra sozinho na entrega: atualize em Ajustes, "Gerar ou atualizar os pedidos de hoje". "Fora do cardápio" quer dizer que o cardápio mudou depois do pedido.
+
+## Cardápio do Kern e dias sem marmita (/delivery/kern/cardapio)
+
+**Para que serve:** cuidar das 4 semanas de cardápio, que se repetem sozinhas, e fechar dias.
+
+**Como fazer:**
+1. Escolha a semana e toque em "Editar" no dia. Para mudar uma data só, ligue "Mudar só em" antes de salvar; dá para mudar até a hora em que os pedidos desse dia abrem. "Voltar ao cardápio da semana" desfaz.
+2. "Trocar a semana que vale" muda qual semana vale agora ou na próxima; as seguintes continuam a ordem.
+3. "Fechar um dia" tira a marmita daquela data. "Liberar o dia" desfaz. Feriado marcado como fechado em Feriados entra sozinho e se muda lá.
+
+## Funcionários e relatório do Kern (/delivery/kern/funcionarios e /delivery/kern/relatorio)
+
+**Para que serve:** a lista de quem pode pedir marmita e o total por filial e por funcionário.
+
+**Como fazer:** em Funcionários, adicione um nome ou cole vários, um por linha (quem já está não entra de novo). Excluir tira da lista, mas os pedidos antigos continuam no relatório. Em Relatório, escolha o período e toque em "Baixar planilha".
+
+## Pesquisa das marmitas do Kern (/delivery/kern/pesquisa)
+
+**Para que serve:** ver o que os funcionários do Kern acharam das marmitas, resolver marmita que veio errada e fazer votação de pratos. Só o Brasa vê; o Kern não vê as respostas.
+
+**Como fazer:**
+1. Abra Delivery, aba "Kern", "Pesquisa". "Semana anterior" e "Próxima semana" mudam o período.
 2. Marmita errada: resolva com a pessoa e toque em "Marcar resolvido" ("Voltar para resolver" desfaz). Se a pessoa mandou foto, ela aparece ao lado; toque nela para abrir grande.
 3. Votação: escolha até que dia fica aberta, desmarque os pratos que não quer na lista e toque em "Abrir a votação". "Encerrar agora" fecha antes; "Reabrir" volta enquanto o prazo não passou. Só uma por vez.
-4. Ajustes: ligue ou desligue a pergunta e o aviso de marmita errada, marque quem da equipe recebe no celular (precisa do aplicativo Motelli Equipe) e quantos minutos antes a Kern é avisada de que os pedidos vão fechar.
 
-**No aplicativo da Kern:** antes do pedido seguinte a pessoa responde "Boa", "Mais ou menos" ou "Ruim" sobre a última marmita (até 7 dias) e pode pular. "Minha marmita de hoje veio errada" aparece da hora da entrega até as 14:00; ali a pessoa diz o que aconteceu e pode tirar uma foto ou escolher uma da galeria (opcional). Cada pessoa vota uma vez e pode mudar o voto até o fim.
+**No aplicativo do Kern:** antes do pedido seguinte a pessoa responde "Boa", "Mais ou menos" ou "Ruim" sobre a última marmita (até 7 dias) e pode pular. "Minha marmita de hoje veio errada" aparece da hora da entrega até as 14:00; ali a pessoa diz o que aconteceu e pode tirar uma foto ou escolher uma da galeria (opcional). Cada pessoa vota uma vez e pode mudar o voto até o fim.
 
-**Avisos no celular da Kern:** funcionam só dentro do aplicativo Motelli Marmitas (ainda não está nas lojas). A pessoa toca em "Receber avisos no celular". Um aviso sai quando os pedidos abrem e outro antes de fechar, só para quem ainda não pediu. Dia sem entrega ou sem cardápio publicado não avisa. Pelo link no navegador dá para pedir, responder e votar, mas não chegam avisos.
+## Ajustes do Kern: senhas, horários, filiais e avisos (/delivery/kern/ajustes)
+
+**Para que serve:** dar acesso ao administrativo do Kern e ajustar horários, filiais, pedido de entrega e avisos.
+
+**Como fazer:**
+1. "Criar senha" (só o dono): escreva o nome, ligue o que a pessoa pode fazer e gere. A senha aparece uma vez só: copie e mande com o endereço que está no cartão. "Mudar" troca o que ela pode fazer ou gera outra senha; excluir tira o acesso na hora.
+2. Horários: quando os pedidos abrem na véspera, quando fecham (no máximo 08:30) e a hora da entrega.
+3. Filiais e pedido de entrega: ligue "Criar os pedidos sozinho", escolha o item cobrado e o cliente de cada filial. De segunda a sábado, às 08:35, cada filial vira um pedido no Delivery em "Saldo cliente", que vira conta a receber. Filial sem cliente não gera pedido.
+4. Pesquisa e avisos: ligue ou desligue a pergunta e o aviso de marmita errada, marque quem da equipe recebe no celular (precisa do aplicativo Motelli Equipe) e quantos minutos antes os funcionários são avisados de que os pedidos vão fechar.
+
+**O que o administrativo do Kern faz com a senha:** entra pelo endereço com /kern, vê os pedidos do dia e abre a lista de conferência. Se estiver ligado, lança pedido de dia ainda aberto, cuida dos funcionários e vê o relatório. Não imprime etiqueta, não edita nem exclui pedido, não vê a pesquisa e não entra no resto do sistema.
+
+**Avisos no celular do Kern:** funcionam só dentro do aplicativo Motelli Marmitas (já está na Play Store; na App Store está em análise). A pessoa toca em "Receber avisos no celular". Um aviso sai quando os pedidos abrem e outro antes de fechar, só para quem ainda não pediu. Dia sem entrega ou sem cardápio publicado não avisa. Pelo link no navegador dá para pedir, responder e votar, mas não chegam avisos.
 
 ## Relatórios do delivery (/delivery/relatorios)
 

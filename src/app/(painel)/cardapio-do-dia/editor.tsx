@@ -331,7 +331,7 @@ export function EditorCardapio({
           {/* Marmitas do delivery: quantos pratos vão em cada uma */}
           <div className="mt-4 cartao p-4 text-sm">
             <div className="rotulo mb-1">Marmitas do delivery</div>
-            <p className="text-xs text-texto-suave">Do lado de cada prato, marque em quais marmitas ele vai. Ao publicar o cardápio de hoje, as marmitas do app e do delivery já mostram esses pratos. Prato que vai só na marmita (do delivery ou da Kern): desligue o <b>Buffet</b> dele. Ele sai do bloco Cardápio do dia da TV e do site; marmitas e saladas da TV continuam iguais.</p>
+            <p className="text-xs text-texto-suave">Do lado de cada prato, marque em quais marmitas ele vai. Ao publicar o cardápio de hoje, as marmitas do app e do delivery já mostram esses pratos. Prato que vai só na marmita (do delivery ou do Kern): desligue o <b>Buffet</b> dele. Ele sai do bloco Cardápio do dia da TV e do site; marmitas e saladas da TV continuam iguais.</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {MARMITAS.filter((m) => !m.soSabado || dow === 6).map((m) => {
                 const n = marcas[m.k].length;

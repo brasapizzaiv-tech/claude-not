@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Avisos do app das marmitas da Kern: pedidos abertos e pedidos fechando. De 5
+// Avisos do app das marmitas do Kern: pedidos abertos e pedidos fechando. De 5
 // em 5 minutos (vercel.json); as horas vêm dos Ajustes do app. Protegida pelo
 // CRON_SECRET.
 export async function GET(req: NextRequest) {

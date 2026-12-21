@@ -8,9 +8,9 @@ import { addDias, agoraBR, parseLista, segundaDe } from "@/lib/marmitas-regras";
 import { ERRADAS, opcoesDaVotacao, piorDia, resumoDias, resumoPratos, resumoVotos, type Avaliacao, type Opcao, type PedidoDaPessoa, type TipoErrada } from "@/lib/kern-pesquisa";
 import { lerOpcoesKern } from "@/lib/kern-avisos";
 import { enderecosDasFotos } from "@/lib/kern-foto";
-import { Ajustes, BotaoResolver, BotaoVotacao, NovaVotacao } from "./partes";
+import { BotaoResolver, BotaoVotacao, NovaVotacao } from "./partes";
 
-export const metadata = { title: "Pesquisa da Kern · Delivery" };
+export const metadata = { title: "Pesquisa do Kern · Delivery" };
 export const dynamic = "force-dynamic";
 
 const SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -29,8 +29,8 @@ function linhas<T>(r: { data: unknown; error: { message: string } | null }, oque
   return (r.data ?? []) as T[];
 }
 
-// O que os funcionários da Kern responderam no app das marmitas (0371). Só o
-// Brasa vê esta tela: quem administra o app pela Kern não tem acesso.
+// O que os funcionários do Kern responderam no app das marmitas (0371). Só o
+// Brasa vê esta tela: quem administra o app pelo Kern não tem acesso.
 export default async function PesquisaKernPage({ searchParams }: { searchParams: Promise<{ sem?: string }> }) {
   await exigirAcesso("/delivery");
   const empresaId = await empresaAtualId();
@@ -45,12 +45,11 @@ export default async function PesquisaKernPage({ searchParams }: { searchParams:
   const dias = Array.from({ length: 6 }, (_, i) => addDias(ini, i)).filter((d) => d <= hoje);
 
   // Uma semana dá perto de 400 marmitas: cabe folgado nas 1000 linhas.
-  const [rAv, rPed, rErr, rVot, rDisp, rEquipe, cfg, opc] = await Promise.all([
+  const [rAv, rPed, rErr, rVot, rEquipe, cfg, opc] = await Promise.all([
     db.from("mkt_avaliacoes").select("pedido_id, data, nota, pratos, motivos, comentario, cliente, filial, criado_em").eq("empresa_id", empresaId).gte("data", ini).lte("data", fim).order("criado_em", { ascending: false }).limit(1000),
     db.from("mkt_pedidos").select("id, data, pratos, proteina, salada").eq("empresa_id", empresaId).gte("data", ini).lte("data", fim).limit(1000),
     db.from("mkt_erradas").select("id, filial, numero, cliente, tipo, comentario, foto, criado_em, resolvido_em, data").eq("empresa_id", empresaId).or(`resolvido_em.is.null,data.eq.${hoje},and(data.gte.${ini},data.lte.${fim})`).order("criado_em", { ascending: false }).limit(300),
     db.from("mkt_votacoes").select("id, opcoes, ate, encerrada_em").eq("empresa_id", empresaId).order("criado_em", { ascending: false }).limit(1),
-    db.from("mkt_dispositivos").select("colaborador_id").eq("empresa_id", empresaId).limit(1000),
     db.from("dispositivos_push").select("colaborador_id, colaboradores(nome, ativo)").eq("empresa_id", empresaId).limit(1000),
     getCfg(db),
     lerOpcoesKern(db),
@@ -59,7 +58,6 @@ export default async function PesquisaKernPage({ searchParams }: { searchParams:
   const pedidos = linhas<{ id: string; data: string; pratos: string | null; proteina: string | null; salada: string | null }>(rPed, "pedidos");
   const erradas = linhas<Errada>(rErr, "marmitas erradas");
   const votacao = linhas<Votacao>(rVot, "votação")[0] ?? null;
-  const celulares = new Set(linhas<{ colaborador_id: string }>(rDisp, "celulares").map((d) => d.colaborador_id)).size;
   const votos = votacao ? linhas<{ mais: string[]; tira: string[]; sugestao: string | null }>(await db.from("mkt_votos").select("mais, tira, sugestao").eq("votacao_id", votacao.id).order("atualizado_em", { ascending: false }).limit(1000), "votos") : [];
 
   const equipe = new Map<string, string>();
@@ -88,13 +86,12 @@ export default async function PesquisaKernPage({ searchParams }: { searchParams:
   const LEGENDA = [["Boa", "bg-ok-texto"], ["Mais ou menos", "bg-borda-forte"], ["Ruim", "bg-urgente-solido"]] as const;
 
   return (
-    <div className="pagina">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <Link href="/delivery/kern" className="btn-mini mb-3"><Icone nome="voltar" tamanho={16} /> Voltar</Link>
-          <h1 className="titulo-pagina">Marmitas da Kern: o que acharam</h1>
-          <p className="mt-1 text-sm text-texto-suave">
-            Semana de {dm(ini)} a {dm(fim)}. {n(avs.length, "resposta", "respostas")} em {n(pedidos.filter((p) => p.data <= hoje).length, "marmita", "marmitas")}.
+          <h2 className="font-semibold">Semana de {dm(ini)} a {dm(fim)}</h2>
+          <p className="text-[13px] text-texto-suave">
+            {n(avs.length, "resposta", "respostas")} em {n(pedidos.filter((p) => p.data <= hoje).length, "marmita", "marmitas")}.
           </p>
         </div>
         <nav aria-label="Mudar a semana" className="flex gap-2">
@@ -108,7 +105,7 @@ export default async function PesquisaKernPage({ searchParams }: { searchParams:
           <h2 className={TITULO}>{pendentes.length ? `Marmita errada: ${pendentes.length} para resolver` : "Nenhuma marmita errada para resolver"}</h2>
           <p className="mt-0.5 text-sm text-painel-foco-suave">
             {pendentes.length > deHoje ? `${deHoje} de hoje, ${pendentes.length - deHoje} de outros dias. ` : ""}
-            {!opc.errada ? "O aviso está desligado nos ajustes." : quemRecebe.length ? `Chega também no celular de ${quemRecebe.map((id) => equipe.get(id)!.split(" ")[0]).join(" e ")}.` : "Ninguém está marcado para receber no celular: escolha nos ajustes."}
+            {!opc.errada ? "O aviso está desligado em Ajustes." : quemRecebe.length ? `Chega também no celular de ${quemRecebe.map((id) => equipe.get(id)!.split(" ")[0]).join(" e ")}.` : "Ninguém está marcado para receber no celular: escolha em Ajustes."}
           </p>
           {avisos.map((e) => (
             <div key={e.id} className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-painel-foco-linha pt-3">
@@ -209,14 +206,7 @@ export default async function PesquisaKernPage({ searchParams }: { searchParams:
           ))}
         </section>
 
-        <section className="cartao min-w-0 p-5">
-          <h2 className={TITULO}>Ajustes</h2>
-          <p className="mt-0.5 text-sm text-texto-suave">
-            {celulares === 0 ? "Os avisos para a Kern saem pelo aplicativo Motelli Marmitas. Ninguém ligou ainda." : `${n(celulares, "funcionário da Kern ligou", "funcionários da Kern ligaram")} os avisos no celular.`} O aviso de pedidos abertos sai às {cfg.horaAbertura}.
-          </p>
-          <Ajustes pesquisa={opc.pesquisa} errada={opc.errada} minutos={opc.minutosFecha} limite={cfg.horaLimite} equipe={[...equipe].map(([id, nome]) => ({ id, nome, marcado: opc.avisar.includes(id) })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))} />
-        </section>
       </div>
-    </div>
+    </>
   );
 }

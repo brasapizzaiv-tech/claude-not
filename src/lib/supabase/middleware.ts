@@ -67,6 +67,8 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/garcom") ||
     path.startsWith("/folga/") ||
     path.startsWith("/marmitas") ||
+    // Entrada do administrativo do Kern: a página confere a senha dela.
+    path === "/kern" ||
     path.startsWith("/pedir") ||
     path.startsWith("/site") ||
     path.startsWith("/api/marmitas") ||
@@ -95,7 +97,7 @@ export async function updateSession(request: NextRequest) {
     // Sinal de vida do agente TEF: quem valida é o token do agente. Fora daqui o
     // POST caía no login e o sinal nunca chegava (PAG-05: tef_status sempre vazio).
     path.startsWith("/api/tef/") ||
-    // Pedido automático da Kern (08:35): a própria rota confere o CRON_SECRET.
+    // Pedido automático do Kern (08:35): a própria rota confere o CRON_SECRET.
     path.startsWith("/api/kern/") ||
     // Batidas do relógio de ponto: quem valida é o token do agente.
     path.startsWith("/api/ponto/") ||

@@ -1,4 +1,4 @@
-// Regras da pesquisa das marmitas da Kern (21/12/2026). Só conta: nada de
+// Regras da pesquisa das marmitas do Kern (21/12/2026). Só conta: nada de
 // banco aqui, para o teste rodar direto no node.
 import { addDias, janelaPedido, semEntrega, temCardapio, type Cfg } from "./marmitas-regras";
 

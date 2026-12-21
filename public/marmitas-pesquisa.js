@@ -1,4 +1,4 @@
-// App das marmitas da Kern: como estava a marmita, veio errado, votação de
+// App das marmitas do Kern: como estava a marmita, veio errado, votação de
 // pratos e avisos no celular (21/12/2026). Usa $, arr, escapeHtml, toast,
 // PUBLICO, colSelecionar e iniciarColaborador, que moram na marmitas.html. Se
 // este arquivo não carregar, o pedido continua funcionando igual.

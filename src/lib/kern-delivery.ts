@@ -7,7 +7,7 @@ import { criarPedidoDeliveryCore } from "@/lib/delivery-core";
 // app do convênio (mkt_pedidos) e cria UM pedido de delivery por filial:
 // "N× Marmita kern", agendado pro horário de entrega do convênio (11:00), no
 // cliente da filial, forma "Saldo cliente" (ao receber, vira conta a receber
-// da Kern). Agendado não imprime na cozinha agora; as etiquetas das marmitas
+// do Kern). Agendado não imprime na cozinha agora; as etiquetas das marmitas
 // continuam saindo pelo app do convênio.
 //
 // Rodar de novo no mesmo dia não duplica: se entrou pedido depois e o delivery
@@ -21,7 +21,7 @@ export async function gerarPedidosKern(empresaId: string, dia: string): Promise<
   const admin = createAdminClient();
   const { data: cfgRow } = await admin.from("kern_delivery_config").select("ativo, item_id, clientes").eq("empresa_id", empresaId).maybeSingle();
   const cfg = cfgRow as { ativo: boolean; item_id: string | null; clientes: Record<string, string> } | null;
-  if (!cfg) return { ok: false, mensagem: "Configuração da Kern não encontrada.", filiais: [] };
+  if (!cfg) return { ok: false, mensagem: "Configuração do Kern não encontrada.", filiais: [] };
   if (!cfg.item_id) return { ok: false, mensagem: "Escolha o item cobrado (ex.: Marmita kern).", filiais: [] };
 
   // Marmitas do dia por filial.

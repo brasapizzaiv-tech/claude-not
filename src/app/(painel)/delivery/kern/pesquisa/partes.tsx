@@ -54,7 +54,7 @@ export function NovaVotacao({ opcoes, hoje, fim, limite }: { opcoes: Opcao[]; ho
           </fieldset>
         ))}
       </details>
-      <Enviar className="btn-secundario self-start text-sm">Abrir a votação</Enviar>
+      <Enviar className="btn-mini self-start">Abrir a votação</Enviar>
       <Recado r={r} />
     </form>
   );
@@ -94,12 +94,12 @@ export function Ajustes({ pesquisa, errada, minutos, equipe, limite }: { pesquis
         )}
       </fieldset>
       <div className="max-w-64">
-        <label htmlFor="minutos" className="mb-1 block text-sm font-semibold">Avisar a Kern que está fechando</label>
+        <label htmlFor="minutos" className="mb-1 block text-sm font-semibold">Avisar os funcionários que está fechando</label>
         <select id="minutos" name="minutos" defaultValue={minutos} className="campo w-full">
           {[...new Set([0, 15, 30, 45, 60, 90, minutos])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{m ? `${m} minutos antes das ${limite}` : "Não avisar"}</option>)}
         </select>
       </div>
-      <Enviar className="btn-secundario self-start text-sm">Salvar</Enviar>
+      <Enviar className="btn-mini self-start">Salvar</Enviar>
       <Recado r={r} />
     </form>
   );

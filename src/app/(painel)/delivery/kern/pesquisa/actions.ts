@@ -78,6 +78,6 @@ export async function salvarAjustes(_: Resposta | null, fd: FormData): Promise<R
     { onConflict: "empresa_id,chave" },
   );
   if (error) return FALHOU;
-  revalidatePath(TELA);
+  revalidatePath("/delivery/kern", "layout");
   return { ok: true, mensagem: "Salvo." };
 }

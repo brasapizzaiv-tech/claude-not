@@ -1,4 +1,4 @@
-// Pesquisa e avisos do app das marmitas da Kern (21/12/2026).
+// Pesquisa e avisos do app das marmitas do Kern (21/12/2026).
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 import assert from "node:assert/strict";

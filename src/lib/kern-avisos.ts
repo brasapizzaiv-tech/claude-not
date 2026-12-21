@@ -15,7 +15,7 @@ export type OpcoesKern = { empresaId: string | null; pesquisa: boolean; errada: 
 
 export async function lerOpcoesKern(db: Db): Promise<OpcoesKern> {
   const { data, error } = await db.from("mkt_config").select("chave, valor, empresa_id").in("chave", ["colaboradores", "pesquisaLigada", "erradaLigada", "pesquisaAvisar", "avisoFecharMin"]);
-  if (error) throw new Error(`configuração da Kern: ${error.message}`);
+  if (error) throw new Error(`configuração do Kern: ${error.message}`);
   const linhas = (data ?? []) as { chave: string; valor: string; empresa_id: string }[];
   const m = new Map(linhas.map((l) => [l.chave, l.valor]));
   const minutos = Number(m.get("avisoFecharMin") ?? MINUTOS_FECHA);

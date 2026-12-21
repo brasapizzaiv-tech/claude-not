@@ -7,7 +7,7 @@ import { guardarFotoErrada } from "@/lib/kern-foto";
 import { notificarColaboradores, pushConfigurado } from "@/lib/push";
 import { registrarErro } from "@/lib/saude";
 
-// Parte aberta (sem senha) da pesquisa e dos avisos do app da Kern. A pessoa
+// Parte aberta (sem senha) da pesquisa e dos avisos do app do Kern. A pessoa
 // só escolhe o nome, como no pedido; por isso nada aqui devolve o que os
 // outros responderam, e tudo é conferido de novo contra o pedido de verdade.
 type Db = ReturnType<typeof createAdminClient>;
@@ -125,7 +125,7 @@ export async function rotaPesquisa(db: Db, cfg: Cfg, path: string, method: strin
     after(async () => {
       if (!o.avisar.length) return;
       const n = await notificarColaboradores(o.avisar, {
-        titulo: `Marmita errada na Kern: ${p.filial}${p.numero != null ? ` nº ${p.numero}` : ""}`,
+        titulo: `Marmita errada no Kern: ${p.filial}${p.numero != null ? ` nº ${p.numero}` : ""}`,
         corpo: `${p.cliente}: ${ERRADAS[r.tipo].toLowerCase()}.${r.comentario ? ` ${r.comentario}` : ""}${comFoto ? " (tem foto no painel)" : ""}`,
       });
       if (!n) await registrarErro("marmitas:errada", "ninguém recebeu o aviso no celular (confira quem está marcado em Delivery > Kern > Pesquisa)");

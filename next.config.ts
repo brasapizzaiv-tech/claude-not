@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     if (PROJETO_CLIENTES) {
-      return ["/", "/site", "/site/:path*", "/marmitas", "/marmitas.html", "/cardapio"].map((source) => ({
+      return ["/", "/site", "/site/:path*", "/marmitas", "/marmitas.html", "/kern", "/cardapio"].map((source) => ({
         source,
         destination: "/dashboard",
         permanent: false,
