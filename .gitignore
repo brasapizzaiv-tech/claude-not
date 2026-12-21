@@ -89,6 +89,8 @@ app-teimofit-professor/node_modules/
 app-vendas/node_modules/
 app-vendas/*.apk
 # app das marmitas dos convênios (Motelli Marmitas): idem
+app-ivoti/node_modules/
+app-ivoti/*.apk
 app-marmitas/node_modules/
 app-marmitas/*.apk
 # Firebase dos apps: vem dos segredos no build, nunca no git (repositório público)

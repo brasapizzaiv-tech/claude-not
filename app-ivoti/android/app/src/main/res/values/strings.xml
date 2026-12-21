@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ivoti Auto Clube</string>
+    <string name="title_activity_main">Ivoti Auto Clube</string>
+    <string name="package_name">br.com.ivotiautoclub.app</string>
+    <string name="custom_url_scheme">br.com.ivotiautoclub.app</string>
+</resources>
