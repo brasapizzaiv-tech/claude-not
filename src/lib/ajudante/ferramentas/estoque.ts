@@ -1,4 +1,6 @@
 import { semCuringa } from "@/lib/format";
+import { ofertasDoItem, type LinhaPreco } from "@/lib/cotacao-ofertas";
+import { ativosPorProduto, fornecedorUnico } from "@/lib/fornecedor-unico";
 import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
 import { periodo, r2, type ContextoFerramenta, type Db, type Ferramenta } from "./tipos";
 
@@ -545,7 +547,8 @@ const cotacoes: Ferramenta = {
   descricao:
     "Últimas cotações de compra: nome, data, aberta/fechada (aberta com prazo de resposta vencido conta como fechada), prazo de resposta, " +
     "nº de itens, quantos fornecedores foram convidados e responderam (com o nome de quem ainda não respondeu) e quantos pedidos foram " +
-    "gerados. Use para 'a cotação de hoje já foi respondida?', 'quem falta responder', 'quantos pedidos saíram da cotação'.",
+    "gerados. Use para 'a cotação de hoje já foi respondida?', 'quem falta responder', 'quantos pedidos saíram da cotação'. " +
+    "Para os PREÇOS que os fornecedores cotaram, use cotacao_precos.",
   telas: ["/cotacoes"],
   parametros: {
     type: "object",
@@ -582,6 +585,217 @@ const cotacoes: Ferramenta = {
           responderam: forn.length - faltam.length,
           ...(faltam.length ? { faltam_responder: faltam.slice(0, 12) } : {}),
           pedidos_gerados: Number(umDe(c.pedidos as { count: number }[])?.count ?? 0),
+        };
+      }),
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
+
+const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Todas as palavras no nome, com ou sem acento ("feijao" acha "Feijão"). */
+const temPalavras = (nome: string, busca: string) => semAcento(busca).split(/\s+/).filter(Boolean).every((p) => semAcento(nome).includes(p));
+
+/** Página que falhou não pode virar "ninguém cotou". */
+async function semFalha(q: PromiseLike<{ data: unknown; error: unknown }>) {
+  const r = await q;
+  if (r.error) throw new Error("Não consegui ler os preços da cotação agora. Tente de novo.");
+  return r;
+}
+
+const PRECO_CAMPOS = "id, cotacao_id, fornecedor_id, produto_id, preco_unit, embalagem, tamanho_embalagem, observacao, st_inclusa, st_pct";
+
+const cotacaoPrecos: Ferramenta = {
+  nome: "cotacao_precos",
+  descricao:
+    "O PREÇO QUE CADA FORNECEDOR COTOU, item por item, igual à tela Comparar preços. Com `produto`: todas as ofertas do item, do mais barato " +
+    "para o mais caro (preço com a ST já somada, embalagem, marca, observação), quem marcou que não tem e para quem o pedido já foi gerado. " +
+    "Com `fornecedor`: tudo que ele cotou e o mais barato dos outros. Sem nenhum dos dois: o mais barato de cada item. Sem `data`, pega o " +
+    "último dia com cotação respondida que serve para a pergunta e junta todas as cotações daquele dia. Use para 'quanto cada fornecedor " +
+    "cotou no feijão preto', 'quem está mais barato no queijo', 'o que a Deale cotou hoje', 'compare a cotação de hoje com a da semana " +
+    "passada' (uma chamada por data). O preço é por unidade do produto (campo unidade); quando a embalagem do fornecedor é outra, avise.",
+  telas: ["/cotacoes"],
+  parametros: {
+    type: "object",
+    properties: {
+      produto: { type: "string", minLength: 2, maxLength: 60, description: "Nome (ou parte) do produto, ex.: 'feijão preto'." },
+      fornecedor: { type: "string", minLength: 2, maxLength: 60, description: "Parte do nome do fornecedor." },
+      data: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Dia da cotação (AAAA-MM-DD)." },
+    },
+    required: [],
+    additionalProperties: false,
+  },
+  async executar(db, args, ctx) {
+    const tp = termo(args, "produto", false);
+    const tf = termo(args, "fornecedor", false);
+    const dia = typeof args.data === "string" && DATA.test(args.data) ? args.data : null;
+
+    let qc = db
+      .from("cotacoes")
+      .select("id, descricao, data, status, respostas_ate, cotacao_fornecedores(fornecedor_id, status, prazo_entrega, pedido_minimo, condicao_pagamento, observacao, fornecedores(nome))")
+      .eq("empresa_id", ctx.empresaId);
+    if (dia) qc = qc.eq("data", dia);
+    const { data: cs, error } = await qc.order("data", { ascending: false }).order("criado_em", { ascending: false }).limit(20);
+    if (error) throw new Error("Não consegui ler as cotações agora. Tente de novo.");
+    type Convite = { fornecedor_id: string; status: string; prazo_entrega: string | null; pedido_minimo: number | null; condicao_pagamento: string | null; observacao: string | null; fornecedores: { nome: string } | null };
+    type Cot = { id: string; descricao: string; data: string; status: string; respostas_ate: string | null; cotacao_fornecedores: Convite[] | null };
+    let cots = (cs as unknown as Cot[] | null) ?? [];
+    if (cots.length === 0) return { aviso: dia ? "Nenhuma cotação nesse dia." : "Nenhuma cotação ainda." };
+
+    const nomes = new Map<string, string>();
+    for (const c of cots) for (const f of c.cotacao_fornecedores ?? []) nomes.set(f.fornecedor_id, umDe(f.fornecedores)?.nome ?? "?");
+    const nomeDe = (id: string) => nomes.get(id) ?? "?";
+
+    let fIds: string[] | null = null;
+    if (tf) {
+      fIds = [...nomes].filter(([, nome]) => temPalavras(nome, tf)).map(([id]) => id);
+      if (fIds.length === 0) return { aviso: `${dia ? "Nesse dia" : "Nas últimas cotações"}, nenhum fornecedor com "${tf}" no nome foi convidado.` };
+    }
+
+    // Itens procurados (também produto que já foi desativado: a cotação é histórico).
+    type Item = { cotacao_id: string; produto_id: string; qtd: number; produtos: { nome: string; unidade: string; tem_st: boolean | null; tamanhos: number[] | null } | null };
+    const lerItens = (ids: string[]) =>
+      buscarTodas<Item>((a, b) => {
+        const q = db
+          .from("cotacao_itens")
+          .select("id, cotacao_id, produto_id, qtd, produtos!inner(nome, unidade, tem_st, tamanhos)")
+          .eq("empresa_id", ctx.empresaId)
+          .in("cotacao_id", ids)
+          .gt("qtd", 0);
+        return semFalha(q.order("id").range(a, b));
+      });
+    const lerPrecos = (ids: string[], prods: string[] | null) =>
+      buscarTodas<LinhaPreco & { cotacao_id: string; produto_id: string }>((a, b) => {
+        let q = db.from("cotacao_precos").select(`${PRECO_CAMPOS}, disponivel`).eq("empresa_id", ctx.empresaId).in("cotacao_id", ids);
+        if (prods) q = q.in("produto_id", prods);
+        return semFalha(q.order("id").range(a, b));
+      });
+
+    // Qual dia responde à pergunta: o mais novo com preço (do item / do fornecedor); senão, o mais novo.
+    let itens: Item[];
+    let precos: (LinhaPreco & { cotacao_id: string; produto_id: string })[];
+    if (tp) {
+      itens = (await lerItens(cots.map((c) => c.id))).filter((i) => temPalavras(umDe(i.produtos)?.nome ?? "", tp));
+      if (itens.length === 0) return { aviso: `Nenhum item com "${tp}" no nome ${dia ? "nas cotações desse dia" : "nas últimas cotações"}.` };
+      const prods = [...new Set(itens.map((i) => i.produto_id))];
+      if (prods.length > 12)
+        return { varios_produtos: [...new Set(itens.map((i) => umDe(i.produtos)?.nome ?? "?"))].slice(0, 40), aviso: "Muitos itens com esse nome: pergunte qual e chame de novo com o nome mais completo." };
+      precos = await lerPrecos(cots.map((c) => c.id), prods);
+      const comItem = new Set(itens.map((i) => i.cotacao_id));
+      const comPreco = new Set(precos.filter((p) => !fIds || fIds.includes(p.fornecedor_id)).map((p) => p.cotacao_id));
+      cots = cots.filter((c) => comItem.has(c.id));
+      const escolhido = (cots.find((c) => comPreco.has(c.id)) ?? cots[0]).data;
+      cots = cots.filter((c) => c.data === escolhido);
+    } else {
+      const respondeu = (c: Cot) => (c.cotacao_fornecedores ?? []).some((f) => f.status === "respondido" && (!fIds || fIds.includes(f.fornecedor_id)));
+      const escolhido = (cots.find(respondeu) ?? cots[0]).data;
+      cots = cots.filter((c) => c.data === escolhido);
+      [itens, precos] = await Promise.all([lerItens(cots.map((c) => c.id)), lerPrecos(cots.map((c) => c.id), null)]);
+    }
+    // Cotação ainda sem fornecedor convidado não tem preço: só aparece se for a única do dia.
+    const convidadas = cots.filter((c) => (c.cotacao_fornecedores ?? []).length > 0);
+    const semConvite = convidadas.length ? cots.length - convidadas.length : 0;
+    if (convidadas.length) cots = convidadas;
+    const ids = cots.map((c) => c.id);
+    const prodIds = [...new Set(itens.filter((i) => ids.includes(i.cotacao_id)).map((i) => i.produto_id))];
+
+    type Pedido = { cotacao_id: string; fornecedor_id: string; fornecedores: { nome: string } | null; pedido_itens: { produto_id: string; qtd: number; preco_unit: number | null }[] | null };
+    const [extras, peds, vinc] = await Promise.all([
+      buscarTodas<LinhaPreco & { cotacao_id: string; produto_id: string }>((a, b) =>
+        semFalha(db.from("cotacao_ofertas_extra").select(`${PRECO_CAMPOS}, marca`).eq("empresa_id", ctx.empresaId).in("cotacao_id", ids).order("id").range(a, b)),
+      ),
+      buscarTodas<Pedido>((a, b) =>
+        semFalha(db.from("pedidos").select("id, cotacao_id, fornecedor_id, fornecedores(nome), pedido_itens(produto_id, qtd, preco_unit)").eq("empresa_id", ctx.empresaId).in("cotacao_id", ids).order("id").range(a, b)),
+      ),
+      buscarTodas<{ produto_id: string; fornecedor_id: string; fornecedores: { nome: string; ativo: boolean | null } | null }>((a, b) =>
+        semFalha(db.from("fornecedor_produto").select("id, produto_id, fornecedor_id, fornecedores(nome, ativo)").eq("empresa_id", ctx.empresaId).in("produto_id", prodIds).order("id").range(a, b)),
+      ),
+    ]);
+    const ativos = ativosPorProduto(vinc, new Set(vinc.filter((v) => umDe(v.fornecedores)?.ativo === false).map((v) => v.fornecedor_id)));
+    const nomeVinc = new Map(vinc.map((v) => [v.fornecedor_id, umDe(v.fornecedores)?.nome ?? "?"]));
+
+    const chave = (l: { cotacao_id: string; produto_id: string }) => `${l.cotacao_id}_${l.produto_id}`;
+    const juntar = <T extends { cotacao_id: string; produto_id: string }>(ls: T[]) => {
+      const m = new Map<string, T[]>();
+      for (const l of ls) m.set(chave(l), [...(m.get(chave(l)) ?? []), l]);
+      return m;
+    };
+    const precoDe = juntar(precos);
+    const extraDe = juntar(extras);
+    const agora = Date.now();
+    const meus = new Set((fIds ?? []).map(nomeDe));
+
+    return {
+      data: cots[0].data,
+      ...(cots.length > 1 ? { obs: "Mais de uma cotação nesse dia; cada uma vem separada." } : {}),
+      ...(semConvite ? { outras_do_dia_sem_fornecedor_convidado: semConvite } : {}),
+      cotacoes: cots.map((c) => {
+        const convites = c.cotacao_fornecedores ?? [];
+        const linhas = itens
+          .filter((i) => i.cotacao_id === c.id)
+          .map((i) => {
+            const pr = umDe(i.produtos)!;
+            const { ofertas, naoTem } = ofertasDoItem(
+              { temSt: !!pr.tem_st, porTamanho: (pr.tamanhos?.length ?? 0) > 0 },
+              precoDe.get(chave(i)) ?? [],
+              extraDe.get(chave(i)) ?? [],
+              nomeDe,
+            );
+            const pedido = peds
+              .filter((p) => p.cotacao_id === c.id)
+              .flatMap((p) =>
+                (p.pedido_itens ?? [])
+                  .filter((x) => x.produto_id === i.produto_id)
+                  .map((x) => ({ fornecedor: umDe(p.fornecedores)?.nome ?? "?", quantidade: r2(Number(x.qtd)), ...(x.preco_unit != null ? { preco: preco(Number(x.preco_unit)) } : {}) })),
+              );
+            const base = { produto: pr.nome, unidade: pr.unidade, a_comprar: r2(Number(i.qtd)) };
+            const unico = fornecedorUnico(ativos.get(i.produto_id));
+            const semOferta = ofertas.length === 0 ? { sem_preco: unico ? `pedido direto: só ${nomeVinc.get(unico)} fornece` : "ninguém cotou ainda" } : {};
+            if (tp) {
+              const vistas = fIds ? ofertas.filter((o, n) => n === 0 || meus.has(o.fornecedor)) : ofertas;
+              return { ...base, ofertas: vistas, ...(naoTem.length ? { nao_tem: naoTem } : {}), ...semOferta, ...(pedido.length ? { pedido_gerado: pedido } : {}) };
+            }
+            if (fIds) {
+              const dele = ofertas.filter((o) => meus.has(o.fornecedor));
+              const outro = ofertas.find((o) => !meus.has(o.fornecedor));
+              if (dele.length === 0) return null;
+              return { ...base, cotou: dele, ...(outro ? { mais_barato_dos_outros: { fornecedor: outro.fornecedor, preco: outro.preco } } : {}) };
+            }
+            const [melhor, segundo] = ofertas;
+            return {
+              ...base,
+              ...(melhor ? { mais_barato: { fornecedor: melhor.fornecedor, preco: melhor.preco, embalagem: melhor.embalagem, tamanho: melhor.tamanho }, ofertas: ofertas.length } : {}),
+              ...(segundo ? { segundo: { fornecedor: segundo.fornecedor, preco: segundo.preco } } : {}),
+              ...semOferta,
+            };
+          })
+          .filter((l) => l !== null)
+          .sort((a, b) => a.produto.localeCompare(b.produto));
+        const venceu = !!c.respostas_ate && new Date(c.respostas_ate).getTime() <= agora;
+        const faltam = convites.filter((f) => f.status !== "respondido").map((f) => nomeDe(f.fornecedor_id));
+        const condicoes = fIds
+          ? convites
+              .filter((f) => fIds!.includes(f.fornecedor_id))
+              .map((f) => ({
+                fornecedor: nomeDe(f.fornecedor_id),
+                respondeu: f.status === "respondido",
+                ...(f.prazo_entrega ? { entrega: f.prazo_entrega } : {}),
+                ...(f.pedido_minimo != null ? { pedido_minimo: r2(Number(f.pedido_minimo)) } : {}),
+                ...(f.condicao_pagamento ? { pagamento: f.condicao_pagamento.slice(0, 80) } : {}),
+                ...(f.observacao ? { obs: f.observacao.slice(0, 160) } : {}),
+              }))
+          : null;
+        return {
+          nome: c.descricao,
+          status: c.status === "fechada" || venceu ? "fechada" : "aberta",
+          responderam: convites.length - faltam.length,
+          convidados: convites.length,
+          ...(faltam.length ? { faltam_responder: faltam.slice(0, 12) } : {}),
+          ...(condicoes ? { condicoes } : {}),
+          itens: linhas.slice(0, 150),
+          ...(linhas.length > 150 ? { aviso: `Mostrando 150 de ${linhas.length} itens; peça um produto ou fornecedor.` } : {}),
         };
       }),
     };
@@ -675,4 +889,4 @@ const pedidos: Ferramenta = {
   },
 };
 
-export const FERRAMENTAS_ESTOQUE: Ferramenta[] = [buscarProduto, contagens, compras, historicoPreco, cotacoes, pedidos];
+export const FERRAMENTAS_ESTOQUE: Ferramenta[] = [buscarProduto, contagens, compras, historicoPreco, cotacoes, cotacaoPrecos, pedidos];

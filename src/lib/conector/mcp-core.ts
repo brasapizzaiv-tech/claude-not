@@ -198,6 +198,7 @@ export const TITULOS: Record<string, string> = {
   compras_no_periodo: "Compras do período",
   preco_historico_produto: "Histórico de preço de um produto",
   cotacoes_recentes: "Cotações recentes",
+  cotacao_precos: "Preços cotados por fornecedor",
   pedidos_de_compra: "Pedidos de compra",
   semana_presenca_e_10: "Semana: presença e 10%",
   acerto_da_semana: "Acerto da semana",
