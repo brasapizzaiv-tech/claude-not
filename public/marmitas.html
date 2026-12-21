@@ -35,14 +35,7 @@
   .pill{display:inline-block;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:12px;color:var(--muted)}
   .pill.fil{border-color:var(--accent);color:var(--accent)}
   .pill.ok{border-color:var(--ok);color:var(--ok)}
-  .item{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
-  .item:first-child{border-top:none}
-  .item .grow{flex:1;min-width:0}.item .nome{font-weight:600}.item .meta{font-size:13px;color:var(--muted);margin-top:3px}
   .empty{color:var(--muted);text-align:center;padding:18px 0;font-size:14px}
-  .totbar{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:2px solid var(--line);font-weight:700}
-  .tabs{display:flex;gap:8px;margin-bottom:16px;overflow:auto;-webkit-overflow-scrolling:touch}
-  .tabs button{background:var(--card);border:1px solid var(--line);color:var(--muted);padding:9px 14px;font-size:14px;white-space:nowrap}
-  .tabs button.active{background:var(--accent);color:#fff;border-color:transparent}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:#1f2937;border:1px solid #1f2937;color:#fff;padding:12px 18px;border-radius:10px;box-shadow:0 8px 30px #0004;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
   .toast.show{opacity:1}.toast.err{border-color:var(--danger)}
   .hidden{display:none!important}
@@ -60,44 +53,14 @@
   .qchip .qbadge{display:inline-block;margin-left:8px;background:#fff;color:var(--accent);border-radius:999px;padding:1px 8px;font-size:13px;font-weight:700}
   .qchip .qmenos{border-left:1px solid #ffffff80;padding:10px 13px;font-size:18px;line-height:1}
   .qchip.off{opacity:.35}
-  .prod{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
-  .prod .fh{display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px}
-  .prod .ln{font-size:14px;color:var(--muted);margin-top:2px}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px}
-  .stat .n{font-size:24px;font-weight:800}.stat .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-  .cardapioLinha{margin-bottom:8px}
   .segbtns{display:flex;flex-wrap:wrap;gap:6px}
   .segbtns button{padding:8px 12px;font-size:14px;background:var(--card2);color:var(--txt);border:1px solid var(--line);font-weight:600}
   .segbtns button.on{background:var(--accent);color:#fff;border-color:transparent}
   .resultLista button{display:block;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);color:var(--txt);margin-bottom:6px;font-weight:600}
-  .modal{position:fixed;inset:0;z-index:70;background:#0009;display:flex;align-items:flex-end;justify-content:center;padding:0}
-  .modal .box{background:var(--card);border:1px solid var(--line);border-radius:16px 16px 0 0;padding:18px;width:100%;max-width:660px;max-height:90vh;overflow:auto}
   .big{font-size:20px}
   .center{text-align:center}
   a.link{color:var(--accent);cursor:pointer;text-decoration:none;font-size:14px}
-  .permgrid{display:grid;grid-template-columns:1fr;gap:6px}
-  .permgrid label{display:flex;align-items:center;gap:8px;margin:0;color:var(--txt);font-size:15px}
-  .permgrid input{width:auto}
   .aviso{background:#fff4e8;border:1px solid var(--accent2);color:#b4530a;border-radius:12px;padding:12px 14px;margin-bottom:16px;font-weight:700;text-align:center;font-size:15px}
-  /* ===== Etiqueta da impressora termica (80mm) ===== */
-  #printArea{display:none}
-  @media print{
-    html,body{margin:0;padding:0;background:#fff;color:#000}
-    body>*{display:none !important}
-    #printArea{display:block !important}
-    @page{size:80mm auto;margin:4mm}
-    .etiqueta{width:72mm;font-family:'Segoe UI',Arial,sans-serif;color:#000;padding:0 0 7mm;page-break-after:always}
-    .etiqueta:last-child{page-break-after:auto}
-    .et-conv{font-size:12px;text-align:center;border-bottom:1px dashed #000;padding-bottom:2mm;margin-bottom:2mm}
-    .et-filial{font-size:16px;font-weight:800;text-align:center;text-transform:uppercase;letter-spacing:.5px}
-    .et-nome{font-size:23px;font-weight:800;text-align:center;margin:1mm 0 2mm;line-height:1.1}
-    .et-nome span{font-size:13px;font-weight:600}
-    .et-sep{border-top:1px solid #000;margin:2mm 0}
-    .et-l{font-size:16px;margin:1.2mm 0;line-height:1.3}
-    .et-l b{font-weight:800}
-  }
-.pill.num{background:#111;color:#fff;font-weight:700}
   /* ===== Pesquisa, votação e avisos (marmitas-pesquisa.js) ===== */
   .card h2.pq-t{font-size:20px;line-height:1.25;text-transform:none;letter-spacing:0;color:var(--txt);margin:0 0 4px}
   .pq-s{margin:0 0 12px}
@@ -134,7 +97,7 @@
 <body>
 
 <!-- ============ COLABORADOR (sem senha) ============ -->
-<div id="colaboradorView" class="hidden">
+<div id="colaboradorView">
   <header>
     <img src="/kern-logo.jpg" alt="Supermercados Kern" class="klogo">
     <div style="flex:1"><h1 id="colTitulo">Faça seu pedido</h1><div class="sub" id="colSub">Convênio Kern</div></div>
@@ -184,221 +147,28 @@
       </div>
     </div>
 
-    <p class="center" style="margin-top:8px" id="pqRodape"><a class="link" href="#admin">Área administrativa</a></p>
+    <p class="center" style="margin-top:8px" id="pqRodape"><a class="link" href="/kern">Entrada do administrativo</a></p>
     </div>
   </main>
 </div>
 
-<!-- ============ LOGIN ADMIN ============ -->
-<div id="loginView" class="hidden">
-  <main style="max-width:360px">
-    <div class="center" style="margin-top:10vh"><div class="logo" style="font-size:48px">🔐</div><h1>Área administrativa</h1></div>
-    <div class="card">
-      <label>Senha</label>
-      <input type="password" id="loginSenha" placeholder="Sua senha">
-      <button class="block" onclick="fazerLogin()">Entrar</button>
-      <p id="loginErro" class="miudo hidden" style="color:var(--danger);margin-top:10px">Senha incorreta.</p>
-    </div>
-    <p class="center"><a class="link" href="#">← Voltar ao app do colaborador</a></p>
-  </main>
-</div>
-
-<!-- ============ ADMIN ============ -->
-<div id="adminView" class="hidden">
-  <header>
-    <img src="/kern-logo.jpg" alt="Supermercados Kern" class="klogo">
-    <div style="flex:1"><h1>Administração</h1><div class="sub" id="admSub">Convênio Kern</div></div>
-    <button class="ghost mini" onclick="sair()">Sair</button>
-  </header>
-  <main>
-    <div class="tabs" id="admTabs">
-      <button data-tab="dia" onclick="admAba('dia')">📋 Pedidos</button>
-      <button data-tab="cardapios" onclick="admAba('cardapios')">🍽️ Cardápios</button>
-      <button data-tab="colab" onclick="admAba('colab')">👥 Colaboradores</button>
-      <button data-tab="relatorio" onclick="admAba('relatorio')">📊 Relatório</button>
-      <button data-tab="usuarios" onclick="admAba('usuarios')">🔑 Usuários</button>
-      <button data-tab="config" onclick="admAba('config')">⚙️ Ajustes</button>
-    </div>
-
-    <!-- PEDIDOS -->
-    <section id="tab-dia" class="hidden">
-      <div class="card"><h2>Dia</h2><input type="date" id="dataDia" onchange="carregarDia()"><div class="miudo" id="diaSemanaInfo" style="margin-top:6px"></div></div>
-      <div class="card" id="cardLancar">
-        <h2>Lançar pedido (buffet)</h2>
-        <label>Colaborador (opcional — busque ou digite um nome)</label>
-        <input type="search" id="addBusca" placeholder="Buscar colaborador..." oninput="addBuscar()" autocomplete="off">
-        <div class="resultLista" id="addResultados"></div>
-        <div class="row">
-          <div><label>Nome</label><input type="text" id="addNome" placeholder="Nome"></div>
-          <div><label>Matrícula</label><input type="text" id="addMatricula" placeholder="Opcional"></div>
-        </div>
-        <label>Filial</label><div class="segbtns" id="addFiliais"></div>
-        <h3>Pratos <span class="miudo" id="addContador">(até 4 porções)</span></h3><div class="escolhas" id="addPratos"></div>
-        <h3>Proteína <span class="miudo">(opcional)</span></h3><div class="escolhas" id="addProt"></div>
-        <h3>Salada</h3><div class="escolhas" id="addSalada"></div>
-        <button class="block" onclick="lancarPedido()">Adicionar pedido</button>
-      </div>
-      <div class="card">
-        <h2>Pedidos do dia</h2>
-        <label>Filtrar por filial</label><select id="filtroFilial" onchange="renderPedidos()"></select>
-        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <button class="ghost" onclick="imprimirTodos()">🖨️ Imprimir etiquetas (todos os mostrados)</button>
-          <button class="ghost" onclick="listaConferencia()" title="Uma folha por filial, com o nº de cada marmita, pro entregador conferir na entrega">📋 Lista de conferência (por filial)</button>
-          <span id="impInfo" class="miudo"></span>
-        </div>
-        <div id="listaPedidos" style="margin-top:8px"></div>
-        <div class="totbar"><span id="totQtd">0 marmitas</span></div>
-      </div>
-      <div class="card"><h2>Resumo de produção (por filial)</h2><div id="producao"></div></div>
-    </section>
-
-    <!-- CARDAPIOS -->
-    <section id="tab-cardapios" class="hidden">
-      <div class="card">
-        <h2>Semana ativa</h2>
-        <p class="miudo">Os pedidos de segunda abrem no <b>sábado às 14h</b>, já com o cardápio da "próxima semana". Se ninguém escolher, segue a rotação (1→2→3→4→1).</p>
-        <label id="lblEstaSemana">Esta semana</label><div class="segbtns" id="ativarBtns"></div>
-        <label id="lblProxSemana" style="margin-top:10px">Próxima semana</label><div class="segbtns" id="proximaBtns"></div>
-      </div>
-      <div class="card">
-        <h2>Editar cardápio</h2>
-        <label>Semana</label><div class="segbtns" id="semSel"></div>
-        <label style="margin-top:10px">Dia</label><div class="segbtns" id="diaSel"></div>
-        <h3>Pratos (até 5)</h3><div id="cardPratos"></div>
-        <h3>Proteínas (até 2)</h3><div id="cardProteinas"></div>
-        <h3>Salada (1)</h3><div id="cardSalada"></div>
-        <button class="sec block" onclick="salvarCardapios()">Salvar cardápios</button>
-      </div>
-    </section>
-
-    <!-- COLABORADORES -->
-    <section id="tab-colab" class="hidden">
-      <div class="card">
-        <h2>Adicionar colaborador</h2>
-        <div class="row"><div><label>Nome</label><input type="text" id="colabNome"></div><div><label>Matrícula</label><input type="text" id="colabMatricula" placeholder="Opcional"></div></div>
-        <button class="sec block" onclick="addColaborador()">Adicionar</button>
-        <h3>Vários de uma vez (um nome por linha)</h3>
-        <textarea id="colabLote" placeholder="João Silva&#10;Maria Souza&#10;Pedro Alves"></textarea>
-        <button class="ghost" style="margin-top:8px" onclick="addColaboradoresLote()">Adicionar lista</button>
-      </div>
-      <div class="card"><h2>Colaboradores (<span id="colabCount">0</span>)</h2><div id="listaColab"></div></div>
-    </section>
-
-    <!-- RELATORIO -->
-    <section id="tab-relatorio" class="hidden">
-      <div class="card">
-        <h2>Período</h2>
-        <div class="segbtns" style="margin-bottom:10px">
-          <button onclick="relPeriodo(7)">Últimos 7 dias</button>
-          <button onclick="relPeriodo(15)">15 dias</button>
-          <button onclick="relPeriodo(30)">30 dias</button>
-          <button onclick="relPeriodo('mes')">Este mês</button>
-        </div>
-        <div class="row"><div><label>De</label><input type="date" id="relDe"></div><div><label>Até</label><input type="date" id="relAte"></div></div>
-        <button class="sec block" onclick="carregarRelatorio()">Pesquisar</button>
-      </div>
-      <div class="grid2" style="margin-bottom:16px">
-        <div class="stat"><div class="n" id="relQtd">0</div><div class="l">Marmitas</div></div>
-        <div class="stat"><div class="n" id="relPessoasN">0</div><div class="l">Pessoas</div></div>
-      </div>
-      <div class="card">
-        <div class="segbtns" style="margin-bottom:10px">
-          <button id="relBtnFilial" onclick="relModo('filial')">🏢 Totais por filial</button>
-          <button id="relBtnFunc" onclick="relModo('funcionario')">👤 Por funcionário</button>
-        </div>
-        <div id="relFiliais"></div>
-      </div>
-      <div class="card"><h2>Consumo</h2><div id="relConsumo"></div></div>
-      <button class="sec block" onclick="baixarCSV()">⬇️ Baixar planilha (CSV)</button>
-    </section>
-
-    <!-- USUARIOS -->
-    <section id="tab-usuarios" class="hidden">
-      <div class="card">
-        <h2 id="usuFormTitulo">Novo usuário</h2>
-        <input type="hidden" id="usuId">
-        <div class="row"><div><label>Nome</label><input type="text" id="usuNome"></div><div><label>Senha</label><input type="text" id="usuSenha" placeholder="10 ou mais, letras e números"></div></div>
-        <h3>Permissões</h3>
-        <div class="permgrid" id="usuPerms"></div>
-        <button class="sec block" onclick="salvarUsuario()">Salvar usuário</button>
-        <button class="ghost" style="margin-top:8px" onclick="limparUsuForm()">Limpar / novo</button>
-      </div>
-      <div class="card"><h2>Usuários</h2><div id="listaUsuarios"></div></div>
-    </section>
-
-    <!-- AJUSTES -->
-    <section id="tab-config" class="hidden">
-      <div class="card">
-        <h2>Dados do convênio</h2>
-        <label>Nome do convênio</label><input type="text" id="cNome">
-        <div class="row"><div><label>Abre pedido às (véspera)</label><input type="time" id="cAbertura"></div><div><label>Hora limite (dia da entrega, até 08:30)</label><input type="time" id="cLimite" max="08:30"></div></div>
-        <div class="row"><div><label>Hora de entrega</label><input type="time" id="cEntrega"></div><div></div></div>
-        <p class="miudo" style="margin-top:6px">Ex.: abre <b>14:00</b> do dia anterior e fecha <b>08:30</b> do dia da entrega.</p>
-        <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="cBloquear" style="width:auto"> Bloquear novos pedidos fora da janela (abertura → limite)</label>
-        <button class="sec block" onclick="salvarConfig()">Salvar</button>
-      </div>
-      <div class="card">
-        <h2>Dias sem marmita (feriados)</h2>
-        <p class="miudo">Nesses dias o app não recebe pedidos: pula pro próximo dia útil (o pedido de terça abre já no sábado, por exemplo) e avisa o pessoal.</p>
-        <div class="row"><div><label>Data</label><input type="date" id="bqData"></div><div><label>Motivo</label><input type="text" id="bqMotivo" placeholder="Feriado" maxlength="60"></div></div>
-        <button class="sec block" onclick="addBloqueio()">+ Bloquear dia</button>
-        <div id="listaBloqueios" style="margin-top:10px"></div>
-      </div>
-      <div class="card">
-        <h2>Filiais</h2>
-        <div id="edFiliais"></div>
-        <button class="ghost" onclick="addFilialInput()">+ Adicionar filial</button>
-        <button class="sec block" onclick="salvarFiliais()">Salvar filiais</button>
-      </div>
-    </section>
-  </main>
-</div>
-
-<!-- MODAL EDITAR PEDIDO -->
-<div id="modalEditar" class="modal hidden">
-  <div class="box">
-    <h2>Editar pedido</h2>
-    <input type="hidden" id="edId">
-    <div class="row"><div><label>Nome</label><input type="text" id="edNome"></div><div><label>Matrícula</label><input type="text" id="edMatricula"></div></div>
-    <label>Filial</label><div class="segbtns" id="edFiliaisSel"></div>
-    <h3>Pratos <span class="miudo" id="edContador">(até 4 porções)</span></h3><div class="escolhas" id="edPratos"></div>
-    <h3>Proteína</h3><div class="escolhas" id="edProt"></div>
-    <h3>Salada</h3><div class="escolhas" id="edSalada"></div>
-    <button class="block" onclick="salvarEdicao()">Salvar alterações</button>
-    <button class="ghost" style="width:100%;margin-top:8px" onclick="fecharModal()">Cancelar</button>
-  </div>
-</div>
-
-<div id="printArea"></div>
 <div id="toast" class="toast"></div>
 
+<script>
+// A administração mudou para /kern (21/12/2026): quem salvou o endereço antigo cai lá,
+// e a senha que a página antiga guardava neste aparelho é apagada.
+const foiPraLa=()=>{if(location.hash==='#admin')location.replace('/kern');};foiPraLa();addEventListener('hashchange',foiPraLa);
+try{localStorage.removeItem('marmitas_admin_senha')}catch(e){}
+</script>
 <script>if(new URLSearchParams(location.search).has('demo'))document.write('<script src="/marmitas-demo.js"><\/script>')</script>
 <script src="/marmitas-pesquisa.js"></script>
 <script>
 const $=s=>document.querySelector(s);
-const PERM_LABELS={pedidos_add:'Lançar pedidos',pedidos_edit:'Editar/remover pedidos',cardapio:'Gerenciar cardápios',relatorio:'Ver relatório',colaboradores:'Gerenciar colaboradores',ajustes:'Ajustes gerais',usuarios:'Gerenciar usuários'};
-const PERMS=Object.keys(PERM_LABELS);
-const DIA_LABEL={seg:'Seg',ter:'Ter',qua:'Qua',qui:'Qui',sex:'Sex',sab:'Sáb'};
-let SENHA=localStorage.getItem('marmitas_admin_senha')||'';
-let USER=null, CONFIG={}, CARDAPIOS={semanas:[],ativo:null}, COLABORADORES=[], USUARIOS=[], PEDIDOS_DIA=[], PUBLICO=null;
-let COL_SEL=null, ADD_SEL=null, SEM_ATUAL=null, DIA_ATUAL='seg', ULTIMO_REL=null, PUBLICO_EM=0;
-let FILIAL_COL='', FILIAL_ADD='', FILIAL_ED='';
+let PUBLICO=null, COL_SEL=null, PUBLICO_EM=0, FILIAL_COL='';
 
-function hoje(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function arr(v){return Array.isArray(v)?v:(v==null||v===''?[]:[v]);}
-function formatarData(d){if(!d)return'';const[a,m,dia]=d.split('-');return `${dia}/${m}/${a}`;}
 function toast(m,e,ms){const t=$('#toast');t.textContent=m;t.className='toast show'+(e?' err':'');setTimeout(()=>t.className='toast',ms||2600);}
-function perm(p){return USER&&(USER.permissoes||[]).includes(p);}
-
-async function api(path,opts={}){
-  opts.headers=Object.assign({'Content-Type':'application/json','X-Senha':SENHA},opts.headers||{});
-  const r=await fetch(path,opts);
-  const txt=await r.text();const data=txt?JSON.parse(txt):null;
-  if(r.status===401){sair();throw new Error('Sessão expirada');}
-  if(!r.ok)throw new Error((data&&data.erro)||('Erro '+r.status));
-  return data;
-}
 
 /* ===== montagem reutilizável ===== */
 // Pratos com QUANTIDADE (06/10/2026): cada toque soma uma porção, o "−" tira
@@ -438,21 +208,9 @@ function lerMontagem(pre){
   return {pratos,proteina:pr?pr.value:'',salada:(cs&&cs.checked)?(cs.dataset.nome||'Salada'):''};
 }
 function segFiliais(containerId,onPick,current){
-  const fs=arr(CONFIG.filiais||(PUBLICO&&PUBLICO.filiais));
+  const fs=arr(PUBLICO&&PUBLICO.filiais);
   $('#'+containerId).innerHTML=fs.map(f=>`<button class="${f===current?'on':''}" onclick="${onPick}('${escapeHtml(f).replace(/'/g,"\\'")}')">${escapeHtml(f)}</button>`).join('');
 }
-
-/* ===================== ROTEAMENTO ===================== */
-function rotear(){
-  if(location.hash==='#admin'){ mostrar('adminGate'); iniciarAdmin(); }
-  else { mostrar('colaborador'); iniciarColaborador(); }
-}
-function mostrar(qual){
-  $('#colaboradorView').classList.toggle('hidden',qual!=='colaborador');
-  $('#loginView').classList.toggle('hidden',qual!=='login');
-  $('#adminView').classList.toggle('hidden',qual!=='admin');
-}
-window.addEventListener('hashchange',rotear);
 
 /* ===================== COLABORADOR ===================== */
 function fmtDiaBR(iso){
@@ -490,7 +248,7 @@ async function iniciarColaborador(){
 // Página que ficou aberta (celular no bolso) e voltou: se o dia ou o cardápio
 // mudaram nesse meio tempo, recarrega em vez de deixar mandar pedido velho.
 document.addEventListener('visibilitychange',async()=>{
-  if(document.visibilityState!=='visible'||location.hash==='#admin'||!PUBLICO||(window.PQ&&PQ.ocupado())) return;
+  if(document.visibilityState!=='visible'||!PUBLICO||(window.PQ&&PQ.ocupado())) return;
   if(Date.now()-PUBLICO_EM<60000) return;
   try{
     const r=await fetch('/api/marmitas/publico',{cache:'no-store'}); if(!r.ok) return;
@@ -553,441 +311,7 @@ async function colConfirmar(){
   }catch(e){ toast(e.message,true,e.recarregar?7000:2600); if(e.recarregar) setTimeout(iniciarColaborador,1500); }
 }
 
-/* ===================== ADMIN ===================== */
-async function iniciarAdmin(){
-  let cfg; try{ cfg=await (await fetch('/api/marmitas/config')).json(); }catch(e){ cfg={precisaLogin:false}; }
-  if(cfg.precisaLogin && !SENHA){
-    // Login unificado: se já está logado no sistema (dono), entra sem senha.
-    try{ const r=await (await fetch('/api/marmitas/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:''})})).json();
-      if(r.ok){ USER={nome:r.nome,permissoes:r.permissoes||[]}; return abrirAdmin(); } }catch(e){}
-    return mostrarLogin();
-  }
-  // valida senha (ou modo aberto)
-  try{
-    const r=await (await fetch('/api/marmitas/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:SENHA})})).json();
-    if(!r.ok){ SENHA=''; localStorage.removeItem('marmitas_admin_senha'); return mostrarLogin(); }
-    // Entrou pelo login do sistema, mas a senha guardada aqui estava velha: apaga.
-    if(r.esquecerSenha){ SENHA=''; localStorage.removeItem('marmitas_admin_senha'); }
-    USER={nome:r.nome,permissoes:r.permissoes||[]};
-  }catch(e){ return mostrarLogin(); }
-  abrirAdmin();
-}
-function mostrarLogin(){ mostrar('login'); $('#loginSenha').focus(); }
-async function fazerLogin(){
-  const s=$('#loginSenha').value;
-  const r=await (await fetch('/api/marmitas/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:s})})).json();
-  if(r.ok){ SENHA=s; localStorage.setItem('marmitas_admin_senha',s); USER={nome:r.nome,permissoes:r.permissoes||[]}; $('#loginErro').classList.add('hidden'); abrirAdmin(); }
-  else { const el=$('#loginErro'); if(r.erro) el.textContent=r.erro; el.classList.remove('hidden'); }
-}
-$('#loginSenha')?.addEventListener('keydown',e=>{if(e.key==='Enter')fazerLogin();});
-function sair(){ SENHA='';USER=null;localStorage.removeItem('marmitas_admin_senha'); location.hash=''; }
-
-async function abrirAdmin(){
-  mostrar('admin');
-  CONFIG=await (await fetch('/api/marmitas/config')).json();
-  $('#admSub').textContent='Convênio '+(CONFIG.nomeConvenio||'Kern')+' · '+(USER.nome||'');
-  // mostra abas conforme permissao
-  const tabsPerm={dia:true,cardapios:perm('cardapio'),colab:perm('colaboradores'),relatorio:perm('relatorio'),usuarios:perm('usuarios'),config:perm('ajustes')};
-  document.querySelectorAll('#admTabs button').forEach(b=>b.classList.toggle('hidden',!tabsPerm[b.dataset.tab]));
-  $('#cardLancar').classList.toggle('hidden',!perm('pedidos_add'));
-  // primeira aba visivel
-  const primeira=[...document.querySelectorAll('#admTabs button')].find(b=>!b.classList.contains('hidden'));
-  admAba(primeira?primeira.dataset.tab:'dia');
-}
-function admAba(nome){
-  document.querySelectorAll('#admTabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===nome));
-  ['dia','cardapios','colab','relatorio','usuarios','config'].forEach(t=>$('#tab-'+t).classList.toggle('hidden',t!==nome));
-  if(nome==='dia'){ $('#dataDia').value=$('#dataDia').value||hoje(); if(perm('pedidos_add'))garantirColaboradores(); carregarDia(); if(IMPRESSORA===null) carregarImpressora(); }
-  if(nome==='cardapios') carregarCardapios();
-  if(nome==='colab') carregarColaboradores();
-  if(nome==='relatorio'){ if(!$('#relDe').value) relPeriodo(7); else carregarRelatorio(); }
-  if(nome==='usuarios') carregarUsuarios();
-  if(nome==='config') carregarConfigForm();
-}
-
-/* ---- PEDIDOS (admin) ---- */
-async function carregarDia(){
-  const data=$('#dataDia').value||hoje();
-  try{
-    const card=await api('/api/marmitas/cardapio?data='+data);
-    window.CARD_DIA={pratos:arr(card.pratos),proteinas:arr(card.proteinas),salada:card.salada||''};
-    $('#diaSemanaInfo').innerHTML=(card.bloqueio?`<b style="color:var(--danger)">🚫 Dia sem marmita: ${escapeHtml(card.bloqueio)}</b> · `:'')+(card.semana?`Cardápio: ${escapeHtml(card.semana)}`+(window.CARD_DIA.pratos.length?'':' — sem pratos cadastrados neste dia'):'');
-    if(perm('pedidos_add')){ segFiliais('addFiliais','addPickFilial',FILIAL_ADD); renderMontagem('add',window.CARD_DIA,null); }
-    // filtro filial
-    const fs=arr(CONFIG.filiais); const ff=$('#filtroFilial');const at=ff.value;
-    ff.innerHTML='<option value="">Todas as filiais</option>'+fs.map(f=>`<option>${escapeHtml(f)}</option>`).join(''); if(at)ff.value=at;
-    PEDIDOS_DIA=arr(await api('/api/marmitas/pedidos?data='+data)); PEDIDOS_DIA.forEach(p=>{ p.pratos=arr(p.pratos); p.salada=(p.salada===true||p.salada===1)?'Salada':(p.salada||''); });
-    renderPedidos(); renderProducao();
-  }catch(e){ toast(e.message,true); }
-}
-// Só os pedidos do dia, sem refazer o resto da tela (não apaga o formulário
-// de lançar pedido pela metade). Devolve quantos pedidos novos apareceram.
-// A tela do admin fica aberta horas: sem isso, "Imprimir todos" mandava a lista
-// de quando a tela abriu (15/10/2026: pedido das 08:29 ficou fora da impressão
-// das 08:41 da Matriz).
-async function atualizarPedidosDia(){
-  const data=$('#dataDia').value||hoje();
-  const antes=new Set(PEDIDOS_DIA.map(p=>p.id));
-  const lista=arr(await api('/api/marmitas/pedidos?data='+data)); lista.forEach(p=>{ p.pratos=arr(p.pratos); p.salada=(p.salada===true||p.salada===1)?'Salada':(p.salada||''); });
-  if(($('#dataDia').value||hoje())!==data) return 0;
-  PEDIDOS_DIA=lista; renderPedidos(); renderProducao();
-  return antes.size?lista.filter(p=>!antes.has(p.id)).length:0;
-}
-function telaPedidosAberta(){ return location.hash==='#admin'&&USER&&document.visibilityState==='visible'&&$('#tab-dia')&&!$('#tab-dia').classList.contains('hidden'); }
-async function recargaPedidos(){
-  if(!telaPedidosAberta()) return;
-  try{ const n=await atualizarPedidosDia(); if(n) toast(n===1?'Entrou 1 pedido novo':`Entraram ${n} pedidos novos`,false,5000); }catch(e){}
-}
-setInterval(recargaPedidos,60000);
-document.addEventListener('visibilitychange',recargaPedidos);
-function addBuscar(){
-  const q=($('#addBusca').value||'').toLowerCase().trim();
-  if(!q){ $('#addResultados').innerHTML=''; return; }
-  const lista=arr(COLABORADORES).filter(c=>c.nome.toLowerCase().includes(q)).slice(0,8);
-  $('#addResultados').innerHTML=lista.map(c=>`<button onclick="addPickColab('${c.id}')">${escapeHtml(c.nome)}${c.matricula?' · '+escapeHtml(c.matricula):''}</button>`).join('');
-}
-async function garantirColaboradores(){ if(!COLABORADORES.length){ try{ COLABORADORES=arr(await api('/api/marmitas/colaboradores')); }catch(e){} } }
-function addPickColab(id){ const c=arr(COLABORADORES).find(x=>x.id===id); if(!c)return; ADD_SEL=c; $('#addNome').value=c.nome; $('#addMatricula').value=c.matricula||''; $('#addBusca').value=c.nome; $('#addResultados').innerHTML=''; }
-function addPickFilial(f){ FILIAL_ADD=f; segFiliais('addFiliais','addPickFilial',f); }
-async function lancarPedido(){
-  const nome=$('#addNome').value.trim();
-  if(!nome) return toast('Informe o nome',true);
-  if(!FILIAL_ADD) return toast('Escolha a filial',true);
-  const m=lerMontagem('add'); if(m.pratos.length<1) return toast('Escolha pelo menos 1 prato',true);
-  const body={data:$('#dataDia').value,filial:FILIAL_ADD,cliente:nome,matricula:$('#addMatricula').value.trim(),pratos:m.pratos,proteina:m.proteina,salada:m.salada};
-  if(ADD_SEL&&ADD_SEL.nome===nome) body.colaboradorId=ADD_SEL.id;
-  try{ await api('/api/marmitas/pedidos',{method:'POST',body:JSON.stringify(body)});
-    $('#addNome').value='';$('#addMatricula').value='';$('#addBusca').value='';ADD_SEL=null;
-    renderMontagem('add',window.CARD_DIA,null); toast('Pedido adicionado ✓'); carregarDia();
-  }catch(e){ toast(e.message,true); }
-}
-function descPedido(p){const pratos=arr(p.pratos);let h='';if(pratos.length){h+='<div><b>Pratos:</b></div>'+agruparPratos(pratos).map(g=>`<div style="padding-left:10px">- ${g.q>1?g.q+'× ':''}${escapeHtml(g.nome)}</div>`).join('');}if(p.proteina)h+=`<div><b>Proteína:</b> ${escapeHtml(p.proteina)}</div>`;h+=`<div><b>Salada:</b> ${p.salada?escapeHtml(p.salada):'Não'}</div>`;return h;}
-// Itens do pedido que não estão no cardápio do dia (pedido feito com a tela
-// desatualizada ou cardápio trocado depois) — destaca pra conferir antes de imprimir.
-function foraDoCardapio(p){
-  const c=window.CARD_DIA; if(!c||!c.pratos.length) return [];
-  const n=s=>String(s).trim().toLowerCase();
-  const pr=new Set(c.pratos.map(n)), pt=new Set(c.proteinas.map(n));
-  const fora=[...new Set(arr(p.pratos))].filter(x=>!pr.has(n(x)));
-  if(p.proteina&&!pt.has(n(p.proteina))) fora.push(p.proteina);
-  return fora;
-}
-function renderPedidos(){
-  const filtro=$('#filtroFilial').value;
-  const lista=filtro?PEDIDOS_DIA.filter(p=>p.filial===filtro):PEDIDOS_DIA;
-  const el=$('#listaPedidos');
-  const podeEdit=perm('pedidos_edit');
-  const nFora=lista.filter(p=>foraDoCardapio(p).length).length;
-  el.innerHTML = (nFora?`<div class="aviso">⚠ ${nFora} pedido(s) com itens fora do cardápio do dia — confira antes de imprimir.</div>`:'')+(lista.length===0?'<div class="empty">Nenhum pedido'+(filtro?' nesta filial':'')+'.</div>':lista.map(p=>{const fora=foraDoCardapio(p);return `<div class="item">
-    <div class="grow"><div class="nome">${p.numero!=null?`<span class="pill num">nº ${p.numero}</span> `:''}${escapeHtml(p.cliente)} ${p.matricula?`<span class="pill">${escapeHtml(p.matricula)}</span>`:''} <span class="pill fil">${escapeHtml(p.filial)}</span> ${p.origem==='colaborador'?'<span class="pill ok">app</span>':''} ${fora.length?`<span class="pill" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b">⚠ fora do cardápio: ${escapeHtml(fora.join(', '))}</span>`:''}</div>
-    <div class="meta">${descPedido(p)}</div></div>
-    <button class="ghost mini" onclick="imprimirPedido('${p.id}')" title="Imprimir etiqueta">🖨️</button>
-    ${podeEdit?`<button class="ghost mini" onclick="abrirEdicao('${p.id}')">✎</button><button class="danger mini" onclick="removerPedido('${p.id}')">✕</button>`:''}
-  </div>`;}).join(''));
-  const q=lista.length;$('#totQtd').textContent=q+(q===1?' marmita':' marmitas')+(filtro?'':' (todas)');
-}
-function contar(lista,fn){const m={};lista.forEach(p=>{arr(fn(p)).forEach(k=>{if(k)m[k]=(m[k]||0)+1;});});return m;}
-function renderProducao(){
-  const el=$('#producao');
-  if(PEDIDOS_DIA.length===0){el.innerHTML='<div class="empty">Sem pedidos.</div>';return;}
-  const filiais=[];PEDIDOS_DIA.forEach(p=>{if(!filiais.includes(p.filial))filiais.push(p.filial);});
-  el.innerHTML=filiais.map(f=>{const ped=PEDIDOS_DIA.filter(p=>p.filial===f);const pratos=contar(ped,p=>p.pratos);const prot=contar(ped,p=>p.proteina);const sal=contar(ped,p=>p.salada);const totSal=ped.filter(p=>p.salada).length;
-    const ln=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v}× ${escapeHtml(k)}`).join(' · ')||'—';
-    return `<div class="prod"><div class="fh"><span>${escapeHtml(f)}</span><span>${ped.length} marmita(s)</span></div><div class="ln"><b>Pratos:</b> ${ln(pratos)}</div><div class="ln"><b>Proteínas:</b> ${ln(prot)}</div><div class="ln"><b>Saladas (${totSal}):</b> ${ln(sal)}</div></div>`;
-  }).join('');
-}
-async function removerPedido(id){ if(!confirm('Remover este pedido?'))return; try{ await api('/api/marmitas/pedidos?id='+id,{method:'DELETE'}); toast('Removido'); carregarDia(); }catch(e){ toast(e.message,true); } }
-
-/* ---- impressão de etiquetas (impressora térmica 80mm) ---- */
-function etiquetaHTML(p){
-  const data=formatarData($('#dataDia').value||hoje());
-  const pratosHtml=agruparPratos(p.pratos).map(g=>`<div class="et-l" style="padding-left:10px">- ${g.q>1?g.q+'× ':''}${escapeHtml(g.nome)}</div>`).join('');
-  return `<div class="etiqueta">
-    <div class="et-conv">${escapeHtml(CONFIG.nomeConvenio||'Kern')} · ${data}${CONFIG.horaEntrega?(' · entrega '+escapeHtml(CONFIG.horaEntrega)):''}</div>
-    <div class="et-filial">${escapeHtml(p.filial)}${p.numero!=null?` · Nº ${p.numero}`:''}</div>
-    <div class="et-nome">${escapeHtml(p.cliente)} ${p.matricula?`<span>${escapeHtml(p.matricula)}</span>`:''}</div>
-    <div class="et-sep"></div>
-    <div class="et-l"><b>Pratos:</b></div>
-    ${pratosHtml}
-    ${p.proteina?`<div class="et-l"><b>Proteína:</b> ${escapeHtml(p.proteina)}</div>`:''}
-    <div class="et-l"><b>Salada:</b> ${p.salada?escapeHtml(p.salada):'Não'}</div>
-  </div>`;
-}
-/* ---- lista de conferência por filial (A4, pro entregador) ----
-   Uma folha por filial, pedidos em ordem de número (o mesmo nº que sai na
-   etiqueta), com quadradinho pra marcar na entrega. Abre numa aba nova e
-   chama a impressão do navegador. */
-async function listaConferencia(){
-  const w=window.open('','_blank'); if(!w){ toast('O navegador bloqueou a janela. Libere pop-ups pra este site.',true); return; }
-  w.document.write('<p style="font-family:Arial;padding:20px">Atualizando a lista…</p>');
-  try{ await atualizarPedidosDia(); }catch(e){ w.close(); toast('Não consegui atualizar a lista: '+e.message,true); return; }
-  const f=$('#filtroFilial').value; const base=f?PEDIDOS_DIA.filter(p=>p.filial===f):PEDIDOS_DIA;
-  if(!base.length){ w.close(); toast('Nenhum pedido pra listar',true); return; }
-  const dataIso=$('#dataDia').value||hoje(); const data=formatarData(dataIso);
-  const dia=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'][new Date(dataIso+'T12:00:00').getDay()];
-  const filiais=[]; base.forEach(p=>{ if(!filiais.includes(p.filial)) filiais.push(p.filial); }); filiais.sort((a,b)=>a.localeCompare(b));
-  const conv=escapeHtml(CONFIG.nomeConvenio||'Kern');
-  const paginas=filiais.map(fil=>{
-    const ped=base.filter(p=>p.filial===fil).sort((a,b)=>(a.numero||9999)-(b.numero||9999)||a.cliente.localeCompare(b.cliente));
-    const linhas=ped.map(p=>`<tr><td class="n">${p.numero!=null?p.numero:'—'}</td><td>${escapeHtml(p.cliente)}</td><td>${escapeHtml(p.matricula||'')}</td><td class="d">${escapeHtml(textoPratos(p.pratos))}${p.proteina?' · '+escapeHtml(p.proteina):''}${p.salada?' · salada':''}</td><td class="c">☐</td></tr>`).join('');
-    return `<section><h1>${conv} · ${escapeHtml(fil)}</h1><div class="sub">${data} (${dia})${CONFIG.horaEntrega?' · entrega '+escapeHtml(CONFIG.horaEntrega):''} · <b>${ped.length} marmita${ped.length===1?'':'s'}</b></div>
-      <table><thead><tr><th class="n">Nº</th><th>Nome</th><th>Matrícula</th><th>Marmita</th><th class="c">Entregue</th></tr></thead><tbody>${linhas}</tbody></table>
-      <div class="ass">Conferido por: ____________________________ &nbsp;&nbsp; Recebido por: ____________________________</div></section>`;
-  }).join('');
-  const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Conferência de marmitas · ${data}</title><style>
-    body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0;padding:12mm}
-    section{page-break-after:always} section:last-child{page-break-after:auto}
-    h1{font-size:20px;margin:0 0 2px} .sub{font-size:13px;color:#333;margin-bottom:10px}
-    table{width:100%;border-collapse:collapse;font-size:13px} th,td{border:1px solid #000;padding:5px 6px;text-align:left;vertical-align:top}
-    th{background:#eee} td.n,th.n{width:34px;text-align:center;font-weight:bold;font-size:15px} td.c,th.c{width:64px;text-align:center;font-size:18px} td.d{color:#333;font-size:12px}
-    .ass{margin-top:16px;font-size:12px} @media print{body{padding:8mm}}
-  </style></head><body>${paginas}<scr${""}ipt>window.onload=function(){window.print();}</scr${""}ipt></body></html>`;
-  w.document.open(); w.document.write(html); w.document.close();
-}
-function imprimirEtiquetas(lista){
-  if(!lista||!lista.length){ toast('Nada para imprimir',true); return; }
-  $('#printArea').innerHTML = lista.map(etiquetaHTML).join('');
-  window.print();
-}
-// Impressora de etiquetas (Elgin) marcada pras marmitas na Central de Impressões.
-// Com ela, o botão manda pra fila e o agente imprime sozinho; sem ela, cai na
-// impressão pelo navegador (80mm) de antes.
-let IMPRESSORA=null;
-async function carregarImpressora(){
-  try{ IMPRESSORA=await api('/api/marmitas/impressora'); }catch(e){ IMPRESSORA=null; }
-  const el=$('#impInfo'); if(!el) return;
-  el.innerHTML = (IMPRESSORA&&IMPRESSORA.ok)
-    ? `→ sai direto na <b>${escapeHtml(IMPRESSORA.nome)}</b> · <a class="link" onclick="imprimirTodos(true)">imprimir pelo navegador</a>`
-    : 'impressão pelo navegador (nenhuma impressora marcada pras marmitas na Central de Impressões)';
-}
-async function enviarImpressao(lista){
-  if(!lista||!lista.length){ toast('Nada para imprimir',true); return; }
-  try{
-    const r=await api('/api/marmitas/imprimir',{method:'POST',body:JSON.stringify({ids:lista.map(p=>p.id)})});
-    toast(`${r.quantidade} etiqueta(s) enviada(s) pra ${r.impressora} 🖨️`);
-  }catch(e){ toast(e.message,true); }
-}
-function imprimirPedido(id){ const p=PEDIDOS_DIA.find(x=>x.id===id); if(!p) return; if(IMPRESSORA&&IMPRESSORA.ok) enviarImpressao([p]); else imprimirEtiquetas([p]); }
-async function imprimirTodos(navegador){
-  let novos=0;
-  try{ novos=await atualizarPedidosDia(); }catch(e){ toast('Não consegui atualizar a lista: '+e.message,true); return; }
-  const f=$('#filtroFilial').value; const lista=f?PEDIDOS_DIA.filter(p=>p.filial===f):PEDIDOS_DIA;
-  const aviso=novos?`\n\n(Lista atualizada agora: entrou ${novos} pedido${novos===1?'':'s'} novo${novos===1?'':'s'} desde que a tela abriu.)`:'';
-  if(!navegador&&IMPRESSORA&&IMPRESSORA.ok){ if(confirm(`Imprimir ${lista.length} etiqueta(s) na ${IMPRESSORA.nome}?${aviso}`)) enviarImpressao(lista); }
-  else imprimirEtiquetas(lista);
-}
-
-/* editar pedido (modal) */
-function abrirEdicao(id){
-  const p=PEDIDOS_DIA.find(x=>x.id===id); if(!p)return;
-  $('#edId').value=id; $('#edNome').value=p.cliente; $('#edMatricula').value=p.matricula||'';
-  FILIAL_ED=p.filial; segFiliais('edFiliaisSel','edPickFilial',p.filial);
-  renderMontagem('ed',window.CARD_DIA&&arr(window.CARD_DIA.pratos).length?window.CARD_DIA:{pratos:arr(p.pratos),proteinas:p.proteina?[p.proteina]:[],salada:p.salada?'Salada':''},{pratos:arr(p.pratos),proteina:p.proteina||'',salada:!!p.salada});
-  $('#modalEditar').classList.remove('hidden');
-}
-function edPickFilial(f){ FILIAL_ED=f; segFiliais('edFiliaisSel','edPickFilial',f); }
-function fecharModal(){ $('#modalEditar').classList.add('hidden'); }
-async function salvarEdicao(){
-  const id=$('#edId').value;const m=lerMontagem('ed');
-  if(!FILIAL_ED)return toast('Escolha a filial',true);
-  if(m.pratos.length<1)return toast('Pelo menos 1 prato',true);
-  try{ await api('/api/marmitas/pedidos?id='+id,{method:'PUT',body:JSON.stringify({filial:FILIAL_ED,cliente:$('#edNome').value.trim(),matricula:$('#edMatricula').value.trim(),pratos:m.pratos,proteina:m.proteina,salada:m.salada})});
-    fecharModal(); toast('Pedido atualizado ✓'); carregarDia();
-  }catch(e){ toast(e.message,true); }
-}
-
-/* ---- CARDAPIOS ---- */
-async function carregarCardapios(){
-  try{ CARDAPIOS=await api('/api/marmitas/cardapios'); }catch(e){ toast(e.message,true); return; }
-  CARDAPIOS.semanas=arr(CARDAPIOS.semanas); CARDAPIOS.programacao=CARDAPIOS.programacao||{};
-  renderCardapios();
-}
-function fmtCurto(iso){ if(!iso)return''; const [y,m,d]=iso.split('-'); return `${d}/${m}`; }
-function renderCardapios(){
-  const esta=CARDAPIOS.estaSemana||{}, prox=CARDAPIOS.proximaSemana||{};
-  const per=s=>s.inicio?` (seg ${fmtCurto(s.inicio)} a sáb ${fmtCurto(s.fim)})`:'';
-  $('#lblEstaSemana').textContent='Esta semana'+per(esta);
-  $('#lblProxSemana').textContent='Próxima semana'+per(prox);
-  const btns=(alvo)=>CARDAPIOS.semanas.map(s=>`<button class="${s.id===alvo.id?'on':''}" onclick="definirSemana('${alvo.inicio}','${s.id}')">${escapeHtml(s.nome)}${s.id===alvo.id?(alvo.programada?' ✓':' ✓ (rotação)'):''}</button>`).join('');
-  $('#ativarBtns').innerHTML=btns(esta);
-  $('#proximaBtns').innerHTML=btns(prox);
-  // Editor abre na semana do próximo dia de entrega (sábado/domingo → próxima semana).
-  if(SEM_ATUAL===null){ const dow=new Date().getDay(); const id=(dow===6||dow===0)?prox.id:esta.id; const i=CARDAPIOS.semanas.findIndex(s=>s.id===id); SEM_ATUAL=i>=0?i:0; }
-  $('#semSel').innerHTML=CARDAPIOS.semanas.map((s,i)=>{const tag=s.id===esta.id?' · atual':(s.id===prox.id?' · próxima':'');return `<button class="${i===SEM_ATUAL?'on':''}" onclick="selSemana(${i})">${escapeHtml(s.nome)}${tag}</button>`;}).join('');
-  $('#diaSel').innerHTML=Object.keys(DIA_LABEL).map(d=>`<button class="${d===DIA_ATUAL?'on':''}" onclick="selDia('${d}')">${DIA_LABEL[d]}</button>`).join('');
-  montarEditorDia();
-}
-// Trocar de semana/dia guarda o que foi digitado (antes recarregava do servidor e perdia o dia não salvo).
-function selSemana(i){ aplicarEditorNaMemoria(); SEM_ATUAL=i; renderCardapios(); }
-function selDia(d){ aplicarEditorNaMemoria(); DIA_ATUAL=d; renderCardapios(); }
-function montarEditorDia(){
-  const dia=(CARDAPIOS.semanas[SEM_ATUAL]&&CARDAPIOS.semanas[SEM_ATUAL].dias[DIA_ATUAL])||{pratos:[],proteinas:[],salada:''};
-  const linhas=(cont,vals,n,ph)=>{ $('#'+cont).innerHTML=''; for(let i=0;i<n;i++){const d=document.createElement('div');d.className='cardapioLinha';d.innerHTML=`<input type="text" placeholder="${ph} ${i+1}" value="${escapeHtml(arr(vals)[i]||'')}">`;$('#'+cont).appendChild(d);} };
-  linhas('cardPratos',dia.pratos,5,'Prato'); linhas('cardProteinas',dia.proteinas,2,'Proteína');
-  $('#cardSalada').innerHTML=`<div class="cardapioLinha"><input type="text" placeholder="Ex: Salada de folhas" value="${escapeHtml(dia.salada||'')}"></div>`;
-}
-function lerEditorDia(){
-  const vals=sel=>[...document.querySelectorAll(sel+' input')].map(i=>i.value.trim()).filter(Boolean);
-  return {pratos:vals('#cardPratos').slice(0,5),proteinas:vals('#cardProteinas').slice(0,2),salada:(vals('#cardSalada')[0]||'')};
-}
-function aplicarEditorNaMemoria(){ if(CARDAPIOS.semanas[SEM_ATUAL]){ CARDAPIOS.semanas[SEM_ATUAL].dias[DIA_ATUAL]=lerEditorDia(); } }
-async function salvarCardapios(){
-  aplicarEditorNaMemoria();
-  try{ await api('/api/marmitas/cardapios',{method:'POST',body:JSON.stringify({semanas:CARDAPIOS.semanas,programacao:CARDAPIOS.programacao||{}})}); toast('Cardápios salvos ✓'); carregarCardapios(); }
-  catch(e){ toast(e.message,true); }
-}
-// Define qual semana do cadastro vale a partir da segunda `desde` (esta ou a próxima).
-async function definirSemana(desde,id){
-  aplicarEditorNaMemoria();
-  const programacao=Object.assign({},CARDAPIOS.programacao||{}); programacao[desde]=id;
-  try{ await api('/api/marmitas/cardapios',{method:'POST',body:JSON.stringify({semanas:CARDAPIOS.semanas,programacao})}); toast('Semana definida ✓'); carregarCardapios(); }
-  catch(e){ toast(e.message,true); }
-}
-
-/* ---- COLABORADORES ---- */
-async function carregarColaboradores(){
-  COLABORADORES=arr(await api('/api/marmitas/colaboradores'));
-  $('#colabCount').textContent=COLABORADORES.length;
-  $('#listaColab').innerHTML=COLABORADORES.length?COLABORADORES.map(c=>`<div class="item"><div class="grow"><div class="nome">${escapeHtml(c.nome)} ${c.matricula?`<span class="pill">${escapeHtml(c.matricula)}</span>`:''}</div></div><button class="danger mini" onclick="removerColab('${c.id}')">✕</button></div>`).join(''):'<div class="empty">Nenhum colaborador ainda.</div>';
-}
-async function addColaborador(){
-  const nome=$('#colabNome').value.trim(); if(!nome)return toast('Informe o nome',true);
-  try{ await api('/api/marmitas/colaboradores',{method:'POST',body:JSON.stringify({nome,matricula:$('#colabMatricula').value.trim()})}); $('#colabNome').value='';$('#colabMatricula').value=''; toast('Adicionado ✓'); carregarColaboradores(); }catch(e){ toast(e.message,true); }
-}
-async function addColaboradoresLote(){
-  const linhas=$('#colabLote').value.split('\n').map(s=>s.trim()).filter(Boolean); if(!linhas.length)return;
-  try{ await api('/api/marmitas/colaboradores',{method:'POST',body:JSON.stringify({lote:linhas})}); $('#colabLote').value=''; toast(linhas.length+' adicionados ✓'); carregarColaboradores(); }catch(e){ toast(e.message,true); }
-}
-async function removerColab(id){ if(!confirm('Remover colaborador?'))return; try{ await api('/api/marmitas/colaboradores?id='+id,{method:'DELETE'}); carregarColaboradores(); }catch(e){ toast(e.message,true); } }
-
-/* ---- RELATORIO ---- */
-function relPeriodo(p){
-  const ate=new Date();let de=new Date();
-  if(p==='mes'){ de=new Date(ate.getFullYear(),ate.getMonth(),1); }
-  else de.setDate(ate.getDate()-(p-1));
-  const fmt=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-  $('#relDe').value=fmt(de);$('#relAte').value=fmt(ate); carregarRelatorio();
-}
-async function carregarRelatorio(){
-  const de=$('#relDe').value,ate=$('#relAte').value; if(!de||!ate)return;
-  try{
-    const r=await api(`/api/marmitas/relatorio?de=${de}&ate=${ate}`);
-    r.porFilial=arr(r.porFilial).map(f=>Object.assign({},f,{porPessoa:arr(f.porPessoa)}));
-    r.consumo=r.consumo||{};r.consumo.pratos=arr(r.consumo.pratos);r.consumo.proteinas=arr(r.consumo.proteinas);r.consumo.saladas=arr(r.consumo.saladas);
-    ULTIMO_REL=r;
-    let tp=0;r.porFilial.forEach(f=>tp+=f.porPessoa.length);
-    $('#relQtd').textContent=r.quantidadeTotal||0;$('#relPessoasN').textContent=tp;
-    renderRel();
-    const c=r.consumo,bl=(t,a)=>`<div class="ln"><b>${t}:</b> ${a.length?a.map(x=>`${x.quantidade}× ${escapeHtml(x.nome)}`).join(' · '):'—'}</div>`;
-    $('#relConsumo').innerHTML=`<div class="prod">${bl('Pratos',c.pratos)}${bl('Proteínas',c.proteinas)}${bl('Saladas',c.saladas)}</div>`;
-  }catch(e){ toast(e.message,true); }
-}
-let REL_MODO='filial';
-function relModo(m){ REL_MODO=m; renderRel(); }
-function renderRel(){
-  const r=ULTIMO_REL; if(!r)return;
-  $('#relBtnFilial').classList.toggle('sec',REL_MODO==='filial');
-  $('#relBtnFunc').classList.toggle('sec',REL_MODO==='funcionario');
-  const fil=arr(r.porFilial);
-  if(!fil.length){ $('#relFiliais').innerHTML='<div class="empty">Sem pedidos no período.</div>'; return; }
-  if(REL_MODO==='filial'){
-    // Só os totais por filial (sem detalhar pessoas).
-    const total=fil.reduce((s,f)=>s+(f.quantidade||0),0);
-    $('#relFiliais').innerHTML=`<div class="prod">${fil.map(f=>`<div class="item"><div class="grow"><div class="nome">🏢 ${escapeHtml(f.filial)}</div></div><div class="nome">${f.quantidade} marmita(s)</div></div>`).join('')}<div class="fh" style="margin-top:6px"><span>TOTAL</span><span>${total} marmita(s)</span></div></div>`;
-  } else {
-    // Um por funcionário (soma entre filiais), em ordem alfabética.
-    const pes=new Map();
-    fil.forEach(f=>arr(f.porPessoa).forEach(p=>{
-      const k=(p.cliente+'||'+(p.matricula||'')).toLowerCase();
-      if(!pes.has(k)) pes.set(k,{cliente:p.cliente,matricula:p.matricula||'',filiais:new Set(),qtd:0});
-      const o=pes.get(k); o.qtd+=(p.quantidade||0); o.filiais.add(f.filial);
-    }));
-    const lst=[...pes.values()].sort((a,b)=>a.cliente.localeCompare(b.cliente,'pt-BR'));
-    const total=lst.reduce((s,x)=>s+x.qtd,0);
-    $('#relFiliais').innerHTML=`<div class="prod">${lst.map(o=>`<div class="item"><div class="grow"><div class="nome">${escapeHtml(o.cliente)} ${o.matricula?`<span class="pill">${escapeHtml(o.matricula)}</span>`:''}</div><div class="meta">${[...o.filiais].map(escapeHtml).join(', ')}</div></div><div class="nome">${o.qtd}</div></div>`).join('')}<div class="fh" style="margin-top:6px"><span>TOTAL (${lst.length} funcionário(s))</span><span>${total} marmita(s)</span></div></div>`;
-  }
-}
-function baixarCSV(){
-  if(!ULTIMO_REL)return;
-  const filiais=arr(ULTIMO_REL.porFilial).map(f=>f.filial);
-  // Uma linha por funcion\u00e1rio, com a quantidade em cada filial (colunas).
-  const pessoas=new Map();
-  arr(ULTIMO_REL.porFilial).forEach(f=>arr(f.porPessoa).forEach(p=>{
-    const k=p.cliente+'||'+(p.matricula||'');
-    if(!pessoas.has(k)) pessoas.set(k,{cliente:p.cliente,matricula:p.matricula||'',porFilial:{},total:0});
-    const o=pessoas.get(k);
-    o.porFilial[f.filial]=(o.porFilial[f.filial]||0)+(p.quantidade||0);
-    o.total+=(p.quantidade||0);
-  }));
-  const linhas=[['Funcionario','Matricula',...filiais,'Total']];
-  const totFilial={}; let totGeral=0;
-  [...pessoas.values()].sort((a,b)=>a.cliente.localeCompare(b.cliente)).forEach(o=>{
-    const row=[o.cliente,o.matricula];
-    filiais.forEach(fl=>{ const q=o.porFilial[fl]||0; row.push(q||''); totFilial[fl]=(totFilial[fl]||0)+q; });
-    row.push(o.total); totGeral+=o.total; linhas.push(row);
-  });
-  linhas.push([]);
-  linhas.push(['TOTAL','',...filiais.map(fl=>totFilial[fl]||0),totGeral]);
-  const csv='\ufeff'+linhas.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(';')).join('\r\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`marmitas-${ULTIMO_REL.de}_a_${ULTIMO_REL.ate}.csv`;a.click();
-}
-
-/* ---- USUARIOS ---- */
-async function carregarUsuarios(){
-  USUARIOS=arr(await api('/api/marmitas/usuarios'));
-  $('#usuPerms').innerHTML=PERMS.map(p=>`<label><input type="checkbox" value="${p}"> ${PERM_LABELS[p]}</label>`).join('');
-  $('#listaUsuarios').innerHTML=USUARIOS.length?USUARIOS.map(u=>`<div class="item"><div class="grow"><div class="nome">${escapeHtml(u.nome)}</div><div class="meta">${arr(u.permissoes).map(p=>PERM_LABELS[p]||p).join(', ')||'sem permissões'}</div></div><button class="ghost mini" onclick="editarUsuario('${u.id}')">✎</button><button class="danger mini" onclick="removerUsuario('${u.id}')">✕</button></div>`).join(''):'<div class="empty">Nenhum usuário. No modo aberto, quem acessa é administrador — crie ao menos um usuário para proteger.</div>';
-}
-function editarUsuario(id){
-  const u=USUARIOS.find(x=>x.id===id);if(!u)return;
-  $('#usuFormTitulo').textContent='Editar usuário';$('#usuId').value=u.id;$('#usuNome').value=u.nome;$('#usuSenha').value='';$('#usuSenha').placeholder='(deixe em branco p/ manter)';
-  document.querySelectorAll('#usuPerms input').forEach(c=>c.checked=arr(u.permissoes).includes(c.value));
-}
-function limparUsuForm(){ $('#usuFormTitulo').textContent='Novo usuário';$('#usuId').value='';$('#usuNome').value='';$('#usuSenha').value='';$('#usuSenha').placeholder='10 ou mais, letras e números';document.querySelectorAll('#usuPerms input').forEach(c=>c.checked=false); }
-async function salvarUsuario(){
-  const nome=$('#usuNome').value.trim();if(!nome)return toast('Informe o nome',true);
-  const permissoes=[...document.querySelectorAll('#usuPerms input:checked')].map(c=>c.value);
-  const body={nome,senha:$('#usuSenha').value.trim(),permissoes};if($('#usuId').value)body.id=$('#usuId').value;
-  try{ await api('/api/marmitas/usuarios',{method:'POST',body:JSON.stringify(body)}); toast('Usuário salvo ✓'); limparUsuForm(); carregarUsuarios(); }catch(e){ toast(e.message,true); }
-}
-async function removerUsuario(id){ if(!confirm('Remover usuário?'))return; try{ await api('/api/marmitas/usuarios?id='+id,{method:'DELETE'}); carregarUsuarios(); }catch(e){ toast(e.message,true); } }
-
-/* ---- AJUSTES ---- */
-async function carregarConfigForm(){
-  CONFIG=await (await fetch('/api/marmitas/config')).json();
-  $('#cNome').value=CONFIG.nomeConvenio||'';$('#cAbertura').value=CONFIG.horaAbertura||'14:00';$('#cLimite').value=CONFIG.horaLimite||'';$('#cEntrega').value=CONFIG.horaEntrega||'';
-  $('#cBloquear').checked = CONFIG.bloquearAposLimite!==false;
-  const el=$('#edFiliais');el.innerHTML='';arr(CONFIG.filiais).forEach(f=>addFilialInput(f));
-  carregarBloqueios();
-}
-/* ---- DIAS SEM MARMITA (feriados) ---- */
-async function carregarBloqueios(){
-  let lista=[]; try{ lista=arr(await api('/api/marmitas/bloqueios')); }catch(e){ toast(e.message,true); return; }
-  const h=hoje();
-  $('#listaBloqueios').innerHTML = lista.length===0 ? '<div class="empty">Nenhum dia bloqueado.</div>' :
-    lista.map(b=>`<div class="item"><div class="grow"><div class="nome">🚫 ${fmtDiaBR(b.data)}${b.data<h?' <span class="miudo">(passado)</span>':''}</div><div class="meta">${escapeHtml(b.motivo||'')}</div></div><button class="danger mini" onclick="removerBloqueio('${b.data}')">✕</button></div>`).join('');
-}
-async function addBloqueio(){
-  const data=$('#bqData').value; if(!data) return toast('Escolha a data',true);
-  try{ await api('/api/marmitas/bloqueios',{method:'POST',body:JSON.stringify({data,motivo:$('#bqMotivo').value.trim()})}); $('#bqData').value=''; $('#bqMotivo').value=''; toast('Dia bloqueado ✓'); carregarBloqueios(); }
-  catch(e){ toast(e.message,true); }
-}
-async function removerBloqueio(data){
-  try{ await api('/api/marmitas/bloqueios?data='+data,{method:'DELETE'}); toast('Liberado'); carregarBloqueios(); }catch(e){ toast(e.message,true); }
-}
-function addFilialInput(nome){ const el=$('#edFiliais');const d=document.createElement('div');d.className='cardapioLinha';d.style.display='flex';d.style.gap='8px';d.innerHTML=`<input type="text" placeholder="Nome da filial" value="${escapeHtml(typeof nome==='string'?nome:'')}"><button class="danger mini" onclick="this.parentElement.remove()">✕</button>`;el.appendChild(d); }
-async function salvarConfig(){
-  try{ await api('/api/marmitas/config',{method:'POST',body:JSON.stringify({nomeConvenio:$('#cNome').value.trim(),horaAbertura:$('#cAbertura').value,horaLimite:$('#cLimite').value,horaEntrega:$('#cEntrega').value,bloquearAposLimite:$('#cBloquear').checked})}); CONFIG.nomeConvenio=$('#cNome').value.trim(); $('#admSub').textContent='Convênio '+(CONFIG.nomeConvenio||'Kern')+' · '+(USER.nome||''); toast('Salvo ✓'); }catch(e){ toast(e.message,true); }
-}
-async function salvarFiliais(){
-  const filiais=[...document.querySelectorAll('#edFiliais input')].map(i=>i.value.trim()).filter(Boolean); if(!filiais.length)return toast('Pelo menos 1 filial',true);
-  try{ await api('/api/marmitas/config',{method:'POST',body:JSON.stringify({filiais})}); CONFIG.filiais=filiais; toast('Filiais salvas ✓'); }catch(e){ toast(e.message,true); }
-}
-
-/* CONFIG precisa carregar colaboradores para o lançar-admin */
-async function bootAdminExtra(){ await garantirColaboradores(); }
-
-rotear();
+iniciarColaborador();
 </script>
 </body>
 </html>

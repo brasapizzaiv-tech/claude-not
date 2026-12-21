@@ -12,7 +12,6 @@ const PODE: [string, string, string][] = [
   ["colaboradores", "Adicionar e excluir funcionários", "funcionários"],
   ["relatorio", "Relatório e planilha", "relatório"],
 ];
-const DO_BRASA = ["pedidos_edit", "cardapio", "ajustes", "usuarios"];
 
 async function copiar(texto: string, avisa: (t: string, erro?: boolean) => void, oque: string) {
   try {
@@ -55,14 +54,12 @@ export function AcessosKern({ endereco }: { endereco: string }) {
       </div>
       <div className="mt-2">
         {!dados ? <Esperando erro={erro} tentar={recarregar} /> : dados.length === 0 ? <p className="py-4 text-sm text-texto-suave">Ninguém ainda. Crie uma senha e mande com o endereço acima.</p> : dados.map((a) => {
-          const tudo = a.permissoes.some((p) => DO_BRASA.includes(p));
           return (
             <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-borda py-3 last:border-0">
               <div className="min-w-0 flex-1 basis-52 text-sm">
                 <b className="font-semibold">{a.nome}</b>
                 <div className="text-texto-suave">Vê os pedidos{PODE.filter(([k]) => a.permissoes.includes(k)).map(([, , t]) => `, ${t}`).join("")}</div>
                 <div className="text-[13px] text-texto-suave">{entrou(a.entrou)}</div>
-                {tudo && <span className="pilula pilula-aviso mt-1 !whitespace-normal">senha antiga: na página antiga ela muda tudo</span>}
               </div>
               <div className="flex gap-1.5">
                 <button type="button" className="btn-mini" onClick={() => setAberto(a)}>Mudar</button>

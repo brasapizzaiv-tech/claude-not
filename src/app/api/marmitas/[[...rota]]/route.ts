@@ -9,12 +9,12 @@ import {
 import { extrasPublico, rotaPesquisa } from "@/lib/kern-publico";
 import { cardapiosExtra, podeLancarDoKern, rotaAdmin, salvarCardapios } from "@/lib/kern-admin";
 import { acessoDoKern, acessoDoPainel, entrarNoKern, lerUsos, marcarUso, PERMISSOES, sairDoKern, type AcessoKern } from "@/lib/kern-acesso";
-import { gerarSenha, hashSenha, senhaBate, senhaEmTexto, impressao } from "@/lib/marmitas-senha";
+import { gerarSenha, hashSenha, senhaBate, senhaEmTexto } from "@/lib/marmitas-senha";
 import { problemaDaSenha } from "@/lib/kern-senha";
 import { registrarErro } from "@/lib/saude";
 
 // Sistema de Marmitas portado do Worker Cloudflare para Next.js + Supabase.
-// Mantém o mesmo contrato de API e a mesma autenticação (cabeçalho X-Senha).
+// Quem administra entra pelo painel (login do sistema) ou por /kern (cookie).
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -48,23 +48,9 @@ async function contarErro(db: Db, ip: string) {
   await db.rpc("mkt_login_erro", { p_ip: ip });
 }
 
-// Senha já conferida nesta instância (não roda o scrypt a cada chamada). Vale
-// só enquanto o hash guardado do usuário for o mesmo: senha trocada em outra
-// instância invalida sozinha.
-const conferidas = new Map<string, { id: string; hash: string; ate: number }>();
-
-function daMemoria(cfg: Cfg, senha: string) {
-  const c = conferidas.get(impressao(senha));
-  if (!c || c.ate < Date.now()) return null;
-  const u = cfg.usuarios.find((x) => x.id === c.id);
-  return u && u.senha === c.hash ? u : null;
-}
-
 /** Confere a senha. Senha antiga em texto vira hash no primeiro acerto. */
 async function usuarioDaSenha(db: Db, cfg: Cfg, senha: string) {
   if (!senha) return null;
-  const lembrado = daMemoria(cfg, senha);
-  if (lembrado) return lembrado;
   const u = cfg.usuarios.find((x) => senhaBate(x.senha, senha));
   if (!u) return null;
   let hash = u.senha;
@@ -80,13 +66,11 @@ async function usuarioDaSenha(db: Db, cfg: Cfg, senha: string) {
       await setCfg(db, "usuarios", JSON.stringify(atual));
     }
   }
-  conferidas.set(impressao(senha), { id: u.id, hash, ate: Date.now() + 10 * 60 * 1000 });
   return { ...u, senha: hash };
 }
 
-// Três jeitos de entrar: a tela do painel (login do sistema), a entrada do
-// convênio (/kern, cookie) e a página antiga (senha no cabeçalho). As telas novas
-// dizem qual é em x-entrada: assim o dono logado testa o /kern vendo só o que o
+// Dois jeitos de entrar: a tela do painel (login do sistema) e a entrada do
+// convênio (/kern, cookie). A tela diz qual é em x-entrada: assim o dono logado testa o /kern vendo só o que o
 // convênio vê.
 async function resolveUsuario(db: Db, cfg: Cfg, req: NextRequest): Promise<(AcessoKern & { doKern?: boolean }) | null> {
   const entrada = req.headers.get("x-entrada");
@@ -96,21 +80,6 @@ async function resolveUsuario(db: Db, cfg: Cfg, req: NextRequest): Promise<(Aces
     if (u?.id) await marcarUso(db, u.id, cfg.usuarios.map((x) => x.id));
     return u ? { ...u, doKern: true } : null;
   }
-  const senha = req.headers.get("x-senha") || "";
-  if (senha) {
-    const lembrado = daMemoria(cfg, senha);
-    if (lembrado) return { id: lembrado.id, nome: lembrado.nome, permissoes: lembrado.permissoes || [] };
-  }
-  // Quem está logado no sistema entra antes de qualquer trava: uma senha velha
-  // guardada no navegador dele não pode travar o restaurante.
-  const doPainel = await acessoDoPainel();
-  if (doPainel) return doPainel;
-  if (!senha) return null;
-  const ip = ipDe(req);
-  if (await travado(db, ip)) return null;
-  const u = await usuarioDaSenha(db, cfg, senha);
-  if (u) return { id: u.id, nome: u.nome, permissoes: u.permissoes || [] };
-  await contarErro(db, ip);
   return null;
 }
 const pode = (u: { permissoes: string[] } | null, p: string) => !!(u && (u.permissoes || []).includes(p));
@@ -234,26 +203,7 @@ async function handle(req: NextRequest, rota: string[]) {
   const extra = await rotaPesquisa(db, cfg, path, method, url, body);
   if (extra) return extra;
 
-  // ===== LOGIN =====
-  if (path === "/api/login" && method === "POST") {
-    const ip = ipDe(req);
-    const senha = String(body?.senha || "");
-    if (senha) {
-      const lembrado = daMemoria(cfg, senha);
-      if (lembrado) return json({ ok: true, nome: lembrado.nome, permissoes: lembrado.permissoes || [] });
-    }
-    // Quem está logado no sistema entra sem depender da senha; se a senha guardada
-    // no navegador estiver velha, a página apaga (esquecerSenha).
-    const doPainel = await acessoDoPainel();
-    if (doPainel) return json({ ok: true, nome: doPainel.nome, permissoes: doPainel.permissoes, ...(senha ? { esquecerSenha: true } : {}) });
-    if (senha) {
-      if (await travado(db, ip)) return json({ ok: false, erro: "Muitas tentativas erradas. Espere 15 minutos e tente de novo." }, 429);
-      const u = await usuarioDaSenha(db, cfg, senha);
-      if (u) return json({ ok: true, nome: u.nome, permissoes: u.permissoes || [] });
-      await contarErro(db, ip);
-    }
-    return json({ ok: false });
-  }
+  // ===== ENTRADA =====
   // Entrada do administrativo do convênio (/kern): a mesma senha e a mesma trava,
   // mas o que fica no aparelho é um cookie que a página não consegue ler.
   if (path === "/api/entrar" && method === "POST") {
@@ -346,7 +296,6 @@ async function handle(req: NextRequest, rota: string[]) {
     if (lista.some((u) => senhaBate(u.senha, nova))) return erro("Essa senha não pode ser usada. Escolha outra.");
     eu.senha = hashSenha(nova);
     await setCfg(db, "usuarios", JSON.stringify(lista));
-    conferidas.clear();
     await entrarNoKern(eu);
     return json({ ok: true });
   }
@@ -360,30 +309,25 @@ async function handle(req: NextRequest, rota: string[]) {
     if (method === "POST") {
       const lista = cfg.usuarios.slice();
       const nome = String(body?.nome || "").trim();
-      // gerar: o sistema cria a senha e mostra uma vez só (telas novas).
-      const senha = body?.gerar ? gerarSenha() : String(body?.senha || "").trim();
+      // A senha é sempre o sistema que cria, e aparece uma vez só.
+      const senha = body?.gerar ? gerarSenha() : "";
       const permissoes = (Array.isArray(body?.permissoes) ? body.permissoes : []).filter((p: string) => PERMISSOES.includes(p));
       if (!nome) return erro("Escreva o nome de quem vai usar");
-      // Senha escolhida à mão segue as regras e é guardada como hash (SEC-06).
-      const fraca = senha && !body?.gerar ? problemaDaSenha(senha, nome) : null;
-      if (fraca) return erro(fraca);
-      if (senha && lista.some((u) => u.id !== body?.id && senhaBate(u.senha, senha))) return erro("Essa senha já é de outro usuário. Escolha outra.");
+      if (senha && lista.some((u) => u.id !== body?.id && senhaBate(u.senha, senha))) return erro("Não deu certo. Tente gerar de novo.");
       if (body?.id) {
         const i = lista.findIndex((u) => u.id === body.id);
         if (i < 0) return erro("Esse acesso não existe mais. Recarregue a página.");
         lista[i] = { ...lista[i], nome, permissoes, senha: senha ? hashSenha(senha) : lista[i].senha };
       } else {
-        if (!senha) return erro("Informe a senha do novo usuario");
+        if (!senha) return erro("Gere a senha para criar o acesso.");
         lista.push({ id: novoId(), nome, senha: hashSenha(senha), permissoes });
       }
-      conferidas.clear();
       await setCfg(db, "usuarios", JSON.stringify(lista));
       return json({ ok: true, ...(body?.gerar ? { senha } : {}) });
     }
     if (method === "DELETE") {
       const id = url.searchParams.get("id");
       await setCfg(db, "usuarios", JSON.stringify(cfg.usuarios.filter((u) => u.id !== id)));
-      conferidas.clear();
       return json({ ok: true });
     }
   }

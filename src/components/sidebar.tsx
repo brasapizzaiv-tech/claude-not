@@ -254,7 +254,7 @@ export function Sidebar({
       itens: [
         ...so(has("reservas"), { href: "/reservas", label: "Reservas", icon: "agenda", aviso: reservasNovas || undefined }),
         ...so(has("cardapio_dia"), { href: "/cardapio-do-dia", label: "Cardápio do dia", icon: "salao" }),
-        ...so(empresaTem(modulos, "delivery"), { href: "/marmitas", label: "Marmitas (convênio)", icon: "marmita", external: true }),
+        ...so(has("delivery"), { href: "/delivery/kern", label: "Marmitas do Kern", icon: "marmita" }),
       ],
     },
     {

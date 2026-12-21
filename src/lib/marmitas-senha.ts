@@ -1,4 +1,4 @@
-import { scryptSync, randomBytes, randomInt, timingSafeEqual, createHash, createHmac } from "node:crypto";
+import { scryptSync, randomBytes, randomInt, timingSafeEqual, createHmac } from "node:crypto";
 
 // Senhas do app das marmitas (auditoria SEC-06). Antes ficavam em texto no
 // mkt_config. Agora: "s1:<sal>:<hash>" com scrypt. A senha antiga em texto
@@ -26,10 +26,6 @@ export function senhaBate(guardada: string, digitada: string): boolean {
 }
 
 export const senhaEmTexto = (guardada: string) => !!guardada && !guardada.startsWith("s1:");
-
-// Chave curta (não reversível) pra guardar em memória qual senha já conferiu,
-// e não rodar o scrypt a cada chamada do painel.
-export const impressao = (senha: string) => createHash("sha256").update("marmitas:" + senha).digest("hex");
 
 // ----- Entrada do administrativo do convênio (/kern) -----
 // O cookie leva quem é, até quando vale e uma assinatura feita também com a

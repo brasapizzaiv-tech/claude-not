@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
 import { BotaoAcao } from "@/components/enviar";
 import { Dialogos } from "@/components/dialogo";
@@ -44,6 +45,7 @@ function Formulario() {
         {erro && <p role="alert" className="w-full rounded-controle bg-urgente-fundo px-3 py-2 text-left text-sm text-urgente-texto">{erro}</p>}
         <button type="submit" disabled={indo} aria-busy={indo || undefined} className="btn-principal w-full">{indo ? <Icone nome="esperando" tamanho={18} className="animate-spin" titulo="Entrando" /> : "Entrar"}</button>
         <p className="text-sm text-texto-suave">Perdeu a senha? Peça outra para o Brasa. Para pedir a sua marmita, use o <a href="/marmitas" className="link">pedido de marmitas</a>.</p>
+        <p className="text-sm text-texto-suave">É da equipe do Brasa? Abra <Link href="/delivery/kern" prefetch={false} className="link">pelo sistema</Link>.</p>
       </form>
     </main>
   );
