@@ -4,8 +4,6 @@ import { scryptSync, randomBytes, randomInt, timingSafeEqual, createHash, create
 // mkt_config. Agora: "s1:<sal>:<hash>" com scrypt. A senha antiga em texto
 // continua entrando uma vez e é trocada pelo hash no mesmo login.
 
-export const SENHA_MIN = 6;
-
 export function hashSenha(senha: string): string {
   const sal = randomBytes(16).toString("hex");
   const h = scryptSync(senha, sal, 32, { N: 4096 }).toString("hex");

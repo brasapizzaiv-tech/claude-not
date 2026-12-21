@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 const S = await import("../src/lib/marmitas-senha.ts");
 const K = await import("../src/lib/kern-painel.ts");
+const P = await import("../src/lib/kern-senha.ts");
 
 const ana = { id: "u1", nome: "Exemplo", senha: S.hashSenha("amora-uva-1234") };
 const ped = (x) => ({ id: "1", data: "2026-12-21", numero: 1, filial: "Matriz", colaboradorId: "", cliente: "Pessoa Exemplo", matricula: "", pratos: ["Arroz"], proteina: "", salada: "", origem: null, ...x });
@@ -24,8 +25,16 @@ test("sessão: cookie mexido ou estranho não entra nem quebra", () => {
 });
 test("senha gerada: fácil de ditar, com o tamanho mínimo e diferente a cada vez", () => {
   const v = Array.from({ length: 50 }, S.gerarSenha);
-  for (const s of v) { assert.match(s, /^[a-z]+-[a-z]+-\d{4}$/); assert.ok(s.length >= S.SENHA_MIN); }
+  for (const s of v) { assert.match(s, /^[a-z]+-[a-z]+-\d{4}$/); assert.ok(s.length >= P.SENHA_ESCOLHIDA_MIN); }
   assert.ok(new Set(v).size > 45);
+});
+
+test("senha escolhida: recusa as fáceis", () => {
+  for (const s of ["", "12345678", "1234567890", "abcdefghij", "abc123", "aaaaaaaaaa1", "qwerty9281x", "zx1q2w3e4r", "ab12ab12ab12", "supermercadokern7", "K3rn-lojas-77", "m4rmit4-boas-7", "minhasenha82", "mariana-rh-82", "sosletrasaqui", "8203917465", "9876-gatoverde", "          a1"]) assert.ok(P.problemaDaSenha(s, "Mariana do RH"), s);
+  assert.match(P.problemaDaSenha("curta1", "RH"), /10 caracteres/);
+});
+test("senha escolhida: aceita as boas, com acento, espaço e nome curto", () => {
+  for (const s of ["girassol-ponte-82", "três gatos na lua 7", "Caderno&Verde47", "banana-roxa-58"]) assert.equal(P.problemaDaSenha(s, "Ana RH"), null, s);
 });
 
 test("pratos repetidos viram porções, sem separar por maiúscula", () => {

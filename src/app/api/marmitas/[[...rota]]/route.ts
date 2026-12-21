@@ -9,7 +9,8 @@ import {
 import { extrasPublico, rotaPesquisa } from "@/lib/kern-publico";
 import { cardapiosExtra, podeLancarDoKern, rotaAdmin, salvarCardapios } from "@/lib/kern-admin";
 import { acessoDoKern, acessoDoPainel, entrarNoKern, lerUsos, marcarUso, PERMISSOES, sairDoKern, type AcessoKern } from "@/lib/kern-acesso";
-import { gerarSenha, hashSenha, senhaBate, senhaEmTexto, impressao, SENHA_MIN } from "@/lib/marmitas-senha";
+import { gerarSenha, hashSenha, senhaBate, senhaEmTexto, impressao } from "@/lib/marmitas-senha";
+import { problemaDaSenha } from "@/lib/kern-senha";
 import { registrarErro } from "@/lib/saude";
 
 // Sistema de Marmitas portado do Worker Cloudflare para Next.js + Supabase.
@@ -322,6 +323,34 @@ async function handle(req: NextRequest, rota: string[]) {
     return json({ ok: true });
   }
 
+  // O administrativo do convênio troca a própria senha. A troca derruba os outros
+  // aparelhos que usavam a antiga; este continua dentro com o cookie novo.
+  if (path === "/api/senha" && method === "POST") {
+    if (!user.doKern) return erro("Troque a senha em Ajustes.", 403);
+    const ip = ipDe(req), nova = String(body?.nova || "").trim();
+    if (await travado(db, ip)) return erro("Muitas tentativas erradas. Espere 15 minutos e tente de novo.", 429);
+    // Relê a lista na hora de gravar, para não passar por cima de uma mudança do dono.
+    const { data, error } = await db.from("mkt_config").select("valor").eq("chave", "usuarios").maybeSingle();
+    if (error) throw new Error(error.message);
+    const lista = parseLista((data as { valor?: string } | null)?.valor ?? "[]") as unknown as Cfg["usuarios"];
+    const eu = lista.find((u) => u.id === user.id);
+    if (!eu) return erro("Acesso negado.", 401);
+    if (!senhaBate(eu.senha, String(body?.atual || "").trim())) {
+      await contarErro(db, ip);
+      return erro("A senha de hoje está errada. Confira e tente de novo.", 403);
+    }
+    const fraca = problemaDaSenha(nova, eu.nome);
+    if (fraca) return erro(fraca);
+    if (senhaBate(eu.senha, nova)) return erro("Essa já é a sua senha. Escolha outra.");
+    // Sem dizer o motivo: contar que existe entregaria a senha de outra pessoa.
+    if (lista.some((u) => senhaBate(u.senha, nova))) return erro("Essa senha não pode ser usada. Escolha outra.");
+    eu.senha = hashSenha(nova);
+    await setCfg(db, "usuarios", JSON.stringify(lista));
+    conferidas.clear();
+    await entrarNoKern(eu);
+    return json({ ok: true });
+  }
+
   if (path === "/api/usuarios") {
     if (!pode(user, "usuarios")) return erro("Só o dono cria e troca senhas.", 403);
     if (method === "GET") {
@@ -335,8 +364,9 @@ async function handle(req: NextRequest, rota: string[]) {
       const senha = body?.gerar ? gerarSenha() : String(body?.senha || "").trim();
       const permissoes = (Array.isArray(body?.permissoes) ? body.permissoes : []).filter((p: string) => PERMISSOES.includes(p));
       if (!nome) return erro("Escreva o nome de quem vai usar");
-      // Senha nova com pelo menos 6 caracteres e guardada como hash (SEC-06).
-      if (senha && senha.length < SENHA_MIN) return erro(`A senha precisa ter pelo menos ${SENHA_MIN} caracteres.`);
+      // Senha escolhida à mão segue as regras e é guardada como hash (SEC-06).
+      const fraca = senha && !body?.gerar ? problemaDaSenha(senha, nome) : null;
+      if (fraca) return erro(fraca);
       if (senha && lista.some((u) => u.id !== body?.id && senhaBate(u.senha, senha))) return erro("Essa senha já é de outro usuário. Escolha outra.");
       if (body?.id) {
         const i = lista.findIndex((u) => u.id === body.id);

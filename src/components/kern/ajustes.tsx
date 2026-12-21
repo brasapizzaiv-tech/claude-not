@@ -85,11 +85,11 @@ function AcessoLateral({ a, endereco, fechar }: { a: Acesso | null; endereco: st
   const [senha, setSenha] = useState<string | null>(null);
 
   if (senha) {
-    const texto = `Marmitas do Kern\nEndereço: https://${endereco}\nSenha: ${senha}`;
+    const texto = `Marmitas do Kern\nEndereço: https://${endereco}\nSenha: ${senha}\nDepois de entrar, você pode escolher outra em "Trocar senha".`;
     return (
       <Lateral titulo={`Senha de ${nome}`} fechar={fechar}>
         <div className="rounded-controle bg-destaque p-5"><div className="rotulo !text-texto-marca-pilula">Senha</div><div className="font-numero text-2xl font-bold break-words select-all">{senha}</div></div>
-        <p className="text-sm">Copie agora: depois de fechar, ela não aparece mais. Se perder, é só gerar outra.</p>
+        <p className="text-sm">Copie agora: depois de fechar, ela não aparece mais. Se perder, é só gerar outra. A pessoa também pode trocar por uma dela depois de entrar.</p>
         <BotaoAcao className="btn-principal" aoClicar={() => copiar(texto, avisa, "Endereço e senha")}><Icone nome="copiar" tamanho={18} /> Copiar endereço e senha</BotaoAcao>
         <BotaoAcao className="btn-mini min-h-[46px]" aoClicar={() => copiar(senha, avisa, "Senha")}>Copiar só a senha</BotaoAcao>
       </Lateral>

@@ -317,7 +317,7 @@
       <div class="card">
         <h2 id="usuFormTitulo">Novo usuário</h2>
         <input type="hidden" id="usuId">
-        <div class="row"><div><label>Nome</label><input type="text" id="usuNome"></div><div><label>Senha</label><input type="text" id="usuSenha" placeholder="mínimo 6 caracteres"></div></div>
+        <div class="row"><div><label>Nome</label><input type="text" id="usuNome"></div><div><label>Senha</label><input type="text" id="usuSenha" placeholder="10 ou mais, letras e números"></div></div>
         <h3>Permissões</h3>
         <div class="permgrid" id="usuPerms"></div>
         <button class="sec block" onclick="salvarUsuario()">Salvar usuário</button>
@@ -943,7 +943,7 @@ function editarUsuario(id){
   $('#usuFormTitulo').textContent='Editar usuário';$('#usuId').value=u.id;$('#usuNome').value=u.nome;$('#usuSenha').value='';$('#usuSenha').placeholder='(deixe em branco p/ manter)';
   document.querySelectorAll('#usuPerms input').forEach(c=>c.checked=arr(u.permissoes).includes(c.value));
 }
-function limparUsuForm(){ $('#usuFormTitulo').textContent='Novo usuário';$('#usuId').value='';$('#usuNome').value='';$('#usuSenha').value='';$('#usuSenha').placeholder='mínimo 6 caracteres';document.querySelectorAll('#usuPerms input').forEach(c=>c.checked=false); }
+function limparUsuForm(){ $('#usuFormTitulo').textContent='Novo usuário';$('#usuId').value='';$('#usuNome').value='';$('#usuSenha').value='';$('#usuSenha').placeholder='10 ou mais, letras e números';document.querySelectorAll('#usuPerms input').forEach(c=>c.checked=false); }
 async function salvarUsuario(){
   const nome=$('#usuNome').value.trim();if(!nome)return toast('Informe o nome',true);
   const permissoes=[...document.querySelectorAll('#usuPerms input:checked')].map(c=>c.value);
