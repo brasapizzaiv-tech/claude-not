@@ -62,6 +62,8 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/api/entrega/") ||
     // Idem pro app Motelli Equipe (código de entrada e "é sistema nosso?").
     path.startsWith("/api/equipe/") ||
+    // Código da empresa no aplicativo Motelli Marmitas (só devolve o link público)
+    path.startsWith("/api/convenio/") ||
     path.startsWith("/garcom") ||
     path.startsWith("/folga/") ||
     path.startsWith("/marmitas") ||

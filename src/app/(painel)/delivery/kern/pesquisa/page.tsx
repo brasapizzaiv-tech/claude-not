@@ -212,7 +212,7 @@ export default async function PesquisaKernPage({ searchParams }: { searchParams:
         <section className="cartao min-w-0 p-5">
           <h2 className={TITULO}>Ajustes</h2>
           <p className="mt-0.5 text-sm text-texto-suave">
-            {celulares === 0 ? "Nenhum funcionário da Kern ligou os avisos no celular ainda." : `${n(celulares, "funcionário da Kern ligou", "funcionários da Kern ligaram")} os avisos no celular.`} O aviso de pedidos abertos sai às {cfg.horaAbertura}.
+            {celulares === 0 ? "Os avisos para a Kern saem pelo aplicativo Motelli Marmitas. Ninguém ligou ainda." : `${n(celulares, "funcionário da Kern ligou", "funcionários da Kern ligaram")} os avisos no celular.`} O aviso de pedidos abertos sai às {cfg.horaAbertura}.
           </p>
           <Ajustes pesquisa={opc.pesquisa} errada={opc.errada} minutos={opc.minutosFecha} limite={cfg.horaLimite} equipe={[...equipe].map(([id, nome]) => ({ id, nome, marcado: opc.avisar.includes(id) })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))} />
         </section>

@@ -2,10 +2,9 @@ import { after, NextResponse } from "next/server";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { agoraBR, parseLista, type Cfg } from "@/lib/marmitas-regras";
 import { ERRADAS, FIM_ERRADA, erradaAberta, lerAvaliacao, lerErrada, lerVoto, marmitaParaAvaliar, type Opcao } from "@/lib/kern-pesquisa";
-import { chaveVapid, lerOpcoesKern } from "@/lib/kern-avisos";
+import { lerOpcoesKern } from "@/lib/kern-avisos";
 import { guardarFotoErrada } from "@/lib/kern-foto";
-import { chavesValidas, enderecoDeAviso } from "@/lib/web-push";
-import { notificarColaboradores } from "@/lib/push";
+import { notificarColaboradores, pushConfigurado } from "@/lib/push";
 import { registrarErro } from "@/lib/saude";
 
 // Parte aberta (sem senha) da pesquisa e dos avisos do app da Kern. A pessoa
@@ -38,16 +37,16 @@ export async function extrasPublico(db: Db, cfg: Cfg) {
     const ag = agoraBR();
     const o = await lerOpcoesKern(db);
     if (!o.empresaId) return {};
-    const [v, chave, { count }] = await Promise.all([
+    const [v, { count }] = await Promise.all([
       votacaoAberta(db, ag.data),
-      chaveVapid(db, o.empresaId),
       db.from("mkt_pedidos").select("id", { count: "exact", head: true }).eq("data", ag.data),
     ]);
     return {
       pesquisa: o.pesquisa,
       errada: o.errada && (count ?? 0) > 0 && erradaAberta(ag, cfg.horaEntrega),
       votacao: v ? { id: v.id, ate: v.ate } : null,
-      avisos: chave ? { chave: chave.publica, minutos: o.minutosFecha } : null,
+      // Só o aplicativo mostra: página aberta no navegador não recebe aviso.
+      avisos: pushConfigurado() ? { minutos: o.minutosFecha } : null,
     };
   } catch (e) {
     await registrarErro("marmitas:pesquisa", e);
@@ -149,11 +148,11 @@ export async function rotaPesquisa(db: Db, cfg: Cfg, path: string, method: strin
   if (path === "/api/publico/avisos" && method === "POST") {
     const c = pessoa(body?.colaboradorId);
     if (!c) return erro("Nome não encontrado na lista", 404);
-    const d = { endereco: String(body?.endereco ?? ""), p256dh: String(body?.p256dh ?? ""), auth: String(body?.auth ?? "") };
-    if (!enderecoDeAviso(d.endereco) || !chavesValidas(d)) return erro("Este navegador não aceita avisos. Abra pelo Chrome.");
+    const token = String(body?.token ?? "");
+    if (!/^[\w:.-]{20,500}$/.test(token)) return erro("O celular não entregou o endereço dos avisos. Feche o aplicativo, abra de novo e tente outra vez.");
     const o = await lerOpcoesKern(db);
     if (!o.empresaId) return erro("Avisos indisponíveis agora.", 503);
-    const { error } = await db.from("mkt_dispositivos").upsert({ empresa_id: o.empresaId, colaborador_id: c.id, ...d, avisa_abrir: body?.abrir !== false, avisa_fechar: body?.fechar !== false, visto_em: new Date().toISOString() }, { onConflict: "endereco" });
+    const { error } = await db.from("mkt_dispositivos").upsert({ empresa_id: o.empresaId, colaborador_id: c.id, token, plataforma: body?.plataforma === "ios" ? "ios" : "android", avisa_abrir: body?.abrir !== false, avisa_fechar: body?.fechar !== false, visto_em: new Date().toISOString() }, { onConflict: "token" });
     if (error) throw new Error(`gravar celular: ${error.message}`);
     const { data: dela } = await db.from("mkt_dispositivos").select("id").eq("colaborador_id", c.id).order("visto_em", { ascending: false }).limit(50);
     const sobra = (dela ?? []).slice(MAX_CELULARES).map((x) => x.id as string);
@@ -161,7 +160,7 @@ export async function rotaPesquisa(db: Db, cfg: Cfg, path: string, method: strin
     return json({ ok: true });
   }
   if (path === "/api/publico/avisos/desligar" && method === "POST") {
-    const { error } = await db.from("mkt_dispositivos").delete().eq("endereco", String(body?.endereco ?? ""));
+    const { error } = await db.from("mkt_dispositivos").delete().eq("token", String(body?.token ?? ""));
     if (error) throw new Error(`desligar avisos: ${error.message}`);
     return json({ ok: true });
   }

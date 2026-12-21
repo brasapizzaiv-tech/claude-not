@@ -69,14 +69,13 @@ create table if not exists public.mkt_votos (
   primary key (votacao_id, colaborador_id)
 );
 
--- Celulares que pediram para ser avisados (endereço que o navegador entrega).
+-- Celulares com o aplicativo Motelli Marmitas que pediram para ser avisados.
 create table if not exists public.mkt_dispositivos (
   id             uuid primary key default gen_random_uuid(),
   empresa_id     uuid not null default public.empresa_atual() references public.empresas (id),
   colaborador_id text not null,
-  endereco       text not null unique check (char_length(endereco) <= 1000),
-  p256dh         text not null,
-  auth           text not null,
+  token          text not null unique check (char_length(token) <= 500),
+  plataforma     text not null check (plataforma in ('android', 'ios')),
   avisa_abrir    boolean not null default true,
   avisa_fechar   boolean not null default true,
   criado_em      timestamptz not null default now(),
@@ -95,18 +94,16 @@ create table if not exists public.mkt_avisos_envios (
   primary key (empresa_id, data, tipo)
 );
 
--- Chave que assina os avisos (VAPID). Nasce sozinha no primeiro uso.
-create table if not exists public.mkt_push_chave (
-  empresa_id uuid primary key default public.empresa_atual() references public.empresas (id),
-  publica    text not null,
-  privada    text not null,
-  criado_em  timestamptz not null default now()
-);
+-- Código que a pessoa digita no aplicativo Motelli Marmitas para achar a empresa.
+insert into public.mkt_config (empresa_id, chave, valor)
+select empresa_id, 'codigoApp', 'KERN' from public.mkt_config where chave = 'colaboradores'
+on conflict do nothing;
+create unique index if not exists mkt_config_codigo_app on public.mkt_config (valor) where chave = 'codigoApp';
 
 do $$
 declare t text;
 begin
-  foreach t in array array['mkt_avaliacoes', 'mkt_erradas', 'mkt_votacoes', 'mkt_votos', 'mkt_dispositivos', 'mkt_avisos_envios', 'mkt_push_chave'] loop
+  foreach t in array array['mkt_avaliacoes', 'mkt_erradas', 'mkt_votacoes', 'mkt_votos', 'mkt_dispositivos', 'mkt_avisos_envios'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant all on public.%I to service_role', t);

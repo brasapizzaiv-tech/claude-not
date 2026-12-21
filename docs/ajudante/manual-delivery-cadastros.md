@@ -285,7 +285,7 @@ Menu Operação. Precisa da permissão "Delivery".
 
 **No aplicativo da Kern:** antes do pedido seguinte a pessoa responde "Boa", "Mais ou menos" ou "Ruim" sobre a última marmita (até 7 dias) e pode pular. "Minha marmita de hoje veio errada" aparece da hora da entrega até as 14:00; ali a pessoa diz o que aconteceu e pode tirar uma foto ou escolher uma da galeria (opcional). Cada pessoa vota uma vez e pode mudar o voto até o fim.
 
-**Avisos no celular da Kern:** a pessoa toca em "Receber avisos no celular". Um aviso sai quando os pedidos abrem e outro antes de fechar, só para quem ainda não pediu. No Android funciona direto e aparece "Instalar o aplicativo"; no iPhone, primeiro é preciso abrir no Safari, tocar em Compartilhar e "Adicionar à Tela de Início". Dia sem entrega ou sem cardápio publicado não avisa.
+**Avisos no celular da Kern:** funcionam só dentro do aplicativo Motelli Marmitas (ainda não está nas lojas). A pessoa toca em "Receber avisos no celular". Um aviso sai quando os pedidos abrem e outro antes de fechar, só para quem ainda não pediu. Dia sem entrega ou sem cardápio publicado não avisa. Pelo link no navegador dá para pedir, responder e votar, mas não chegam avisos.
 
 ## Relatórios do delivery (/delivery/relatorios)
 

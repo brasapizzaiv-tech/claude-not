@@ -12,18 +12,17 @@ Pedido do Rafael em 21/12/2026. Prévia aprovada: "pode construir". Junto pediu 
 5. **Avisos no celular.** A pessoa ativa com o nome dela e escolhe: "quando abrir" e "antes de fechar". O de fechar (30 min antes, ajustável, 0 desliga) só vai para quem ainda não pediu. Não sai em domingo, feriado, dia bloqueado ou sem cardápio.
 
 ## Caminhos do aplicativo
-- **Instalar pelo próprio link (escolhido para agora).** Mesmo endereço, ícone na tela, avisos pelo navegador. Android direto; iPhone precisa adicionar à Tela de Início (iOS 16.4 ou mais novo). Sem loja e sem espera.
-- **App nas lojas.** Aparência igual, mas a Apple recusou o Motelli Equipe como público por ser de uma empresa só (regra 3.2) e a versão não listada levou cerca de um mês. Fica como passo seguinte, se ele quiser; o servidor de avisos serve para os dois.
+- **Instalar pelo próprio link.** Construído de manhã e retirado em 21/12: o Rafael queria aplicativo das lojas.
+- **App nas lojas (escolhido em 21/12): Motelli Marmitas**, `br.com.motelli.marmitas`. Um aplicativo para qualquer empresa com convênio: a pessoa digita o código da empresa (Kern = KERN) e abre a página dela. A Apple recusou o Motelli Equipe como público por ser de uma empresa só (regra 3.2); por isso o código e a empresa de demonstração (DEMO, dados inventados que não chegam ao servidor). O link no navegador continua valendo, sem avisos.
 - WhatsApp: custo por mensagem e não é o que foi pedido.
 
 ## Regras do projeto que valem
 - Tabelas novas com `empresa_id`, RLS sem política (só o servidor), migration 0371 nos dois bancos.
-- Endereço de aviso só é aceito se for de um serviço de push conhecido (o servidor faz a chamada).
-- Chave dos avisos (VAPID) nasce sozinha no banco, nunca no git.
+- O aplicativo entrega o token do Firebase; o envio usa o mesmo caminho do Motelli Equipe (`src/lib/push.ts`).
 - Nada no pedido atual muda de regra. Publicar só com OK e fora do serviço.
 
 ## Partes
-`src/lib/marmitas-regras.ts` (janela e cardápio, puro) · `src/lib/marmitas-cfg.ts` (lê a configuração) · `src/lib/kern-pesquisa.ts` (regras puras) · `src/lib/kern-publico.ts` (rotas abertas) · `src/lib/web-push.ts` (RFC 8291/8292) · `src/lib/kern-avisos.ts` + `/api/kern/avisos` (rotina de 5 em 5 min) · `public/marmitas-pesquisa.js`, `marmitas-sw.js`, `marmitas.webmanifest` · painel em `delivery/kern/pesquisa`.
+`src/lib/marmitas-regras.ts` (janela e cardápio, puro) · `src/lib/marmitas-cfg.ts` (lê a configuração) · `src/lib/kern-pesquisa.ts` (regras puras) · `src/lib/kern-publico.ts` (rotas abertas) · `src/lib/push.ts` (Firebase) · `src/app/api/convenio/ativar` (código da empresa) · `public/marmitas-demo.js` (demonstração) · `src/lib/kern-avisos.ts` + `/api/kern/avisos` (rotina de 5 em 5 min) · `public/marmitas-pesquisa.js`, `marmitas-sw.js`, `marmitas.webmanifest` · painel em `delivery/kern/pesquisa`.
 
 ## Casos que não podem quebrar
 - Dois toques em Enviar: a segunda resposta não duplica.

@@ -12,9 +12,9 @@ const HOST_MOTELLI = /^(www\.)?motelli\.com\.br$/i;
 export async function proxy(request: NextRequest) {
   const host = (request.headers.get("host") ?? "").split(":")[0];
   if (HOST_MOTELLI.test(host)) {
-    // Os apps Motelli (Entregador e Equipe) perguntam aqui pelo código de entrada (é o único
+    // Os apps Motelli (Entregador, Equipe e Marmitas) perguntam aqui pelo código de entrada (é o único
     // endereço fixo que ele conhece): essas rotas passam direto, sem login.
-    if (request.nextUrl.pathname.startsWith("/api/entrega/") || request.nextUrl.pathname.startsWith("/api/equipe/")) return NextResponse.next();
+    if (["/api/entrega/", "/api/equipe/", "/api/convenio/"].some((r) => request.nextUrl.pathname.startsWith(r))) return NextResponse.next();
     const url = request.nextUrl.clone();
     if (!url.pathname.startsWith("/motelli")) url.pathname = `/motelli${url.pathname === "/" ? "" : url.pathname}`;
     return NextResponse.rewrite(url);

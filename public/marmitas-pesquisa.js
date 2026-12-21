@@ -18,13 +18,11 @@
     sino: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/>',
     prato: '<path d="M4 11h16a8 8 0 0 1-16 0zM2 20h20M8 7V4M12 7V4M16 7V4"/>',
     camera: '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
-    celular: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 7v7M9 11l3 3 3-3M11 18.5h2"/>',
     certo: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',
   };
 
   let S = null;          // passo atual da pesquisa; null = tela do pedido
   let depois = null;     // o que fazer quando a pergunta terminar
-  let instalar = null;   // convite de instalação do Android
   let dados = null;      // o que o servidor sabe da pessoa lembrada
   let aviso = { liga: false, abrir: true, fechar: true };
 
@@ -135,7 +133,7 @@
         + `<div class="pq-caras">${[['boa', 'Boa'], ['meio', 'Mais ou menos'], ['ruim', 'Ruim']].map(([k, t]) => `<button type="button" data-pq="nota" data-v="${k}" aria-pressed="${S.nota === k}"${S.indo ? ' disabled' : ''}>${svg(I[k], 32)}${t}</button>`).join('')}</div>`
         + (ruim ? `<p class="pq-r">Toque na marmita acima, no que não estava bom</p>${S.pratos.size ? `<p class="pq-r">O que houve?</p><div class="pq-fichas">${MOTIVOS.map((m) => ficha('motivos', m, { on: S.motivos.has(m) })).join('')}</div>` : ''}${texto('Quer contar mais? (opcional)', '')}${botao('avaliar', S.indo ? 'Enviando...' : 'Enviar resposta', { off: !S.pratos.size || S.indo })}` : '')
         + botao('pular', 'Pular', { sec: 1, off: S.indo }))
-        + '<p class="miudo center">Só o Brasa vê a sua resposta. A Kern não vê.</p>';
+        + '<p class="miudo center">Só o Brasa vê a sua resposta. A sua empresa não vê.</p>';
     },
     avaliou: () => fim('Resposta enviada', S.nota === 'boa' ? 'Bom saber que estava boa.' : 'A cozinha do Brasa vai ver o que você marcou.', botao('sair', depois ? 'Continuar para o pedido' : 'Voltar ao início')),
     errada: () => cartao('O que aconteceu?', `Você pediu isto${S.p.numero != null ? `, etiqueta nº ${S.p.numero}` : ''}, ${h(S.p.filial)}:`, marmita(S.p, false)
@@ -149,8 +147,7 @@
     avisos: () => cartao('Avisos no celular', `Para ${h(S.quem.nome)}. <button type="button" class="pq-troca" data-pq="trocar">Não sou eu</button>`,
       `${chave('abrir', 'Quando os pedidos abrirem', `Às ${h(PUBLICO.horaAbertura)} do dia anterior`)}${PUBLICO.avisos.minutos ? chave('fechar', 'Antes de fechar', `${PUBLICO.avisos.minutos} minutos antes, só se você ainda não pediu`) : ''}${botao('ativar', S.indo ? 'Salvando...' : aviso.liga ? 'Salvar' : 'Ativar avisos', { off: S.indo || !(aviso.abrir || aviso.fechar) })}${aviso.liga ? botao('desligar', 'Desligar os avisos', { sec: 1, off: S.indo }) : ''}`) + botao('sair', 'Voltar', { sec: 1 }),
     avisou: () => fim('Avisos ativados', 'Eles chegam mesmo com o aplicativo fechado.', botao('sair', 'Voltar ao início', { sec: 1 })),
-    iphone: () => cartao('Colocar no iPhone', 'No iPhone, os avisos funcionam depois que o aplicativo está na Tela de Início.', '<ol class="pq-passos"><li>Abra esta página no Safari.</li><li>Toque em Compartilhar, o quadrado com a seta para cima.</li><li>Escolha Adicionar à Tela de Início e confirme.</li><li>Abra pelo ícone novo da Kern e toque em Receber avisos no celular.</li></ol>') + botao('sair', 'Voltar', { sec: 1 }),
-    bloqueado: () => cartao('Os avisos estão bloqueados', 'O celular não deixa este aplicativo avisar.', '<p>Abra as configurações do celular, entre em Notificações, procure Marmitas ou o navegador que você usa e permita os avisos. Depois volte aqui e ative.</p>') + botao('sair', 'Voltar', { sec: 1 }),
+    bloqueado: () => cartao('Os avisos estão bloqueados', 'O celular não deixa este aplicativo avisar.', '<p>Abra as configurações do celular, entre em Notificações, procure Motelli Marmitas e permita os avisos. Depois volte aqui e ative.</p>') + botao('sair', 'Voltar', { sec: 1 }),
   };
 
   function desenhar() {
@@ -231,6 +228,14 @@
       if (v === 'camera') campoFoto.setAttribute('capture', 'environment'); else campoFoto.removeAttribute('capture');
       campoFoto.click();
     },
+    // Volta para a tela do código, que mora dentro do aplicativo.
+    // Quem sai não pode continuar recebendo os avisos desta empresa.
+    empresa: async () => {
+      const g = ler('kern_avisos') || {};
+      if (g.token) await pedir('/avisos/desligar', { token: g.token });
+      ['kern_avisos', 'kern_eu', 'kern_voto', 'kern_pulou'].forEach((k) => guardar(k, null));
+      window.location.replace((plataforma() === 'android' ? 'https' : 'capacitor') + '://localhost/?sair=1');
+    },
     semFoto: () => { S.foto = null; desenhar(); },
     votar: () => (S.mais.size || S.tira.size || S.texto.trim()
       ? mandar('/voto', { colaboradorId: S.quem.id, votacaoId: S.v.id, mais: [...S.mais], tira: [...S.tira], sugestao: S.texto }, 'votou')
@@ -250,24 +255,16 @@
     }),
     abrirAvaliar: () => mostrar('avaliar', { quem: eu(), p: dados.avaliar }),
     abrirAvisos: () => {
-      if (precisaInstalarIphone()) return mostrar('iphone', {});
-      if (Notification.permission === 'denied') return mostrar('bloqueado', {});
+      if (aviso.bloqueado) return mostrar('bloqueado', {});
       return comPessoa('todos', 'O aviso de fechar só chega se você ainda não pediu.', 'Nome não encontrado.', (c) => mostrar('avisos', { quem: c }));
     },
-    instalar: async () => {
-      const i = instalar;
-      instalar = null;
-      if (i) { i.prompt(); await i.userChoice.catch(() => {}); }
-      cartoes();
-    },
-    // Pede a permissão antes de qualquer espera: o celular só aceita logo depois do toque.
     ativar: async () => {
-      const permissao = Notification.requestPermission();
       S.indo = true;
       desenhar();
       try {
-        if (await permissao !== 'granted') { S.indo = false; return mostrar(Notification.permission === 'denied' ? 'bloqueado' : 'avisos'); }
-        await gravarCelular(S.quem.id, true);
+        const r = await plugin('requestPermissions');
+        if (!r || r.receive !== 'granted') { S.indo = false; aviso.bloqueado = true; return mostrar('bloqueado'); }
+        await gravarCelular(S.quem.id);
         aviso.liga = true; S.indo = false;
         mostrar('avisou');
       } catch (x) { S.indo = false; desenhar(); toast(x.message || 'Não consegui ativar os avisos.', true, 6000); }
@@ -276,8 +273,8 @@
       S.indo = true;
       desenhar();
       try {
-        const s = await assinatura();
-        if (s) { await pedir('/avisos/desligar', { endereco: s.endpoint }); await s.unsubscribe(); }
+        const g = ler('kern_avisos') || {};
+        if (g.token) await pedir('/avisos/desligar', { token: g.token });
         guardar('kern_avisos', null);
         aviso = { liga: false, abrir: true, fechar: true };
         toast('Avisos desligados');
@@ -286,36 +283,32 @@
     },
   };
 
-  // ---- avisos ----
-  const podeAvisar = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  const noIcone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const ehIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const precisaInstalarIphone = () => ehIphone() && !noIcone();
-  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0));
-  async function assinatura() {
-    const reg = await navigator.serviceWorker.getRegistration('/marmitas');
-    return reg ? reg.pushManager.getSubscription() : null;
-  }
-  async function ligarServico() {
-    const reg = await navigator.serviceWorker.register('/marmitas-sw.js', { scope: '/marmitas' });
-    const w = reg.active ? null : reg.installing || reg.waiting;
-    if (w) await new Promise((ok, nao) => {
-      const t = setTimeout(() => nao(new Error('O celular demorou para responder. Tente de novo.')), 10000);
-      w.addEventListener('statechange', () => { if (w.state === 'activated') { clearTimeout(t); ok(); } });
+  // ---- avisos: só dentro do aplicativo Motelli Marmitas ----
+  // A página vem do site; quem fala com o celular é o Firebase do aplicativo,
+  // pela ponte do Capacitor (o mesmo caminho do Motelli Equipe).
+  const noApp = () => !!(window.androidBridge || (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge));
+  const plataforma = () => (window.androidBridge ? 'android' : 'ios');
+  let ponte = null;
+  function carregarPonte() {
+    if (window.Capacitor && window.Capacitor.nativePromise) return Promise.resolve();
+    if (!ponte) ponte = new Promise((ok, nao) => {
+      const s = document.createElement('script');
+      s.src = '/app/capacitor-native-bridge.js';
+      s.onload = () => ok();
+      s.onerror = () => { ponte = null; nao(new Error('Sem resposta. Confira a internet e tente de novo.')); };
+      document.head.appendChild(s);
     });
-    return reg;
+    return ponte;
   }
-  async function gravarCelular(id, novo) {
-    const nossa = PUBLICO.avisos.chave;
-    const reg = await ligarServico();
-    let s = await reg.pushManager.getSubscription();
-    // Endereço feito com outra chave não recebe mais: refaz.
-    if (s && s.options && s.options.applicationServerKey && b64(s.options.applicationServerKey) !== nossa) { await s.unsubscribe(); s = null; }
-    if (!s && !novo) return;
-    if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(nossa) });
-    await pedir('/avisos', { colaboradorId: id, endereco: s.endpoint, p256dh: b64(s.getKey('p256dh')), auth: b64(s.getKey('auth')), abrir: aviso.abrir, fechar: aviso.fechar });
-    guardar('kern_avisos', { id, abrir: aviso.abrir, fechar: aviso.fechar, dia: hojeSP() });
+  async function plugin(metodo) {
+    await carregarPonte();
+    return window.Capacitor.nativePromise('FirebaseMessaging', metodo, {});
+  }
+  async function gravarCelular(id) {
+    const r = await plugin('getToken');
+    if (!r || !r.token) throw new Error('O celular não respondeu. Tente de novo.');
+    await pedir('/avisos', { colaboradorId: id, token: r.token, plataforma: plataforma(), abrir: aviso.abrir, fechar: aviso.fechar });
+    guardar('kern_avisos', { id, token: r.token, abrir: aviso.abrir, fechar: aviso.fechar, dia: hojeSP() });
   }
 
   // ---- cartões na tela do pedido ----
@@ -328,8 +321,7 @@
     // Quem pode pedir agora responde no caminho do pedido; os outros, por aqui.
     if (dados && dados.avaliar && !livre && ler('kern_pulou') !== dados.avaliar.id) p.push(linha('abrirAvaliar', 'prato', `Como estava a marmita de ${diaNome(dados.avaliar.data)}?`, 'Leva um toque'));
     if (PUBLICO.votacao) p.push(linha('abrirVoto', 'voto', 'Vote nos pratos do cardápio', `Aberta até ${dataBR(PUBLICO.votacao.ate)}`));
-    if (PUBLICO.avisos && (podeAvisar() || precisaInstalarIphone())) p.push(linha('abrirAvisos', 'sino', aviso.liga ? 'Avisos ativados' : 'Receber avisos no celular', aviso.liga ? 'Toque para mudar ou desligar' : 'Quando o pedido abrir e antes de fechar'));
-    if (instalar && !noIcone()) p.push(linha('instalar', 'celular', 'Instalar o aplicativo', 'Fica com um ícone na tela do celular'));
+    if (PUBLICO.avisos && noApp()) p.push(linha('abrirAvisos', 'sino', aviso.liga ? 'Avisos ativados' : 'Receber avisos no celular', aviso.liga ? 'Toque para mudar ou desligar' : 'Quando o pedido abrir e antes de fechar'));
     $('#pqCartoes').innerHTML = p.join('');
     let c = '';
     if (livre) c = `<button type="button" class="block" style="margin:0" onclick="colSelecionar('${h(e.id)}')">Pedir como ${h(e.nome)}</button><p class="miudo center" style="margin:14px 0 8px">ou procure outro nome</p>`;
@@ -342,13 +334,15 @@
     cartoes();
     const e = eu();
     if (e) pessoa(e.id).then((d) => { dados = Object.assign(d, { id: e.id }); cartoes(); }).catch((x) => { if (x.status === 404) { guardar('kern_eu', null); cartoes(); } });
-    if (!PUBLICO.avisos || !podeAvisar() || precisaInstalarIphone()) return;
+    if (!noApp()) return;
+    $('#pqRodape').innerHTML = '<button type="button" class="pq-troca" data-pq="empresa">Trocar de empresa</button>';
+    if (!PUBLICO.avisos) return;
     try {
-      const s = await assinatura(), g = ler('kern_avisos') || {};
-      aviso = { liga: !!s && Notification.permission === 'granted', abrir: g.abrir !== false, fechar: g.fechar !== false };
+      const g = ler('kern_avisos') || {}, r = await plugin('checkPermissions');
+      aviso = { liga: !!g.token && r.receive === 'granted', bloqueado: r.receive === 'denied', abrir: g.abrir !== false, fechar: g.fechar !== false };
       cartoes();
-      // Uma vez por dia confirma o endereço, que o navegador troca de vez em quando.
-      if (aviso.liga && g.id && g.dia !== hojeSP()) await gravarCelular(g.id, false);
+      // Uma vez por dia confirma o endereço, que o celular troca de vez em quando.
+      if (aviso.liga && g.dia !== hojeSP()) await gravarCelular(g.id);
     } catch { /* os avisos são um extra */ }
   }
   /** Antes de montar o pedido: pergunta da última marmita. Problema aqui nunca segura o pedido. */
@@ -376,8 +370,6 @@
     if (a.id === 'pqBusca') { S.busca = a.value; $('#pqNomes').innerHTML = nomes(); }
     if (a.dataset.chave) { aviso[a.dataset.chave] = a.checked; $('[data-pq="ativar"]').disabled = !(aviso.abrir || aviso.fechar); }
   });
-  window.addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); instalar = ev; cartoes(); });
-  window.addEventListener('appinstalled', () => { instalar = null; cartoes(); });
 
   window.PQ = { inicio, antesDoPedido, ocupado: () => !!S };
 })();

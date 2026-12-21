@@ -51,10 +51,11 @@ async function tokenDeAcesso(c: Conta): Promise<string | null> {
   return acesso.token;
 }
 
-export type Aviso = { titulo: string; corpo: string; link?: string | null };
+/** `tag`: o aviso novo troca o antigo do mesmo assunto. `segundos`: depois disso não adianta mais chegar. */
+export type Aviso = { titulo: string; corpo: string; link?: string | null; tag?: string; segundos?: number };
 
 /** Manda pra uma lista de tokens; devolve os que o Firebase disse que morreram. */
-async function enviar(tokens: string[], aviso: Aviso): Promise<{ enviados: number; mortos: string[] }> {
+export async function enviarAviso(tokens: string[], aviso: Aviso): Promise<{ enviados: number; mortos: string[] }> {
   const c = lerConta();
   if (!c || tokens.length === 0) return { enviados: 0, mortos: [] };
   const acessoToken = await tokenDeAcesso(c);
@@ -72,8 +73,14 @@ async function enviar(tokens: string[], aviso: Aviso): Promise<{ enviados: numbe
             token,
             notification: { title: aviso.titulo.slice(0, 120), body: aviso.corpo.slice(0, 400) },
             data: aviso.link ? { link: aviso.link } : {},
-            android: { priority: "HIGH", notification: { sound: "default" } },
-            apns: { payload: { aps: { sound: "default" } } },
+            android: { priority: "HIGH", ...(aviso.segundos ? { ttl: `${aviso.segundos}s` } : {}), notification: { sound: "default", ...(aviso.tag ? { tag: aviso.tag } : {}) } },
+            apns: {
+              headers: {
+                ...(aviso.segundos ? { "apns-expiration": String(Math.floor(Date.now() / 1000) + aviso.segundos) } : {}),
+                ...(aviso.tag ? { "apns-collapse-id": aviso.tag } : {}),
+              },
+              payload: { aps: { sound: "default" } },
+            },
           },
         }),
         signal: AbortSignal.timeout(8000),
@@ -95,7 +102,7 @@ export async function notificarColaboradores(ids: string[], aviso: Aviso): Promi
     const admin = createAdminClient();
     const { data } = await admin.from("dispositivos_push").select("token").in("colaborador_id", [...new Set(ids)]);
     const tokens = ((data as { token: string }[]) ?? []).map((d) => d.token);
-    const { enviados, mortos } = await enviar(tokens, aviso);
+    const { enviados, mortos } = await enviarAviso(tokens, aviso);
     if (mortos.length) await admin.from("dispositivos_push").delete().in("token", mortos);
     return enviados;
   } catch {

@@ -4,10 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pedidos de Marmita — Kern</title>
-<link rel="manifest" href="/marmitas.webmanifest">
-<link rel="icon" href="/icons/kern-192.png">
-<link rel="apple-touch-icon" href="/icons/kern-apple.png">
-<meta name="apple-mobile-web-app-title" content="Marmitas">
 <meta name="theme-color" content="#ffffff">
 <style>
   :root{--bg:#f3f4f6;--card:#ffffff;--card2:#f7f8fa;--line:#e2e5ea;--txt:#1a2330;--muted:#6b7280;--accent:#e30613;--accent2:#f07e00;--danger:#d92d20;--ok:#12905a}
@@ -188,7 +184,7 @@
       </div>
     </div>
 
-    <p class="center" style="margin-top:8px"><a class="link" href="#admin">Área administrativa</a></p>
+    <p class="center" style="margin-top:8px" id="pqRodape"><a class="link" href="#admin">Área administrativa</a></p>
     </div>
   </main>
 </div>
@@ -376,6 +372,7 @@
 <div id="printArea"></div>
 <div id="toast" class="toast"></div>
 
+<script>if(new URLSearchParams(location.search).has('demo'))document.write('<script src="/marmitas-demo.js"><\/script>')</script>
 <script src="/marmitas-pesquisa.js"></script>
 <script>
 const $=s=>document.querySelector(s);

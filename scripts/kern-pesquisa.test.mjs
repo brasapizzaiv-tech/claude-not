@@ -2,10 +2,8 @@
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
 registerHooks({ resolve: (s, c, n) => n(/^\.\/[\w-]+$/.test(s) ? `${s}.ts` : s, c) });
 const K = await import("../src/lib/kern-pesquisa.ts");
-const W = await import("../src/lib/web-push.ts");
 
 const dia = (p, pr, s = "Alface") => ({ pratos: p, proteinas: pr, salada: s });
 const semana = (id) => ({ id, nome: id, dias: Object.fromEntries(["seg", "ter", "qua", "qui", "sex", "sab"].map((d) => [d, dia(["Arroz Branco", "Feijão", "Carreteiro"], ["Bife Acebolado"])])) });
@@ -92,38 +90,6 @@ test("resumo: conta quem comeu e quem marcou, uma vez por marmita", () => {
   assert.equal(K.piorDia(K.resumoDias([], ["1"])), null);
 });
 
-// ---- Web Push ----
-const RFC = {
-  p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", auth: "BTBZMqHH6r4Tts7J_aSIgg",
-  privada: "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw", sal: "DGv6ra1nlYgDCS1FRnbzlw",
-  corpo: "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
-};
-test("aviso cifrado igual ao exemplo oficial (RFC 8291)", () => {
-  assert.equal(W.cifrar("When I grow up, I want to be a watermelon", RFC, RFC).toString("base64url"), RFC.corpo);
-});
-test("o celular consegue abrir o aviso com acento, e a assinatura confere", () => {
-  const cel = createECDH("prime256v1"); const pub = cel.generateKeys(); const auth = randomBytes(16);
-  const c = W.cifrar("Pedidos abertos para terça", { p256dh: pub.toString("base64url"), auth: auth.toString("base64url") });
-  const sal = c.subarray(0, 16), srv = c.subarray(21, 86), h = (k, s, i, n) => Buffer.from(hkdfSync("sha256", k, s, i, n));
-  const ikm = h(cel.computeSecret(srv), auth, Buffer.concat([Buffer.from("WebPush: info\0"), pub, srv]), 32);
-  const x = createDecipheriv("aes-128-gcm", h(ikm, sal, "Content-Encoding: aes128gcm\0", 16), h(ikm, sal, "Content-Encoding: nonce\0", 12));
-  x.setAuthTag(c.subarray(-16));
-  assert.equal(Buffer.concat([x.update(c.subarray(86, -16)), x.final()]).subarray(0, -1).toString("utf8"), "Pedidos abertos para terça");
-  for (let i = 0; i < 40; i++) {
-    const k = W.novaChaveVapid(); const p = Buffer.from(k.publica, "base64url");
-    assert.equal(Buffer.from(k.privada, "base64url").length, 32);
-    const [, jwt, chave] = W.autorizacao("https://fcm.googleapis.com/fcm/send/abc", k, "https://x.y").match(/^vapid t=(.+), k=(.+)$/);
-    const [a, b, s] = jwt.split(".");
-    const key = createPublicKey({ key: { kty: "EC", crv: "P-256", x: p.subarray(1, 33).toString("base64url"), y: p.subarray(33).toString("base64url") }, format: "jwk" });
-    assert.ok(verify("sha256", Buffer.from(`${a}.${b}`), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(s, "base64url")));
-    assert.equal(JSON.parse(Buffer.from(b, "base64url")).aud, "https://fcm.googleapis.com");
-    assert.equal(chave, k.publica);
-  }
-});
-test("só aceita endereço de aviso de navegador", () => {
-  for (const u of ["https://fcm.googleapis.com/fcm/send/x", "https://web.push.apple.com/QG", "https://updates.push.services.mozilla.com/wpush/v2/x", "https://wns2-par02p.notify.windows.com/w/?token=x"]) assert.equal(W.enderecoDeAviso(u), true, u);
-  for (const u of ["http://fcm.googleapis.com/x", "https://fcm.googleapis.com.mau.com/x", "https://maupush.apple.com/x", "https://169.254.169.254/", "https://fcm.googleapis.com:8443/x", "https://a@fcm.googleapis.com/", "", "x"]) assert.equal(W.enderecoDeAviso(u), false, u);
-});
 test("foto da marmita errada: só JPEG de verdade e de tamanho razoável", () => {
   const j = (b) => "data:image/jpeg;base64," + b.toString("base64");
   const boa = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(300, 7)]);
