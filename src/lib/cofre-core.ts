@@ -54,25 +54,34 @@ export async function carregarDados(ctx: Ctx): Promise<DadosCofre> {
   const inicio = (cfg as { inicio_em: string | null } | null)?.inicio_em ?? null;
   const pendentes: Pendente[] = [];
   if (inicio) {
-    const [{ data: fechados }, { data: abertos }, { data: sangrias }, { data: jaFeitos }] = await Promise.all([
-      db.from("pdv_caixas").select("id, nome, aberto_em, fechado_em, dinheiro_contado, dinheiro_esperado, resumo").eq("empresa_id", empresaId).eq("status", "fechado").gte("fechado_em", inicio).order("fechado_em").limit(60),
-      db.from("pdv_caixas").select("id, nome, aberto_em, saldo_inicial, abertura_notas").eq("empresa_id", empresaId).gte("aberto_em", inicio).gt("saldo_inicial", 0).order("aberto_em").limit(60),
-      db.from("pdv_caixa_mov").select("id, valor, descricao, criado_em").eq("empresa_id", empresaId).eq("tipo", "sangria").is("lancamento_id", null).gte("criado_em", inicio).order("criado_em").limit(100),
-      db.from("cofre_movimentos").select("origem_tipo, origem_id").eq("empresa_id", empresaId).not("origem_id", "is", null).gte("criado_em", inicio).limit(1000),
+    // A lista inteira desde o começo, em páginas: com um teto fixo (era 60, os
+    // mais antigos primeiro), o caixa novo parou de aparecer no 61º fechamento.
+    type Fechado = { id: string; nome: string | null; fechado_em: string; dinheiro_contado: number | null; dinheiro_esperado: number | null; resumo: { notas?: Quantidades | null } | null };
+    type Aberto = { id: string; nome: string | null; aberto_em: string; saldo_inicial: number; abertura_notas: Quantidades | null };
+    type Sangria = { id: string; valor: number; descricao: string | null; criado_em: string };
+    const [fechados, abertos, sangrias, jaFeitos] = await Promise.all([
+      buscarTodas<Fechado>((de, ate) =>
+        db.from("pdv_caixas").select("id, nome, aberto_em, fechado_em, dinheiro_contado, dinheiro_esperado, resumo").eq("empresa_id", empresaId).eq("status", "fechado").gte("fechado_em", inicio).order("fechado_em").order("id").range(de, ate)),
+      buscarTodas<Aberto>((de, ate) =>
+        db.from("pdv_caixas").select("id, nome, aberto_em, saldo_inicial, abertura_notas").eq("empresa_id", empresaId).gte("aberto_em", inicio).gt("saldo_inicial", 0).order("aberto_em").order("id").range(de, ate)),
+      buscarTodas<Sangria>((de, ate) =>
+        db.from("pdv_caixa_mov").select("id, valor, descricao, criado_em").eq("empresa_id", empresaId).eq("tipo", "sangria").is("lancamento_id", null).gte("criado_em", inicio).order("criado_em").order("id").range(de, ate)),
+      buscarTodas<{ origem_tipo: string; origem_id: string }>((de, ate) =>
+        db.from("cofre_movimentos").select("origem_tipo, origem_id").eq("empresa_id", empresaId).not("origem_id", "is", null).gte("criado_em", inicio).order("id").range(de, ate)),
     ]);
-    const feito = new Set(((jaFeitos as { origem_tipo: string; origem_id: string }[] | null) ?? []).map((m) => `${m.origem_tipo}:${m.origem_id}`));
-    for (const c of (abertos as { id: string; nome: string | null; aberto_em: string; saldo_inicial: number; abertura_notas: Quantidades | null }[] | null) ?? []) {
+    const feito = new Set(jaFeitos.map((m) => `${m.origem_tipo}:${m.origem_id}`));
+    for (const c of abertos) {
       if (feito.has(`abertura:${c.id}`)) continue;
       // Troco contado nota por nota na abertura: a saída já vem preenchida.
       pendentes.push({ origem: { tipo: "abertura", id: c.id, esperado: Number(c.saldo_inicial) }, tipo: "fundo_caixa", quando: c.aberto_em, rotulo: `Troco pra abrir o caixa (${hora(c.aberto_em)})`, valor: Number(c.saldo_inicial), sai: true, contagem: contagemDoCaixa({ notas: c.abertura_notas }, Number(c.saldo_inicial)) });
     }
-    for (const c of (fechados as { id: string; nome: string | null; fechado_em: string; dinheiro_contado: number | null; dinheiro_esperado: number | null; resumo: { notas?: Quantidades | null } | null }[] | null) ?? []) {
+    for (const c of fechados) {
       if (feito.has(`caixa:${c.id}`)) continue;
       const v = Number(c.dinheiro_contado ?? c.dinheiro_esperado ?? 0);
       if (v <= 0) continue;
       pendentes.push({ origem: { tipo: "caixa", id: c.id, esperado: v }, tipo: "entrada_caixa", quando: c.fechado_em, rotulo: `Dinheiro do caixa fechado em ${hora(c.fechado_em)}`, valor: v, sai: false, contagem: contagemDoCaixa(c.resumo, v) });
     }
-    for (const s of (sangrias as { id: string; valor: number; descricao: string | null; criado_em: string }[] | null) ?? []) {
+    for (const s of sangrias) {
       if (feito.has(`sangria:${s.id}`)) continue;
       pendentes.push({ origem: { tipo: "sangria", id: s.id, esperado: Number(s.valor) }, tipo: "sangria", quando: s.criado_em, rotulo: `Sangria de ${hora(s.criado_em)}${s.descricao ? ` · ${s.descricao}` : ""}`, valor: Number(s.valor), sai: false });
     }
