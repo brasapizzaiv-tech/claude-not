@@ -202,22 +202,24 @@ export async function salvarOrcamento(
   const supabase = await createClient();
   const comValor = itens.filter((i) => i.valor > 0);
   if (comValor.length > 0) {
-    await supabase.from("orcamentos").upsert(
+    const { error } = await supabase.from("orcamentos").upsert(
       comValor.map((i) => ({ ...i, ano_mes: anoMes })),
       { onConflict: "categoria_id,ano_mes" },
     );
+    if (error) return { ok: false as const, mensagem: explicarErro(error) };
   }
   // Remove metas zeradas.
   const zeradas = itens.filter((i) => i.valor <= 0).map((i) => i.categoria_id);
   if (zeradas.length > 0) {
-    await supabase
+    const { error } = await supabase
       .from("orcamentos")
       .delete()
       .eq("ano_mes", anoMes)
       .in("categoria_id", zeradas);
+    if (error) return { ok: false as const, mensagem: "As metas foram salvas, mas não consegui tirar as que ficaram em branco. Salve de novo." };
   }
   revalidatePath("/financeiro/orcamento");
-  return { ok: true };
+  return { ok: true as const };
 }
 
 // Marca uma conta como paga (ou volta para não paga). A data do pagamento pode
@@ -234,17 +236,20 @@ export async function alternarPago(formData: FormData) {
   const pago = formData.get("pago") === "true";
   const dataInformada = (formData.get("data_pago") as string) || "";
   const hojeBR = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
-  if (ids.length > 0) {
-    await supabase
-      .from("lancamentos")
-      .update({
-        pago,
-        pago_em: pago ? (dataInformada || hojeBR) : null,
-      })
-      .in("id", ids);
-  }
+  if (ids.length === 0) return { ok: false as const, mensagem: "Não achei essa conta. Recarregue a tela e tente de novo." };
+  const { data: mudou, error } = await supabase
+    .from("lancamentos")
+    .update({
+      pago,
+      pago_em: pago ? (dataInformada || hojeBR) : null,
+    })
+    .in("id", ids)
+    .select("id");
+  if (error) return { ok: false as const, mensagem: explicarErro(error) };
   revalidatePath("/financeiro/contas");
   revalidatePath("/financeiro");
+  if (!mudou?.length) return { ok: false as const, mensagem: "Não achei essa conta. Nada mudou." };
+  return { ok: true as const };
 }
 
 // Dá baixa em várias contas de uma vez (seleção na tela de Contas a pagar).
@@ -281,11 +286,13 @@ export async function ajustarValorConta(formData: FormData) {
     .map((s) => s.trim())
     .filter(Boolean);
   const valor = lerValorBR(formData.get("valor") as string);
-  if (ids.length === 0 || !(valor > 0)) return;
+  if (!(valor > 0)) return { ok: false as const, mensagem: "Digite o valor cobrado, por exemplo 150,00." };
 
-  await ajustarTotalBoleto(supabase, ids, valor);
+  const r = await ajustarTotalBoleto(supabase, ids, valor);
+  if (!r.ok) return { ok: false as const, mensagem: r.erro ?? "Não consegui ajustar o valor. Tente de novo." };
 
   revalidatePath("/financeiro/contas");
   revalidatePath("/financeiro");
   revalidatePath("/notas");
+  return { ok: true as const };
 }

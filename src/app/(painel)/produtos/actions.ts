@@ -13,7 +13,7 @@ export async function salvarProduto(formData: FormData) {
   const id = formData.get("id") as string | null;
 
   const nome = (formData.get("nome") as string)?.trim();
-  if (!nome) return;
+  if (!nome) return { ok: false as const, mensagem: "Digite o nome do produto." };
 
   const unidade = ((formData.get("unidade") as string) || "un").trim();
   const estoqueMinimoRaw = (formData.get("estoque_minimo") as string) || "0";
@@ -78,11 +78,15 @@ export async function salvarProduto(formData: FormData) {
     ]);
     const a = antes as { categoria_id: string | null; exclusivo: boolean | null } | null;
     ligarCategoria = !!a && a.categoria_id !== categoria_id && !a.exclusivo && (ativos ?? 0) !== 1;
-    await supabase.from("produtos").update(payload).eq("id", id);
+    const { data: gravou, error } = await supabase.from("produtos").update(payload).eq("id", id).select("id");
+    if (error) return { ok: false as const, mensagem: explicarErro(error) };
+    if (!gravou?.length) return { ok: false as const, mensagem: "Não achei esse produto. Recarregue a tela e tente de novo." };
   } else {
-    const { data } = await supabase.from("produtos").insert(payload).select("id").single();
+    const { data, error } = await supabase.from("produtos").insert(payload).select("id").single();
+    if (error) return { ok: false as const, mensagem: explicarErro(error) };
     produtoId = (data?.id as string | undefined) ?? null;
   }
+  let aviso: string | undefined;
   // Fornecedores que atendem a categoria do produto já ficam vinculados
   // (cadastro do fornecedor → "o que ele vende"). Não tira vínculos existentes.
   if (ligarCategoria && produtoId && categoria_id) {
@@ -93,10 +97,12 @@ export async function salvarProduto(formData: FormData) {
       .eq("ativo", true);
     const linhas = ((forns as { id: string }[]) ?? []).map((f) => ({ fornecedor_id: f.id, produto_id: produtoId as string }));
     if (linhas.length) {
-      await supabase.from("fornecedor_produto").upsert(linhas, { onConflict: "fornecedor_id,produto_id", ignoreDuplicates: true });
+      const { error } = await supabase.from("fornecedor_produto").upsert(linhas, { onConflict: "fornecedor_id,produto_id", ignoreDuplicates: true });
+      if (error) aviso = "O produto foi salvo, mas não consegui ligar os fornecedores da categoria. Confira no botão de fornecedores dele.";
     }
   }
   revalidatePath("/produtos");
+  return { ok: true as const, aviso };
 }
 
 export async function excluirProduto(formData: FormData) {

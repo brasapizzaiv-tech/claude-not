@@ -175,8 +175,13 @@ export async function salvarItem(formData: FormData) {
   const supabase = await createClient();
   const id = (formData.get("id") as string) || null;
   const nome = (formData.get("nome") as string)?.trim();
-  if (!nome) return;
+  if (!nome) return { ok: false as const, mensagem: "Digite o nome do produto." };
   const categoria = (formData.get("categoria") as string)?.trim() || null;
+  // Preço que não dá pra entender não vira zero: o produto sairia de graça.
+  for (const [campo, rotulo] of [["preco", "preço"], ["promo_preco", "preço da promoção"]]) {
+    const v = String(formData.get(campo) ?? "").trim();
+    if (v && lerDinheiro(v) === null) return { ok: false as const, mensagem: `Não entendi o ${rotulo}. Escreva como 12,50.` };
+  }
   const preco = valorNum(formData.get("preco"));
   if (categoria) await garantirCategoria(supabase, categoria);
 
@@ -194,10 +199,13 @@ export async function salvarItem(formData: FormData) {
     extras.por_kg = formData.get("por_kg") === "on"; // migration 0259
   }
 
-  if (id)
-    await supabase.from("pdv_itens").update({ nome, categoria, preco, ...extras }).eq("id", id);
-  else await supabase.from("pdv_itens").insert({ nome, categoria, preco, ...extras });
+  const { data: gravou, error } = id
+    ? await supabase.from("pdv_itens").update({ nome, categoria, preco, ...extras }).eq("id", id).select("id")
+    : await supabase.from("pdv_itens").insert({ nome, categoria, preco, ...extras }).select("id");
+  if (error) return { ok: false as const, mensagem: explicarErro(error) };
+  if (!gravou?.length) return { ok: false as const, mensagem: "Não achei esse produto. Recarregue a tela e tente de novo." };
   revalidatePath("/salao/cardapio");
+  return { ok: true as const };
 }
 
 // Horários de disponibilidade (app do cliente) por categoria ou item.
@@ -206,7 +214,7 @@ export async function salvarHorarios(formData: FormData) {
   const supabase = await createClient();
   const tipo = formData.get("tipo") as string; // 'categoria' | 'item'
   const id = formData.get("id") as string;
-  if (!["categoria", "item"].includes(tipo) || !id) return;
+  if (!["categoria", "item"].includes(tipo) || !id) return { ok: false as const, mensagem: "Não achei o que mudar. Recarregue a tela e tente de novo." };
   const raw = String(formData.get("horarios") ?? "").trim();
   let horarios: unknown = null;
   if (raw) {
@@ -220,8 +228,11 @@ export async function salvarHorarios(formData: FormData) {
     } catch { horarios = null; }
   }
   const tabela = tipo === "categoria" ? "pdv_categorias" : "pdv_itens";
-  await supabase.from(tabela).update({ horarios }).eq("id", id);
+  const { data: gravou, error } = await supabase.from(tabela).update({ horarios }).eq("id", id).select("id");
+  if (error) return { ok: false as const, mensagem: explicarErro(error) };
+  if (!gravou?.length) return { ok: false as const, mensagem: "Não achei o que mudar. Recarregue a tela e tente de novo." };
   revalidatePath("/salao/cardapio");
+  return { ok: true as const };
 }
 
 // Horário e disponível das pizzas no app do cliente (pdv_config, src/lib/pizzas-horario.ts).

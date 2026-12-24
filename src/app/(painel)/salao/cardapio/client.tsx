@@ -1,6 +1,7 @@
 "use client";
 
 import { Icone } from "@/components/icone";
+import { FormSalvar } from "@/components/form-salvar";
 import { Enviar, BotaoAcao } from "@/components/enviar";
 import { confirmar } from "@/components/dialogo";
 
@@ -467,13 +468,13 @@ function PainelCategoria({
         </form>
       )}
       {aberto === "horario" && (
-        <form action={async (f) => { await salvarHorarios(f); setAberto(null); }} className="mb-3 rounded-cartao bg-superficie-suave p-3">
+        <FormSalvar acao={salvarHorarios} aoSalvar={() => setAberto(null)} className="mb-3 rounded-cartao bg-superficie-suave p-3">
           <input type="hidden" name="tipo" value="categoria" />
           <input type="hidden" name="id" value={cat.id} />
           <p className="mb-1 text-sm text-texto-suave">Quando “{cat.nome}” aparece no app do cliente:</p>
           <HorariosEditor inicial={cat.horarios} />
           <Enviar className="btn-principal mt-2 min-h-11 px-4 text-sm">Salvar horário</Enviar>
-        </form>
+        </FormSalvar>
       )}
 
       {ordenando && (
@@ -519,7 +520,7 @@ function PainelCategoria({
           <Enviar className="btn-principal min-h-11 px-4 text-sm">+ Criar combo</Enviar>
         </form>
       ) : (
-        <form action={salvarItem} className="mt-4 flex flex-wrap items-end gap-2 border-t border-borda pt-4">
+        <FormSalvar acao={salvarItem} className="mt-4 flex flex-wrap items-end gap-2 border-t border-borda pt-4">
           <input type="hidden" name="categoria" value={cat.nome} />
           <label className="min-w-56 flex-1 text-sm">
             <span className="mb-1 block text-texto-suave">Novo produto em “{cat.nome}”</span>
@@ -530,7 +531,7 @@ function PainelCategoria({
             <input name="preco" inputMode="decimal" placeholder="0,00" className="campo w-28" />
           </label>
           <Enviar className="btn-principal min-h-11 px-4 text-sm">+ Criar produto</Enviar>
-        </form>
+        </FormSalvar>
       )}
     </div>
   );
@@ -708,7 +709,7 @@ function PainelEditar({ item, categorias, temAdicionais, onFechar }: { item: Ite
       <div className="space-y-5 p-5">
         <UploadFoto tipo="item" id={item.id} temFoto={!!item.foto_url} />
 
-        <form key={item.id} action={async (f) => { setSalvo(null); await salvarItem(f); setSalvo("Produto salvo"); }} className="space-y-3">
+        <FormSalvar key={item.id} acao={(f) => { setSalvo(null); return salvarItem(f); }} aoSalvar={() => setSalvo("Produto salvo")} className="space-y-3">
           <input type="hidden" name="id" value={item.id} />
           <input type="hidden" name="completo" value="1" />
           <label className="block text-sm">
@@ -759,7 +760,7 @@ function PainelEditar({ item, categorias, temAdicionais, onFechar }: { item: Ite
           </fieldset>
           <Enviar className="btn-principal min-h-11 w-full text-sm">Salvar produto</Enviar>
           {salvo && <p role="status" className="pilula pilula-ok">{salvo}</p>}
-        </form>
+        </FormSalvar>
 
         <div className="flex flex-wrap gap-2">
           {item.combo && (
@@ -774,13 +775,13 @@ function PainelEditar({ item, categorias, temAdicionais, onFechar }: { item: Ite
           )}
         </div>
 
-        <form key={`h-${item.id}`} action={async (f) => { setSalvo(null); await salvarHorarios(f); setSalvo("Horário salvo"); }} className="rounded-cartao bg-superficie-suave p-3">
+        <FormSalvar key={`h-${item.id}`} acao={(f) => { setSalvo(null); return salvarHorarios(f); }} aoSalvar={() => setSalvo("Horário salvo")} className="rounded-cartao bg-superficie-suave p-3">
           <input type="hidden" name="tipo" value="item" />
           <input type="hidden" name="id" value={item.id} />
           <p className="rotulo mb-1 flex items-center gap-1.5"><Icone nome="relogio" tamanho={13} /> Horário no app do cliente</p>
           <HorariosEditor inicial={item.horarios} />
           <Enviar className="btn-secundario mt-2 min-h-11 px-4 text-sm">Salvar horário</Enviar>
-        </form>
+        </FormSalvar>
 
         <div className="flex flex-wrap gap-2 border-t border-borda pt-4">
           <form action={toggleItem}>

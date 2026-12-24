@@ -67,6 +67,8 @@ async function categoriaAjuste(supabase: SupabaseClient) {
   return (qualquer?.id as string) ?? null;
 }
 
+const NAO_AJUSTOU = "Não consegui ajustar o valor. Confira a internet e tente de novo.";
+
 export type ResultadoAjuste = { ok: boolean; dif?: number; erro?: string };
 
 // Ajusta o TOTAL cobrado num boleto (um ou mais lançamentos da mesma nota e
@@ -104,11 +106,11 @@ export async function ajustarTotalBoleto(
 
   // Conta que não veio de nota (manual, pedido, caixa): muda o próprio valor.
   if (base.origem !== "nota" || !base.nota_id) {
-    await supabase
+    const { error } = await supabase
       .from("lancamentos")
       .update({ valor: novoTotal })
       .eq("id", base.id);
-    return { ok: true, dif };
+    return error ? { ok: false, erro: NAO_AJUSTOU } : { ok: true, dif };
   }
 
   const ajusteAtual = linhas.find((l) => l.ajuste);
@@ -116,16 +118,17 @@ export async function ajustarTotalBoleto(
   const rotulo = novoAjuste >= 0 ? "custas do boleto" : "desconto no boleto";
   const descricao = `${base.descricao ?? "Boleto"} — ${rotulo}`;
 
+  let gravou: { error: unknown } = { error: null };
   if (Math.abs(novoAjuste) < 0.01) {
     if (ajusteAtual)
-      await supabase.from("lancamentos").delete().eq("id", ajusteAtual.id);
+      gravou = await supabase.from("lancamentos").delete().eq("id", ajusteAtual.id);
   } else if (ajusteAtual) {
-    await supabase
+    gravou = await supabase
       .from("lancamentos")
       .update({ valor: novoAjuste, descricao })
       .eq("id", ajusteAtual.id);
   } else {
-    await supabase.from("lancamentos").insert({
+    gravou = await supabase.from("lancamentos").insert({
       data: base.data,
       categoria_id: await categoriaAjuste(supabase),
       valor: novoAjuste,
@@ -142,6 +145,7 @@ export async function ajustarTotalBoleto(
       grupo_id: base.grupo_id,
     });
   }
+  if (gravou.error) return { ok: false, erro: NAO_AJUSTOU };
 
   // Boleto único da nota (não parcelada) → guarda o valor cobrado na nota, para
   // sobreviver a um estorno/relançamento.

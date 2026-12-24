@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState, useTransition } from "react";
-import { dinheiroOuZero } from "@/lib/dinheiro";
+import { campoDinheiro, dinheiroOuZero, lerDinheiro } from "@/lib/dinheiro";
 import { salvarOrcamento } from "../actions";
 
 export type LinhaOrc = {
@@ -24,10 +24,10 @@ export function OrcamentoClient({
   linhas: LinhaOrc[];
 }) {
   const [salvando, start] = useTransition();
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [valores, setValores] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      linhas.map((l) => [l.id, l.orcado ? String(l.orcado) : ""]),
+      linhas.map((l) => [l.id, campoDinheiro(l.orcado || null)]),
     ),
   );
 
@@ -44,12 +44,18 @@ export function OrcamentoClient({
   }, [linhas]);
 
   function salvar() {
+    const naoEntendi = linhas.filter((l) => (valores[l.id] ?? "").trim() && lerDinheiro(valores[l.id]) === null);
+    if (naoEntendi.length) {
+      setMsg({ ok: false, texto: `Não salvei. Não entendi o valor de: ${naoEntendi.map((l) => l.nome).join(", ")}.` });
+      return;
+    }
     start(async () => {
-      await salvarOrcamento(
+      const r = await salvarOrcamento(
         mes,
         linhas.map((l) => ({ categoria_id: l.id, valor: num(valores[l.id]) })),
-      );
-      setMsg("Orçamento salvo.");
+      ).catch(() => ({ ok: false as const, mensagem: "Não consegui salvar. Confira a internet e tente de novo." }));
+      if (!r.ok) { setMsg({ ok: false, texto: r.mensagem }); return; }
+      setMsg({ ok: true, texto: "Orçamento salvo." });
       setTimeout(() => setMsg(null), 4000);
     });
   }
@@ -64,7 +70,7 @@ export function OrcamentoClient({
         >
           {salvando ? "Salvando..." : "Salvar orçamento"}
         </button>
-        {msg && <span role="status" className="text-sm text-ok-texto">{msg}</span>}
+        {msg && <span role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-ok-texto" : "font-semibold text-urgente-texto"}`}>{msg.texto}</span>}
       </div>
 
       <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">

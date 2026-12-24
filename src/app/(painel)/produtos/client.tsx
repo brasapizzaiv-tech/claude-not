@@ -1,5 +1,6 @@
 "use client";
 import { Icone } from "@/components/icone";
+import { FormSalvar } from "@/components/form-salvar";
 import { Enviar } from "@/components/enviar";
 
 import { useMemo, useState, useTransition } from "react";
@@ -493,13 +494,7 @@ export function ProdutosClient({
             <h2 className="mb-4 text-lg font-semibold text-texto">
               {editando ? "Editar produto" : "Novo produto"}
             </h2>
-            <form
-              action={async (fd) => {
-                await salvarProduto(fd);
-                setAberto(false);
-              }}
-              className="space-y-3"
-            >
+            <FormSalvar acao={salvarProduto} aoSalvar={() => setAberto(false)} className="space-y-3">
               {editando && (
                 <input type="hidden" name="id" value={editando.id} />
               )}
@@ -745,7 +740,7 @@ export function ProdutosClient({
                   Salvar
                 </Enviar>
               </div>
-            </form>
+            </FormSalvar>
           </div>
         </Janela>
       )}

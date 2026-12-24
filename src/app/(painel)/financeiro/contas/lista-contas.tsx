@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState, useTransition } from "react";
+import { FormSalvar } from "@/components/form-salvar";
 import { dinheiroOuZero, lerDinheiro } from "@/lib/dinheiro";
 import { BotaoAcao, Enviar } from "@/components/enviar";
 import { avisar, confirmar, perguntar } from "@/components/dialogo";
@@ -74,13 +75,7 @@ function ValorConta({ l }: { l: LinhaConta }) {
     );
 
   return (
-    <form
-      action={async (fd: FormData) => {
-        await ajustarValorConta(fd);
-        setEditando(false);
-      }}
-      className="flex items-center justify-end gap-1"
-    >
+    <FormSalvar acao={ajustarValorConta} aoSalvar={() => setEditando(false)} className="flex items-center justify-end gap-1">
       <input type="hidden" name="ids" value={(l.ids ?? [l.id]).join(",")} />
       <input
         name="valor"
@@ -102,7 +97,7 @@ function ValorConta({ l }: { l: LinhaConta }) {
       >
         ✕
       </button>
-    </form>
+    </FormSalvar>
   );
 }
 
@@ -267,7 +262,7 @@ function Linhas({
                 <ValorConta l={l} />
               </td>
               <td className="px-4 py-2 text-right">
-                <form action={alternarPago} className="inline-flex items-center gap-1.5">
+                <FormSalvar acao={alternarPago} className="inline-flex items-center gap-1.5">
                   <input type="hidden" name="ids" value={(l.ids ?? [l.id]).join(",")} />
                   <input type="hidden" name="pago" value={l.pago ? "false" : "true"} />
                   {!l.pago && (
@@ -299,7 +294,7 @@ function Linhas({
                   >
                     {l.pago ? "Reabrir" : "Pagar"}
                   </Enviar>
-                </form>
+                </FormSalvar>
               </td>
             </tr>
             {ligando === l.id && l.pedido_id && (
