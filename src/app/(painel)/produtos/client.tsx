@@ -1,7 +1,8 @@
 "use client";
 import { Icone } from "@/components/icone";
 import { FormSalvar } from "@/components/form-salvar";
-import { Enviar } from "@/components/enviar";
+import { BotaoAcao, Enviar } from "@/components/enviar";
+import { avisar, confirmar } from "@/components/dialogo";
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,7 @@ import type { Produto, Categoria } from "@/lib/types";
 import { Combobox } from "@/components/combobox";
 import {
   salvarProduto,
-  excluirProduto,
+  ativarProduto,
   definirFornecedoresDoProduto,
   vincularProdutosAoFornecedor,
   vincularSemFornecedorNaFeira,
@@ -68,12 +69,14 @@ const moeda = (v: number | null) =>
 
 export function ProdutosClient({
   produtos,
+  desativados,
   categorias,
   categoriaInicial = "",
   fornecedores,
   vinculos,
 }: {
   produtos: Produto[];
+  desativados: Produto[];
   categorias: Categoria[];
   categoriaInicial?: string;
   fornecedores: Fornecedor[];
@@ -83,6 +86,7 @@ export function ProdutosClient({
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState(categoriaInicial);
+  const [verDesativados, setVerDesativados] = useState(false);
 
   // Vínculos produto -> fornecedores (editável na tela).
   const [vinc, setVinc] = useState<Map<string, Set<string>>>(() => {
@@ -180,12 +184,25 @@ export function ProdutosClient({
 
   const filtrados = useMemo(() => {
     const b = busca.trim().toLowerCase();
-    return produtos.filter((p) => {
+    return (verDesativados ? desativados : produtos).filter((p) => {
       const okBusca = !b || p.nome.toLowerCase().includes(b);
       const okCat = !categoria || p.categorias?.nome === categoria;
       return okBusca && okCat;
     });
-  }, [produtos, busca, categoria]);
+  }, [produtos, desativados, verDesativados, busca, categoria]);
+
+  async function desativar(p: Produto) {
+    if (!await confirmar(`Desativar ${p.nome}?`, { detalhe: "Ele sai da contagem, das cotações e desta lista. Para voltar, use o filtro \"Desativados\".", okTexto: "Desativar" })) return;
+    const r = await ativarProduto(p.id, false);
+    if (!r.ok) { void avisar(r.mensagem); return; }
+    setSel((s) => { const n = new Set(s); n.delete(p.id); return n; });
+    router.refresh();
+  }
+  async function ativarDeNovo(p: Produto) {
+    const r = await ativarProduto(p.id, true);
+    if (!r.ok) { void avisar(r.mensagem); return; }
+    router.refresh();
+  }
 
   function marcarTodosExclusivos() {
     const ids = filtrados.map((p) => p.id);
@@ -249,7 +266,7 @@ export function ProdutosClient({
             Produtos
           </h1>
           <p className="mt-1 text-texto-suave">
-            {filtrados.length} de {produtos.length}
+            {filtrados.length} de {(verDesativados ? desativados : produtos).length}
           </p>
         </div>
         <button
@@ -272,7 +289,14 @@ export function ProdutosClient({
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="flex gap-1.5" role="group" aria-label="Situação dos produtos">
+          {([[false, "Ativos", produtos.length], [true, "Desativados", desativados.length]] as const).map(([v, rotulo, n]) => (
+            <button key={rotulo} type="button" aria-pressed={verDesativados === v} onClick={() => { setVerDesativados(v); setSel(new Set()); }} className="filtro">
+              {rotulo} <span className="filtro-contador">{n}</span>
+            </button>
+          ))}
+        </div>
         <input aria-label="Buscar produto"
           placeholder="Buscar produto..."
           value={busca}
@@ -353,8 +377,20 @@ export function ProdutosClient({
 
       {filtrados.length === 0 ? (
         <div className="rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-          Nenhum produto encontrado.
+          {verDesativados && desativados.length === 0 ? "Nenhum produto desativado." : "Nenhum produto encontrado."}
         </div>
+      ) : verDesativados ? (
+        <ul className="cartao divide-y divide-borda px-4 py-1">
+          {filtrados.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+              <span className="min-w-0">
+                <span className="block font-medium text-texto">{p.nome}</span>
+                <span className="block text-sm text-texto-suave">{p.categorias?.nome ?? "Sem categoria"}, {p.unidade}</span>
+              </span>
+              <BotaoAcao aoClicar={() => ativarDeNovo(p)} className="btn-mini">Ativar de novo</BotaoAcao>
+            </li>
+          ))}
+        </ul>
       ) : (
         <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
           <table className="min-w-[720px] w-full text-sm">
@@ -470,14 +506,7 @@ export function ProdutosClient({
                     >
                       Editar
                     </button>
-                    <form action={excluirProduto} className="inline">
-                      <input type="hidden" name="id" value={p.id} />
-                      <Enviar
-                        className="btn-mini"
-                      >
-                        Desativar
-                      </Enviar>
-                    </form>
+                    <BotaoAcao aoClicar={() => desativar(p)} className="btn-mini">Desativar</BotaoAcao>
                   </td>
                 </tr>
               ))}

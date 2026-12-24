@@ -105,12 +105,17 @@ export async function salvarProduto(formData: FormData) {
   return { ok: true as const, aviso };
 }
 
-export async function excluirProduto(formData: FormData) {
+// Desativar tira o produto das listas; ele fica no filtro "Desativados" e volta
+// com "Ativar de novo".
+export async function ativarProduto(id: string, ativo: boolean) {
   await exigirAcesso("/produtos");
   const supabase = await createClient();
-  const id = formData.get("id") as string;
-  await supabase.from("produtos").update({ ativo: false }).eq("id", id);
+  // Produto mesclado em outro não volta: tudo dele já passou pro que ficou.
+  const { data, error } = await supabase.from("produtos").update({ ativo }).eq("id", id).is("mesclado_em", null).select("id");
+  if (error) return { ok: false as const, mensagem: explicarErro(error) };
+  if (!data?.length) return { ok: false as const, mensagem: "Não achei esse produto. Recarregue a tela e tente de novo." };
   revalidatePath("/produtos");
+  return { ok: true as const };
 }
 
 // Define quais fornecedores fornecem um produto (substitui a lista atual).

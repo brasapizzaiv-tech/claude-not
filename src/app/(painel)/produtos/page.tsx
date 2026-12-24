@@ -10,12 +10,21 @@ export default async function ProdutosPage({
 }) {
   const { categoria } = await searchParams;
   const supabase = await createClient();
-  const [produtos, { data: categorias }, { data: fornecedores }] =
+  const [produtos, desativados, { data: categorias }, { data: fornecedores }] =
     await Promise.all([
       buscarTodas<Produto>((de, ate) => supabase
         .from("produtos")
         .select("*, categorias(nome)")
         .eq("ativo", true)
+        .order("nome")
+        .order("id")
+        .range(de, ate)),
+      // Os mesclados ficam de fora: viraram outro produto.
+      buscarTodas<Produto>((de, ate) => supabase
+        .from("produtos")
+        .select("*, categorias(nome)")
+        .eq("ativo", false)
+        .is("mesclado_em", null)
         .order("nome")
         .order("id")
         .range(de, ate)),
@@ -32,6 +41,7 @@ export default async function ProdutosPage({
   return (
     <ProdutosClient
       produtos={produtos}
+      desativados={desativados}
       categorias={(categorias as Categoria[]) ?? []}
       categoriaInicial={categoria ?? ""}
       fornecedores={(fornecedores as { id: string; nome: string }[]) ?? []}
