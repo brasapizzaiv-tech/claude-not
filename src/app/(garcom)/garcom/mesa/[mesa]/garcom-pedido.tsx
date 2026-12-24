@@ -3,7 +3,7 @@
 import { Icone } from "@/components/icone";
 import { avisar, perguntar } from "@/components/dialogo";
 import { fmtKg, lerPesoKg } from "@/lib/peso-kg";
-import { alternarContaPedida } from "@/app/(painel)/salao/actions";
+import { marcarContaPedida } from "@/app/(painel)/salao/actions";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -25,6 +25,8 @@ export type Comanda = {
   obsMesa?: string | null;
   /** Reclamação do cliente ("pouca pizza"): fica em vermelho na TV até tirar. */
   atencaoMesa?: string | null;
+  /** O caixa já foi avisado que a mesa pediu a conta: quando e por quem. */
+  contaPedida?: { hora: string; por: string | null } | null;
   total: number;
   // lanc = o pedido (lançamento) que foi junto pra cozinha; hora = quando.
   itens: { descricao: string; qtd: number; preco: number; lanc: string | null; hora: string }[];
@@ -92,7 +94,6 @@ export function GarcomPedido({
   const [comandaSel, setComandaSel] = useState<string>(comandaInicial ?? comandas[0]?.id ?? "nova");
   const [contaOpen, setContaOpen] = useState(false);
   const [avisando, setAvisando] = useState<string | null>(null);
-  const [avisadas, setAvisadas] = useState<Set<string>>(new Set());
 
   // O SISTEMA FOI PUBLICADO COM O APP ABERTO (01/10/2026, almoço): o celular
   // ainda roda a versão antiga, o servidor já não reconhece o "Lançar" dela, e
@@ -131,16 +132,14 @@ export function GarcomPedido({
     recarregarUmaVez();
   }
 
-  async function avisarConta(comandaId: string) {
+  async function avisarConta(comandaId: string, pedida: boolean) {
     setAvisando(comandaId);
     try {
-      const r = await alternarContaPedida(comandaId);
+      const r = await marcarContaPedida(comandaId, pedida);
       if (!r.ok) { void avisar(r.mensagem); return; }
-      setAvisadas((s) => {
-        const n = new Set(s);
-        if (r.pedida) n.add(comandaId); else n.delete(comandaId);
-        return n;
-      });
+      router.refresh();
+    } catch {
+      void avisar("Não deu para avisar o caixa. Confira a internet e tente de novo.");
     } finally {
       setAvisando(null);
     }
@@ -526,14 +525,23 @@ export function GarcomPedido({
                     </div>
                     {/* Avisa o caixa que a mesa chamou pra fechar: pinta a mesa
                         no mapa da tela inicial. O caixa também pode marcar. */}
-                    <button
-                      onClick={() => avisarConta(c.id)}
-                      disabled={avisando === c.id}
-                      className="flex min-h-11 w-full items-center justify-center gap-2 border-b border-borda text-sm font-semibold text-amber-300 disabled:opacity-60"
-                    >
-                      <Icone nome="cupom" tamanho={15} />
-                      {avisadas.has(c.id) ? "Caixa avisado" : "Avisar o caixa que pediu a conta"}
-                    </button>
+                    {c.contaPedida ? (
+                      <div className="flex min-h-11 items-center justify-between gap-2 border-b border-borda px-3 py-1.5">
+                        <span role="status" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ok-texto">
+                          <Icone nome="certo" tamanho={15} /> Caixa avisado às {c.contaPedida.hora}{c.contaPedida.por ? ` por ${c.contaPedida.por}` : ""}
+                        </span>
+                        <button onClick={() => avisarConta(c.id, false)} disabled={avisando === c.id} className="btn-mini shrink-0">Desmarcar</button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => avisarConta(c.id, true)}
+                        disabled={avisando === c.id}
+                        className="flex min-h-11 w-full items-center justify-center gap-2 border-b border-borda text-sm font-semibold text-amber-300 disabled:opacity-60"
+                      >
+                        <Icone nome="cupom" tamanho={15} />
+                        Avisar o caixa que pediu a conta
+                      </button>
+                    )}
                     <div className="divide-y divide-borda/60">
                       {c.buffet > 0 && (
                         <div className="flex justify-between px-3 py-1.5 text-sm">

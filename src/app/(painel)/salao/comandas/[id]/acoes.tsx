@@ -5,7 +5,7 @@ import { avisar, confirmar, perguntar } from "@/components/dialogo";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
-import { excluirComanda, removerBuffetComanda, virarLivreComanda, alternarContaPedida } from "../../actions";
+import { excluirComanda, removerBuffetComanda, virarLivreComanda, marcarContaPedida } from "../../actions";
 
 // O "×" da linha do buffet: pede o motivo, que fica registrado em Cancelados.
 export function ExcluirBuffet({ comandaId, valor }: { comandaId: string; valor: number }) {
@@ -63,9 +63,9 @@ export function AcoesComanda({
   };
 
   // Marca que a mesa chamou pra fechar. Pinta a mesa no mapa da tela inicial.
-  const conta = () => {
+  const conta = (pedida: boolean) => {
     start(async () => {
-      const r = await alternarContaPedida(comandaId);
+      const r = await marcarContaPedida(comandaId, pedida);
       if (!r.ok) { void avisar(r.mensagem); return; }
       router.refresh();
     });
@@ -91,23 +91,24 @@ export function AcoesComanda({
 
   return (
     <div className="nao-imprimir flex flex-wrap gap-2">
-      <button
-        onClick={conta}
-        disabled={p}
-        title={contaPedidaPor ? `Marcado por ${contaPedidaPor}` : undefined}
-        className={`min-h-11 rounded-controle px-4 text-sm font-medium transition disabled:opacity-60 ${
-          contaPedida
-            ? "bg-primaria text-marca-sobre-primaria hover:opacity-90"
-            : "border border-borda-forte text-texto-suave hover:bg-superficie-suave"
-        }`}
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <Icone nome="cupom" tamanho={15} />
-          {contaPedida
-            ? `Conta pedida${contaPedidaPor ? ` · ${contaPedidaPor}` : ""}`
-            : "Marcar que pediu a conta"}
-        </span>
-      </button>
+      {contaPedida ? (
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-controle bg-destaque px-3 py-1.5">
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-texto-marca-pilula">
+            <Icone nome="cupom" tamanho={15} /> Conta pedida{contaPedidaPor ? `, marcou ${contaPedidaPor}` : ""}
+          </span>
+          <button onClick={() => conta(false)} disabled={p} className="btn-mini">Desmarcar</button>
+        </div>
+      ) : (
+        <button
+          onClick={() => conta(true)}
+          disabled={p}
+          className="min-h-11 rounded-controle border border-borda-forte px-4 text-sm font-medium text-texto-suave transition hover:bg-superficie-suave disabled:opacity-60"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Icone nome="cupom" tamanho={15} /> Marcar que pediu a conta
+          </span>
+        </button>
+      )}
 
       {temBuffet && !livre && (
         <button

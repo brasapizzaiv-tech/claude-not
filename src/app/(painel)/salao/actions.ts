@@ -450,7 +450,11 @@ export async function virarLivreKiosk(comandaId: string) {
 // O Rafael decidiu que marcam OS DOIS, garçom e caixa. Quando a tarefa é de
 // todo mundo é fácil ninguém fazer e ninguém saber de onde veio, então
 // guardamos o nome de quem marcou e mostramos na mesa.
-export async function alternarContaPedida(comandaId: string) {
+//
+// Marcar e desmarcar são pedidos separados (24/12/2026). Antes um botão só
+// trocava o estado: o garçom que reabria a mesa via "Avisar o caixa" de novo,
+// tocava, e DESMARCAVA o aviso que já estava lá.
+export async function marcarContaPedida(comandaId: string, pedida: boolean) {
   // Os dois lados: o caixa entra logado, o garçom entra pelo link pessoal.
   await exigirAcesso(["/salao", "/garcom"]);
   const sessao = await sessaoGarcom();
@@ -466,20 +470,23 @@ export async function alternarContaPedida(comandaId: string) {
   if (c.status !== "aberta") return { ok: false as const, mensagem: "Esta comanda já foi fechada." };
 
   const quem = (sessao.nome ?? "").split(" ")[0] || "equipe";
-  const marcando = !c.conta_pedida_em;
-  await supabase
-    .from("pdv_comandas")
-    .update({
-      conta_pedida_em: marcando ? new Date().toISOString() : null,
-      conta_pedida_por: marcando ? quem : null,
-    })
-    .eq("id", comandaId);
+  // Já está assim (outra pessoa marcou antes): fica a hora e o nome de quem marcou.
+  if (!!c.conta_pedida_em !== pedida) {
+    const { error } = await supabase
+      .from("pdv_comandas")
+      .update({
+        conta_pedida_em: pedida ? new Date().toISOString() : null,
+        conta_pedida_por: pedida ? quem : null,
+      })
+      .eq("id", comandaId);
+    if (error) return { ok: false as const, mensagem: pedida ? "Não consegui avisar o caixa. Confira a internet e tente de novo." : "Não consegui desmarcar. Confira a internet e tente de novo." };
+  }
 
   revalidatePath("/salao");
   revalidatePath("/dashboard");
   revalidatePath("/garcom");
   revalidatePath(`/salao/comandas/${comandaId}`);
-  return { ok: true as const, pedida: marcando };
+  return { ok: true as const };
 }
 
 export async function virarLivreComanda(comandaId: string) {

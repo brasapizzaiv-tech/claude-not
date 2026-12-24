@@ -29,7 +29,7 @@ export default async function GarcomMesaPage({
     // Combo é só do delivery e do app (o garçom não monta etapas).
     supabase.from("pdv_itens").select("id, nome, categoria, preco, promo_preco, por_kg").eq("ativo", true).eq("canal_garcom", true).eq("disponivel", true).eq("combo", false).order("ordem", { nullsFirst: false }).order("nome"),
     supabase.from("pdv_categorias").select("nome, ordem, disponivel, canal_garcom").eq("disponivel", true).order("ordem"),
-    supabase.from("pdv_comandas").select("id, numero, valor_buffet, obs_mesa, atencao_mesa").eq("mesa", mesa).eq("status", "aberta").order("numero"),
+    supabase.from("pdv_comandas").select("id, numero, valor_buffet, obs_mesa, atencao_mesa, conta_pedida_em, conta_pedida_por").eq("mesa", mesa).eq("status", "aberta").order("numero"),
     supabase.from("pdv_config").select("chave, valor").in("chave", ["qtd_mesas", "mesas_puladas"]),
     supabase.from("pdv_item_grupos").select("item_id"),
     supabase.from("pdv_pizza_tamanhos").select("id, nome, max_sabores, ordem").order("ordem"),
@@ -41,7 +41,7 @@ export default async function GarcomMesaPage({
     buscarTodas((de, ate) => supabase.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem").order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
     buscarTodas((de, ate) => supabase.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").eq("ativo", true).order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
   ]);
-  const comRaw = (comRows as { id: string; numero: number; valor_buffet: number | null; obs_mesa: string | null; atencao_mesa: string | null }[]) ?? [];
+  const comRaw = (comRows as { id: string; numero: number; valor_buffet: number | null; obs_mesa: string | null; atencao_mesa: string | null; conta_pedida_em: string | null; conta_pedida_por: string | null }[]) ?? [];
 
   // Itens lançados de cada comanda (histórico) + total (itens + buffet).
   const comandaIds = comRaw.map((c) => c.id);
@@ -68,6 +68,9 @@ export default async function GarcomMesaPage({
       buffet: Number(c.valor_buffet ?? 0),
       obsMesa: c.obs_mesa ?? null,
       atencaoMesa: c.atencao_mesa ?? null,
+      contaPedida: c.conta_pedida_em
+        ? { hora: new Date(c.conta_pedida_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }), por: c.conta_pedida_por ?? null }
+        : null,
       itens,
       total: totalItens + Number(c.valor_buffet ?? 0),
     };
