@@ -8,7 +8,7 @@ import { confirmar } from "@/components/dialogo";
 // toque só: "✓ Pronto".
 // Cada tablet escolhe o que mostra (Tudo / Delivery / Rodízio) e lembra.
 // Realtime do Supabase (usuário logado) + busca a cada 10 s como reserva.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { RodizioCard } from "@/components/rodizio-card";
 import { ehMassa, filaVisivel, nomeDoPedido, separarColunas, minutosDesde, type PedidoRodizio } from "@/lib/rodizio";
@@ -70,7 +70,8 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
   const [delivery, setDelivery] = useState<PedidoCozinha[]>(inicialDelivery);
   const [agora, setAgora] = useState(agoraInicial);
   const [realtime, setRealtime] = useState(false);
-  const [proc, start] = useTransition();
+  // Pedidos esperando o servidor: só o botão DELES trava, o resto da tela segue.
+  const [presos, setPresos] = useState<ReadonlySet<string>>(new Set());
   const [erro, setErro] = useState<string | null>(null);
   // Preferências deste tablet (o que mostra e o som), lembradas no aparelho.
   // (entram logo depois da primeira montagem, que sai igual à do servidor: ver use-guardado)
@@ -80,17 +81,26 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
   const som = somGuardado === "1";
   // Tela cheia: some a barra do navegador. O app instalado já abre assim.
   const cheia = useSyncExternalStore(assinarTelaCheia, emTelaCheia, semTelaCheia);
-  const buscando = useRef(false);
+  const buscando = useRef<Promise<void> | null>(null);
+  const repetir = useRef(false);
   const vistos = useRef<Set<string> | null>(null);
 
-  const recarregar = useCallback(async () => {
-    if (buscando.current) return;
-    buscando.current = true;
-    try {
-      const [r, d] = await Promise.all([filaRodizio(), filaDeliveryCozinha()]);
-      setPedidos(r);
-      setDelivery(d);
-    } catch { /* sem rede: mantém */ } finally { buscando.current = false; }
+  // Nunca duas buscas ao mesmo tempo. Quem chega no meio de uma espera ela acabar e
+  // buscar de novo: a que já estava no ar pode ter lido antes do toque.
+  const recarregar = useCallback(() => {
+    if (buscando.current) { repetir.current = true; return buscando.current; }
+    buscando.current = (async () => {
+      do {
+        repetir.current = false;
+        try {
+          const [r, d] = await Promise.all([filaRodizio(), filaDeliveryCozinha()]);
+          setPedidos(r);
+          setDelivery(d);
+        } catch { /* sem rede: mantém */ }
+      } while (repetir.current);
+      buscando.current = null;
+    })();
+    return buscando.current;
   }, []);
 
   // Realtime: qualquer mudança nas tabelas recarrega (simples e à prova de
@@ -164,13 +174,19 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
     if (v) tocarAlerta(); // toque de teste e libera o áudio no navegador
   }
 
-  function agir(fn: () => Promise<{ ok: boolean; mensagem?: string }>) {
+  async function agir(id: string, fn: () => Promise<{ ok: boolean; mensagem?: string }>) {
+    if (presos.has(id)) return;
     setErro(null);
-    start(async () => {
+    setPresos((s) => new Set(s).add(id));
+    try {
       const r = await fn();
       if (!r.ok) setErro(r.mensagem ?? "Não deu certo. Confira a internet e tente de novo.");
       await recarregar();
-    });
+    } catch {
+      setErro("Não deu certo. Confira a internet e tente de novo.");
+    } finally {
+      setPresos((s) => { const n = new Set(s); n.delete(id); return n; });
+    }
   }
 
   // ── Rodízio ────────────────────────────────────────────────────────────
@@ -185,8 +201,8 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
     if (ehMassa(p) && (p.status === "pendente" || p.status === "forno")) {
       return (
         <button
-          onClick={() => agir(() => massaPronta(p.id))}
-          disabled={proc}
+          onClick={() => agir(p.id, () => massaPronta(p.id))}
+          disabled={presos.has(p.id)}
           style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, padding: "0 18px" }}
         >
           ✓ Pronto
@@ -196,8 +212,8 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
     if (p.status === "pendente") {
       return (
         <button
-          onClick={() => agir(() => avancarRodizio(p.id, "forno"))}
-          disabled={proc}
+          onClick={() => agir(p.id, () => avancarRodizio(p.id, "forno"))}
+          disabled={presos.has(p.id)}
           style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.info, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, padding: "0 18px" }}
         >
           <Icone nome="fogo" tamanho={16} className="mr-1.5" /> No forno
@@ -207,8 +223,8 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
     if (p.status === "forno") {
       return (
         <button
-          onClick={() => agir(() => avancarRodizio(p.id, "pronto"))}
-          disabled={proc}
+          onClick={() => agir(p.id, () => avancarRodizio(p.id, "pronto"))}
+          disabled={presos.has(p.id)}
           style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, padding: "0 18px" }}
         >
           ✓ Pronto
@@ -223,8 +239,8 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
       {botaoRodizio(p, estreito, embaixo)}
       {(p.status === "pendente" || p.status === "forno") && (
         <button
-          onClick={async () => { if (await confirmar(`Cancelar ${nomeDoPedido(p)} da mesa ${p.mesa}?`, { perigo: true, okTexto: "Cancelar o pedido" })) agir(() => cancelarRodizio(p.id)); }}
-          disabled={proc}
+          onClick={async () => { if (await confirmar(`Cancelar ${nomeDoPedido(p)} da mesa ${p.mesa}?`, { perigo: true, okTexto: "Cancelar o pedido" })) agir(p.id, () => cancelarRodizio(p.id)); }}
+          disabled={presos.has(p.id)}
           style={{ fontSize: 14, color: TV.fraco, background: "transparent", border: 0, textDecoration: "underline", padding: 6, minHeight: 44 }}
         >
           cancelar
@@ -372,16 +388,16 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
         <div style={{ marginTop: "auto" }}>
           {pronto ? (
             <button
-              onClick={() => agir(() => deliveryVoltarPreparo(p.id))}
-              disabled={proc}
+              onClick={() => agir(p.id, () => deliveryVoltarPreparo(p.id))}
+              disabled={presos.has(p.id)}
               style={{ width: "100%", minHeight: 48, borderRadius: 14, background: "transparent", color: TV.suave, fontSize: 16, fontWeight: 800, border: `2px solid ${TV.borda}` }}
             >
               <Icone nome="desfazer" tamanho={16} className="mr-1.5" /> Toquei errado: voltar
             </button>
           ) : (
             <button
-              onClick={() => agir(() => deliveryPronto(p.id))}
-              disabled={proc}
+              onClick={() => agir(p.id, () => deliveryPronto(p.id))}
+              disabled={presos.has(p.id)}
               style={{ width: "100%", minHeight: 68, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: 24, fontWeight: 900, border: 0 }}
             >
               ✓ Pronto
