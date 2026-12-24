@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { esperandoPix } from "@/lib/delivery-pix-prazo";
 import { Icone, type NomeIcone } from "@/components/icone";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AutoRefresh } from "./auto-refresh";
@@ -17,7 +18,7 @@ export default async function AcompanharPage({ params }: { params: Promise<{ id:
 
   const { data: ped } = await admin
     .from("delivery_pedidos")
-    .select("nome, tipo, status, taxa_entrega, desconto, criado_em, aceito_em, preparo_em, pronto_em, saiu_em, entregue_em, cancelado_em, previsao_em, agendado_para, cancelado_motivo, comanda_id, forma_pagamento, pagamentos, numero_turno, pdv_comandas(numero)")
+    .select("nome, tipo, status, taxa_entrega, desconto, criado_em, aceito_em, preparo_em, pronto_em, saiu_em, entregue_em, cancelado_em, previsao_em, agendado_para, cancelado_motivo, comanda_id, forma_pagamento, pagamentos, pago, numero_turno, pdv_comandas(numero)")
     .eq("id", id)
     .maybeSingle();
   if (!ped) notFound();
@@ -33,6 +34,9 @@ export default async function AcompanharPage({ params }: { params: Promise<{ id:
   const total = Math.round((subtotal + Number(p.taxa_entrega ?? 0) - Number(p.desconto ?? 0)) * 100) / 100;
 
   const status = p.status as string;
+  const desconto = Number(p.desconto ?? 0);
+  const partes = lerPartes(p.pagamentos);
+  const forma = partes ? textoPartes(partes) : ((p.forma_pagamento as string) ?? "");
   const retirada = p.tipo === "retirada";
   const ETAPAS = [
     { key: "pendente", label: "Recebido", icone: "entrada" as NomeIcone, hora: hhmm(p.criado_em as string) },
@@ -108,8 +112,16 @@ export default async function AcompanharPage({ params }: { params: Promise<{ id:
           ))}
           <div className="mt-2 space-y-1 border-t border-borda pt-2 text-sm">
             {!retirada && <div className="flex justify-between text-texto-suave"><span>Entrega</span><span>{brl(Number(p.taxa_entrega ?? 0))}</span></div>}
+            {desconto > 0 && <div className="flex justify-between text-ok-texto"><span>Desconto</span><span>− {brl(desconto)}</span></div>}
             <div className="flex justify-between text-base font-bold"><span>Total</span><span>{brl(total)}</span></div>
-            <div className="text-xs text-texto-fraco">Pagamento na {retirada ? "retirada" : "entrega"}: {lerPartes(p.pagamentos) ? textoPartes(lerPartes(p.pagamentos)!) : ((p.forma_pagamento as string) ?? "—")}</div>
+            {p.pago ? (
+              <div className="text-xs font-semibold text-ok-texto">Pago{forma ? `: ${forma}` : ""}</div>
+            ) : esperandoPix(status, p.forma_pagamento as string | null, false) ? (
+              <div className="text-xs text-texto-suave">Pix online: esperando o pagamento</div>
+            ) : !cancelado && (
+              // Pix online que não caiu e o restaurante aceitou assim: acerta na entrega.
+              <div className="text-xs text-texto-fraco">Pagamento na {retirada ? "retirada" : "entrega"}{forma && forma !== "Pix online" ? `: ${forma}` : ""}</div>
+            )}
           </div>
         </div>
 
