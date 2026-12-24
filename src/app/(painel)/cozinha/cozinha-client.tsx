@@ -203,7 +203,7 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
         <button
           onClick={() => agir(p.id, () => massaPronta(p.id))}
           disabled={presos.has(p.id)}
-          style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, padding: "0 18px" }}
+          style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, whiteSpace: "nowrap", padding: embaixo ? "0 8px" : "0 18px" }}
         >
           ✓ Pronto
         </button>
@@ -214,7 +214,7 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
         <button
           onClick={() => agir(p.id, () => avancarRodizio(p.id, "forno"))}
           disabled={presos.has(p.id)}
-          style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.info, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, padding: "0 18px" }}
+          style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.info, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, whiteSpace: "nowrap", padding: embaixo ? "0 8px" : "0 18px" }}
         >
           <Icone nome="fogo" tamanho={16} className="mr-1.5" /> No forno
         </button>
@@ -225,7 +225,7 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
         <button
           onClick={() => agir(p.id, () => avancarRodizio(p.id, "pronto"))}
           disabled={presos.has(p.id)}
-          style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, padding: "0 18px" }}
+          style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, whiteSpace: "nowrap", padding: embaixo ? "0 8px" : "0 18px" }}
         >
           ✓ Pronto
         </button>
