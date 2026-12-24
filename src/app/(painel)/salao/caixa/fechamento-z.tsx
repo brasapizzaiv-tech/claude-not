@@ -10,7 +10,8 @@ import { BotaoAcao } from "@/components/enviar";
 import { ContagemNotas } from "@/components/contagem-notas";
 import { valorDe, type Quantidades } from "@/lib/cofre";
 import { useRouter } from "next/navigation";
-import { fecharCaixaZ, pendenciasDoFechamento, reimprimirFechamento } from "../actions";
+import { fecharCaixaZ, pendenciasDoFechamento } from "../actions";
+import { useFechamentoFeito } from "./fechamento-feito";
 import { Janela } from "@/components/janela";
 
 type Pendencias = Awaited<ReturnType<typeof pendenciasDoFechamento>>;
@@ -51,10 +52,7 @@ export function FechamentoZ({
   const [notas, setNotas] = useState<Quantidades>({});
   const [erroNotas, setErroNotas] = useState(false);
   const [obs, setObs] = useState("");
-  const [feito, setFeito] = useState<{ esperado: number; contado: number; quebra: number } | null>(null);
-  // Quantas impressoras receberam o cupom (0 = nenhuma marcada pra NFC-e).
-  const [impresso, setImpresso] = useState<number | null>(null);
-  const [msgImp, setMsgImp] = useState<string | null>(null);
+  const mostrarFeito = useFechamentoFeito();
 
   // Comanda aberta com valor ou delivery sem receber: não fecha (o servidor
   // confere de novo). Aparece assim que abre, antes de contar a gaveta.
@@ -82,11 +80,14 @@ export function FechamentoZ({
       try {
         const r = await fecharCaixaZ(caixaId, contado, obs, porNotas ? notas : null);
         if (r.ok) {
-          setFeito({ esperado: r.esperado, contado: r.contado, quebra: r.quebra });
-          // O cupom vai pra fila da Central de Impressões (mesma impressora da
-          // NFC-e). Só cai na janela do navegador se não houver impressora.
-          setImpresso(r.impressoras ?? 0);
-          if (!r.impressoras) setTimeout(() => { try { window.print(); } catch {} }, 400);
+          // A confirmação mora por cima da tela: com o caixa fechado, esta
+          // janela some junto com o caixa.
+          mostrarFeito({
+            caixaId, nome, abertoHora, saldoInicial, vendasPorForma, suprimentos, sangrias, totalVendas, semDinheiro, obs,
+            esperado: r.esperado, contado: r.contado, quebra: r.quebra, impressoras: r.impressoras ?? 0,
+            fechadoEm: new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }),
+          });
+          setAberto(false);
           router.refresh();
         } else if ("mensagem" in r && r.mensagem) {
           void avisar(r.mensagem);
@@ -102,7 +103,6 @@ export function FechamentoZ({
 
   const inputCls =
     "campo";
-  const agora = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
   return (
     <>
@@ -288,114 +288,10 @@ export function FechamentoZ({
                 {proc ? "Fechando..." : "Fechar e imprimir Z"}
               </button>
             </div>
-
-            {impresso !== null && (
-              <div className="mt-3 rounded-cartao bg-superficie-suave p-3 text-sm">
-                {impresso > 0 ? (
-                  <p className="text-ok-texto dark:text-emerald-400">
-                    ✓ Caixa fechado. O cupom saiu na impressora da nota
-                    {impresso > 1 ? " (" + impresso + " impressoras)" : ""}.
-                  </p>
-                ) : (
-                  <p className="text-aviso-texto">
-                    Caixa fechado, mas nenhuma impressora está marcada pra NFC-e na Central de
-                    Impressões — abri a janela de impressão do navegador.
-                  </p>
-                )}
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <button
-                    onClick={() => {
-                      setMsgImp("Enviando…");
-                      start(async () => {
-                        const rr = await reimprimirFechamento(caixaId);
-                        setMsgImp(rr.ok ? "✓ Enviado de novo." : rr.mensagem);
-                      });
-                    }}
-                    disabled={proc}
-                    className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs"
-                  >
-                    <Icone nome="imprimir" tamanho={15} className="mr-1.5" /> Imprimir de novo
-                  </button>
-                  <button
-                    onClick={() => { try { window.print(); } catch {} }}
-                    className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs text-texto-suave"
-                  >
-                    Imprimir pelo navegador
-                  </button>
-                  {msgImp && <span role="status" className="self-center text-xs text-texto-suave">{msgImp}</span>}
-                </div>
-              </div>
-            )}
           </div>
         </Janela>
       )}
 
-      {/* Cupom Z (só na impressão — térmica) */}
-      {feito && (
-        <div role="status" className="cupom-z">
-          <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "14pt" }}>FECHAMENTO Z</div>
-          <div style={{ textAlign: "center" }}>{nome}</div>
-          <div>Abertura: {abertoHora}</div>
-          <div>Fechamento: {agora}</div>
-          <div style={{ borderTop: "1px dashed #000", margin: "2mm 0" }} />
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span>Saldo inicial</span>
-            <span>{brl(saldoInicial)}</span>
-          </div>
-          {vendasPorForma.map(([f, v]) => (
-            <div key={f} style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>Vendas {f}</span>
-              <span>{brl(v)}</span>
-            </div>
-          ))}
-          {semDinheiro.map(([f, v]) => (
-            <div key={`sd${f}`} style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>{f} (sem dinheiro)</span>
-              <span>{brl(v)}</span>
-            </div>
-          ))}
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span>Suprimentos</span>
-            <span>+ {brl(suprimentos)}</span>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span>Sangrias</span>
-            <span>- {brl(sangrias)}</span>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "bold" }}>
-            <span>Total vendas</span>
-            <span>{brl(totalVendas)}</span>
-          </div>
-          <div style={{ borderTop: "1px dashed #000", margin: "2mm 0" }} />
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span>Dinheiro esperado</span>
-            <span>{brl(feito.esperado)}</span>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span>Dinheiro contado</span>
-            <span>{brl(feito.contado)}</span>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14pt", fontWeight: "bold" }}>
-            <span>{feito.quebra < 0 ? "FALTA" : feito.quebra > 0 ? "SOBRA" : "QUEBRA"}</span>
-            <span>{brl(Math.abs(feito.quebra))}</span>
-          </div>
-          {obs && <div style={{ marginTop: "2mm" }}>Obs: {obs}</div>}
-        </div>
-      )}
-      <style>{`
-        .cupom-z { display: none; }
-        @media print {
-          @page { size: 72mm auto; margin: 0; }
-          html, body { margin: 0 !important; background: #fff !important; }
-          body * { visibility: hidden; }
-          .cupom-z, .cupom-z * { visibility: visible; color: #000 !important; }
-          .cupom-z {
-            display: block; position: absolute; left: 0; top: 0;
-            width: 72mm; box-sizing: border-box; padding: 3mm 3mm;
-            font-family: 'Courier New', monospace; font-size: 11pt; line-height: 1.3;
-          }
-        }
-      `}</style>
     </>
   );
 }
