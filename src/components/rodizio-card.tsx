@@ -36,11 +36,31 @@ export function RodizioCard({
   // Nome do sabor NUNCA abreviado: nome comprido só diminui a letra e quebra
   // em quantas linhas precisar ("Bacon com Cebola Caramelizada" tem que caber).
   const nome = p.sabor.trim();
-  const tamSabor = nome.length > 30 ? 24 : nome.length > 20 ? 28 : 34;
+  const maiorPalavra = Math.max(...nome.split(/\s+/).map((w) => w.length));
+  const tamSabor = nome.length > 30 || (!tv && maiorPalavra > 12) ? 24 : nome.length > 20 || (!tv && maiorPalavra > 9) ? 28 : 34;
+  // No tablet a palavra nunca parte: o nome ocupa pelo menos a maior palavra e, se
+  // faltar largura, quem desce pra linha de baixo é o botão.
+  const quebra: React.CSSProperties = tv ? { overflowWrap: "anywhere" } : { overflowWrap: "normal" };
   // Massa (porção da folha da mesa): selo "MASSA" no lugar da fração e o molho
   // numa linha própria, pra cozinha ler as duas escolhas separadas.
   const massa = ehMassa(p);
   const molho = massa ? (p.molho ?? "").trim() : "";
+
+  const tempo = (
+    <div style={{ textAlign: "right", minWidth: px(100), flexShrink: 0 }}>
+      <div
+        style={{
+          fontSize: px(26),
+          fontWeight: 900,
+          color: atrasado ? TV.atraso : cor.texto,
+          fontVariantNumeric: "tabular-nums",
+        }}
+      >
+        {p.status === "pronto" ? "✓" : tempoEspera(p.criado_em, agora)}
+      </div>
+      {p.garcom && <div style={{ fontSize: px(13), color: cor.texto, opacity: 0.7 }}>{p.garcom.split(" ")[0]}</div>}
+    </div>
+  );
 
   return (
     <div
@@ -51,7 +71,7 @@ export function RodizioCard({
         padding: `${px(14)} ${px(18)}`,
         display: "flex",
         alignItems: "center",
-        flexWrap: acoesEmbaixo ? "wrap" : undefined,
+        flexWrap: tv ? undefined : "wrap",
         gap: px(18),
         minHeight: px(96),
         boxShadow: atrasado ? `0 0 0 3px ${TV.atraso} inset` : undefined,
@@ -64,7 +84,7 @@ export function RodizioCard({
       </div>
 
       {/* sabor + detalhes */}
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={tv ? { flex: 1, minWidth: 0 } : { flex: "1000 1 0%", minWidth: "min-content" }}>
         <div style={{ display: "flex", alignItems: "center", gap: px(10), flexWrap: "wrap" }}>
           <span
             style={{
@@ -91,35 +111,24 @@ export function RodizioCard({
             fontWeight: 900,
             color: "#fff",
             marginTop: px(4),
-            overflowWrap: "anywhere",
+            ...quebra,
           }}
         >
           {nome}
         </div>
         {molho && (
-          <div style={{ fontSize: px(24), lineHeight: 1.15, fontWeight: 800, color: TV.areia, marginTop: px(2), overflowWrap: "anywhere" }}>{rotuloMolho(molho)}</div>
+          <div style={{ fontSize: px(24), lineHeight: 1.15, fontWeight: 800, color: TV.areia, marginTop: px(2), ...quebra }}>{rotuloMolho(molho)}</div>
         )}
         {p.observacao && (
           <div style={{ fontSize: px(20), color: TV.aviso, fontWeight: 700, marginTop: px(2) }}><Icone nome="alerta" tamanho={18} className="mr-1.5" /> {p.observacao}</div>
         )}
       </div>
 
-      {/* tempo */}
-      <div style={{ textAlign: "right", minWidth: px(100), flexShrink: 0 }}>
-        <div
-          style={{
-            fontSize: px(26),
-            fontWeight: 900,
-            color: atrasado ? TV.atraso : cor.texto,
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          {p.status === "pronto" ? "✓" : tempoEspera(p.criado_em, agora)}
-        </div>
-        {p.garcom && <div style={{ fontSize: px(13), color: cor.texto, opacity: 0.7 }}>{p.garcom.split(" ")[0]}</div>}
-      </div>
+      {acoesEmbaixo ? null : tempo}
 
-      {acoes && acoesEmbaixo ? <div style={{ flexBasis: "100%" }}>{acoes}</div> : acoes}
+      {acoes && acoesEmbaixo
+        ? <div style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: px(12) }}><div style={{ flex: 1, minWidth: 0 }}>{acoes}</div>{tempo}</div>
+        : acoes && <div style={{ flex: "1 0 auto" }}>{acoes}</div>}
     </div>
   );
 }
