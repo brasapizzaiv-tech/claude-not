@@ -149,7 +149,7 @@ export async function InicioGestao({
           <p className="mt-0.5 text-[12.5px] text-painel-foco-suave">
             {hoje.length ? hoje.slice(0, 4).map(nomeForn).join(", ") + (hoje.length > 4 ? ` e mais ${hoje.length - 4}` : "") : "Nenhum pedido marcado pra hoje."}
           </p>
-          {(pode("conferencia") || pode("cotacoes")) && (
+          {pode("conferencia") && (
             <div className="mt-auto flex gap-2 pt-3">
               <Link href="/conferencia" className="btn-foco min-h-11 flex-1 text-[13.5px]">Ver a conferência</Link>
             </div>

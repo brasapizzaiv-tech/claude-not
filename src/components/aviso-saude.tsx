@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icone } from "@/components/icone";
-import { avisosDeSaude } from "@/lib/saude-painel";
+import { abreSaude, avisosDeSaude } from "@/lib/saude-painel";
+import { createClient } from "@/lib/supabase/server";
 
 // Faixa de aviso da Saúde do sistema (tela inicial, caixa e PDV). Só aparece
 // quando alguma peça está parada ou pede atenção: impressão sem sinal, comanda
@@ -14,18 +15,23 @@ export async function AvisoSaude({ empresaId, className = "", sem = [] }: {
 }) {
   const avisos = await avisosDeSaude(empresaId, sem);
   if (avisos.length === 0) return null;
-  return (
-    <Link
-      href="/saude"
-      className={`${className} flex min-h-11 items-start gap-3 rounded-cartao bg-urgente-fundo px-4 py-3 text-sm text-urgente-texto`}
-    >
+  // Quem não abre a tela da Saúde lê o aviso, mas sem o "Ver" (não abriria nada).
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: prof } = user ? await supabase.from("profiles").select("papel, permissoes").eq("id", user.id).maybeSingle() : { data: null };
+  const p = prof as { papel?: string; permissoes?: string[] | null } | null;
+  const abre = abreSaude(p?.papel, p?.permissoes);
+  const faixa = `${className} flex min-h-11 items-start gap-3 rounded-cartao bg-urgente-fundo px-4 py-3 text-sm text-urgente-texto`;
+  const miolo = (
+    <>
       <Icone nome="alerta" tamanho={18} className="mt-0.5 shrink-0" />
       <span className="min-w-0 flex-1">
         <b>{avisos.length === 1 ? "1 aviso" : `${avisos.length} avisos`} na Saúde do sistema:</b>{" "}
         {avisos.slice(0, 3).join(" · ")}
         {avisos.length > 3 ? ` · e mais ${avisos.length - 3}` : ""}
       </span>
-      <span className="shrink-0 font-semibold underline">Ver</span>
-    </Link>
+      {abre && <span className="shrink-0 font-semibold underline">Ver</span>}
+    </>
   );
+  return abre ? <Link href="/saude" className={faixa}>{miolo}</Link> : <div role="status" className={faixa}>{miolo}</div>;
 }

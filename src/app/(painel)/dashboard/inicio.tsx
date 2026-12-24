@@ -329,12 +329,12 @@ export function Inicio({ d }: { d: DadosInicio }) {
               )}
               {d.salao.rodizioDia > 0 && <span className="pilula">rodízio {d.salao.rodizioDia}</span>}
             </div>
-            <Link
+            {d.abre.salao && <Link
               href="/salao"
               className="flex min-h-11 items-center justify-center rounded-controle bg-marca-escuro text-sm font-semibold text-painel-foco-texto transition hover:opacity-90 dark:bg-painel-foco-fundo"
             >
               Abrir o salão
-            </Link>
+            </Link>}
           </div>
         </div>
       </section>

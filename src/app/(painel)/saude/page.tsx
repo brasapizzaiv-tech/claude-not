@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { empresaAtualId } from "@/lib/empresa";
-import { lerSaude, type Estado, type ItemSaude } from "@/lib/saude-painel";
+import { abreSaude, lerSaude, type Estado, type ItemSaude } from "@/lib/saude-painel";
 import { Icone } from "@/components/icone";
 import { FilaProblemas } from "./fila-problemas";
 
@@ -65,9 +65,9 @@ export default async function SaudePage() {
   const { data: prof } = user
     ? await supabase.from("profiles").select("papel, permissoes").eq("id", user.id).maybeSingle()
     : { data: null };
-  const dono = (prof as { papel?: string } | null)?.papel === "dono";
-  const perms = ((prof as { permissoes?: string[] | null } | null)?.permissoes) ?? [];
-  if (!dono && !perms.includes("impressao") && !perms.includes("salao")) {
+  const p = prof as { papel?: string; permissoes?: string[] | null } | null;
+  const dono = p?.papel === "dono";
+  if (!abreSaude(p?.papel, p?.permissoes)) {
     return <div className="p-8 text-texto-suave">A Saúde do sistema é de quem cuida do salão ou das impressoras.</div>;
   }
 

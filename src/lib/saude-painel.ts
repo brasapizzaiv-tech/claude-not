@@ -367,6 +367,11 @@ export async function lerSaude(empresaId: string, opts?: { comErros?: boolean })
 }
 
 /** Só o que pede ação, pro aviso da tela inicial / caixa / PDV. */
+/** Quem abre a tela /saude: o dono e quem cuida do salão ou das impressoras. */
+export function abreSaude(papel: string | null | undefined, permissoes: string[] | null | undefined) {
+  return papel === "dono" || !!permissoes?.some((p) => p === "impressao" || p === "salao");
+}
+
 export async function avisosDeSaude(empresaId: string | null, sem: string[] = []): Promise<string[]> {
   if (!empresaId) return [];
   try {
