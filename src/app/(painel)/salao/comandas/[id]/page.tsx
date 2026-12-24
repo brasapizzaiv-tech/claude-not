@@ -15,6 +15,12 @@ import { fecharComandaPaga, removerItemComanda } from "../../actions";
 const moeda = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+/** O que já entrou no caixa por este item (ou pelo buffet). */
+function Pago({ pago, valor }: { pago: boolean; valor: number }) {
+  if (pago) return <span className="pilula pilula-ok">pago</span>;
+  return valor > 0.005 ? <span className="pilula pilula-ok">pago em parte</span> : null;
+}
+
 export default async function ComandaPage({
   params,
 }: {
@@ -186,6 +192,7 @@ export default async function ComandaPage({
   const servicoPago = Math.max(0, Math.round((Number(comanda.buffet_valor_pago ?? 0) + lista.reduce((s, i) => s + Number(i.valor_pago ?? 0), 0) - subtotal) * 100) / 100);
   const servico = fechada ? Number(comanda.servico) : soFaltaFechar ? servicoPago : Math.round(subtotal * perc) / 100;
   const total = subtotal + servico;
+  const jaPago = Number(comanda.buffet_valor_pago ?? 0) + lista.reduce((s, i) => s + Number(i.valor_pago ?? 0), 0);
 
   return (
     <div className="pagina">
@@ -211,6 +218,7 @@ export default async function ComandaPage({
                 {temBuffet && (
                   <li className="flex items-center gap-3 rounded-controle px-3 py-2.5">
                     <span className="flex-1 text-sm font-medium text-texto">Buffet{comanda.peso ? ` (${comanda.peso} kg)` : ""}</span>
+                    <Pago pago={!!comanda.buffet_pago} valor={Number(comanda.buffet_valor_pago ?? 0)} />
                     <span className="font-numero text-[15px] font-bold text-texto">{moeda(Number(comanda.valor_buffet))}</span>
                     {!fechada && !comanda.buffet_pago && Number(comanda.buffet_valor_pago ?? 0) <= 0.005 && Number(comanda.valor_buffet) > 0 ? (
                       <ExcluirBuffet comandaId={comanda.id} valor={Number(comanda.valor_buffet)} />
@@ -228,8 +236,9 @@ export default async function ComandaPage({
                       {Number(i.qtd) > 1 ? <span className="font-semibold">{i.qtd}× </span> : null}
                       {i.descricao}
                     </span>
+                    <Pago pago={i.pago} valor={Number(i.valor_pago ?? 0)} />
                     <span className="font-numero text-[15px] font-bold text-texto">{moeda(Number(i.qtd) * Number(i.preco_unit))}</span>
-                    {!fechada ? (
+                    {!fechada && !i.pago && !(Number(i.valor_pago ?? 0) > 0.005) ? (
                       <FormConfirmado action={removerItemComanda} className="inline" pergunta={`Tirar ${i.descricao} da comanda?`} detalhe="Fica registrado em Cancelados." okTexto="Tirar o item">
                         <input type="hidden" name="id" value={i.id} />
                         <input type="hidden" name="comanda_id" value={comanda.id} />
@@ -270,6 +279,9 @@ export default async function ComandaPage({
               <div className="flex justify-between text-painel-foco-suave"><span>Subtotal</span><span className="font-numero">{moeda(subtotal)}</span></div>
               {servico > 0 && (
                 <div className="flex justify-between text-painel-foco-suave"><span>Serviço ({Math.round(perc)}%)</span><span className="font-numero">{moeda(servico)}</span></div>
+              )}
+              {!fechada && jaPago > 0.005 && (
+                <div className="flex justify-between font-semibold text-painel-foco-texto"><span>Já pago no caixa</span><span className="font-numero">{moeda(jaPago)}</span></div>
               )}
             </div>
             {soFaltaFechar ? (

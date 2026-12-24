@@ -29,7 +29,7 @@ export type Comanda = {
   contaPedida?: { hora: string; por: string | null } | null;
   total: number;
   // lanc = o pedido (lançamento) que foi junto pra cozinha; hora = quando.
-  itens: { descricao: string; qtd: number; preco: number; lanc: string | null; hora: string }[];
+  itens: { descricao: string; qtd: number; preco: number; lanc: string | null; hora: string; pago: string | null }[];
 };
 
 // Junta os itens da comanda por pedido, na ordem em que foram lançados.
@@ -572,6 +572,7 @@ export function GarcomPedido({
                                 <span className="min-w-0 flex-1 truncate whitespace-pre-line text-texto">
                                   {Number.isInteger(Number(it.qtd)) ? `${it.qtd}× ` : ""}{it.descricao}
                                 </span>
+                                {it.pago && <span className="pilula pilula-ok ml-2 shrink-0">{it.pago}</span>}
                                 <span className="ml-2 shrink-0">{it.preco > 0 ? brl(it.qtd * it.preco) : "—"}</span>
                               </div>
                             ))}

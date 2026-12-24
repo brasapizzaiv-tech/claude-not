@@ -960,13 +960,23 @@ export async function removerItemComanda(formData: FormData) {
   const comandaId = formData.get("comanda_id") as string;
   const { data: it } = await supabase
     .from("pdv_comanda_itens")
-    .select("id, descricao, qtd, preco_unit, pago, comanda_id")
+    .select("id, descricao, qtd, preco_unit, pago, valor_pago, comanda_id")
     .eq("id", id)
     .maybeSingle();
+  if (!it) {
+    revalidatePath(`/salao/comandas/${comandaId}`);
+    return { ok: false as const, mensagem: "Esse item já não está na comanda." };
+  }
   // Item já pago (parcial ou total) não sai por aqui — o dinheiro já entrou.
-  if (!it || it.pago) return;
+  if (it.pago || Number(it.valor_pago ?? 0) > 0.005) {
+    revalidatePath(`/salao/comandas/${comandaId}`);
+    return { ok: false as const, mensagem: `Esse item já foi pago${it.pago ? "" : " em parte"} no caixa e não pode sair da comanda.` };
+  }
   const { data: com } = await supabase.from("pdv_comandas").select("numero, mesa").eq("id", it.comanda_id as string).maybeSingle();
   const { data: userData } = await supabase.auth.getUser();
+  // Só sai se continua sem pagamento: o caixa pode ter recebido neste instante.
+  const { data: saiu, error } = await supabase.from("pdv_comanda_itens").delete().eq("id", id).not("pago", "is", true).select("id");
+  if (error || !saiu?.length) return { ok: false as const, mensagem: "Não consegui tirar o item. Recarregue a tela e tente de novo." };
   // Fica no registro de cancelados (tela /salao/cancelados), como o cancelamento com motivo.
   await supabase.from("pdv_itens_cancelados").insert({
     comanda_numero: com?.numero ?? null,
@@ -977,11 +987,11 @@ export async function removerItemComanda(formData: FormData) {
     motivo: "Removido na comanda (×)",
     cancelado_por: userData.user?.id ?? null,
   });
-  await supabase.from("pdv_comanda_itens").delete().eq("id", id);
   // Era o que faltava de uma comanda já paga em parte: fecha.
   if (await fecharSeJaRecebeu(supabase, it.comanda_id as string)) revalidatePath("/salao");
   revalidatePath(`/salao/comandas/${comandaId}`);
   revalidatePath(`/garcom/comanda/${comandaId}`);
+  return { ok: true as const };
 }
 
 // Comanda aberta sem nada dentro some sozinha: nenhum item, nenhum buffet,

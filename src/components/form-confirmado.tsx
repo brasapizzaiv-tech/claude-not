@@ -1,6 +1,6 @@
 "use client";
 
-import { confirmar, enviarSeConfirmar } from "@/components/dialogo";
+import { avisar, confirmar, enviarSeConfirmar } from "@/components/dialogo";
 
 // Formulário que pergunta antes de enviar. Serve pras telas montadas no servidor,
 // que não conseguem chamar `confirmar` sozinhas:
@@ -9,6 +9,8 @@ import { confirmar, enviarSeConfirmar } from "@/components/dialogo";
 //     <input type="hidden" name="id" value={c.id} />
 //     <Enviar>excluir</Enviar>
 //   </FormConfirmado>
+//
+// Se a ação devolver { ok: false, mensagem }, o motivo aparece na tela.
 export function FormConfirmado({
   action,
   pergunta,
@@ -18,7 +20,7 @@ export function FormConfirmado({
   className,
   children,
 }: {
-  action: (fd: FormData) => void | Promise<void>;
+  action: (fd: FormData) => Promise<void | { ok: boolean; mensagem?: string }>;
   pergunta: string;
   detalhe?: string;
   okTexto?: string;
@@ -28,7 +30,10 @@ export function FormConfirmado({
 }) {
   return (
     <form
-      action={action}
+      action={async (fd) => {
+        const r = await action(fd);
+        if (r && !r.ok) void avisar(r.mensagem ?? "Não deu certo. Tente de novo.");
+      }}
       className={className}
       onSubmit={enviarSeConfirmar(() => confirmar(pergunta, { detalhe, perigo, okTexto }))}
     >

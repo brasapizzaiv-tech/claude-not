@@ -42,7 +42,7 @@ export default async function GarcomComandaPage({
   ] = await Promise.all([
     supabase
       .from("pdv_comanda_itens")
-      .select("id, descricao, qtd, preco_unit")
+      .select("id, descricao, qtd, preco_unit, pago, valor_pago")
       .eq("comanda_id", id)
       .order("criado_em"),
     supabase.from("pdv_itens").select("id, nome, categoria, preco, promo_preco").eq("ativo", true).eq("canal_garcom", true).eq("disponivel", true).eq("combo", false).order("ordem", { nullsFirst: false }).order("nome"),
@@ -55,7 +55,7 @@ export default async function GarcomComandaPage({
   ]);
 
   const lista =
-    (itens as { id: string; descricao: string; qtd: number; preco_unit: number }[]) ?? [];
+    (itens as { id: string; descricao: string; qtd: number; preco_unit: number; pago: boolean; valor_pago: number | null }[]) ?? [];
   const total = lista.reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit), 0);
 
   const categoriasOrdenadas = ((catRows as { nome: string }[]) ?? []).map((c) => c.nome);
@@ -171,7 +171,9 @@ export default async function GarcomComandaPage({
                       {moeda(Number(i.qtd) * Number(i.preco_unit))}
                     </td>
                     <td className="px-2 py-2 text-right">
-                      {!fechada && (
+                      {i.pago || Number(i.valor_pago ?? 0) > 0.005 ? (
+                        <span className="pilula pilula-ok whitespace-nowrap">{i.pago ? "pago" : "pago em parte"}</span>
+                      ) : !fechada && (
                         <FormConfirmado action={removerItemComanda} className="inline" pergunta={`Tirar ${i.descricao} da comanda?`} detalhe="Fica registrado em Cancelados." okTexto="Tirar o item">
                           <input type="hidden" name="id" value={i.id} />
                           <input type="hidden" name="comanda_id" value={comanda.id} />
