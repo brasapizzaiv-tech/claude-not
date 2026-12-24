@@ -334,6 +334,8 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
   const fStatus = fStatusEscolhido ?? (visao === "cards" || visao === "mapa" ? "todos" : "ativos");
   const [fTipo, setFTipo] = useState<string>("todos");
   const [fOrigem, setFOrigem] = useState<string>("todos");
+  // Motoboy (pedido da equipe, 24/12/2026): "todos", "sem" (entrega sem motoboy) ou o id.
+  const [fBoy, setFBoy] = useState<string>("todos");
   // Turno (numeração recomeça a cada um). O filtro SEGUE o turno de agora:
   // abrir ou recarregar a página volta pra ele, e quando o turno vira (16h) ele
   // passa sozinho pro novo. Só fica em outro turno se a pessoa escolher — e
@@ -412,7 +414,8 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
   }, [router]);
 
   // Filtros de tipo/origem/busca valem em todas as visões; o de status só nos cards.
-  const base = useMemo(() => {
+  const semBoy = (p: PedidoBoard) => p.tipo === "entrega" && !p.entregador_id && p.status !== "cancelado";
+  const antesDoBoy = useMemo(() => {
     const q = busca.trim().toLowerCase();
     return pedidos.filter((p) => {
       if (fTipo !== "todos" && p.tipo !== fTipo) return false;
@@ -422,6 +425,11 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
       return true;
     });
   }, [pedidos, fTipo, fOrigem, fTurno, busca]);
+  const base = useMemo(() => fBoy === "todos" ? antesDoBoy
+    : antesDoBoy.filter((p) => (fBoy === "sem" ? semBoy(p) : p.entregador_id === fBoy)),
+  [antesDoBoy, fBoy]);
+  // Quantas entregas cada um tem no turno (e nos outros filtros) escolhido.
+  const doBoy = (id: string) => antesDoBoy.filter((p) => p.entregador_id === id && p.status !== "cancelado").length;
 
   // Filtros em pílula da lista. "Na cozinha" junta aceito e em preparo.
   const FILTROS: { k: string; rotulo: string; casa: (p: PedidoBoard) => boolean }[] = [
@@ -508,6 +516,8 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
       criadoEm: p.criado_em, agendadoPara: p.agendado_para, saiuEm: p.saiu_em, entregueEm: p.entregue_em,
     }));
   const semLugar = doMapa.length - pinos.length;
+  // Com um motoboy escolhido, no mapa só aparece a posição dele.
+  const boysMapa = fBoy === "todos" || fBoy === "sem" ? boys : boys.filter((b) => b.id === fBoy);
 
   return (
     <div className="pagina flex flex-col gap-4">
@@ -581,6 +591,16 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
           <option value="entrega">Só entrega</option>
           <option value="retirada">Só retirada</option>
         </select>
+        <select
+          value={fBoy}
+          onChange={(e) => setFBoy(e.target.value)}
+          aria-label="Motoboy"
+          className={`min-h-11 rounded-full px-3 text-[13.5px] shadow-controle ${fBoy === "todos" ? "bg-painel-cartao text-texto" : "bg-destaque font-semibold text-texto-marca-pilula"}`}
+        >
+          <option value="todos">Todos os motoboys</option>
+          <option value="sem">Sem motoboy ({antesDoBoy.filter(semBoy).length})</option>
+          {entregadores.map((e) => <option key={e.id} value={e.id}>{e.nome} ({doBoy(e.id)})</option>)}
+        </select>
         <select value={fOrigem} onChange={(e) => setFOrigem(e.target.value)} aria-label="Origem do pedido" className="min-h-11 rounded-full bg-painel-cartao px-3 text-[13.5px] text-texto shadow-controle">
           <option value="todos">Todas as origens</option>
           {Object.entries(ORIGEM).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -591,7 +611,7 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
       </div>
 
       {visao === "mapa" ? (
-        googleKey ? <MapaPedidosGoogle pinos={pinos} origem={origemMapa} chave={googleKey} boys={boys} semLugar={semLugar} /> : <MapaPedidos pinos={pinos} origem={origemMapa} boys={boys} semLugar={semLugar} />
+        googleKey ? <MapaPedidosGoogle pinos={pinos} origem={origemMapa} chave={googleKey} boys={boysMapa} semLugar={semLugar} /> : <MapaPedidos pinos={pinos} origem={origemMapa} boys={boysMapa} semLugar={semLugar} />
       ) : visao === "cards" ? (
         lista.length === 0 ? (
           <p className="cartao py-10 text-center text-sm text-texto-suave">Nenhum pedido neste filtro. Para lançar um, use &quot;Pedido por telefone&quot;.</p>

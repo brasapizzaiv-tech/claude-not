@@ -25,8 +25,9 @@ export async function salvarCpfPendente(id: string, documento: string) {
   return { ok: true as const };
 }
 
-// Emite na hora (o cliente já quer a nota) e manda pra impressora.
-export async function emitirNotaPendenteAgora(id: string, documento?: string) {
+// Emite na hora (o cliente já quer a nota) e manda pra impressora. Com
+// `imprimir` falso só emite: muito cliente quer o CPF na nota, mas não o papel.
+export async function emitirNotaPendenteAgora(id: string, documento?: string, imprimir = true) {
   await exigirAcesso("/salao");
   const supabase = await createClient();
   const doc = soDoc(documento ?? "");
@@ -58,7 +59,7 @@ export async function emitirNotaPendenteAgora(id: string, documento?: string) {
     .from("nfce_pendentes")
     .update({ status: "emitida", nfce_id: nfceId ?? null, erro: null, resolvido_em: new Date().toISOString() })
     .eq("id", id);
-  if (nfceId) await imprimirNfce(nfceId);
+  if (nfceId && imprimir) await imprimirNfce(nfceId);
   revalidatePath("/salao/caixa");
   return { ok: true as const, numero: r.numero };
 }

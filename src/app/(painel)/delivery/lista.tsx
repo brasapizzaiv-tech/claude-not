@@ -121,6 +121,7 @@ export function ListaPedidos({
                         <span className="block truncate text-sm font-semibold text-texto">{p.nome}</span>
                         <span className="block truncate text-[12.5px] text-texto-suave">
                           {p.tipo === "retirada" ? "Retirada no balcão" : p.bairro || "—"}
+                          {p.tipo === "entrega" && p.entregadorNome ? ` · ${p.entregadorNome}` : ""}
                           {p.agendado_para && p.status !== "entregue" && p.status !== "cancelado" ? ` · agendado ${hora(p.agendado_para)}` : ""}
                         </span>
                       </span>

@@ -68,6 +68,11 @@ export function NotasPendentes({ lista, agoraInicial }: {
     });
   }
 
+  // O CPF que está NA TELA: o digitado agora ou o que já estava guardado (de
+  // outro computador ou de antes de recarregar a página).
+  const docDe = (p: Pendente) => (cpf[p.id] ?? p.cpfCnpj ?? "").trim();
+  const emitir = (p: Pendente, imprimir: boolean) => agir(p.id, () => emitirNotaPendenteAgora(p.id, docDe(p), imprimir));
+
   const campo =
     "w-40 rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
   const aviso = (id: string) =>
@@ -112,24 +117,37 @@ export function NotasPendentes({ lista, agoraInicial }: {
               <input aria-label="CPF ou CNPJ"
                 value={cpf[p.id] ?? p.cpfCnpj ?? ""}
                 onChange={(e) => setCpf((s) => ({ ...s, [p.id]: e.target.value }))}
-                onBlur={() => {
+                onBlur={(e) => {
+                  // Indo pra um botão de emitir: ele já leva o CPF. Guardar aqui
+                  // travaria os botões bem na hora do clique.
+                  if (e.relatedTarget instanceof HTMLElement && e.relatedTarget.dataset.emitir) return;
                   const v = (cpf[p.id] ?? "").trim();
                   if (v && v !== (p.cpfCnpj ?? "")) agir(p.id, () => salvarCpfPendente(p.id, v));
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") agir(p.id, () => emitirNotaPendenteAgora(p.id, (cpf[p.id] ?? "").trim()));
+                  if (e.key === "Enter") emitir(p, true);
                 }}
                 inputMode="numeric"
                 placeholder="CPF ou CNPJ"
                 className={campo}
               />
               <button
-                onClick={() => agir(p.id, () => emitirNotaPendenteAgora(p.id, (cpf[p.id] ?? "").trim()))}
+                data-emitir="1"
+                onClick={() => emitir(p, true)}
                 disabled={proc}
                 title="Emite a nota e já manda o cupom pra impressora"
                 className="rounded-controle bg-texto px-3 py-1.5 text-sm font-semibold text-fundo hover:opacity-90 disabled:opacity-50"
               >
                 Emitir e imprimir
+              </button>
+              <button
+                data-emitir="1"
+                onClick={() => emitir(p, false)}
+                disabled={proc}
+                title="Emite a nota agora, com o CPF digitado, sem gastar papel"
+                className="btn-mini"
+              >
+                Emitir sem imprimir
               </button>
               <button
                 onClick={async () => {

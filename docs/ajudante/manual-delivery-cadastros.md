@@ -25,7 +25,7 @@ Menu Operação. Precisa da permissão "Delivery".
 
 **Como fazer:**
 1. A tela abre em lista. "Ver em quadro" mostra colunas por etapa; "Ver no mapa" mostra pedidos e motoboys. Cada entrega é um pino com o número do pedido e a cor da etapa (entregue fica menor e cinza); tocar no pino mostra cliente, endereço, horários, entregador, total e o botão "Abrir pedido". O mapa abre com todos os pedidos do turno, inclusive os entregues, e segue os filtros de cima; embaixo ele avisa quantas entregas ficaram de fora por endereço não localizado. O motoboy anda no mapa quase ao vivo (uns 10 segundos atrás), com o rastreamento ligado no app dele; some depois de 20 minutos sem posição. Depois que você arrasta ou dá zoom, o mapa fica onde você deixou; "Mostrar tudo no mapa" enquadra de novo.
-2. Filtros: "Em andamento", "Novos", "Na cozinha", "Prontos", "Na rua", "Entregues", turno, entrega/retirada e origem. A busca acha número, cliente ou telefone.
+2. Filtros: "Em andamento", "Novos", "Na cozinha", "Prontos", "Na rua", "Entregues", turno, entrega/retirada, motoboy e origem. No filtro de motoboy, cada nome mostra quantas entregas tem, e "Sem motoboy" mostra as que ainda não têm ninguém. A busca acha número, cliente ou telefone.
 3. Som: clique no sino (o navegador só toca depois de um clique na página).
 4. Aceitar: escolha o tempo prometido e clique em "Aceitar pedido" (ou "Aceitar" no quadro).
 5. O botão principal segue a etapa: "Mandar pra cozinha", "Marcar como pronto", "Saiu para entrega", "Marcar como entregue" (retirada: "Cliente retirou"). "Mudar etapa…" pula direto para qualquer etapa.

@@ -16,6 +16,7 @@ import { PagarParte, type ParteEscolhida } from "./pagar-parte";
 import { emitirNotaPendenteAgora } from "./pendentes-actions";
 import { emitirNfceComandas, imprimirNfce } from "../fiscal-actions";
 import { ehEmDobro } from "@/lib/item-em-dobro";
+import { juntarIguais, linhaParaTirar } from "@/lib/itens-iguais";
 
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -57,6 +58,7 @@ type Linha = {
   valor: number; // restante a pagar (já com serviço)
   valorSem: number; // o mesmo restante SEM o serviço
   preco: number; // preço de UM (é sobre ele o desconto de funcionário)
+  parcial: boolean; // uma parte já foi paga (não junta com os iguais no resumo)
 };
 
 export type ItemMenu = { id: string; nome: string; preco: number };
@@ -295,6 +297,7 @@ export function ReceberComandas({
           valor: buffetRem,
           valorSem: buffetBase,
           preco: buffetBase,
+          parcial: c.buffetBasePago > 0.005,
         });
       }
       for (const i of c.itens) {
@@ -313,6 +316,7 @@ export function ReceberComandas({
             valor: rem,
             valorSem: remBase,
             preco: Math.min(i.preco, remBase),
+            parcial: i.basePago > 0.005,
           });
         }
       }
@@ -321,6 +325,9 @@ export function ReceberComandas({
   }, [selComandas, fator, excluidos]);
 
   const linhasCarrinho = linhas.filter((l) => carrinho.has(l.key));
+  // No resumo, item igual soma numa linha só (17 cervejas de várias comandas =
+  // "17× Cerveja"). Só na tela: o pagamento segue por linha de cada comanda.
+  const gruposCarrinho = juntarIguais(linhasCarrinho);
   // Item "em dobro" (chopp, 27/11/2026): o garçom lança 1 copo por vez pela
   // metade do preço do par. Número ímpar = o copo sozinho paga inteiro: o caixa
   // lança mais 1 e a conta fecha certa.
@@ -479,10 +486,10 @@ export function ReceberComandas({
     setCarrinho((c) => new Set(c).add(key));
     setMsg(null);
   }
-  function tirar(key: string) {
+  function tirar(keys: string[]) {
     setCarrinho((c) => {
       const n = new Set(c);
-      n.delete(key);
+      for (const k of keys) n.delete(k);
       return n;
     });
   }
@@ -594,7 +601,8 @@ export function ReceberComandas({
   // ---------- etapa da nota (logo depois de receber) ----------
   // Pagamento eletrônico já criou a pendência (fila dos minutos): emitir aqui é
   // "adiantar" essa pendência. Dinheiro não tem pendência — emite direto.
-  function emitirNota(documento: string) {
+  // imprimir = false: a nota sai com o CPF, mas sem papel (o cliente não quer).
+  function emitirNota(documento: string, imprimir = true) {
     if (notaProc) return;
     setNotaProc(true);
     setNotaMsg("Emitindo…");
@@ -602,15 +610,15 @@ export function ReceberComandas({
     start(async () => {
       try {
         if (pendenteId) {
-          const r = await emitirNotaPendenteAgora(pendenteId, doc);
-          setNotaMsg(r.ok ? `Nota ${r.numero ?? ""} emitida e enviada pra impressora.` : r.mensagem);
+          const r = await emitirNotaPendenteAgora(pendenteId, doc, imprimir);
+          setNotaMsg(r.ok ? `Nota ${r.numero ?? ""} emitida${imprimir ? " e enviada pra impressora" : ", sem imprimir"}.` : r.mensagem);
           if (r.ok) setTimeout(fecharNota, 1800);
         } else {
           const r = await emitirNfceComandas(pagas.map((c) => c.id), doc, recebimentoId);
           if (r.ok) {
             const nfceId = "id" in r ? (r.id as string | undefined) : undefined;
-            if (nfceId) await imprimirNfce(nfceId);
-            setNotaMsg(`✓ Nota ${r.numero ?? ""} emitida e enviada pra impressora.`);
+            if (nfceId && imprimir) await imprimirNfce(nfceId);
+            setNotaMsg(`✓ Nota ${r.numero ?? ""} emitida${imprimir ? " e enviada pra impressora" : ", sem imprimir"}.`);
             setTimeout(fecharNota, 1800);
           } else {
             setNotaMsg(r.mensagem ?? "não autorizou");
@@ -943,20 +951,32 @@ export function ReceberComandas({
                       </p>
                     </div>
                   )}
-                  {linhasCarrinho.map((l) => (
-                    <div key={l.key} className="flex items-center gap-2 rounded-controle px-2 py-1.5 text-sm">
-                      <span className="flex-1 truncate text-zinc-800 dark:text-zinc-100">
-                        {l.tipo === "item" && l.qtd > 1 ? `${l.qtd}× ` : ""}
-                        {l.nome}
-                        <span className="ml-1 text-mini text-texto-fraco">#{l.numero}</span>
+                  {gruposCarrinho.map((g) => (
+                    <div key={g.chave} className="flex items-center gap-2 rounded-controle px-2 py-1.5 text-sm">
+                      <span className="min-w-0 flex-1 truncate text-zinc-800 dark:text-zinc-100" title={g.comandas.map((n) => `#${n}`).join(", ")}>
+                        {g.qtd > 1 ? <b className="font-numero">{g.qtd.toLocaleString("pt-BR")}× </b> : ""}
+                        {g.nome}
+                        <span className="ml-1 text-mini text-texto-fraco">
+                          {g.comandas.length > 3 ? `${g.comandas.length} comandas` : g.comandas.map((n) => `#${n}`).join(", ")}
+                        </span>
                       </span>
-                      <span className="text-texto-suave">{brl(l.valorSem)}</span>
+                      <span className="font-numero text-texto-suave">{brl(g.valorSem)}</span>
+                      {g.linhas.length > 1 && (
+                        <button
+                          onClick={() => tirar([linhaParaTirar(g).key])}
+                          title="Tirar só um lançamento desta conta (continua na comanda)"
+                          aria-label={`Tirar um: ${g.nome.split("\n")[0]}`}
+                          className="btn-icone"
+                        >
+                          −
+                        </button>
+                      )}
                       <button
-                        onClick={() => tirar(l.key)}
-                        title="Tirar desta conta (continua na comanda)"
-                        className="rounded-controle px-1.5 text-texto-suave hover:bg-superficie-suave"
+                        onClick={() => tirar(g.linhas.map((l) => l.key))}
+                        title={g.linhas.length > 1 ? "Tirar todos desta conta (continuam nas comandas)" : "Tirar desta conta (continua na comanda)"}
+                        className="btn-icone"
                       >
-                        <Icone nome="fechar" tamanho={15} titulo="Tirar desta conta" />
+                        <Icone nome="fechar" tamanho={15} titulo={g.linhas.length > 1 ? "Tirar todos desta conta" : "Tirar desta conta"} />
                       </button>
                     </div>
                   ))}
@@ -1133,14 +1153,21 @@ export function ReceberComandas({
                 disabled={notaProc || !docNota.trim()}
                 className="btn-principal w-full text-base"
               >
-                <span className="inline-flex items-center justify-center gap-2"><Icone nome="cupom" tamanho={18} /> Sim, com CPF/CNPJ</span>
+                <span className="inline-flex items-center justify-center gap-2"><Icone nome="imprimir" tamanho={18} /> Sim, com CPF/CNPJ</span>
+              </button>
+              <button
+                onClick={() => emitirNota(docNota, false)}
+                disabled={notaProc || !docNota.trim()}
+                className="btn-secundario w-full text-base disabled:opacity-40"
+              >
+                <span className="inline-flex items-center justify-center gap-2"><Icone nome="cupom" tamanho={18} /> Com CPF/CNPJ, sem imprimir</span>
               </button>
               <button
                 onClick={() => emitirNota("")}
                 disabled={notaProc}
                 className="rounded-cartao border-2 border-emerald-600 py-3 text-base font-bold text-ok-texto hover:bg-emerald-50 disabled:opacity-40 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
               >
-                <span className="inline-flex items-center justify-center gap-2"><Icone nome="cupom" tamanho={18} /> Sim, sem CPF</span>
+                <span className="inline-flex items-center justify-center gap-2"><Icone nome="imprimir" tamanho={18} /> Sim, sem CPF</span>
               </button>
               <button
                 onClick={fecharNota}

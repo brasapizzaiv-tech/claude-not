@@ -63,7 +63,7 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
 ### Receber uma comanda
 1. No campo "Digite o nº, a mesa, ou passe o leitor no QR do cupom…" escolha a comanda (dá para somar várias na mesma conta).
 2. Para fiado, "Vincular Cliente" e busque por nome ou CPF/CNPJ.
-3. Na coluna "Consumo", toque no "+" de cada item ou em "Pagar tudo"; vai para o "Resumo de Pagamento".
+3. Na coluna "Consumo", toque no "+" de cada item ou em "Pagar tudo"; vai para o "Resumo de Pagamento". Ali os itens iguais aparecem somados numa linha só, mesmo vindo de comandas diferentes ("17× Cerveja"); o "−" tira um e o ✕ tira todos. Item que já foi pago em parte fica numa linha separada.
    - "Pagar parte": divide o que falta por 2 a 12 pessoas (mesa maior: digite o número no campo "mais", ao lado do 12) ou por um valor digitado; cada parte escolhe "Considerar a taxa de serviço"; depois "Pagar esta parte". A comanda fica aberta com o resto.
    - Ícone de dividir: parte um item em 2 a 50 partes (numa linha "17× Rodízio" a sugestão já vem 17, um pra cada pessoa). Ícone de presente: **cortesia do item** (ex.: o rodízio do aniversariante). Numa linha com vários ele pergunta quantos são cortesia (vem 1) e o motivo (vem "Aniversário"); a unidade sai da conta como Cortesia, sem valor e sem os 10%, fica registrada em Cortesias e vales-presente, e os outros continuam na conta pra pagar junto ou dividir. Lixeira: exclui o item da comanda (pede motivo). "✕": tira desta conta, mas continua na comanda.
    - "Inserir produto" acrescenta um produto avulso. "Cobrar serviço (10%)" liga ou desliga o serviço neste pagamento.
@@ -77,7 +77,7 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
    - **Vale-presente:** digite o código e "Conferir". Vale antigo de papel: "Vale antigo, sem código" e escreva o número no motivo. Vale de item (aparece "vale: 1 rodízio…" no lugar do saldo): o campo do valor fica vazio; digite quanto esse item custa nesta conta. Ele vale uma vez só.
    - **Cortesia:** fecha sem entrar dinheiro; motivo obrigatório.
 6. Clique em "Finalizar" (mostra o valor). Se a conta tem cartão ou Pix da maquininha e o valor fechou, ela finaliza sozinha, sem o botão.
-7. A tela pergunta "O cliente quer nota fiscal?": "Sim, com CPF/CNPJ", "Sim, sem CPF" ou "Não precisa". Também tem "Imprimir recibo (sem valor fiscal)".
+7. A tela pergunta "O cliente quer nota fiscal?": "Sim, com CPF/CNPJ" (imprime), "Com CPF/CNPJ, sem imprimir" (a nota sai com o CPF, mas sem papel), "Sim, sem CPF" (imprime) ou "Não precisa". Também tem "Imprimir recibo (sem valor fiscal)".
 
 ### Outras tarefas do caixa
 - *Juntar comandas da mesma pessoa:* "Juntar em uma só" junta tudo na de menor número e pergunta como cobrar o buffet (livre de hoje, somar os pesos ou o valor de uma delas).
@@ -85,7 +85,7 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
 - *Entrada ou saída de dinheiro:* "Movimentar caixa" → "+ Entrada" (suprimento/troco) ou "− Saída" (sangria/pagamento). Na saída escolha "Vai para o cofre" ou "É um pagamento" (pede a categoria, que vai pro financeiro como despesa paga). Preencha valor e "Motivo" (para quem foi) e clique em "Lançar entrada" / "Lançar saída". O acerto semanal dos funcionários é na tela Semana e 10%, não aqui. Se alguém recebeu a semana por uma saída do caixa, ligue depois a semana a essa saída em Semana e 10% → "Já foi pago" (não lance de novo).
 - *Resumo do caixa:* toque para ver saldo anterior, vendas por forma, suprimentos, sangrias, total recebido, dinheiro no caixa e contas fechadas sem dinheiro.
 - *NFC-e automática:* o botão "NFC-e automática (Pix/cartão): ligada/desligada". Só funciona com o fiscal em produção. Dinheiro continua manual.
-- *Fila da nota automática:* contas em Pix, cartão ou vale aparecem no topo com "sai em…". Nesse tempo dá para digitar CPF/CNPJ e "Emitir e imprimir", ou "Sem nota". Passado o prazo a nota sai sozinha, sem imprimir, e a linha some (reimprimir: Notas fiscais).
+- *Fila da nota automática:* contas em Pix, cartão ou vale aparecem no topo com "sai em…". Nesse tempo dá para digitar CPF/CNPJ e "Emitir e imprimir", ou "Emitir sem imprimir" (a nota sai na hora, sem papel), ou "Sem nota". Passado o prazo a nota sai sozinha, sem imprimir, e a linha some (reimprimir: Notas fiscais).
 
 ### Fechar o caixa (Fechamento Z)
 1. Clique em "Fechar caixa (Z)".
