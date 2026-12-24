@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
 import { Icone } from "@/components/icone";
@@ -11,7 +12,7 @@ import { gruposParaCopiar, salvarAdicionais, type GrupoAdic } from "../actions";
 // edita aqui e só grava no "Salvar adicionais" (como as etapas do combo).
 
 const lerValor = (t: string) => {
-  const v = Number(String(t).trim().replace(/\./g, "").replace(",", "."));
+  const v = dinheiroOuZero(t);
   return Number.isFinite(v) ? v : 0;
 };
 const txt = (n: number) => (Math.round(n * 100) / 100).toFixed(2).replace(".", ",");

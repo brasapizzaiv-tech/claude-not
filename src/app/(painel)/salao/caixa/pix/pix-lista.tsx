@@ -1,6 +1,7 @@
 "use client";
 
 import { Icone } from "@/components/icone";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { confirmar as perguntarSeOk } from "@/components/dialogo";
 
 import { useState, useTransition } from "react";
@@ -8,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { estornarPix } from "../../pix-actions";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const num = (s: string) => Number(String(s).replace(/\./g, "").replace(",", ".")) || 0;
+const num = dinheiroOuZero;
 
 export type PixLinha = {
   txid: string;

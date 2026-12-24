@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { lerDinheiro } from "@/lib/dinheiro";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { segundaDe } from "@/lib/equipe";
@@ -22,7 +23,7 @@ export async function salvarConfigAssiduidade(fd: FormData) {
     const sv = String(fd.get(`saida_${d}`) ?? "").trim();
     if (HORA.test(sv) && HORA.test(v)) saidas[String(d)] = sv;
   }
-  const num = (k: string, padrao: number) => { const n = Number(String(fd.get(k) ?? "").replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : padrao; };
+  const num = (k: string, padrao: number) => { const n = lerDinheiro(fd.get(k)); return n !== null && n >= 0 ? n : padrao; };
   const inicio = String(fd.get("inicio") ?? "");
   const row = {
     ativo: fd.get("ativo") === "on",

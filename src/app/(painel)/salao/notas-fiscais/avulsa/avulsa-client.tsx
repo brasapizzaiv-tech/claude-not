@@ -4,6 +4,8 @@
 // quem compra (com busca do CNPJ na Receita), itens (ou "puxar compras do
 // período", que no Kern traz as marmitas do convênio) e pagamento + emitir.
 import { useEffect, useMemo, useState } from "react";
+import { numeroBR } from "@/lib/format";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
 import { avisar, confirmar } from "@/components/dialogo";
@@ -22,7 +24,7 @@ export type PerfilOpcao = { id: string; nome: string; cfop: string; csosn: strin
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const campo = "campo w-full";
 const rotuloCampo = "text-xs text-texto-suave";
-const num = (s: string) => Number(String(s).replace(/\./g, "").replace(",", ".")) || 0;
+const num = dinheiroOuZero;
 const dig = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
 const hojeBR = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
 const primeiroDoMes = () => hojeBR().slice(0, 8) + "01";
@@ -322,7 +324,7 @@ export function AvulsaClient({ itens, perfis, producao, podeTeste, formasCaixa }
               {linhas.map((l) => (
                 <tr key={l.k}>
                   <td className="py-2 pr-2"><input list="itens-cardapio" value={l.descricao} onChange={(e) => descricaoMudou(l.k, e.target.value)} placeholder="Item do cardápio ou texto livre" aria-label="Descrição" className={campo} /></td>
-                  <td className="py-2 pr-2"><input value={l.qtdTxt} onChange={(e) => mudarLinha(l.k, { qtdTxt: e.target.value, qtd: num(e.target.value) })} inputMode="decimal" aria-label="Quantidade" className={`${campo} text-right`} /></td>
+                  <td className="py-2 pr-2"><input value={l.qtdTxt} onChange={(e) => mudarLinha(l.k, { qtdTxt: e.target.value, qtd: numeroBR(e.target.value) })} inputMode="decimal" aria-label="Quantidade" className={`${campo} text-right`} /></td>
                   <td className="py-2 pr-2"><input value={l.valorTxt} onChange={(e) => mudarLinha(l.k, { valorTxt: e.target.value, valorUnit: num(e.target.value) })} inputMode="decimal" placeholder="0,00" aria-label="Valor unitário" className={`${campo} text-right`} /></td>
                   <td className="py-2 pr-2">
                     <select value={l.perfilId ?? ""} onChange={(e) => mudarLinha(l.k, { perfilId: e.target.value || null })} aria-label="Perfil fiscal" className={campo}>

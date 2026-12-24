@@ -1,5 +1,7 @@
 "use client";
 import { Icone } from "@/components/icone";
+import { numeroBR } from "@/lib/format";
+import { campoDinheiro, dinheiroOuZero } from "@/lib/dinheiro";
 
 import { Fragment, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -14,7 +16,7 @@ import {
 const moeda = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
-const num = (s: string) => Number(String(s).replace(",", ".")) || 0;
+const num = numeroBR; // quantidade da contagem; dinheiro é dinheiroOuZero
 const inp =
   "w-20 rounded border border-borda-forte bg-painel-cartao px-2 py-1 text-right text-sm   dark:text-zinc-100";
 
@@ -66,7 +68,7 @@ export function CmvTabela({
     for (const d of dias)
       for (const t of ["dia", "noite"]) {
         const v = fatManual[`${d.data}|${t}`];
-        o[`${d.data}|${t}`] = v ? String(v) : "";
+        o[`${d.data}|${t}`] = campoDinheiro(v || null);
       }
     return o;
   });
@@ -88,16 +90,16 @@ export function CmvTabela({
   );
   // Compras (R$) editável — inicia no valor efetivo (correção manual ou automático).
   const [compras, setCompras] = useState<Record<string, string>>(() =>
-    Object.fromEntries(rows.map((r) => [r.produtoId, r.compras ? String(r.compras) : ""])),
+    Object.fromEntries(rows.map((r) => [r.produtoId, campoDinheiro(r.compras || null)])),
   );
 
   const cmvDe = (id: string) =>
-    num(ei[id] ?? "") * custo[id] + num(compras[id] ?? "") - num(ef[id] ?? "") * custo[id];
+    num(ei[id] ?? "") * custo[id] + dinheiroOuZero(compras[id]) - num(ef[id] ?? "") * custo[id];
 
   // Totais (só do que entra no CMV).
   let totalCmv = 0;
   let totalCompras = 0;
-  for (const r of rows) if (entra[r.produtoId]) { totalCmv += cmvDe(r.produtoId); totalCompras += num(compras[r.produtoId] ?? ""); }
+  for (const r of rows) if (entra[r.produtoId]) { totalCmv += cmvDe(r.produtoId); totalCompras += dinheiroOuZero(compras[r.produtoId]); }
   // Por dia e turno: o que foi digitado vale; vazio = o automático (planilha
   // ou caixa do sistema). Nunca soma os dois no mesmo turno.
   const chavesFat = new Set([...Object.keys(fatAuto), ...Object.keys(fatM)]);
@@ -105,7 +107,7 @@ export function CmvTabela({
   let faturamentoAuto = 0;
   for (const k of chavesFat) {
     const digitado = (fatM[k] ?? "").trim();
-    if (digitado) faturamento += num(digitado);
+    if (digitado) faturamento += dinheiroOuZero(digitado);
     else { faturamento += fatAuto[k] ?? 0; faturamentoAuto += fatAuto[k] ?? 0; }
   }
   const cmvPct = faturamento > 0 ? totalCmv / faturamento : 0;
@@ -155,20 +157,20 @@ export function CmvTabela({
   }
   function persistFat(data: string, turno: string, valor: string) {
     start(async () => {
-      await salvarFaturamentoDia(data, turno, num(valor));
+      await salvarFaturamentoDia(data, turno, dinheiroOuZero(valor));
     });
   }
   function persistCompras(produtoId: string, valor: string, auto: number) {
     if (!efId) return; // semana em andamento: a correção manual fica pra quando fechar (é chaveada pela contagem final)
     const v = valor.trim();
     // Vazio ou igual ao automático → remove a correção (volta ao automático).
-    const igualAuto = Math.abs(num(v) - auto) < 0.005;
+    const igualAuto = Math.abs(dinheiroOuZero(v) - auto) < 0.005;
     start(async () => {
-      await salvarComprasManual(efId, produtoId, v === "" || igualAuto ? null : num(v));
+      await salvarComprasManual(efId, produtoId, v === "" || igualAuto ? null : dinheiroOuZero(v));
     });
   }
   function resetCompras(produtoId: string, auto: number) {
-    setCompras((s) => ({ ...s, [produtoId]: auto ? String(auto) : "" }));
+    setCompras((s) => ({ ...s, [produtoId]: campoDinheiro(auto || null) }));
     start(async () => {
       await salvarComprasManual(efId, produtoId, null);
     });
@@ -388,7 +390,7 @@ export function CmvTabela({
                     const necessidade = r.nivel - estAtual;
                     const comprar = r.nivel > 0 && necessidade > 0;
                     const comprasManualNow =
-                      Math.abs(num(compras[id] ?? "") - r.comprasAuto) >= 0.005;
+                      Math.abs(dinheiroOuZero(compras[id]) - r.comprasAuto) >= 0.005;
                     return (
                       <tr
                         key={id}

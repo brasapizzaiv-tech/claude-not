@@ -2,7 +2,11 @@
 // Rode: node --test scripts/desconto-pdv.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { descontoFuncionario, descontoValido, percentualFuncionario, valorDoDesconto } from "../src/lib/desconto-pdv.ts";
+import { registerHooks } from "node:module";
+
+// Os arquivos do sistema importam sem ".ts"; o node direto precisa da extensão.
+registerHooks({ resolve: (s, c, n) => n(/^\.\/[\w-]+$/.test(s) ? `${s}.ts` : s, c) });
+const { descontoFuncionario, descontoValido, percentualFuncionario, valorDoDesconto } = await import("../src/lib/desconto-pdv.ts");
 
 test("funcionário: dinheiro e Compra da equipe 30%, cartão e Pix 20%, o resto nada", () => {
   assert.equal(percentualFuncionario("dinheiro"), 30);

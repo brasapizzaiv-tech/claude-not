@@ -2,7 +2,11 @@
 // Rode: node --test scripts/caixa-conta.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calcularConta, descontoDigitado } from "../src/lib/caixa-conta.ts";
+import { registerHooks } from "node:module";
+
+// Os arquivos do sistema importam sem ".ts"; o node direto precisa da extensão.
+registerHooks({ resolve: (s, c, n) => n(/^\.\/[\w-]+$/.test(s) ? `${s}.ts` : s, c) });
+const { calcularConta, descontoDigitado } = await import("../src/lib/caixa-conta.ts");
 
 const base = { bruto: 100, servFrac: 0, desconto: 0, funcionarioPreco: null, dinheiro5: false, acrescimo: 0, pagos: [] };
 const dinheiro = (valor) => ({ valor, dinheiro: true, pctFunc: 30 });

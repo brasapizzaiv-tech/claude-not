@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { numeroBR } from "@/lib/format";
+import { lerDinheiro } from "@/lib/dinheiro";
 import { useRouter } from "next/navigation";
 import { Combobox, type ComboOpt } from "@/components/combobox";
 import { BotaoAcao } from "@/components/enviar";
@@ -34,13 +36,10 @@ const segundaDe = (iso: string) => somarDias(iso, -((new Date(`${iso}T12:00:00Z`
 const ddmm = (iso: string) => iso.split("-").reverse().slice(0, 2).join("/");
 const paraTexto = (n: number, casas: number) =>
   n ? n.toLocaleString("pt-BR", { minimumFractionDigits: casas === 3 ? 0 : 2, maximumFractionDigits: casas }) : "";
-const paraNumero = (s: string) => {
-  const t = s.trim().replace(/\s/g, "");
-  if (!t) return 0;
-  // "1.234,56" → 1234.56; "4.80" (sem vírgula) → 4.8
-  const n = t.includes(",") ? Number(t.replace(/\./g, "").replace(",", ".")) : Number(t);
-  return Number.isFinite(n) ? n : NaN;
-};
+// Valor da folha: vazio é zero, o que não dá pra entender é NaN (a linha fica marcada).
+const paraDinheiro = (s: string) => (s.trim() ? lerDinheiro(s) ?? NaN : 0);
+// Quantidade: aqui "1.250" é 1,25 kg, não mil duzentos e cinquenta.
+const paraQtd = (s: string) => (!s.trim() ? 0 : /^[\d\s.,]+$/.test(s) ? numeroBR(s) : NaN);
 
 const MAX_FOLHAS = 4;
 // A server action aceita até 1 MB por envio: as folhas dividem esse espaço.
@@ -139,9 +138,9 @@ export function LerRascunho({ fornecedores }: { fornecedores: { id: string; nome
     setLinhas((v) => v.map((l) => (l.id === id ? { ...l, [campo]: valor, ...(campo === "descricao" ? { produto: null } : {}) } : l)));
 
   const contas = linhas.map((l) => {
-    const qtd = paraNumero(l.qtd);
-    const unit = paraNumero(l.valor_unit);
-    const total = paraNumero(l.valor_total);
+    const qtd = paraQtd(l.qtd);
+    const unit = paraDinheiro(l.valor_unit);
+    const total = paraDinheiro(l.valor_total);
     const ok = qtd > 0 && total > 0 && unit >= 0 && linhaFecha({ qtd, valor_unit: unit, valor_total: total });
     return { qtd, unit, total, ok, conta: Math.round(qtd * unit * 100) / 100 };
   });

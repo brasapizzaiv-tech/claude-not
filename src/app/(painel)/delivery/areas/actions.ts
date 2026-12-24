@@ -1,12 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import type { AreaEntrega, PromoTele } from "@/lib/delivery-areas";
 import { explicarErro } from "@/lib/erro-amigavel";
 
-const num = (v: unknown) => { const n = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
+const num = dinheiroOuZero;
 
 export async function salvarArea(input: { id?: string | null; nome: string; cor: string; valor: number; taxaMotoboy: number | null; tempoMin: number | null; poligono: [number, number][] }) {
   await exigirAcesso("/delivery");

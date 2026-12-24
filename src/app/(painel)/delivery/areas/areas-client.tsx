@@ -1,6 +1,7 @@
 "use client";
 
 import { Icone } from "@/components/icone";
+import { campoDinheiro, dinheiroOuZero } from "@/lib/dinheiro";
 import { confirmar } from "@/components/dialogo";
 
 // Editor de áreas de entrega (Leaflet + OpenStreetMap, sem chave): clica no
@@ -98,13 +99,13 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
   }, [rasc]);
 
   function editar(a: AreaEntrega) {
-    setRasc({ id: a.id, nome: a.nome, cor: a.cor, valor: String(a.valor), taxaMotoboy: a.taxa_motoboy != null ? String(a.taxa_motoboy) : "", tempoMin: a.tempo_min != null ? String(a.tempo_min) : "", pontos: a.poligono });
+    setRasc({ id: a.id, nome: a.nome, cor: a.cor, valor: campoDinheiro(a.valor), taxaMotoboy: campoDinheiro(a.taxa_motoboy), tempoMin: a.tempo_min != null ? String(a.tempo_min) : "", pontos: a.poligono });
     if (mapRef.current && a.poligono.length >= 3) mapRef.current.fitBounds(L.latLngBounds(a.poligono as L.LatLngExpression[]), { padding: [30, 30] });
   }
   function salvar() {
     setMsg(null);
     start(async () => {
-      const r = await salvarArea({ id: rasc.id, nome: rasc.nome, cor: rasc.cor, valor: Number(rasc.valor.replace(",", ".")) || 0, taxaMotoboy: rasc.taxaMotoboy ? Number(rasc.taxaMotoboy.replace(",", ".")) : null, tempoMin: rasc.tempoMin ? Number(rasc.tempoMin) : null, poligono: rasc.pontos });
+      const r = await salvarArea({ id: rasc.id, nome: rasc.nome, cor: rasc.cor, valor: dinheiroOuZero(rasc.valor), taxaMotoboy: rasc.taxaMotoboy ? dinheiroOuZero(rasc.taxaMotoboy) : null, tempoMin: rasc.tempoMin ? Number(rasc.tempoMin) : null, poligono: rasc.pontos });
       if (!r.ok) { setMsg(r.mensagem); return; }
       setMsg(`✓ Área "${rasc.nome}" salva.`);
       setRasc(vazio(CORES[(areasIniciais.length + 1) % CORES.length]));
@@ -122,12 +123,12 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
   const [pIni, setPIni] = useState(""); const [pFim, setPFim] = useState(""); const [pVal, setPVal] = useState(""); const [pId, setPId] = useState<string | null>(null);
   function limparPromo() { setPId(null); setPNome(""); setPTipo("gratis"); setPValor(""); setPAreas(new Set()); setPMin(""); setPDias(new Set()); setPIni(""); setPFim(""); setPVal(""); }
   function editarPromo(p: PromoTele) {
-    setPId(p.id); setPNome(p.nome); setPTipo(p.tipo); setPValor(String(p.valor || "")); setPAreas(new Set(p.area_ids ?? [])); setPMin(p.pedido_minimo != null ? String(p.pedido_minimo) : "");
+    setPId(p.id); setPNome(p.nome); setPTipo(p.tipo); setPValor(campoDinheiro(p.valor || null)); setPAreas(new Set(p.area_ids ?? [])); setPMin(campoDinheiro(p.pedido_minimo));
     setPDias(new Set(p.dias ?? [])); setPIni(p.hora_ini ?? ""); setPFim(p.hora_fim ?? ""); setPVal(p.validade ?? "");
   }
   function salvarPromo() {
     rodar(async () => {
-      const r = await salvarPromoTele({ id: pId, nome: pNome, tipo: pTipo, valor: Number(pValor.replace(",", ".")) || 0, areaIds: pAreas.size ? [...pAreas] : null, pedidoMinimo: pMin ? Number(pMin.replace(",", ".")) : null, dias: pDias.size ? [...pDias] : null, horaIni: pIni || null, horaFim: pFim || null, validade: pVal || null });
+      const r = await salvarPromoTele({ id: pId, nome: pNome, tipo: pTipo, valor: dinheiroOuZero(pValor), areaIds: pAreas.size ? [...pAreas] : null, pedidoMinimo: pMin ? dinheiroOuZero(pMin) : null, dias: pDias.size ? [...pDias] : null, horaIni: pIni || null, horaFim: pFim || null, validade: pVal || null });
       if (r.ok) limparPromo();
       return r;
     });

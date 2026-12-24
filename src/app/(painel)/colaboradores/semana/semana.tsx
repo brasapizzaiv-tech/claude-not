@@ -1,6 +1,7 @@
 "use client";
 
 import { Icone } from "@/components/icone";
+import { dinheiroOuZero, lerDinheiro } from "@/lib/dinheiro";
 import { CopiarPix } from "@/components/copiar-pix";
 import { avisar, confirmar } from "@/components/dialogo";
 
@@ -65,14 +66,7 @@ function foraDaEscala(p: Pessoa, turno: Turno, dow: number) {
 const inputCls =
   "rounded-controle border border-borda-forte bg-white px-2 py-1 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
 
-function numBRtxt(s: string) {
-  const t = s.trim();
-  if (!t) return 0;
-  const n = t.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(t)
-    ? Number(t.replace(/\./g, "").replace(",", "."))
-    : Number(t);
-  return Number.isFinite(n) ? n : 0;
-}
+const numBRtxt = dinheiroOuZero;
 const fmtNum = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 type Pago = { id?: string; colaborador_id: string; valor: number; lancamento_id: string | null; desconto: number };
@@ -1770,8 +1764,8 @@ function DescontoDez({ pct, segunda }: { pct: number; segunda: string }) {
   const [valor, setValor] = useState(String(pct));
   const [salvando, start] = useTransition();
   function salvar() {
-    const n = Number(valor.replace(",", "."));
-    if (!Number.isFinite(n) || n < 0 || n > 50 || n === pct) { setValor(String(pct)); return; }
+    const n = lerDinheiro(valor);
+    if (n === null || n < 0 || n > 50 || n === pct) { setValor(String(pct)); return; }
     start(async () => {
       const r = await salvarDescontoDez(n, segunda);
       if (r.erro) { void avisar(r.erro); setValor(String(pct)); return; }

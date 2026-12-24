@@ -1,6 +1,7 @@
 "use client";
 
 import { Icone, type NomeIcone } from "@/components/icone";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 
 // App do entregador (celular, por link pessoal). Abas: Entregas · Ganhos ·
 // Histórico · GPS. Copiado do que funciona no Suit Express: pendente/entregue,
@@ -532,7 +533,7 @@ function ModalEntregue({ p, proc, onFechar, onOk, conferir }: {
   const [tentou, setTentou] = useState(p.codigo_ifood_tentou);
   const [conferindo, setConferindo] = useState(false);
   const numeros = codigo.replace(/\D/g, "");
-  const recebido = () => Number(valor.replace(",", ".")) || 0;
+  const recebido = () => dinheiroOuZero(valor);
   async function mandar(dados: CodigoNaPorta) {
     if (conferindo) return;
     setErro(null); setConferindo(true);

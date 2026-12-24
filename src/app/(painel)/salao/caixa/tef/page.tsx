@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { lerDinheiro } from "@/lib/dinheiro";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
@@ -44,12 +45,12 @@ export default async function TefPage({ searchParams }: { searchParams: Promise<
   }
 
   // Busca: NSU, autorização, final do cartão, bandeira, rede ou valor (12,50).
-  const qNum = q.replace(/\./g, "").replace(",", ".");
+  const qValor = lerDinheiro(q);
   const casa = (l: TefLinha) => {
     if (!q) return true;
     const t = q.toLowerCase();
     return [l.nsu, l.autorizacao, l.pan_mascarado, l.bandeira, l.rede, l.mensagem].some((v) => (v ?? "").toLowerCase().includes(t)) ||
-      (/^\d+(\.\d{1,2})?$/.test(qNum) && Math.abs(Number(l.valor) - Number(qNum)) < 0.005);
+      (qValor !== null && Math.abs(Number(l.valor) - qValor) < 0.005);
   };
   const filtradas = todas.filter((l) => casa(l) && (!status || l.status === status));
 

@@ -2,6 +2,8 @@
 // Reproduz o relatório de caixa (venda bruta → saldo final) e a divisão por
 // forma de pagamento.
 
+import { dinheiroOuZero } from "./dinheiro";
+
 export const FORMAS_CAIXA = ["Dinheiro", "Cartão", "Pix", "Fiado", "Saldo"] as const;
 
 export type FormaLinha = { forma: string; pedidos: number; valor: number };
@@ -52,8 +54,5 @@ export function calcFechamento(d: FechamentoDados) {
 
 // "1.234,56" | "1234,56" | "1234.56" | "1234" → número
 export function moedaNum(v: unknown): number {
-  let s = String(v ?? "").trim().replace(/[R$\s]/g, "");
-  if (!s) return 0;
-  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
-  return Number(s) || 0;
+  return dinheiroOuZero(v);
 }

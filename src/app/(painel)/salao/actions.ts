@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { dinheiroOuZero, lerDinheiro } from "@/lib/dinheiro";
 import { empresaAtualId } from "@/lib/empresa";
 import { registrarErro } from "@/lib/saude";
 import { redirect } from "next/navigation";
@@ -39,12 +40,15 @@ async function comandaAberta(supabase: Awaited<ReturnType<typeof createClient>>,
 
 // Preço de venda: promoção ativa (promo_preco > 0) substitui o preço normal.
 const precoVenda = (p: { preco?: number | null; promo_preco?: number | null } | null) => { const promo = Number(p?.promo_preco ?? 0); return promo > 0 ? promo : Number(p?.preco ?? 0); };
-const valorNum = (s: unknown) =>
-  Number(String(s ?? "").replace(/\./g, "").replace(",", ".")) || 0;
+const valorNum = dinheiroOuZero;
 
 // ---------- Configurações do PDV (pdv_config chave/valor) ----------
 export async function salvarConfigPdv(formData: FormData) {
   await exigirAcesso("/salao");
+  // Preço que não dá pra entender ("1,2,3", "abc") não vira zero: a tela avisa.
+  for (const [k, v] of formData.entries()) {
+    if (/^(preco_kg|buffet_livre|servico_percent)/.test(k) && String(v).trim() && lerDinheiro(v) === null) redirect("/salao/cardapio/config?erro=valor");
+  }
   const supabase = await createClient();
   const linhas = [
     { chave: "nome_restaurante", valor: ((formData.get("nome_restaurante") as string) || "").trim() },

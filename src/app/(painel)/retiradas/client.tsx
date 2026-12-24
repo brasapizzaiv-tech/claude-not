@@ -1,5 +1,7 @@
 "use client";
 import { Icone } from "@/components/icone";
+import { numeroBR } from "@/lib/format";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { confirmar, perguntar } from "@/components/dialogo";
 
 import { useMemo, useState, useTransition } from "react";
@@ -302,8 +304,8 @@ function NovaCompra({
               disabled={proc || !colaboradorId || !item.trim()}
               onClick={() => onSalvar({
                 colaboradorId, produtoId: produtoId ? Number(produtoId) : null,
-                item, valor: Number(String(valor).replace(",", ".")) || 0,
-                peso: peso ? Number(String(peso).replace(",", ".")) : null, data, observacao: obs,
+                item, valor: dinheiroOuZero(valor),
+                peso: peso ? numeroBR(peso) : null, data, observacao: obs,
               })}
               className="btn-principal min-h-11 px-4 text-sm"
             >
@@ -383,7 +385,7 @@ function ResumoTab({ retiradas, proc, run }: {
                           onClick={async () => {
                             const txt = await perguntar(`Quanto ${p.nome} está pagando agora? Em aberto: ${brl(p.aberto)}.`, "", { detalhe: "Pode ser parte do valor. O que sobrar continua em aberto." });
                             if (txt === null) return;
-                            const v = Number(txt.replace(/\./g, "").replace(",", "."));
+                            const v = dinheiroOuZero(txt);
                             if (!(v > 0)) return;
                             run(() => receberParcial(p.colaboradorId!, Math.min(v, p.aberto)));
                           }}
@@ -511,7 +513,7 @@ function ProdutoModal({ alvo, proc, run, onClose }: {
             <button onClick={onClose} className="rounded-controle px-4 py-2 text-sm text-texto-suave">Cancelar</button>
             <button
               disabled={proc || !nome.trim()}
-              onClick={() => { run(() => salvarProduto({ id: novo ? null : (p as Produto).id, nome, categoria, preco: Number(String(preco).replace(",", ".")) || 0, ativo })); onClose(); }}
+              onClick={() => { run(() => salvarProduto({ id: novo ? null : (p as Produto).id, nome, categoria, preco: dinheiroOuZero(preco), ativo })); onClose(); }}
               className="btn-principal min-h-11 px-4 text-sm"
             >
               Salvar

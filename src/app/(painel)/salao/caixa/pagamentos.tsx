@@ -6,6 +6,7 @@
 // botão de "auto preencher o que falta", cédulas (Shift soma), observação e,
 // no cartão, a bandeira. Enter salva, Esc volta.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { agenteAceitaModalidade, motivoRecusa, tefConfirmar, tefDisponivel, tefPix, tefVenda, type ModalidadeDebito, type TefDados, type TefStatus } from "@/lib/tef-client";
 import { aguardarConfirmacoes, anotarAprovada, anotarCobranca, anotarRecusa, esquecerCobranca, guardarSemConta, resgatarPendente } from "@/lib/tef-guarda";
 import { listarTefSemConta, resolverTefSemConta, type TefSemConta } from "@/app/(painel)/salao/actions";
@@ -34,7 +35,7 @@ export type Pagamento = {
 export type ColabMini = { id: string; nome: string; aberto: number };
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const num = (s: string) => Number(String(s).replace(/\./g, "").replace(",", ".")) || 0;
+const num = dinheiroOuZero;
 const cent = (n: number) => Math.round(n * 100) / 100;
 // Identificador local de um pagamento lançado (fora do componente: o compilador
 // do React não deixa chamar Date.now/Math.random dentro do render).

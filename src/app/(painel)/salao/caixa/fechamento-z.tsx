@@ -1,6 +1,7 @@
 "use client";
 
 import { Icone } from "@/components/icone";
+import { dinheiroOuZero, lerDinheiro } from "@/lib/dinheiro";
 import { avisar, confirmar as perguntarSeOk } from "@/components/dialogo";
 
 import { useEffect, useState, useTransition } from "react";
@@ -16,7 +17,6 @@ type Pendencias = Awaited<ReturnType<typeof pendenciasDoFechamento>>;
 
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const num = (s: string) => Number(String(s).replace(/\./g, "").replace(",", ".")) || 0;
 
 export function FechamentoZ({
   caixaId,
@@ -72,8 +72,8 @@ export function FechamentoZ({
   const horaDe = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
   const porNotas = modo === "notas";
-  const contado = porNotas ? valorDe(notas) : num(contadoStr);
-  const preenchido = porNotas ? Object.keys(notas).length > 0 && !erroNotas : contadoStr.trim() !== "";
+  const contado = porNotas ? valorDe(notas) : dinheiroOuZero(contadoStr);
+  const preenchido = porNotas ? Object.keys(notas).length > 0 && !erroNotas : lerDinheiro(contadoStr) !== null;
   const quebra = Math.round((contado - esperado) * 100) / 100;
 
   async function confirmar() {

@@ -1,5 +1,7 @@
 "use client";
 import { Icone } from "@/components/icone";
+import { numeroBR } from "@/lib/format";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { useNomeEmpresa } from "@/components/nome-empresa";
 
 import { useMemo, useState, useTransition } from "react";
@@ -13,7 +15,6 @@ type Item = { produto_id: string; nome: string; unidade: string; qtd: string; pr
 
 const campo =
   "campo";
-const num = (s: string) => Number(String(s).replace(",", ".")) || 0;
 
 type Forn = { id: string; nome: string; whatsapp: string | null };
 
@@ -60,7 +61,7 @@ export function NovoPedidoClient({
     setItens((s) => s.filter((_, k) => k !== idx));
   }
 
-  const total = itens.reduce((s, i) => s + num(i.qtd) * num(i.preco), 0);
+  const total = itens.reduce((s, i) => s + numeroBR(i.qtd) * dinheiroOuZero(i.preco), 0);
 
   const forn = fornecedores.find((f) => f.id === fornecedorId);
   const zap = (forn?.whatsapp ?? "").replace(/\D/g, "");
@@ -85,8 +86,8 @@ export function NovoPedidoClient({
         data,
         itens.map((i) => ({
           produto_id: i.produto_id,
-          qtd: num(i.qtd),
-          preco_unit: i.preco.trim() ? num(i.preco) : null,
+          qtd: numeroBR(i.qtd),
+          preco_unit: i.preco.trim() ? dinheiroOuZero(i.preco) : null,
         })),
       );
     });
@@ -189,7 +190,7 @@ export function NovoPedidoClient({
                       />
                     </td>
                     <td className="px-3 py-2 text-right text-texto-suave">
-                      {(num(i.qtd) * num(i.preco)).toLocaleString("pt-BR", {
+                      {(numeroBR(i.qtd) * dinheiroOuZero(i.preco)).toLocaleString("pt-BR", {
                         style: "currency",
                         currency: "BRL",
                       })}

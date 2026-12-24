@@ -4,6 +4,8 @@
 // funcionário, 5% do dinheiro, acréscimo, cashback e o que falta em cada forma.
 // Contas puras, sem banco (teste em scripts/caixa-conta.test.mjs).
 
+import { dinheiroOuZero } from "./dinheiro";
+
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Desconto de quem paga em dinheiro: 5% do consumo, nunca dos 10% do garçom. */
@@ -106,6 +108,6 @@ export function calcularConta(e: EntradaConta): SaidaConta {
 
 /** O desconto digitado em % vale sobre o consumo (itens), nunca sobre serviço ou taxa. */
 export function descontoDigitado(consumo: number, texto: string, emPercentual: boolean) {
-  const n = Number(String(texto).trim().replace(/\./g, "").replace(",", ".")) || 0;
+  const n = dinheiroOuZero(texto);
   return Math.max(0, emPercentual ? Math.round(consumo * n) / 100 : r2(n));
 }

@@ -1,5 +1,6 @@
 // Helpers do quadro de funcionários / semana de trabalho / 10% da noite.
 import type { Colaborador } from "./types";
+import { lerDinheiro } from "./dinheiro";
 
 export const TURNOS: Record<NonNullable<Colaborador["turno"]>, { nome: string }> = {
   dia: { nome: "Dia" },
@@ -75,13 +76,7 @@ export function parseAniversario(txt: string): string | null {
 }
 
 export function numBR(s: FormDataEntryValue | null | undefined): number | null {
-  const t = String(s ?? "").trim();
-  if (!t) return null;
-  // "1.500,50" e "1.500" (ponto de milhar) → 1500.5 / 1500; "1500.5" → 1500.5
-  const n = t.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(t)
-    ? Number(t.replace(/\./g, "").replace(",", "."))
-    : Number(t);
-  return Number.isFinite(n) ? n : null;
+  return lerDinheiro(s);
 }
 
 export const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

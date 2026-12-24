@@ -1,5 +1,6 @@
 "use client";
 import { Icone } from "@/components/icone";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { confirmar } from "@/components/dialogo";
 
 import { useState, useTransition } from "react";
@@ -10,7 +11,7 @@ import { baixarFiadoSemCaixa, receberFiado } from "../../actions";
 const MOTIVOS_BAIXA = ["Troca de serviço", "Cortesia (família e amigos)", "Outro"];
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const num = (s: string) => Number(String(s).replace(/\./g, "").replace(",", ".")) || 0;
+const num = dinheiroOuZero;
 
 export type ClienteFiado = {
   id: string;

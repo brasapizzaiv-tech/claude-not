@@ -3,10 +3,10 @@
 // Janela "Cashback" de um cliente (05/12/2026): saldo, extrato e, pro dono,
 // pôr ou tirar na mão com motivo.
 import { useEffect, useState } from "react";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import Link from "next/link";
 import { Janela } from "@/components/janela";
 import { BotaoAcao } from "@/components/enviar";
-import { numeroBR } from "@/lib/format";
 import { ajustarCashback, extratoCashback, type MovCashback } from "./actions";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -58,7 +58,7 @@ export function CashbackJanela({
 
   async function ajustar(sinal: 1 | -1) {
     setErro(null);
-    const v = numeroBR(valor);
+    const v = dinheiroOuZero(valor);
     if (!Number.isFinite(v) || v <= 0) { setErro("Informe o valor."); return; }
     const r = await ajustarCashback(cliente.id, sinal * v, motivo);
     if (!r.ok) { setErro(r.mensagem); return; }

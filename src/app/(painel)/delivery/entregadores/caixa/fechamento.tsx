@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
 import { fecharCaixaMotoboy } from "../../actions";
@@ -9,7 +10,7 @@ import { FORMA_DIVIDIDA } from "@/lib/pagamento-dividido";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const lerValor = (t: string) => { const v = Number(t.trim().replace(/\./g, "").replace(",", ".")); return Number.isFinite(v) ? v : 0; };
+const lerValor = dinheiroOuZero;
 const inp = "min-h-11 w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 font-numero text-lg font-bold";
 
 function Dif({ v }: { v: number | null }) {

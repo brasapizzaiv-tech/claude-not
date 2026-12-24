@@ -30,6 +30,7 @@ export default async function ConfigCardapioPage({ searchParams }: { searchParam
       <p className="mb-4 mt-1 text-texto-suave">Preço do buffet, taxa de serviço, mesas e o que sai impresso no cupom.</p>
       {sp.salvo === "1" && <p role="status" className="pilula pilula-ok mb-4">Configurações salvas</p>}
       {sp.erro === "1" && <p role="alert" className="pilula pilula-urgente mb-4">Não deu pra salvar. Confira a internet e tente de novo.</p>}
+      {sp.erro === "valor" && <p role="alert" className="pilula pilula-urgente mb-4">Nada foi salvo: um dos valores não dá pra entender. Escreva como 94,90.</p>}
 
       <form action={salvarConfigPdv} className="grid gap-4 xl:grid-cols-2">
         <section className="cartao space-y-4 p-5">

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState, useTransition } from "react";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { salvarOrcamento } from "../actions";
 
 export type LinhaOrc = {
@@ -30,7 +31,7 @@ export function OrcamentoClient({
     ),
   );
 
-  const num = (s: string) => Number((s ?? "").replace(/\./g, "").replace(",", ".")) || 0;
+  const num = dinheiroOuZero;
 
   const porGrupo = useMemo(() => {
     const m = new Map<string, LinhaOrc[]>();

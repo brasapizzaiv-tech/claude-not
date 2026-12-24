@@ -3,6 +3,7 @@
 // está fazendo. O app usa a chave administrativa, que passa por cima das regras
 // do banco, então toda consulta aqui filtra pela empresa.
 import { buscarTodas } from "@/lib/supabase/todas";
+import { lerDinheiro } from "@/lib/dinheiro";
 import { categoriasDeSangria } from "@/lib/sangria-financeiro";
 import { contagemDoCaixa, limpar, negar, valorDe, TIPOS, type DadosCofre, type MovimentoNovo, type PagarContaNova, type Pendente, type Quantidades } from "@/lib/cofre";
 import type { createClient } from "@/lib/supabase/server";
@@ -211,8 +212,8 @@ export async function buscarContasAbertas({ db, empresaId }: Ctx, termo: string)
   let qy = db.from("lancamentos").select("id, descricao, valor, vencimento").eq("empresa_id", empresaId).eq("pago", false).gt("valor", 0).order("vencimento", { ascending: true }).limit(12);
   const t = termo.trim();
   if (t) {
-    const n = Number(t.replace(/\./g, "").replace(",", "."));
-    qy = Number.isFinite(n) && n > 0 ? qy.eq("valor", n) : qy.ilike("descricao", `%${t}%`);
+    const n = lerDinheiro(t);
+    qy = n !== null && n > 0 ? qy.eq("valor", n) : qy.ilike("descricao", `%${t}%`);
   }
   const { data } = await qy;
   return ((data as { id: string; descricao: string; valor: number; vencimento: string | null }[] | null) ?? []);

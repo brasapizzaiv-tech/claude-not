@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { lerDinheiro } from "@/lib/dinheiro";
 import { Enviar } from "@/components/enviar";
 import { ContagemNotas } from "@/components/contagem-notas";
 import { valorDe, type Quantidades } from "@/lib/cofre";
@@ -65,6 +66,7 @@ export function AbrirCaixaForm() {
               id="caixa-saldo"
               name="saldo_inicial"
               inputMode="decimal"
+              onInput={(e) => { const c = e.currentTarget; c.setCustomValidity(c.value.trim() && lerDinheiro(c.value) === null ? "Não entendi o valor. Escreva como 150,00." : ""); }}
               placeholder="0,00"
               className="min-h-11 w-40 rounded-controle border border-current/30 bg-transparent px-3 font-numero text-sm"
             />

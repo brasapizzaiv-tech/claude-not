@@ -1,6 +1,7 @@
 "use client";
 
 import { Icone } from "@/components/icone";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { confirmar, perguntar } from "@/components/dialogo";
 
 import { useEffect, useState, useTransition } from "react";
@@ -175,7 +176,7 @@ export function TefLista({ linhas }: { linhas: TefLinha[] }) {
     if (!agente) { setMsg("O Agente TEF não está rodando neste PC."); return; }
     const digitado = await perguntar("Valor do Pix pelo pinpad (só pra teste — não entra no caixa):", "1,00");
     if (digitado === null) return;
-    const valor = Number(digitado.replace(/\./g, "").replace(",", "."));
+    const valor = dinheiroOuZero(digitado);
     if (!(valor > 0)) { setMsg("Valor inválido."); return; }
     setMsg("Mandei pro pinpad — o QR aparece na tela dele. Esperando o cliente pagar…");
     start(async () => {

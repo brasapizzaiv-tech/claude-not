@@ -1,5 +1,7 @@
 "use client";
 import { Icone } from "@/components/icone";
+import { numeroBR } from "@/lib/format";
+import { campoDinheiro, dinheiroOuZero } from "@/lib/dinheiro";
 import { confirmar } from "@/components/dialogo";
 
 import { useMemo, useState, useTransition } from "react";
@@ -43,7 +45,7 @@ const moeda = (n: number) =>
 const estadoDe = (estado: Record<string, Estado>, i: ItemLinha): Estado =>
   estado[i.id] ?? {
     qtd_recebida: String(i.qtd_recebida ?? i.qtd_conf_colab ?? i.qtd),
-    preco_recebido: String(i.preco_recebido ?? i.preco_unit ?? ""),
+    preco_recebido: campoDinheiro(i.preco_recebido ?? i.preco_unit),
     obs: i.obs ?? "",
   };
 const numInput =
@@ -95,20 +97,13 @@ export function ConferirClient({
   const [addQtd, setAddQtd] = useState("");
   const [estado, setEstado] = useState<Record<string, Estado>>({});
 
-  const num = (s: string) => {
-    // "1.234,56" → 1234.56 ; "1,5" → 1.5 ; "1.5" → 1.5
-    const t = (s ?? "").trim();
-    const v = t.includes(",") ? Number(t.replace(/\./g, "").replace(",", ".")) : Number(t);
-    return isNaN(v) ? 0 : v;
-  };
-
   const totais = useMemo(() => {
     let pedido = 0;
     let recebido = 0;
     for (const i of itens) {
       pedido += (i.preco_unit ?? 0) * i.qtd;
       const e = estadoDe(estado, i);
-      recebido += num(e.preco_recebido) * num(e.qtd_recebida);
+      recebido += dinheiroOuZero(e.preco_recebido) * numeroBR(e.qtd_recebida);
     }
     return { pedido, recebido };
   }, [estado, itens]);
@@ -118,8 +113,8 @@ export function ConferirClient({
       const e = estadoDe(estado, i);
       return {
         id: i.id,
-        qtd_recebida: num(e.qtd_recebida),
-        preco_recebido: e.preco_recebido ? num(e.preco_recebido) : null,
+        qtd_recebida: numeroBR(e.qtd_recebida),
+        preco_recebido: e.preco_recebido ? dinheiroOuZero(e.preco_recebido) : null,
         obs: e.obs || null,
       };
     });
@@ -148,10 +143,10 @@ export function ConferirClient({
 
   // Adiciona um item que veio a mais (salva as edições atuais antes, pra não perder).
   function adicionar() {
-    if (!addProd || num(addQtd) <= 0) return;
+    if (!addProd || numeroBR(addQtd) <= 0) return;
     startSave(async () => {
       await salvarConferencia(pedidoId, payloadAtual(), obsGeral, false);
-      await adicionarItemConferencia(pedidoId, addProd, num(addQtd));
+      await adicionarItemConferencia(pedidoId, addProd, numeroBR(addQtd));
       setAddProd("");
       setAddQtd("");
       router.refresh();
@@ -297,10 +292,10 @@ export function ConferirClient({
           <tbody className="divide-y divide-borda">
             {itens.map((i) => {
               const e = estadoDe(estado, i);
-              const divQtd = num(e.qtd_recebida) !== i.qtd;
+              const divQtd = numeroBR(e.qtd_recebida) !== i.qtd;
               const divPreco =
                 e.preco_recebido !== "" &&
-                num(e.preco_recebido) !== (i.preco_unit ?? 0);
+                dinheiroOuZero(e.preco_recebido) !== (i.preco_unit ?? 0);
               const set = (campo: keyof Estado, v: string) =>
                 setEstado((s) => ({ ...s, [i.id]: { ...estadoDe(s, i), [campo]: v } }));
               return (
@@ -420,7 +415,7 @@ export function ConferirClient({
         </div>
         <button
           onClick={adicionar}
-          disabled={salvando || !addProd || num(addQtd) <= 0}
+          disabled={salvando || !addProd || numeroBR(addQtd) <= 0}
           className="rounded-controle bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60"
         >
           + Adicionar

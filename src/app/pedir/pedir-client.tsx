@@ -1,6 +1,7 @@
 "use client";
 
 import { Icone, type NomeIcone } from "@/components/icone";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { FORMAS_PADRAO, iconeDoTipo, rotuloDa, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -350,7 +351,7 @@ export function PedirClient({
     : 0;
   const total = Math.round((subtotal + taxaN - descontoCupom - cashbackUsado) * 100) / 100;
   // Pagamento: cupom com código (paga uma parte ou tudo) e duas formas.
-  const lerValor = (t: string) => { const x = t.trim(); const v = Number(x.includes(",") ? x.replace(/\./g, "").replace(",", ".") : x); return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 0; };
+  const lerValor = (t: string) => { return Math.max(0, Math.round(dinheiroOuZero(t) * 100) / 100); };
   const rotuloForma = (n: string) => FORMAS.find((f) => f.id === n)?.label ?? n;
   const usaVale = !!formaVale && valeOn && total > 0;
   const valeDigitado = usaVale ? lerValor(valeValor) : 0;
@@ -517,7 +518,7 @@ export function PedirClient({
       if (!(valor1N > 0) || valor1N >= total) { setErro(`Informe quanto vai em ${rotuloForma(forma)}: mais que zero e menos que o total (${brl(total)}).`); return; }
       if (!forma2Ef) { setErro("Escolha a segunda forma de pagamento."); return; }
     }
-    const trocoN = temDinheiro ? Number(trocoPara.replace(",", ".")) || 0 : 0;
+    const trocoN = temDinheiro ? dinheiroOuZero(trocoPara) : 0;
     start(async () => {
       const r = await enviarPedidoPublico({
         nome, telefone, tipo,

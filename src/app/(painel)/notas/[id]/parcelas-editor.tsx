@@ -1,5 +1,6 @@
 "use client";
 import { Icone } from "@/components/icone";
+import { campoDinheiro, dinheiroOuZero } from "@/lib/dinheiro";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -8,7 +9,7 @@ import { hojeSP } from "@/lib/etiqueta-vencimentos";
 
 const moeda = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const num = (s: string) => Number(String(s).replace(",", ".")) || 0;
+const num = dinheiroOuZero;
 
 type Linha = { vencimento: string; valor: string };
 
@@ -42,7 +43,7 @@ export function ParcelasEditor({
     parcelas.length > 1
       ? parcelas.map((p) => ({
           vencimento: p.vencimento ?? "",
-          valor: String(p.valor),
+          valor: campoDinheiro(p.valor),
         }))
       : [{ vencimento: vencimentoBase ?? "", valor: "" }],
   );

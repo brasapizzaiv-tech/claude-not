@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { lerDinheiro } from "@/lib/dinheiro";
 import { confirmar, perguntar } from "@/components/dialogo";
 import { useRouter } from "next/navigation";
 import { dataBR } from "@/lib/format";
@@ -71,11 +72,7 @@ function diaSemanaN(iso: string) {
 }
 const moeda = (n: number | null) =>
   n == null ? "—" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const numero = (s: string) => {
-  const t = s.trim();
-  if (!t) return null;
-  return Number(t.replace(/\./g, "").replace(",", ".")) || null;
-};
+const numero = (s: string) => lerDinheiro(s) || null;
 const texto = (n: number | null) =>
   n == null ? "" : String(n.toFixed(2)).replace(".", ",");
 // Busca sem acento e sem caixa: "sui" acha "Suíno".

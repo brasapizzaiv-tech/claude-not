@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
 import { Icone } from "@/components/icone";
@@ -8,7 +9,7 @@ import { menorPreco } from "@/lib/combo-preco";
 import { buscarProdutosCombo, salvarEtapasCombo, type EtapaCombo } from "../actions";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const lerValor = (t: string) => { const v = Number(String(t).trim().replace(/\./g, "").replace(",", ".")); return Number.isFinite(v) ? v : 0; };
+const lerValor = dinheiroOuZero;
 const txt = (n: number) => (Math.round(n * 100) / 100).toFixed(2).replace(".", ",");
 const inp = "campo";
 let seq = 0;

@@ -2,6 +2,7 @@
 
 // Fichas técnicas (0320). Toda ação confere a permissão "fichas" no servidor.
 import { revalidatePath } from "next/cache";
+import { numeroBR } from "@/lib/format";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
@@ -17,10 +18,7 @@ async function db() {
 }
 const num = (v: FormDataEntryValue | string | number | null | undefined): number | null => {
   if (v == null || v === "") return null;
-  let s = String(v).trim();
-  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", "."); // "1.234,5" ou "0,5"
-  const n = Number(s);
-  return Number.isFinite(n) ? n : null;
+  return /\d/.test(String(v)) ? numeroBR(String(v)) : null; // peso e quantidade: "1.234,5", "0,5", "1.250" = 1,25
 };
 const texto = (v: FormDataEntryValue | null, max = 200) => String(v ?? "").trim().slice(0, max) || null;
 const atualizar = (id?: string) => { revalidatePath("/fichas-tecnicas"); if (id) revalidatePath(`/fichas-tecnicas/${id}`); };

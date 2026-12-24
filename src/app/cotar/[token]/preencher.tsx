@@ -1,6 +1,7 @@
 "use client";
 
 import { Icone } from "@/components/icone";
+import { campoDinheiro, lerDinheiro } from "@/lib/dinheiro";
 import { confirmar, avisar } from "@/components/dialogo";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -148,7 +149,7 @@ export function CotarPreencher({
   // Preço por item — controlado por estado (não lê do DOM, evita "falta" falso).
   const [precos, setPrecos] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      todos.map((p) => [p.produto_id, p.preco_unit != null ? String(p.preco_unit) : ""]),
+      todos.map((p) => [p.produto_id, campoDinheiro(p.preco_unit)]),
     ),
   );
   const [obs, setObs] = useState<Record<string, string>>(() =>
@@ -209,11 +210,8 @@ export function CotarPreencher({
   // Normaliza número em formato brasileiro: "2,99" → "2.99", "1.234,56" →
   // "1234.56", "R$ 3,90" → "3.90". Se não der pra entender, devolve "".
   const normNum = (raw: string) => {
-    let s = (raw || "").replace(/[^\d.,-]/g, "").trim();
-    if (!s) return "";
-    if (s.includes(",")) s = s.replace(/\./g, "").replace(/,/g, ".");
-    const n = Number(s);
-    return Number.isFinite(n) ? String(n) : "";
+    const n = lerDinheiro((raw || "").replace(/[^\d.,-]/g, ""));
+    return n === null ? "" : String(n);
   };
 
   // Preço do item, normalizado.

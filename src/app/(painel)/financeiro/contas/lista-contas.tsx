@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState, useTransition } from "react";
+import { dinheiroOuZero, lerDinheiro } from "@/lib/dinheiro";
 import { BotaoAcao, Enviar } from "@/components/enviar";
 import { avisar, confirmar, perguntar } from "@/components/dialogo";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,6 @@ import type { LinhaConta } from "./consulta";
 import { PagoEmDinheiro } from "@/components/pago-em-dinheiro";
 import { juntarBoletoDasNotas, separarBoletoDasNotas } from "@/app/(painel)/notas/actions";
 import { valorSugeridoDoBoleto } from "@/lib/boleto-junto";
-import { numeroBR } from "@/lib/format";
 
 const moeda = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -404,7 +404,7 @@ export function ListaContasView({
     });
     if (texto == null) return;
     const vencimentos = selecionadas.map((l) => l.vencimento).filter((v): v is string => !!v).sort();
-    const r = await juntarBoletoDasNotas(selecionadas.flatMap((l) => l.notas ?? []), numeroBR(texto), vencimentos[0] ?? null);
+    const r = await juntarBoletoDasNotas(selecionadas.flatMap((l) => l.notas ?? []), dinheiroOuZero(texto), vencimentos[0] ?? null);
     if (!r.ok) { void avisar("Não juntei as contas", r.erro); return; }
     setMarcadas(new Set());
     setMsgLote("✓ Agora é um boleto só.");
@@ -416,7 +416,7 @@ export function ListaContasView({
     const q = norm(busca.trim());
     if (!q) return linhas;
     // Número digitado ("1.250,00", "89,9", "150") também acha pelo valor.
-    const soNumero = /^[\d.,]+$/.test(q) ? Number(q.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(q) ? q.replace(/\./g, "").replace(",", ".") : q) : NaN;
+    const soNumero = /^[\d.,]+$/.test(q) ? lerDinheiro(q) ?? NaN : NaN;
     return linhas.filter(
       (l) =>
         norm(l.texto_busca ?? [l.descricao, l.fornecedores?.nome, l.dre_categorias?.nome, l.forma_pagamento, l.banco].filter(Boolean).join(" ")).includes(q) ||

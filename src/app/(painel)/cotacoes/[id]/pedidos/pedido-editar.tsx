@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { numeroBR } from "@/lib/format";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
 import { Icone } from "@/components/icone";
@@ -18,10 +19,7 @@ export type ItemPedidoTela = {
 };
 
 const moeda = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const numero = (s: string) => {
-  const t = s.trim();
-  return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
-};
+const numero = (s: string) => numeroBR(s);
 
 /** Itens do pedido. `mexivel` = ainda não chegou: dá pra mudar a quantidade e tirar item. */
 export function ItensPedido({ itens, mexivel }: { itens: ItemPedidoTela[]; mexivel: boolean }) {

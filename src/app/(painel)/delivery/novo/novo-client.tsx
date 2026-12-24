@@ -1,6 +1,7 @@
 "use client";
 
 import { Icone } from "@/components/icone";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -160,8 +161,8 @@ export function NovoPedido({
   const qtdOriginal = new Map((editar?.existentes ?? []).map((l) => [l.id, l.qtd]));
   const porKg = (id: string) => !Number.isInteger(qtdOriginal.get(id) ?? 1);
   const temItens = cart.length > 0 || existentes.some((l) => l.qtd > 0);
-  const taxaN = tipo === "retirada" ? 0 : Number(taxa.replace(",", ".")) || 0;
-  const descN = Number(desconto.replace(",", ".")) || 0;
+  const taxaN = tipo === "retirada" ? 0 : dinheiroOuZero(taxa);
+  const descN = dinheiroOuZero(desconto);
   const cupomDesc = cupom ? descontoDoCupom(cupom, r2(subtotal)) : 0;
   // Pedido já pago (ou com o Pix do app esperando): o total não pode mudar.
   const totalTravado = !!editar?.pago || !!editar?.pixEsperando;
@@ -195,8 +196,8 @@ export function NovoPedido({
   // Editando sem mexer na taxa: ela continua com o motivo gravado (ex.: "Entrega grátis — almoço").
   const motivoGravado = editar && !taxaCheia && taxaN === editar.taxa ? editar.taxaMotivo ?? "" : "";
   const faltaCalcular = !editar && cfg.porArea && tipo === "entrega" && !taxa.trim() && !geoAtual;
-  const trocoN = tipoDe(forma, formas) === "dinheiro" ? Number(trocoPara.replace(",", ".")) || 0 : 0;
-  const valor1N = Number(valor1.replace(",", ".")) || 0;
+  const trocoN = tipoDe(forma, formas) === "dinheiro" ? dinheiroOuZero(trocoPara) : 0;
+  const valor1N = dinheiroOuZero(valor1);
   const forma2Ok = forma2 && forma2 !== forma ? forma2 : (formasLista.find((f) => f.nome !== forma && !["saldo", "equipe"].includes(f.tipo))?.nome ?? "");
   const divisaoEnvio = dividirOn && forma2Ok && valor1N > 0 && valor1N < total ? { forma2: forma2Ok, valor1: valor1N } : null;
 

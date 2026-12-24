@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { Combobox } from "@/components/combobox";
 import { useRouter } from "next/navigation";
 import { dataBR } from "@/lib/format";
@@ -49,7 +50,7 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
   }
 
   function salvar() {
-    const v = Number(valor.replace(/\./g, "").replace(",", ".")) || 0;
+    const v = dinheiroOuZero(valor);
     start(async () => {
       await editarLancamento(l.id, {
         data,

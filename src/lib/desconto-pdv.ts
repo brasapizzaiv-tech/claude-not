@@ -1,5 +1,6 @@
 // Desconto na venda do balcão: contas puras, usadas na tela e conferidas no servidor.
 import type { TipoForma } from "./formas-pagamento";
+import { dinheiroOuZero } from "./dinheiro";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -20,7 +21,7 @@ export function descontoFuncionario(precoDoItem: number, tipo: TipoForma) {
 
 /** O que foi digitado ("10", "7,50"), em R$ ou em %, vira o desconto em reais. */
 export function valorDoDesconto(total: number, texto: string, emPercentual: boolean) {
-  const n = Number(String(texto).trim().replace(/\./g, "").replace(",", ".")) || 0;
+  const n = dinheiroOuZero(texto);
   return Math.max(0, r2(emPercentual ? (total * n) / 100 : n));
 }
 

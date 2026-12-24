@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { lerDinheiro } from "@/lib/dinheiro";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { exigirAcesso } from "@/lib/permissoes-server";
@@ -219,7 +220,7 @@ export async function criarModelo(input: { nome: string; categoria: "MARKETING" 
 export async function salvarConfigWpp(formData: FormData) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
-  const n = (k: string) => { const v = Number(String(formData.get(k) ?? "").replace(",", ".")); return Number.isFinite(v) ? v : NaN; };
+  const n = (k: string) => { return lerDinheiro(formData.get(k)) ?? NaN; };
   const hora = (k: string, p: string) => { const v = String(formData.get(k) ?? ""); return HORA.test(v) ? v : p; };
   const row = {
     limite_dia: Math.max(1, Math.round(n("limite_dia")) || 250),

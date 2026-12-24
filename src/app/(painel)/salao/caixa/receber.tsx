@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import type { Convenio } from "@/lib/convenios";
 import { DIVIDIR_MAX } from "@/lib/comanda-parte";
 import { avisar, confirmar as perguntarSeOk, perguntar } from "@/components/dialogo";
@@ -20,7 +21,7 @@ import { juntarIguais, linhaParaTirar } from "@/lib/itens-iguais";
 
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const num = (s: string) => Number(String(s).replace(/\./g, "").replace(",", ".")) || 0;
+const num = dinheiroOuZero;
 
 export type ItemComanda = {
   id: string;

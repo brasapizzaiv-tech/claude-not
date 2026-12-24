@@ -1,10 +1,11 @@
 "use client";
 import { Icone } from "@/components/icone";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { avisar, confirmar } from "@/components/dialogo";
 
 import { Fragment, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { dataBR, numeroBR } from "@/lib/format";
+import { dataBR } from "@/lib/format";
 import { Combobox } from "@/components/combobox";
 import {
   conciliar,
@@ -559,7 +560,7 @@ export function BancoTabela({
                                       ＋ outra categoria
                                     </button>
                                     {(() => {
-                                      const soma = partes.reduce((a, x) => a + numeroBR(x.valor), 0);
+                                      const soma = partes.reduce((a, x) => a + dinheiroOuZero(x.valor), 0);
                                       const falta = Math.round((Math.abs(Number(t.valor)) - soma) * 100) / 100;
                                       return (
                                         <span className={`text-xs font-semibold ${Math.abs(falta) < 0.005 ? "text-ok-texto" : "text-aviso-texto"}`}>
@@ -582,8 +583,8 @@ export function BancoTabela({
                                   ocupada ||
                                   (partes.length === 0
                                     ? !catSel
-                                    : partes.some((x) => !x.categoriaId || numeroBR(x.valor) <= 0) ||
-                                      Math.abs(partes.reduce((a, x) => a + numeroBR(x.valor), 0) - Math.abs(Number(t.valor))) > 0.005)
+                                    : partes.some((x) => !x.categoriaId || dinheiroOuZero(x.valor) <= 0) ||
+                                      Math.abs(partes.reduce((a, x) => a + dinheiroOuZero(x.valor), 0) - Math.abs(Number(t.valor))) > 0.005)
                                 }
                                 onClick={() =>
                                   run(t.id, () =>
@@ -592,7 +593,7 @@ export function BancoTabela({
                                       catSel,
                                       obs,
                                       partes.length > 0
-                                        ? partes.map((x) => ({ categoriaId: x.categoriaId, valor: numeroBR(x.valor), descricao: x.descricao }))
+                                        ? partes.map((x) => ({ categoriaId: x.categoriaId, valor: dinheiroOuZero(x.valor), descricao: x.descricao }))
                                         : undefined,
                                     ),
                                   )

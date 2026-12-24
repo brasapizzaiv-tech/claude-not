@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dinheiroOuZero } from "./dinheiro";
 
 // O boleto quase nunca fecha com o valor da nota: vem custa bancária, juros ou
 // desconto. Aqui a diferença NÃO é jogada em cima da mercadoria (senão o CMV
@@ -10,10 +11,7 @@ export const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // Lê um valor digitado em português (1.234,56 / 1234,56 / 1234.56).
 export function lerValorBR(s: string | null | undefined): number {
-  const t = String(s ?? "").trim();
-  if (!t) return 0;
-  const limpo = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
-  return Number(limpo.replace(/[^0-9.-]/g, "")) || 0;
+  return dinheiroOuZero(s);
 }
 
 type LancBoleto = {

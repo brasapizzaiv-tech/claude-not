@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { redirect } from "next/navigation";
 import { empresaAtualId } from "@/lib/empresa";
 import { createClient } from "@/lib/supabase/server";
@@ -30,7 +31,7 @@ export async function salvarTaxasMaquininhas(formData: FormData) {
     const nome = String(formData.get(`fixo_nome_${i}`) ?? "").trim().slice(0, 60);
     const valorTxt = String(formData.get(`fixo_valor_${i}`) ?? "").trim();
     if (!nome && !valorTxt) continue;
-    const valor = numeroBR(valorTxt);
+    const valor = dinheiroOuZero(valorTxt);
     if (!nome || !Number.isFinite(valor) || valor <= 0 || valor > 100000) redirect(`${volta}erro=fixo#taxas`);
     fixos.push({ nome, valor: Math.round(valor * 100) / 100, vale: formData.get(`fixo_vale_${i}`) === "on" });
   }

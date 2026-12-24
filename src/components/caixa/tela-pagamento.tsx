@@ -16,6 +16,7 @@
 // somem ao voltar pra conta, e sair da página com cartão aprovado manda ele pra
 // "Recebido sem conta" em vez de perder (BUG-001).
 import { useEffect, useRef, useState, useTransition } from "react";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { PainelPagamentos, type ColabMini, type Pagamento } from "@/app/(painel)/salao/caixa/pagamentos";
 import { conferirVendaGravada, registrarTefAvulso } from "@/app/(painel)/salao/actions";
 import { confirmarVendaGravada, desfazerNoPinpad, guardarSemConta } from "@/lib/tef-guarda";
@@ -28,7 +29,7 @@ import { calcularConta, descontoDigitado } from "@/lib/caixa-conta";
 import type { TefDados } from "@/lib/tef-client";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const num = (s: string) => Number(String(s).replace(/\./g, "").replace(",", ".")) || 0;
+const num = dinheiroOuZero;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const emTexto = (n: number) => (n > 0 ? n.toFixed(2).replace(".", ",") : "");
 

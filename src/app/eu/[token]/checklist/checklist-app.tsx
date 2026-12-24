@@ -1,5 +1,6 @@
 "use client";
 import { Icone } from "@/components/icone";
+import { numeroBR } from "@/lib/format";
 
 // Checklists no celular, na correria: letra grande, alvo de toque generoso,
 // salva a cada marcação e guarda o que não subiu quando a internet cai.
@@ -322,7 +323,7 @@ function ExecutarLista({
                       defaultValue={r.valor != null ? String(r.valor).replace(".", ",") : ""}
                       onBlur={(e) => {
                         const v = e.target.value.trim();
-                        gravar(i.id, { valor: v === "" ? null : Number(v.replace(/\./g, "").replace(",", ".")) || 0 });
+                        gravar(i.id, { valor: v === "" ? null : numeroBR(v) });
                       }}
                       placeholder={i.tipo === "contagem" ? "quantidade" : "valor"}
                       className="mt-2 h-12 w-full rounded-cartao border border-borda-forte bg-white px-3 text-lg text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950"

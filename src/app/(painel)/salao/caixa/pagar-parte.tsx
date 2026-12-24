@@ -5,11 +5,12 @@
 // considera a taxa de serviço — numa conta dividida um paga os 10% e o outro
 // não. A parte vai pro pagamento normal; a comanda fica aberta com o resto.
 import { useState } from "react";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { Janela } from "@/components/janela";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const num = (s: string) => Number(String(s).replace(/\./g, "").replace(",", ".")) || 0;
+const num = dinheiroOuZero;
 
 export type ParteEscolhida = { valor: number; comServico: boolean; pessoas: number | null };
 
