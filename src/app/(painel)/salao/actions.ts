@@ -2121,58 +2121,74 @@ export async function abrirCaixa(formData: FormData) {
 
 // CX-11: sangria e suprimento só no caixa ABERTO. O id vem do formulário: uma
 // aba aberta antes do fechamento lançava no caixa já fechado (o Z não via).
-async function caixaDoMovimento(supabase: Awaited<ReturnType<typeof createClient>>, doForm: FormDataEntryValue | null) {
+async function caixaDoMovimento(supabase: Awaited<ReturnType<typeof createClient>>, doForm: FormDataEntryValue | null): Promise<{ id: string } | { mensagem: string }> {
   const id = typeof doForm === "string" ? doForm.trim() : "";
-  if (!id) return caixaAberto(supabase);
+  if (!id) {
+    const aberto = await caixaAberto(supabase);
+    return aberto ? { id: aberto } : { mensagem: "Nenhum caixa aberto. Abra o caixa e lance de novo." };
+  }
   const { data } = await supabase.from("pdv_caixas").select("status").eq("id", id).maybeSingle();
-  if ((data as { status?: string } | null)?.status !== "aberto") throw new Error("Este caixa já foi fechado. Recarregue a tela do caixa e lance no caixa aberto.");
-  return id;
+  if ((data as { status?: string } | null)?.status !== "aberto") return { mensagem: "Este caixa já foi fechado. Recarregue a tela do caixa e lance no caixa aberto." };
+  return { id };
 }
+
+const SEM_VALOR = "Digite o valor, por exemplo 50,00. Nada foi lançado.";
+const NAO_LANCOU = "Não consegui lançar no caixa. Nada foi gravado; confira a internet e tente de novo.";
 
 export async function suprimento(formData: FormData) {
   const supabase = await createClient();
   await exigirAcesso("/salao");
-  const caixaId = await caixaDoMovimento(supabase, formData.get("caixa_id"));
   const valor = valorNum(formData.get("valor"));
-  if (!caixaId || valor <= 0) return;
-  await supabase.from("pdv_caixa_mov").insert({
-    caixa_id: caixaId,
+  if (valor <= 0) return { ok: false as const, mensagem: SEM_VALOR };
+  const caixa = await caixaDoMovimento(supabase, formData.get("caixa_id"));
+  if (!("id" in caixa)) return { ok: false as const, mensagem: caixa.mensagem };
+  const { error } = await supabase.from("pdv_caixa_mov").insert({
+    caixa_id: caixa.id,
     tipo: "suprimento",
     descricao: ((formData.get("descricao") as string) || "Suprimento").trim(),
     forma_pagamento: "Dinheiro",
     valor,
   });
+  if (error) return { ok: false as const, mensagem: NAO_LANCOU };
   revalidatePath("/salao/caixa");
+  return { ok: true as const };
 }
 
 export async function sangria(formData: FormData) {
   const supabase = await createClient();
   await exigirAcesso("/salao");
-  const caixaId = await caixaDoMovimento(supabase, formData.get("caixa_id"));
   const valor = valorNum(formData.get("valor"));
-  if (!caixaId || valor <= 0) return;
+  if (valor <= 0) return { ok: false as const, mensagem: SEM_VALOR };
+  const caixa = await caixaDoMovimento(supabase, formData.get("caixa_id"));
+  if (!("id" in caixa)) return { ok: false as const, mensagem: caixa.mensagem };
   // A tela só envia com o destino escolhido. Pagamento sem categoria entraria no
   // Cofre como dinheiro a guardar, então não grava. Sem destino nenhum é aba
   // aberta antes da publicação: segue como antes para não perder a saída.
   const categoriaId = ((formData.get("categoria_id") as string) || "").trim();
   const categoriaValida = /^[0-9a-f-]{36}$/i.test(categoriaId);
-  if (formData.get("destino") === "pagamento" && !categoriaValida) return;
+  if (formData.get("destino") === "pagamento" && !categoriaValida) return { ok: false as const, mensagem: "Escolha a categoria da despesa. Nada foi lançado." };
   const { finDaSangria, lancarSangriaNoFinanceiro } = await import("@/lib/sangria-financeiro");
   const fin = categoriaValida ? await finDaSangria() : null;
-  if (categoriaValida && !fin) throw new Error("Não consegui saber a empresa deste acesso. Entre de novo.");
-  const { data: mov } = await supabase.from("pdv_caixa_mov").insert({
-    caixa_id: caixaId,
+  if (categoriaValida && !fin) return { ok: false as const, mensagem: "Não consegui saber a empresa deste acesso. Saia, entre de novo e lance." };
+  const { data: mov, error } = await supabase.from("pdv_caixa_mov").insert({
+    caixa_id: caixa.id,
     tipo: "sangria",
     descricao: ((formData.get("descricao") as string) || "Sangria").trim(),
     forma_pagamento: "Dinheiro",
     valor,
   }).select("id").single();
+  if (error || !mov) return { ok: false as const, mensagem: NAO_LANCOU };
+  let aviso: string | undefined;
   // Pagamento com categoria = despesa paga no financeiro (migration 0252).
-  if (mov?.id && categoriaValida && fin) {
+  if (categoriaValida && fin) {
     const r = await lancarSangriaNoFinanceiro(supabase, fin, mov.id as string, categoriaId);
-    if (!r.ok) await registrarErro("caixa:sangria-financeiro", `Sangria sem despesa no financeiro: ${r.mensagem}`, { movId: mov.id }, fin.empresaId);
+    if (!r.ok) {
+      await registrarErro("caixa:sangria-financeiro", `Sangria sem despesa no financeiro: ${r.mensagem}`, { movId: mov.id }, fin.empresaId);
+      aviso = "A saída foi lançada no caixa, mas a despesa não entrou no financeiro. Escolha a categoria de novo em \"Classificar sangrias antigas\".";
+    }
   }
   revalidatePath("/salao/caixa");
+  return { ok: true as const, aviso };
 }
 
 export async function fecharCaixa(formData: FormData) {

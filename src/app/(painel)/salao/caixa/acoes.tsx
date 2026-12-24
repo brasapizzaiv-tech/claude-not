@@ -1,5 +1,6 @@
 "use client";
 import { Icone } from "@/components/icone";
+import { FormSalvar } from "@/components/form-salvar";
 import { Enviar } from "@/components/enviar";
 
 // Entradas e saídas de dinheiro do caixa num botão só: suprimento (reforço de
@@ -120,7 +121,7 @@ export function CaixaAcoes({ caixaId, categorias = [] }: { caixaId: string; cate
             </div>
 
             {/* key: troca o formulário ao mudar o tipo, pra não levar o valor digitado junto */}
-            <form key={tipo} action={entrada ? suprimento : sangria} onSubmit={() => setAberto(false)} className="space-y-3">
+            <FormSalvar key={tipo} acao={entrada ? suprimento : sangria} aoSalvar={() => setAberto(false)} className="space-y-3">
               <input type="hidden" name="caixa_id" value={caixaId} />
               <div>
                 <label className="mb-1 block text-xs text-texto-suave">Valor (R$)</label>
@@ -145,7 +146,7 @@ export function CaixaAcoes({ caixaId, categorias = [] }: { caixaId: string; cate
                   {entrada ? "Lançar entrada" : "Lançar saída"}
                 </Enviar>
               </div>
-            </form>
+            </FormSalvar>
           </div>
         </Janela>
       )}
