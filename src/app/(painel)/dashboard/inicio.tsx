@@ -38,7 +38,8 @@ export type DadosInicio = {
     detalhe?: { rotulo: string; n: number; href: string }[];
     turnos?: { rotulo: string; valor: string }[]; // faturamento: dia (até 16h) e noite
   }[];
-  caixa: { aberto: boolean; valor: string; desde: string | null; pix: string; cartao: string; dinheiro: string; outras: { nome: string; valor: string }[] };
+  /** null = a pessoa não vê dinheiro (só o dono, Financeiro e Salão / PDV). */
+  caixa: { aberto: boolean; valor: string; desde: string | null; pix: string; cartao: string; dinheiro: string; outras: { nome: string; valor: string }[] } | null;
   salao: {
     grupos: { nome: string; mesas: Mesa[] }[];
     ocupadas: number;
@@ -193,10 +194,10 @@ export function Inicio({ d }: { d: DadosInicio }) {
       </div>
 
       {/* ---------- 2. Indicadores + cartão de foco (caixa) ---------- */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_330px]">
+      <div className={`grid gap-4 md:grid-cols-2 ${d.caixa ? "xl:grid-cols-[1fr_1fr_1fr_330px]" : ""}`}>
         {d.indicadores.map((i) => <Indicador key={i.chave} i={i} />)}
 
-        <div className="cartao-foco flex min-h-[150px] flex-col px-5 py-[18px]" style={{ "--foco": "var(--painel-foco-texto)" } as React.CSSProperties}>
+        {d.caixa && <div className="cartao-foco flex min-h-[150px] flex-col px-5 py-[18px]" style={{ "--foco": "var(--painel-foco-texto)" } as React.CSSProperties}>
           <div className="flex items-center justify-between gap-2">
             <span className="rotulo !text-painel-foco-rotulo">{d.caixa.aberto ? "Caixa atual" : "Caixa do dia"}</span>
             <span className="rounded-full bg-painel-foco-texto/10 px-2.5 py-1 text-[11.5px] font-semibold">
@@ -218,7 +219,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
               <Link href="/salao/caixa" className="btn-principal min-h-11 flex-1 text-[13.5px]">Abrir o caixa</Link>
             )}
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* ---------- 3. Salão ---------- */}

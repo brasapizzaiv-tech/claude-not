@@ -9,7 +9,7 @@ import { Inicio, type DadosInicio, type Mesa } from "./inicio";
 import { InicioGestao } from "./inicio-gestao";
 import { AvisoSaude } from "@/components/aviso-saude";
 import { empresaAtualId, modulosDaSessao } from "@/lib/empresa";
-import { empresaTem, type ModuloKey } from "@/lib/permissoes";
+import { empresaTem, podeAcessar, type ModuloKey } from "@/lib/permissoes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lerMesasPuladas, numerosDasMesas } from "@/lib/mesas";
 
@@ -120,6 +120,11 @@ export default async function DashboardPage({
   // Sete dias terminando no dia escolhido, pra linha de tendência.
   const inicioSerie = `${somarDias(dia, -6)}T03:00:00.000Z`;
 
+  // Faturamento e caixa: só o dono e quem tem Financeiro ou Salão / PDV. Quem não
+  // pode nem consulta o banco: o valor não chega na tela dessa pessoa.
+  const veDinheiro = pode("financeiro") || pode("salao");
+  const abre = (path: string) => podeAcessar(path, admin, permissoes, modulos);
+
   const [
     { data: cfgRows },
     { data: comandasAbertas },
@@ -138,10 +143,12 @@ export default async function DashboardPage({
       .from("pdv_comandas")
       .select("id, numero, mesa, aberta_em, conta_pedida_em, conta_pedida_por")
       .eq("status", "aberta"),
-    supabase.from("pdv_caixas").select("id, saldo_inicial, aberto_em").eq("status", "aberto").maybeSingle(),
+    veDinheiro
+      ? supabase.from("pdv_caixas").select("id, saldo_inicial, aberto_em").eq("status", "aberto").maybeSingle()
+      : Promise.resolve({ data: null }),
     // Movimentos dos últimos 7 dias + o dia da semana anterior. Em páginas:
     // uma semana cheia já tem ~500 e o banco corta cada consulta em 1000.
-    buscarTodas((de, ate) =>
+    !veDinheiro ? Promise.resolve({ data: [] }) : buscarTodas((de, ate) =>
       supabase
         .from("pdv_caixa_mov")
         .select("tipo, valor, forma_pagamento, criado_em, caixa_id, recebe_fiado")
@@ -374,7 +381,7 @@ export default async function DashboardPage({
     })(),
     ehHoje,
     indicadores: [
-      {
+      ...(!veDinheiro ? [] : [{
         chave: "faturamento",
         rotulo: "Faturamento do dia",
         valor: moedaBR(fatDia),
@@ -384,7 +391,7 @@ export default async function DashboardPage({
           { rotulo: "Dia", valor: moedaBR(fatTurnoDia) },
           { rotulo: "Noite", valor: moedaBR(fatTurnoNoite) },
         ],
-      },
+      }]),
       {
         chave: "comandas",
         rotulo: "Comandas abertas",
@@ -406,7 +413,7 @@ export default async function DashboardPage({
         ].filter((x) => x.n > 0),
       },
     ],
-    caixa: {
+    caixa: !veDinheiro ? null : {
       aberto: !!caixaAberto,
       valor: moedaBR(fatCaixa),
       pix: moedaBR(porTipo.pix),
