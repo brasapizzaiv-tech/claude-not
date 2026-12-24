@@ -47,7 +47,7 @@ export default async function CategoriasDrePage() {
   // Em páginas: o banco corta em 1000, e categoria usada só depois desse corte
   // aparecia com zero contas e o botão de excluir. Se uma leitura falhar, trata
   // todas como em uso: o servidor confere de novo na hora de excluir.
-  let falhou = false;
+  const falhas: string[] = [];
   const [{ data: cats }, ...refs] = await Promise.all([
     supabase
       .from("dre_categorias")
@@ -58,7 +58,7 @@ export default async function CategoriasDrePage() {
     ...ligacoes.map((l) =>
       buscarTodas<Record<string, string | null>>(async (de, ate) => {
         const r = await supabase.from(l.tabela).select(l.coluna).not(l.coluna, "is", null).order("id").range(de, ate);
-        if (r.error) falhou = true;
+        if (r.error) falhas.push(l.tabela);
         return r;
       }),
     ),
@@ -83,7 +83,7 @@ export default async function CategoriasDrePage() {
   const linhas: CategoriaDre[] = ((cats as CategoriaDre[]) ?? []).map((c) => ({
     ...c,
     usos: contas.get(c.id) ?? 0,
-    presa: falhou || presas.has(c.id),
+    presa: falhas.length > 0 || presas.has(c.id),
     doSistema: NOMES_DO_SISTEMA.has(c.nome),
   }));
 
