@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { MandarCozinha } from "./mandar-cozinha";
+import { itensDaCozinha } from "@/lib/delivery-core";
 import { buscarTodas } from "@/lib/supabase/todas";
 import { Enviar } from "@/components/enviar";
 import { FormConfirmado } from "@/components/form-confirmado";
@@ -36,7 +38,7 @@ export default async function ComandaPage({
   ] = await Promise.all([
     supabase
       .from("pdv_comanda_itens")
-      .select("id, descricao, qtd, preco_unit, lancamento_id, criado_em, pago, valor_pago")
+      .select("id, item_id, descricao, qtd, preco_unit, lancamento_id, criado_em, pago, valor_pago")
       .eq("comanda_id", id)
       .order("criado_em"),
     supabase.from("pdv_itens").select("id, nome, categoria, preco, por_kg").eq("ativo", true).eq("disponivel", true).eq("combo", false).order("ordem", { nullsFirst: false }).order("nome"),
@@ -152,7 +154,7 @@ export default async function ComandaPage({
   );
 
   const lista =
-    (itens as { id: string; descricao: string; qtd: number; preco_unit: number; lancamento_id: string | null; criado_em: string; pago: boolean; valor_pago: number | null }[]) ?? [];
+    (itens as { id: string; item_id: string | null; descricao: string; qtd: number; preco_unit: number; lancamento_id: string | null; criado_em: string; pago: boolean; valor_pago: number | null }[]) ?? [];
   // Itens juntos por pedido (o que foi pra cozinha de uma vez), na ordem.
   const pedidos: { lanc: string | null; hora: string; itens: typeof lista }[] = [];
   for (const i of lista) {
@@ -161,6 +163,8 @@ export default async function ComandaPage({
     else pedidos.push({ lanc: i.lancamento_id, hora: new Date(i.criado_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }), itens: [i] });
   }
   const fechada = comanda.status === "fechada";
+  // Lançado aqui e ainda sem pedido: a cozinha não sabe dele.
+  const naoForam = fechada ? [] : await itensDaCozinha(supabase, lista.filter((i) => !i.lancamento_id));
   const temBuffet = Number(comanda.valor_buffet) > 0 || Number(comanda.peso ?? 0) > 0;
   // Aberta, já recebeu alguma coisa e não falta nada: só falta fechar (o
   // item que faltava foi excluído depois do pagamento — 171, 31/10).
@@ -216,7 +220,7 @@ export default async function ComandaPage({
                 {pedidos.map((p) => [
                   <li key={`p-${p.lanc ?? "solto"}`} className="mt-1 flex items-center justify-between gap-2 px-3 pt-1">
                     <span className="rotulo">{p.lanc ? `Pedido das ${p.hora}` : "Lançado no caixa"}</span>
-                    {!fechada && <ReimprimirCozinha comandaId={comanda.id} lancamentoId={p.lanc} />}
+                    {!fechada && (p.lanc || naoForam.length === 0) && <ReimprimirCozinha comandaId={comanda.id} lancamentoId={p.lanc} />}
                   </li>,
                   ...p.itens.map((i) => (
                   <li key={i.id} className="flex items-center gap-3 rounded-controle px-3 py-1.5 hover:bg-painel-fundo">
@@ -238,6 +242,9 @@ export default async function ComandaPage({
                   )),
                 ])}
               </ul>
+            )}
+            {!fechada && (
+              <MandarCozinha comandaId={comanda.id} numero={comanda.numero} itens={naoForam.map((i) => `${Number(i.qtd) > 1 ? `${i.qtd}× ` : ""}${i.descricao.split("\n")[0]}`)} />
             )}
           </section>
 

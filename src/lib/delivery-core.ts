@@ -264,6 +264,15 @@ export async function enfileirarCozinha(db: Db, lancamentoId: string, itemIds: s
   return jobs.length;
 }
 
+// Quais itens alguma impressora da cozinha recebe (mesma regra do enfileirarCozinha).
+// Bebida que ninguém imprime não conta como "ainda não foi para a cozinha".
+export async function itensDaCozinha<T extends { item_id: string | null }>(db: Db, itens: T[]): Promise<T[]> {
+  if (itens.length === 0) return [];
+  const { data } = await db.from("impressoras").select("comanda_produtos, recebe_pizzas").eq("ativo", true).eq("recebe_comandas", true);
+  const cozinhas = (data as { comanda_produtos: string[] | null; recebe_pizzas: boolean | null }[] | null) ?? [];
+  return itens.filter((i) => cozinhas.some((im) => im.comanda_produtos === null || (i.item_id ? im.comanda_produtos.includes(i.item_id) : !!im.recebe_pizzas)));
+}
+
 // Reimprime (ou imprime pela 1ª vez) a comanda de um pedido já criado.
 // qual: "cozinha" (comanda), "entrega" (via do caixa) ou "ambas" (padrão).
 export async function imprimirComandaDoPedido(db: Db, pedidoId: string, qual: "cozinha" | "entrega" | "ambas" = "ambas") {
@@ -304,7 +313,10 @@ export async function reimprimirNaCozinha(db: Db, comandaId: string, lancamentoI
     const ids = ((soltos as { id: string }[]) ?? []).map((x) => x.id);
     if (ids.length === 0) return { ok: false as const, mensagem: "Nada pra mandar pra cozinha." };
     lanc = crypto.randomUUID();
-    await db.from("pdv_comanda_itens").update({ lancamento_id: lanc }).in("id", ids);
+    // Só os que continuam soltos: dois cliques juntos não mandam o mesmo item duas vezes.
+    const { data: juntou, error } = await db.from("pdv_comanda_itens").update({ lancamento_id: lanc }).in("id", ids).is("lancamento_id", null).select("id");
+    if (error) return { ok: false as const, mensagem: "Não consegui mandar para a cozinha. Confira a internet e tente de novo." };
+    if (!juntou?.length) return { ok: false as const, mensagem: "Esses itens já foram mandados para a cozinha." };
   } else {
     const { data: dono } = await db.from("pdv_comanda_itens").select("id").eq("lancamento_id", lanc).eq("comanda_id", comandaId).limit(1).maybeSingle();
     if (!dono) return { ok: false as const, mensagem: "Esse pedido não é desta comanda." };
