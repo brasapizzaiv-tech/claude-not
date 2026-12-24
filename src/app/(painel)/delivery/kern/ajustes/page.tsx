@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { Enviar } from "@/components/enviar";
 import { AcessosKern, FiliaisKern, HorariosKern } from "@/components/kern/ajustes";
@@ -12,6 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 import { salvarKernDelivery } from "../actions";
 import { GerarAgora } from "../gerar";
 import { Ajustes } from "../pesquisa/partes";
+import { ListaWhats } from "./lista-whats";
 
 export const metadata = { title: "Ajustes do Kern · Delivery" };
 export const dynamic = "force-dynamic";
@@ -104,6 +106,14 @@ export default async function AjustesKernPage() {
           {(codigo as { valor?: string } | null)?.valor && <> O código da empresa no aplicativo Motelli Marmitas é <b className="text-texto">{(codigo as { valor: string }).valor}</b>.</>}
         </p>
         <Ajustes pesquisa={opc.pesquisa} errada={opc.errada} minutos={opc.minutosFecha} limite={cfg.horaLimite} equipe={[...equipe].map(([id, nome]) => ({ id, nome, marcado: opc.avisar.includes(id) })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))} />
+      </section>
+
+      <section className="cartao min-w-0 p-5 xl:col-span-2">
+        <h2 className={TITULO}>Lista no WhatsApp</h2>
+        <p className="mt-0.5 text-sm text-texto-suave">Cinco minutos depois de fechar os pedidos, a lista de conferência vai em PDF para estes números, sem ninguém clicar.</p>
+        <Suspense fallback={<p role="status" className="mt-3 text-sm text-texto-suave">Carregando</p>}>
+          <ListaWhats empresaId={empresaId} filiais={cfg.filiais} limite={cfg.horaLimite} dono={perfil?.papel === "dono"} />
+        </Suspense>
       </section>
 
       <section className="cartao min-w-0 p-5 xl:col-span-2">

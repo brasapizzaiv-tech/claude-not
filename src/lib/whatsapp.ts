@@ -447,3 +447,79 @@ export async function enviarModeloWpp(telefone: string, modelo: string, idioma: 
     return { ok: false, erro: e instanceof Error ? e.message : "falha de rede" };
   }
 }
+
+// ---------- modelo com arquivo no topo (24/12/2026) ----------
+// O arquivo vai direto para a Meta (não vira link público): a lista tem nome de
+// gente. No modelo ele é só um exemplo, que a Meta exige para aprovar.
+type RespostaMeta = { id?: string; h?: string; status?: string; messages?: { id: string }[]; error?: { message?: string; error_user_msg?: string } };
+const erroMeta = (j: RespostaMeta, http: number) => (j.error?.error_user_msg ?? j.error?.message ?? `HTTP ${http}`).slice(0, 300);
+
+export async function criarModeloComPdf(input: { nome: string; corpo: string; exemplos: string[]; pdf: Buffer; arquivo: string }): Promise<{ ok: true; status: string } | { ok: false; erro: string }> {
+  const c = await cred();
+  if (!c) return { ok: false, erro: "WhatsApp não configurado" };
+  const app = process.env.NEXT_PUBLIC_META_APP_ID || "2564086317384633";
+  try {
+    const q = new URLSearchParams({ file_name: input.arquivo, file_length: String(input.pdf.length), file_type: "application/pdf" });
+    const r1 = await fetch(`${API}/${app}/uploads?${q}`, { method: "POST", headers: { Authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(15000) });
+    const j1 = (await r1.json().catch(() => ({}))) as RespostaMeta;
+    if (!r1.ok || !j1.id) return { ok: false, erro: erroMeta(j1, r1.status) };
+    const r2 = await fetch(`${API}/${j1.id}`, { method: "POST", headers: { Authorization: `OAuth ${c.token}`, file_offset: "0" }, body: new Uint8Array(input.pdf), signal: AbortSignal.timeout(20000) });
+    const j2 = (await r2.json().catch(() => ({}))) as RespostaMeta;
+    if (!r2.ok || !j2.h) return { ok: false, erro: erroMeta(j2, r2.status) };
+    const r3 = await fetch(`${API}/${c.waba}/message_templates`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${c.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: input.nome, language: "pt_BR", category: "UTILITY",
+        components: [
+          { type: "HEADER", format: "DOCUMENT", example: { header_handle: [j2.h] } },
+          { type: "BODY", text: input.corpo, example: { body_text: [input.exemplos] } },
+        ],
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const j3 = (await r3.json().catch(() => ({}))) as RespostaMeta;
+    return r3.ok ? { ok: true, status: j3.status ?? "PENDING" } : { ok: false, erro: erroMeta(j3, r3.status) };
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "falha de rede" };
+  }
+}
+
+export async function enviarModeloComPdf(telefone: string, modelo: string, params: string[], pdf: Buffer, arquivo: string, registro: { texto: string; empresaId: string; origem: string }): Promise<Resultado> {
+  const to = telefoneWa(telefone);
+  if (!to) return { ok: false, erro: "telefone inválido" };
+  const c = await cred();
+  if (!c) return { ok: false, erro: "WhatsApp não configurado" };
+  let res: Resultado;
+  try {
+    const fd = new FormData();
+    fd.set("messaging_product", "whatsapp");
+    fd.set("type", "application/pdf");
+    fd.set("file", new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), arquivo);
+    const r1 = await fetch(`${API}/${c.phoneId}/media`, { method: "POST", headers: { Authorization: `Bearer ${c.token}` }, body: fd, signal: AbortSignal.timeout(20000) });
+    const j1 = (await r1.json().catch(() => ({}))) as RespostaMeta;
+    if (!r1.ok || !j1.id) res = { ok: false, erro: erroMeta(j1, r1.status) };
+    else {
+      const components = [
+        { type: "header", parameters: [{ type: "document", document: { id: j1.id, filename: arquivo } }] },
+        { type: "body", parameters: params.map((p) => ({ type: "text", text: umaLinha(p, 500) || "-" })) },
+      ];
+      const r2 = await fetch(`${API}/${c.phoneId}/messages`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${c.token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ messaging_product: "whatsapp", to, type: "template", template: { name: modelo, language: { code: "pt_BR" }, components } }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const j2 = (await r2.json().catch(() => ({}))) as RespostaMeta;
+      const waId = j2.messages?.[0]?.id;
+      res = r2.ok && waId ? { ok: true, waId } : { ok: false, erro: erroMeta(j2, r2.status) };
+    }
+  } catch (e) {
+    res = { ok: false, erro: e instanceof Error ? e.message : "falha de rede" };
+  }
+  await createAdminClient().from("whatsapp_mensagens").insert({
+    direcao: "saida", telefone: to, texto: registro.texto.slice(0, 4000), template: modelo, wa_id: res.ok ? res.waId : null,
+    status: res.ok ? "accepted" : "failed", erro: res.ok ? null : res.erro, empresa_id: registro.empresaId, payload: { origem: registro.origem },
+  });
+  return res;
+}
