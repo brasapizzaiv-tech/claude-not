@@ -22,6 +22,9 @@ import { TvPaginaDelivery } from "@/components/tv-delivery";
 import type { DeliveryTv } from "@/lib/delivery-tv";
 
 const LEVE_MS = 30_000;      // consulta de segurança da fila
+// "SEM CONEXÃO" só depois de duas consultas perdidas (24/12/2026). O limite era
+// de 20 s, menor que o intervalo de 30: o aviso acendia com a rede boa.
+const SEM_REDE_MS = 75_000;
 const COMPLETO_MS = 300_000; // cardápio, recados, feriados, temperatura...
 
 declare global { interface Window { __tvOk?: boolean } }
@@ -216,7 +219,7 @@ export function TvClient({ chave, inicial, agoraInicial, recadosInicial, tempera
   const recemMexeu = ultimaMs > 0 && agora - ultimaMs < 30000;
   const vezDoDelivery = noite && !!delivery && mostrarFila && !recemMexeu && Math.floor(agora / 1000) % 60 >= 40;
   const pagina = comDelivery ? Math.floor(slot / 2) : slot;
-  const semRede = !conectado || (ultimaOk > 0 && agora - ultimaOk > 20000);
+  const semRede = ultimaOk > 0 ? agora - ultimaOk > SEM_REDE_MS : !conectado;
 
   return (
     <div style={{ height: "100vh", background: TV.fundo, color: TV.texto, fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif", display: "flex", flexDirection: "column", overflow: "hidden" }}>

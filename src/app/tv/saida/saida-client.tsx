@@ -10,6 +10,8 @@ import { QuadroSaida } from "@/components/tv-saida";
 import type { DadosSaida } from "@/lib/saida-rodizio";
 
 const INTERVALO_MS = 15_000;
+// Uma consulta que falha não é queda: só avisa depois de 75 s sem resposta (igual à TV da cozinha).
+const SEM_REDE_MS = 75_000;
 
 declare global { interface Window { __tvOk?: boolean } }
 
@@ -17,6 +19,7 @@ export function SaidaClient({ chave, inicial, agoraInicial }: { chave: string; i
   const [dados, setDados] = useState<DadosSaida>(inicial);
   const [agora, setAgora] = useState(agoraInicial);
   const [conectado, setConectado] = useState(true);
+  const [ultimaOk, setUltimaOk] = useState(0);
   const buscarRef = useRef<(() => Promise<void>) | null>(null);
   const buscando = useRef(false);
 
@@ -32,7 +35,7 @@ export function SaidaClient({ chave, inicial, agoraInicial }: { chave: string; i
         const r = await fetch(`/api/tv/saida?chave=${encodeURIComponent(chave)}`, { cache: "no-store", signal: AbortSignal.timeout(6000) });
         const j = await r.json();
         if (!vivo) return;
-        if (j.ok) { setDados(j as DadosSaida); setConectado(true); } else setConectado(false);
+        if (j.ok) { setDados(j as DadosSaida); setConectado(true); setUltimaOk(Date.now()); } else setConectado(false);
       } catch {
         if (vivo) setConectado(false);
       } finally {
@@ -95,5 +98,5 @@ export function SaidaClient({ chave, inicial, agoraInicial }: { chave: string; i
     return () => clearInterval(t);
   }, []);
 
-  return <QuadroSaida dados={dados} agora={agora} conectado={conectado} />;
+  return <QuadroSaida dados={dados} agora={agora} conectado={ultimaOk > 0 ? agora - ultimaOk <= SEM_REDE_MS : conectado} />;
 }
