@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { esperandoPix } from "@/lib/delivery-pix-prazo";
 import { useState } from "react";
 import { Icone } from "@/components/icone";
 import { perguntar } from "@/components/dialogo";
@@ -26,6 +27,7 @@ export function situacao(p: PedidoBoard, agora: number): { texto: string; cls: s
   if (p.status === "cancelado") return { texto: "Cancelado", cls: "pilula pilula-neutra" };
   if (p.status === "entregue") return { texto: "Entregue", cls: "pilula pilula-ok" };
   if (pedidoAtrasado(p, agora)) return { texto: "Atrasado", cls: "pilula pilula-urgente" };
+  if (esperandoPix(p.status, p.forma_pagamento, p.pago)) return { texto: "Esperando o Pix", cls: "pilula" };
   if (p.status === "pendente") return { texto: "Novo", cls: "pilula pilula-urgente-solido" };
   if (p.status === "aceito" || p.status === "em_preparo") return { texto: "Na cozinha", cls: "pilula" };
   if (p.status === "pronto") return { texto: p.tipo === "retirada" ? "Pronto p/ retirar" : "Pronto", cls: "pilula pilula-grafite" };
@@ -190,6 +192,7 @@ function PainelPedido({ p, nowMs, proc, entregadores, avancar, irPara, trocarEnt
   const min = minutosDoPedido(p, nowMs);
   const prox = proxima(p);
   const sit = situacao(p, nowMs);
+  const semPixAinda = esperandoPix(p.status, p.forma_pagamento, p.pago);
 
   const etapas = [
     { nome: "Recebido", em: p.criado_em },
@@ -275,14 +278,19 @@ function PainelPedido({ p, nowMs, proc, entregadores, avancar, irPara, trocarEnt
         </label>
       )}
 
+      {semPixAinda && (
+        <p role="status" className="flex items-center gap-1.5 text-[13px] font-semibold text-painel-foco-rotulo">
+          <Icone nome="ampulheta" tamanho={14} /> Esperando o Pix. Quando cair, o pedido entra sozinho.
+        </p>
+      )}
       {prox ? (
         <button
           type="button"
           onClick={() => (p.status === "pendente" ? avancar(p, { tempoMin: p.agendado_para ? undefined : tempo }) : irPara(p, prox.status))}
           disabled={proc}
-          className="btn-principal w-full text-sm"
+          className={`${semPixAinda ? "btn-foco" : "btn-principal"} w-full text-sm`}
         >
-          {prox.texto}
+          {semPixAinda ? "Aceitar sem o Pix" : prox.texto}
         </button>
       ) : (
         <p className="text-center text-sm text-painel-foco-suave">{p.status === "entregue" ? "Pedido concluído." : "Pedido cancelado."}</p>

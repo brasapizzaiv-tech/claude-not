@@ -1,19 +1,20 @@
 "use client";
 
 import { Icone, type NomeIcone } from "@/components/icone";
-import { avisar, confirmar, perguntar } from "@/components/dialogo";
+import { avisar, perguntar } from "@/components/dialogo";
 
 import Link from "next/link";
 import { moedaBR } from "@/lib/format";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { definirStatusDelivery, definirEntregador, reimprimirDelivery } from "./actions";
+import { definirEntregador, reimprimirDelivery } from "./actions";
 import { createClient } from "@/lib/supabase/client";
 import { META_DELIVERY_MIN, pedidoAtrasado } from "@/lib/delivery-atraso";
 import { ListaPedidos } from "./lista";
 import { CancelarIfood } from "./ifood-ui";
-import { PIX_AVISO_MIN, PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
+import { esperandoPix, PIX_AVISO_MIN, PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
+import { mudarEtapa } from "./mudar-etapa";
 import { opcoesCom } from "@/lib/delivery-tempos";
 import { lerPartes, nomesPartes } from "@/lib/pagamento-dividido";
 import { useAgora } from "@/lib/use-agora";
@@ -224,7 +225,7 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
           coluna estreita) e etapa/motoboy/imprimir embaixo (27/11/2026). */}
       <div className="mt-2 space-y-1.5 border-t border-borda pt-2">
         <div className="flex items-center gap-1.5">
-          {p.status === "pendente" && p.forma_pagamento === "Pix online" && !p.pago ? (
+          {esperandoPix(p.status, p.forma_pagamento, p.pago) ? (
             // Pix do app ainda não caiu: o sistema aceita sozinho quando cair (28/11/2026 —
             // o "Aceitar" aqui fazia a equipe achar que tinha que aceitar na mão).
             // Aviso numa linha e os botões embaixo: no cartão estreito o botão era cortado.
@@ -240,7 +241,7 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
               )}
               <div className="flex items-center gap-1.5">
                 {/* Cliente vai pagar de outro jeito (ex.: parte no Juntos): aceita sem esperar. */}
-                <button onClick={async () => { if (await confirmar("Aceitar sem esperar o Pix?", { detalhe: "Use quando o cliente vai pagar de outro jeito (ex.: parte no Juntos e o resto no Pix). O QR do Pix é cancelado no banco (o cliente não consegue mais pagar por ele) e o pedido vai pra cozinha; na hora de receber, escolha as formas no pedido.", okTexto: "Aceitar sem o Pix" })) avancar(p, { tempoMin: p.agendado_para ? undefined : tempo }); }} disabled={proc} className="btn-secundario min-h-11 min-w-0 flex-1 px-2 text-xs">Aceitar sem o Pix</button>
+                <button onClick={() => avancar(p, { tempoMin: p.agendado_para ? undefined : tempo })} disabled={proc} className="btn-secundario min-h-11 min-w-0 flex-1 px-2 text-xs">Aceitar sem o Pix</button>
                 <button onClick={recusar} disabled={proc} title="Recusar com motivo" aria-label="Recusar com motivo" className="btn-secundario flex min-h-11 shrink-0 items-center px-2.5 text-erro"><Icone nome="fechar" tamanho={14} titulo="Recusar" /></button>
               </div>
             </div>
@@ -475,12 +476,8 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
     const prox = p.status === "__cancelar" ? "cancelado" : ST[p.status]?.proximo;
     if (!prox) return;
     start(async () => {
-      let r = await definirStatusDelivery(p.id, prox, extra);
-      // DEL-06: pedido já pago pede confirmação antes de cancelar.
-      if (!r.ok && "precisaConfirmar" in r && r.precisaConfirmar) {
-        if (!(await confirmar(r.mensagem, { perigo: true, okTexto: "Cancelar mesmo assim" }))) return;
-        r = await definirStatusDelivery(p.id, prox, { ...extra, cancelarPago: true });
-      }
+      const r = await mudarEtapa(p.id, prox, extra);
+      if (!r) return;
       if (!r.ok && "mensagem" in r && r.mensagem) void avisar(r.mensagem);
       if (r.ok && "aviso" in r && r.aviso) void avisar(r.aviso);
       router.refresh();
@@ -488,7 +485,8 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
   }
   function irPara(p: PedidoBoard, status: string) {
     start(async () => {
-      const r = await definirStatusDelivery(p.id, status);
+      const r = await mudarEtapa(p.id, status);
+      if (!r) return;
       if (!r.ok && "mensagem" in r && r.mensagem) void avisar(r.mensagem);
       if (r.ok && "aviso" in r && r.aviso) void avisar(r.aviso);
       router.refresh();

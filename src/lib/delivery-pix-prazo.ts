@@ -7,3 +7,7 @@
 // Sem nada de servidor aqui: o painel (tela) também usa.
 export const PIX_AVISO_MIN = 5;
 export const PIX_PRAZO_MIN = 15;
+
+/** Pedido novo do app cujo Pix ainda não caiu: entra sozinho quando cair. */
+export const esperandoPix = (status: string | null | undefined, forma: string | null | undefined, pago: boolean | null | undefined) =>
+  status === "pendente" && forma === "Pix online" && !pago;

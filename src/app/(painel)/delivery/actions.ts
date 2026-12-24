@@ -1,6 +1,8 @@
 "use server";
 
 import { exigirAcesso } from "@/lib/permissoes-server";
+import { esperandoPix } from "@/lib/delivery-pix-prazo";
+import { dinheiroOuZero, lerDinheiro } from "@/lib/dinheiro";
 import { agendadoLiberado, imprimirAgendadoSeLiberado, lerLibera } from "@/lib/delivery-agendados";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -589,7 +591,7 @@ const CARIMBO: Record<string, string> = {
 
 // extra.tempoMin: ao ACEITAR, o tempo prometido (a previsão vira agora + tempo;
 // pedido agendado mantém o horário marcado). extra.motivo: ao CANCELAR.
-export async function definirStatusDelivery(id: string, status: string, extra?: { tempoMin?: number; motivo?: string; cancelarPago?: boolean }) {
+export async function definirStatusDelivery(id: string, status: string, extra?: { tempoMin?: number; motivo?: string; cancelarPago?: boolean; aceitarSemPix?: boolean }) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
   if (!(status in CARIMBO) && status !== "pendente") return { ok: false as const };
@@ -597,6 +599,13 @@ export async function definirStatusDelivery(id: string, status: string, extra?: 
   // Motoboy não é mais obrigatório pra despachar (14/10/2026): convênio como o
   // Kern é levado por quem a casa mandar, sem entregador cadastrado.
   const doIfood = ped?.origem === "ifood";
+  // Pedido novo esperando o Pix do app: só anda (para qualquer etapa) se a pessoa
+  // confirmar. A regra mora aqui para valer em toda tela: a lista e o detalhe
+  // aceitavam sem avisar, e "Mudar etapa" ainda deixava o QR vivo no banco.
+  const semPixAinda = !doIfood && esperandoPix(ped?.status, ped?.forma_pagamento, ped?.pago);
+  if (semPixAinda && status !== "pendente" && status !== "cancelado" && !extra?.aceitarSemPix) {
+    return { ok: false as const, precisaConfirmar: true as const, semPix: true as const, mensagem: "O Pix deste pedido ainda não caiu. Aceitar sem esperar?" };
+  }
   // iFood: o cancelamento é pedido ao iFood com um dos motivos que ELE aceita
   // (cancelarPedidoIfood); o pedido só vira cancelado quando o iFood confirma.
   if (doIfood && status === "cancelado") return { ok: false as const, mensagem: "Pedido do iFood: use \"Cancelar no iFood\" e escolha o motivo da lista." };
@@ -631,7 +640,7 @@ export async function definirStatusDelivery(id: string, status: string, extra?: 
   // fica sem forma, pra escolher na hora de receber (28/11/2026).
   let semPix = false;
   let avisoPix: string | null = null;
-  if (status === "aceito" && ped?.status === "pendente" && ped?.forma_pagamento === FORMA_PIX_APP && !ped?.pago) {
+  if (semPixAinda && status !== "pendente" && status !== "cancelado") {
     const { data: px } = await supabase.from("delivery_pedidos").select("pix_txid, pix_status").eq("id", id).maybeSingle();
     const txid = (px as { pix_txid?: string | null } | null)?.pix_txid ?? null;
     if (txid && (px as { pix_status?: string | null }).pix_status === "aguardando") {
@@ -641,7 +650,9 @@ export async function definirStatusDelivery(id: string, status: string, extra?: 
         // aceitou (e imprimiu); desligado, o pedido segue pro aceite normal
         // daqui (antes voltava sem aceitar e o pedido ficava parado).
         const { data: agora } = await supabase.from("delivery_pedidos").select("status").eq("id", id).maybeSingle();
-        if ((agora as { status?: string } | null)?.status !== "pendente") {
+        const etapa = (agora as { status?: string } | null)?.status;
+        // Já aceito sozinho e a pessoa pediu uma etapa mais à frente: segue até ela.
+        if (etapa !== "pendente" && (status === "aceito" || etapa !== "aceito")) {
           revalidatePath("/delivery");
           return { ok: true as const, aviso: "O Pix já tinha caído: o pedido entrou pago." };
         }
@@ -1339,7 +1350,7 @@ export async function definirTemposDelivery(entrega: number, retirada: number) {
 export async function salvarConfigDelivery(formData: FormData) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
-  const num = (k: string) => { const v = Number(String(formData.get(k) ?? "").replace(",", ".")); return Number.isFinite(v) ? v : 0; };
+  const num = (k: string) => { return dinheiroOuZero(formData.get(k)); };
   const origemEndereco = String(formData.get("origem_endereco") ?? "").trim();
 
   // Horários e agendamento → config.horarios (jsonb), por cima do que já havia no config.
@@ -1408,7 +1419,7 @@ export async function criarCupom(formData: FormData) {
   const supabase = await createClient();
   const codigo = String(formData.get("codigo") ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!codigo) return;
-  const num = (k: string) => { const v = Number(String(formData.get(k) ?? "").replace(",", ".")); return Number.isFinite(v) && v > 0 ? v : null; };
+  const num = (k: string) => { const v = dinheiroOuZero(formData.get(k)); return v > 0 ? v : null; };
   await supabase.from("cupons").insert({
     codigo,
     tipo: formData.get("tipo") === "valor" ? "valor" : "percent",
@@ -1531,10 +1542,7 @@ export async function salvarDetalheCardapio(formData: FormData) {
 
 // Preço digitado do jeito brasileiro ("12,50") ou com ponto ("12.50").
 function precoDigitado(v: FormDataEntryValue | null): number {
-  const s = String(v ?? "").trim();
-  if (!s) return 0;
-  const n = s.includes(",") ? Number(s.replace(/\./g, "").replace(",", ".")) : Number(s);
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+  return Math.max(0, Math.round(dinheiroOuZero(v) * 100) / 100);
 }
 
 // Campos "preco_<id do tamanho>" do formulário → uma linha por tamanho.
@@ -1747,7 +1755,7 @@ export async function salvarValoresEntregador(formData: FormData) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
   const id = String(formData.get("id") ?? "");
-  const num = (k: string) => { const t = String(formData.get(k) ?? "").trim().replace(",", "."); if (!t) return null; const v = Number(t); return Number.isFinite(v) ? Math.max(0, v) : null; };
+  const num = (k: string) => { const v = lerDinheiro(formData.get(k)); return v === null ? null : Math.max(0, v); };
   const incl = num("gratis_incluidas_dia");
   await supabase.from("entregadores").update({
     valor_fixo_dia: num("valor_fixo_dia"), valor_fixo_noite: num("valor_fixo_noite"), valor_tele: num("valor_tele"),
@@ -1762,7 +1770,7 @@ export async function salvarValoresEntregador(formData: FormData) {
 export async function registrarAcertoEntregador(formData: FormData) {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
-  const num = (k: string) => { const v = Number(String(formData.get(k) ?? "").replace(",", ".")); return Number.isFinite(v) ? Math.max(0, v) : 0; };
+  const num = (k: string) => { return Math.max(0, dinheiroOuZero(formData.get(k))); };
   const entregador_id = String(formData.get("entregador_id") ?? "");
   const data = String(formData.get("data") ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !entregador_id) return;
@@ -2439,7 +2447,7 @@ export async function salvarCashback(formData: FormData) {
   // SEC-09: só o dono (o banco também recusa, migration 0312).
   if ((await perfilDaSessao())?.papel !== "dono") return;
   const supabase = await createClient();
-  const num = (k: string) => { const v = Number(String(formData.get(k) ?? "").replace(/\./g, "").replace(",", ".")); return Number.isFinite(v) ? v : NaN; };
+  const num = (k: string) => { return lerDinheiro(formData.get(k)) ?? NaN; };
   const pct = num("percentual");
   const max = String(formData.get("max_resgate") ?? "").trim() === "" ? null : num("max_resgate");
   const dias = Math.round(num("validade_dias"));

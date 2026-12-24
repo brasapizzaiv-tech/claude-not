@@ -1,12 +1,14 @@
 "use client";
 
 import { Icone } from "@/components/icone";
+import { mudarEtapa } from "../mudar-etapa";
+import { esperandoPix } from "@/lib/delivery-pix-prazo";
 import { avisar, confirmar, perguntar } from "@/components/dialogo";
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { adicionarItensRetirada, buscarItensAvulsos, definirStatusDelivery, trocarParaRetirada, definirEntregador, desfazerRecebimentoDelivery, enviarStatusWhatsapp, marcarDeliveryRecebidoNoSalao, receberDeliveryCaixa, reimprimirDelivery, salvarFormasDelivery } from "../actions";
+import { adicionarItensRetirada, buscarItensAvulsos, trocarParaRetirada, definirEntregador, desfazerRecebimentoDelivery, enviarStatusWhatsapp, marcarDeliveryRecebidoNoSalao, receberDeliveryCaixa, reimprimirDelivery, salvarFormasDelivery } from "../actions";
 import { textoPartes, type Parte } from "@/lib/pagamento-dividido";
 import { codigoDaForma, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 import { TelaPagamento, type DadosPagamento } from "@/components/caixa/tela-pagamento";
@@ -108,10 +110,11 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
   // Motivo do desconto pro caixa: convênio e funcionário já vêm com nome; só os 5% do dinheiro ganha o dele.
   const motivoDe = (dados: DadosPagamento) => dados.rotuloDesconto ?? (dados.descDinheiro > 0.005 && dados.descDigitado < 0.005 ? "5% no dinheiro" : null);
   const cancelado = p.status === "cancelado";
+  const semPixAinda = esperandoPix(p.status, p.formaPagamento, p.pago);
   const idxAtual = ETAPAS.findIndex((e) => e.key === p.status);
   const mapaUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.endereco.logradouro, p.endereco.numero, p.endereco.bairro, p.endereco.cidade].filter(Boolean).join(", "))}`;
 
-  const act = (fn: () => Promise<unknown>) => start(async () => { const r = (await fn()) as { ok?: boolean; mensagem?: string; aviso?: string } | undefined; if (r && r.ok === false && r.mensagem) void avisar(r.mensagem); if (r?.ok && r.aviso) void avisar(r.aviso); router.refresh(); });
+  const act = (fn: () => Promise<unknown>) => start(async () => { const r = (await fn()) as { ok?: boolean; mensagem?: string; aviso?: string } | null | undefined; if (r && r.ok === false && r.mensagem) void avisar(r.mensagem); if (r?.ok && r.aviso) void avisar(r.aviso); router.refresh(); });
   // Só anota como o cliente vai pagar, sem receber (05/12/2026): o boy cobra na
   // entrega. Leva junto o desconto dado na tela. Salvou → oferece reimprimir a
   // via da entrega com as formas novas.
@@ -158,15 +161,16 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="titulo-pagina">Pedido #{p.numero ?? "—"}</h1>
         <span className="text-sm text-texto-suave">{ORIGEM[p.origem] ?? p.origem} · {new Date(p.carimbos.criado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>
+        {semPixAinda && <span role="status" className="pilula inline-flex items-center gap-1.5"><Icone nome="ampulheta" tamanho={14} /> Esperando o Pix · entra sozinho</span>}
         <div className="ml-auto flex gap-2">
           {PROX[p.status] && !cancelado && (
-            <button onClick={() => act(() => definirStatusDelivery(p.id, PROX[p.status]))} disabled={proc} className="btn-principal text-sm">→ {ETAPAS.find((e) => e.key === PROX[p.status])?.label}</button>
+            <button onClick={() => act(() => mudarEtapa(p.id, PROX[p.status]))} disabled={proc} className={`${semPixAinda ? "btn-secundario" : "btn-principal"} text-sm`}>{semPixAinda ? "Aceitar sem o Pix" : `→ ${ETAPAS.find((e) => e.key === PROX[p.status])?.label}`}</button>
           )}
           {/* Pular direto pra qualquer etapa (ex.: Kern de "aceito" pra "entregue"). */}
           {!cancelado && (
             <select
               value=""
-              onChange={(e) => { const v = e.target.value; if (v) act(() => definirStatusDelivery(p.id, v)); }}
+              onChange={(e) => { const v = e.target.value; if (v) act(() => mudarEtapa(p.id, v)); }}
               disabled={proc}
               aria-label="Mudar a etapa direto"
               className="min-h-[46px] rounded-controle bg-painel-cartao px-3 text-sm text-texto shadow-controle"
@@ -225,14 +229,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             <button type="button" onClick={() => setCancelandoIfood(true)} disabled={proc} className="btn-secundario text-sm !text-urgente-texto">Cancelar no iFood</button>
           )}
           {!doIfood && !cancelado && p.status !== "entregue" && (
-            <button onClick={async () => { const m = await perguntar("Motivo do cancelamento (o cliente vai ver):", "", { perigo: true, okTexto: "Cancelar o pedido", obrigatorio: true }); if (m && m.trim()) act(async () => {
-              // DEL-06: pedido já pago pede confirmação antes de cancelar.
-              const r = await definirStatusDelivery(p.id, "cancelado", { motivo: m.trim() });
-              if (!r.ok && "precisaConfirmar" in r && r.precisaConfirmar) {
-                return (await confirmar(r.mensagem, { perigo: true, okTexto: "Cancelar mesmo assim" })) ? definirStatusDelivery(p.id, "cancelado", { motivo: m.trim(), cancelarPago: true }) : { ok: true };
-              }
-              return r;
-            }); }} disabled={proc} className="btn-secundario text-sm !text-urgente-texto">Cancelar</button>
+            <button onClick={async () => { const m = await perguntar("Motivo do cancelamento (o cliente vai ver):", "", { perigo: true, okTexto: "Cancelar o pedido", obrigatorio: true }); if (m && m.trim()) act(() => mudarEtapa(p.id, "cancelado", { motivo: m.trim() })); }} disabled={proc} className="btn-secundario text-sm !text-urgente-texto">Cancelar</button>
           )}
         </div>
       </div>
