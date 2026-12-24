@@ -1,6 +1,7 @@
 "use client";
 
 import { Icone, type NomeIcone } from "@/components/icone";
+import { bate, buscarPizzas } from "@/lib/busca-cardapio";
 import { dinheiroOuZero } from "@/lib/dinheiro";
 import { FORMAS_PADRAO, iconeDoTipo, rotuloDa, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 
@@ -277,10 +278,17 @@ export function PedirClient({
 
   // Busca: só os itens que batem. Sem busca, o cardápio inteiro rola numa
   // página só, uma seção por categoria (pedido do Rafael, 28/10/2026).
-  const visiveis = useMemo(() => {
-    const q = busca.trim().toLowerCase();
-    return q ? itens.filter((i) => i.nome.toLowerCase().includes(q)) : [];
-  }, [itens, busca]);
+  const visiveis = useMemo(() => itens.filter((i) => bate(i.nome, busca)), [itens, busca]);
+  // A pizza não é item do cardápio: tem tamanho e sabor, procurados à parte.
+  const pizzasBusca = useMemo(() => buscarPizzas(busca, pizza.tamanhos, pizza.sabores), [busca, pizza]);
+  // Sabor tocado abre no tamanho pedido na busca; senão, no maior que tem preço pra ele.
+  const menorPreco = (saborId: string) => Math.min(...pizza.saborPrecos.filter((p) => p.sabor_id === saborId && pizza.tamanhos.some((t) => t.id === p.tamanho_id)).map((p) => Number(p.preco)).filter((v) => v > 0));
+  function abrirSabor(saborId: string, tamanhoId: string | null) {
+    const tem = (t: string) => pizza.saborPrecos.some((p) => p.sabor_id === saborId && p.tamanho_id === t && Number(p.preco) > 0);
+    const maior = [...pizza.tamanhos].sort((a, b) => (b.max_sabores ?? 1) - (a.max_sabores ?? 1)).find((t) => tem(t.id));
+    setPzSabor(saborId);
+    setPzTamanho((tamanhoId && tem(tamanhoId) ? tamanhoId : maior?.id) ?? pizza.tamanhos[0]?.id ?? null);
+  }
   const porCategoria = useMemo(() => categorias.map((c) => ({ c, itens: itens.filter((i) => i.categoria === c) })).filter((s) => s.itens.length > 0), [itens, categorias]);
 
   // Barra de categorias: tocar leva até a seção; rolar a página acende a
@@ -1006,6 +1014,19 @@ export function PedirClient({
       </button>
     );
   };
+  const cardTamanho = (t: (typeof pizza.tamanhos)[number]) => {
+    const min = aPartirDe.get(t.id);
+    return (
+      <button key={t.id} onClick={() => setPzTamanho(t.id)} className="cartao flex w-full items-center justify-between p-4 text-left">
+        <div>
+          <div className="font-numero text-base font-bold text-texto">{t.nome}</div>
+          <div className="text-xs text-texto-suave">{t.max_sabores} sabor{t.max_sabores > 1 ? "es" : ""}{t.fatias ? `, ${t.fatias} fatia${t.fatias > 1 ? "s" : ""}` : ""}</div>
+          {min != null && <div className="mt-1 font-numero text-sm font-bold text-texto-marca">a partir de {brl(min)}</div>}
+        </div>
+        <Icone nome="pizza" tamanho={30} className="text-orange-500" />
+      </button>
+    );
+  };
   const destaque = maisVendidos.map((id) => itemDe.get(id)).filter(Boolean) as Item[];
   const novidades = pizza.sabores.filter((s) => s.novo);
   const linhaInfo = [
@@ -1093,8 +1114,22 @@ export function PedirClient({
       <div className="p-3 pb-28">
         {busca ? (
           <div className="space-y-2">
+            {pizzasBusca.tamanhos.map(cardTamanho)}
+            {pizzasBusca.sabores.map((s) => {
+              const menor = menorPreco(s.id);
+              return (
+                <button key={s.id} onClick={() => abrirSabor(s.id, pizzasBusca.tamanhoId)} className="cartao flex w-full items-center justify-between gap-3 p-3.5 text-left">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold leading-tight text-texto">Pizza {s.nome}</div>
+                    {s.descricao && <div className="mt-0.5 line-clamp-2 text-xs leading-tight text-texto-suave">{s.descricao}</div>}
+                    {Number.isFinite(menor) && <div className="mt-1 font-numero text-sm font-bold text-texto">a partir de {brl(menor)}</div>}
+                  </div>
+                  {s.foto_url ? <FotoItem url={s.foto_url} /> : <Icone nome="pizza" tamanho={30} className="shrink-0 text-orange-500" />}
+                </button>
+              );
+            })}
             {visiveis.map((i) => cardItem(i))}
-            {visiveis.length === 0 && <p className="py-10 text-center text-sm text-texto-fraco">Nada encontrado.</p>}
+            {visiveis.length + pizzasBusca.tamanhos.length + pizzasBusca.sabores.length === 0 && <p className="py-10 text-center text-sm text-texto-fraco">Nada encontrado.</p>}
           </div>
         ) : (
           <>
@@ -1102,19 +1137,7 @@ export function PedirClient({
             {pizza.tamanhos.length > 0 && (
               <section ref={(el) => { if (el) secoes.current.set("__pizzas__", el); else secoes.current.delete("__pizzas__"); }} className="space-y-2 pb-4">
                 <h2 className="flex items-center gap-1.5 pt-1 font-numero text-lg font-bold text-texto"><Icone nome="pizza" tamanho={16} className="text-orange-500" /> Pizzas</h2>
-                {pizza.tamanhos.map((t) => {
-                  const min = aPartirDe.get(t.id);
-                  return (
-                    <button key={t.id} onClick={() => setPzTamanho(t.id)} className="cartao flex w-full items-center justify-between p-4 text-left">
-                      <div>
-                        <div className="font-numero text-base font-bold text-texto">{t.nome}</div>
-                        <div className="text-xs text-texto-suave">{t.max_sabores} sabor{t.max_sabores > 1 ? "es" : ""}{t.fatias ? `, ${t.fatias} fatia${t.fatias > 1 ? "s" : ""}` : ""}</div>
-                        {min != null && <div className="mt-1 font-numero text-sm font-bold text-texto-marca">a partir de {brl(min)}</div>}
-                      </div>
-                      <Icone nome="pizza" tamanho={30} className="text-orange-500" />
-                    </button>
-                  );
-                })}
+                {pizza.tamanhos.map(cardTamanho)}
               </section>
             )}
             {porCategoria.map(({ c, itens: daCat }) => (
