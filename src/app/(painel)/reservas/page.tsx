@@ -1,4 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
+import { modulosDaSessao } from "@/lib/empresa";
+import { podeAcessar } from "@/lib/permissoes";
+import { perfilDaSessao } from "@/lib/sessao";
 import { AgendaReservas, type Reserva, type Bloqueio, type Limite } from "./agenda";
 
 // Hoje no fuso de Brasília (UTC−3, sem horário de verão).
@@ -21,6 +24,7 @@ export default async function ReservasPage({
     .slice(0, 10);
 
   const supabase = await createClient();
+  const perfil = await perfilDaSessao();
   const [{ data: doDia }, { data: proximas }, { data: bloqs }, { data: lims }, { data: cfg }, { data: pend }] =
     await Promise.all([
       supabase
@@ -72,6 +76,7 @@ export default async function ReservasPage({
       bloqueios={(bloqs as Bloqueio[]) ?? []}
       limites={(lims as Limite[]) ?? []}
       mensagens={mensagens}
+      abreNoCelular={podeAcessar("/reservas/hoje", perfil?.papel === "dono", (perfil?.permissoes as string[] | null) ?? [], await modulosDaSessao())}
     />
   );
 }

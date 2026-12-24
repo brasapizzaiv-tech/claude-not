@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { avisar } from "@/components/dialogo";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icone, type NomeIcone } from "@/components/icone";
@@ -35,7 +36,7 @@ export type DadosInicio = {
     variacao: number | null;     // % contra o mesmo dia da semana passada
     diferenca?: number;          // ou diferença em unidades
     serie: number[];
-    detalhe?: { rotulo: string; n: number; href: string }[];
+    detalhe?: { rotulo: string; n: number; href: string | null }[]; // sem href = a pessoa não abre essa tela
     turnos?: { rotulo: string; valor: string }[]; // faturamento: dia (até 16h) e noite
   }[];
   /** null = a pessoa não vê dinheiro (só o dono, Financeiro e Salão / PDV). */
@@ -50,6 +51,8 @@ export type DadosInicio = {
   };
   delivery: { aberto: boolean; cozinha: number; rua: number; entregues: number; tempoMedio: number | null };
   pendencias: { rotulo: string; n: number; nota: string; urgente: boolean; href: string; icone: NomeIcone }[];
+  /** O que esta pessoa pode abrir: o botão do resto nem aparece. */
+  abre: { salao: boolean; pdv: boolean; clientes: boolean; delivery: boolean; escala: boolean };
   turno: { rotulo: string; pessoas: string[] };
 };
 
@@ -107,10 +110,12 @@ function Indicador({ i }: { i: DadosInicio["indicadores"][number] }) {
       {/* Quando o número junta coisas diferentes, a divisão fica aqui. */}
       {i.detalhe && i.detalhe.length > 0 ? (
         <div className="mt-auto flex flex-wrap gap-1.5 pb-4">
-          {i.detalhe.map((x) => (
+          {i.detalhe.map((x) => x.href ? (
             <Link key={x.rotulo} href={x.href} className="pilula pilula-urgente hover:opacity-80">
               {x.n} {x.rotulo}
             </Link>
+          ) : (
+            <span key={x.rotulo} className="pilula pilula-urgente">{x.n} {x.rotulo}</span>
           ))}
         </div>
       ) : (
@@ -120,27 +125,32 @@ function Indicador({ i }: { i: DadosInicio["indicadores"][number] }) {
   );
 }
 
-function Busca() {
+function Busca({ salao, clientes }: { salao: boolean; clientes: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [indo, start] = useTransition();
+  const dica = salao && clientes ? "Buscar mesa, comanda, cliente" : salao ? "Buscar mesa ou comanda" : "Buscar cliente";
   return (
     <form
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
         if (!q.trim()) return;
-        start(async () => { const r = await buscarRapido(q); router.push(r.href); });
+        start(async () => {
+          const r = await buscarRapido(q);
+          if (r.href !== null) router.push(r.href);
+          else void avisar(r.mensagem);
+        });
       }}
       className="flex h-[46px] w-full max-w-[420px] flex-1 items-center gap-2.5 rounded-controle bg-painel-cartao px-4 shadow-controle"
     >
       <Icone nome={indo ? "esperando" : "buscar"} tamanho={18} className={`shrink-0 text-texto-fraco ${indo ? "animate-spin" : ""}`} />
-      <label htmlFor="busca-inicio" className="sr-only">Buscar mesa, comanda ou cliente</label>
+      <label htmlFor="busca-inicio" className="sr-only">{dica}</label>
       <input
         id="busca-inicio"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Buscar mesa, comanda, cliente…"
+        placeholder={`${dica}…`}
         className="h-full min-w-0 flex-1 bg-transparent text-[14.5px] text-texto placeholder:text-texto-fraco"
       />
     </form>
@@ -166,7 +176,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
           <p className="rotulo">{d.ehHoje ? d.diaLegivel : `${d.diaLegivel} · outro dia`}</p>
           <h1 className={`mt-1 text-[30px] leading-[1.05] ${TITULO}`}>{d.saudacao}, {d.nome}</h1>
         </div>
-        <Busca />
+        {(d.abre.salao || d.abre.clientes) && <Busca salao={d.abre.salao} clientes={d.abre.clientes} />}
         <div className="flex shrink-0 items-center gap-2.5">
           {/* "Ver outro dia": o seletor de data por baixo do botão. */}
           <label className="btn-secundario relative cursor-pointer text-sm">
@@ -187,9 +197,11 @@ export function Inicio({ d }: { d: DadosInicio }) {
             />
           </label>
           {!d.ehHoje && <Link href="/dashboard" className="btn-secundario text-sm">Hoje</Link>}
-          <Link href="/pdv" className="btn-principal text-sm">
-            <Icone nome="novo" tamanho={16} /> Novo pedido
-          </Link>
+          {d.abre.pdv && (
+            <Link href="/pdv" className="btn-principal text-sm">
+              <Icone nome="novo" tamanho={16} /> Novo pedido
+            </Link>
+          )}
         </div>
       </div>
 
@@ -209,7 +221,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
             Pix {d.caixa.pix} · cartão {d.caixa.cartao} · dinheiro {d.caixa.dinheiro}
             {d.caixa.outras.map((o) => ` · ${o.nome} ${o.valor}`).join("")}
           </p>
-          <div className="mt-auto flex gap-2 pt-3">
+          {d.abre.salao && <div className="mt-auto flex gap-2 pt-3">
             {d.caixa.aberto ? (
               <>
                 <Link href="/salao/caixa" className="btn-principal min-h-11 flex-1 text-[13.5px]">Fechar caixa</Link>
@@ -218,7 +230,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
             ) : (
               <Link href="/salao/caixa" className="btn-principal min-h-11 flex-1 text-[13.5px]">Abrir o caixa</Link>
             )}
-          </div>
+          </div>}
         </div>}
       </div>
 
@@ -264,6 +276,8 @@ export function Inicio({ d }: { d: DadosInicio }) {
                       : m.estado === "conta"
                         ? `Mesa ${m.numero} — pediu a conta${m.contaPor ? ` (marcou: ${m.contaPor})` : ""}`
                         : `Mesa ${m.numero} — livre`;
+                  const quadro = `flex h-[38px] w-[38px] items-center justify-center rounded-mesa font-numero text-[13px] ${cor}`;
+                  if (!d.abre.salao) return <span key={m.numero} role="img" title={titulo} aria-label={titulo} className={quadro}>{m.numero}</span>;
                   return (
                     <Link
                       key={m.numero}
@@ -271,7 +285,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
                       href={m.comandaId ? `/salao/comandas/${m.comandaId}` : `/salao/mesa/${m.numero}`}
                       title={titulo}
                       aria-label={titulo}
-                      className={`flex h-[38px] w-[38px] items-center justify-center rounded-mesa font-numero text-[13px] transition hover:-translate-y-px ${cor}`}
+                      className={`${quadro} transition hover:-translate-y-px`}
                     >
                       {m.numero}
                     </Link>
@@ -305,11 +319,12 @@ export function Inicio({ d }: { d: DadosInicio }) {
           <div className="mt-auto flex flex-col gap-3 pt-4">
             <div className="flex items-center gap-3 rounded-controle bg-painel-fundo px-3.5 py-3">
               <Icone nome="relogio" tamanho={18} className="shrink-0 text-texto-marca" />
-              {d.salao.maisAntiga ? (
-                <Link href={`/salao/comandas/${d.salao.maisAntiga.comandaId}`} className="flex-1 text-[13.5px] text-texto-suave hover:underline">
-                  Comanda mais antiga: <span className="font-semibold text-texto">{d.salao.maisAntiga.rotulo}, há {duracao(d.salao.maisAntiga.minutos)}</span>
-                </Link>
-              ) : (
+              {d.salao.maisAntiga ? (() => {
+                const texto = <>Comanda mais antiga: <span className="font-semibold text-texto">{d.salao.maisAntiga.rotulo}, há {duracao(d.salao.maisAntiga.minutos)}</span></>;
+                return d.abre.salao
+                  ? <Link href={`/salao/comandas/${d.salao.maisAntiga.comandaId}`} className="flex-1 text-[13.5px] text-texto-suave hover:underline">{texto}</Link>
+                  : <span className="flex-1 text-[13.5px] text-texto-suave">{texto}</span>;
+              })() : (
                 <span className="flex-1 text-[13.5px] text-texto-suave">Nenhuma comanda aberta.</span>
               )}
               {d.salao.rodizioDia > 0 && <span className="pilula">rodízio {d.salao.rodizioDia}</span>}
@@ -348,7 +363,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
             <span className="text-[13px] text-texto-suave">
               Tempo médio <span className="font-semibold text-texto">{d.delivery.tempoMedio == null ? "—" : `${d.delivery.tempoMedio} min`}</span>
             </span>
-            <Link href="/delivery" className="btn-mini">Ver pedidos</Link>
+            {d.abre.delivery && <Link href="/delivery" className="btn-mini">Ver pedidos</Link>}
           </div>
         </section>
 
@@ -396,7 +411,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
             <span className="text-[13px] text-texto-suave">
               {d.turno.pessoas.length} {d.turno.pessoas.length === 1 ? "pessoa" : "pessoas"} no turno {d.turno.rotulo === "noite" ? "da noite" : "do dia"}
             </span>
-            <Link href="/colaboradores/semana" className="btn-mini">Escala</Link>
+            {d.abre.escala && <Link href="/colaboradores/semana" className="btn-mini">Escala</Link>}
           </div>
         </section>
       </div>

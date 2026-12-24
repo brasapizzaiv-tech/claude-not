@@ -131,6 +131,7 @@ export function AgendaReservas({
   bloqueios,
   limites,
   mensagens,
+  abreNoCelular,
 }: {
   dia: string;
   hoje: string;
@@ -140,6 +141,8 @@ export function AgendaReservas({
   bloqueios: Bloqueio[];
   limites: Limite[];
   mensagens: Record<string, string>;
+  /** A tela do celular (/reservas/hoje) tem permissão própria, a de Recepção. */
+  abreNoCelular: boolean;
 }) {
   const router = useRouter();
   const [proc, start] = useTransition();
@@ -208,9 +211,11 @@ export function AgendaReservas({
           <Link href={`/reservas/salao?dia=${dia}`} className="btn-principal min-h-11 px-4 text-sm">
             <Icone nome="mapa" tamanho={15} className="mr-1.5" /> Montar o salão
           </Link>
-          <a href="/reservas/hoje" className="btn-secundario min-h-11 px-4 text-sm">
-            <Icone nome="celular" tamanho={15} className="mr-1.5" /> Ver no celular
-          </a>
+          {abreNoCelular && (
+            <a href="/reservas/hoje" className="btn-secundario min-h-11 px-4 text-sm">
+              <Icone nome="celular" tamanho={15} className="mr-1.5" /> Ver no celular
+            </a>
+          )}
         </div>
       </div>
       <p className="mt-1 text-texto-suave">

@@ -410,7 +410,7 @@ export default async function DashboardPage({
           { rotulo: "rodízio", n: rodAtrasados, href: "/cozinha" },
           { rotulo: "entrega", n: delAtrasados, href: "/delivery" },
           { rotulo: "etiqueta", n: nEtiquetas, href: "/etiquetas" },
-        ].filter((x) => x.n > 0),
+        ].filter((x) => x.n > 0).map((x) => ({ ...x, href: abre(x.href) ? x.href : null })),
       },
     ],
     caixa: !veDinheiro ? null : {
@@ -435,7 +435,15 @@ export default async function DashboardPage({
       rodizioDia: rodizioTotal,
     },
     delivery: { aberto: !!(cfgDelivery as { aberto?: boolean } | null)?.aberto, cozinha: delCozinha, rua: delRua, entregues: entregues.length, tempoMedio },
-    pendencias,
+    pendencias: pendencias.filter((p) => abre(p.href)),
+    // Só os botões que a pessoa consegue abrir.
+    abre: {
+      salao: abre("/salao"),
+      pdv: abre("/pdv"),
+      clientes: abre("/clientes"),
+      delivery: abre("/delivery"),
+      escala: abre("/colaboradores/semana"),
+    },
     turno: { rotulo: turnoAgora === "noite" ? "noite" : "dia", pessoas: pessoasTurno },
   };
 
