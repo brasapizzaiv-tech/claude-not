@@ -415,7 +415,6 @@ export function Sidebar({
           </Link>
         )}
       </div>
-      <div className="h-14 shrink-0 md:hidden" />
 
       {/* ---------- Celular: menu que desliza por cima ---------- */}
       {mobileAberto && (

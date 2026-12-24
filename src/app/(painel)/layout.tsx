@@ -110,7 +110,8 @@ export default async function PainelLayout({
         logoUrl={marca.logoUrl}
         empresaNome={marca.nomeCurto}
       />
-      <main id="conteudo" className="flex-1 overflow-auto bg-painel-fundo">
+      {/* pt-14: o lugar da barra fixa do topo no celular (h-14, em sidebar.tsx). */}
+      <main id="conteudo" className="flex-1 overflow-auto bg-painel-fundo pt-14 md:pt-0 print:pt-0">
         <NomeEmpresaProvider nome={marca.nome} curto={marca.nomeCurto}><AbasArea conjuntos={abasVisiveis} />{children}</NomeEmpresaProvider>
       </main>
       {/* Ajudante (IA): só aparece quando a chave da Anthropic está configurada. */}
