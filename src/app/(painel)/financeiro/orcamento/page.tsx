@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buscarTodas } from "@/lib/supabase/todas";
 import { createClient } from "@/lib/supabase/server";
 import type { DreCategoria } from "@/lib/types";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
@@ -33,21 +34,24 @@ export default async function OrcamentoPage({
   const fim = `${desloca(mes, 1)}-01`;
 
   const supabase = await createClient();
-  const [{ data: cats }, { data: orcs }, { data: lancs }] = await Promise.all([
+  const [{ data: cats }, { data: orcs }, lancs] = await Promise.all([
     supabase.from("dre_categorias").select("*").eq("ativo", true).order("ordem"),
     supabase.from("orcamentos").select("categoria_id, valor").eq("ano_mes", mes),
-    supabase
+    // Em páginas: o banco corta em 1000 e o realizado sairia menor.
+    buscarTodas<{ categoria_id: string | null; valor: number }>((de, ate) => supabase
       .from("lancamentos")
       .select("categoria_id, valor")
       .gte("data", ini)
-      .lt("data", fim),
+      .lt("data", fim)
+      .order("id")
+      .range(de, ate)),
   ]);
 
   const categorias = (cats as DreCategoria[]) ?? [];
   const orcado = new Map<string, number>();
   for (const o of orcs ?? []) orcado.set(o.categoria_id, Number(o.valor));
   const realizado = new Map<string, number>();
-  for (const l of lancs ?? [])
+  for (const l of lancs)
     if (l.categoria_id)
       realizado.set(
         l.categoria_id,

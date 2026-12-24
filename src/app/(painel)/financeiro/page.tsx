@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buscarTodas } from "@/lib/supabase/todas";
 import { EscolhaComBusca } from "@/components/escolha-com-busca";
 import { Enviar } from "@/components/enviar";
 import { createClient } from "@/lib/supabase/server";
@@ -40,14 +41,17 @@ export default async function FinanceiroPage({
   const fim = `${desloca(mes, 1)}-01`;
 
   const supabase = await createClient();
-  const [{ data: catData }, { data: lancData }] = await Promise.all([
+  const [{ data: catData }, lancData] = await Promise.all([
     supabase.from("dre_categorias").select("*").eq("ativo", true).order("ordem"),
-    supabase
+    // Em páginas: o banco corta em 1000 e o mês cheio sairia com a soma errada.
+    buscarTodas<unknown>((de, ate) => supabase
       .from("lancamentos")
       .select("id, data, descricao, valor, forma_pagamento, origem, categoria_id, vencimento, pago, pago_em, dre_categorias(nome, tipo, grupo), fornecedores(nome)")
       .gte("data", ini)
       .lt("data", fim)
-      .order("data", { ascending: false }),
+      .order("data", { ascending: false })
+      .order("id")
+      .range(de, ate)),
   ]);
 
   const categorias = (catData as DreCategoria[]) ?? [];
@@ -66,7 +70,7 @@ export default async function FinanceiroPage({
     dre_categorias: { nome?: string; tipo?: string; grupo?: string } | null;
     fornecedores: { nome?: string } | null;
   };
-  const lancamentos = (lancData as unknown as Lanc[]) ?? [];
+  const lancamentos = lancData as Lanc[];
 
   let receitas = 0;
   let saidas = 0;

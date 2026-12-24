@@ -120,11 +120,13 @@ export async function excluirCategoriaDre(id: string) {
 
   const presos: string[] = [];
   for (const u of usos) {
-    const { count } = await supabase
+    const { count, error } = await supabase
       .from(u.tabela)
       .select("id", { count: "exact", head: true })
       .eq(u.coluna, id);
-    if ((count ?? 0) > 0) presos.push(`${count} ${u.rotulo}`);
+    // Sem a contagem não dá pra saber se está livre: não apaga.
+    if (error || count == null) return { ok: false as const, erro: "Não consegui conferir se a categoria está em uso. Nada foi apagado; tente de novo." };
+    if (count > 0) presos.push(`${count} ${u.rotulo}`);
   }
 
   if (presos.length > 0) {
