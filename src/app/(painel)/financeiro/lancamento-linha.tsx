@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { dinheiroOuZero } from "@/lib/dinheiro";
+import { campoDinheiro, dinheiroOuZero } from "@/lib/dinheiro";
 import { Combobox } from "@/components/combobox";
 import { useRouter } from "next/navigation";
 import { dataBR } from "@/lib/format";
@@ -25,6 +25,7 @@ export type LancRow = {
   fornecedor_nome: string | null;
   vencimento: string | null;
   pago: boolean;
+  pago_em: string | null;
 };
 type Cat = { id: string; nome: string; grupo: string };
 
@@ -34,10 +35,22 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
   const [editando, setEditando] = useState(false);
   const [data, setData] = useState(l.data);
   const [cat, setCat] = useState(l.categoria_id ?? "");
-  const [valor, setValor] = useState(String(l.valor).replace(".", ","));
+  const [valor, setValor] = useState(campoDinheiro(l.valor));
   const [desc, setDesc] = useState(l.descricao ?? "");
   const [venc, setVenc] = useState(l.vencimento ?? "");
   const [pago, setPago] = useState(!!l.pago);
+  const [pagoEm, setPagoEm] = useState(l.pago_em ?? "");
+  // Marcou "Pago" agora: sugere a data do boleto (a competência pode ser de outro
+  // mês). Conta que já estava paga fica com a data que tinha.
+  function marcarPago(sim: boolean) {
+    setPago(sim);
+    if (sim && !pagoEm) setPagoEm(venc || data);
+  }
+  function abrir() {
+    setData(l.data); setCat(l.categoria_id ?? ""); setValor(campoDinheiro(l.valor)); setDesc(l.descricao ?? "");
+    setVenc(l.vencimento ?? ""); setPago(!!l.pago); setPagoEm(l.pago_em ?? "");
+    setEditando(true);
+  }
 
   const receita = l.tipo === "receita";
   const manual = l.origem === "manual";
@@ -52,14 +65,16 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
   function salvar() {
     const v = dinheiroOuZero(valor);
     start(async () => {
-      await editarLancamento(l.id, {
+      const r = await editarLancamento(l.id, {
         data,
         categoria_id: cat,
         valor: v,
         descricao: desc,
         vencimento: venc || null,
         pago,
-      });
+        pago_em: pago ? pagoEm || null : null,
+      }).catch(() => ({ ok: false as const, erro: "Confira a internet e tente de novo." }));
+      if (!r.ok) { void avisar("Não salvei o lançamento", r.erro); return; }
       setEditando(false);
       router.refresh();
     });
@@ -100,8 +115,14 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
               <input type="date" value={venc} onChange={(e) => setVenc(e.target.value)} className={inputCls} />
             </div>
             <label className="flex items-center gap-1.5 pb-1.5 text-xs text-texto-suave">
-              <input type="checkbox" checked={pago} onChange={(e) => setPago(e.target.checked)} /> Pago
+              <input type="checkbox" checked={pago} onChange={(e) => marcarPago(e.target.checked)} /> Pago
             </label>
+            {pago && (
+              <div>
+                <label htmlFor={`pago-em-${l.id}`} className="mb-1 block text-mini text-texto-suave">Pago em</label>
+                <input id={`pago-em-${l.id}`} type="date" value={pagoEm} onChange={(e) => setPagoEm(e.target.value)} className={inputCls} />
+              </div>
+            )}
             <button onClick={salvar} disabled={proc} className="rounded-controle bg-texto px-4 py-1.5 text-sm font-medium text-fundo hover:opacity-90 disabled:opacity-60">
               {proc ? "Salvando..." : "Salvar"}
             </button>
@@ -133,7 +154,7 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
       <td className="whitespace-nowrap px-4 py-2 text-right">
         {manual ? (
           <>
-            <button onClick={() => setEditando(true)} className="btn-mini">
+            <button onClick={abrir} className="btn-mini">
               Editar
             </button>
             <button

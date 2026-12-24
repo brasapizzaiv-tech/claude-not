@@ -44,7 +44,7 @@ export default async function FinanceiroPage({
     supabase.from("dre_categorias").select("*").eq("ativo", true).order("ordem"),
     supabase
       .from("lancamentos")
-      .select("id, data, descricao, valor, forma_pagamento, origem, categoria_id, vencimento, pago, dre_categorias(nome, tipo, grupo), fornecedores(nome)")
+      .select("id, data, descricao, valor, forma_pagamento, origem, categoria_id, vencimento, pago, pago_em, dre_categorias(nome, tipo, grupo), fornecedores(nome)")
       .gte("data", ini)
       .lt("data", fim)
       .order("data", { ascending: false }),
@@ -62,6 +62,7 @@ export default async function FinanceiroPage({
     categoria_id: string | null;
     vencimento: string | null;
     pago: boolean;
+    pago_em: string | null;
     dre_categorias: { nome?: string; tipo?: string; grupo?: string } | null;
     fornecedores: { nome?: string } | null;
   };
@@ -328,6 +329,7 @@ export default async function FinanceiroPage({
             fornecedor_nome: l.fornecedores?.nome ?? null,
             vencimento: l.vencimento,
             pago: l.pago,
+            pago_em: l.pago_em,
           }))}
           categorias={catsEdit}
         />

@@ -21,6 +21,7 @@ type Linha = {
   fornecedor_nome: string | null;
   vencimento: string | null;
   pago: boolean;
+  pago_em: string | null;
 };
 
 export function LancamentosTabela({

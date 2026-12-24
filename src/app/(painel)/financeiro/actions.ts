@@ -132,13 +132,18 @@ export async function editarLancamento(
     descricao: string | null;
     vencimento: string | null;
     pago: boolean;
+    /** Data do pagamento que está na tela. Só vale com `pago`. */
+    pago_em: string | null;
   },
 ) {
   await exigirAcesso("/financeiro");
   const supabase = await createClient();
   if (!dados.categoria_id || !(dados.valor > 0))
-    return { ok: false, erro: "Categoria e valor são obrigatórios." };
-  await supabase
+    return { ok: false as const, erro: "Categoria e valor são obrigatórios." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dados.data)) return { ok: false as const, erro: "Escolha a data do lançamento." };
+  if (dados.pago && !/^\d{4}-\d{2}-\d{2}$/.test(dados.pago_em ?? ""))
+    return { ok: false as const, erro: "Escolha a data do pagamento." };
+  const { data: mudou, error } = await supabase
     .from("lancamentos")
     .update({
       data: dados.data,
@@ -147,15 +152,19 @@ export async function editarLancamento(
       descricao: dados.descricao?.trim() || null,
       vencimento: dados.vencimento || null,
       pago: dados.pago,
-      // Editou marcando "pago": a data é a do boleto (a competência pode ser
-      // de outro mês — conta de julho paga em agosto).
-      pago_em: dados.pago ? dados.vencimento || dados.data : null,
+      // A data do pagamento é a que está na tela. Antes era refeita aqui com o
+      // vencimento ou a competência: corrigir a descrição de uma conta paga
+      // trocava o dia em que ela foi paga.
+      pago_em: dados.pago ? dados.pago_em : null,
     })
     .eq("id", id)
-    .eq("origem", "manual");
+    .eq("origem", "manual")
+    .select("id");
+  if (error) return { ok: false as const, erro: explicarErro(error) };
+  if (!mudou?.length) return { ok: false as const, erro: "Não achei esse lançamento. Nada mudou." };
   revalidatePath("/financeiro");
   revalidatePath("/financeiro/contas");
-  return { ok: true };
+  return { ok: true as const };
 }
 
 // Corrige só o que foi pedido numa conta lançada à mão (conector do Claude). Não
