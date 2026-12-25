@@ -21,7 +21,7 @@ export function PainelVencimentos({ contagem, base, ativo }: { contagem: Contage
             <div className="text-3xl font-black leading-none">{contagem[f.key]}</div>
             <div className="mt-1 text-sm font-semibold">{f.titulo}</div>
             {f.key === "hoje" && contagem.vencidas > 0 && (
-              <div className="text-[11px] opacity-90">{contagem.vencidas} já vencida(s)</div>
+              <div className="text-xs opacity-90">{contagem.vencidas} já vencida(s)</div>
             )}
           </Link>
         );
@@ -42,10 +42,10 @@ export function FaixaDias({ dias, contagens, base, ativo }: { dias: DiaFaixa[]; 
             href={sel ? base : `${base}?d=${d.data}`}
             className={`rounded-controle p-2 text-center transition ${d.cor} ${sel ? "ring-4 ring-zinc-900/40 dark:ring-white/50" : "hover:opacity-90"}`}
           >
-            <div className="text-[10px] font-bold uppercase">{d.rotulo}</div>
-            <div className="text-[10px] opacity-80">{d.sub}</div>
+            <div className="text-xs font-bold uppercase">{d.rotulo}</div>
+            <div className="text-xs opacity-80">{d.sub}</div>
             <div className="text-2xl font-black leading-tight">{contagens[d.data] ?? 0}</div>
-            <div className="text-[10px]">etiq.</div>
+            <div className="text-xs">etiq.</div>
           </Link>
         );
       })}
@@ -186,7 +186,7 @@ export function SeletorItem({
               <input aria-label="Nome (ex.: Base Feijão)" value={nNome} onChange={(e) => setNNome(e.target.value)} placeholder="Nome (ex.: Base Feijão)" className={inputCls} autoFocus />
               <div className="grid grid-cols-3 gap-2">
                 {[["Resfriado", nResf, setNResf], ["Congelado", nCong, setNCong], ["Ambiente", nAmb, setNAmb]].map(([lab, v, set]) => (
-                  <label key={lab as string} className="text-[11px] text-zinc-500">
+                  <label key={lab as string} className="text-xs text-zinc-500">
                     {lab as string} (dias)
                     <input inputMode="numeric" value={v as string} onChange={(e) => (set as (s: string) => void)(e.target.value)} placeholder="—" className={`${inputCls} mt-0.5 px-2 py-2 text-center`} />
                   </label>
@@ -205,7 +205,7 @@ export function SeletorItem({
         <div className="space-y-3">
           {recs.length > 0 && (
             <div>
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">Recentes</p>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-400">Recentes</p>
               <div className="flex flex-wrap gap-1.5">
                 {recs.map((i) => (
                   <button key={i.id} type="button" onClick={() => onChange(i.id)} className="rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-orange-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
@@ -216,7 +216,7 @@ export function SeletorItem({
             </div>
           )}
           <div>
-            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">Categorias</p>
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-400">Categorias</p>
             <div className="grid grid-cols-3 gap-2">
               {categorias.map((c) => (
                 <button
@@ -246,7 +246,7 @@ export function TipoSelector({ value, onChange }: { value: TipoEtiqueta; onChang
           type="button"
           onClick={() => onChange(t.key)}
           title={t.dica}
-          className={`min-w-0 overflow-hidden rounded-controle border px-1 py-2 text-center text-[11px] font-semibold leading-tight ${
+          className={`min-w-0 overflow-hidden rounded-controle border px-1 py-2 text-center text-xs font-semibold leading-tight ${
             value === t.key ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria" : "border-zinc-300 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
           }`}
         >
@@ -279,16 +279,16 @@ export function CamposExtras({ value, onChange }: { value: Extras; onChange: (v:
     <div className="rounded-controle border border-zinc-200 p-3 dark:border-zinc-800">
       <button type="button" onClick={() => setAberto(false)} className="btn-mini mb-2">Mais campos ▾</button>
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-[11px] text-zinc-500">Marca / fornecedor
+        <label className="text-xs text-zinc-500">Marca / fornecedor
           <input value={value.marca} onChange={(e) => set({ marca: e.target.value })} className={`${inputCls} mt-0.5 py-2`} />
         </label>
-        <label className="text-[11px] text-zinc-500">Lote
+        <label className="text-xs text-zinc-500">Lote
           <input value={value.lote} onChange={(e) => set({ lote: e.target.value })} className={`${inputCls} mt-0.5 py-2`} />
         </label>
-        <label className="text-[11px] text-zinc-500">Validade original (fabricante)
+        <label className="text-xs text-zinc-500">Validade original (fabricante)
           <input type="date" value={value.validadeOriginal} onChange={(e) => set({ validadeOriginal: e.target.value })} className={`${inputCls} mt-0.5 py-2`} />
         </label>
-        <label className="text-[11px] text-zinc-500">SIF / registro
+        <label className="text-xs text-zinc-500">SIF / registro
           <input value={value.sif} onChange={(e) => set({ sif: e.target.value })} className={`${inputCls} mt-0.5 py-2`} />
         </label>
       </div>

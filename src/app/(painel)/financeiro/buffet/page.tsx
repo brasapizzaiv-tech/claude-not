@@ -87,10 +87,10 @@ export default async function BuffetPage({ searchParams }: { searchParams: Promi
           <div className="cartao-foco flex flex-col px-5 py-[18px]" style={{ "--foco": "var(--painel-foco-texto)" } as React.CSSProperties}>
             <span className="rotulo !text-painel-foco-rotulo">Se fosse tudo por quilo</span>
             <p className="numero-grande mt-1.5 text-[36px]">{mais(difSoKg)}</p>
-            <p className="mt-0.5 text-[12.5px] text-painel-foco-suave">
+            <p className="mt-0.5 text-xs text-painel-foco-suave">
               {pct(total.valor ? difSoKg / total.valor : 0)} a mais no buffet em {total.dias} almoços, se todo mundo continuasse comendo igual.
             </p>
-            <p className="mt-3 border-t border-painel-foco-linha pt-3 text-[12.5px] text-painel-foco-suave">
+            <p className="mt-3 border-t border-painel-foco-linha pt-3 text-xs text-painel-foco-suave">
               Se quem come no livre gastar <b className="text-painel-foco-texto">mais de {pct(limiteQueda(total))} menos</b> (comendo
               menos ou deixando de vir), o “só quilo” passa a render menos que hoje.
             </p>

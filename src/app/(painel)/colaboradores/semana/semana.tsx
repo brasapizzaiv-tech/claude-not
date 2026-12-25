@@ -1326,7 +1326,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                           const fDia = kd && vinculoDoTurno(p, "dia") === "clt" && foraDaEscala(p, "dia", dow);
                           const fNoite = kn && vinculoDoTurno(p, "noite") === "clt" && foraDaEscala(p, "noite", dow);
                           if (!fDia && !fNoite) return null;
-                          return <div className="mt-0.5 text-[10px] font-semibold text-ok-texto dark:text-emerald-400" title={p.valor_free ? `Free: ${brl(Number(p.valor_free))}` : "Free sem valor: preencha o valor do free no cadastro"}>free{p.valor_free ? "" : " ?"}</div>;
+                          return <div className="mt-0.5 text-xs font-semibold text-ok-texto dark:text-emerald-400" title={p.valor_free ? `Free: ${brl(Number(p.valor_free))}` : "Free sem valor: preencha o valor do free no cadastro"}>free{p.valor_free ? "" : " ?"}</div>;
                         })()}
                         {(() => {
                           // Horários do relógio de ponto (migration 0221), primeiro e último de cada turno.
@@ -1338,7 +1338,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                           const fd = faixa("dia"), fn = faixa("noite");
                           if (!fd && !fn) return null;
                           return (
-                            <div className="mt-0.5 text-[10px] leading-tight text-texto-fraco" title="Batidas no relógio de ponto">
+                            <div className="mt-0.5 text-xs leading-tight text-texto-fraco" title="Batidas no relógio de ponto">
                               {fd && <div>{fd}</div>}
                               {fn && <div>{fn}</div>}
                             </div>

@@ -212,12 +212,12 @@ export function Inicio({ d }: { d: DadosInicio }) {
         {d.caixa && <div className="cartao-foco flex min-h-[150px] flex-col px-5 py-[18px]" style={{ "--foco": "var(--painel-foco-texto)" } as React.CSSProperties}>
           <div className="flex items-center justify-between gap-2">
             <span className="rotulo !text-painel-foco-rotulo">{d.caixa.aberto ? "Caixa atual" : "Caixa do dia"}</span>
-            <span className="rounded-full bg-painel-foco-texto/10 px-2.5 py-1 text-[11.5px] font-semibold">
+            <span className="rounded-full bg-painel-foco-texto/10 px-2.5 py-1 text-xs font-semibold">
               {d.caixa.aberto ? `aberto${d.caixa.desde ? ` às ${d.caixa.desde.replace(":", "h")}` : ""}` : "fechado"}
             </span>
           </div>
           <p className="numero-grande mt-1.5 text-[36px]">{d.caixa.valor}</p>
-          <p className="mt-0.5 text-[12.5px] text-painel-foco-suave">
+          <p className="mt-0.5 text-xs text-painel-foco-suave">
             Pix {d.caixa.pix} · cartão {d.caixa.cartao} · dinheiro {d.caixa.dinheiro}
             {d.caixa.outras.map((o) => ` · ${o.nome} ${o.valor}`).join("")}
           </p>
@@ -399,7 +399,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
             <div className="mt-4 flex flex-wrap gap-2.5">
               {d.turno.pessoas.map((p, i) => (
                 <div key={p} className="flex w-12 flex-col items-center gap-1.5">
-                  <span className={`flex h-10 w-10 items-center justify-center rounded-full text-[12.5px] font-bold ${CORES_AVATAR[i % CORES_AVATAR.length]}`}>
+                  <span className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold ${CORES_AVATAR[i % CORES_AVATAR.length]}`}>
                     {p.slice(0, 2).toUpperCase()}
                   </span>
                   <span className="w-full truncate text-center text-xs text-texto-suave">{p}</span>

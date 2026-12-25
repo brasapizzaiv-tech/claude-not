@@ -130,7 +130,7 @@ export function BatidaMenu({ id, hora, manual, ignorada, destaque }: { id?: stri
       </button>
       {aberto && (
         <span className="absolute left-0 top-full z-30 mt-1 block w-56 rounded-controle border border-borda bg-painel-cartao py-1 text-xs shadow-lg print:hidden">
-          <span className="block px-3 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wide text-texto-fraco">Alterações de ponto</span>
+          <span className="block px-3 pb-1 pt-0.5 text-xs font-semibold uppercase tracking-wide text-texto-fraco">Alterações de ponto</span>
           {ignorada ? (
             <button type="button" disabled={salvando} onClick={() => fazer(() => desconsiderarBatida(id, false))} className={item}>Considerar de novo</button>
           ) : (

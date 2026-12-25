@@ -287,7 +287,7 @@ export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial
                     <button type="button" onClick={() => maisSabor(s.id)} disabled={n === 0 && cheio} className="min-w-0 flex-1 text-left disabled:opacity-50">
                       <span className="block text-base font-semibold leading-tight">
                         {s.nome}
-                        {s.novo && <span className="pilula pilula-ok ml-1.5 align-middle text-[10px]">novo</span>}
+                        {s.novo && <span className="pilula pilula-ok ml-1.5 align-middle text-xs">novo</span>}
                       </span>
                       {s.descricao && <span className="block text-xs leading-tight text-texto-suave">{s.descricao}</span>}
                       <span className="block text-sm text-texto-suave">{brl(precoSabor(s.id))}</span>

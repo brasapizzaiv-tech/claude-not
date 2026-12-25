@@ -1382,14 +1382,14 @@ export function QuiosqueBalanca({
 
       {/* Aviso só quando a balança conectou mas não manda dados (não some pro cliente). */}
       {estado !== "conectar" && diag.bytes === 0 && (
-        <div className="px-4 py-1 text-center text-[11px] text-amber-400/70">
+        <div className="px-4 py-1 text-center text-xs text-amber-400/70">
           Balança conectada, mas sem dados — verifique o cabo/porta. Lembre: o peso mostrado
           é <b>líquido</b> (desconta a tara).
         </div>
       )}
 
       {filaAgente > 0 && (
-        <div className="px-4 py-1 text-center text-[12px] font-bold text-aviso-texto">
+        <div className="px-4 py-1 text-center text-xs font-bold text-aviso-texto">
           <Icone nome="alerta" tamanho={16} className="mr-1.5" /> {filaAgente} pesagem(ns) na fila offline — sincronizam sozinhas quando a internet voltar.
         </div>
       )}

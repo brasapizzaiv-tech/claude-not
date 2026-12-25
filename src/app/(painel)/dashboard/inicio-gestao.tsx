@@ -146,7 +146,7 @@ export async function InicioGestao({
           <p className="numero-grande mt-1.5 text-[36px]">
             {hoje.length} {hoje.length === 1 ? "entrega" : "entregas"}
           </p>
-          <p className="mt-0.5 text-[12.5px] text-painel-foco-suave">
+          <p className="mt-0.5 text-xs text-painel-foco-suave">
             {hoje.length ? hoje.slice(0, 4).map(nomeForn).join(", ") + (hoje.length > 4 ? ` e mais ${hoje.length - 4}` : "") : "Nenhum pedido marcado pra hoje."}
           </p>
           {pode("conferencia") && (
@@ -199,7 +199,7 @@ export async function InicioGestao({
             <div className="mt-4 flex flex-wrap gap-2.5">
               {pessoas.map((p) => (
                 <div key={p} className="flex w-12 flex-col items-center gap-1.5">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-destaque text-[12.5px] font-bold text-texto-marca-pilula">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-destaque text-xs font-bold text-texto-marca-pilula">
                     {p.slice(0, 2).toUpperCase()}
                   </span>
                   <span className="w-full truncate text-center text-xs text-texto-suave">{p}</span>

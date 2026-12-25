@@ -1082,7 +1082,7 @@ export function PedirClient({
                 <button key={s.id} onClick={() => { setPzSabor(s.id); setPzTamanho(tamGrande?.id ?? pizza.tamanhos[0]?.id ?? null); }} className="cartao w-48 shrink-0 overflow-hidden text-left">
                   {s.foto_url ? <FotoItem url={s.foto_url} size="h-24 w-full" /> : <div className="flex h-24 w-full items-center justify-center" style={{ background: "color-mix(in srgb, var(--marca-primaria) 10%, transparent)" }}><Icone nome="pizza" tamanho={30} className="text-orange-500/70" /></div>}
                   <div className="p-2.5">
-                    <div className="flex items-center gap-1.5 font-semibold leading-tight"><span className="truncate">{s.nome}</span><span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-500">novo</span></div>
+                    <div className="flex items-center gap-1.5 font-semibold leading-tight"><span className="truncate">{s.nome}</span><span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-emerald-500">novo</span></div>
                     {s.descricao && <div className="mt-1 line-clamp-2 text-xs leading-snug text-texto-suave">{s.descricao}</div>}
                     {Number.isFinite(menor) && <div className="mt-1.5 font-numero text-sm font-bold text-texto-marca">a partir de {brl(menor)}</div>}
                   </div>

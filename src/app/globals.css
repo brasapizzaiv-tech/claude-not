@@ -337,8 +337,10 @@
    Fica num `@theme` próprio (e não inline) porque é assim que o Tailwind
    registra o degrau novo e liga a altura de linha junto. */
 @theme {
-  --text-mini: 0.72rem;                       /* 11,5px — o menor rótulo legível */
-  --text-mini--line-height: calc(1 / 0.72);
+  /* Nada abaixo de 13px (Etapa 2 da atualização, dez/2026). O degrau "mini"
+     era 11,5px; ficou igual ao xs, com a linha mais justa. */
+  --text-mini: 0.8125rem;                     /* 13px — era 11,5 */
+  --text-mini--line-height: calc(1.0625 / 0.8125);
   --text-xs: 0.8125rem;                       /* 13px — era 12 */
   --text-xs--line-height: calc(1.125 / 0.8125);
   --text-sm: 0.9375rem;                       /* 15px — era 14 */
@@ -506,6 +508,12 @@ optgroup {
   }
 }
 
+/* O nome da coluna de ações é invisível (sr-only, só o leitor de tela lê) e
+   fica solto na página: a tabela rolava dentro do cartão, mas ele não, e no
+   celular a PÁGINA inteira passava a rolar pro lado (12 telas, dez/2026).
+   Preso no cabeçalho, ele rola junto com a tabela. */
+th:has(> .sr-only) { position: relative; }
+
 /* ---------- PEÇAS PRONTAS DO LAYOUT NOVO (out/2026) ----------
    Regras em CLAUDE.md, seção "Layout do painel". Tudo sai dos tokens: nada de
    cor escrita na tela. */
@@ -550,8 +558,8 @@ optgroup {
     background: var(--painel-foco-fundo); color: var(--painel-foco-texto); opacity: 0.92;
   }
   .filtro-contador {
-    display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px;
-    padding: 0 6px; border-radius: 9999px; font-size: 11px; font-weight: 700; font-family: var(--fonte-numero);
+    display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px;
+    padding: 0 6px; border-radius: 9999px; font-size: 13px; font-weight: 700; font-family: var(--fonte-numero);
     background: var(--destaque); color: var(--texto-marca-pilula);
   }
   .filtro-ativo .filtro-contador, .filtro[aria-pressed="true"] .filtro-contador, .filtro[aria-current="page"] .filtro-contador {
@@ -565,6 +573,20 @@ optgroup {
     border-radius: var(--raio-cartao);
     box-shadow: var(--sombra-foco-cartao);
   }
+  /* Tabela do painel (<Tabela>, dez/2026): cabeçalho em rótulo, linha separada
+     por um fio, número à direita com className="num". Linha escolhida:
+     aria-selected="true" (pêssego). */
+  .tabela { width: 100%; font-size: 15px; }
+  .tabela th {
+    padding: 12px 16px; text-align: left; vertical-align: bottom;
+    font-size: 13px; line-height: 1.3; letter-spacing: 0.05em; text-transform: uppercase;
+    font-weight: 600; color: var(--texto-fraco);
+  }
+  .tabela td { padding: 10px 16px; vertical-align: middle; }
+  .tabela tbody tr { border-top: 1px solid var(--borda); }
+  .tabela tbody tr[aria-selected="true"] { background: var(--destaque); }
+  .tabela .num { text-align: right; white-space: nowrap; }
+  .tabela td.num { font-family: var(--fonte-numero); }
   /* Botão principal: laranja, letra grafite em negrito, 46px, brilho embaixo. */
   .btn-principal {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -631,10 +653,12 @@ optgroup {
   /* Link dentro de uma frase: laranja da marca, sempre sublinhado. */
   .link { color: var(--texto-marca); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
   .link:hover { text-decoration-thickness: 2px; }
-  /* Rótulo de cartão e de seção: maiúsculas, 11px, espaçado, texto fraco. */
+  /* Rótulo de cartão e de seção: maiúsculas, 13px, espaçado, texto fraco.
+     O espaço entre letras desceu de 0.1em pra 0.05em junto com o aumento de
+     11 pra 13px (dez/2026): assim o cabeçalho de tabela quase não alarga. */
   .rotulo {
-    font-size: 11px; line-height: 1.3;
-    letter-spacing: 0.1em; text-transform: uppercase;
+    font-size: 13px; line-height: 1.3;
+    letter-spacing: 0.05em; text-transform: uppercase;
     font-weight: 600; color: var(--texto-fraco);
   }
   /* Etiqueta em pílula. Variações: pêssego (normal), urgente, ok, info, sólido. */
@@ -660,7 +684,7 @@ optgroup {
   .pilula {
     display: inline-flex; align-items: center; gap: 4px;
     padding: 4px 10px; border-radius: 999px;
-    font-size: 11.5px; font-weight: 700; line-height: 1.2; white-space: nowrap;
+    font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap;
     background: var(--destaque); color: var(--texto-marca-pilula);
   }
   .pilula-urgente { background: var(--urgente-fundo); color: var(--urgente-texto); }

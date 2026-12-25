@@ -89,7 +89,7 @@ export default async function MaquininhasPage({ searchParams }: { searchParams: 
         <div className="cartao-foco flex flex-col px-5 py-[18px]">
           <span className="rotulo !text-painel-foco-rotulo">Taxas das maquininhas em {nomeMes(mes)}</span>
           <p className="numero-grande mt-1.5 text-[36px]">{brl(taxaTotal)}</p>
-          <p className="mt-0.5 text-[12.5px] text-painel-foco-suave">
+          <p className="mt-0.5 text-xs text-painel-foco-suave">
             {vendido ? pct((taxaTotal / vendido) * 100) : "—"} de {brl(vendido)} no cartão, pelas taxas combinadas{fixosMes > 0 ? `, com ${brl(fixosMes)} de aluguel e conectividade das máquinas` : ""}. Vai pro DRE nos meses sem a taxa real lançada.
           </p>
         </div>

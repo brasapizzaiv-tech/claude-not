@@ -54,7 +54,7 @@ export function CardapioKern() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="Escolher a semana" className="flex min-w-0 gap-2 overflow-x-auto px-0.5 pb-1.5 [scrollbar-width:thin]">
           {c.semanas.map((s) => (
-            <button key={s.id} type="button" aria-pressed={s.id === atual.id} onClick={() => setEscolhida(s.id)} className="filtro shrink-0">{s.nome}<span className="text-[12.5px] font-normal opacity-80">{quando(s.id)}</span></button>
+            <button key={s.id} type="button" aria-pressed={s.id === atual.id} onClick={() => setEscolhida(s.id)} className="filtro shrink-0">{s.nome}<span className="text-xs font-normal opacity-80">{quando(s.id)}</span></button>
           ))}
         </div>
         <button type="button" className="btn-secundario text-sm" onClick={() => setAberto("semana")}>Trocar a semana que vale</button>

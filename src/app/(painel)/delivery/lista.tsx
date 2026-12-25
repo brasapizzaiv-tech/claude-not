@@ -121,7 +121,7 @@ export function ListaPedidos({
                       <span className="font-numero text-[15px] font-bold text-texto">#{p.numero ?? "—"}</span>
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-texto">{p.nome}</span>
-                        <span className="block truncate text-[12.5px] text-texto-suave">
+                        <span className="block truncate text-xs text-texto-suave">
                           {p.tipo === "retirada" ? "Retirada no balcão" : p.bairro || "—"}
                           {p.tipo === "entrega" && p.entregadorNome ? ` · ${p.entregadorNome}` : ""}
                           {p.agendado_para && p.status !== "entregue" && p.status !== "cancelado" ? ` · agendado ${hora(p.agendado_para)}` : ""}
@@ -244,7 +244,7 @@ function PainelPedido({ p, nowMs, proc, entregadores, avancar, irPara, trocarEnt
               <span className={`text-[13.5px] ${feita || atual ? "font-semibold" : "text-painel-foco-suave"}`}>
                 {e.nome}{atual ? <span className="sr-only"> (etapa atual)</span> : null}
               </span>
-              <span className="ml-auto font-numero text-[12.5px] text-painel-foco-suave">{feita ? hora(e.em) : "—"}</span>
+              <span className="ml-auto font-numero text-xs text-painel-foco-suave">{feita ? hora(e.em) : "—"}</span>
             </li>
           );
         })}

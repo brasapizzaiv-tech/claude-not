@@ -97,7 +97,7 @@ export default async function MeuPontoPage({ params, searchParams }: { params: P
       </nav>
 
       <section className="cartao-foco p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-painel-foco-rotulo">
+        <p className="text-xs font-semibold uppercase tracking-[0.1em] text-painel-foco-rotulo">
           {fechado ? `Fechado · ${periodo}` : `Até agora · ${periodo}`}
         </p>
         <p className="mt-1 font-numero text-[40px] font-bold leading-none tracking-apertada">{duracao(totais.trabalhado)}</p>

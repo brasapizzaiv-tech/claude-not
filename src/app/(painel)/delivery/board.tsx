@@ -547,7 +547,7 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
             ))}
           </div>
           <Link href="/delivery/novo" className="btn-principal text-sm" title="Tecla rápida: F9">
-            <Icone nome="novo" tamanho={16} /> Pedido por telefone <kbd className="rounded-[6px] border border-current/40 px-1 font-numero text-[11px] opacity-70">F9</kbd>
+            <Icone nome="novo" tamanho={16} /> Pedido por telefone <kbd className="rounded-[6px] border border-current/40 px-1 font-numero text-xs opacity-70">F9</kbd>
           </Link>
           {/* A engrenagem com as outras telas do delivery saiu: agora elas
               estão nas abas do topo (Etapa 3 dos menus, 29/11/2026). */}
