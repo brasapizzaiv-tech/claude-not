@@ -72,12 +72,15 @@ export function ContagemNotas({ valor, onChange, saldo, mostrarSaldo, lado, foco
     if (proximo) { proximo.focus(); proximo.select(); } else aoTerminar?.();
   }
 
+  // No fechamento o valor precisa caber inteiro ("10.000,00") e a quantidade é curta.
+  const colunas = grande ? { gridTemplateColumns: "3.75rem minmax(3.5rem, 0.7fr) minmax(5.25rem, 1fr)" } : undefined;
+
   const linha = (c: number, primeira: boolean) => {
     const k = String(c);
     const erro = invalido(c, rascunho);
     const nome = `${moedaOuNota(c)} de ${rotuloDen(c)}`;
     return (
-      <div key={c} className={`grid grid-cols-[4.5rem_1fr_1fr] items-center gap-2 ${grande ? "border-b border-borda py-1.5 baixa:py-0.5" : ""}`}>
+      <div key={c} className={`grid grid-cols-[4.5rem_1fr_1fr] items-center gap-2 ${grande ? "border-b border-borda py-1.5 baixa:py-0.5" : ""}`} style={colunas}>
         <span className={`whitespace-nowrap font-semibold text-texto ${grande ? "font-numero" : "text-sm"}`}>
           {rotuloDen(c)}
           {mostrarSaldo && <span className="block text-xs font-normal text-texto-fraco">tem {saldo?.[k] ?? 0}</span>}
@@ -103,7 +106,7 @@ export function ContagemNotas({ valor, onChange, saldo, mostrarSaldo, lado, foco
           onBlur={() => aoSairDoValor(c)}
           onKeyDown={(e) => aoTeclar(e, "valor")}
           placeholder="0,00"
-          className={grande ? `${CAMPO} min-h-12 text-lg font-bold baixa:min-h-11` : CAMPO}
+          className={grande ? `${CAMPO} min-h-12 font-bold baixa:min-h-11` : CAMPO}
         />
         {erro && <p role="alert" className="col-span-3 text-xs font-semibold text-urgente-texto">Esse valor não fecha em {moedaOuNota(c)} de {rotuloDen(c)}.</p>}
       </div>
@@ -112,17 +115,17 @@ export function ContagemNotas({ valor, onChange, saldo, mostrarSaldo, lado, foco
 
   const bloco = (titulo: string, lista: number[], primeiroBloco: boolean) => (
     <div className={grande ? "" : "space-y-1.5"}>
-      <div className="grid grid-cols-[4.5rem_1fr_1fr] gap-2">
+      <div className="grid grid-cols-[4.5rem_1fr_1fr] gap-2" style={colunas}>
         <span className="rotulo">{titulo}</span>
-        <span className="rotulo text-right">Quantidade</span>
-        <span className="rotulo text-right">Valor (R$)</span>
+        <span className="rotulo text-right">{grande ? "Qtd." : "Quantidade"}</span>
+        <span className="rotulo text-right">{grande ? "Valor" : "Valor (R$)"}</span>
       </div>
       {lista.map((c, i) => linha(c, primeiroBloco && i === 0))}
     </div>
   );
 
   return (
-    <div ref={caixa} className={lado ? `grid sm:grid-cols-2 ${grande ? "gap-x-8 gap-y-4 pr-2" : "gap-4"}` : "space-y-4"}>
+    <div ref={caixa} className={lado ? (grande ? "grid gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-1 min-[75rem]:grid-cols-2 min-[87.5rem]:gap-x-8" : "grid gap-4 sm:grid-cols-2") : "space-y-4"}>
       {bloco("Notas", DENOMINACOES.filter((c) => !ehMoeda(c)), true)}
       {bloco("Moedas", DENOMINACOES.filter(ehMoeda), false)}
     </div>

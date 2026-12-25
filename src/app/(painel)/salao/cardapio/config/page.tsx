@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { Enviar } from "@/components/enviar";
 import { salvarConfigPdv } from "../../actions";
+import { lerNotaDinheiro } from "@/lib/caixa-novo";
 
 export const metadata = { title: "Buffet, serviço e cupom" };
 
@@ -101,6 +102,15 @@ export default async function ConfigCardapioPage({ searchParams }: { searchParam
               </label>
               <input type="time" name="servico_inicio" aria-label="Início do serviço" defaultValue={config.servico_inicio || "18:00"} className="campo" />
             </div>
+            <label className="block">
+              <span className="mb-1 block text-sm text-texto-suave">Nota fiscal no dinheiro: o que já vem marcado no caixa</span>
+              <select name="caixa_nota_dinheiro" defaultValue={lerNotaDinheiro(config) ?? ""} className="campo w-full">
+                <option value="">Nada marcado: quem recebe escolhe sempre</option>
+                <option value="sem">Sem nota</option>
+                <option value="semcpf">Nota sem CPF</option>
+                <option value="cpf">Nota com CPF</option>
+              </select>
+            </label>
           </section>
 
           <section className="cartao space-y-3 p-5">

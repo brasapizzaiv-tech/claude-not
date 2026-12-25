@@ -24,7 +24,7 @@ type Pendencias = Awaited<ReturnType<typeof pendenciasDoFechamento>>;
 type Resultado = { contado: number; esperado: number; diferenca: number; resultado: "bateu" | "falta" | "sobra"; notas: Quantidades | null; total: number };
 
 const Linha = ({ nome, valor, forte }: { nome: string; valor: string; forte?: boolean }) => (
-  <p className={`flex min-h-8 items-center justify-between gap-3 text-sm ${forte ? "font-semibold text-texto" : "text-texto-suave"}`}><span className="min-w-0">{nome}</span><span className="shrink-0 font-numero font-semibold text-texto">{valor}</span></p>
+  <p className={`flex min-h-8 items-center justify-between gap-3 text-sm baixa:min-h-7 ${forte ? "font-semibold text-texto" : "text-texto-suave"}`}><span className="min-w-0">{nome}</span><span className="shrink-0 font-numero font-semibold text-texto">{valor}</span></p>
 );
 
 export function FecharCaixa({ caixa: aberto, pendencias, anteriores }: {
@@ -49,6 +49,9 @@ export function FecharCaixa({ caixa: aberto, pendencias, anteriores }: {
   const [erro, setErro] = useState<string | null>(null);
   const [feito, setFeito] = useState<Fechamento | null>(null);
   if (aberto && !feito && aberto.id !== caixa?.id) setCaixa(aberto);
+  // Muda a cada "Contar de novo": resposta atrasada de "Mostrar as vendas" não pode
+  // aparecer no meio de uma contagem nova.
+  const rodada = useRef(0);
   const terminei = useRef<HTMLDivElement>(null);
   const resultado = useRef<HTMLParagraphElement>(null);
 
@@ -76,11 +79,13 @@ export function FecharCaixa({ caixa: aberto, pendencias, anteriores }: {
       setTimeout(() => resultado.current?.focus(), 0);
     } catch { setErro("Sem conexão. A contagem continua aqui: tente de novo."); }
   }
-  function contarDeNovo() { setRes(null); setMov(null); setErro(null); }
+  function contarDeNovo() { rodada.current++; setRes(null); setMov(null); setErro(null); }
   async function verVendas() {
     if (!caixa) return;
+    const desta = rodada.current;
     try {
       const r = await vendasDepoisDeContar(caixa.id);
+      if (desta !== rodada.current) return;
       if (r.ok) setMov(r.mov); else void avisar(r.mensagem);
     } catch { void avisar("Sem conexão.", "Confira a internet e tente de novo."); }
   }
@@ -90,7 +95,7 @@ export function FecharCaixa({ caixa: aberto, pendencias, anteriores }: {
     setFechando(true);
     try {
       const r = await fecharDepoisDeContar(caixa.id, { total: res.total, notas: res.notas, esperado: res.esperado, obs });
-      if (!r.ok) { setErro(r.mensagem); if (r.contar) { setRes(null); setMov(null); } return; }
+      if (!r.ok) { setErro(r.mensagem); if (r.contar) { rodada.current++; setRes(null); setMov(null); } return; }
       setMov(r.mov);
       setFeito({
         caixaId: caixa.id, nome: caixa.nome, abertoHora: caixa.abertoHora, fechadoEm: new Date().toLocaleString("pt-BR", { timeZone: TZ }),
@@ -127,7 +132,7 @@ export function FecharCaixa({ caixa: aberto, pendencias, anteriores }: {
         {!feito && <p className="text-sm text-texto-suave">{turno} · aberto às {caixa.abertoHora.replace(":", "h")}</p>}
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[292px_minmax(0,1fr)_392px] baixa:gap-3">
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[232px_minmax(0,1fr)_340px] min-[87.5rem]:grid-cols-[292px_minmax(0,1fr)_392px] baixa:gap-3">
         {/* ---------- vendas (só depois de contar) ---------- */}
         <section aria-label="Vendas" className="cartao order-3 flex min-h-0 flex-col p-5 lg:order-1 baixa:p-4">
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -139,13 +144,13 @@ export function FecharCaixa({ caixa: aberto, pendencias, anteriores }: {
               </>
             ) : (
               <>
-                <p className="numero-grande mt-2 text-[34px] text-texto">{brl(mov.totalVendas)}</p>
+                <p className="numero-grande mt-2 text-[34px] text-texto baixa:mt-1 baixa:text-[28px]">{brl(mov.totalVendas)}</p>
                 <div className="mt-2">
                   {mov.vendasPorForma.map(([f, v]) => <Linha key={f} nome={f} valor={brl(v)} />)}
                   {mov.semDinheiro.map(([f, v]) => <Linha key={`s${f}`} nome={`${f} (sem dinheiro, fora do total)`} valor={brl(v)} />)}
                   {mov.recebidoFiado >= 0.01 && <p className="text-xs text-texto-suave">Inclui {brl(mov.recebidoFiado)} de fiado recebido.</p>}
                 </div>
-                <h3 className="mt-4 border-t border-borda pt-4 font-numero font-bold text-texto">Movimento em dinheiro</h3>
+                <h3 className="mt-4 border-t border-borda pt-4 baixa:mt-2 baixa:pt-2 font-numero font-bold text-texto">Movimento em dinheiro</h3>
                 <Linha nome="Troco inicial" valor={brl(mov.saldoInicial)} />
                 <Linha nome="Vendas em dinheiro" valor={brl(mov.vendasDinheiro)} />
                 {mov.suprimentos > 0 && <Linha nome="Entradas" valor={brl(mov.suprimentos)} />}
@@ -222,7 +227,13 @@ export function FecharCaixa({ caixa: aberto, pendencias, anteriores }: {
         {/* ---------- resultado e fechar ---------- */}
         <section aria-label="Resultado" className="cartao-foco order-2 flex min-h-0 flex-col p-5 lg:order-3 baixa:p-4" style={{ "--foco": "var(--painel-foco-texto)" } as React.CSSProperties}>
           <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-            {!res ? (
+            {qtdPend > 0 && !feito ? (
+              <>
+                <p className="rotulo !text-painel-foco-rotulo">Falta receber</p>
+                <p className="numero-grande mt-1 text-[48px] baixa:text-[40px]">{qtdPend} {qtdPend === 1 ? "conta" : "contas"}</p>
+                <p className="mt-3 text-painel-foco-suave">Depois de receber a última, a contagem da gaveta abre aqui.</p>
+              </>
+            ) : !res ? (
               <>
                 <p className="rotulo !text-painel-foco-rotulo">Contado até agora</p>
                 <p className="numero-grande mt-1 text-[48px] baixa:text-[40px]">{brl(contado)}</p>

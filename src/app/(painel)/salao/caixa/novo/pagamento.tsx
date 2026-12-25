@@ -64,7 +64,7 @@ export function Pagamento({ p, f, aVista, outras, verOutras, setVerOutras, divid
     c.desc > 0.005 && `${convenio ? rotuloConvenio(convenio) : "desconto"} de ${brl(c.desc)}`,
     forma && T.dinheiro(forma) && total < c.total - 0.005 && !p.funcLigado && `5% de desconto no dinheiro: ${brl(c.total - total)}`,
     c.descDinheiro > 0.005 && `5% no dinheiro: ${brl(c.descDinheiro)}`,
-    p.funcLigado && "desconto de funcionário",
+    p.funcLigado && (forma ? "desconto de funcionário" : "o desconto de funcionário entra quando escolher a forma"),
     acr > 0.005 && `acréscimo de ${brl(acr)}`,
     servPercent > 0 && (comServico ? `serviço de ${servPercent}% incluso` : `sem os ${servPercent}% de serviço`),
   ].filter(Boolean).join(" · ");

@@ -61,38 +61,46 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
 - Mesmo com o caixa fechado dá para consultar: Movimentações, Fechamentos, Cartões (TEF), Pix recebidos, Fiado de clientes e Vales-presente.
 
 ### Receber uma comanda
-1. No campo "Digite o nº, a mesa, ou passe o leitor no QR do cupom…" escolha a comanda (dá para somar várias na mesma conta).
-2. Para fiado, "Vincular Cliente" e busque por nome ou CPF/CNPJ.
-3. Na coluna "Consumo", toque no "+" de cada item ou em "Pagar tudo"; vai para o "Resumo de Pagamento". Ali os itens iguais aparecem somados numa linha só, mesmo vindo de comandas diferentes ("17× Cerveja"); o "−" tira um e o ✕ tira todos. Item que já foi pago em parte fica numa linha separada.
-   - "Pagar parte": divide o que falta por 2 a 12 pessoas (mesa maior: digite o número no campo "mais", ao lado do 12) ou por um valor digitado; cada parte escolhe "Considerar a taxa de serviço"; depois "Pagar esta parte". A comanda fica aberta com o resto.
-   - Ícone de dividir: parte um item em 2 a 50 partes (numa linha "17× Rodízio" a sugestão já vem 17, um pra cada pessoa). Ícone de presente: **cortesia do item** (ex.: o rodízio do aniversariante). Numa linha com vários ele pergunta quantos são cortesia (vem 1) e o motivo (vem "Aniversário"); a unidade sai da conta como Cortesia, sem valor e sem os 10%, fica registrada em Cortesias e vales-presente, e os outros continuam na conta pra pagar junto ou dividir. Lixeira: exclui o item da comanda (pede motivo). "✕": tira desta conta, mas continua na comanda.
-   - "Inserir produto" acrescenta um produto avulso. "Cobrar serviço (10%)" liga ou desliga o serviço neste pagamento.
-4. Enter (ou o botão) abre a tela "Pagamento", que é a mesma no caixa do salão, no PDV balcão e no pedido do delivery. No alto ficam os descontos de um toque: o botão de cada convênio (ex.: "MBRF 10%") e "Funcionário" (30% em dinheiro ou Compra da equipe, 20% em cartão ou Pix, em UM item, que vem o mais caro e pode ser trocado). Depois: "Desconto" (R$ ou %), "Acréscimo (R$)", "5% no dinheiro (só no consumo)", que no salão vem ligado e pode ser desligado, e "Dividir por" (mostra quanto dá por pessoa). Convênio, Funcionário e desconto digitado não somam: vale um de cada vez, e convênio e Funcionário desligam os 5% do dinheiro.
-5. Em "Adicionar pagamento" escolha a forma (cada uma tem letra de atalho). O que falta vem preenchido. Lance várias formas até "Falta pagar" zerar.
-   - **Dinheiro:** clique nas cédulas (Shift soma); o troco é calculado.
-   - **Cartão:** "Passar no cartão" (crédito parcela; débito Banrisul pode ser pré-datado ou parcelado). Maquininha avulsa: "Lançar sem passar no pinpad" e escolha a bandeira.
-   - **Pix:** "Gerar QR Code Pix" e mostre o QR; entra sozinho. Banco sem resposta e cliente com comprovante: "Vi que caiu, confirmar". Pela maquininha: "Mostrar QR na maquininha".
+A tela tem três colunas: comandas abertas, consumo e pagamento. No celular é uma de cada vez. A lista das comandas não mostra valor, porque o cliente vê a tela, e se atualiza sozinha.
+1. Escolha a comanda: toque na lista, digite o número ou a mesa em "Comanda, mesa ou QR" e tecle Enter, ou passe o leitor no QR do cupom. Quem pediu a conta aparece primeiro, com a etiqueta "conta"; o filtro "Pediu a conta" mostra só essas. Depois de receber, o campo já fica pronto para a próxima.
+   - *Mais de uma comanda na mesma conta:* "Juntar comanda" e toque nas outras; toque em "Pronto". O leitor de QR também soma.
+2. Confira o consumo. No "⋯" de cada item:
+   - "Dividir": parte o item em 2 a 50 partes.
+   - "Cortesia": **cortesia do item** (ex.: o rodízio do aniversariante). Numa linha com vários ele pergunta quantos são cortesia (vem 1) e o motivo (vem "Aniversário"); a unidade sai da conta sem valor e sem os 10%, e fica registrada em Cortesias.
+   - "Excluir item": tira da comanda (pede motivo).
+   - "Inserir produto" acrescenta um produto avulso. "Pagar só alguns itens" mostra caixinhas: marque o que a pessoa vai pagar; o resto continua na comanda.
+   - A chave do serviço, ao lado do valor dos 10%, liga ou desliga o serviço neste pagamento.
+   - "Dividir a conta": divide o que falta por 2 a 12 pessoas (mesa maior: digite no campo "mais") ou por um valor digitado; depois "Pagar esta parte". A comanda fica aberta com o resto, e aparece "Já pago antes".
+   - "Desconto": convênio (ex.: "MBRF 10%"), "Funcionário" (30% em dinheiro ou Compra da equipe, 20% em cartão ou Pix, em UM item, que vem o mais caro e pode ser trocado), desconto em R$ ou %, "Acréscimo (R$)" e "5% no dinheiro (só no consumo)", que vem ligado. Convênio, Funcionário e desconto digitado não somam: vale um de cada vez, e convênio e Funcionário desligam os 5% do dinheiro.
+   - "Vincular cliente": busque por nome ou CPF/CNPJ (precisa para o fiado).
+3. Escolha a forma, no botão ou pela letra ao lado dele. As mais usadas ficam à vista e o resto em "Outras".
+   - **Dinheiro:** "Certo", um dos dois valores redondos ou "Outro" para digitar. O troco aparece grande.
+   - **Crédito, Débito, Vale e Pix na máquina:** o botão manda para o pinpad; aprovou, a conta fecha sozinha. Usou outra maquininha: "Já passou em outra maquininha".
+   - **Pix:** "Gerar QR do Pix"; pagou, fecha sozinha. Cliente com comprovante e banco sem resposta: "Vi que caiu, confirmar".
+   - **Duas formas na mesma conta:** "Outras" → "Duas ou mais formas", escolha a primeira, digite quanto, lance, e depois a segunda.
    - **Saldo cliente:** precisa do cliente vinculado; respeita o limite de crédito.
    - **Compra da equipe:** escolha o funcionário; vai para Compras internas.
-   - **Vale-presente:** digite o código e "Conferir". Vale antigo de papel: "Vale antigo, sem código" e escreva o número no motivo. Vale de item (aparece "vale: 1 rodízio…" no lugar do saldo): o campo do valor fica vazio; digite quanto esse item custa nesta conta. Ele vale uma vez só.
+   - **Vale-presente:** digite o código e "Conferir". Vale antigo de papel: "Vale antigo, sem código" e escreva o número no motivo. Vale de item (aparece "vale: 1 rodízio…" no lugar do saldo): digite quanto esse item custa nesta conta. Ele vale uma vez só.
    - **Cortesia:** fecha sem entrar dinheiro; motivo obrigatório.
-6. Clique em "Finalizar" (mostra o valor). Se a conta tem cartão ou Pix da maquininha e o valor fechou, ela finaliza sozinha, sem o botão.
-7. A tela pergunta "O cliente quer nota fiscal?": "Sim, com CPF/CNPJ" (imprime), "Com CPF/CNPJ, sem imprimir" (a nota sai com o CPF, mas sem papel), "Sim, sem CPF" (imprime) ou "Não precisa". Também tem "Imprimir recibo (sem valor fiscal)".
+4. Em "Nota fiscal", escolha "Sem nota", "Sem CPF" ou "Com CPF" (abre o campo do documento). Com a nota automática ligada, no Pix e no cartão já vem "Automática": sai sozinha em alguns minutos, sem papel. No dinheiro a pessoa precisa escolher; o que vem marcado muda em Cardápio → Configurações, "Nota fiscal no dinheiro".
+5. O botão laranja muda conforme a forma ("Receber R$ …", "Passar no crédito", "Gerar QR do Pix"). Enter faz o mesmo. Depois aparece "Recebido", com o troco e "Imprimir recibo (sem valor fiscal)".
+
+**Caixa antigo:** o botão "Caixa antigo", no alto, volta para a tela de antes só naquele computador. Lá, "Usar o caixa novo" volta para a nova. Nela o caminho é: escolher a comanda, "Pagar tudo" (ou "+" em cada item), "Receber", escolher a forma, "Salvar" e "Finalizar". A tela "Pagamento" com "Finalizar" continua a mesma no PDV balcão e no pedido do delivery.
 
 ### Outras tarefas do caixa
-- *Juntar comandas da mesma pessoa:* "Juntar em uma só" junta tudo na de menor número e pergunta como cobrar o buffet (livre de hoje, somar os pesos ou o valor de uma delas).
-- *Virar livre:* no chip da comanda pesada, "Virar livre" troca o peso pelo buffet livre do dia.
-- *Entrada ou saída de dinheiro:* "Movimentar caixa" → "+ Entrada" (suprimento/troco) ou "− Saída" (sangria/pagamento). Na saída escolha "Vai para o cofre" ou "É um pagamento" (pede a categoria, que vai pro financeiro como despesa paga). Preencha valor e "Motivo" (para quem foi) e clique em "Lançar entrada" / "Lançar saída". O acerto semanal dos funcionários é na tela Semana e 10%, não aqui. Se alguém recebeu a semana por uma saída do caixa, ligue depois a semana a essa saída em Semana e 10% → "Já foi pago" (não lance de novo).
-- *Resumo do caixa:* toque para ver saldo anterior, vendas por forma, suprimentos, sangrias, total recebido, dinheiro no caixa e contas fechadas sem dinheiro.
-- *NFC-e automática:* o botão "NFC-e automática (Pix/cartão): ligada/desligada". Só funciona com o fiscal em produção. Dinheiro continua manual.
-- *Fila da nota automática:* contas em Pix, cartão ou vale aparecem no topo com "sai em…". Nesse tempo dá para digitar CPF/CNPJ e "Emitir e imprimir", ou "Emitir sem imprimir" (a nota sai na hora, sem papel), ou "Sem nota". Passado o prazo a nota sai sozinha, sem imprimir, e a linha some (reimprimir: Notas fiscais).
+- *Juntar comandas da mesma pessoa:* com as comandas na mesma conta, "Juntar em uma só" junta tudo na de menor número e pergunta como cobrar o buffet (livre de hoje, somar os pesos ou o valor de uma delas).
+- *Virar livre:* ao lado do número da comanda pesada, "Virar livre" troca o peso pelo buffet livre do dia.
+- *Entrada ou saída de dinheiro:* "Entrada ou saída" → "+ Entrada" (suprimento/troco) ou "− Saída" (sangria/pagamento). Na saída escolha "Vai para o cofre" ou "É um pagamento" (pede a categoria, que vai pro financeiro como despesa paga). Preencha valor e "Motivo" (para quem foi) e clique em "Lançar entrada" / "Lançar saída". O acerto semanal dos funcionários é na tela Semana e 10%, não aqui. Se alguém recebeu a semana por uma saída do caixa, ligue depois a semana a essa saída em Semana e 10% → "Já foi pago" (não lance de novo).
+- *Resumo do caixa:* "Resumo", no alto: saldo anterior, vendas por forma, suprimentos, sangrias, total recebido e dinheiro no caixa. Com o caixa aberto, só o dono e quem tem o Financeiro veem esses valores (também no Início e em Movimentações), porque a gaveta é contada sem saber quanto deveria ter.
+- *NFC-e automática:* a chave "Nota automática", no alto (Pix e cartão). Só funciona com o fiscal em produção. Dinheiro continua manual.
+- *Fila da nota automática:* contas em Pix, cartão ou vale ficam em "Notas saindo", no alto, com "sai em…". Nesse tempo dá para digitar CPF/CNPJ e "Emitir e imprimir", ou "Emitir sem imprimir" (a nota sai na hora, sem papel), ou "Sem nota". Passado o prazo a nota sai sozinha, sem imprimir, e a linha some (reimprimir: Notas fiscais).
 
 ### Fechar o caixa (Fechamento Z)
-1. Clique em "Fechar caixa (Z)".
-2. Confira o resumo (saldo inicial, suprimentos, sangrias, total de vendas e "Dinheiro esperado na gaveta").
-3. Conte a gaveta: "Nota por nota" (a contagem vai pronta para o Cofre) ou "Só o total" em "Dinheiro contado (R$)".
-4. A tela mostra "✓ Caixa bateu certinho", "Sobra de…" ou "Falta…". Se quiser, escreva uma "Observação (opcional)".
-5. Clique em "Fechar e imprimir Z" e confirme. O cupom sai na impressora marcada para NFC-e.
+1. Clique em "Fechar caixa". Se houver comanda ou entrega sem receber, a tela lista cada uma com "Receber" e não deixa contar ainda.
+2. Conte a gaveta, com o troco junto: digite a quantidade de cada nota e moeda (Enter desce para a próxima; a contagem vai pronta para o Cofre) ou use "Digitar só o total". A tela não mostra quanto deveria ter: é uma contagem às cegas.
+3. "Terminei de contar". Aí aparece "Bateu certinho", "Falta na gaveta" ou "Sobra na gaveta", com o esperado e o contado. "Mostrar as vendas" abre as vendas por forma e o movimento em dinheiro.
+4. Não bateu? "Contar de novo". Cada contagem fica registrada com hora e pessoa. Em "O que aconteceu?" dá para explicar a diferença.
+5. "Fechar e imprimir". O resumo sai na impressora marcada para NFC-e e a confirmação fica na tela, com "Imprimir de novo", até tocar em "Concluir".
 
 **Regras e avisos do caixa**
 - "O caixa está fechado. Abra o caixa antes de receber."
@@ -106,14 +114,15 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
 - Com pagamento da maquininha aprovado na conta, não dá para excluir nem dividir item: finalize ou tire o pagamento da lista antes.
 - "Recebido na maquininha sem conta": o cliente pagou no pinpad mas a venda não foi lançada. A linha mostra em qual comanda foi cobrado; se a conta aberta for outra, a tela pergunta antes de usar. Se for desta conta, "Usar nesta conta"; se já resolveu à mão, "Já resolvido"; se não é de nenhuma, cancele em Cartões (TEF) para devolver.
 - Se a conexão cair ao gravar, o cartão é desfeito ("passe de novo quando a conexão voltar"). Cartão já confirmado no pinpad fica em Cartões (TEF) para cancelar lá.
+- "Entrou ou saiu dinheiro deste caixa depois da contagem": alguém recebeu ou lançou uma saída enquanto o caixa era fechado. Conte de novo.
 - "Este caixa já foi fechado. Recarregue a tela do caixa...": a aba estava aberta de antes do fechamento.
 - "Nenhuma impressora marcada pra NFC-e na Central de Impressões": marque uma na Central de impressões.
 
 ### Movimentações (/salao/caixa/movimentos)
-Lista tudo o que entrou e saiu do caixa aberto (ou do último caixa, se nenhum estiver aberto), com totais de vendas, suprimentos e sangrias, e a lista "Caixas anteriores". Em cada venda, "ver pagamento" abre o "Recebimento": como foi pago (com dados do cartão quando passou no pinpad) e o que tinha em cada comanda, com o link "abrir a comanda →".
+Lista tudo o que entrou e saiu do caixa aberto (ou do último caixa, se nenhum estiver aberto), com totais de vendas, suprimentos e sangrias (com o caixa aberto, só para o dono e o Financeiro), e a lista "Caixas anteriores". Em cada venda, "ver pagamento" abre o "Recebimento": como foi pago (com dados do cartão quando passou no pinpad) e o que tinha em cada comanda, com o link "abrir a comanda →".
 
 ### Fechamentos (/salao/caixa/fechamentos)
-Caixas fechados por período, cada dia em duas linhas (almoço e noite, pelo horário em que o caixa abriu): vendas, dinheiro, cartões, Pix, outros, comandas e ticket, sangrias e "Esperado × contado". Escolha as datas e clique em "Ver". Tem os cartões "Almoço no período", "Noite no período" e "Quebra de caixa (dinheiro)". Em cada linha: "detalhe" (movimentações daquele caixa) e "reimprimir Z".
+Caixas fechados por período, cada dia em duas linhas (almoço e noite, pelo horário em que o caixa abriu): vendas, dinheiro, cartões, Pix, outros, comandas e ticket, sangrias e "Esperado × contado". Escolha as datas e clique em "Ver". Tem os cartões "Almoço no período", "Noite no período" e "Quebra de caixa (dinheiro)". Se a gaveta foi contada mais de uma vez, aparece "contado 2 vezes" com cada contagem. O caixa ainda aberto só aparece para o dono e o Financeiro. Em cada linha: "detalhe" (movimentações daquele caixa) e "reimprimir Z".
 
 ### Cartões (TEF) (/salao/caixa/tef)
 Tudo o que passou no pinpad por período, inclusive recusas (com a mensagem para a assistência). Busca por NSU, autorização, final do cartão, bandeira ou valor; resumo por bandeira e por rede.

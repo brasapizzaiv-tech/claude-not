@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { servicoAgora } from "./util";
 import { somarMovimento } from "@/lib/caixa-fechamento";
+import { lerNotaDinheiro } from "@/lib/caixa-novo";
 import { aplicarParte, DIVIDIR_MAX, faltasDaComanda, r2, servicoCobrado } from "@/lib/comanda-parte";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { conferirFormasEspeciais, lancarFormasEspeciais } from "@/lib/pagamento-especial";
@@ -61,6 +62,8 @@ export async function salvarConfigPdv(formData: FormData) {
     { chave: "servico_percent", valor: String(valorNum(formData.get("servico_percent"))) },
     { chave: "servico_so_noite", valor: formData.get("servico_so_noite") === "on" ? "1" : "0" },
     { chave: "servico_inicio", valor: (formData.get("servico_inicio") as string) || "18:00" },
+    // Só grava uma das opções conhecidas; qualquer outra coisa = nada marcado.
+    { chave: "caixa_nota_dinheiro", valor: lerNotaDinheiro({ caixa_nota_dinheiro: String(formData.get("caixa_nota_dinheiro") ?? "") }) ?? "" },
     { chave: "cupom_endereco", valor: ((formData.get("cupom_endereco") as string) || "").trim() },
     { chave: "cupom_telefone", valor: ((formData.get("cupom_telefone") as string) || "").trim() },
     { chave: "cupom_msg", valor: ((formData.get("cupom_msg") as string) || "").trim() },

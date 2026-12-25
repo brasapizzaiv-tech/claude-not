@@ -32,7 +32,7 @@ const temJanela = () => !!document.querySelector('[role="dialog"], [role="alertd
 const telaLarga = () => window.matchMedia("(min-width: 1024px)").matches;
 
 type Passo = "comanda" | "consumo" | "pagamento";
-type Ultimo = { id: number; total: number; troco: number; contas: string; nota: "auto" | "sem" | "emitindo" | "ok"; notaTexto: string };
+type Ultimo = { id: number; total: number; troco: number; contas: string; nota: "auto" | "sem" | "emitindo" | "ok"; notaTexto: string; ficouResto: boolean };
 type NotaComProblema = { id: number; contas: string; erro: string; feito: RecebimentoFeito; doc: string; papel: boolean };
 
 export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, menu, pixAtivo, nfceAuto, notaDinheiro, colaboradores, convenios, pendentes, agoraInicial, titulo, botoes, resumo, aviso }: {
@@ -173,15 +173,15 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
     const feito = conta.contaRecebida(dados);
     const id = ++contador.current;
     const vaiEmitir = !!feito && (nota === "semcpf" || nota === "cpf");
-    setUltimo({ id, total: dados.total, troco: dados.troco, contas, nota: vaiEmitir ? "emitindo" : nota === "auto" ? "auto" : "sem", notaTexto: vaiEmitir ? "Emitindo a nota…" : nota === "auto" ? "A nota sai sozinha em alguns minutos." : "Sem nota." });
+    const sobrou = Object.entries(marcas).filter(([, m]) => !m.inteira).map(([k]) => k);
+    setUltimo({ id, ficouResto: sobrou.length > 0, total: dados.total, troco: dados.troco, contas, nota: vaiEmitir ? "emitindo" : nota === "auto" ? "auto" : "sem", notaTexto: vaiEmitir ? "Emitindo a nota…" : nota === "auto" ? "A nota sai sozinha em alguns minutos." : "Sem nota." });
     if (feito && vaiEmitir) void emitir(feito, id, contas, nota === "cpf" ? doc : "", papel);
     setRecebidas((r) => ({ ...r, ...marcas }));
     // Se a lista demorar a voltar do servidor, solta de novo (o servidor recusa receber duas vezes).
     setTimeout(() => setRecebidas((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !(k in marcas)))), 20000);
     limparTudo();
-    const sobrou = Object.entries(marcas).filter(([, m]) => !m.inteira).map(([k]) => k);
     setSel(new Set(sobrou));
-    setPasso(sobrou.length > 0 ? "consumo" : "comanda");
+    setPasso(sobrou.length > 0 ? "pagamento" : "comanda");
     // Ficou resto na comanda: o foco fica no pagamento (as letras valem). Senão, volta pra busca.
     if (telaLarga()) setTimeout(() => (sobrou.length > 0 ? painelRef : buscaRef).current?.focus({ preventScroll: true }), 0);
   }
@@ -355,6 +355,9 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
   }, [router]);
   useEffect(() => { if (telaLarga() && !autoAbrir) buscaRef.current?.focus(); }, [autoAbrir]);
 
+  // No celular cada passo ocupa a tela: começa sempre do alto.
+  useEffect(() => { if (!telaLarga()) document.getElementById("conteudo")?.scrollTo(0, 0); }, [passo]);
+
   const { aVista, outras } = separarFormas(formas);
   const notasComErro = pendentes.filter((x) => x.status === "erro").length;
   const coluna = (qual: Passo) => `${passo === qual ? "flex" : "hidden"} min-h-0 flex-col lg:flex`;
@@ -425,6 +428,15 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
                 {reciboPronto ?? <p className="text-sm text-painel-foco-suave">O total e as formas de pagamento aparecem aqui.</p>}
               </div>
             ) : (
+              <>
+              {/* Pagou uma parte e ficou resto: o troco e o recibo desta parte aparecem até escolher a próxima forma. */}
+              {ultimo?.ficouResto && !forma && p.pagos.length === 0 && (
+                <div role="status" className="mb-3 shrink-0 rounded-controle bg-painel-foco-texto/10 px-3 py-2">
+                  <p className="flex items-center justify-between gap-3 text-sm"><span>Recebido · {ultimo.contas}</span><span className="font-numero font-bold">{brl(ultimo.total)}</span></p>
+                  {ultimo.troco > 0.005 && <p className="flex items-baseline justify-between"><span className="text-sm">Troco</span><span className="numero-grande text-[28px] text-[color:var(--painel-foco-ok)]">{brl(ultimo.troco)}</span></p>}
+                  <p className="flex items-center justify-between gap-2 text-xs text-painel-foco-suave"><span>{ultimo.notaTexto}</span><button type="button" onClick={imprimirRecibo} className="btn-foco !min-h-11 !px-3 text-xs"><Icone nome="cupom" tamanho={14} /> Recibo</button></p>
+                </div>
+              )}
               <Pagamento
                 p={p} f={f} aVista={aVista} outras={outras} verOutras={verOutras} setVerOutras={setVerOutras} dividindo={dividindo} setDividindo={setDividindo}
                 outro={outro} setOutro={setOutro} aoDigitarValor={digitarValor} trocarForma={(n) => { void trocarForma(n); }}
@@ -433,6 +445,7 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
                 colaboradores={colaboradores} fiado={conta.fiadoCli} servPercent={servPercent} comServico={conta.servFrac > 0}
                 aoVoltar={() => setPasso("consumo")} verObs={verObs} setVerObs={setVerObs}
               />
+              </>
             )}
           </section>
         </div>

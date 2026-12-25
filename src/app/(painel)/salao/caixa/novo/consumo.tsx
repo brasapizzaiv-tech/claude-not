@@ -201,7 +201,7 @@ export function Consumo({ conta, servPercent, agora, parado, motivoParado, trava
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <button type="button" onClick={() => abrirJanela("dividir")} disabled={parado || linhas.length === 0} title={dica} className="btn-secundario !px-2 text-sm">Dividir a conta</button>
           <button type="button" onClick={() => abrirJanela("desconto")} disabled={travado} className="btn-secundario !px-2 text-sm">{temDesconto && <Icone nome="ok" tamanho={15} />} Desconto</button>
-          <button type="button" onClick={() => abrirJanela("cliente")} disabled={travado} className="btn-secundario col-span-2 !px-2 text-sm sm:col-span-1">
+          <button type="button" onClick={() => abrirJanela("cliente")} disabled={travado} className="btn-secundario col-span-2 !px-1 text-sm sm:col-span-1 baixa:text-mini">
             <span className="truncate">{conta.clienteSel ? conta.clienteSel.nome : "Vincular cliente"}</span>
           </button>
         </div>
