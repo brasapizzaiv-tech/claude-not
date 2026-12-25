@@ -73,9 +73,7 @@ export function SaladasDoDia({ dia, dow, base, marcadas, padrao }: { dia: string
   }
 
   const chip = (on: boolean) =>
-    `rounded-full border px-3 py-1.5 text-sm font-medium transition ${
-      on ? "border-ok-texto bg-texto text-fundo" : "border-borda-forte bg-painel-cartao text-texto-suave hover:border-borda-forte   "
-    }`;
+    `filtro ${on ? "filtro-ativo" : ""}`;
 
   return (
     <div>
@@ -139,11 +137,11 @@ export function SaladasDoDia({ dia, dow, base, marcadas, padrao }: { dia: string
               {CATEGORIAS_SALADA.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
-          <button type="button" onClick={adicionar} disabled={proc || novo.trim().length < 2} className="rounded-controle border border-borda-forte px-3 py-2 text-sm font-semibold disabled:opacity-40">
+          <button type="button" onClick={adicionar} disabled={proc || novo.trim().length < 2} className="btn-mini">
             Adicionar
           </button>
           <div className="flex-1" />
-          <button type="button" onClick={salvarPadrao} disabled={proc || !sujo} className="rounded-controle border border-ok-texto px-3 py-2 text-sm font-semibold text-ok-texto disabled:opacity-40">
+          <button type="button" onClick={salvarPadrao} disabled={proc || !sujo} className="btn-mini text-ok-texto">
             Gravar como padrão de {DIA_NOME[dow]}
           </button>
           <button type="button" onClick={salvar} disabled={proc || !sujo} className="btn-principal min-h-11 px-4 text-sm">

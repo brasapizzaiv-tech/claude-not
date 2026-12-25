@@ -195,9 +195,9 @@ export function FolgaApp({
                 <>
                   <p className="mt-3 text-xs text-texto-fraco">Você trabalha nos dois turnos nesse dia. De qual quer folga?</p>
                   <div className="mt-1 flex flex-wrap gap-2">
-                    <button onClick={() => setTurno("")} className={`rounded-controle px-3 py-1.5 text-sm ${turno === "" ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte"}`}>Dia inteiro</button>
+                    <button onClick={() => setTurno("")} aria-pressed={turno === ""} className="filtro">Dia inteiro</button>
                     {postosSel.map((p) => (
-                      <button key={p.grupo} onClick={() => setTurno(p.grupo)} className={`rounded-controle px-3 py-1.5 text-sm ${turno === p.grupo ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte"}`}>
+                      <button key={p.grupo} onClick={() => setTurno(p.grupo)} aria-pressed={turno === p.grupo} className="filtro">
                         {GRUPOS[p.grupo].nome} ({TURNO[p.grupo]})
                       </button>
                     ))}

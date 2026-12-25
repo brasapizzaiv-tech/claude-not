@@ -26,7 +26,7 @@ type SetorMini = { id: string; nome: string; cor: string | null };
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const inputCls = "campo";
-const btnSec = "rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave  ";
+const btnSec = "btn-mini";
 
 // Prazos rápidos + data escolhida.
 const PRAZOS = [
@@ -122,7 +122,7 @@ export function RevisaoClient({
                 </div>
                 <div className="flex gap-1.5">
                   <button onClick={() => setAberta(abertaAgora ? null : l.modelo.id)} className={btnSec}>{abertaAgora ? "fechar" : "ver itens"}</button>
-                  <button onClick={() => setApontando({ lista: l, item: null })} className="rounded-controle border border-aviso-texto/40 px-3 py-1.5 text-xs font-semibold text-aviso-texto hover:bg-aviso-fundo">
+                  <button onClick={() => setApontando({ lista: l, item: null })} className="btn-mini text-aviso-texto">
                     Apontar correção
                   </button>
                 </div>
@@ -136,7 +136,7 @@ export function RevisaoClient({
                       <button
                         key={item.id}
                         onClick={() => setApontando({ lista: l, item })}
-                        className="shrink-0 rounded-controle border border-aviso-texto/40 px-2 py-1 text-mini font-medium text-aviso-texto hover:bg-aviso-fundo"
+                        className="btn-mini text-aviso-texto shrink-0"
                       >
                         Apontar
                       </button>
@@ -177,7 +177,7 @@ export function RevisaoClient({
                   <button
                     key={p.rotulo}
                     onClick={() => { setPrazoDias(p.dias); setPrazoData(""); }}
-                    className={`rounded-full border px-3 py-1 text-xs font-medium ${!prazoData && prazoDias === p.dias ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria" : "border-borda-forte text-texto-suave  "}`}
+                    aria-pressed={!prazoData && prazoDias === p.dias} className="filtro"
                   >
                     {p.rotulo}
                   </button>
@@ -219,7 +219,7 @@ export function RevisaoClient({
                   {a.publicado_por ? ` · ${a.publicado_por}` : ""}
                   {a.publicado_em ? ` ${quando(a.publicado_em)}` : ""}
                 </span>
-                <button onClick={() => agir(() => resolverApontamentoPainel(a.id), "Marcado como resolvido — saiu da TV.")} disabled={proc} className="rounded-controle border border-ok-texto/40 px-2 py-1 text-xs font-medium text-ok-texto">
+                <button onClick={() => agir(() => resolverApontamentoPainel(a.id), "Marcado como resolvido — saiu da TV.")} disabled={proc} className="btn-mini text-ok-texto">
                   ✓ Resolvido
                 </button>
                 <button onClick={() => agir(() => tirarApontamentoDaTv(a.id), "Tirado da TV.")} disabled={proc} className="btn-mini">Tirar da TV</button>
@@ -297,7 +297,7 @@ function ApontarModal({
                   key={p.rotulo}
                   type="button"
                   onClick={() => { setPrazo(p.dias); setPrazoData(""); }}
-                  className={`rounded-full border px-2.5 py-1 text-xs font-medium ${!prazoData && prazo === p.dias ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria" : "border-borda-forte text-texto-suave  "}`}
+                  aria-pressed={!prazoData && prazo === p.dias} className="filtro"
                 >
                   {p.rotulo}
                 </button>
@@ -317,7 +317,7 @@ function ApontarModal({
           </label>
         )}
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-controle border border-borda-forte px-4 py-2 text-sm">Cancelar</button>
+          <button onClick={onClose} className="btn-mini">Cancelar</button>
           <button
             onClick={() => onSalvar({
               data_ref: dia, texto, setor_id: setorId || null,

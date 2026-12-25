@@ -24,7 +24,7 @@ export function EntradaEntrega() {
 
   function entrar() {
     const m = valor.trim().match(/([0-9a-f]{16,64})\s*$/i);
-    if (!m) { setErro("Cole o link que a Brasa te mandou (ou só o código do final dele)."); return; }
+    if (!m) { setErro("Cole o link que o restaurante te mandou (ou só o código do final dele)."); return; }
     try { localStorage.setItem(CHAVE, m[1]); } catch { /* sem storage */ }
     window.location.replace(`/entrega/${m[1]}`);
   }

@@ -243,7 +243,7 @@ function Ligador({ fichaId, itemId, sugestao, fechar, rodar }: { fichaId: string
     }, 250);
     return () => { vivo = false; clearTimeout(t); };
   }, [q, tipo, fichaId]);
-  const aba = (on: boolean) => `min-h-11 rounded-full px-4 text-sm font-semibold ${on ? "bg-texto text-painel-fundo" : "bg-painel-cartao text-texto"}`;
+  const aba = (on: boolean) => `filtro ${on ? "filtro-ativo" : ""}`;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">

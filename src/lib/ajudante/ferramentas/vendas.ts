@@ -1,6 +1,7 @@
 // Ferramentas do Ajudante: VENDAS E FATURAMENTO. Cada uma refaz a MESMA conta
 // de uma tela do painel (ver o comentário de cada uma), só que devolvendo um
 // resumo pequeno pra IA. Só leitura, cliente da sessão (o RLS prende na empresa).
+import { NOME_ETAPA } from "@/lib/etapas-delivery";
 import { faturamentoPorDia, notasPorDia, somarFaturamento } from "@/lib/faturamento";
 import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
 import { tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
@@ -485,7 +486,7 @@ const buffetLivreQuilo: Ferramenta = {
 // ---------------------------------------------------------------------------
 // 5) Delivery — tela Delivery > Relatórios (src/app/(painel)/delivery/relatorios/page.tsx).
 const ORIGEM: Record<string, string> = { app: "App", whatsapp: "WhatsApp", instagram: "Instagram", telefone: "Telefone", balcao: "Balcão", convenio: "Convênio" };
-const STATUS: Record<string, string> = { pendente: "Pendente", aceito: "Aceito", em_preparo: "Em preparo", pronto: "Pronto", saiu: "Saiu pra entrega", entregue: "Entregue", cancelado: "Cancelado" };
+const STATUS = NOME_ETAPA;
 
 const deliveryResumo: Ferramenta = {
   nome: "delivery_resumo",

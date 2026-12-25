@@ -254,7 +254,7 @@ export function FornecedoresClient({
                       ) : (
                         <BotaoAcao
                           aoClicar={() => convidar(l.id)}
-                          className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave"
+                          className="btn-mini"
                         >
                           Convidar
                         </BotaoAcao>
@@ -301,7 +301,7 @@ export function FornecedoresClient({
           {/* Link único: um vendedor que representa várias empresas */}
           {convidados.length > 1 && (
             <details className="mb-3 rounded-cartao bg-painel-cartao">
-              <summary className="cursor-pointer px-4 py-2 text-sm text-texto-suave">
+              <summary className="min-h-11 cursor-pointer content-center px-4 py-2 text-sm text-texto-suave">
                 <Icone nome="copiar" tamanho={14} className="mr-1.5" /> Link único (um vendedor com várias empresas)
               </summary>
               <div className="border-t border-borda p-3">
@@ -329,7 +329,7 @@ export function FornecedoresClient({
 
           {/* Mensagem configurável */}
           <details className="mb-3 rounded-cartao bg-painel-cartao">
-            <summary className="cursor-pointer px-4 py-2 text-sm text-texto-suave">
+            <summary className="min-h-11 cursor-pointer content-center px-4 py-2 text-sm text-texto-suave">
               <Icone nome="editar" tamanho={14} className="mr-1.5" /> Editar a mensagem enviada
             </summary>
             <div className="border-t border-borda p-3">
@@ -414,13 +414,13 @@ export function FornecedoresClient({
                           </a>
                           <button
                             onClick={() => navigator.clipboard.writeText(url)}
-                            className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave"
+                            className="btn-mini"
                           >
                             Copiar link
                           </button>
                           <BotaoAcao
                             aoClicar={() => remover(l.id)}
-                            className="rounded-controle border border-urgente-texto/40 px-3 py-1.5 text-xs font-medium text-urgente-texto hover:bg-urgente-fundo"
+                            className="btn-mini btn-perigo"
                           >
                             Retirar
                           </BotaoAcao>

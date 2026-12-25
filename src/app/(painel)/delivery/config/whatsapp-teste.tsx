@@ -42,7 +42,7 @@ export function WhatsappTeste({ configurado }: { configurado: boolean }) {
             {proc ? "Enviando..." : "Testar envio"}
           </button>
           {msg && <span role="status" className="text-xs">{msg}</span>}
-          <button onClick={verModelos} disabled={proc} className="rounded-controle border border-ok-texto/40 px-3 py-1.5 text-sm font-semibold disabled:opacity-50">Ver modelos</button>
+          <button onClick={verModelos} disabled={proc} className="btn-mini">Ver modelos</button>
         </div>
       )}
       {modelosErro && <p role="alert" className="mt-2 text-xs text-urgente-texto">{modelosErro}</p>}

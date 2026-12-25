@@ -275,7 +275,7 @@ export function FechamentoZ({
             <div className="mt-4 flex justify-end gap-2">
               <button
                 onClick={() => setAberto(false)}
-                className="rounded-controle border border-borda-forte px-4 py-2 text-sm"
+                className="btn-mini"
               >
                 Cancelar
               </button>

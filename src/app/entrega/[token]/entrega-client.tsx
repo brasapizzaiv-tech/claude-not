@@ -283,9 +283,9 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
         </div>
       </div>
       <div className="mt-2 flex flex-wrap gap-2 text-sm">
-        <a href={mapaUrl(p)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-controle bg-superficie-suave px-3 py-1.5 font-semibold text-info-texto"><Icone nome="mapa" tamanho={14} /> Mapa</a>
-        {p.telefone && <a href={`https://wa.me/55${p.telefone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-controle bg-superficie-suave px-3 py-1.5 font-semibold text-ok-texto"><Icone nome="zap" tamanho={14} /> WhatsApp</a>}
-        {p.telefone && <a href={`tel:${p.telefone.replace(/\D/g, "")}`} className="rounded-controle bg-superficie-suave px-3 py-1.5 font-semibold text-texto"><Icone nome="telefone" tamanho={15} titulo="Ligar" /></a>}
+        <a href={mapaUrl(p)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-controle bg-superficie-suave px-3 font-semibold text-info-texto"><Icone nome="mapa" tamanho={14} /> Mapa</a>
+        {p.telefone && <a href={`https://wa.me/55${p.telefone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-controle bg-superficie-suave px-3 font-semibold text-ok-texto"><Icone nome="zap" tamanho={14} /> WhatsApp</a>}
+        {p.telefone && <a href={`tel:${p.telefone.replace(/\D/g, "")}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-controle bg-superficie-suave px-3 font-semibold text-texto"><Icone nome="telefone" tamanho={15} titulo="Ligar" /></a>}
         <span className="ml-auto self-center text-xs text-texto-fraco">{p.saiu_em ? `saiu ${hhmm(p.saiu_em)}` : p.previsao_em ? `prev. ${hhmm(p.previsao_em)}` : ""}</span>
       </div>
       {acoes}
@@ -411,9 +411,9 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
       {aba === "historico" && (
         <main className="space-y-3 p-4">
           <div className="flex items-center justify-between">
-            <button aria-label="Anterior" onClick={() => setDia(addDias(dia, -1))} className="rounded-controle bg-painel-cartao px-3 py-1.5">‹</button>
+            <button aria-label="Anterior" onClick={() => setDia(addDias(dia, -1))} className="min-h-11 min-w-11 rounded-controle bg-painel-cartao px-3">‹</button>
             <span className="font-bold">{new Date(dia + "T12:00:00-03:00").toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", timeZone: "America/Sao_Paulo" })}</span>
-            <button aria-label="Próximo" onClick={() => setDia(addDias(dia, 1))} disabled={dia >= hoje} className="rounded-controle bg-painel-cartao px-3 py-1.5 disabled:opacity-30">›</button>
+            <button aria-label="Próximo" onClick={() => setDia(addDias(dia, 1))} disabled={dia >= hoje} className="min-h-11 min-w-11 rounded-controle bg-painel-cartao px-3 disabled:opacity-30">›</button>
           </div>
           {!hist ? <p className="text-sm text-texto-fraco">Carregando…</p> : hist.length === 0 ? <p className="py-10 text-center text-texto-fraco">Nenhuma entrega nesse dia.</p> : (
             <div className="space-y-2">

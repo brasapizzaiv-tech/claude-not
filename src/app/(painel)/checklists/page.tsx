@@ -49,8 +49,8 @@ export default async function ChecklistsHojePage({ searchParams }: { searchParam
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/checklists?dia=${core.addDiasIso(dia, -1)}`} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">← dia anterior</Link>
-          {dia !== hoje && <Link href="/checklists" className="rounded-controle border border-borda-forte px-3 py-2 text-sm">hoje</Link>}
+          <Link href={`/checklists?dia=${core.addDiasIso(dia, -1)}`} className="btn-mini">← dia anterior</Link>
+          {dia !== hoje && <Link href="/checklists" className="btn-mini">hoje</Link>}
         </div>
       </div>
 

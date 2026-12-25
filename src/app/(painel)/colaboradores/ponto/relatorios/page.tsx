@@ -67,8 +67,8 @@ export default async function RelatoriosPontoPage({ searchParams }: { searchPara
 
       <form className="mb-4 flex flex-wrap items-end gap-2 text-sm print:hidden">
         <input type="hidden" name="rel" value={rel} />
-        <label className="flex flex-col text-xs text-texto-fraco">Início<input type="date" name="de" defaultValue={de} className="min-h-11 rounded-controle border border-borda-forte bg-transparent px-2 text-sm text-texto" /></label>
-        <label className="flex flex-col text-xs text-texto-fraco">Fim<input type="date" name="ate" defaultValue={ate} className="min-h-11 rounded-controle border border-borda-forte bg-transparent px-2 text-sm text-texto" /></label>
+        <label className="flex flex-col text-xs text-texto-fraco">Início<input type="date" name="de" defaultValue={de} className="campo" /></label>
+        <label className="flex flex-col text-xs text-texto-fraco">Fim<input type="date" name="ate" defaultValue={ate} className="campo" /></label>
         <button className="btn-principal">Buscar</button>
         {ciclos.slice(1).map((c) => (
           <Link key={c.de} href={q({ de: c.de, ate: c.ate })} className="btn-mini">{dm(c.de)} a {dm(c.ate)}</Link>

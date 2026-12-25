@@ -34,7 +34,7 @@ export default async function BalancaPage() {
       </Link>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="balanca" tamanho={20} /> Balança / Buffet</h1>
+          <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="balanca" tamanho={20} /> Balança do buffet</h1>
           <p className="mt-1 text-texto-suave">
             Buffet: {precoKg > 0 ? `${moeda(precoKg)}/kg` : "preço não definido no Cardápio"}.
           </p>

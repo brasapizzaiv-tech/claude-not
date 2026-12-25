@@ -6,11 +6,11 @@ import { avisar, confirmar } from "@/components/dialogo";
 import { useRouter } from "next/navigation";
 import { desconsiderarBatida, deslocarBatida, fecharMes, importarAfdRhid, incluirBatida, justificar, moverBatidaDia, reabrirMes } from "./actions";
 
-const CAMPO = "min-h-9 rounded-controle border border-borda-forte bg-transparent px-2 text-sm";
+const CAMPO = "min-h-11 rounded-controle border border-borda-forte bg-transparent px-2 text-sm";
 
 export function Imprimir() {
   return (
-    <button type="button" onClick={() => window.print()} className="min-h-10 rounded-controle border border-borda-forte px-3 text-sm">
+    <button type="button" onClick={() => window.print()} className="btn-mini">
       Imprimir
     </button>
   );
@@ -31,7 +31,7 @@ export function ImportarAfd() {
         Arquivo AFD do RHiD
         <input type="file" name="arquivo" accept=".txt,text/plain" className="ml-2 max-w-48 text-xs" />
       </label>
-      <Enviar className="btn-principal min-h-10">Importar</Enviar>
+      <Enviar className="btn-principal">Importar</Enviar>
       {msg && <span role="status" className={`w-full text-xs ${msg.ok ? "text-ok-texto" : "text-urgente-texto"}`}>{msg.t}</span>}
     </form>
   );
@@ -79,7 +79,7 @@ export function AjustarDia({ colaboradorId, nome, dia, tipos = [] }: { colaborad
           <input aria-label="Motivo (opcional)" name="motivo" placeholder="Motivo (opcional)" maxLength={200} className={`${CAMPO} w-full`} />
           <label className="block">Arquivo (foto ou PDF, opcional)<input type="file" name="arquivo" accept="image/*,application/pdf" className="mt-0.5 w-full" /></label>
           <div className="flex gap-2">
-            <Enviar className="btn-principal min-h-8">Salvar</Enviar>
+            <Enviar className="btn-principal">Salvar</Enviar>
             <button type="button" onClick={() => setAberto("")} className="btn-mini">Cancelar</button>
           </div>
         </form>

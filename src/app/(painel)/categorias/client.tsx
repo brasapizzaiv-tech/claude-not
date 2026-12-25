@@ -22,7 +22,7 @@ export type CategoriaComContagem = {
 };
 
 const inputCls =
-  "w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
+  "campo w-full";
 
 export function CategoriasClient({
   categorias,
@@ -115,7 +115,7 @@ export function CategoriasClient({
                       value={c.dreCategoriaId ?? ""}
                       onChange={(e) => mapear(c.id, e.target.value)}
                       disabled={salvando === c.id}
-                      className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-sm text-texto focus:border-orange-500 disabled:opacity-60"
+                      className="campo"
                     >
                       <option value="">— não lançar —</option>
                       {[...porGrupo.entries()].map(([grupo, ds]) => (
@@ -149,8 +149,8 @@ export function CategoriasClient({
                       onSubmit={enviarSeConfirmar(() =>
                         c.qtdProdutos > 0
                           ? confirmar(
-                              `"${c.nome}" tem ${c.qtdProdutos} produto(s). Eles ficarão sem categoria. Remover mesmo assim?`,
-                              { perigo: true, okTexto: "Remover a categoria" },
+                              `"${c.nome}" tem ${c.qtdProdutos} produto(s). Eles ficarão sem categoria. Excluir mesmo assim?`,
+                              { perigo: true, okTexto: "Excluir a categoria" },
                             )
                           : true,
                       )}

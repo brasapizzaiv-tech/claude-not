@@ -111,7 +111,7 @@ function Indicador({ i }: { i: DadosInicio["indicadores"][number] }) {
       {i.detalhe && i.detalhe.length > 0 ? (
         <div className="mt-auto flex flex-wrap gap-1.5 pb-4">
           {i.detalhe.map((x) => x.href ? (
-            <Link key={x.rotulo} href={x.href} className="pilula pilula-urgente hover:opacity-80">
+            <Link key={x.rotulo} href={x.href} className="pilula pilula-urgente min-h-11 px-3.5 hover:opacity-80">
               {x.n} {x.rotulo}
             </Link>
           ) : (
@@ -276,7 +276,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
                       : m.estado === "conta"
                         ? `Mesa ${m.numero} — pediu a conta${m.contaPor ? ` (marcou: ${m.contaPor})` : ""}`
                         : `Mesa ${m.numero} — livre`;
-                  const quadro = `flex h-[38px] w-[38px] items-center justify-center rounded-mesa font-numero text-[13px] ${cor}`;
+                  const quadro = `flex h-11 w-11 items-center justify-center rounded-mesa font-numero text-[13px] ${cor}`;
                   if (!d.abre.salao) return <span key={m.numero} role="img" title={titulo} aria-label={titulo} className={quadro}>{m.numero}</span>;
                   return (
                     <Link
@@ -322,7 +322,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
               {d.salao.maisAntiga ? (() => {
                 const texto = <>Comanda mais antiga: <span className="font-semibold text-texto">{d.salao.maisAntiga.rotulo}, há {duracao(d.salao.maisAntiga.minutos)}</span></>;
                 return d.abre.salao
-                  ? <Link href={`/salao/comandas/${d.salao.maisAntiga.comandaId}`} className="flex-1 text-[13.5px] text-texto-suave hover:underline">{texto}</Link>
+                  ? <Link href={`/salao/comandas/${d.salao.maisAntiga.comandaId}`} className="flex min-h-11 flex-1 items-center text-[13.5px] text-texto-suave hover:underline">{texto}</Link>
                   : <span className="flex-1 text-[13.5px] text-texto-suave">{texto}</span>;
               })() : (
                 <span className="flex-1 text-[13.5px] text-texto-suave">Nenhuma comanda aberta.</span>

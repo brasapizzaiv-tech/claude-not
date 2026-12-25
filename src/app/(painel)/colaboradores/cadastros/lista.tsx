@@ -26,7 +26,7 @@ export function ListaCadastro({ tabela, titulo, contagem, itens }: { tabela: Tab
     router.refresh();
   }
   async function apagar(i: ItemCadastro) {
-    if (!(await confirmar(`Apagar “${i.nome}”?`, { detalhe: i.pessoas ? "Tem gente usando: ele sai das listas, mas o histórico continua." : undefined, perigo: true, okTexto: "Apagar" }))) return;
+    if (!(await confirmar(`Excluir “${i.nome}”?`, { detalhe: i.pessoas ? "Tem gente usando: ele sai das listas, mas o histórico continua." : undefined, perigo: true, okTexto: "Excluir" }))) return;
     const r = await apagarItemCadastro(tabela, i.id);
     if (!r.ok) { void avisar(r.erro); return; }
     router.refresh();

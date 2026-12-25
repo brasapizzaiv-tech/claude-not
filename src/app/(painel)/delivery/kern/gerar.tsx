@@ -20,7 +20,7 @@ export function GerarAgora() {
     <div className="flex flex-col gap-2">
       <BotaoAcao
         aoClicar={async () => setR(await gerarKernAgora())}
-        className="min-h-11 self-start rounded-controle border border-borda-forte px-4 text-sm font-semibold"
+        className="btn-mini self-start"
       >
         Gerar ou atualizar os pedidos de hoje
       </BotaoAcao>

@@ -93,7 +93,7 @@ type Meta = {
 const EMBALAGENS = ["Unidade", "Fardo", "Caixa", "Pacote", "Kg", "Dúzia", "Saco", "Bandeja", "Litro"];
 
 const campo =
-  "rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
+  "campo";
 
 export function CotarPreencher({
   token,
@@ -625,7 +625,7 @@ export function CotarPreencher({
                     <button
                       type="button"
                       onClick={() => naoTrabalho(p.produto_id, p.nome)}
-                      className="shrink-0 rounded-controle border border-borda-forte px-2.5 py-1.5 text-xs font-medium text-texto-suave hover:border-urgente-texto/40 hover:bg-urgente-fundo hover:text-urgente-texto"
+                      className="btn-mini btn-perigo shrink-0"
                     >
                       <Icone nome="proibido" tamanho={13} className="mr-1" /> Não trabalho
                     </button>

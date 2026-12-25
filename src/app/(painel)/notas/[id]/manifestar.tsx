@@ -53,7 +53,7 @@ export function ManifestarNota({ notaId }: { notaId: string }) {
       )}
       {diag && (
         <details className="mt-2">
-          <summary className="cursor-pointer text-xs text-texto-fraco">
+          <summary className="min-h-11 cursor-pointer content-center text-xs text-texto-fraco">
             detalhe técnico (me mande isto para eu corrigir)
           </summary>
           <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-controle bg-superficie-suave p-2 text-mini text-texto">

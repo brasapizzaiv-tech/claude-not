@@ -79,13 +79,13 @@ export function ManifestarLote({ notas }: { notas: NotaResumo[] }) {
             onClick={completar}
             disabled={proc}
             title="Puxa da SEFAZ o XML completo (com os itens) das notas já manifestadas"
-            className="rounded-controle border border-info-texto/40 px-3 py-1.5 text-sm font-medium text-info-texto hover:bg-info-fundo disabled:opacity-60"
+            className="btn-mini text-info-texto"
           >
             {proc ? "Buscando..." : "Buscar itens agora"}
           </button>
           <button
             onClick={() => setAberto((v) => !v)}
-            className="rounded-controle border border-info-texto/40 px-3 py-1.5 text-sm font-medium text-info-texto hover:bg-info-fundo"
+            className="btn-mini text-info-texto"
           >
             {aberto ? "Fechar" : "Selecionar notas"}
           </button>

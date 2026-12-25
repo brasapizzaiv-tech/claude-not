@@ -54,7 +54,7 @@ export function RecadosClient({ inicial }: { inicial: RecadoTvLinha[] }) {
             <label className="mb-1 block text-xs text-texto-suave">Mostrar até (opcional)</label>
             <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} className={inputCls} />
           </div>
-          <button onClick={salvar} disabled={proc || texto.trim().length < 2} className="rounded-controle bg-orange-600 px-4 py-2 text-sm font-semibold text-marca-sobre-primaria disabled:opacity-40">
+          <button onClick={salvar} disabled={proc || texto.trim().length < 2} className="btn-principal">
             {proc ? "..." : editando ? "Salvar" : "Colocar na TV"}
           </button>
           {editando && (
@@ -76,11 +76,11 @@ export function RecadosClient({ inicial }: { inicial: RecadoTvLinha[] }) {
                   {r.ativo ? (vencido ? `venceu em ${brT(r.ate!)}` : r.ate ? `até ${brT(r.ate)}` : "sem prazo") : "desligado"}
                 </p>
               </div>
-              <button onClick={() => rodar(() => alternarRecadoTv(r.id, !r.ativo))} disabled={proc} className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-semibold">
+              <button onClick={() => rodar(() => alternarRecadoTv(r.id, !r.ativo))} disabled={proc} className="btn-mini">
                 {r.ativo ? "Desligar" : "Ligar"}
               </button>
-              <button onClick={() => editar(r)} disabled={proc} className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-semibold">Editar</button>
-              <button onClick={async () => { if (await confirmar("Apagar este recado?")) rodar(() => excluirRecadoTv(r.id)); }} disabled={proc} className="rounded-controle px-3 py-1.5 text-xs font-semibold text-urgente-texto">Apagar</button>
+              <button onClick={() => editar(r)} disabled={proc} className="btn-mini">Editar</button>
+              <button onClick={async () => { if (await confirmar("Excluir este recado?")) rodar(() => excluirRecadoTv(r.id)); }} disabled={proc} className="rounded-controle px-3 py-1.5 text-xs font-semibold text-urgente-texto">Excluir</button>
             </div>
           );
         })}

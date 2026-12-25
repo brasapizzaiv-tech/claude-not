@@ -1,3 +1,4 @@
+import { NOME_ETAPA } from "@/lib/etapas-delivery";
 import Link from "next/link";
 import { Icone } from "@/components/icone";
 
@@ -14,9 +15,6 @@ export type PedidoAnterior = {
 };
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const SITUACAO: Record<string, string> = {
-  pendente: "Pendente", aceito: "Aceito", em_preparo: "Em preparo", pronto: "Pronto", saiu: "Saiu", entregue: "Entregue", cancelado: "Cancelado",
-};
 
 // "Últimos pedidos do cliente": tocar na linha abre o que veio naquele dia, sem sair do pedido de agora.
 export function HistoricoCliente({ pedidos, total }: { pedidos: PedidoAnterior[]; total: number }) {
@@ -36,7 +34,7 @@ export function HistoricoCliente({ pedidos, total }: { pedidos: PedidoAnterior[]
               <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-sm [&::-webkit-details-marker]:hidden">
                 <span className="inline-flex shrink-0 transition-transform group-open:rotate-90"><Icone nome="seguir" tamanho={15} /></span>
                 <span className="font-semibold">#{h.numero ?? "—"} · {new Date(h.criado_em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>
-                <span className="text-texto-suave">{h.tipo === "retirada" ? "Retirada" : "Entrega"} · {SITUACAO[h.status] ?? h.status}</span>
+                <span className="text-texto-suave">{h.tipo === "retirada" ? "Retirada" : "Entrega"} · {NOME_ETAPA[h.status] ?? h.status}</span>
                 {h.itens.length > 0 && <span className="ml-auto font-numero">{brl(valor)}</span>}
               </summary>
               <div className="mb-3 rounded-controle bg-superficie-suave p-3 text-sm">

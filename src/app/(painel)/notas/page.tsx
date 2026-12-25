@@ -109,7 +109,7 @@ export default async function NotasPage() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="titulo-pagina">
-            Notas Fiscais
+            Notas de entrada
           </h1>
           <p className="mt-1 text-texto-suave">
             Importe o XML da NF-e, leia o QR code do cupom do mercado ou a foto do rascunho à mão. Ela vira

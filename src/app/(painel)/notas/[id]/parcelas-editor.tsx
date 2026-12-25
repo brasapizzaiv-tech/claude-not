@@ -21,7 +21,7 @@ function addMeses(iso: string, m: number) {
 }
 
 const campo =
-  "rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
+  "campo";
 
 export function ParcelasEditor({
   notaId,
@@ -164,7 +164,7 @@ export function ParcelasEditor({
                 <button aria-label="Fechar"
                   onClick={() => removeLinha(i)}
                   className="btn-icone btn-perigo"
-                  title="Remover parcela"
+                  title="Tirar a parcela"
                 >
                   ✕
                 </button>

@@ -60,7 +60,7 @@ const campo =
   "campo";
 const rotulo = "mb-1 block text-xs font-medium text-orange-600";
 const btn =
-  "rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave  ";
+  "btn-mini";
 
 function addDias(iso: string, n: number) {
   const [a, m, d] = iso.split("-").map(Number);
@@ -405,7 +405,7 @@ export function EditorCardapio({
                 {atual?.publicado ? "Salvar sem publicar" : "Salvar rascunho"}
               </button>
               {status === "alterado" && (
-                <button disabled={proc} onClick={publicarSo} className="rounded-controle border border-aviso-texto/40 px-3 py-1.5 text-xs font-semibold text-aviso-texto hover:bg-aviso-fundo">
+                <button disabled={proc} onClick={publicarSo} className="btn-mini text-aviso-texto">
                   Publicar o que está salvo
                 </button>
               )}
@@ -428,7 +428,7 @@ export function EditorCardapio({
                 <button
                   disabled={proc}
                   onClick={async () => {
-                    if (await confirmar(`Apagar o cardápio de ${dataBR(dia)}?`))
+                    if (await confirmar(`Excluir o cardápio de ${dataBR(dia)}?`))
                       start(async () => {
                         await apagarCardapio(dia);
                         setSel({ proteinas: [], carboidratos: [], especial: [] });
@@ -436,9 +436,9 @@ export function EditorCardapio({
                         router.refresh();
                       });
                   }}
-                  className="rounded-controle px-3 py-1.5 text-xs text-texto-fraco hover:text-urgente-texto"
+                  className="btn-mini btn-perigo"
                 >
-                  Apagar
+                  Excluir
                 </button>
               )}
             </div>
@@ -470,7 +470,7 @@ export function EditorCardapio({
                     <button
                       key={v}
                       onClick={() => irPara(v)}
-                      className={`flex w-full items-center justify-between gap-2 rounded-controle px-2 py-1.5 text-left text-xs ${
+                      className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-controle px-2 py-1.5 text-left text-xs ${
                         v === dia
                           ? "bg-destaque"
                           : "hover:bg-superficie-suave "
@@ -698,7 +698,7 @@ function BlocoItens({
             key={i.id}
             onClick={() => add(i.nome)}
             title={i.usos > 0 ? `usado ${i.usos}x` : "ainda não usado"}
-            className="rounded-full border border-borda px-2.5 py-1 text-xs text-texto-suave hover:border-primaria/50 hover:text-orange-600"
+            className="btn-mini text-texto-marca"
           >
             {i.nome}
           </button>
@@ -753,7 +753,7 @@ function GerenciarCatalogo({ itens, proc }: { itens: ItemCat[]; proc: boolean })
 
   return (
     <details className="cartao p-4">
-      <summary className="cursor-pointer text-sm font-semibold text-texto">
+      <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-texto">
         Catálogo de pratos ({itens.length})
       </summary>
 
@@ -763,7 +763,7 @@ function GerenciarCatalogo({ itens, proc }: { itens: ItemCat[]; proc: boolean })
             <button
               key={b.grupo}
               onClick={() => setGrupo(b.grupo)}
-              className={`rounded-controle px-3 py-1.5 text-xs font-medium ${
+              className={`min-h-11 rounded-controle px-3 text-xs font-medium ${
                 grupo === b.grupo
                   ? "bg-orange-500 text-marca-sobre-primaria"
                   : "border border-borda-forte text-texto-suave  "
@@ -875,7 +875,7 @@ function AlertasCardapio({ alertas }: { alertas: AlertaCardapio[] }) {
             {!a.visto_em && (
               <BotaoAcao
                 aoClicar={async () => { await marcarAlertaVisto(a.id); router.refresh(); }}
-                className="btn-secundario mt-1.5 min-h-9 px-3 text-xs"
+                className="btn-secundario mt-1.5 min-h-11 px-3 text-xs"
               >
                 Visto
               </BotaoAcao>

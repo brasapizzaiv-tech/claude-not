@@ -10,6 +10,7 @@ import { listarFormas } from "@/lib/formas-pagamento-server";
 import { estadoDelivery, lerConfigHorarios, slotsAgendamento, textoAbertura, turnoAberto } from "@/lib/delivery-horarios";
 import { fechadosDoDelivery } from "@/lib/feriados-fechados";
 import { PedirClient } from "./pedir-client";
+import { lerMarca } from "@/lib/marca";
 import { carregarVitrine } from "@/lib/vitrine";
 import { buscarTodas } from "@/lib/supabase/todas";
 import { garantirMarmitasDeHoje } from "@/lib/marmitas-do-cardapio";
@@ -18,10 +19,10 @@ import { aPartirDosCombos, type EtapaPreco } from "@/lib/combo-preco";
 import { lerModoTaxa } from "@/lib/delivery-areas";
 import { lerCidades } from "@/lib/delivery-cidades";
 
-export const metadata: Metadata = {
-  title: "Peça online · Brasa Pizzaria e Restaurante",
-  description: "Monte seu pedido e receba em casa ou retire no balcão.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { nome } = await lerMarca();
+  return { title: `Peça online · ${nome}`, description: "Monte seu pedido e receba em casa ou retire no balcão." };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PedirPage() {

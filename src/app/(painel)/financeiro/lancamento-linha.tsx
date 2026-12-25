@@ -11,7 +11,7 @@ import { editarLancamento, excluirLancamento } from "./actions";
 const moeda = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const inputCls =
-  "rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
+  "campo";
 
 export type LancRow = {
   id: string;
@@ -160,10 +160,10 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
             <button
               onClick={() =>
                 start(async () => {
-                  if (!(await confirmar("Remover este lançamento?", {
+                  if (!(await confirmar("Excluir este lançamento?", {
                     detalhe: "Ele some do financeiro de vez.",
                     perigo: true,
-                    okTexto: "Remover",
+                    okTexto: "Excluir",
                   })))
                     return;
                   const fd = new FormData();

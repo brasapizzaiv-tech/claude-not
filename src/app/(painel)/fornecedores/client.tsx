@@ -8,7 +8,7 @@ import { BotaoAcao } from "@/components/enviar";
 import { Janela } from "@/components/janela";
 
 const inputCls =
-  "w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
+  "campo w-full";
 
 export function FornecedoresClient({
   fornecedores,

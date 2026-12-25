@@ -12,7 +12,7 @@ const moeda = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const inputCls =
-  "rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
+  "campo";
 
 export default async function ContasPagarPage({
   searchParams,
@@ -101,11 +101,7 @@ export default async function ContasPagarPage({
             <Link
               key={v}
               href={`/financeiro/contas?${comStatus(v)}`}
-              className={`flex min-h-11 items-center rounded-controle px-4 text-sm font-medium transition ${
-                ativo
-                  ? "bg-texto text-fundo"
-                  : "border border-borda-forte text-texto-suave hover:bg-superficie-suave"
-              }`}
+              aria-current={ativo ? "page" : undefined} className="filtro"
             >
               {rot}
             </Link>

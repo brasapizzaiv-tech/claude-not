@@ -480,7 +480,7 @@ export function CompararClient({
           detalhe: dif.vazio
             ? "Não sobrou nenhum item escolhido desse fornecedor: o pedido dele será apagado."
             : `O pedido fica igual ao que está escolhido agora: ${resumoDiferenca(dif)}.`,
-          okTexto: dif.vazio ? "Apagar pedido" : "Atualizar pedido",
+          okTexto: dif.vazio ? "Excluir pedido" : "Atualizar pedido",
           perigo: dif.vazio,
         })
       : await confirmar(`Adiantar o pedido de ${nome} agora (${itens.length} item(ns))? Os outros fornecedores continuam abertos.`);
@@ -609,7 +609,7 @@ export function CompararClient({
 
   const pct = (v: number) => `${v > 0 ? "+" : ""}${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: v !== 0 && Math.abs(v) < 0.1 ? 1 : 0 })}%`;
   const chip = (ativo: boolean) =>
-    `rounded-controle px-3 py-1.5 text-sm transition ${ativo ? "bg-texto font-semibold text-fundo" : "bg-superficie-suave text-texto-suave hover:text-texto"}`;
+    `filtro ${ativo ? "filtro-ativo" : ""}`;
   const nCols = 4 + colunas.length;
 
   return (
@@ -635,7 +635,7 @@ export function CompararClient({
             <button
               onClick={() => startSave(async () => { await novaCotacaoDosFaltantes(cotacaoId); })}
               disabled={salvando}
-              className="rounded-controle border border-ok-texto/40 px-4 py-2 text-sm font-medium text-ok-texto hover:bg-ok-fundo disabled:opacity-60"
+              className="btn-mini text-ok-texto"
             >
               Nova cotação com os itens que faltam
             </button>

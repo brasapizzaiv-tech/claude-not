@@ -139,14 +139,14 @@ export default async function ConferirPage({
           <input type="hidden" name="id" value={ped.id} />
           <label className="text-xs text-texto-suave">
             Vai chegar em
-            <input type="date" name="dia" required min={hoje} defaultValue={dia && dia >= hoje ? dia : ""} className="mt-0.5 block rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm" />
+            <input type="date" name="dia" required min={hoje} defaultValue={dia && dia >= hoje ? dia : ""} className="campo mt-0.5" />
           </label>
           <Enviar className="btn-principal">Remarcar entrega</Enviar>
         </form>
         {!ped.aviso_encerrado_em && (
           <form action={encerrarAvisoEntrega}>
             <input type="hidden" name="id" value={ped.id} />
-            <Enviar className="rounded-controle border border-borda-forte px-3 py-1.5">Encerrar aviso (não vem / resolvido)</Enviar>
+            <Enviar className="btn-mini">Encerrar aviso (não vem / resolvido)</Enviar>
           </form>
         )}
       </div>

@@ -47,7 +47,7 @@ export default async function CaixaListaPage() {
         <div className="flex items-center gap-2">
           <Link
             href="/financeiro"
-            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque"
+            className="btn-mini text-texto-marca"
           >
             Financeiro
           </Link>

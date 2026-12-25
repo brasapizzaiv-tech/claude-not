@@ -258,7 +258,7 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
       {/* Cardápio */}
       <div className="flex flex-1 flex-col overflow-hidden rounded-cartao bg-painel-cartao">
         <div className="flex items-center gap-2 border-b border-borda p-3">
-          <h1 className="font-numero text-[22px] font-bold tracking-apertada text-texto">PDV · balcão</h1>
+          <h1 className="font-numero text-[22px] font-bold tracking-apertada text-texto">PDV balcão</h1>
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar produto…" aria-label="Buscar produto" className="ml-auto h-11 w-64 rounded-controle bg-painel-fundo px-4 text-sm text-texto placeholder:text-texto-fraco" />
         </div>
         <div className="flex flex-wrap gap-1.5 border-b border-borda p-2">

@@ -71,6 +71,7 @@ export function QuiosqueBalanca({
   buffetLivre,
   taraPadrao,
   taradaSalva,
+  logoUrl,
   cupom,
 }: {
   precoKg: number;
@@ -78,6 +79,8 @@ export function QuiosqueBalanca({
   taraPadrao: number; // peso do prato, usado SÓ quando a balança NÃO está tarada
   /** "Tarada com o prato" guardado no sistema (null = nunca salvo, vale o deste PC). */
   taradaSalva: boolean | null;
+  /** Logo do cadastro da empresa: tela e cupom. */
+  logoUrl: string;
   cupom: { nome: string; endereco: string; telefone: string; msg: string };
 }) {
   const [estado, setEstado] = useState<
@@ -912,9 +915,9 @@ export function QuiosqueBalanca({
       <div className="flex shrink-0 items-center justify-between px-8 py-[clamp(0.5rem,2vh,1.25rem)]">
         <div className="flex items-center gap-[clamp(0.75rem,2vw,1.5rem)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-brasa.png" alt="Brasa" className="h-[clamp(5rem,20vh,14rem)] w-auto" />
+          <img src={logoUrl} alt={cupom.nome} className="h-[clamp(5rem,20vh,14rem)] w-auto" />
           <div>
-            <p className="text-[clamp(1.4rem,4vw,3rem)] font-black leading-tight text-marca-escuro">{cupom.nome || "Brasa Pizzaria e Restaurante"}</p>
+            <p className="text-[clamp(1.4rem,4vw,3rem)] font-black leading-tight text-marca-escuro">{cupom.nome}</p>
             <p className="text-[clamp(0.8rem,1.8vw,1.2rem)] text-marca-escuro/50">Autoatendimento · pese o prato e pegue seu cupom</p>
           </div>
         </div>
@@ -1420,7 +1423,7 @@ export function QuiosqueBalanca({
         {resultado && (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-brasa.png" alt="" style={{ width: "22mm", height: "22mm", objectFit: "contain", margin: "0 auto 1mm" }} />
+            <img src={logoUrl} alt="" style={{ width: "22mm", height: "22mm", objectFit: "contain", margin: "0 auto 1mm" }} />
             <div style={{ fontSize: "13pt", fontWeight: "bold", textTransform: "uppercase" }}>
               {cupom.nome}
             </div>

@@ -60,7 +60,7 @@ function ValorConta({ l }: { l: LinhaConta }) {
       <button
         onClick={() => setEditando(true)}
         title="Ajustar o valor cobrado no boleto"
-        className="w-full text-right"
+        className="min-h-11 w-full text-right"
       >
         <span className="font-medium text-texto underline decoration-dotted decoration-borda-forte underline-offset-4 hover:text-orange-600">
           {moeda(Number(l.valor))}
@@ -85,7 +85,7 @@ function ValorConta({ l }: { l: LinhaConta }) {
         className="w-24 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-right text-sm text-texto focus:border-orange-500"
       />
       <Enviar
-        className="btn-principal min-h-9 px-3 text-xs"
+        className="btn-principal px-3 text-xs"
         title="Salvar o valor do boleto"
       >
         ✓
@@ -150,7 +150,7 @@ function Cabecalho({
       <button
         type="button"
         onClick={() => aoOrdenar(campo)}
-        className={`inline-flex items-center gap-1 rounded-controle px-1 py-0.5 transition hover:text-texto ${ativa ? "text-texto" : ""}`}
+        className={`inline-flex min-h-11 items-center gap-1 rounded-controle px-1 transition hover:text-texto ${ativa ? "text-texto" : ""}`}
         title={
           campo === "valor"
             ? "Ordenar pelo valor (clique de novo pra inverter)"
@@ -271,7 +271,7 @@ function Linhas({
                       name="data_pago"
                       defaultValue={hojeBR}
                       title="Data do pagamento (padrão: hoje)"
-                      className="rounded-controle border border-borda-forte bg-transparent px-2 py-1 font-numero text-xs text-texto focus:border-primaria"
+                      className="campo font-numero"
                     />
                   )}
                   <span

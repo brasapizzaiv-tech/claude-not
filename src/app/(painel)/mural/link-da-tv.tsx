@@ -58,11 +58,11 @@ export function LinkDaTv({ chave, origem }: { chave: string | null; origem: stri
               readOnly
               value={url}
               onFocus={(e) => e.currentTarget.select()}
-              className="min-w-0 flex-1 rounded-controle border border-borda-forte bg-superficie-suave px-3 py-2 text-sm text-texto-suave"
+              className="campo min-w-0 flex-1"
             />
             <button
               onClick={copiar}
-              className="rounded-controle border border-borda-forte px-3 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
+              className="btn-mini"
             >
               {copiado ? "Copiado" : "Copiar"}
             </button>

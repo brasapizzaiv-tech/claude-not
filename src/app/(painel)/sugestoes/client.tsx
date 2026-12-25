@@ -69,10 +69,10 @@ export function SugestoesClient({ lista }: { lista: Sugestao[] }) {
               role="tab"
               aria-selected={ativo}
               onClick={() => setAba(k)}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold ${ativo ? "bg-texto text-fundo" : "btn-secundario"}`}
+              className={`filtro ${ativo ? "filtro-ativo" : ""}`}
             >
               {rotulo}
-              <span className={`rounded-full px-2 text-xs ${ativo ? "bg-primaria text-marca-sobre-primaria" : k === "pendente" && n ? "pilula-urgente-solido" : "pilula-neutra"}`}>{n}</span>
+              <span className={`filtro-contador ${k === "pendente" && n ? "filtro-contador-urgente" : ""}`}>{n}</span>
             </button>
           );
         })}

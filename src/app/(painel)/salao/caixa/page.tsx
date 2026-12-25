@@ -57,7 +57,7 @@ export default async function CaixaPage({
   if (!caixa) {
     return (
       <div className="pagina">
-        <h1 className="titulo-pagina">Frente de Caixa</h1>
+        <h1 className="titulo-pagina">Frente de caixa</h1>
         <p className="mt-1 text-texto-suave">Nenhum caixa aberto. Abra um para começar a receber. Movimentações, fechamentos, Pix, fiado e vales ficam nas abas do topo, mesmo com o caixa fechado.</p>
 
         {/* O quadro "Consultar" (6 atalhos) saiu: repetia as abas do Caixa (29/11/2026). */}

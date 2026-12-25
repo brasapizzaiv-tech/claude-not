@@ -265,7 +265,7 @@ Menu Rodízio → aba "Massas". É a lista de massas e de molhos que a pessoa es
 
 ## Recados da TV (/cozinha/recados)
 
-Quando não tem pedido do rodízio, a TV da cozinha mostra relógio, data e estes recados (até 5 ativos). Escreva o recado, "Mostrar até (opcional)" e "Colocar na TV". Em cada recado: "Editar", "Desligar"/"Ligar" e "Apagar". Recado com data some sozinho depois dela.
+Quando não tem pedido do rodízio, a TV da cozinha mostra relógio, data e estes recados (até 5 ativos). Escreva o recado, "Mostrar até (opcional)" e "Colocar na TV". Em cada recado: "Editar", "Desligar"/"Ligar" e "Excluir". Recado com data some sozinho depois dela.
 
 ---
 

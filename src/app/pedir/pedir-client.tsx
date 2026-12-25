@@ -15,6 +15,7 @@ import {
 import type { CupomVitrine, VitrineApp } from "@/lib/vitrine";
 import { registrarEventoVitrine, salvarCarrinhoPublico } from "./vitrine-actions";
 import { ChaveDeOuro, CupomGatilho, DestaquesTopo, SheetQuerAdicionar, textoCupom } from "./vitrine-ui";
+import { useNomeEmpresa } from "@/components/nome-empresa";
 import { moedaBR } from "@/lib/format";
 import { PIX_PRAZO_MIN } from "@/lib/delivery-pix-prazo";
 import { cidadeLembrada, cidadePrincipal, precisaEscolherCidade } from "@/lib/delivery-cidades";
@@ -720,7 +721,7 @@ export function PedirClient({
     };
     const voltar = () => { setErro(null); if (etapa === 1) setFase("menu"); else setEtapa(etapa - 1); window.scrollTo({ top: 0 }); };
     const titulo = "mb-3 font-numero text-2xl font-bold tracking-apertada text-texto";
-    const campo = "w-full min-h-11 rounded-controle border border-borda bg-painel-cartao px-3 py-2.5 text-texto placeholder:text-texto-fraco";
+    const campo = "campo w-full";
     return (
       <Casca onMeusPedidos={() => setFase("historico")}>
         <div className="p-4 pb-48">
@@ -769,7 +770,7 @@ export function PedirClient({
                       onChange={(e) => setObsLinha(l.uid, e.target.value)}
                       maxLength={200}
                       placeholder="Observação deste item (ex.: sem cebola)"
-                      className="mt-2 min-h-10 w-full rounded-mesa bg-painel-fundo px-3 text-xs text-texto placeholder:text-texto-fraco"
+                      className="mt-2 min-h-11 w-full rounded-mesa bg-painel-fundo px-3 text-xs text-texto placeholder:text-texto-fraco"
                     />
                   </div>
                 ))}
@@ -1197,13 +1198,14 @@ function iconeDaCategoria(cat: string | null | undefined): "pizza" | "bebida" | 
 }
 
 function Casca({ children, onMeusPedidos, linha }: { children: React.ReactNode; onMeusPedidos?: () => void; linha?: string }) {
+  const casa = useNomeEmpresa();
   return (
     <div className="min-h-screen bg-painel-fundo text-texto">
       <header className="px-4 pb-1 pt-4">
         <div className="mx-auto flex max-w-lg items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-controle bg-marca-escuro font-numero text-lg font-bold text-primaria" aria-hidden>B</span>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-controle bg-marca-escuro font-numero text-lg font-bold text-primaria" aria-hidden>{casa.curto.charAt(0).toUpperCase()}</span>
           <div className="min-w-0 flex-1">
-            <div className="truncate font-numero text-lg font-bold leading-tight tracking-apertada text-texto">Brasa Pizzaria e Restaurante</div>
+            <div className="truncate font-numero text-lg font-bold leading-tight tracking-apertada text-texto">{casa.nome}</div>
             <div className="truncate text-xs text-texto-suave">{linha ?? "Peça online · entrega ou retirada"}</div>
           </div>
           {onMeusPedidos && (

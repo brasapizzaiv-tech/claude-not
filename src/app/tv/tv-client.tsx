@@ -29,7 +29,7 @@ const COMPLETO_MS = 300_000; // cardápio, recados, feriados, temperatura...
 
 declare global { interface Window { __tvOk?: boolean } }
 
-export function TvClient({ chave, inicial, agoraInicial, recadosInicial, temperaturaInicial, aniversariantesInicial, cardapioInicial, ultimaAtividadeInicial, apontamentosInicial = [], feriadosInicial = [], eventosInicial = [], deliveryInicial = null, testarFesta = false }: { testarFesta?: boolean; deliveryInicial?: DeliveryTv | null; chave: string; inicial: PedidoRodizio[]; agoraInicial: number; recadosInicial: RecadoTv[]; temperaturaInicial: number | null; aniversariantesInicial: AniversarianteTv[]; cardapioInicial: CardapioTv; ultimaAtividadeInicial: string | null; apontamentosInicial?: ApontamentoTv[]; feriadosInicial?: Feriado[]; eventosInicial?: Evento[] }) {
+export function TvClient({ casa, chave, inicial, agoraInicial, recadosInicial, temperaturaInicial, aniversariantesInicial, cardapioInicial, ultimaAtividadeInicial, apontamentosInicial = [], feriadosInicial = [], eventosInicial = [], deliveryInicial = null, testarFesta = false }: { casa: string; testarFesta?: boolean; deliveryInicial?: DeliveryTv | null; chave: string; inicial: PedidoRodizio[]; agoraInicial: number; recadosInicial: RecadoTv[]; temperaturaInicial: number | null; aniversariantesInicial: AniversarianteTv[]; cardapioInicial: CardapioTv; ultimaAtividadeInicial: string | null; apontamentosInicial?: ApontamentoTv[]; feriadosInicial?: Feriado[]; eventosInicial?: Evento[] }) {
   const [aniversariantes, setAniversariantes] = useState<AniversarianteTv[]>(aniversariantesInicial);
   const [cardapio, setCardapio] = useState<CardapioTv>(cardapioInicial);
   const [ultimaAtividade, setUltimaAtividade] = useState<string | null>(ultimaAtividadeInicial);
@@ -225,10 +225,10 @@ export function TvClient({ chave, inicial, agoraInicial, recadosInicial, tempera
     <div style={{ height: "100vh", background: TV.fundo, color: TV.texto, fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif", display: "flex", flexDirection: "column", overflow: "hidden" }}>
       {agora < festaAte && <TvComemoracao contador={festa?.contador ?? delivery?.contador ?? 0} meta={festa?.meta ?? delivery?.meta ?? delivery?.contador ?? 0} rotulo={festa?.rotulo ?? delivery?.rotulo ?? "pizzas"} turno={delivery?.turno ?? "noite"} video={delivery?.videoMeta ?? null} />}
       {((!mostrarFila && mostraDelivery) || vezDoDelivery) && delivery ? (
-        <TvPaginaDelivery d={delivery} agora={agora} />
+        <TvPaginaDelivery casa={casa} d={delivery} agora={agora} />
       ) : !mostrarFila ? (
         // Fora do rodízio: tela única — cardápio do dia + hora + saladas + marmitas + aniversários/recados.
-        <TvPaginaCardapio key={pagina} cardapio={cardapio} agora={agora} recados={recados} temperatura={temperatura} aniversariantes={aniversariantes} piscar apontamentos={apontamentos} pagina={pagina} feriados={feriados} eventos={eventos} />
+        <TvPaginaCardapio casa={casa} key={pagina} cardapio={cardapio} agora={agora} recados={recados} temperatura={temperatura} aniversariantes={aniversariantes} piscar apontamentos={apontamentos} pagina={pagina} feriados={feriados} eventos={eventos} />
       ) : fila.length === 0 ? (
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <p style={{ fontSize: "5.2vh", fontWeight: 800, color: TV.fraco }}>Nenhum pedido</p>
@@ -239,7 +239,7 @@ export function TvClient({ chave, inicial, agoraInicial, recadosInicial, tempera
 
       {/* rodapé: relógio + conexão */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 24px 14px", fontSize: "1.9vh", color: TV.fraco }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 16 }}>Brasa · Rodízio{(() => { const s = (delivery?.metas ?? []).find((m) => m.chave === "rodizio" || m.chave === "buffet"); return s ? <span style={{ color: s.meta != null && s.contador >= s.meta ? TV.ok : TV.laranja, fontWeight: 800 }}>{s.chave === "buffet" ? "buffet" : "rodízio"} hoje {s.contador}{s.meta != null ? ` / meta ${s.meta}` : " pessoas"}</span> : null; })()} {!mostrarFila && <TvPontos pagina={pagina} total={totalPaginas} />}</span>
+        <span style={{ display: "flex", alignItems: "center", gap: 16 }}>{casa} · Rodízio{(() => { const s = (delivery?.metas ?? []).find((m) => m.chave === "rodizio" || m.chave === "buffet"); return s ? <span style={{ color: s.meta != null && s.contador >= s.meta ? TV.ok : TV.laranja, fontWeight: 800 }}>{s.chave === "buffet" ? "buffet" : "rodízio"} hoje {s.contador}{s.meta != null ? ` / meta ${s.meta}` : " pessoas"}</span> : null; })()} {!mostrarFila && <TvPontos pagina={pagina} total={totalPaginas} />}</span>
         <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span
             title={semRede ? "Sem conexão" : "Conectado"}

@@ -88,7 +88,7 @@ export function EmitirNotaCaixa({
                   <button
                     onClick={() => { setCpf((s) => ({ ...s, [g.key]: "" })); emitir(g, ""); }}
                     disabled={proc}
-                    className="rounded-controle border border-borda-forte px-3 py-1 text-sm font-semibold text-texto-suave hover:bg-superficie-suave disabled:opacity-60"
+                    className="btn-mini"
                   >
                     {proc ? "Emitindo…" : "Sem CPF"}
                   </button>
@@ -114,7 +114,7 @@ export function EmitirNotaCaixa({
                 <span className="flex items-center gap-1.5 rounded-controle border border-ok-texto/40 bg-ok-fundo px-2 py-1 text-sm">
                   <span className="font-semibold text-ok-texto">Imprimir nota?</span>
                   <button onClick={() => imprimir(g.key)} disabled={proc} className="btn-grafite">Sim</button>
-                  <button onClick={() => setRes((s) => ({ ...s, [g.key]: { ...s[g.key], impressao: "sem impressão" } }))} className="rounded-controle px-2 py-0.5 text-xs text-texto-suave">Não</button>
+                  <button onClick={() => setRes((s) => ({ ...s, [g.key]: { ...s[g.key], impressao: "sem impressão" } }))} className="btn-mini">Não</button>
                 </span>
               )}
               {r?.impressao && <span className="text-sm text-texto-suave">{r.impressao}</span>}

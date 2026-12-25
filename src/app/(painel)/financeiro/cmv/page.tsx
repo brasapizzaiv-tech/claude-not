@@ -42,7 +42,7 @@ export default async function CmvPage({
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 className="titulo-pagina">
-          CMV Real / Consumo
+          CMV / Consumo
         </h1>
         <p className="mt-1 text-texto-suave">
           Consumo da semana = Estoque inicial + Compras − Estoque final.
@@ -50,7 +50,7 @@ export default async function CmvPage({
       </div>
       <Link
         href="/financeiro"
-        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque"
+        className="btn-mini text-texto-marca"
       >
         Financeiro
       </Link>
@@ -297,17 +297,17 @@ export default async function CmvPage({
       {cabecalho}
 
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        <Link href={atalhoAnterior} className="rounded-controle border border-borda-forte px-3 py-1.5">← semana anterior</Link>
+        <Link href={atalhoAnterior} className="btn-mini">← semana anterior</Link>
         <span className={`rounded-controle px-3 py-1.5 font-semibold text-marca-sobre-primaria ${emAndamento ? "bg-aviso-texto" : "bg-orange-500"}`}>
           seg {dataBR(dEI)} → dom {dataBR(dEF)}{emAndamento ? " · em andamento" : " · fechada"}
         </span>
         {atalhoProxima ? (
-          <Link href={atalhoProxima} className="rounded-controle border border-borda-forte px-3 py-1.5">próxima →</Link>
+          <Link href={atalhoProxima} className="btn-mini">próxima →</Link>
         ) : (
           <span className="rounded-controle border border-borda px-3 py-1.5 text-texto-fraco">próxima →</span>
         )}
         {atalhoAtual && (
-          <Link href={atalhoAtual} className="rounded-controle border border-aviso-texto/40 px-3 py-1.5 text-aviso-texto">Semana atual</Link>
+          <Link href={atalhoAtual} className="btn-mini text-aviso-texto">Semana atual</Link>
         )}
       </div>
 

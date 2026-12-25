@@ -136,7 +136,7 @@ export function NotasClient({
     a.click();
   }
 
-  const sel = "rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
+  const sel = "campo";
 
   return (
     <div className="mt-4">

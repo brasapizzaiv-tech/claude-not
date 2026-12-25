@@ -186,7 +186,7 @@ export function ConferirClient({
           <button
             onClick={() => persistir(false)}
             disabled={salvando}
-            className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60"
+            className="btn-mini"
           >
             Salvar
           </button>
@@ -227,7 +227,7 @@ export function ConferirClient({
           <div className="flex flex-wrap gap-2">
             {nota ? (
               <>
-                <Link href={`/notas/${nota.id}`} className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave">Abrir nota</Link>
+                <Link href={`/notas/${nota.id}`} className="btn-mini">Abrir nota</Link>
                 <button onClick={() => ligarNota(null)} disabled={ligando} className="rounded-controle px-3 py-1.5 text-xs text-texto-fraco hover:text-urgente-texto disabled:opacity-50">Desligar</button>
               </>
             ) : (
@@ -314,7 +314,7 @@ export function ConferirClient({
                       onClick={() => remover(i.id)}
                       disabled={salvando}
                       className="btn-icone btn-perigo ml-2"
-                      title="Remover item da conferência"
+                      title="Tirar o item da conferência"
                     >
                       ✕
                     </button>

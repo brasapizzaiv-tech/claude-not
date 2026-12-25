@@ -1,5 +1,6 @@
 "use client";
 
+import { NOME_ETAPA } from "@/lib/etapas-delivery";
 import { Icone, type NomeIcone } from "@/components/icone";
 import { avisar, perguntar } from "@/components/dialogo";
 
@@ -87,13 +88,13 @@ export type EntregadorOpt = { id: string; nome: string };
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const ST: Record<string, { label: string; cor: string; bg: string; proximo?: string }> = {
-  pendente: { label: "Pendente", cor: "text-urgente-texto", bg: "bg-urgente-fundo", proximo: "aceito" },
-  aceito: { label: "Aceito", cor: "text-info-texto", bg: "bg-info-fundo", proximo: "em_preparo" },
-  em_preparo: { label: "Em preparo", cor: "text-aviso-texto", bg: "bg-aviso-fundo", proximo: "pronto" },
-  pronto: { label: "Pronto", cor: "text-ok-texto", bg: "bg-ok-fundo", proximo: "saiu" },
-  saiu: { label: "Saiu p/ entrega", cor: "text-info-texto", bg: "bg-info-texto/10", proximo: "entregue" },
-  entregue: { label: "Entregue", cor: "text-texto-suave", bg: "bg-superficie-suave" },
-  cancelado: { label: "Cancelado", cor: "text-texto-fraco", bg: "bg-superficie-suave" },
+  pendente: { label: NOME_ETAPA.pendente, cor: "text-urgente-texto", bg: "bg-urgente-fundo", proximo: "aceito" },
+  aceito: { label: NOME_ETAPA.aceito, cor: "text-info-texto", bg: "bg-info-fundo", proximo: "em_preparo" },
+  em_preparo: { label: NOME_ETAPA.em_preparo, cor: "text-aviso-texto", bg: "bg-aviso-fundo", proximo: "pronto" },
+  pronto: { label: NOME_ETAPA.pronto, cor: "text-ok-texto", bg: "bg-ok-fundo", proximo: "saiu" },
+  saiu: { label: NOME_ETAPA.saiu, cor: "text-info-texto", bg: "bg-info-texto/10", proximo: "entregue" },
+  entregue: { label: NOME_ETAPA.entregue, cor: "text-texto-suave", bg: "bg-superficie-suave" },
+  cancelado: { label: NOME_ETAPA.cancelado, cor: "text-texto-fraco", bg: "bg-superficie-suave" },
 };
 // Pular etapa (14/10/2026): qualquer status dá pra escolher direto — o Kern,
 // por exemplo, vai de "aceito" pra "entregue" sem passar pelo meio.
@@ -119,7 +120,7 @@ const COR_ETAPA: Record<string, { faixa: string; borda: string }> = {
   entregue: { faixa: "bg-superficie-suave text-texto-suave", borda: "border-borda" },
   cancelado: { faixa: "bg-superficie-suave text-texto-fraco", borda: "border-borda" },
 };
-const ROTULO_ETAPA: Record<string, string> = { pendente: "Novo — aceitar", aceito: "Aceito", em_preparo: "Em preparo", pronto: "Pronto", saiu: "Saiu pra entrega", entregue: "Entregue", cancelado: "Cancelado" };
+const ROTULO_ETAPA: Record<string, string> = { ...NOME_ETAPA, pendente: "Novo — aceitar" };
 
 const KANBAN_COLS = ["pendente", "aceito", "em_preparo", "pronto", "saiu"];
 

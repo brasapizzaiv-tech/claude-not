@@ -82,10 +82,10 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="dinheiro" tamanho={19} /> Acerto dos entregadores</h1>
         <form className="ml-auto flex items-center gap-2">
-          <Link href={`?data=${addDias(data, -1)}`} className="rounded-controle border border-borda-forte px-2 py-1 text-sm">‹</Link>
-          <input type="date" name="data" defaultValue={data} className="rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
+          <Link href={`?data=${addDias(data, -1)}`} className="btn-mini">‹</Link>
+          <input type="date" name="data" defaultValue={data} className="campo" />
           <button className="btn-secundario">Ver</button>
-          <Link href={`?data=${addDias(data, 1)}`} className="rounded-controle border border-borda-forte px-2 py-1 text-sm">›</Link>
+          <Link href={`?data=${addDias(data, 1)}`} className="btn-mini">›</Link>
         </form>
       </div>
       <p className="mb-4 text-xs text-texto-suave">Fixo = valor do turno marcado no entregador (almoço se entregou antes das 15h, noite se depois); tele fora do turno dele paga só a área. Teles = valor da área de cada entrega; no almoço, quem tem a regra dos fixos tem as primeiras teles grátis (10) cobertas pelo fixo e ganha o valor combinado pelas grátis seguintes; tele cobrada paga a área e não conta. “Recebido” é o que ele trouxe da rua: confira com o caixa antes de acertar. Com “Pago com dinheiro do caixa” marcado, o acerto já lança a saída (sangria) no caixa aberto e a despesa em Entregadores Delivery; não precisa fazer a sangria na mão.</p>
@@ -113,7 +113,7 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
               <div className="rounded-controle bg-superficie-suave p-2"><div className="text-mini text-texto-suave">Cartão / Pix</div><div className="font-semibold">{brl(rec.Cartão)} / {brl(rec.Pix)}</div></div>
             </div>
             <details className="mt-2 text-xs text-texto-suave">
-              <summary className="cursor-pointer">ver as {meus.length} entregas</summary>
+              <summary className="min-h-11 cursor-pointer content-center">ver as {meus.length} entregas</summary>
               <ul className="mt-1 space-y-0.5">
                 {meus.map((p) => { const c = Array.isArray(p.pdv_comandas) ? p.pdv_comandas[0] : p.pdv_comandas; return (
                   <li key={p.id}>#{p.numero_turno ?? c?.numero ?? "—"} · {Number(p.taxa_entrega ?? 0) === 0 ? "grátis" : "cobrada"} · boy {brl(a.porEntrega.get(p.id) ?? 0)} · {p.recebido_forma ?? "—"} {p.recebido_valor ? brl(Number(p.recebido_valor)) : ""}</li>
@@ -137,10 +137,10 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
                       <input type="hidden" name="recebido_pix" value={falta.rec.Pix} />
                       <span className="text-sm font-semibold">Depois do acerto: {falta.qtd} entrega(s) · teles {brl(falta.teles)}</span>
                       <label className="text-xs text-texto-suave">Fixo (R$)</label>
-                      <input name="fixo" defaultValue={falta.fixo} inputMode="decimal" className="w-24 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
+                      <input name="fixo" defaultValue={falta.fixo} inputMode="decimal" className="campo w-24" />
                       <label className="text-xs text-texto-suave">Acréscimo (R$)</label>
-                      <input name="acrescimo" placeholder="0" inputMode="decimal" className="w-20 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
-                      <input aria-label="motivo / obs (opcional)" name="obs" placeholder="motivo / obs (opcional)" className="flex-1 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
+                      <input name="acrescimo" placeholder="0" inputMode="decimal" className="campo w-20" />
+                      <input aria-label="motivo / obs (opcional)" name="obs" placeholder="motivo / obs (opcional)" className="campo flex-1" />
                       <label className="flex min-h-11 items-center gap-2 text-sm">
                         <input type="checkbox" name="pago_caixa" value="1" defaultChecked className="h-4 w-4" />
                         Pago com dinheiro do caixa
@@ -159,10 +159,10 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
                   <input type="hidden" name="recebido_cartao" value={rec.Cartão} />
                   <input type="hidden" name="recebido_pix" value={rec.Pix} />
                   <label className="text-xs text-texto-suave">Fixo (R$)</label>
-                  <input name="fixo" defaultValue={fixo} inputMode="decimal" className="w-24 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
+                  <input name="fixo" defaultValue={fixo} inputMode="decimal" className="campo w-24" />
                   <label className="text-xs text-texto-suave">Acréscimo (R$)</label>
-                  <input name="acrescimo" placeholder="0" inputMode="decimal" className="w-20 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
-                  <input aria-label="motivo / obs (opcional)" name="obs" placeholder="motivo / obs (opcional)" className="flex-1 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
+                  <input name="acrescimo" placeholder="0" inputMode="decimal" className="campo w-20" />
+                  <input aria-label="motivo / obs (opcional)" name="obs" placeholder="motivo / obs (opcional)" className="campo flex-1" />
                   <label className="flex min-h-11 items-center gap-2 text-sm">
                     <input type="checkbox" name="pago_caixa" value="1" defaultChecked className="h-4 w-4" />
                     Pago com dinheiro do caixa

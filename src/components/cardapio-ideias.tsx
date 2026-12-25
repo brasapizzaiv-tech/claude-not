@@ -53,7 +53,7 @@ export function CardapioIdeias({
 
   const btn = grande
     ? "min-h-11 rounded-full bg-destaque px-3 py-2 text-left text-base font-medium text-texto"
-    : "min-h-9 rounded-full bg-destaque px-3 py-1 text-left text-sm font-medium text-texto";
+    : "min-h-11 rounded-full bg-destaque px-3 py-1 text-left text-sm font-medium text-texto";
   const meta = grande ? "text-xs text-texto-suave" : "text-mini text-texto-suave";
 
   return (

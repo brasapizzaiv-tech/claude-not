@@ -247,7 +247,7 @@ export const DESTINOS_SOLTOS: Destino[] = [
   { nome: "Cofre", area: "Financeiro", href: "/cofre", palavras: "troco" },
   { nome: "Cardápio do dia", area: "Site e apps", href: "/cardapio-do-dia" },
   { nome: "Saúde do sistema", area: "Ajustes", href: "/saude", palavras: "avisos erros configurações" },
-  { nome: "Clientes (NF-e)", area: "Ajustes", href: "/clientes", palavras: "configurações" },
+  { nome: "Clientes", area: "Ajustes", href: "/clientes", palavras: "configurações nf-e nota cashback" },
   { nome: "Usuários e permissões", area: "Ajustes", href: "/usuarios", palavras: "senha acesso configurações" },
   { nome: "Aparência da empresa", area: "Ajustes", href: "/aparencia", palavras: "cores logo configurações" },
   { nome: "Formas de pagamento", area: "Ajustes", href: "/formas-pagamento", palavras: "configurações" },

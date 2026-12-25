@@ -43,7 +43,7 @@ export function NovoAtestado({ pessoas, hoje }: { pessoas: { id: string; nome: s
       <label className="flex flex-col text-xs text-texto-fraco">De<input type="date" name="inicio" required defaultValue={hoje} className={CAMPO} /></label>
       <label className="flex flex-col text-xs text-texto-fraco">Até<input type="date" name="fim" defaultValue={hoje} className={CAMPO} /></label>
       <label className="flex flex-col text-xs text-texto-fraco">Motivo (opcional)<input name="motivo" maxLength={200} className={`${CAMPO} w-40`} /></label>
-      <Enviar className="btn-principal min-h-10">Registrar</Enviar>
+      <Enviar className="btn-principal">Registrar</Enviar>
       {erro && <p role="alert" className="w-full text-sm text-urgente-texto">{erro}</p>}
     </form>
   );
@@ -52,7 +52,7 @@ export function NovoAtestado({ pessoas, hoje }: { pessoas: { id: string; nome: s
 export function ApagarAtestado({ id }: { id: string }) {
   return (
     <BotaoAcao
-      aoClicar={async () => { if (await confirmar("Apagar este atestado?", { perigo: true, okTexto: "Apagar" })) await apagarAtestado(id); }}
+      aoClicar={async () => { if (await confirmar("Excluir este atestado?", { perigo: true, okTexto: "Excluir" })) await apagarAtestado(id); }}
       className="btn-mini btn-perigo"
     >
       Excluir

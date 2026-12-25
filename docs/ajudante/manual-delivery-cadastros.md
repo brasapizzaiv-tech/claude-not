@@ -383,7 +383,7 @@ Menu Cozinha. Precisa da permissão "Fichas técnicas (custo dos pratos)". A che
 - Líquido em litro com receita em kg conta 1 L ≈ 1 kg.
 - Custo por kg = soma dos ingredientes ÷ quanto rende pronto. Sem rendimento, não dá o custo por kg.
 
-## Clientes (NF-e) (/clientes)
+## Clientes (/clientes)
 
 Menu Ajustes. Abre para quem tem Salão, PDV, Delivery ou Financeiro.
 

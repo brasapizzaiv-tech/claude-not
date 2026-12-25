@@ -47,7 +47,7 @@ export function BaixaPublica({
       <button
         onClick={() => baixar("descartada")}
         disabled={!!carregando}
-        className="rounded-controle border border-borda-forte px-4 py-3 text-sm font-medium text-texto-fraco hover:text-urgente-texto disabled:opacity-60"
+        className="btn-mini btn-perigo"
       >
         {carregando === "descartada" ? "..." : "Descartar"}
       </button>

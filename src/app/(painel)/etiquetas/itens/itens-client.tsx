@@ -17,7 +17,7 @@ export type ItemRow = {
 };
 
 const input =
-  "w-full rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
+  "campo w-full";
 const num = (s: string) => (s.trim() === "" ? null : Math.max(0, Math.floor(Number(s))) || null);
 const str = (n: number | null) => (n == null ? "" : String(n));
 
@@ -87,11 +87,11 @@ export function ItensClient({ categorias, itens }: { categorias: CatRow[]; itens
 
   return (
     <div className="space-y-6">
-      {msg && <div role="status" className="rounded-controle bg-ok-fundo px-3 py-2 text-sm text-ok-texto">{msg}</div>}
+      {msg && <div role="status" className={`rounded-controle px-3 py-2 text-sm ${msg.endsWith("✓") ? "bg-ok-fundo text-ok-texto" : "bg-urgente-fundo text-urgente-texto"}`}>{msg}</div>}
 
       {/* Categorias */}
       <details className="cartao p-4">
-        <summary className="cursor-pointer font-semibold text-texto">Categorias ({categorias.length})</summary>
+        <summary className="min-h-11 cursor-pointer content-center font-semibold text-texto">Categorias ({categorias.length})</summary>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {categorias.map((c) => {
             const e = catEdit[c.id] ?? { nome: c.nome, ordem: String(c.ordem) };
@@ -100,7 +100,7 @@ export function ItensClient({ categorias, itens }: { categorias: CatRow[]; itens
               <div key={c.id} className="flex items-center gap-2">
                 <input value={e.ordem} onChange={(ev) => setCatEdit((s) => ({ ...s, [c.id]: { ...e, ordem: ev.target.value } }))} className={`${input} w-14 text-center`} title="ordem" />
                 <input value={e.nome} onChange={(ev) => setCatEdit((s) => ({ ...s, [c.id]: { ...e, nome: ev.target.value } }))} className={input} />
-                <button onClick={() => salvarCat(c)} disabled={!mudou || salvando} className="btn-principal min-h-9 px-3 text-xs">Salvar</button>
+                <button onClick={() => salvarCat(c)} disabled={!mudou || salvando} className="btn-principal px-3 text-xs">Salvar</button>
               </div>
             );
           })}
@@ -171,7 +171,7 @@ export function ItensClient({ categorias, itens }: { categorias: CatRow[]; itens
                     <td className="px-3 py-1.5"><input inputMode="numeric" value={e.amb} onChange={(ev) => set({ amb: ev.target.value })} className={`${input} w-16 text-center`} /></td>
                     <td className="px-3 py-1.5 text-center"><input type="checkbox" checked={e.ativo} onChange={(ev) => set({ ativo: ev.target.checked })} /></td>
                     <td className="px-3 py-1.5 text-right whitespace-nowrap">
-                      <button onClick={() => salvar(i)} disabled={!alterado(i) || salvando} className="btn-principal min-h-9 px-3 text-xs">Salvar</button>
+                      <button onClick={() => salvar(i)} disabled={!alterado(i) || salvando} className="btn-principal px-3 text-xs">Salvar</button>
                       <button aria-label="Fechar" onClick={() => excluir(i)} disabled={salvando} className="btn-icone btn-perigo ml-2" title="Excluir">×</button>
                     </td>
                   </tr>

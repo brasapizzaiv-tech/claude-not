@@ -155,8 +155,8 @@ export function MesaDetalhe({
           <p className="text-sm text-texto-suave">Comandas, itens e o que está pago/pendente da mesa.</p>
         </div>
         <div className="flex gap-2">
-          <Link href="/salao/cancelados" className="rounded-controle border border-borda-forte px-3 py-2 text-sm font-medium text-texto-suave"><Icone nome="documento" tamanho={14} className="mr-1.5" /> Cancelados</Link>
-          <Link href="/salao" className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium">Fechar</Link>
+          <Link href="/salao/cancelados" className="btn-mini"><Icone nome="documento" tamanho={14} className="mr-1.5" /> Cancelados</Link>
+          <Link href="/salao" className="btn-mini">Fechar</Link>
         </div>
       </div>
 
@@ -168,9 +168,9 @@ export function MesaDetalhe({
           placeholder="Buscar produto ou nº da comanda..."
           className="campo min-w-48 flex-1"
         />
-        <div className="flex rounded-controle border border-borda-forte p-0.5">
+        <div className="flex gap-2">
           {(["produtos", "comandas"] as const).map((a) => (
-            <button key={a} onClick={() => setAba(a)} className={`rounded-controle px-3 py-1 text-sm font-medium capitalize ${aba === a ? "bg-texto text-fundo" : "text-texto-suave"}`}>{a}</button>
+            <button key={a} onClick={() => setAba(a)} aria-pressed={aba === a} className="filtro capitalize">{a}</button>
           ))}
         </div>
       </div>
@@ -220,7 +220,7 @@ export function MesaDetalhe({
         </div>
       </div>
 
-      {msg && <p role="status" className="mt-2 text-center text-sm text-ok-texto">{msg}</p>}
+      {msg && <p role="status" className={`mt-2 text-center text-sm ${msg.startsWith("✓") ? "text-ok-texto" : "text-urgente-texto"}`}>{msg}</p>}
 
       {/* Rodapé */}
       <div className="mt-4 flex items-center justify-between">

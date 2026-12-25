@@ -531,14 +531,14 @@ export function PreencherClient({
               <button
                 type="button"
                 onClick={() => filtrarFaltam(false)}
-                className={`rounded-full px-3 py-1.5 text-sm font-semibold ${!soFaltam ? "bg-texto text-fundo" : "bg-painel-cartao text-texto-suave ring-1 ring-borda-forte"}`}
+                aria-pressed={!soFaltam} className="filtro"
               >
                 Todos ({todosItens.length})
               </button>
               <button
                 type="button"
                 onClick={() => filtrarFaltam(true)}
-                className={`rounded-full px-3 py-1.5 text-sm font-semibold ${soFaltam ? "bg-orange-500 text-marca-sobre-primaria" : "bg-painel-cartao text-orange-600 ring-1 ring-primaria/50"}`}
+                aria-pressed={!!soFaltam} className="filtro"
               >
                 Faltam ({faltamAgora})
               </button>
@@ -560,7 +560,7 @@ export function PreencherClient({
                     onChange={(e) => setNumeroEtq(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") lerPorNumero(); }}
                     placeholder="Ou digite o nº da etiqueta"
-                    className="flex-1 rounded-controle border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    className="campo flex-1"
                   />
                   <button onClick={lerPorNumero} disabled={!numeroEtq.trim()} className="rounded-controle bg-zinc-700 px-4 py-2 text-sm font-semibold disabled:opacity-50">
                     Adicionar

@@ -524,7 +524,7 @@ export function PainelPagamentos({
                 {p.observacao ? <span className="block truncate text-mini text-texto-fraco">{p.observacao}</span> : null}
               </span>
               <span className="font-semibold tabular-nums text-texto">{brl(p.valor)}</span>
-              <button aria-label="Fechar" onClick={() => onRemover(p.uid)} title="Tirar este pagamento" className="btn-icone btn-perigo">✕</button>
+              <button aria-label="Tirar este pagamento" onClick={() => onRemover(p.uid)} title="Tirar este pagamento" className="btn-icone btn-perigo">✕</button>
             </li>
           ))}
         </ul>
@@ -599,7 +599,7 @@ export function PainelPagamentos({
 
           <button
             onClick={() => cedula(faltaNo(forma), false)}
-            className="mt-2 w-full rounded-controle border border-borda-forte px-3 py-2 text-sm text-texto-suave hover:border-orange-500"
+            className="btn-mini mt-2 w-full"
           >
             <b>{brl(faltaNo(forma))}</b> <span className="text-texto-fraco">(faltando{fatorDe(forma) < 0.9999 ? ", já com o desconto" : ""})</span>
           </button>
@@ -657,7 +657,7 @@ export function PainelPagamentos({
                       <div className="flex flex-wrap items-center gap-1.5">
                         {([["avista", "À vista"], ["predatado", "Pré-datado"], ["parcelado", "Parcelado"]] as [ModalidadeDebito, string][]).map(([m, rot]) => (
                           <button key={m} type="button" onClick={() => { setModDebito(m); setParcelas(m === "parcelado" ? 2 : 1); }} aria-pressed={modDebito === m}
-                            className={`min-h-9 rounded-full px-3 text-xs font-semibold ${modDebito === m ? "bg-texto text-fundo" : "bg-painel-cartao text-texto shadow-controle"}`}>
+                            className="filtro">
                             {rot}
                           </button>
                         ))}
@@ -756,7 +756,7 @@ export function PainelPagamentos({
                           key={c.id}
                           type="button"
                           onClick={() => setColabId(c.id === colabId ? "" : c.id)}
-                          className={`flex w-full items-center justify-between px-2 py-1.5 text-left text-sm ${c.id === colabId ? "bg-orange-500 text-marca-sobre-primaria" : "hover:bg-superficie-suave "}`}
+                          className={`flex min-h-11 w-full items-center justify-between px-2 py-1.5 text-left text-sm ${c.id === colabId ? "bg-orange-500 text-marca-sobre-primaria" : "hover:bg-superficie-suave "}`}
                         >
                           <span>{c.nome}</span>
                           <span className={`text-xs ${c.id === colabId ? "text-marca-sobre-primaria" : "text-texto-fraco"}`}>

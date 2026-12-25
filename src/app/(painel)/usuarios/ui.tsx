@@ -256,7 +256,7 @@ export function UsuarioLinha({
         <div className="flex gap-2">
           <button
             onClick={() => setEditando((v) => !v)}
-            className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave"
+            className="btn-mini"
           >
             {editando ? "Fechar" : "Editar acesso"}
           </button>
@@ -304,7 +304,7 @@ export function UsuarioLinha({
               <button
                 onClick={salvarSenha}
                 disabled={p}
-                className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium hover:bg-superficie-suave disabled:opacity-60"
+                className="btn-mini"
               >
                 Salvar senha
               </button>

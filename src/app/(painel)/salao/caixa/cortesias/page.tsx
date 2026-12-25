@@ -45,11 +45,11 @@ export default async function CortesiasPage({ searchParams }: { searchParams: Pr
       <form className="mt-4 flex flex-wrap items-end gap-2 text-sm">
         <label className="text-texto-suave">
           De
-          <input type="date" name="de" defaultValue={de} className="mt-1 block rounded-controle border border-borda-forte bg-transparent px-2 py-1.5" />
+          <input type="date" name="de" defaultValue={de} className="campo mt-1" />
         </label>
         <label className="text-texto-suave">
           Até
-          <input type="date" name="ate" defaultValue={ate} className="mt-1 block rounded-controle border border-borda-forte bg-transparent px-2 py-1.5" />
+          <input type="date" name="ate" defaultValue={ate} className="campo mt-1" />
         </label>
         <button className="btn-principal min-h-11 px-4 text-sm">Ver</button>
       </form>

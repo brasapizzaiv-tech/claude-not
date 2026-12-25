@@ -64,7 +64,7 @@ function foraDaEscala(p: Pessoa, turno: Turno, dow: number) {
 }
 
 const inputCls =
-  "rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-sm text-texto focus:border-orange-500";
+  "campo";
 
 const numBRtxt = dinheiroOuZero;
 const fmtNum = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -522,7 +522,7 @@ export function SemanaClient({
     });
   }
   async function removerNoite(data: string) {
-    if (!await confirmar(`Apagar o 10% da noite ${rotuloDia(data)}?`)) return;
+    if (!await confirmar(`Excluir o 10% da noite ${rotuloDia(data)}?`)) return;
     setDez((l) => l.filter((e) => e.data !== data));
     start(async () => {
       const r = await excluirDezPorCento(data);
@@ -946,9 +946,9 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href={`/colaboradores/semana?s=${somarDias(segunda, -7)}`} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">← anterior</Link>
+          <Link href={`/colaboradores/semana?s=${somarDias(segunda, -7)}`} className="btn-mini">← anterior</Link>
           <span className="flex min-h-11 items-center rounded-controle bg-destaque px-3 text-sm font-semibold text-texto-marca-pilula">{rotuloSemana(segunda)}</span>
-          <Link href={`/colaboradores/semana?s=${somarDias(segunda, 7)}`} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">próxima →</Link>
+          <Link href={`/colaboradores/semana?s=${somarDias(segunda, 7)}`} className="btn-mini">próxima →</Link>
         </div>
       </div>
 
@@ -961,54 +961,54 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
       )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <div className="flex overflow-hidden rounded-controle border border-borda-forte">
-          <button onClick={() => setModo("grade")} className={`px-3 py-1.5 ${modo === "grade" ? "bg-orange-500 text-marca-sobre-primaria" : ""}`}><span className="inline-flex items-center gap-1.5"><Icone nome="horario" tamanho={14} /> Grade</span></button>
-          <button onClick={() => setModo("resumo")} className={`px-3 py-1.5 ${modo === "resumo" ? "bg-orange-500 text-marca-sobre-primaria" : ""}`}><span className="inline-flex items-center gap-1.5"><Icone nome="dinheiro" tamanho={14} /> Resumo pra pagar</span></button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setModo("grade")} aria-pressed={modo === "grade"} className="filtro"><span className="inline-flex items-center gap-1.5"><Icone nome="horario" tamanho={14} /> Grade</span></button>
+          <button onClick={() => setModo("resumo")} aria-pressed={modo === "resumo"} className="filtro"><span className="inline-flex items-center gap-1.5"><Icone nome="dinheiro" tamanho={14} /> Resumo pra pagar</span></button>
         </div>
         <button disabled={pending}
           onClick={() => start(async () => { const r = await preencherEscalaFixa(segunda); if (r.erro) setErro(r.erro); else router.refresh(); })}
-          className="rounded-controle border border-borda-forte px-3 py-1.5 hover:bg-superficie-suave"
+          className="btn-mini"
           title="Marca os dias fixos de cada pessoa (não apaga o que já foi marcado)"
         >
           <Icone nome="brilho" tamanho={15} className="mr-1.5" /> Preencher com a escala fixa
         </button>
-        <button onClick={() => setAddAberto((v) => !v)} className="rounded-controle border border-orange-500 px-3 py-1.5 text-orange-600 hover:bg-destaque">
+        <button onClick={() => setAddAberto((v) => !v)} className="btn-mini text-texto-marca">
           + Free esporádico
         </button>
         <button
           onClick={() => setAdiantAberto((v) => !v)}
-          className="rounded-controle border border-orange-500 px-3 py-1.5 text-orange-600 hover:bg-destaque"
+          className="btn-mini text-texto-marca"
           title="Dinheiro dado antes do acerto; sai do valor em mãos na próxima semana lançada"
         >
           <Icone nome="dinheiro" tamanho={15} className="mr-1.5" /> Adiantamento{adiantamentos.length > 0 ? ` (${adiantamentos.length})` : ""}
         </button>
         <button
           onClick={() => setLigando({ pessoaId: null })}
-          className="rounded-controle border border-borda-forte px-3 py-1.5 hover:bg-superficie-suave"
+          className="btn-mini"
           title="A pessoa já recebeu por uma saída do caixa ou pelo cofre: liga a semana a esse pagamento, sem lançar de novo"
         >
           <Icone nome="dinheiro" tamanho={15} className="mr-1.5" /> Já foi pago
         </button>
         <button
           onClick={() => setPixAberto(true)}
-          className="rounded-controle border border-borda-forte px-3 py-1.5 hover:bg-superficie-suave"
+          className="btn-mini"
           title="Monta o arquivo pra pagar todo mundo por Pix de uma vez no Internet Banking"
         >
           <Icone nome="dinheiro" tamanho={15} className="mr-1.5" /> Arquivo Pix
         </button>
-        <button onClick={baixarCsv} className="rounded-controle border border-borda-forte px-3 py-1.5 hover:bg-superficie-suave">
+        <button onClick={baixarCsv} className="btn-mini">
           <Icone nome="baixar" tamanho={15} className="mr-1.5" /> Planilha (CSV)
         </button>
         <button
           onClick={abrirRelatorio}
-          className="rounded-controle border border-borda-forte px-3 py-1.5 hover:bg-superficie-suave"
+          className="btn-mini"
           title="Abre numa aba nova, pronto pra imprimir ou salvar em PDF, com coluna de assinatura"
         >
           <Icone nome="imprimir" tamanho={15} className="mr-1.5" /> Relatório dos pagamentos
         </button>
-        <div className="flex overflow-hidden rounded-controle border border-borda-forte" title="Filtrar por turno">
+        <div className="flex flex-wrap gap-2" title="Filtrar por turno">
           {([["todos", "Todos"], ["dia", "Dia"], ["noite", "Noite"]] as const).map(([k, rot]) => (
-            <button key={k} onClick={() => setTurnoFiltro(k)} className={`px-3 py-1.5 ${turnoFiltro === k ? "bg-texto text-fundo" : ""}`}>
+            <button key={k} onClick={() => setTurnoFiltro(k)} aria-pressed={turnoFiltro === k} className="filtro">
               {rot}
             </button>
           ))}
@@ -1016,9 +1016,9 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
         {modo !== "grade" && (
           <div className="flex items-center gap-2">
             <span className="text-xs text-texto-suave">Ordem:</span>
-            <div className="flex overflow-hidden rounded-controle border border-borda-forte" role="group" aria-label="Ordem da lista">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Ordem da lista">
               {([["nome", "Nome (A–Z)"], ["valor", "Maior valor"]] as const).map(([k, rot]) => (
-                <button key={k} type="button" aria-pressed={ordemResumo === k} onClick={() => setOrdemResumo(k)} className={`px-3 py-1.5 ${ordemResumo === k ? "bg-texto text-fundo" : ""}`}>
+                <button key={k} type="button" aria-pressed={ordemResumo === k} onClick={() => setOrdemResumo(k)} className="filtro">
                   {rot}
                 </button>
               ))}
@@ -1092,7 +1092,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                     {a.motivo && <span className="text-xs text-texto-suave">{a.motivo}</span>}
                     <button disabled={pending}
                       onClick={async () => {
-                        if (!await confirmar(`Apagar o adiantamento de ${brl(Number(a.valor))} de ${a.nome}?`)) return;
+                        if (!await confirmar(`Excluir o adiantamento de ${brl(Number(a.valor))} de ${a.nome}?`)) return;
                         start(async () => { const r = await excluirAdiantamento(a.id); if (r.erro) setErro(r.erro); else router.refresh(); });
                       }}
                       className="btn-mini btn-perigo"
@@ -1170,7 +1170,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
           </div>
           <div className="flex items-center gap-2 text-sm">
             <input type="date" value={novaNoite} onChange={(e) => setNovaNoite(e.target.value)} className={inputCls} />
-            <button onClick={addNoite} disabled={!novaNoite} className="rounded-controle bg-info-texto px-3 py-1.5 font-medium text-painel-cartao hover:opacity-90 disabled:opacity-40">
+            <button onClick={addNoite} disabled={!novaNoite} className="btn-secundario">
               + Adicionar noite
             </button>
           </div>
@@ -1244,7 +1244,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                       </td>
                       <td className="px-2 py-1 text-right font-semibold">{n.presentes > 0 ? brl(n.unit) : "—"}</td>
                       <td className="px-2 py-1 text-right">
-                        <button onClick={() => removerNoite(n.data)} className="btn-icone btn-perigo"><Icone nome="lixeira" tamanho={15} titulo="Apagar" /></button>
+                        <button onClick={() => removerNoite(n.data)} className="btn-icone btn-perigo"><Icone nome="lixeira" tamanho={15} titulo="Excluir" /></button>
                       </td>
                     </tr>
                   );
@@ -1478,7 +1478,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                           type="button"
                           onClick={() => lancarDiferenca(p, Math.round((total - pagoDe.get(p.id)!.valor) * 100) / 100)}
                           disabled={pending}
-                          className="mt-1 rounded-controle border border-aviso-texto/40 px-2 py-0.5 text-mini font-medium text-aviso-texto hover:bg-aviso-fundo disabled:opacity-50"
+                          className="btn-mini text-aviso-texto mt-1"
                           title="Esqueceu algo? Lança só a diferença entre o total de agora e o que já foi lançado."
                         >
                           + Lançar diferença {brl(total - pagoDe.get(p.id)!.valor)}
@@ -1740,7 +1740,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
               <button
                 type="button"
                 onClick={() => setDescontar((s) => (s.size >= comFiado.length ? new Set() : new Set(comFiado.map((x) => x.p.id))))}
-                className="rounded-controle border border-urgente-texto/40 px-2 py-1 text-xs text-urgente-texto hover:bg-urgente-fundo"
+                className="btn-mini btn-perigo"
               >
                 {descontar.size >= comFiado.length ? "não descontar fiado de ninguém" : `descontar fiado de todos (${comFiado.length})`}
               </button>
@@ -1776,7 +1776,7 @@ function DescontoDez({ pct, segunda }: { pct: number; segunda: string }) {
     <label className="mt-1 inline-flex items-center gap-1.5 text-xs text-texto-suave">
       Custos de nota e cartão (fica com a casa):
       <input value={valor} onChange={(e) => setValor(e.target.value)} onBlur={salvar} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-        inputMode="decimal" aria-label="Percentual dos custos de nota e cartão" disabled={salvando} className="min-h-9 w-14 rounded-controle border border-borda-forte bg-painel-cartao px-2 text-right text-sm text-texto" />
+        inputMode="decimal" aria-label="Percentual dos custos de nota e cartão" disabled={salvando} className="min-h-11 w-14 rounded-controle border border-borda-forte bg-painel-cartao px-2 text-right text-sm text-texto" />
       % do 10%
     </label>
   );

@@ -90,7 +90,7 @@ export function ItemFator({
             onChange={(e) => trocarUnidade(e.target.value)}
             disabled={salvando}
             title="Unidade em que este produto entra no estoque (vale pro cadastro do produto)"
-            className="rounded border border-borda-forte bg-transparent px-1 py-0.5 text-xs"
+            className="campo"
           >
             {opcoes.map((u) => <option key={u} value={u}>{u}</option>)}
           </select>

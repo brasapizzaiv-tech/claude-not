@@ -49,7 +49,7 @@ export function VendidosClient({ linhas, total, agrupar, periodo }: { linhas: Li
         <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={`Buscar ${ROTULO[agrupar].toLowerCase()}…`} className="w-64 rounded-controle border border-borda-forte bg-painel-cartao px-3 py-1.5 text-sm" />
         <div className="flex items-center gap-3 text-sm text-texto-suave">
           <span>{lista.length} {lista.length === 1 ? "registro" : "registros"}</span>
-          <button onClick={exportar} className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm font-medium text-texto-suave hover:bg-superficie-suave"><Icone nome="baixar" tamanho={14} className="mr-1.5" /> Exportar (planilha)</button>
+          <button onClick={exportar} className="btn-mini"><Icone nome="baixar" tamanho={14} className="mr-1.5" /> Exportar (planilha)</button>
         </div>
       </div>
       {lista.length === 0 ? (

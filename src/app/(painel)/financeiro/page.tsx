@@ -97,7 +97,7 @@ export default async function FinanceiroPage({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="titulo-pagina">
-            Financeiro
+            Movimentações
           </h1>
           <p className="mt-1 text-texto-suave">
             Lançamentos de receitas e despesas. Pedidos conferidos entram

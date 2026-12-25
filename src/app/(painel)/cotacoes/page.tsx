@@ -114,9 +114,9 @@ export default async function CotacoesPage() {
                       <FormConfirmado
                         action={excluirCotacao}
                         className="inline"
-                        pergunta="Remover esta cotação?"
+                        pergunta="Excluir esta cotação?"
                         detalhe="Ela some de vez, junto com as respostas dos fornecedores."
-                        okTexto="Remover a cotação"
+                        okTexto="Excluir a cotação"
                       >
                         <input type="hidden" name="id" value={c.id} />
                         <Enviar

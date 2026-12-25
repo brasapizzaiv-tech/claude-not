@@ -18,7 +18,7 @@ const moeda = (n: number) =>
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 const num = numeroBR; // quantidade da contagem; dinheiro é dinheiroOuZero
 const inp =
-  "w-20 rounded border border-borda-forte bg-painel-cartao px-2 py-1 text-right text-sm  ";
+  "campo w-20 text-right";
 
 export type CmvRow = {
   produtoId: string;

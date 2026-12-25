@@ -262,8 +262,8 @@ export function PedidoCard({
                   <button
                     onClick={() => remover(i.id)}
                     disabled={salvando}
-                    title="Remover item"
-                    aria-label="Remover item"
+                    title="Tirar o item"
+                    aria-label="Tirar o item"
                     className="btn-icone shrink-0"
                   >
                     ✕

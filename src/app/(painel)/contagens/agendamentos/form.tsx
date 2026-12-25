@@ -109,7 +109,7 @@ export function AgendamentosClient({
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setForm(a)}
-                  className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave"
+                  className="btn-mini"
                 >
                   Editar
                 </button>

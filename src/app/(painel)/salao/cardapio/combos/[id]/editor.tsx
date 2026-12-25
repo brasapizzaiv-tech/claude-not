@@ -135,8 +135,8 @@ function EtapaCard({ e, n, total, tamanhos, sabores, precoDe, muda, subir, desce
         <div className="flex gap-1">
           <button type="button" onClick={subir} disabled={n === 1} aria-label="Subir etapa" className="h-11 w-11 rounded-controle border border-borda-forte disabled:opacity-30"><Icone nome="subir" tamanho={14} /></button>
           <button type="button" onClick={descer} disabled={n === total} aria-label="Descer etapa" className="h-11 w-11 rounded-controle border border-borda-forte disabled:opacity-30"><Icone nome="subir" tamanho={14} className="rotate-180" /></button>
-          <button type="button" onClick={duplicar} className="min-h-11 rounded-controle border border-borda-forte px-3 text-sm">Duplicar</button>
-          <button type="button" onClick={excluir} className="min-h-11 rounded-controle border border-borda-forte px-3 text-sm text-texto-marca">Excluir</button>
+          <button type="button" onClick={duplicar} className="btn-mini">Duplicar</button>
+          <button type="button" onClick={excluir} className="btn-mini text-texto-marca">Excluir</button>
         </div>
       </div>
 
@@ -176,7 +176,7 @@ function EtapaCard({ e, n, total, tamanhos, sabores, precoDe, muda, subir, desce
             <input value={o.nome} onChange={(ev) => mudaOp(o.k, { nome: ev.target.value })} className={`${inp} min-w-0 flex-1`} aria-label="Nome da opção" />
             <span className="text-xs text-texto-suave">R$</span>
             <input value={o.preco} onChange={(ev) => mudaOp(o.k, { preco: ev.target.value })} inputMode="decimal" className={`${inp} w-24 text-right font-numero`} aria-label={`Valor no combo de ${o.nome}`} />
-            <button type="button" onClick={() => mudaOp(o.k, { ativo: !o.ativo })} className="min-h-11 rounded-controle border border-borda-forte px-2 text-xs">{o.ativo ? "Ocultar" : "Mostrar"}</button>
+            <button type="button" onClick={() => mudaOp(o.k, { ativo: !o.ativo })} className="btn-mini">{o.ativo ? "Ocultar" : "Mostrar"}</button>
             <button type="button" onClick={() => setOps((os) => os.filter((x) => x.k !== o.k))} aria-label={`Tirar ${o.nome}`} className="h-11 w-11 rounded-controle border border-borda-forte text-texto-marca"><Icone nome="lixeira" tamanho={14} /></button>
           </li>
         ))}

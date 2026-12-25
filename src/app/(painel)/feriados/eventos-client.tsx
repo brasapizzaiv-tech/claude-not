@@ -213,7 +213,7 @@ export function EventosClient({ eventos, hoje }: { eventos: Evento[]; hoje: stri
                   ))}
                 <BotaoAcao
                   aoClicar={async () => {
-                    if (!(await confirmar(`Apagar o evento "${e.titulo}"?`, { perigo: true }))) return;
+                    if (!(await confirmar(`Excluir o evento "${e.titulo}"?`, { perigo: true }))) return;
                     const r = await excluirEvento(e.id);
                     if (!r.ok) void avisar(r.erro);
                   }}
@@ -230,7 +230,7 @@ export function EventosClient({ eventos, hoje }: { eventos: Evento[]; hoje: stri
       {/* ---------- O que já passou ---------- */}
       {passados.length > 0 && (
         <details className="rounded-cartao bg-painel-cartao p-4">
-          <summary className="cursor-pointer text-sm text-texto-suave">
+          <summary className="min-h-11 cursor-pointer content-center text-sm text-texto-suave">
             Eventos que já aconteceram ({passados.length})
           </summary>
           <ul className="mt-3 flex flex-col gap-1">

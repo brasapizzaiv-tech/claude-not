@@ -472,14 +472,14 @@ export function GarcomPedido({
                 <button
                   key={c.id}
                   onClick={() => setComandaSel(c.id)}
-                  className={`rounded-controle px-3 py-1.5 text-sm font-medium ${comandaSel === c.id ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte text-texto-suave"}`}
+                  aria-pressed={comandaSel === c.id} className="filtro"
                 >
                   Comanda {c.numero}
                 </button>
               ))}
               <button
                 onClick={() => setComandaSel("nova")}
-                className={`rounded-controle px-3 py-1.5 text-sm font-medium ${comandaSel === "nova" ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte text-texto-suave"}`}
+                aria-pressed={comandaSel === "nova"} className="filtro"
               >
                 + Nova comanda
               </button>
@@ -563,7 +563,7 @@ export function GarcomPedido({
                                   const r = await reimprimirPedidoGarcom(c.id, g.lanc);
                                   void avisar(r.ok ? `Mandado de novo pra cozinha (${r.vias} via${r.vias === 1 ? "" : "s"}).` : r.mensagem);
                                 }}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs font-semibold text-texto-marca"
+                                className="inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-xs font-semibold text-texto-marca"
                               >
                                 <Icone nome="imprimir" tamanho={13} /> Reimprimir na cozinha
                               </BotaoAcao>
@@ -613,7 +613,7 @@ export function GarcomPedido({
                         <button
                           key={c.id}
                           onClick={() => setTrocaComanda(c.id)}
-                          className={`rounded-controle px-3 py-1.5 text-sm font-medium ${trocaComanda === c.id ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte text-texto-suave"}`}
+                          aria-pressed={trocaComanda === c.id} className="filtro"
                         >
                           Comanda {c.numero}
                         </button>
@@ -671,7 +671,7 @@ export function GarcomPedido({
                     <button
                       key={c.id}
                       onClick={() => { setObsComanda(c.id); setObsTexto(textoDe(c, obsTipo)); }}
-                      className={`min-h-11 rounded-controle px-3 py-1.5 text-sm font-medium ${obsComanda === c.id ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte text-texto-suave"}`}
+                      aria-pressed={obsComanda === c.id} className="filtro"
                     >
                       Comanda {c.numero}
                     </button>

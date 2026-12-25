@@ -146,7 +146,7 @@ export function SeletorModelo({
             type="button"
             disabled={testando || tel.replace(/\D/g, "").length < 10}
             onClick={() => { setMsgTeste(null); startTeste(async () => { const r = await enviarTeste({ telefone: tel, modelo: valor.modelo, idioma: valor.idioma, variaveis: valor.variaveis, cupom, imagemUrl: valor.imagemUrl }); setMsgTeste(r.ok ? "Teste enviado. Confira no seu WhatsApp." : r.mensagem); }); }}
-            className="rounded-controle border border-borda-forte px-3 py-2 text-sm font-semibold disabled:opacity-40"
+            className="btn-mini"
           >
             {testando ? "Enviando..." : "Enviar teste"}
           </button>

@@ -298,7 +298,7 @@ export function CotacaoClient({
               <button
                 onClick={usarSugestao}
                 disabled={salvando}
-                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60"
+                className="btn-mini"
               >
                 Preencher com a sugestão
               </button>
@@ -313,7 +313,7 @@ export function CotacaoClient({
                 onClick={desfazer}
                 disabled={salvando}
                 title="Volta as quantidades como estavam antes do último salvamento"
-                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60"
+                className="btn-mini"
               >
                 <Icone nome="desfazer" tamanho={14} className="mr-1.5" /> Desfazer salvamento
               </button>
@@ -321,7 +321,7 @@ export function CotacaoClient({
                 onClick={gerarExclusivos}
                 disabled={salvando}
                 title="Gera o pedido dos itens exclusivos (1 fornecedor) para você já enviar"
-                className="rounded-controle border border-ok-texto/40 px-4 py-2 text-sm font-medium text-ok-texto hover:bg-ok-fundo disabled:opacity-60"
+                className="btn-mini text-ok-texto"
               >
                 <Icone nome="rapido" tamanho={14} className="mr-1.5" /> Gerar pedidos exclusivos
               </button>
@@ -335,20 +335,20 @@ export function CotacaoClient({
           </Link>
           <Link
             href={`/cotacoes/${cotacao.id}/comparar`}
-            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque"
+            className="btn-mini text-texto-marca"
           >
             Comparar preços →
           </Link>
           <Link
             href={`/cotacoes/${cotacao.id}/pedidos`}
-            className="rounded-controle border border-ok-texto/40 px-4 py-2 text-sm font-medium text-ok-texto hover:bg-ok-fundo"
+            className="btn-mini text-ok-texto"
           >
             Ver pedidos →
           </Link>
           <button
             onClick={alternarStatus}
             disabled={salvando}
-            className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60"
+            className="btn-mini"
           >
             {fechada ? "Reabrir" : "Fechar"}
           </button>

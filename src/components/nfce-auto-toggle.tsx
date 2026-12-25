@@ -18,10 +18,12 @@ export function NfceAutoToggle({ ligado, producao, compacto }: { ligado: boolean
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={ligado}
       onClick={alternar}
       disabled={pend}
       title={producao ? "Pix e cartão emitem a NFC-e sozinhos. Clique pra ligar/desligar." : "Só funciona com o fiscal em produção."}
-      className={`flex items-center gap-2 rounded-controle border px-3 py-2 text-sm disabled:opacity-60 ${
+      className={`flex min-h-11 items-center gap-2 rounded-controle border px-3 py-2 text-sm disabled:opacity-60 ${
         ligado && producao
           ? "border-ok-texto/40 bg-ok-fundo text-ok-texto"
           : "border-borda-forte text-texto-fraco"

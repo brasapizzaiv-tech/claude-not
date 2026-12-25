@@ -45,9 +45,9 @@ function CampoInline({ id, campo, valor, placeholder }: { id: string; campo: "es
         onFocus={(e) => e.target.select()}
         inputMode="decimal"
         placeholder={placeholder ?? "—"}
-        className={`w-16 rounded-controle border bg-transparent px-2 py-1 text-right text-sm focus:border-orange-500 ${estado === "erro" ? "border-urgente-texto/40" : estado === "ok" ? "border-ok-texto/40" : "border-borda"}`}
+        className={`min-h-11 w-16 rounded-controle border bg-transparent px-2 py-1 text-right text-sm focus:border-orange-500 ${estado === "erro" ? "border-urgente-texto/40" : estado === "ok" ? "border-ok-texto/40" : "border-borda"}`}
       />
-      {estado === "ok" && <span className="absolute -right-4 top-1 text-xs text-ok-texto">✓</span>}
+      {estado === "ok" && <span className="absolute -right-4 top-3 text-xs text-ok-texto">✓</span>}
       {estado === "salvando" && <span className="absolute -right-4 top-1 text-xs text-texto-fraco">…</span>}
     </span>
   );
@@ -56,7 +56,7 @@ function CampoInline({ id, campo, valor, placeholder }: { id: string; campo: "es
 type Fornecedor = { id: string; nome: string };
 
 const inputCls =
-  "w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
+  "campo w-full";
 
 const UNIDADES = [
   "un", "kg", "g", "L", "ml", "cx", "pct", "fardo", "dz", "saco", "bandeja",
@@ -352,14 +352,14 @@ export function ProdutosClient({
             onClick={() => simNaoSelecionados(true)}
             disabled={proc}
             title="Na contagem, em vez da quantidade, pergunta só se precisa comprar"
-            className="min-h-11 rounded-controle border border-borda-forte px-3 text-sm text-texto-suave hover:text-texto disabled:opacity-60"
+            className="btn-mini"
           >
             Contagem: só “precisa comprar?”
           </button>
           <button
             onClick={() => simNaoSelecionados(false)}
             disabled={proc}
-            className="min-h-11 rounded-controle border border-borda-forte px-3 text-sm text-texto-suave hover:text-texto disabled:opacity-60"
+            className="btn-mini"
           >
             Contagem: quantidade
           </button>
@@ -415,7 +415,7 @@ export function ProdutosClient({
                   <button
                     type="button"
                     onClick={marcarTodosExclusivos}
-                    className="ml-1 rounded bg-destaque px-1.5 py-0.5 text-mini font-medium normal-case text-texto-marca-pilula hover:bg-destaque"
+                    className="btn-mini ml-1 normal-case"
                     title="Marcar todos os produtos filtrados como exclusivos (os que têm 1 fornecedor)"
                   >
                     todos
@@ -473,7 +473,7 @@ export function ProdutosClient({
                       return (
                         <button
                           onClick={() => setFornDe(p)}
-                          className={`rounded-controle px-2 py-1 text-xs font-medium ${
+                          className={`min-h-11 rounded-controle px-3 text-xs font-medium ${
                             n === 0
                               ? "bg-aviso-fundo text-aviso-texto"
                               : "bg-superficie-suave text-texto-suave hover:bg-superficie-suave  "
@@ -713,7 +713,7 @@ export function ProdutosClient({
 
               {/* Dados fiscais (NF-e / NFC-e) */}
               <details className="cartao p-3">
-                <summary className="cursor-pointer text-sm font-medium text-texto-suave">
+                <summary className="min-h-11 cursor-pointer content-center text-sm font-medium text-texto-suave">
                   Dados fiscais (NF-e / NFC-e) — o contador informa
                 </summary>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">

@@ -298,7 +298,7 @@ export function LancamentoNota({
                 setNovoNome(emitNome ?? "");
                 setModoNovo(true);
               }}
-              className="rounded-controle border border-borda-forte px-3 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
+              className="btn-mini"
             >
               <Icone nome="novo" tamanho={14} className="mr-1" /> Cadastrar novo
             </button>

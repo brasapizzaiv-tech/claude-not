@@ -48,7 +48,7 @@ export function AvulsaForm({
     return (
       <button
         onClick={() => setAberto(true)}
-        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque"
+        className="btn-mini text-texto-marca"
       >
         <Icone nome="rapido" tamanho={15} className="mr-1.5" /> Contagem avulsa
       </button>
@@ -155,7 +155,7 @@ function Resultado({
         readOnly
         value={link}
         onFocus={(e) => e.currentTarget.select()}
-        className="mb-2 w-full rounded-controle border border-borda-forte bg-superficie-suave px-3 py-2 text-sm text-texto-suave"
+        className="campo mb-2 w-full"
       />
       <div className="flex gap-2">
         <button
@@ -164,7 +164,7 @@ function Resultado({
             setCopiado(true);
             setTimeout(() => setCopiado(false), 1500);
           }}
-          className="flex-1 rounded-controle border border-borda-forte px-3 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
+          className="btn-mini flex-1"
         >
           {copiado ? "Copiado!" : "Copiar link"}
         </button>

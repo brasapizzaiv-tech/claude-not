@@ -28,7 +28,7 @@ export function ApontamentosClient({
     start(async () => { await fn(); router.refresh(); });
   }
   const abaCls = (a: Aba) =>
-    `rounded-controle px-4 py-2 text-sm font-semibold ${aba === a ? "bg-texto text-fundo" : "border border-borda-forte text-texto-suave  "}`;
+    `filtro ${aba === a ? "filtro-ativo" : ""}`;
 
   return (
     <div>
@@ -71,7 +71,7 @@ export function ApontamentosClient({
                 </p>
               </div>
               {!a.resolvido_em && (
-                <button onClick={() => agir(() => resolverApontamentoPainel(a.id))} disabled={proc} className="rounded-controle border border-ok-texto/40 px-2 py-1 text-xs font-medium text-ok-texto">✓ Resolvido</button>
+                <button onClick={() => agir(() => resolverApontamentoPainel(a.id))} disabled={proc} className="btn-mini text-ok-texto">✓ Resolvido</button>
               )}
               {a.resolvido_em && (
                 <button onClick={() => agir(() => resolverApontamentoPainel(a.id, true))} disabled={proc} className="btn-mini">Reabrir</button>
@@ -80,7 +80,7 @@ export function ApontamentosClient({
                 <button onClick={() => agir(() => tirarApontamentoDaTv(a.id))} disabled={proc} className="btn-mini">Tirar da TV</button>
               )}
               <button aria-label="Fechar"
-                onClick={async () => { if (await confirmar("Apagar este apontamento?")) agir(() => excluirApontamentoPainel(a.id)); }}
+                onClick={async () => { if (await confirmar("Excluir este apontamento?")) agir(() => excluirApontamentoPainel(a.id)); }}
                 disabled={proc}
                 className="btn-icone btn-perigo"
               >

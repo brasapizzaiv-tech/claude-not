@@ -57,8 +57,8 @@ export function PagarParte({
 
   const caixa = "rounded-controle border border-borda-forte px-3 pb-2 pt-1";
   return (
-    <Janela onFechar={onCancelar} fundoFecha>
-      <div role="dialog" aria-modal="true" aria-label="Pagar parte" className="cartao w-full max-w-lg p-5" onClick={(e) => e.stopPropagation()}>
+    <Janela rotulo="Pagar parte" onFechar={onCancelar} fundoFecha>
+      <div className="cartao w-full max-w-lg p-5" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-numero text-lg font-bold text-texto">Dividir para pagamento</h2>
 
         <div className="mt-4 grid grid-cols-3 gap-2 text-center">

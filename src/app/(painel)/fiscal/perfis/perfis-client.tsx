@@ -17,7 +17,7 @@ export type Categoria = { id: string; nome: string; perfil_fiscal_id: string | n
 export type ItemCard = { id: string; nome: string; categoria: string | null; perfil_fiscal_id: string | null };
 
 const inputCls =
-  "rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
+  "campo";
 
 const VAZIO: Omit<Perfil, "id" | "ativo"> = { nome: "", ncm: "", cest: "", cfop: "5102", csosn: "102", origem: "0", unidade: "UN", pis_cst: "49", cofins_cst: "49", homologado: false, obs: "", is_cst: "", is_classificacao: "", ibs_cbs_cst: "", ibs_cbs_classificacao: "", c_ativ_sn: "01" };
 

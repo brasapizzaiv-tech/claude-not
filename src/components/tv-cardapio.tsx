@@ -78,7 +78,7 @@ function partesSP(agora: number) {
 }
 
 // Cabeçalho: dia do cardápio à esquerda; hora grande + temperatura à direita.
-function Cabecalho({ dia, agora, temperatura, piscar }: { dia: string; agora: number; temperatura: number | null; piscar: boolean }) {
+function Cabecalho({ casa, dia, agora, temperatura, piscar }: { casa: string; dia: string; agora: number; temperatura: number | null; piscar: boolean }) {
   const p = partesSP(agora);
   // Os dois pontos piscam ESMAECENDO, não sumindo: apagando de vez a hora fica
   // com um buraco no meio e, de longe, parece "20 04" em vez de "20:04".
@@ -86,7 +86,7 @@ function Cabecalho({ dia, agora, temperatura, piscar }: { dia: string; agora: nu
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, marginBottom: 10, borderBottom: `3px solid ${TV.laranja}`, paddingBottom: 4 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 22, minWidth: 0 }}>
-        <span style={{ fontSize: vh(34), fontWeight: 900, letterSpacing: "0.1em", color: TV.laranja, whiteSpace: "nowrap" }}>BRASA</span>
+        <span style={{ fontSize: vh(34), fontWeight: 900, letterSpacing: "0.1em", color: TV.laranja, whiteSpace: "nowrap" }}>{casa.toUpperCase()}</span>
         <span style={{ fontSize: vh(34), fontWeight: 800, color: TV.suave, letterSpacing: "0.06em", whiteSpace: "nowrap" }}>{rotuloDia(dia)}</span>
       </div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 22, whiteSpace: "nowrap" }}>
@@ -349,9 +349,9 @@ export function TvPontos({ pagina, total }: { pagina: number; total: number }) {
 // A tela inteira: cabeçalho com hora; CARDÁPIO DO DIA + avisos à esquerda (3/5);
 // MARMITAS em cima e SALADAS embaixo à direita (2/5).
 export function TvPaginaCardapio({
-  cardapio: c, agora, recados, temperatura, aniversariantes, piscar, apontamentos = [], pagina = 0, feriados = [], eventos = [],
+  casa, cardapio: c, agora, recados, temperatura, aniversariantes, piscar, apontamentos = [], pagina = 0, feriados = [], eventos = [],
 }: {
-  cardapio: CardapioTv; agora: number; recados: RecadoTv[]; temperatura: number | null; aniversariantes: AniversarianteTv[]; piscar: boolean;
+  casa: string; cardapio: CardapioTv; agora: number; recados: RecadoTv[]; temperatura: number | null; aniversariantes: AniversarianteTv[]; piscar: boolean;
   apontamentos?: ApontamentoTv[]; pagina?: number; feriados?: Feriado[]; eventos?: Evento[];
 }) {
   const totalPaginas = totalPaginasTv(apontamentos);
@@ -362,7 +362,7 @@ export function TvPaginaCardapio({
     const desta = apontamentos.slice(ini, ini + APONTAMENTOS_POR_PAGINA);
     return (
       <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "12px 28px 0", overflow: "hidden" }}>
-        <Cabecalho dia={c.dia} agora={agora} temperatura={temperatura} piscar={piscar} />
+        <Cabecalho casa={casa} dia={c.dia} agora={agora} temperatura={temperatura} piscar={piscar} />
         <div style={{ flex: 1, minHeight: 0, paddingBottom: 12, display: "flex", flexDirection: "column" }}>
           <Apontamentos
             cheio
@@ -442,7 +442,7 @@ export function TvPaginaCardapio({
 
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "12px 28px 0", overflow: "hidden" }}>
-      <Cabecalho dia={c.dia} agora={agora} temperatura={temperatura} piscar={piscar} />
+      <Cabecalho casa={casa} dia={c.dia} agora={agora} temperatura={temperatura} piscar={piscar} />
       <div style={{ flex: 1, display: "flex", gap: 20, minHeight: 0, paddingBottom: 10 }}>
         {/* ===== CARDÁPIO DO DIA (buffet) ===== */}
         <Bloco

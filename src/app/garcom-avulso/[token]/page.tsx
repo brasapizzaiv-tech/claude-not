@@ -1,21 +1,25 @@
 import type { Metadata, Viewport } from "next";
+import { lerMarca } from "@/lib/marca";
 import { conviteValido } from "../actions";
 import { textoValidade } from "@/lib/garcom-avulso";
 import { EntrarAvulso } from "./entrar";
 
-export const metadata: Metadata = { title: "Garçom · Brasa", manifest: "/garcom.webmanifest" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { nomeCurto } = await lerMarca();
+  return { title: `Garçom · ${nomeCurto}`, manifest: "/garcom.webmanifest" };
+}
 export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover" };
 export const dynamic = "force-dynamic";
 
 // Link da noite do garçom avulso (migration 0249): digita o nome e entra.
 export default async function GarcomAvulsoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const conv = await conviteValido(token);
+  const [conv, marca] = await Promise.all([conviteValido(token), lerMarca()]);
   return (
     <main className="area-segura flex min-h-dvh items-center justify-center bg-painel-fundo p-4" style={{ colorScheme: "dark" }} data-theme="dark">
       <div className="cartao w-full max-w-sm p-6 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo-brasa.png" alt="Brasa" className="mx-auto h-16 w-auto" />
+        <img src={marca.logoUrl} alt={marca.nomeCurto} className="mx-auto h-16 w-auto" />
         <p className="rotulo mt-3">Garçom</p>
         {conv ? (
           <>

@@ -8,9 +8,9 @@ import { EntregaClient } from "./entrega-client";
 
 // Manifest por token: o atalho na tela inicial abre em /entrega/{token}, e não no site.
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
-  const { token } = await params;
+  const [{ token }, { nomeCurto }] = await Promise.all([params, lerMarca()]);
   return {
-    title: "Entregas · Brasa",
+    title: `Entregas · ${nomeCurto}`,
     robots: { index: false, follow: false },
     manifest: `/entrega/${encodeURIComponent(token)}/manifest.webmanifest`,
     icons: { icon: "/icons/motelli-entregador-192.png", apple: "/icons/motelli-entregador-192.png" },

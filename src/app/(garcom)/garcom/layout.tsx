@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { redirect } from "next/navigation";
 import { sessaoGarcom, destinoSemSessaoGarcom } from "@/lib/garcom-auth";
+import { lerMarca } from "@/lib/marca";
 import { SemZoom } from "@/components/sem-zoom";
 import { CoresDaEmpresa } from "@/components/cores-da-empresa";
 import { Dialogos } from "@/components/dialogo";
@@ -8,11 +9,14 @@ import { Dialogos } from "@/components/dialogo";
 // Faz o "Adicionar à tela de início" a partir do app do garçom instalar um
 // atalho que abre direto em /garcom (e não no site). No iPhone o atalho já usa
 // a página atual; estas metas garantem que abra em tela cheia.
-export const metadata: Metadata = {
-  manifest: "/garcom.webmanifest",
-  title: "Brasa Garçom",
-  appleWebApp: { capable: true, title: "Garçom", statusBarStyle: "black-translucent" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { nomeCurto } = await lerMarca();
+  return {
+    manifest: "/garcom.webmanifest",
+    title: `${nomeCurto} Garçom`,
+    appleWebApp: { capable: true, title: "Garçom", statusBarStyle: "black-translucent" },
+  };
+}
 
 // Sem zoom no modo garçom (pinça/toque duplo), igual ao app da equipe: o
 // garçom encostava dois dedos e a tela ficava ampliada.

@@ -132,8 +132,8 @@ export default async function TefPage({ searchParams }: { searchParams: Promise<
           <div className="mt-3 flex flex-wrap gap-1.5">
             {Object.keys(ROT_STATUS).filter((s) => contaStatus(s) > 0).map((s) => (
               <Link key={s} href={link({ status: status === s ? "" : s })}
-                className={`inline-flex min-h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold ${status === s ? "bg-texto text-fundo" : "bg-superficie-suave text-texto"}`}>
-                {ROT_STATUS[s]} <span className="font-numero">{contaStatus(s)}</span>
+                aria-current={status === s ? "page" : undefined} className="filtro">
+                {ROT_STATUS[s]} <span className="filtro-contador">{contaStatus(s)}</span>
               </Link>
             ))}
           </div>

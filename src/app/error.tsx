@@ -23,11 +23,11 @@ export default function Erro({ error, reset }: { error: Error & { digest?: strin
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="rounded-controle bg-orange-500 px-4 py-2 text-sm font-semibold text-marca-sobre-primaria hover:brightness-105"
+            className="btn-principal"
           >
             Atualizar a página
           </button>
-          <button type="button" onClick={reset} className="rounded-controle border border-borda-forte px-4 py-2 text-sm text-texto">
+          <button type="button" onClick={reset} className="btn-mini">
             Tentar de novo
           </button>
         </div>

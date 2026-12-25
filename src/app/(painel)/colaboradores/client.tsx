@@ -84,10 +84,10 @@ function CodigoApp({ c, link }: { c: Colaborador; link: string }) {
       ) : (
         <form action={gerarCodigoColaborador} className="inline">
           <input type="hidden" name="id" value={c.id} />
-          <Enviar className="rounded border border-borda-forte px-1.5 py-0.5 text-texto-suave hover:bg-superficie-suave">Gerar código</Enviar>
+          <Enviar className="btn-mini">Gerar código</Enviar>
         </form>
       )}
-      <button type="button" onClick={() => setAberto((v) => !v)} className="rounded border border-borda-forte px-1.5 py-0.5 text-texto-suave hover:bg-superficie-suave">
+      <button type="button" onClick={() => setAberto((v) => !v)} className="btn-mini">
         QR
       </button>
       {aberto && (
@@ -158,7 +158,7 @@ function LinkApp({ c }: { c: Colaborador }) {
           setCopiado(true);
           setTimeout(() => setCopiado(false), 1500);
         }}
-        className="rounded border border-borda-forte px-2 py-1 text-texto-suave hover:bg-superficie-suave"
+        className="btn-mini"
       >
         {copiado ? "Copiado!" : "Copiar link"}
       </button>
@@ -214,7 +214,7 @@ function CardApp({ c }: { c: Colaborador }) {
             setCopiado(true);
             setTimeout(() => setCopiado(false), 1500);
           }}
-          className="flex-1 rounded-controle border border-borda-forte px-3 py-1.5 text-sm text-texto-suave hover:bg-superficie-suave"
+          className="btn-mini flex-1"
         >
           {copiado ? "Copiado!" : "Copiar link"}
         </button>
@@ -229,7 +229,7 @@ function CardApp({ c }: { c: Colaborador }) {
 }
 
 const inputCls =
-  "w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
+  "campo w-full";
 
 function resumoFolga(f: FolgaPerfil | null): string {
   if (!f) return "";
@@ -296,7 +296,7 @@ function DesligarModal({ c, onClose, motivos = [] }: { c: Row; onClose: () => vo
         <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} placeholder={motivos.length ? "Opcional" : "Ex.: pediu demissão / dispensado / parou de vir…"} className={inputCls} />
         {msg && <p role="status" className="mt-2 text-sm text-urgente-texto">{msg}</p>}
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-controle border border-borda-forte px-4 py-2 text-sm">Cancelar</button>
+          <button type="button" onClick={onClose} className="btn-mini">Cancelar</button>
           <button
             type="button"
             disabled={proc || (!motivoId && motivo.trim().length < 3)}
@@ -359,7 +359,7 @@ export function ColaboradoresClient({ rows, setoresChecklist = [], horarios = []
           <GarcomAvulso />
           <button
             onClick={() => setVerLinks((v) => !v)}
-            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque"
+            className="btn-mini text-texto-marca"
           >
             <span className="inline-flex items-center gap-1.5"><Icone nome="celular" tamanho={14} /> Enviar app</span>
           </button>
@@ -673,7 +673,7 @@ function EditModal({ editando, onClose, setoresChecklist = [], horarios = [], mo
             </label>
             <label className="flex items-center gap-2 text-sm">
               CPF
-              <input name="cpf" inputMode="numeric" defaultValue={editando?.cpf ? editando.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,"$1.$2.$3-$4") : ""} placeholder="000.000.000-00" className="min-h-9 w-40 rounded-controle border border-borda-forte bg-transparent px-2 text-sm" />
+              <input name="cpf" inputMode="numeric" defaultValue={editando?.cpf ? editando.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,"$1.$2.$3-$4") : ""} placeholder="000.000.000-00" className="campo w-40" />
             </label>
           </div>
           {batePonto && horarios.length > 0 && (

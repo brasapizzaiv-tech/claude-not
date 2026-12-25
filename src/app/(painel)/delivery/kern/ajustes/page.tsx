@@ -1,3 +1,4 @@
+import { NOME_ETAPA } from "@/lib/etapas-delivery";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Enviar } from "@/components/enviar";
@@ -20,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 const TITULO = "font-numero text-[18px] font-bold tracking-tight";
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const ST: Record<string, string> = { pendente: "Pendente", aceito: "Aceito", em_preparo: "Em preparo", pronto: "Pronto", saiu: "Saiu", entregue: "Entregue", cancelado: "Cancelado" };
+const ST = NOME_ETAPA;
 
 // Tudo o que se ajusta nas marmitas do Kern: quem entra, horários, filiais, o
 // pedido de entrega automático (0219, src/lib/kern-delivery.ts) e os avisos.

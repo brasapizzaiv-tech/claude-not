@@ -1,5 +1,6 @@
 "use client";
 
+import { NOME_ETAPA } from "@/lib/etapas-delivery";
 import Link from "next/link";
 import { esperandoPix } from "@/lib/delivery-pix-prazo";
 import { useState } from "react";
@@ -198,7 +199,7 @@ function PainelPedido({ p, nowMs, proc, entregadores, avancar, irPara, trocarEnt
     { nome: "Recebido", em: p.criado_em },
     { nome: "Na cozinha", em: p.preparo_em ?? p.aceito_em },
     { nome: p.tipo === "retirada" ? "Pronto pra retirar" : "Pronto", em: p.pronto_em },
-    { nome: p.tipo === "retirada" ? "Retirado" : "Saiu para entrega", em: p.tipo === "retirada" ? p.entregue_em : p.saiu_em },
+    { nome: p.tipo === "retirada" ? "Retirado" : NOME_ETAPA.saiu, em: p.tipo === "retirada" ? p.entregue_em : p.saiu_em },
   ];
   const ordem = ["pendente", "aceito", "em_preparo", "pronto", "saiu", "entregue"];
   const idxStatus = ordem.indexOf(p.status);
@@ -272,7 +273,7 @@ function PainelPedido({ p, nowMs, proc, entregadores, avancar, irPara, trocarEnt
       {p.status === "pendente" && !p.agendado_para && (
         <label className="flex items-center justify-between gap-2 text-[13px] text-painel-foco-suave">
           Tempo prometido ao cliente
-          <select value={tempo} onChange={(e) => setTempo(Number(e.target.value))} className="min-h-11 rounded-controle border border-painel-foco-linha bg-transparent px-2 text-sm text-painel-foco-texto">
+          <select value={tempo} onChange={(e) => setTempo(Number(e.target.value))} className="campo">
             {opcoesCom(p.tempoPadrao ?? 40).map((t) => <option key={t} value={t}>{t} min</option>)}
           </select>
         </label>
@@ -319,7 +320,7 @@ function PainelPedido({ p, nowMs, proc, entregadores, avancar, irPara, trocarEnt
             value={p.entregador_id ?? ""}
             onChange={(e) => trocarEntregador(p, e.target.value)}
             aria-label="Entregador"
-            className="min-h-11 flex-1 rounded-controle border border-painel-foco-linha bg-transparent px-2 text-painel-foco-texto"
+            className="campo flex-1"
           >
             <option value="">Sem motoboy</option>
             {entregadores.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
@@ -331,11 +332,11 @@ function PainelPedido({ p, nowMs, proc, entregadores, avancar, irPara, trocarEnt
             onChange={(e) => { if (e.target.value) irPara(p, e.target.value); }}
             disabled={proc}
             aria-label="Pular pra outra etapa"
-            className="min-h-11 rounded-controle border border-painel-foco-linha bg-transparent px-2 text-painel-foco-texto"
+            className="campo"
           >
             <option value="">Mudar etapa…</option>
             {["aceito", "em_preparo", "pronto", "saiu", "entregue"].filter((k) => k !== p.status).map((k) => (
-              <option key={k} value={k}>{{ aceito: "Aceito", em_preparo: "Na cozinha", pronto: "Pronto", saiu: "Saiu", entregue: "Entregue" }[k]}</option>
+              <option key={k} value={k}>{NOME_ETAPA[k]}</option>
             ))}
           </select>
         )}

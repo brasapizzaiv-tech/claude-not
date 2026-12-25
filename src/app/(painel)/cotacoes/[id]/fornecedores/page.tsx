@@ -136,7 +136,7 @@ export default async function CotacaoFornecedoresPage({
         </h1>
         <Link
           href={`/cotacoes/${cotacao.id}/comparar`}
-          className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque"
+          className="btn-mini text-texto-marca"
         >
           Comparar preços →
         </Link>

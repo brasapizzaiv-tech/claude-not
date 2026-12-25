@@ -54,7 +54,7 @@ export function CentralImpressao({
 
   return (
     <div className="pagina">
-      <h1 className="mb-1 titulo-pagina"><Icone nome="imprimir" tamanho={24} className="mr-1.5 inline" />Central de Impressões</h1>
+      <h1 className="mb-1 titulo-pagina"><Icone nome="imprimir" tamanho={24} className="mr-1.5 inline" />Central de impressões</h1>
       <p className="mb-5 text-sm text-texto-suave">
         Aqui ficam <b>todas as impressoras</b> (etiquetas hoje; comandas e cupons no futuro). As impressões saem por um
         <b> PC central</b> com o <b>Agente</b> instalado.
@@ -66,7 +66,7 @@ export function CentralImpressao({
           {temPizzaSemImpressora && <p className="mt-1"><Icone nome="pizza" tamanho={16} className="mr-1.5 inline" /><b>Pizzas montadas</b>: nenhuma impressora está marcada &quot;Recebe as pizzas montadas&quot;.</p>}
           {semImpressora.length > 0 && (
             <details className="mt-1">
-              <summary className="cursor-pointer">{semImpressora.length} itens do cardápio fora de todas as vias (clique pra ver)</summary>
+              <summary className="min-h-11 cursor-pointer content-center">{semImpressora.length} itens do cardápio fora de todas as vias (clique pra ver)</summary>
               <p className="mt-1 text-xs text-texto-suave">{semImpressora.map((x) => x.nome).join(" · ")}</p>
             </details>
           )}
@@ -108,7 +108,7 @@ export function CentralImpressao({
             <div className="flex flex-wrap items-center gap-2">
               <span className="w-20 shrink-0 text-texto-fraco">Token:</span>
               <code className="min-w-0 flex-1 truncate rounded bg-painel-cartao px-2 py-0.5">{token}</code>
-              <button onClick={() => { navigator.clipboard?.writeText(token); setCopiado(true); setTimeout(() => setCopiado(false), 1500); }} className="rounded border border-borda-forte px-2 py-0.5 text-xs">{copiado ? "Copiado!" : "Copiar"}</button>
+              <button onClick={() => { navigator.clipboard?.writeText(token); setCopiado(true); setTimeout(() => setCopiado(false), 1500); }} className="btn-mini">{copiado ? "Copiado!" : "Copiar"}</button>
             </div>
           </div>
         )}
@@ -120,7 +120,7 @@ export function CentralImpressao({
           <p className="mb-2 text-sm font-medium text-texto-suave">Impressoras detectadas no PC (ainda não usadas):</p>
           <div className="flex flex-wrap gap-2">
             {detectadasNovas.map((p) => (
-              <button key={p} disabled={proc} onClick={() => run(() => criarImpressoraDetectada(p))} className="rounded-controle border border-info-texto/40 px-3 py-1.5 text-sm text-info-texto hover:bg-info-fundo">
+              <button key={p} disabled={proc} onClick={() => run(() => criarImpressoraDetectada(p))} className="btn-mini text-info-texto">
                 + {p}
               </button>
             ))}
@@ -148,7 +148,7 @@ export function CentralImpressao({
                     <button
                       disabled={proc}
                       onClick={() => { run(() => imprimirTeste(im.id)); setMsg(`Teste enviado para "${im.nome}". Deve sair na impressora.`); setTimeout(() => setMsg(null), 4000); }}
-                      className="rounded-controle border border-borda-forte px-2 py-1 text-xs font-medium text-texto-suave hover:bg-superficie-suave"
+                      className="btn-mini"
                     >
                       <Icone nome="imprimir" tamanho={14} className="mr-1.5 inline" />testar
                     </button>
@@ -224,7 +224,7 @@ function EtiquetaFormato({ im, proc, run }: {
     setC(novo);
     run(async () => { await definirEtiquetaConfig(im.id, novo); setSalvo(true); setTimeout(() => setSalvo(false), 2000); });
   }
-  const campo = "w-16 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm ";
+  const campo = "campo w-16";
 
   if (!aberto) {
     return (
@@ -248,7 +248,7 @@ function EtiquetaFormato({ im, proc, run }: {
         </label>
         <label className="flex items-center gap-1.5">Letra:
           {[["Pequena", 85], ["Normal", 100], ["Grande", 115]].map(([lbl, v]) => (
-            <button key={v} disabled={proc} onClick={() => salvar({ ...c, escala: v as number })} className={`rounded-controle px-2.5 py-1 text-xs font-medium ${c.escala === v ? "bg-orange-500 text-marca-sobre-primaria" : "border border-borda-forte text-texto-suave  "}`}>{lbl}</button>
+            <button key={v} disabled={proc} onClick={() => salvar({ ...c, escala: v as number })} aria-pressed={c.escala === v} className="filtro">{lbl}</button>
           ))}
         </label>
         <label className="flex items-center gap-1.5"><input type="checkbox" checked={c.qr} disabled={proc} onChange={(e) => salvar({ ...c, qr: e.target.checked })} /> QR code</label>
@@ -258,7 +258,7 @@ function EtiquetaFormato({ im, proc, run }: {
         <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!c.barraValidade} disabled={proc} onChange={(e) => salvar({ ...c, barraValidade: e.target.checked })} /> VALIDADE em barra preta</label>
         <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!c.categoria} disabled={proc} onChange={(e) => salvar({ ...c, categoria: e.target.checked })} /> Mostrar categoria</label>
         <label className="flex items-center gap-1.5">Rodapé (empresa/CNPJ):
-          <input defaultValue={c.empresa ?? ""} placeholder="Brasa Pizzaria · 47.261.660/0001-90" disabled={proc} onBlur={(e) => salvar({ ...c, empresa: e.target.value.trim() || null })} className="w-72 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
+          <input defaultValue={c.empresa ?? ""} placeholder="Brasa Pizzaria · 47.261.660/0001-90" disabled={proc} onBlur={(e) => salvar({ ...c, empresa: e.target.value.trim() || null })} className="campo w-72" />
         </label>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-texto-suave">
@@ -272,7 +272,7 @@ function EtiquetaFormato({ im, proc, run }: {
         <button
           disabled={proc}
           onClick={() => { setSalvo(false); run(async () => { await imprimirTesteEtiqueta(im.id); setSalvo(true); setTimeout(() => setSalvo(false), 2500); }); }}
-          className="rounded-controle border border-primaria/50 px-2.5 py-1 text-xs font-semibold text-orange-600 hover:bg-destaque"
+          className="btn-mini text-texto-marca"
         >
           <Icone nome="etiqueta" tamanho={14} className="mr-1.5 inline" />Imprimir etiqueta de teste
         </button>
@@ -291,7 +291,7 @@ function ViaFormato({ im, proc, run }: {
   const def: ComandaConfig = { largura: 80, precos: false, garcom: true, hora: true, agrupar: false, qtdCat: false, destObs: false };
   const [c, setC] = useState<ComandaConfig>({ ...def, ...(im.comanda_config ?? {}) });
   function salvar(novo: ComandaConfig) { setC(novo); run(() => definirComandaConfig(im.id, novo)); }
-  const wbtn = (mm: number) => `rounded-controle px-3 py-1 text-sm font-medium ${c.largura === mm ? "bg-orange-500 text-marca-sobre-primaria" : "border border-borda-forte text-texto-suave  "}`;
+  const wbtn = (mm: number) => `filtro ${c.largura === mm ? "filtro-ativo" : ""}`;
   return (
     <div className="mt-2 rounded-controle bg-superficie-suave p-2">
       <div className="mb-1.5 text-xs text-texto-suave">Formato da impressão:</div>
@@ -402,7 +402,7 @@ function WinField({ im, printersPc, proc, run }: {
         <select
           value={naLista || val === "" ? val : "__outro__"}
           onChange={(e) => setVal(e.target.value === "__outro__" ? " " : e.target.value)}
-          className="min-w-0 flex-1 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm"
+          className="campo min-w-0 flex-1"
         >
           <option value="">(escolher)</option>
           {printersPc.map((p) => <option key={p} value={p}>{p}</option>)}
@@ -414,7 +414,7 @@ function WinField({ im, printersPc, proc, run }: {
           value={val}
           onChange={(e) => setVal(e.target.value)}
           placeholder="ex.: ELGIN L42PRO FULL"
-          className="min-w-0 flex-1 rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm"
+          className="campo min-w-0 flex-1"
         />
       )}
       {mudou && (

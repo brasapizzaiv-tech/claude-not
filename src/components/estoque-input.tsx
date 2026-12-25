@@ -154,8 +154,8 @@ export function EstoqueInput({
               <button aria-label="Fechar"
                 type="button"
                 onClick={() => remCaixa(i)}
-                title="Remover caixa"
-                className="shrink-0 rounded-controle border border-borda-forte px-3 py-2 text-texto-fraco hover:text-urgente-texto"
+                title="Tirar a caixa"
+                className="btn-mini btn-perigo shrink-0"
               >
                 ×
               </button>
@@ -169,7 +169,7 @@ export function EstoqueInput({
           type="button"
           onClick={addCaixa}
           disabled={disabled}
-          className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm font-medium text-orange-600 hover:bg-destaque disabled:opacity-60"
+          className="btn-mini text-texto-marca"
         >
           + caixa
         </button>

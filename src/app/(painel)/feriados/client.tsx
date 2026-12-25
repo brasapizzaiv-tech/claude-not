@@ -164,7 +164,7 @@ export function FeriadosClient({ feriados, hoje }: { feriados: Feriado[]; hoje: 
                     key={s}
                     onClick={() => decidir(f, s)}
                     disabled={salvando}
-                    className={`min-h-9 rounded-controle px-3 text-xs font-semibold transition ${
+                    className={`min-h-11 rounded-controle px-3 text-xs font-semibold transition ${
                       f.situacao === s
                         ? "bg-texto text-fundo"
                         : "border border-borda-forte text-texto-suave hover:bg-superficie-suave"
@@ -181,7 +181,7 @@ export function FeriadosClient({ feriados, hoje }: { feriados: Feriado[]; hoje: 
                 onBlur={() => salvarDetalhe(f)}
                 onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
                 placeholder="só o almoço, fecha às 14h…"
-                className="min-h-9 w-52 rounded-controle border border-borda-forte bg-transparent px-2 text-xs text-texto focus:border-primaria"
+                className="campo w-52"
               />
 
               {f.situacao === "indefinido" && (
@@ -208,7 +208,7 @@ export function FeriadosClient({ feriados, hoje }: { feriados: Feriado[]; hoje: 
       {/* ---------- O que já passou ---------- */}
       {passados.length > 0 && (
         <details className="rounded-cartao bg-painel-cartao p-4">
-          <summary className="cursor-pointer text-sm text-texto-suave">
+          <summary className="min-h-11 cursor-pointer content-center text-sm text-texto-suave">
             Datas que já passaram ({passados.length})
           </summary>
           <ul className="mt-3 flex flex-col gap-1">

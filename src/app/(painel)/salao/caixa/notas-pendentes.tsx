@@ -74,7 +74,7 @@ export function NotasPendentes({ lista, agoraInicial }: {
   const emitir = (p: Pendente, imprimir: boolean) => agir(p.id, () => emitirNotaPendenteAgora(p.id, docDe(p), imprimir));
 
   const campo =
-    "w-40 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
+    "campo w-40";
   const aviso = (id: string) =>
     msg[id] ? (
       <span className={msg[id] === "✓" ? "text-xs text-ok-texto" : "text-xs text-urgente-texto"}>{msg[id]}</span>
@@ -155,7 +155,7 @@ export function NotasPendentes({ lista, agoraInicial }: {
                   agir(p.id, () => cancelarNotaPendente(p.id));
                 }}
                 disabled={proc}
-                className="rounded-controle border border-borda-forte px-2.5 py-1.5 text-xs text-texto-suave"
+                className="btn-mini"
               >
                 Sem nota
               </button>

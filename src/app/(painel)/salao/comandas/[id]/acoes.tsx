@@ -102,7 +102,7 @@ export function AcoesComanda({
         <button
           onClick={() => conta(true)}
           disabled={p}
-          className="min-h-11 rounded-controle border border-borda-forte px-4 text-sm font-medium text-texto-suave transition hover:bg-superficie-suave disabled:opacity-60"
+          className="btn-mini"
         >
           <span className="inline-flex items-center gap-1.5">
             <Icone nome="cupom" tamanho={15} /> Marcar que pediu a conta
@@ -122,7 +122,7 @@ export function AcoesComanda({
       <button
         onClick={excluir}
         disabled={p}
-        className="rounded-controle border border-urgente-texto/40 px-4 py-2 text-sm font-medium text-urgente-texto hover:bg-urgente-fundo disabled:opacity-60"
+        className="btn-mini btn-perigo"
       >
         {p ? "Aguarde..." : <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="lixeira" tamanho={14} /> Excluir comanda</span>}
       </button>

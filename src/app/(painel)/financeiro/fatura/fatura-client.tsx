@@ -121,7 +121,7 @@ export function FaturaClient({
               name="arquivo"
               accept=".pdf,.csv,.txt,application/pdf,text/csv,text/plain"
               required
-              className="text-sm text-texto-suave file:mr-3 file:rounded-controle file:border-0 file:bg-orange-500 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-marca-sobre-primaria hover:file:bg-orange-600"
+              className="campo"
             />
             <Enviar
               disabled={proc}
@@ -248,7 +248,7 @@ export function FaturaClient({
                       {brl(c.valor)}
                     </td>
                     <td className="px-3 py-2 text-right">
-                      <button aria-label="Fechar" onClick={() => remover(c.uid)} title="Tirar da lista" className="btn-icone btn-perigo">✕</button>
+                      <button aria-label="Tirar da lista" onClick={() => remover(c.uid)} title="Tirar da lista" className="btn-icone btn-perigo">✕</button>
                     </td>
                   </tr>
                 ))}

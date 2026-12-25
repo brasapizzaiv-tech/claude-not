@@ -165,7 +165,7 @@ export function CupomGatilho({ cupom, rotulo, titulo, texto, ate, botao, onAplic
 }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center p-3">
-      <div className="cartao-foco w-full max-w-lg p-5" role="dialog" aria-label={titulo} style={{ "--foco": "var(--painel-foco-texto)" } as React.CSSProperties}>
+      <div className="cartao-foco w-full max-w-lg p-5" role="region" aria-label={titulo} style={{ "--foco": "var(--painel-foco-texto)" } as React.CSSProperties}>
         <div className="flex items-start justify-between gap-2">
           <span className="rotulo !text-painel-foco-rotulo">{rotulo}</span>
           <button type="button" onClick={onFechar} aria-label="Fechar" className="btn-icone -mr-2 -mt-2"><Icone nome="fechar" tamanho={18} /></button>

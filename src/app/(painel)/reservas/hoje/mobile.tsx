@@ -88,12 +88,12 @@ export function ReservasHoje({
       <div className="sticky top-0 z-10 -mx-3 border-b border-borda bg-painel-fundo/95 px-3 py-3 backdrop-blur">
         <h1 className="text-center text-lg font-bold text-texto">Reservas</h1>
         <div className="mt-2 flex items-center justify-between">
-          <button onClick={() => irDia(addDias(dia, -1))} className="flex min-h-11 min-w-11 items-center justify-center rounded-controle border border-borda-forte px-3"><Icone nome="voltar" tamanho={16} titulo="Dia anterior" /></button>
+          <button onClick={() => irDia(addDias(dia, -1))} className="btn-mini min-w-11"><Icone nome="voltar" tamanho={16} titulo="Dia anterior" /></button>
           <div className="text-center">
             <div className="text-sm font-semibold capitalize text-texto">{diaSemana(dia)}</div>
             <div className="text-xs text-texto-suave">{dataBR(dia)}{dia === hoje ? " · hoje" : ""}</div>
           </div>
-          <button onClick={() => irDia(addDias(dia, 1))} className="flex min-h-11 min-w-11 items-center justify-center rounded-controle border border-borda-forte px-3"><Icone nome="seguir" tamanho={16} titulo="Próximo dia" /></button>
+          <button onClick={() => irDia(addDias(dia, 1))} className="btn-mini min-w-11"><Icone nome="seguir" tamanho={16} titulo="Próximo dia" /></button>
         </div>
         <div className="mt-2 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-controle bg-superficie-suave py-1.5"><div className="font-numero text-lg font-bold text-texto">{reservas.length}</div><div className="text-mini text-texto-fraco">reservas</div></div>
@@ -160,7 +160,7 @@ export function ReservasHoje({
                     className="campo w-24"
                   />
                 ) : (
-                  <button onClick={() => setEditMesa(r.id)} className="min-h-11 rounded-controle border border-borda-forte px-3 text-sm font-medium text-texto-suave">
+                  <button onClick={() => setEditMesa(r.id)} className="btn-mini">
                     {r.mesa ? rotuloMesa(r.mesa) : "definir"}
                   </button>
                 )}

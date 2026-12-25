@@ -348,7 +348,7 @@ A gestão escreve avisos e tarefas; cada pessoa vê no app dela no dia certo e t
 4. "Pra quem": "Todos", "Setores" (setores dos checklists) ou "Pessoas".
 5. "Quando": "Uma vez", "Todo dia", "Dias da semana" ou "Todo mês", com "A partir de", "Até (opcional)" e "Hora (opcional)".
 6. Clique em "Criar lembrete".
-7. Na lista: "Mudar", "Desligar", "Ligar de novo" ou "Apagar" (some também o registro de quem viu).
+7. Na lista: "Mudar", "Desligar", "Ligar de novo" ou "Excluir" (some também o registro de quem viu).
 
 ### Regras e avisos
 - Só conta quem já usa o app (já criou PIN). Quem nunca entrou aparece com "*" ("ainda não entrou no app, então não vai ver").

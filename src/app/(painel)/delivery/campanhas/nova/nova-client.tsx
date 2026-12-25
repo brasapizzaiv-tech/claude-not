@@ -92,7 +92,7 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
   );
   const navega = (pode = true, voltar = true) => (
     <div className="mt-3 flex justify-between">
-      {voltar ? <button type="button" onClick={() => setPasso(passo - 1)} className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm">← Voltar</button> : <span />}
+      {voltar ? <button type="button" onClick={() => setPasso(passo - 1)} className="btn-mini">← Voltar</button> : <span />}
       <button type="button" disabled={!pode} onClick={() => setPasso(passo + 1)} className="btn-principal">Próximo →</button>
     </div>
   );
@@ -120,7 +120,7 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
           <label className="mt-2 flex items-center gap-2 text-sm">X = <input value={minPub} onChange={(e) => { setMinPub(e.target.value); setContagem(null); }} inputMode="numeric" className={`${inp} w-20 text-right`} /> compras</label>
         )}
         <div className="mt-3 flex items-center gap-3 text-sm">
-          <button type="button" onClick={contar} disabled={contando} className="rounded-controle border border-borda-forte px-3 py-1.5 font-semibold">{contando ? "Contando..." : "Quantos clientes?"}</button>
+          <button type="button" onClick={contar} disabled={contando} className="btn-mini">{contando ? "Contando..." : "Quantos clientes?"}</button>
           {contagem != null && (
             <span>
               <b>{contagem}</b> clientes
@@ -177,9 +177,9 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
         )}
         {erro && <p role="alert" className="mt-3 text-sm text-urgente-texto">{erro}</p>}
         <div className="mt-4 flex flex-wrap justify-between gap-2">
-          <button type="button" onClick={() => setPasso(4)} className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm">← Voltar</button>
+          <button type="button" onClick={() => setPasso(4)} className="btn-mini">← Voltar</button>
           <div className="flex gap-2">
-            <button type="button" disabled={salvando || !conversaOk} onClick={() => salvar(false)} className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-semibold disabled:opacity-40">Salvar rascunho</button>
+            <button type="button" disabled={salvando || !conversaOk} onClick={() => salvar(false)} className="btn-mini">Salvar rascunho</button>
             <button type="button" disabled={salvando || !msg.modelo || nome.trim().length < 2 || !conversaOk} onClick={() => salvar(true)} className="btn-principal">
               <Icone nome="mandar" tamanho={15} /> {salvando ? "Lançando..." : "Lançar"}
             </button>

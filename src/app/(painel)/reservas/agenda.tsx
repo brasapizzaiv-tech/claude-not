@@ -69,7 +69,7 @@ const campo =
 const rotulo = "mb-1 block text-xs text-texto-suave";
 const cartao = "rounded-cartao border border-borda p-4 ";
 const btn =
-  "rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave  ";
+  "btn-mini";
 
 function addDias(iso: string, n: number) {
   const [a, m, d] = iso.split("-").map(Number);
@@ -490,12 +490,12 @@ function CartaoReserva({
         <button
           disabled={proc}
           onClick={async () => {
-            if (await confirmar(`Apagar de vez a reserva de ${r.nome}?`))
+            if (await confirmar(`Excluir de vez a reserva de ${r.nome}?`))
               acao(() => apagarReserva(r.id));
           }}
-          className="rounded-controle px-3 py-1.5 text-xs text-texto-fraco hover:text-urgente-texto"
+          className="btn-mini btn-perigo"
         >
-          Apagar
+          Excluir
         </button>
       </div>
     </div>
@@ -882,7 +882,7 @@ function ProximosDias({
             <button
               key={d}
               onClick={() => irPara(d)}
-              className="flex w-full items-center gap-3 rounded-controle px-2 py-1.5 text-left text-xs hover:bg-superficie-suave"
+              className="flex min-h-11 w-full items-center gap-3 rounded-controle px-2 py-1.5 text-left text-xs hover:bg-superficie-suave"
             >
               <span className="w-28 shrink-0 text-texto-suave">
                 {diaSemana(d).slice(0, 3)}, {dataBR(d).slice(0, 5)}
@@ -941,7 +941,7 @@ function Ajustes({
 
   return (
     <details className={cartao}>
-      <summary className="cursor-pointer text-sm font-semibold text-texto">
+      <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-texto">
         Ajustes: lotação e mensagens
       </summary>
 

@@ -11,7 +11,7 @@ import { FORMA_DIVIDIDA } from "@/lib/pagamento-dividido";
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const lerValor = dinheiroOuZero;
-const inp = "min-h-11 w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 font-numero text-lg font-bold";
+const inp = "campo w-full font-numero";
 
 function Dif({ v }: { v: number | null }) {
   if (v == null) return null;
@@ -86,7 +86,7 @@ export function FechamentoMotoboy({ boy, formas, pedidos }: { boy: { id: string;
                 <div className="text-xs text-texto-suave">no app: {p.formaBoy ?? "—"}{aviso && <span role="status" className="ml-1 text-texto-marca">· {aviso}</span>}</div>
                 {p.cupom && <div className="text-xs text-texto-suave">cupom {p.cupom}, com o código do app: entra no caixa junto{p.total > 0 ? "; aqui é só o resto" : ""}</div>}
               </div>
-              {p.total <= 0 ? <span className="pilula pilula-ok">pago com cupom</span> : <select aria-label={`Forma do pedido ${p.numero ?? ""}`} value={forma[p.id]} onChange={(e) => setForma({ ...forma, [p.id]: e.target.value })} className="min-h-11 rounded-controle border border-borda-forte bg-transparent px-2 text-sm">
+              {p.total <= 0 ? <span className="pilula pilula-ok">pago com cupom</span> : <select aria-label={`Forma do pedido ${p.numero ?? ""}`} value={forma[p.id]} onChange={(e) => setForma({ ...forma, [p.id]: e.target.value })} className="campo">
                 {formas.map((f) => <option key={f.nome} value={f.nome}>{f.nome}</option>)}
                 {outras.length > 0 && <option value={FORMA_DIVIDIDA}>Dividido (dinheiro + outra)</option>}
               </select>}
@@ -97,7 +97,7 @@ export function FechamentoMotoboy({ boy, formas, pedidos }: { boy: { id: string;
                     <input aria-label={`Valor em dinheiro do pedido ${p.numero ?? ""}`} value={div[p.id]?.dinheiro ?? ""} onChange={(e) => setDiv({ ...div, [p.id]: { ...div[p.id], dinheiro: e.target.value } })} inputMode="decimal" placeholder="0,00" className="campo w-28 font-numero" />
                   </label>
                   <span className="text-texto-suave">+ resto <b className="font-numero text-texto">{brl(r2(p.total - Math.min(p.total, lerValor(div[p.id]?.dinheiro ?? ""))))}</b> em</span>
-                  <select aria-label={`Forma do resto do pedido ${p.numero ?? ""}`} value={div[p.id]?.outra ?? ""} onChange={(e) => setDiv({ ...div, [p.id]: { ...div[p.id], outra: e.target.value } })} className="min-h-11 rounded-controle border border-borda-forte bg-transparent px-2 text-sm">
+                  <select aria-label={`Forma do resto do pedido ${p.numero ?? ""}`} value={div[p.id]?.outra ?? ""} onChange={(e) => setDiv({ ...div, [p.id]: { ...div[p.id], outra: e.target.value } })} className="campo">
                     {outras.map((n) => <option key={n} value={n}>{n}</option>)}
                   </select>
                 </div>

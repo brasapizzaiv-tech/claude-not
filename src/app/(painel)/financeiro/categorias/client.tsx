@@ -93,7 +93,7 @@ export function CategoriasDreClient({ linhas }: { linhas: CategoriaDre[] }) {
   }
 
   async function apagar(c: CategoriaDre) {
-    if (!await confirmar(`Apagar a categoria "${c.nome}"? Ela não tem nenhuma conta lançada.`, { perigo: true })) return;
+    if (!await confirmar(`Excluir a categoria "${c.nome}"? Ela não tem nenhuma conta lançada.`, { perigo: true })) return;
     comSalvar(async () => {
       const r = await excluirCategoriaDre(c.id);
       if (!r.ok) void avisar(r.erro);
@@ -213,14 +213,14 @@ export function CategoriasDreClient({ linhas }: { linhas: CategoriaDre[] }) {
                               value={rascunho.nome}
                               onChange={(e) => setRascunho((r) => ({ ...r, nome: e.target.value }))}
                               onKeyDown={(e) => { if (e.key === "Enter") salvarNome(c); if (e.key === "Escape") setEditando(null); }}
-                              className="min-h-9 flex-1 rounded-controle border border-primaria bg-transparent px-2 text-sm text-texto"
+                              className="campo flex-1"
                             />
                             <input
                               value={rascunho.grupo}
                               onChange={(e) => setRascunho((r) => ({ ...r, grupo: e.target.value }))}
                               onKeyDown={(e) => { if (e.key === "Enter") salvarNome(c); if (e.key === "Escape") setEditando(null); }}
                               list="grupos-dre"
-                              className="min-h-9 w-44 rounded-controle border border-borda-forte bg-transparent px-2 text-sm text-texto"
+                              className="campo w-44"
                             />
                             <button
                               onClick={() => salvarNome(c)}
@@ -265,7 +265,7 @@ export function CategoriasDreClient({ linhas }: { linhas: CategoriaDre[] }) {
                             >
                               {c.ativo ? "Desativar" : "Reativar"}
                             </button>
-                            {/* Apagar só aparece quando não há nada preso. A
+                            {/* Excluir só aparece quando não há nada preso. A
                                 regra de verdade está no servidor; aqui o botão
                                 some pra não oferecer o que vai ser recusado. */}
                             {c.usos === 0 && !c.presa && !c.doSistema && (

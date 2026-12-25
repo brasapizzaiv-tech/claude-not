@@ -101,11 +101,11 @@ export default async function DrePage({
           )}
         </div>
         <div className="flex items-center gap-2">
-          <Link href={`/financeiro/dre?mes=${desloca(mes, -1)}`} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">‹</Link>
-          <Link href={`/financeiro/dre?mes=${desloca(mes, 1)}`} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">›</Link>
+          <Link href={`/financeiro/dre?mes=${desloca(mes, -1)}`} className="btn-mini">‹</Link>
+          <Link href={`/financeiro/dre?mes=${desloca(mes, 1)}`} className="btn-mini">›</Link>
           <Link
             href={`/financeiro/dre?mes=${mes}${mostrarTodas ? "" : "&todas=1"}`}
-            className={`ml-2 rounded-controle border px-3 py-2 text-sm font-medium ${
+            className={`ml-2 inline-flex min-h-11 items-center rounded-controle border px-3 text-sm font-medium ${
               mostrarTodas
                 ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria"
                 : "border-borda-forte text-texto-suave hover:bg-superficie-suave   "
@@ -114,7 +114,7 @@ export default async function DrePage({
           >
             {mostrarTodas ? "✓ Todas as categorias" : "Mostrar todas"}
           </Link>
-          <Link href={`/financeiro?mes=${mes}`} className="ml-1 rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque">
+          <Link href={`/financeiro?mes=${mes}`} className="btn-mini text-texto-marca ml-1">
             Lançamentos
           </Link>
         </div>

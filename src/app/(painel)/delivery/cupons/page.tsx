@@ -104,7 +104,7 @@ export default async function CuponsPage() {
                       <form action={alternarCupomUmaVez} className="inline">
                         <input type="hidden" name="id" value={c.id} />
                         <input type="hidden" name="valor" value={c.uma_vez_por_cliente ? "0" : "1"} />
-                        <Enviar className="mr-3 text-xs text-texto-fraco hover:text-orange-600">{c.uma_vez_por_cliente ? "liberar pra todo pedido" : "uma vez por cliente"}</Enviar>
+                        <Enviar className="btn-mini mr-2">{c.uma_vez_por_cliente ? "liberar pra todo pedido" : "uma vez por cliente"}</Enviar>
                       </form>
                       <form action={alternarCupom} className="inline">
                         <input type="hidden" name="id" value={c.id} />

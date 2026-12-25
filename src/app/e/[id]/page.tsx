@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { lerMarca } from "@/lib/marca";
 import { Icone } from "@/components/icone";
 import { dataBR } from "@/lib/format";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
@@ -11,7 +12,7 @@ export default async function EtiquetaPublicaPage({
 }) {
   const { id } = await params;
   const supabase = await createClient();
-  const { data } = await supabase.rpc("etiqueta_por_id", { p_id: id });
+  const [{ data }, { nomeCurto }] = await Promise.all([supabase.rpc("etiqueta_por_id", { p_id: id }), lerMarca()]);
 
   if (!data) {
     return (
@@ -41,7 +42,7 @@ export default async function EtiquetaPublicaPage({
     <div className="flex min-h-screen items-center justify-center bg-superficie-suave p-6">
       <div className="w-full max-w-sm rounded-cartao border border-borda bg-painel-cartao p-6">
         <p className="text-center text-xs font-semibold uppercase tracking-wide text-texto-fraco">
-          Brasa · Etiqueta #{data.numero}
+          {nomeCurto} · Etiqueta #{data.numero}
         </p>
         <h1 className="mt-1 text-center text-2xl font-extrabold text-texto">
           {data.produto}

@@ -127,7 +127,7 @@ export function BalancaLeitor({ taraPadrao }: { taraPadrao: number }) {
   }
 
   const selCls =
-    "rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto   ";
+    "campo";
 
   return (
     <div className="space-y-4 cartao p-5">
@@ -136,7 +136,7 @@ export function BalancaLeitor({ taraPadrao }: { taraPadrao: number }) {
         {conectado ? (
           <button
             onClick={desconectar}
-            className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm text-texto-suave"
+            className="btn-mini"
           >
             Desconectar
           </button>
@@ -164,7 +164,7 @@ export function BalancaLeitor({ taraPadrao }: { taraPadrao: number }) {
 
       {/* Ajustes de leitura */}
       <details className="text-sm">
-        <summary className="cursor-pointer text-texto-suave">Ajustes da porta / interpretação</summary>
+        <summary className="min-h-11 cursor-pointer content-center text-texto-suave">Ajustes da porta / interpretação</summary>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <label className="text-xs text-texto-suave">Velocidade</label>
           <select value={baud} onChange={(e) => setBaud(Number(e.target.value))} className={selCls} disabled={conectado}>
@@ -221,11 +221,11 @@ export function BalancaLeitor({ taraPadrao }: { taraPadrao: number }) {
                 Conectou, mas a balança não está enviando. Tente “cutucar” (a POP-31 às vezes só manda o peso quando recebe um comando):
               </p>
               <div className="flex flex-wrap gap-1.5">
-                <button onClick={() => enviar([0x05], "ENQ")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto">Enviar ENQ</button>
-                <button onClick={() => enviar([0x0d], "CR")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto">Enviar Enter</button>
-                <button onClick={() => enviar([0x50, 0x0d], "P")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto">Enviar P</button>
-                <button onClick={() => enviar([0x57, 0x0d], "W")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto">Enviar W</button>
-                <button onClick={() => enviar([0x11], "DC1")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto">Enviar DC1</button>
+                <button onClick={() => enviar([0x05], "ENQ")} className="btn-mini">Enviar ENQ</button>
+                <button onClick={() => enviar([0x0d], "CR")} className="btn-mini">Enviar Enter</button>
+                <button onClick={() => enviar([0x50, 0x0d], "P")} className="btn-mini">Enviar P</button>
+                <button onClick={() => enviar([0x57, 0x0d], "W")} className="btn-mini">Enviar W</button>
+                <button onClick={() => enviar([0x11], "DC1")} className="btn-mini">Enviar DC1</button>
               </div>
               <p className="mt-2">
                 Se nada mudar em nenhum, provavelmente a balança está com a **transmissão contínua desligada** (config da própria balança) ou a **velocidade** está diferente — tente 4800 ou 2400 nos ajustes (desconecte e reconecte).

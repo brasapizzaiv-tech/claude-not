@@ -251,11 +251,7 @@ export function BancoTabela({
             <button
               key={b}
               onClick={() => setFiltro(b)}
-              className={`rounded-controle px-3 py-1.5 text-sm font-medium transition ${
-                filtro === b
-                  ? "bg-orange-500 text-marca-sobre-primaria"
-                  : "border border-borda-forte text-texto-suave hover:bg-superficie-suave   "
-              }`}
+              aria-pressed={filtro === b} className="filtro"
             >
               {b}
             </button>
@@ -401,7 +397,7 @@ export function BancoTabela({
                               // (senão fica órfão e gerar de novo duplica — FIN-03).
                               const g = await lancamentoGeradoDoExtrato(t.id);
                               if (g.gerado) {
-                                const apagar = await confirmar("Desfazer a conciliação e apagar o lançamento?", {
+                                const apagar = await confirmar("Desfazer a conciliação e excluir o lançamento?", {
                                   detalhe: `"${g.descricao.slice(0, 80)}" foi criado a partir deste extrato. Se não apagar, ele fica no financeiro sem extrato, e gerar de novo duplica. Voltar mantém tudo como está.`,
                                   perigo: true,
                                   okTexto: "Desfazer e apagar",
@@ -459,7 +455,7 @@ export function BancoTabela({
                                   run(t.id, () => lancarNotaEConciliar(t.id, t.notaSugeridaId!))
                                 }
                                 title={t.notaSugeridaLabel ?? ""}
-                                className="btn-principal min-h-9 px-3 text-xs"
+                                className="btn-principal px-3 text-xs"
                               >
                                 Lançar nota e conciliar
                               </button>
@@ -598,7 +594,7 @@ export function BancoTabela({
                                     ),
                                   )
                                 }
-                                className="mt-2 btn-principal min-h-9 px-3 text-xs"
+                                className="mt-2 btn-principal px-3 text-xs"
                               >
                                 {partes.length > 0
                                   ? `Gerar ${partes.length} lançamentos e conciliar`

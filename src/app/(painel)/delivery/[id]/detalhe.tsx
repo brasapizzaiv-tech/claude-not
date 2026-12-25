@@ -1,5 +1,6 @@
 "use client";
 
+import { NOME_ETAPA } from "@/lib/etapas-delivery";
 import { Icone } from "@/components/icone";
 import { mudarEtapa } from "../mudar-etapa";
 import { esperandoPix } from "@/lib/delivery-pix-prazo";
@@ -65,12 +66,12 @@ const ORIGEM: Record<string, string> = { app: "App", whatsapp: "WhatsApp", insta
 const hhmm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }) : "—");
 
 const ETAPAS: { key: string; label: string; carimbo: keyof PedidoDetalhe["carimbos"] }[] = [
-  { key: "pendente", label: "Pendente", carimbo: "criado_em" },
-  { key: "aceito", label: "Aceito", carimbo: "aceito_em" },
-  { key: "em_preparo", label: "Em preparo", carimbo: "preparo_em" },
-  { key: "pronto", label: "Pronto", carimbo: "pronto_em" },
-  { key: "saiu", label: "Saiu", carimbo: "saiu_em" },
-  { key: "entregue", label: "Entregue", carimbo: "entregue_em" },
+  { key: "pendente", label: NOME_ETAPA.pendente, carimbo: "criado_em" },
+  { key: "aceito", label: NOME_ETAPA.aceito, carimbo: "aceito_em" },
+  { key: "em_preparo", label: NOME_ETAPA.em_preparo, carimbo: "preparo_em" },
+  { key: "pronto", label: NOME_ETAPA.pronto, carimbo: "pronto_em" },
+  { key: "saiu", label: NOME_ETAPA.saiu, carimbo: "saiu_em" },
+  { key: "entregue", label: NOME_ETAPA.entregue, carimbo: "entregue_em" },
 ];
 const PROX: Record<string, string> = { pendente: "aceito", aceito: "em_preparo", em_preparo: "pronto", pronto: "saiu", saiu: "entregue" };
 
@@ -298,7 +299,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
           {p.tipo === "entrega" && !(doIfood && p.ifood?.dados.entregaPor === "ifood") && (
             <div className="cartao p-5">
               <h2 className="mb-2 flex items-center gap-1.5 font-bold"><Icone nome="entrega" tamanho={15} /> Entregador</h2>
-              <select value={p.entregadorId ?? ""} onChange={(e) => act(() => definirEntregador(p.id, e.target.value || null))} className="w-full rounded-controle border border-borda-forte bg-transparent px-3 py-2 text-sm">
+              <select value={p.entregadorId ?? ""} onChange={(e) => act(() => definirEntregador(p.id, e.target.value || null))} className="campo w-full">
                 <option value="">Não informado</option>
                 {entregadores.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
               </select>

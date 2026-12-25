@@ -28,7 +28,7 @@ export function AbrirCaixaForm() {
           id="caixa-nome"
           name="nome"
           defaultValue="Noite"
-          className="min-h-11 w-full rounded-controle border border-current/30 bg-transparent px-3 text-sm placeholder:opacity-60"
+          className="campo w-full"
         />
       </div>
 
@@ -68,7 +68,7 @@ export function AbrirCaixaForm() {
               inputMode="decimal"
               onInput={(e) => { const c = e.currentTarget; c.setCustomValidity(c.value.trim() && lerDinheiro(c.value) === null ? "Não entendi o valor. Escreva como 150,00." : ""); }}
               placeholder="0,00"
-              className="min-h-11 w-40 rounded-controle border border-current/30 bg-transparent px-3 font-numero text-sm"
+              className="campo w-40 font-numero"
             />
             <p className="mt-1 text-xs opacity-80">Só com o total, o Cofre vai pedir a contagem das notas depois.</p>
           </>

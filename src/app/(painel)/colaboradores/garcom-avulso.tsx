@@ -47,13 +47,13 @@ export function GarcomAvulso() {
       <button
         type="button"
         onClick={abrir}
-        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque"
+        className="btn-mini text-texto-marca"
       >
         <span className="inline-flex items-center gap-1.5"><Icone nome="garcom" tamanho={14} /> Garçom avulso</span>
       </button>
       {aberto && (
-        <Janela onFechar={() => setAberto(false)} fundoFecha>
-          <div className="cartao my-8 w-full max-w-md p-5" role="dialog" aria-label="Link do garçom avulso" onClick={(e) => e.stopPropagation()}>
+        <Janela rotulo="Link do garçom avulso" onFechar={() => setAberto(false)} fundoFecha>
+          <div className="cartao my-8 w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="font-numero text-lg font-bold text-texto">Garçom avulso</h2>
               <button type="button" onClick={() => setAberto(false)} aria-label="Fechar" className="btn-icone"><Icone nome="fechar" tamanho={18} /></button>

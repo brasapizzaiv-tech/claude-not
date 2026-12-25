@@ -106,7 +106,7 @@ function Aba({ href, ativa, rotulo, aviso }: { href: string; ativa: boolean; rot
   return (
     <Link
       href={href}
-      className={`-mb-px border-b-2 px-3 pb-2 text-sm font-medium transition ${
+      className={`-mb-px flex min-h-11 items-center border-b-2 px-3 text-sm font-medium transition ${
         ativa ? "border-primaria text-texto" : "border-transparent text-texto-suave hover:text-texto"
       }`}
     >

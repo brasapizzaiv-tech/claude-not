@@ -603,12 +603,12 @@ export function TelaPagamento({
                 <span>Dividir por</span>
                 {[2, 3, 4].map((n) => (
                   <button key={n} type="button" aria-pressed={num(pessoas) === n} onClick={() => setPessoas(num(pessoas) === n ? "" : String(n))}
-                    className={`min-h-9 min-w-9 rounded-controle px-2 font-semibold ${num(pessoas) === n ? "bg-orange-500 text-marca-sobre-primaria" : "border border-borda-forte text-texto-suave"}`}>
+                    className={`min-h-11 min-w-11 rounded-controle px-2 font-semibold ${num(pessoas) === n ? "bg-orange-500 text-marca-sobre-primaria" : "border border-borda-forte text-texto-suave"}`}>
                     {n}
                   </button>
                 ))}
                 <input aria-label="Número de pessoas" inputMode="numeric" value={pessoas} onChange={(e) => setPessoas(e.target.value)} placeholder="nº"
-                  className="min-h-9 w-14 rounded-controle border border-borda-forte bg-painel-cartao px-1.5 text-center" />
+                  className="min-h-11 w-14 rounded-controle border border-borda-forte bg-painel-cartao px-1.5 text-center" />
                 {num(pessoas) >= 2 && (
                   <span className="font-bold text-texto">= {brl(r2(c.total / Math.round(num(pessoas))))}/pessoa</span>
                 )}

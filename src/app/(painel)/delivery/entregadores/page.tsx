@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const agoraMs = () => Date.now(); // fora do componente (regra de pureza)
-const inp = "rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm ";
+const inp = "campo";
 
 // Caixinhas dos turnos (migration 0261): o fixo só vale no turno marcado.
 function Turnos({ dia = true, noite = true }: { dia?: boolean; noite?: boolean }) {
@@ -103,7 +103,7 @@ export default async function EntregadoresPage() {
                 <form action={alternarEntregador}>
                   <input type="hidden" name="id" value={e.id} />
                   <input type="hidden" name="ativo" value={e.ativo ? "1" : "0"} />
-                  <Enviar className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm">{e.ativo ? "Desativar" : "Ativar"}</Enviar>
+                  <Enviar className="btn-mini">{e.ativo ? "Desativar" : "Ativar"}</Enviar>
                 </form>
               </div>
 
@@ -115,7 +115,7 @@ export default async function EntregadoresPage() {
                     <span className="text-xl font-bold tracking-widest text-texto">{cod ? codigoFmt(cod) : "—"}</span>{cod && e.codigo_ate && <span className="text-texto-fraco">vale 1 vez, até {new Date(e.codigo_ate).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })}</span>}
                     <form action={novoCodigoEntregador}>
                       <input type="hidden" name="id" value={e.id} />
-                      <Enviar className="rounded-controle border border-borda-forte px-2 py-1">{cod ? "Trocar código" : "Gerar código"}</Enviar>
+                      <Enviar className="btn-mini">{cod ? "Trocar código" : "Gerar código"}</Enviar>
                     </form>
                     <a href={`https://web.whatsapp.com/send?phone=${e.telefone ? (d => d.length > 11 ? d : "55" + d)(e.telefone.replace(/\D/g, "")) : ""}&text=${encodeURIComponent(`Seu acesso ao app de entregas${empresa?.nome ? ` do ${empresa.nome}` : ""}.
 No app Motelli Entregador, digite o código: ${cod ? codigoFmt(cod) : ""}
@@ -123,7 +123,7 @@ Ou abra este link: ${link}
 O código é seu, não passe pra ninguém.`)}`} target="_blank" rel="noreferrer" className="btn-grafite ml-auto">Mandar no WhatsApp</a>
                   </div>
                   <details className="mt-2">
-                    <summary className="cursor-pointer font-semibold text-texto-suave">Mostrar QR code e link</summary>
+                    <summary className="min-h-11 cursor-pointer content-center font-semibold text-texto-suave">Mostrar QR code e link</summary>
                     <div className="mt-2 flex flex-wrap items-start gap-3">
                       {qrs.get(e.id) && <div className="rounded-controle bg-painel-cartao p-2" dangerouslySetInnerHTML={{ __html: qrs.get(e.id) as string }} />}
                       <div className="min-w-0 flex-1 space-y-1">
@@ -148,7 +148,7 @@ O código é seu, não passe pra ninguém.`)}`} target="_blank" rel="noreferrer"
                 <div><label className="block text-mini text-texto-suave">Almoço: grátis no fixo</label><input aria-label="sem regra" name="gratis_incluidas_dia" defaultValue={e.gratis_incluidas_dia ?? ""} inputMode="numeric" placeholder="sem regra" className={`${inp} w-24`} /></div>
                 <div><label className="block text-mini text-texto-suave">Grátis depois (R$)</label><input name="valor_gratis_extra_dia" defaultValue={e.valor_gratis_extra_dia ?? ""} inputMode="decimal" className={`${inp} w-24`} /></div>
                 <div><label className="block text-mini text-texto-suave">Troco que leva (R$)</label><input name="troco_inicial" defaultValue={e.troco_inicial ?? 63} inputMode="decimal" className={`${inp} w-24`} /></div>
-                <Enviar className="rounded-controle border border-borda-forte px-3 py-1.5 font-semibold">Salvar</Enviar>
+                <Enviar className="btn-mini">Salvar</Enviar>
                 <span className="w-full text-texto-fraco">
                   {[
                     e.trabalha_dia && (e.gratis_incluidas_dia != null

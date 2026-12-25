@@ -1,11 +1,14 @@
 import { notFound } from "next/navigation";
 import { esperandoPix } from "@/lib/delivery-pix-prazo";
+import { lerMarca } from "@/lib/marca";
 import { Icone, type NomeIcone } from "@/components/icone";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AutoRefresh } from "./auto-refresh";
 import { lerPartes, textoPartes } from "@/lib/pagamento-dividido";
 
-export const metadata = { title: "Seu pedido · Brasa" };
+export async function generateMetadata() {
+  return { title: `Seu pedido · ${(await lerMarca()).nomeCurto}` };
+}
 export const dynamic = "force-dynamic";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -15,6 +18,7 @@ export default async function AcompanharPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const admin = createAdminClient();
+  const casa = await lerMarca();
 
   const { data: ped } = await admin
     .from("delivery_pedidos")
@@ -67,9 +71,9 @@ export default async function AcompanharPage({ params }: { params: Promise<{ id:
       <AutoRefresh ativo={!cancelado && status !== "entregue"} />
       <header className="px-4 pb-1 pt-4">
         <div className="mx-auto flex max-w-lg items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-controle bg-marca-escuro font-numero text-lg font-bold text-primaria" aria-hidden>B</span>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-controle bg-marca-escuro font-numero text-lg font-bold text-primaria" aria-hidden>{casa.nomeCurto.charAt(0).toUpperCase()}</span>
           <div>
-            <div className="font-numero text-lg font-bold leading-tight tracking-apertada text-texto">Brasa Pizzaria e Restaurante</div>
+            <div className="font-numero text-lg font-bold leading-tight tracking-apertada text-texto">{casa.nome}</div>
             <div className="text-xs text-texto-suave">Acompanhamento do pedido</div>
           </div>
         </div>

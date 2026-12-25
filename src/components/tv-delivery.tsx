@@ -23,7 +23,7 @@ function Card({ rotulo, valor, cor, linha }: { rotulo: string; valor: string; co
 
 const quem = (p: PedidoTv) => `#${p.numero ?? "—"} · ${p.nome.split(/\s+/).slice(0, 2).join(" ")}`;
 
-export function TvPaginaDelivery({ d, agora }: { d: DeliveryTv; agora: number }) {
+export function TvPaginaDelivery({ casa, d, agora }: { casa: string; d: DeliveryTv; agora: number }) {
   const bateu = d.meta != null && d.contador >= d.meta;
   const pct = d.meta ? Math.min(100, Math.round((d.contador / d.meta) * 100)) : 0;
   const total = d.entrega + d.retirada;
@@ -34,7 +34,7 @@ export function TvPaginaDelivery({ d, agora }: { d: DeliveryTv; agora: number })
       {/* Cabeçalho */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `3px solid ${TV.laranja}`, paddingBottom: vh(4) }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: vh(22) }}>
-          <span style={{ fontSize: vh(34), fontWeight: 900, letterSpacing: "0.1em", color: TV.laranja }}>BRASA</span>
+          <span style={{ fontSize: vh(34), fontWeight: 900, letterSpacing: "0.1em", color: TV.laranja }}>{casa.toUpperCase()}</span>
           <span style={{ fontSize: vh(34), fontWeight: 800, letterSpacing: "0.06em", color: TV.suave }}>DELIVERY · {d.turno === "almoco" ? "ALMOÇO" : "NOITE"}</span>
         </div>
         <span style={{ fontSize: vh(60), lineHeight: 1, fontWeight: 900, color: TV.texto, fontVariantNumeric: "tabular-nums" }}>{hhmm(agora)}</span>

@@ -269,7 +269,7 @@ export function Sidebar({
         // Sem a Central de impressões (só cotações): os Downloads seguem no menu.
         ...so(has("cotacoes") && !has("impressao"), { href: "/downloads", label: "Downloads", icon: "baixar" }),
         ...so(admin || has("impressao") || has("salao"), { href: "/saude", label: "Saúde do sistema", icon: "alerta" }),
-        ...so(PERMISSOES_CLIENTES.some((p) => has(p)), { href: "/clientes", label: "Clientes (NF-e)", icon: "cracha" }),
+        ...so(PERMISSOES_CLIENTES.some((p) => has(p)), { href: "/clientes", label: "Clientes", icon: "cracha" }),
         ...so(admin, { href: "/usuarios", label: "Usuários e permissões", icon: "chave" }),
         ...so(admin, { href: "/aparencia", label: "Aparência da empresa", icon: "brilho" }),
         ...so(admin, { href: "/formas-pagamento", label: "Formas de pagamento", icon: "cartao" }),

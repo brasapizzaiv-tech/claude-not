@@ -222,7 +222,7 @@ export function DocumentosAba({ id, docs, temApp }: { id: string; docs: Document
     else void avisar("Não consegui abrir o arquivo.");
   }
   async function apagar(d: Documento) {
-    if (!(await confirmar(`Apagar “${d.nome}”?`, { perigo: true, okTexto: "Apagar" }))) return;
+    if (!(await confirmar(`Excluir “${d.nome}”?`, { perigo: true, okTexto: "Excluir" }))) return;
     const r = await apagarDocumento(d.id);
     if (!r.ok) { void avisar(r.erro); return; }
     router.refresh();

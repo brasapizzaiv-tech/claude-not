@@ -21,7 +21,7 @@ import { alternarArea, alternarPromoTele, excluirArea, excluirPromoTele, salvarA
 const CORES = ["#E57A2C", "#2563eb", "#059669", "#e11d48", "#7c3aed", "#d97706", "#0891b2", "#db2777", "#65a30d", "#78716c"];
 const DIAS = [["1", "Seg"], ["2", "Ter"], ["3", "Qua"], ["4", "Qui"], ["5", "Sex"], ["6", "Sáb"], ["0", "Dom"]] as const;
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const inp = "rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm ";
+const inp = "campo";
 
 type Rascunho = { id: string | null; nome: string; cor: string; valor: string; taxaMotoboy: string; tempoMin: string; pontos: [number, number][] };
 const vazio = (cor: string): Rascunho => ({ id: null, nome: "", cor, valor: "", taxaMotoboy: "", tempoMin: "", pontos: [] });
@@ -152,7 +152,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
           <div className="mb-2 text-sm font-bold">{rasc.id ? "Editando área" : "Nova área"} <span className="font-normal text-texto-suave">— clique no mapa pra marcar os cantos; arraste um canto pra mover, a bolinha do meio do lado vira canto novo, botão direito apaga ({rasc.pontos.length} ponto{rasc.pontos.length === 1 ? "" : "s"})</span></div>
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <input aria-label="Nome (ex.: Ivoti Central)" value={rasc.nome} onChange={(e) => setRasc({ ...rasc, nome: e.target.value })} placeholder="Nome (ex.: Ivoti Central)" className={inp} />
-            <input type="color" value={rasc.cor} onChange={(e) => setRasc({ ...rasc, cor: e.target.value })} className="h-9 w-12 cursor-pointer rounded-controle border border-borda-forte" title="Cor no mapa" />
+            <input type="color" value={rasc.cor} onChange={(e) => setRasc({ ...rasc, cor: e.target.value })} className="h-11 w-14 cursor-pointer rounded-controle border border-borda-forte" title="Cor no mapa" />
           </div>
           <div className="mt-2 grid grid-cols-3 gap-2">
             <div><label className="text-mini text-texto-suave">Taxa cliente (R$)</label><input value={rasc.valor} onChange={(e) => setRasc({ ...rasc, valor: e.target.value })} inputMode="decimal" placeholder="6,00" className={`${inp} w-full`} /></div>
@@ -161,8 +161,8 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
             <button onClick={salvar} disabled={proc || rasc.pontos.length < 3 || rasc.nome.trim().length < 2} className="btn-principal">{rasc.id ? "Salvar alterações" : "Salvar área"}</button>
-            <button onClick={() => setRasc({ ...rasc, pontos: rasc.pontos.slice(0, -1) })} disabled={rasc.pontos.length === 0} className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm disabled:opacity-40">↶ Desfazer ponto</button>
-            <button onClick={() => setRasc(vazio(rasc.cor))} className="rounded-controle px-3 py-1.5 text-sm text-texto-suave underline">limpar</button>
+            <button onClick={() => setRasc({ ...rasc, pontos: rasc.pontos.slice(0, -1) })} disabled={rasc.pontos.length === 0} className="btn-mini">↶ Desfazer ponto</button>
+            <button onClick={() => setRasc(vazio(rasc.cor))} className="btn-mini">limpar</button>
           </div>
           {msg && <p role="status" className="mt-2 text-xs text-texto-suave">{msg}</p>}
         </div>
@@ -173,12 +173,12 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
           {areasIniciais.map((a) => (
             <div key={a.id} className={`flex items-center gap-2 p-2.5 ${a.ativo ? "" : "opacity-50"}`}>
               <span className="h-6 w-1.5 rounded" style={{ background: a.cor }} />
-              <button onClick={() => editar(a)} className="min-w-0 flex-1 text-left">
+              <button onClick={() => editar(a)} className="min-h-11 min-w-0 flex-1 text-left">
                 <div className="truncate text-sm font-medium">{a.nome}</div>
                 <div className="text-mini text-texto-suave">{brl(Number(a.valor))}{a.taxa_motoboy != null ? ` · boy ${brl(Number(a.taxa_motoboy))}` : ""}{a.tempo_min ? ` · ${a.tempo_min} min` : ""}{a.ativo ? "" : " · desligada"}</div>
               </button>
-              <button onClick={() => rodar(() => alternarArea(a.id, !a.ativo))} disabled={proc} className="rounded-controle border border-borda-forte px-2 py-1 text-mini">{a.ativo ? "Desligar" : "Ligar"}</button>
-              <button onClick={async () => { if (await confirmar(`Apagar a área "${a.nome}"?`)) rodar(() => excluirArea(a.id)); }} disabled={proc} className="btn-icone btn-perigo"><Icone nome="lixeira" tamanho={15} titulo="Apagar" /></button>
+              <button onClick={() => rodar(() => alternarArea(a.id, !a.ativo))} disabled={proc} className="btn-mini">{a.ativo ? "Desligar" : "Ligar"}</button>
+              <button onClick={async () => { if (await confirmar(`Excluir a área "${a.nome}"?`)) rodar(() => excluirArea(a.id)); }} disabled={proc} className="btn-icone btn-perigo"><Icone nome="lixeira" tamanho={15} titulo="Excluir" /></button>
             </div>
           ))}
         </div>
@@ -200,7 +200,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
               <div className="text-mini text-texto-suave">Áreas (nenhuma marcada = todas)</div>
               <div className="flex flex-wrap gap-1.5">
                 {areasIniciais.map((a) => (
-                  <button key={a.id} type="button" onClick={() => setPAreas((s) => { const n = new Set(s); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; })} className={`rounded-full border px-2 py-0.5 text-xs ${pAreas.has(a.id) ? "border-ok-texto bg-texto text-fundo" : "border-borda-forte"}`}>{a.nome}</button>
+                  <button key={a.id} type="button" onClick={() => setPAreas((s) => { const n = new Set(s); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; })} aria-pressed={pAreas.has(a.id)} className="filtro">{a.nome}</button>
                 ))}
               </div>
             </div>
@@ -208,7 +208,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
               <div className="text-mini text-texto-suave">Dias (nenhum = todos)</div>
               <div className="flex flex-wrap gap-1.5">
                 {DIAS.map(([v, l]) => (
-                  <button key={v} type="button" onClick={() => setPDias((s) => { const n = new Set(s); const d = Number(v); if (n.has(d)) n.delete(d); else n.add(d); return n; })} className={`rounded-full border px-2 py-0.5 text-xs ${pDias.has(Number(v)) ? "border-ok-texto bg-texto text-fundo" : "border-borda-forte"}`}>{l}</button>
+                  <button key={v} type="button" onClick={() => setPDias((s) => { const n = new Set(s); const d = Number(v); if (n.has(d)) n.delete(d); else n.add(d); return n; })} aria-pressed={pDias.has(Number(v))} className="filtro">{l}</button>
                 ))}
               </div>
             </div>
@@ -226,12 +226,12 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
           <div className="mt-3 divide-y divide-borda">
             {promosIniciais.map((p) => (
               <div key={p.id} className={`flex items-center gap-2 py-2 ${p.ativo ? "" : "opacity-50"}`}>
-                <button onClick={() => editarPromo(p)} className="min-w-0 flex-1 text-left">
+                <button onClick={() => editarPromo(p)} className="min-h-11 min-w-0 flex-1 text-left">
                   <div className="text-sm font-medium">{p.nome}{p.ativo ? "" : " (desligada)"}</div>
                   <div className="text-mini text-texto-suave">{descPromo(p)}</div>
                 </button>
-                <button onClick={() => rodar(() => alternarPromoTele(p.id, !p.ativo))} disabled={proc} className="rounded-controle border border-borda-forte px-2 py-1 text-mini">{p.ativo ? "Desligar" : "Ligar"}</button>
-                <button onClick={async () => { if (await confirmar(`Apagar "${p.nome}"?`)) rodar(() => excluirPromoTele(p.id)); }} disabled={proc} className="btn-icone btn-perigo"><Icone nome="lixeira" tamanho={15} titulo="Apagar" /></button>
+                <button onClick={() => rodar(() => alternarPromoTele(p.id, !p.ativo))} disabled={proc} className="btn-mini">{p.ativo ? "Desligar" : "Ligar"}</button>
+                <button onClick={async () => { if (await confirmar(`Excluir "${p.nome}"?`)) rodar(() => excluirPromoTele(p.id)); }} disabled={proc} className="btn-icone btn-perigo"><Icone nome="lixeira" tamanho={15} titulo="Excluir" /></button>
               </div>
             ))}
           </div>

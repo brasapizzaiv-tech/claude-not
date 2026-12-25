@@ -64,7 +64,7 @@ export function ImpressasClient({ rows, periodo, ini, fim }: { rows: EtImp[]; pe
   const grupos = [...porProduto.entries()].sort((a, b) => b[1].n - a[1].n);
 
   const tab = (v: string, lab: string, ativo: boolean) => (
-    <Link key={v} href={`/etiquetas/impressas?p=${v}`} className={`rounded-controle px-3 py-1.5 text-sm font-medium ${ativo ? "bg-orange-500 text-marca-sobre-primaria" : "border border-borda-forte text-texto-suave  "}`}>
+    <Link key={v} href={`/etiquetas/impressas?p=${v}`} aria-current={ativo ? "page" : undefined} className="filtro">
       {lab}
     </Link>
   );
@@ -96,9 +96,9 @@ export function ImpressasClient({ rows, periodo, ini, fim }: { rows: EtImp[]; pe
               <button
                 key={nome}
                 onClick={() => setUsuario(usuario === nome ? "" : nome)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium ${usuario === nome ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria" : "border-borda-forte text-texto-suave  "}`}
+                aria-pressed={usuario === nome} className="filtro"
               >
-                {nome} · {n}
+                {nome} <span className="filtro-contador">{n}</span>
               </button>
             ))}
           </div>
@@ -106,9 +106,9 @@ export function ImpressasClient({ rows, periodo, ini, fim }: { rows: EtImp[]; pe
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex overflow-hidden rounded-controle border border-borda-forte">
+        <div className="flex flex-wrap gap-2">
           {(["lista", "agrupado"] as const).map((v) => (
-            <button key={v} onClick={() => setVisao(v)} className={`px-3 py-1.5 text-sm font-medium ${visao === v ? "bg-orange-500 text-marca-sobre-primaria" : "text-texto-suave"}`}>
+            <button key={v} onClick={() => setVisao(v)} aria-pressed={visao === v} className="filtro">
               {v === "lista" ? "☰ Lista" : "▤ Agrupado por produto"}
             </button>
           ))}

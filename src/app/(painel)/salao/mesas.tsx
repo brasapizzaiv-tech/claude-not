@@ -97,7 +97,7 @@ export function MesasGrid({
               }}
               autoFocus
               placeholder="Pagamento rápido — digite o nº da comanda ou leia o QR e tecle Enter"
-              className="min-w-0 flex-1 bg-transparent text-lg font-medium placeholder:text-painel-foco-suave"
+              className="min-h-11 min-w-0 flex-1 bg-transparent text-lg font-medium placeholder:text-painel-foco-suave"
             />
             <button
               onClick={irPagamento}
@@ -185,10 +185,10 @@ function MesaCard({ mesa, base, destino }: { mesa: Mesa; base: string; destino: 
         {ocupada && mesa.tipo !== "balanca" ? (
           <Link
             href={`/salao/mesa/${encodeURIComponent(mesa.nome)}`}
-            className="truncate font-semibold text-texto hover:underline"
+            className="flex min-h-11 min-w-0 items-center font-semibold text-texto hover:underline"
             title="Ver detalhes da mesa"
           >
-            {mesa.nome}
+            <span className="truncate">{mesa.nome}</span>
           </Link>
         ) : (
           <span className="truncate font-semibold text-texto">{mesa.nome}</span>

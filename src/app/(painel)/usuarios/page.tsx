@@ -55,7 +55,7 @@ export default async function UsuariosPage() {
     <div className="pagina">
       <div className="mb-6">
         <h1 className="titulo-pagina">
-          Usuários
+          Usuários e permissões
         </h1>
         <p className="mt-1 text-texto-suave">
           Crie logins para os funcionários e escolha o que cada um pode acessar.

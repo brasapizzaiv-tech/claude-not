@@ -26,7 +26,7 @@ type ItemInicial = {
 const numInput =
   "w-28 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-sm text-right text-texto focus:border-orange-500 disabled:opacity-60";
 const campo =
-  "rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
+  "campo";
 
 export function ContarClient({
   contagem,
@@ -269,7 +269,7 @@ export function ContarClient({
             <button
               onClick={reabrir}
               disabled={salvando}
-              className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60"
+              className="btn-mini"
             >
               Reabrir
             </button>
@@ -286,7 +286,7 @@ export function ContarClient({
               </span>
               <Link
                 href={`/contagens/${contagem.id}/atribuir`}
-                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
+                className="btn-mini"
               >
                 Dividir por categoria
               </Link>
@@ -408,7 +408,7 @@ export function ContarClient({
                                   type="button"
                                   onClick={() => contarZero(p.id)}
                                   title="Contei e deu 0 (item zerado)"
-                                  className="rounded-controle border border-borda-forte px-2 py-1 text-xs font-medium text-texto-suave hover:bg-superficie-suave"
+                                  className="btn-mini"
                                 >
                                   0
                                 </button>

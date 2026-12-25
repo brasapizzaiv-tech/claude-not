@@ -41,7 +41,7 @@ export function ItemDestino({
     });
   }
 
-  const campo = "rounded border border-borda-forte bg-transparent px-1.5 py-1 text-xs text-texto";
+  const campo = "campo";
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5">
       <select

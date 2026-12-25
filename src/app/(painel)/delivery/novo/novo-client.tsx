@@ -401,10 +401,10 @@ export function NovoPedido({
         {!busca && (
           <div className="flex flex-wrap gap-1.5 border-b border-borda p-2">
             {pizza.tamanhos.length > 0 && (
-              <button onClick={() => setPzOpen(true)} className="rounded-controle bg-orange-500/10 px-3 py-1.5 text-sm font-bold text-orange-600"><span className="inline-flex items-center gap-1.5"><Icone nome="pizza" tamanho={14} /> Montar pizza</span></button>
+              <button onClick={() => setPzOpen(true)} className="btn-secundario text-texto-marca"><span className="inline-flex items-center gap-1.5"><Icone nome="pizza" tamanho={14} /> Montar pizza</span></button>
             )}
             {categorias.map((c) => (
-              <button key={c} onClick={() => setAba(c)} className={`rounded-controle px-3 py-1.5 text-sm font-medium ${aba === c ? "bg-superficie-suave" : "text-texto-suave"}`}>{c}</button>
+              <button key={c} onClick={() => setAba(c)} aria-pressed={aba === c} className="filtro">{c}</button>
             ))}
           </div>
         )}
@@ -459,8 +459,8 @@ export function NovoPedido({
 
           {/* Tipo */}
           <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => { setTipo("entrega"); calcularSeMudou(); }} className={`rounded-controle border py-2 text-sm font-semibold ${tipo === "entrega" ? "border-ok-texto/40 bg-ok-fundo text-ok-texto" : "border-borda text-texto-suave "}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="entrega" tamanho={14} /> Entrega</span></button>
-            <button onClick={() => setTipo("retirada")} className={`rounded-controle border py-2 text-sm font-semibold ${tipo === "retirada" ? "border-ok-texto/40 bg-ok-fundo text-ok-texto" : "border-borda text-texto-suave "}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="loja" tamanho={14} /> Retirada</span></button>
+            <button onClick={() => { setTipo("entrega"); calcularSeMudou(); }} className={`min-h-11 rounded-controle border text-sm font-semibold ${tipo === "entrega" ? "border-ok-texto/40 bg-ok-fundo text-ok-texto" : "border-borda text-texto-suave "}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="entrega" tamanho={14} /> Entrega</span></button>
+            <button onClick={() => setTipo("retirada")} className={`min-h-11 rounded-controle border text-sm font-semibold ${tipo === "retirada" ? "border-ok-texto/40 bg-ok-fundo text-ok-texto" : "border-borda text-texto-suave "}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="loja" tamanho={14} /> Retirada</span></button>
           </div>
 
           {/* Endereço */}
@@ -468,11 +468,11 @@ export function NovoPedido({
             <div className="space-y-2 rounded-cartao bg-superficie-suave p-2">
               <EnderecosDoCliente lista={enderecosCliente} nome={nome} atual={end} aoEscolher={usarEnderecoDoCliente} />
               <div className="grid grid-cols-3 gap-2">
-                <input aria-label="Rua" value={end.logradouro} onChange={(e) => setEnd({ ...end, logradouro: e.target.value })} {...campoEndereco} placeholder="Rua" className="col-span-2 rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
-                <input aria-label="Nº" value={end.numero} onChange={(e) => setEnd({ ...end, numero: e.target.value })} {...campoEndereco} placeholder="Nº" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
+                <input aria-label="Rua" value={end.logradouro} onChange={(e) => setEnd({ ...end, logradouro: e.target.value })} {...campoEndereco} placeholder="Rua" className="campo col-span-2" />
+                <input aria-label="Nº" value={end.numero} onChange={(e) => setEnd({ ...end, numero: e.target.value })} {...campoEndereco} placeholder="Nº" className="campo" />
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <input aria-label="Bairro" value={end.bairro} onChange={(e) => setEnd({ ...end, bairro: e.target.value })} {...campoEndereco} placeholder="Bairro" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
+                <input aria-label="Bairro" value={end.bairro} onChange={(e) => setEnd({ ...end, bairro: e.target.value })} {...campoEndereco} placeholder="Bairro" className="campo" />
                 {cfg.cidades.length > 0 ? (
                   // Cidades da Config: escolher em vez de escrever (o pedido de Lindolfo Collor saía como Ivoti).
                   <select aria-label="Cidade" value={end.cidade} onChange={(e) => { const novo = { ...end, cidade: e.target.value }; setEnd(novo); calcularSeMudou(novo); }} className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm">
@@ -480,11 +480,11 @@ export function NovoPedido({
                     {(end.cidade && !cidadeDaLista(cfg.cidades, end.cidade) ? [...cfg.cidades, end.cidade] : cfg.cidades).map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 ) : (
-                  <input aria-label="Cidade" value={end.cidade} onChange={(e) => setEnd({ ...end, cidade: e.target.value })} {...campoEndereco} placeholder="Cidade" className="rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
+                  <input aria-label="Cidade" value={end.cidade} onChange={(e) => setEnd({ ...end, cidade: e.target.value })} {...campoEndereco} placeholder="Cidade" className="campo" />
                 )}
               </div>
-              <input aria-label="Complemento (apto, casa...)" value={end.complemento} onChange={(e) => setEnd({ ...end, complemento: e.target.value })} placeholder="Complemento (apto, casa...)" className="w-full rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
-              <input aria-label="Ponto de referência" value={end.referencia} onChange={(e) => setEnd({ ...end, referencia: e.target.value })} placeholder="Ponto de referência" className="w-full rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm " />
+              <input aria-label="Complemento (apto, casa...)" value={end.complemento} onChange={(e) => setEnd({ ...end, complemento: e.target.value })} placeholder="Complemento (apto, casa...)" className="campo w-full" />
+              <input aria-label="Ponto de referência" value={end.referencia} onChange={(e) => setEnd({ ...end, referencia: e.target.value })} placeholder="Ponto de referência" className="campo w-full" />
               {/* Um botão só (eram dois): a taxa calcula sozinha; este é pra repetir ou pra endereço sem número. */}
               <button type="button" onClick={() => void calcularTaxa()} disabled={calculando} className="btn-mini w-full">{calculando ? "Calculando a taxa..." : <><Icone nome="local" tamanho={14} /> {geoAtual ? "Calcular a taxa de novo" : "Calcular taxa de entrega"}</>}</button>
               <div aria-live="polite">

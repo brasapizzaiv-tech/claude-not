@@ -97,7 +97,7 @@ export function SolicitacoesClient({ lista, pessoas }: { lista: Solic[]; pessoas
     rodar(() => responderSolicitacao(s.id, "pendente"));
   }
   async function excluir(s: Solic) {
-    if (!await confirmar(`Apagar o pedido "${s.item}"?`)) return;
+    if (!await confirmar(`Excluir o pedido "${s.item}"?`)) return;
     rodar(() => excluirSolicitacao(s.id));
   }
   function loteComprado() {
@@ -123,7 +123,7 @@ export function SolicitacoesClient({ lista, pessoas }: { lista: Solic[]; pessoas
     { k: "rejeitado", rotulo: "Rejeitadas", n: contagem.rejeitado },
     { k: "todas", rotulo: "Todas" },
   ];
-  const inp = "rounded-cartao border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
+  const inp = "campo";
 
   return (
     <div className="pagina">
@@ -146,9 +146,9 @@ export function SolicitacoesClient({ lista, pessoas }: { lista: Solic[]; pessoas
           <button
             key={a.k}
             onClick={() => { setAba(a.k); setMarcadas(new Set()); }}
-            className={`rounded-full px-3 py-1.5 text-sm font-semibold ${aba === a.k ? "bg-orange-500 text-marca-sobre-primaria" : "bg-superficie-suave text-texto-suave hover:bg-superficie-suave  "}`}
+            aria-pressed={aba === a.k} className="filtro"
           >
-            {a.rotulo}{a.n != null ? ` (${a.n})` : ""}
+            {a.rotulo}{a.n != null && <span className="filtro-contador">{a.n}</span>}
           </button>
         ))}
       </div>
@@ -275,7 +275,7 @@ function NovoPedido({ pessoas, onFeito }: { pessoas: Pessoa[]; onFeito: () => vo
   const [urgente, setUrgente] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [proc, start] = useTransition();
-  const inp = "rounded-cartao border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
+  const inp = "campo";
 
   function salvar() {
     setMsg(null);

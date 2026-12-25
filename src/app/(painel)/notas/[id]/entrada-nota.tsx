@@ -32,7 +32,7 @@ export function EntradaNota({ notaId, dia }: { notaId: string; dia: string | nul
             else router.refresh();
           });
         }}
-        className="min-h-9 rounded-controle border border-borda-forte bg-transparent px-2 text-sm text-texto focus:border-primaria"
+        className="campo"
       />
       <span className="text-mini text-texto-fraco">
         {dia ? "a contagem conta o que chegou a partir deste dia" : "ainda sem entrada: o Lançar marca o dia de hoje"}

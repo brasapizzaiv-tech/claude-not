@@ -170,7 +170,7 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
               <Link
                 key={c.id}
                 href={`/salao/caixa/movimentos?caixa=${c.id}`}
-                className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm text-texto-suave transition hover:bg-superficie-suave"
+                className="btn-mini"
               >
                 {diaBR(c.aberto_em)} · {hora(c.aberto_em)}{c.fechado_em ? ` – ${hora(c.fechado_em)}` : " (aberto)"}
               </Link>

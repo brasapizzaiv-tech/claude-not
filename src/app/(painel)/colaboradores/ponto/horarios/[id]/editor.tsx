@@ -46,7 +46,7 @@ export function EditorHorario({ inicial }: { inicial: HorarioPonto }) {
     else { void avisar("Horário salvo.", "O espelho de quem está nele já usa o horário novo."); router.refresh(); }
   }
   async function apagar() {
-    if (!(await confirmar(`Apagar o horário “${inicial.nome}”?`, { detalhe: "Se alguém já usou esse horário, ele só fica inativo (o histórico continua).", perigo: true, okTexto: "Apagar" }))) return;
+    if (!(await confirmar(`Excluir o horário “${inicial.nome}”?`, { detalhe: "Se alguém já usou esse horário, ele só fica inativo (o histórico continua).", perigo: true, okTexto: "Excluir" }))) return;
     const r = await apagarHorario(inicial.id);
     if (!r.ok) { void avisar(r.erro); return; }
     router.replace("/colaboradores/ponto/horarios");
@@ -131,7 +131,7 @@ export function EditorHorario({ inicial }: { inicial: HorarioPonto }) {
         <BotaoAcao aoClicar={salvar} className="btn-principal">Salvar</BotaoAcao>
         <Link href="/colaboradores/ponto/horarios" className="btn-secundario">Voltar</Link>
         {inicial.id && <Link href={`/colaboradores/ponto/horarios/novo?copiar=${inicial.id}`} className="btn-secundario">Copiar horário</Link>}
-        {inicial.id && <BotaoAcao aoClicar={apagar} className="btn-secundario ml-auto text-urgente-texto">Apagar</BotaoAcao>}
+        {inicial.id && <BotaoAcao aoClicar={apagar} className="btn-secundario ml-auto text-urgente-texto">Excluir</BotaoAcao>}
       </div>
     </div>
   );

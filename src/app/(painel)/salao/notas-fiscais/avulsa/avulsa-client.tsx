@@ -206,7 +206,7 @@ export function AvulsaClient({ itens, perfis, producao, podeTeste, formasCaixa }
         <div className="flex flex-wrap gap-2">
           {([["nfe", "NF-e · empresa (modelo 55)"], ["nfce", "NFC-e · consumidor (modelo 65)"]] as const).map(([v, t]) => (
             <button key={v} type="button" onClick={() => { setModelo(v); setForma(v === "nfe" ? "05" : "01"); }}
-              className={`min-h-11 rounded-full px-4 text-sm font-semibold ${modelo === v ? "bg-texto text-fundo" : "bg-painel-cartao text-texto shadow-controle"}`}>
+              aria-pressed={modelo === v} className="filtro">
               {t}
             </button>
           ))}

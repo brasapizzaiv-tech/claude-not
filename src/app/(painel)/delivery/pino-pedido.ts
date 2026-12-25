@@ -1,16 +1,17 @@
 // O pino de cada pedido no mapa do delivery (Rafael, 18/12/2026): grande, com o
 // número dentro e o resumo ao tocar. Igual no Google Maps e no OpenStreetMap,
 // que querem HTML ou imagem crua em vez de React (como em lib/mapa-icones.ts).
+import { NOME_ETAPA } from "@/lib/etapas-delivery";
 import type { PinoPedido } from "./mapa";
 
 /** Cor e nome de cada etapa. O número branco precisa de 4,5:1 sobre a cor. */
 export const ETAPA_MAPA: Record<string, { cor: string; rotulo: string }> = {
-  pendente: { cor: "#c81e4a", rotulo: "Pendente" },
-  aceito: { cor: "#2563eb", rotulo: "Aceito" },
-  em_preparo: { cor: "#b45309", rotulo: "Em preparo" },
-  pronto: { cor: "#047857", rotulo: "Pronto" },
-  saiu: { cor: "#6d28d9", rotulo: "Saiu" },
-  entregue: { cor: "#6e635b", rotulo: "Entregue" },
+  pendente: { cor: "#c81e4a", rotulo: NOME_ETAPA.pendente },
+  aceito: { cor: "#2563eb", rotulo: NOME_ETAPA.aceito },
+  em_preparo: { cor: "#b45309", rotulo: NOME_ETAPA.em_preparo },
+  pronto: { cor: "#047857", rotulo: NOME_ETAPA.pronto },
+  saiu: { cor: "#6d28d9", rotulo: NOME_ETAPA.saiu },
+  entregue: { cor: "#6e635b", rotulo: NOME_ETAPA.entregue },
 };
 const etapa = (s: string) => ETAPA_MAPA[s] ?? { cor: "#6e635b", rotulo: s };
 

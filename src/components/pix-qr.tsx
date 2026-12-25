@@ -172,13 +172,13 @@ export function PixQr({
             <p className="mt-1 flex items-start gap-1.5 text-xs font-semibold text-aviso-texto"><Icone nome="alerta" tamanho={13} className="mt-0.5" /> Não estou conseguindo consultar o banco. Se o cliente mostrar o comprovante, use &quot;Vi que caiu&quot;.</p>
           )}
           <div className="mt-2 flex flex-wrap justify-center gap-2">
-            <button type="button" onClick={copiar} className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs">
+            <button type="button" onClick={copiar} className="btn-mini">
               {copiado ? "✓ Copiado" : "Copiar código"}
             </button>
-            <button type="button" onClick={confirmarNaMao} className="rounded-controle border border-ok-texto/40 px-3 py-1.5 text-xs text-ok-texto">
+            <button type="button" onClick={confirmarNaMao} className="btn-mini text-ok-texto">
               Vi que caiu, confirmar
             </button>
-            <button type="button" onClick={cancelar} className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs text-texto-fraco">
+            <button type="button" onClick={cancelar} className="btn-mini">
               Cancelar QR
             </button>
           </div>

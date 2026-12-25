@@ -86,7 +86,7 @@ export default async function SalaoPage() {
     <div className="pagina">
       <p className="rotulo">Operação</p>
       <h1 className="mb-4 mt-1 flex flex-wrap items-center gap-3 titulo-pagina">
-        Salão
+        Mesas e comandas
         <span className="pilula">{nOcupadas} {nOcupadas === 1 ? "ocupada" : "ocupadas"}</span>
         {nConta > 0 && <span className="pilula pilula-urgente">{nConta} pediu a conta</span>}
       </h1>

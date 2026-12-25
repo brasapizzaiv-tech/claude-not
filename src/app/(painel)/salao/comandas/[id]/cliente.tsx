@@ -127,16 +127,13 @@ export function LancarItens({
 
       {/* Abas */}
       {!q && (
-        <div className="mb-3 flex flex-wrap gap-1.5">
+        <div className="mb-3 flex flex-wrap gap-2">
           {categorias.map((c) => (
             <button
               key={c}
               onClick={() => setAba(c)}
-              className={`rounded-full px-3 py-1 text-xs font-medium ${
-                aba === c
-                  ? "bg-orange-500 text-marca-sobre-primaria"
-                  : "bg-superficie-suave text-texto-suave hover:bg-superficie-suave"
-              }`}
+              aria-pressed={aba === c}
+              className="filtro"
             >
               {c}
             </button>
@@ -144,11 +141,8 @@ export function LancarItens({
           {temPizza && (
             <button
               onClick={() => setAba(PIZZAS)}
-              className={`rounded-full px-3 py-1 text-xs font-medium ${
-                aba === PIZZAS
-                  ? "bg-orange-500 text-marca-sobre-primaria"
-                  : "bg-superficie-suave text-texto-suave hover:bg-superficie-suave"
-              }`}
+              aria-pressed={aba === PIZZAS}
+              className="filtro"
             >
               {PIZZAS}
             </button>
@@ -437,7 +431,7 @@ export function MontarPizza({
 
   return (
     <details className="rounded-cartao bg-painel-cartao">
-      <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-texto">
+      <summary className="min-h-11 cursor-pointer content-center list-none px-4 py-3 text-sm font-semibold text-texto">
         <Icone nome="pizza" tamanho={15} className="mr-1.5" /> Montar pizza
       </summary>
       <div className="space-y-4 border-t border-borda p-4">
@@ -492,7 +486,7 @@ export function MontarPizza({
                   <button
                     onClick={() => mais(s.id)}
                     disabled={bloqueado && !on}
-                    className={`flex min-w-0 flex-1 items-center justify-between rounded-controle px-2 py-1.5 text-left text-sm ${
+                    className={`flex min-h-11 min-w-0 flex-1 items-center justify-between rounded-controle px-2 py-1.5 text-left text-sm ${
                       on
                         ? "bg-destaque font-semibold text-texto-marca-pilula"
                         : bloqueado
@@ -568,7 +562,7 @@ export function ReimprimirCozinha({ comandaId, lancamentoId }: { comandaId: stri
         const r = await reimprimirPedidoComanda(comandaId, lancamentoId);
         void avisar(r.ok ? `Mandado de novo pra cozinha (${r.vias} via${r.vias === 1 ? "" : "s"}).` : r.mensagem);
       }}
-      className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs font-semibold text-texto-marca hover:bg-destaque"
+      className="btn-mini text-texto-marca"
     >
       <Icone nome="imprimir" tamanho={13} /> Reimprimir na cozinha
     </BotaoAcao>

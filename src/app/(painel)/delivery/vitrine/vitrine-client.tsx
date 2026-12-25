@@ -179,7 +179,7 @@ export function VitrineClient({ d }: { d: DadosVitrine }) {
           onFechar={() => setEditando(null)}
           onSalvar={async (f) => { if (await executar(salvarDestaque(f))) setEditando(null); }}
           onRemover={editando.id ? async () => {
-            if (!(await confirmar("Apagar este destaque?", { perigo: true, okTexto: "Apagar" }))) return;
+            if (!(await confirmar("Excluir este destaque?", { perigo: true, okTexto: "Excluir" }))) return;
             if (await executar(removerDestaque(editando.id!))) setEditando(null);
           } : undefined}
         />
@@ -220,7 +220,7 @@ function Sugestoes({ d, itemDe, executar }: {
                 {lista.map((s) => (
                   <span key={s.id} className="pilula !pr-1">
                     {itemDe.get(s.item_id)?.nome ?? "produto removido"}
-                    <BotaoAcao aoClicar={() => executar(removerSugestao(s.id))} aria-label="Tirar" className="ml-0.5 flex h-6 w-6 items-center justify-center rounded-full hover:bg-painel-cartao/60">
+                    <BotaoAcao aoClicar={() => executar(removerSugestao(s.id))} aria-label="Tirar" className="-my-2 -mr-2 ml-0.5 flex h-11 w-11 items-center justify-center rounded-full hover:bg-painel-cartao/60">
                       <Icone nome="fechar" tamanho={12} />
                     </BotaoAcao>
                   </span>
@@ -229,7 +229,7 @@ function Sugestoes({ d, itemDe, executar }: {
                   value=""
                   onChange={(e) => { if (e.target.value) void executar(adicionarSugestao(g.momento, g.categoria, e.target.value)); }}
                   aria-label={`Adicionar sugestão — ${g.rotulo}`}
-                  className="min-h-9 rounded-full border border-dashed border-borda-forte bg-transparent px-3 text-xs text-texto-suave"
+                  className="campo"
                 >
                   <option value="">+ item</option>
                   {d.itens.filter((i) => !usados.has(i.id)).map((i) => <option key={i.id} value={i.id}>{i.nome} · {brl(i.preco)}</option>)}
@@ -272,7 +272,7 @@ function Gatilho({ chave, titulo, explica, d, executar, comMinutos, comValidade,
         <BotaoAcao
           aoClicar={() => salvar(!ativo)}
           aria-label={ativo ? `Desligar ${titulo}` : `Ligar ${titulo}`}
-          className={`relative h-7 w-12 shrink-0 rounded-full transition ${ativo ? "bg-primaria" : "bg-borda-forte"}`}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition before:absolute before:-inset-2 before:content-[""] ${ativo ? "bg-primaria" : "bg-borda-forte"}`}
         >
           <span className={`absolute top-1 h-5 w-5 rounded-full bg-painel-cartao shadow transition-all ${ativo ? "left-6" : "left-1"}`} />
         </BotaoAcao>
@@ -281,19 +281,19 @@ function Gatilho({ chave, titulo, explica, d, executar, comMinutos, comValidade,
         {comMinutos && (
           <>
             <span>{comMinutos}</span>
-            <input value={minutos} onChange={(e) => setMinutos(e.target.value.replace(/\D/g, "").slice(0, 3))} onBlur={() => void salvar(ativo)} inputMode="numeric" aria-label="Minutos" className="h-9 w-14 rounded-mesa border border-borda-forte bg-painel-cartao text-center font-numero text-sm text-texto" />
+            <input value={minutos} onChange={(e) => setMinutos(e.target.value.replace(/\D/g, "").slice(0, 3))} onBlur={() => void salvar(ativo)} inputMode="numeric" aria-label="Minutos" className="h-11 w-16 rounded-mesa border border-borda-forte bg-painel-cartao text-center font-numero text-sm text-texto" />
             <span>min{chave === "parado" ? " sem nada no carrinho" : ""}</span>
           </>
         )}
         <span>cupom</span>
-        <select value={cupom} onChange={(e) => setCupom(e.target.value)} onBlur={() => void salvar(ativo)} aria-label="Cupom" className="h-9 rounded-mesa border border-borda-forte bg-painel-cartao px-2 font-numero text-sm text-texto">
+        <select value={cupom} onChange={(e) => setCupom(e.target.value)} onBlur={() => void salvar(ativo)} aria-label="Cupom" className="h-11 rounded-mesa border border-borda-forte bg-painel-cartao px-2 font-numero text-sm text-texto">
           <option value="">— escolher —</option>
           {d.cupons.filter((c) => c.ativo || c.codigo === cupom).map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo}</option>)}
         </select>
         {comValidade && (
           <>
             <span>vale</span>
-            <input value={validade} onChange={(e) => setValidade(e.target.value.replace(/\D/g, "").slice(0, 3))} onBlur={() => void salvar(ativo)} inputMode="numeric" aria-label="Minutos de validade" className="h-9 w-14 rounded-mesa border border-borda-forte bg-painel-cartao text-center font-numero text-sm text-texto" />
+            <input value={validade} onChange={(e) => setValidade(e.target.value.replace(/\D/g, "").slice(0, 3))} onBlur={() => void salvar(ativo)} inputMode="numeric" aria-label="Minutos de validade" className="h-11 w-16 rounded-mesa border border-borda-forte bg-painel-cartao text-center font-numero text-sm text-texto" />
             <span>min</span>
           </>
         )}
@@ -316,8 +316,8 @@ function FormDestaque({ inicial, itens, pizzaTamanhos, pizzaSabores, onFechar, o
   const [f, setF] = useState(inicial);
   const set = (k: keyof DestaqueForm, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
   return (
-    <Janela>
-      <div className="cartao my-6 w-full max-w-lg p-5" role="dialog" aria-label={inicial.id ? "Editar destaque" : "Novo destaque"}>
+    <Janela rotulo={inicial.id ? "Editar destaque" : "Novo destaque"}>
+      <div className="cartao my-6 w-full max-w-lg p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-numero text-lg font-bold text-texto">{inicial.id ? "Editar destaque" : "Novo destaque"}</h2>
           <button type="button" onClick={onFechar} aria-label="Fechar" className="btn-icone"><Icone nome="fechar" tamanho={18} /></button>
@@ -369,7 +369,7 @@ function FormDestaque({ inicial, itens, pizzaTamanhos, pizzaSabores, onFechar, o
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <BotaoAcao aoClicar={() => onSalvar(f)} className="btn-principal flex-1 text-sm">Salvar destaque</BotaoAcao>
-          {onRemover && <BotaoAcao aoClicar={onRemover} className="btn-secundario text-sm !text-urgente-texto">Apagar</BotaoAcao>}
+          {onRemover && <BotaoAcao aoClicar={onRemover} className="btn-secundario text-sm !text-urgente-texto">Excluir</BotaoAcao>}
         </div>
       </div>
     </Janela>

@@ -181,7 +181,7 @@ export default async function AssiduidadePage({ searchParams }: { searchParams: 
                 ))}
               </div>
             </div>
-            <Enviar className="btn-principal min-h-10">Salvar regras</Enviar>
+            <Enviar className="btn-principal">Salvar regras</Enviar>
           </form>
         </section>
       </div>

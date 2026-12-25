@@ -89,7 +89,7 @@ export function GestaoFolgas({
           <button
             key={k}
             onClick={() => { setAba(k); setAviso(null); }}
-            className={`rounded-controle px-3 py-2 text-sm font-medium ${aba === k ? "bg-texto text-fundo" : "border border-borda-forte text-texto-suave  "}`}
+            aria-pressed={aba === k} className="filtro"
           >
             {r}
           </button>
@@ -376,13 +376,13 @@ function FormLancar({ equipe, pedidos, byId, limites, ajustes, proc, run, onDone
             </optgroup>
           ))}
         </select>
-        <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="rounded-controle border border-borda-forte bg-transparent px-3 py-2 text-sm" />
+        <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="campo" />
       </div>
       {grupos.length > 1 && (
         <div className="mt-2 flex flex-wrap gap-2">
-          <button onClick={() => setTurno("")} className={`rounded-controle px-3 py-1.5 text-sm ${turno === "" ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte"}`}>Dia inteiro</button>
+          <button onClick={() => setTurno("")} aria-pressed={turno === ""} className="filtro">Dia inteiro</button>
           {grupos.map((g) => (
-            <button key={g} onClick={() => setTurno(g)} className={`rounded-controle px-3 py-1.5 text-sm ${turno === g ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte"}`}>
+            <button key={g} onClick={() => setTurno(g)} aria-pressed={turno === g} className="filtro">
               {GRUPOS[g].nome} ({TURNO[g]})
             </button>
           ))}
@@ -392,7 +392,7 @@ function FormLancar({ equipe, pedidos, byId, limites, ajustes, proc, run, onDone
       {info && <p className="mt-2 text-xs text-texto-suave">{info}</p>}
       <div className="mt-3 flex gap-2">
         <button disabled={proc || !pid || !data} onClick={salvar} className="btn-principal">Lançar folga aprovada</button>
-        <button onClick={onDone} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">Cancelar</button>
+        <button onClick={onDone} className="btn-mini">Cancelar</button>
       </div>
     </div>
   );
@@ -519,7 +519,7 @@ function AbaCalendario({ pedidos, byId, limites, ajustes, bloqueios, hojeIso, pr
             {bloqueios[sel] ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm text-urgente-texto">Data travada: {bloqueios[sel]}</span>
-                <button disabled={proc} onClick={() => run(() => destravarData(sel))} className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm">Destravar</button>
+                <button disabled={proc} onClick={() => run(() => destravarData(sel))} className="btn-mini">Destravar</button>
               </div>
             ) : (
               <div className="flex flex-wrap gap-2">

@@ -119,9 +119,9 @@ export function ClientesClient({ clientes, buscaInicial = "", saldos = {}, histo
         />
         {([["todos", "Todos", clientes.length], ["cashback", "Com cashback", nCashback], ["sem", "Sem benefícios", nSem]] as const).map(([k, rot, n]) => (
           <button key={k} type="button" onClick={() => setFiltro(k)} aria-pressed={filtro === k}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold ${filtro === k ? "bg-texto text-painel-cartao" : "bg-painel-cartao text-texto shadow-sm"}`}>
+            className="filtro">
             {rot}
-            <span className={`rounded-full px-2 py-0.5 text-xs font-numero ${filtro === k ? "bg-primaria text-marca-sobre-primaria" : "bg-superficie-suave text-texto-suave"}`}>{n}</span>
+            <span className="filtro-contador">{n}</span>
           </button>
         ))}
       </div>
@@ -154,10 +154,10 @@ export function ClientesClient({ clientes, buscaInicial = "", saldos = {}, histo
                     <BotaoAcao
                       className="btn-mini btn-perigo"
                       aoClicar={async () => {
-                        const ok = await confirmar(`Apagar os dados de ${c.nome}?`, {
+                        const ok = await confirmar(`Excluir os dados de ${c.nome}?`, {
                           detalhe: "Nome, telefone, endereço e CPF/CNPJ saem de todo o sistema, inclusive dos pedidos, reservas, vales e mensagens. Valores, fiado e notas fiscais ficam (a lei manda guardar). Não dá para desfazer.",
                           perigo: true,
-                          okTexto: "Apagar os dados",
+                          okTexto: "Excluir os dados",
                         });
                         if (!ok) return;
                         const r = await excluirCliente(c.id);
@@ -265,7 +265,7 @@ export function ClientesClient({ clientes, buscaInicial = "", saldos = {}, histo
             </div>
             {editando && <EnderecosCliente clienteId={editando.id} />}
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setAberto(false)} className="rounded-controle border border-borda-forte px-4 py-2 text-sm">
+              <button type="button" onClick={() => setAberto(false)} className="btn-mini">
                 Cancelar
               </button>
               <Enviar disabled={salvando} className="btn-principal min-h-11 px-5 text-sm">

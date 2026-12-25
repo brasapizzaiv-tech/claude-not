@@ -47,7 +47,7 @@ export default async function FichasPage({ searchParams }: { searchParams: Promi
     const s = p.toString();
     return `/fichas-tecnicas${s ? `?${s}` : ""}`;
   };
-  const pilula = (ativo: boolean) => `inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ${ativo ? "bg-texto text-painel-fundo" : "bg-painel-cartao text-texto shadow-sm"}`;
+  const pilula = (ativo: boolean) => `filtro ${ativo ? "filtro-ativo" : ""}`;
 
   return (
     <div className="pagina space-y-5">
@@ -82,12 +82,12 @@ export default async function FichasPage({ searchParams }: { searchParams: Promi
         {soPend && <input type="hidden" name="pend" value="1" />}
         {porCusto && <input type="hidden" name="ordem" value="custo" />}
         <button type="submit" className="btn-secundario px-4"><Icone nome="buscar" tamanho={16} /> Buscar</button>
-        <Link href={link({ pend: soPend ? null : "1" })} className={pilula(soPend)}>Com pendência <span className={comPend ? "pilula-urgente-solido text-xs" : "rounded-full bg-superficie-suave px-2 text-xs"}>{comPend}</span></Link>
+        <Link href={link({ pend: soPend ? null : "1" })} className={pilula(soPend)}>Com pendência <span className={`filtro-contador ${comPend ? "filtro-contador-urgente" : ""}`}>{comPend}</span></Link>
         <Link href={link({ ordem: porCusto ? null : "custo" })} className={pilula(porCusto)}>Mais caras primeiro</Link>
       </form>
 
       <div className="flex flex-wrap gap-2">
-        <Link href={link({ cat: null })} className={pilula(!cat)}>Todas <span className={`rounded-full px-2 text-xs ${!cat ? "bg-primaria text-marca-sobre-primaria" : "bg-superficie-suave"}`}>{fichas.length}</span></Link>
+        <Link href={link({ cat: null })} className={pilula(!cat)}>Todas <span className="filtro-contador">{fichas.length}</span></Link>
         {categorias.map((c) => (
           <Link key={c} href={link({ cat: c })} className={pilula(cat === c)}>{c}</Link>
         ))}

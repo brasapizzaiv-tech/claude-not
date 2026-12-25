@@ -79,12 +79,12 @@ export default async function OrcamentoPage({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href={`/financeiro/orcamento?mes=${desloca(mes, -1)}`} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">‹</Link>
+          <Link href={`/financeiro/orcamento?mes=${desloca(mes, -1)}`} className="btn-mini">‹</Link>
           <span className="min-w-40 text-center text-sm font-medium capitalize text-texto-suave">
             {rotuloMes(mes)}
           </span>
-          <Link href={`/financeiro/orcamento?mes=${desloca(mes, 1)}`} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">›</Link>
-          <Link href={`/financeiro?mes=${mes}`} className="ml-2 rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque">
+          <Link href={`/financeiro/orcamento?mes=${desloca(mes, 1)}`} className="btn-mini">›</Link>
+          <Link href={`/financeiro?mes=${mes}`} className="btn-mini text-texto-marca ml-2">
             Financeiro
           </Link>
         </div>

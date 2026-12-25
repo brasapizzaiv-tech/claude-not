@@ -142,7 +142,7 @@ export default async function PontoPage({ searchParams }: { searchParams: Promis
       <div className="print:hidden"><BatidasSemColaborador lista={semDono} colaboradores={colsLista} /></div>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3 print:hidden">
         <div>
-          <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="relogio" tamanho={22} /> Relatórios de ponto</h1>
+          <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="relogio" tamanho={22} /> Ponto</h1>
           <p className="mt-1 max-w-2xl text-sm text-texto-suave">
             Batidas do relógio de quem bate ponto. O previsto vem do <Link href="/colaboradores/ponto/horarios" className="link">horário de cada pessoa</Link>. Cada um confere e assina o mês fechado no app da equipe (Meu ponto).
           </p>
@@ -155,16 +155,16 @@ export default async function PontoPage({ searchParams }: { searchParams: Promis
       <form className="mb-4 flex flex-wrap items-end gap-2 text-sm print:hidden">
         <input type="hidden" name="aba" value={aba} />
         {pessoa && <input type="hidden" name="p" value={pessoa.id} />}
-        <label className="flex flex-col text-xs text-texto-fraco">Início<input type="date" name="de" defaultValue={de} className="min-h-10 rounded-controle border border-borda-forte bg-transparent px-2 text-sm text-texto" /></label>
-        <label className="flex flex-col text-xs text-texto-fraco">Fim<input type="date" name="ate" defaultValue={ate} className="min-h-10 rounded-controle border border-borda-forte bg-transparent px-2 text-sm text-texto" /></label>
+        <label className="flex flex-col text-xs text-texto-fraco">Início<input type="date" name="de" defaultValue={de} className="campo" /></label>
+        <label className="flex flex-col text-xs text-texto-fraco">Fim<input type="date" name="ate" defaultValue={ate} className="campo" /></label>
         <button className="btn-principal min-h-11 px-4 text-sm">Buscar</button>
         <Link href={q({ de: padrao.de, ate: padrao.ate })} className="btn-mini">Ciclo da folha (21 a 20)</Link>
         <Link href={q({ de: fechadoAnterior.de, ate: fechadoAnterior.ate })} className="btn-mini">Mês fechado ({dm(fechadoAnterior.de)} a {dm(fechadoAnterior.ate)})</Link>
       </form>
 
-      <div className="mb-4 flex gap-1 border-b border-borda text-sm print:hidden">
+      <div className="mb-4 flex flex-wrap gap-2 print:hidden">
         {([["espelho", "Espelho"], ["horas", "Horas e extras"], ["atrasos", "Atrasos e faltas"]] as const).map(([k, r]) => (
-          <Link key={k} href={q({ aba: k })} className={`-mb-px border-b-2 px-3 py-2 ${aba === k ? "border-orange-500 font-semibold text-texto" : "border-transparent text-texto-suave"}`}>{r}</Link>
+          <Link key={k} href={q({ aba: k })} aria-current={aba === k ? "page" : undefined} className="filtro">{r}</Link>
         ))}
       </div>
 
@@ -204,16 +204,16 @@ export default async function PontoPage({ searchParams }: { searchParams: Promis
         return (
           <section>
             <div className="mb-3 flex flex-wrap items-center gap-2 print:hidden">
-              <Link href={q({ p: ativos[(idxPessoa - 1 + ativos.length) % ativos.length].id })} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">←</Link>
+              <Link href={q({ p: ativos[(idxPessoa - 1 + ativos.length) % ativos.length].id })} className="btn-mini">←</Link>
               <span className="text-sm text-texto-suave">{idxPessoa + 1} de {ativos.length}</span>
-              <Link href={q({ p: ativos[(idxPessoa + 1) % ativos.length].id })} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">→</Link>
+              <Link href={q({ p: ativos[(idxPessoa + 1) % ativos.length].id })} className="btn-mini">→</Link>
               <form className="ml-2">
                 <input type="hidden" name="aba" value="espelho" /><input type="hidden" name="de" value={de} /><input type="hidden" name="ate" value={ate} />
                 {soInconsistencias && <input type="hidden" name="inc" value="1" />}
-                <select name="p" defaultValue={pessoa.id} className="min-h-10 rounded-controle border border-borda-forte bg-transparent px-2 text-sm">
+                <select name="p" defaultValue={pessoa.id} className="campo">
                   {ativos.map((p) => <option key={p.id} value={p.id}>{p.nome}{p.ativo ? "" : " (inativo)"}</option>)}
                 </select>
-                <button className="ml-1 min-h-10 rounded-controle border border-borda-forte px-3 text-sm">ver</button>
+                <button className="btn-mini ml-1">ver</button>
               </form>
               <Link href={q({ inc: soInconsistencias ? undefined : "1" })} className="btn-mini ml-auto" aria-pressed={soInconsistencias}>
                 <span aria-hidden className={`inline-flex h-4 w-4 items-center justify-center rounded border ${soInconsistencias ? "border-primaria bg-primaria text-marca-sobre-primaria" : "border-borda-forte"}`}>{soInconsistencias && <Icone nome="certo" tamanho={12} />}</span>

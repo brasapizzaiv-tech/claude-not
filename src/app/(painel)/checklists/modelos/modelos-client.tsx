@@ -21,7 +21,7 @@ const btnSec = "rounded-controle border border-borda-forte px-3 py-1.5 text-xs f
 // Etapa 3: passa a vir da cor da empresa.
 const COR_PRIMARIA = "#e57a2c"; // <input type="color"> não aceita variável de CSS; é só o valor inicial do seletor
 const chip = (on: boolean) =>
-  `rounded-full border px-3 py-1 text-xs font-medium ${on ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria" : "border-borda-forte text-texto-suave  "}`;
+  `filtro ${on ? "filtro-ativo" : ""}`;
 
 export function ModelosClient({ setores, modelos, itens }: { setores: Setor[]; modelos: Modelo[]; itens: ModeloItem[] }) {
   const router = useRouter();
@@ -123,11 +123,11 @@ export function ModelosClient({ setores, modelos, itens }: { setores: Setor[]; m
                           {m.ativo ? "Desativar" : "Ativar"}
                         </button>
                         <button
-                          onClick={async () => { if (await confirmar(`Apagar a lista "${m.nome}"?`)) agir(() => excluirModelo(m.id)); }}
+                          onClick={async () => { if (await confirmar(`Excluir a lista "${m.nome}"?`)) agir(() => excluirModelo(m.id)); }}
                           disabled={proc}
                           className="rounded-controle px-3 py-1.5 text-xs text-texto-fraco hover:text-urgente-texto"
                         >
-                          Apagar
+                          Excluir
                         </button>
                       </div>
                     </div>
@@ -170,7 +170,7 @@ function NovoSetor({ onSalvar, proc }: { onSalvar: (nome: string, cor: string) =
       <button
         onClick={() => { if (nome.trim().length >= 2) { onSalvar(nome, cor); setNome(""); } }}
         disabled={proc || nome.trim().length < 2}
-        className="rounded-controle border border-borda-forte px-3 py-2 text-sm font-semibold disabled:opacity-40"
+        className="btn-mini"
       >
         Adicionar
       </button>
@@ -301,7 +301,7 @@ function ModeloModal({
           ))}
         </div>
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-controle border border-borda-forte px-4 py-2 text-sm">Cancelar</button>
+          <button onClick={onClose} className="btn-mini">Cancelar</button>
           <button
             onClick={() => onSalvar({ id: modelo?.id, nome, setor_id: setorId, momento, dias, servicos })}
             disabled={proc || nome.trim().length < 2 || !setorId}
@@ -349,7 +349,7 @@ function ItemModal({
           <input type="checkbox" checked={obrig} onChange={(e) => setObrig(e.target.checked)} /> Obrigatório (precisa ser preenchido pra concluir)
         </label>
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-controle border border-borda-forte px-4 py-2 text-sm">Cancelar</button>
+          <button onClick={onClose} className="btn-mini">Cancelar</button>
           <button
             onClick={() => onSalvar({ id: item?.id, texto, instrucao: instrucao || null, secao: secao || null, tipo, exige_foto: foto, obrigatorio: obrig })}
             disabled={proc || texto.trim().length < 2}

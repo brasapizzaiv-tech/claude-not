@@ -208,29 +208,29 @@ export default async function VendidosPage({ searchParams }: { searchParams: Pro
         <input type="hidden" name="turno" value={turno} />
         <div>
           <label className="mb-1 block text-xs text-texto-suave">De</label>
-          <input type="date" name="de" defaultValue={de} className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm" />
+          <input type="date" name="de" defaultValue={de} className="campo" />
         </div>
         <div>
           <label className="mb-1 block text-xs text-texto-suave">Até</label>
-          <input type="date" name="ate" defaultValue={ate} className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm" />
+          <input type="date" name="ate" defaultValue={ate} className="campo" />
         </div>
         <button className="btn-principal min-h-11 px-3 text-sm">Aplicar</button>
         <div className="ml-1 flex flex-wrap gap-1">
           {atalhos.map((a) => (
-            <Link key={a.r} href={link({ de: a.de, ate: a.ate })} className={`rounded-controle px-2.5 py-1.5 text-xs ${de === a.de && ate === a.ate ? "bg-orange-500 text-marca-sobre-primaria" : "border border-borda-forte text-texto-suave  "}`}>{a.r}</Link>
+            <Link key={a.r} href={link({ de: a.de, ate: a.ate })} aria-current={de === a.de && ate === a.ate ? "page" : undefined} className="filtro">{a.r}</Link>
           ))}
         </div>
       </form>
       <div className="mb-4 flex flex-wrap items-center gap-1.5 text-xs">
         <span className="text-texto-suave">Turno:</span>
         {[["todos", "Todos"], ["dia", "Dia"], ["noite", "Noite"]].map(([v, r]) => (
-          <Link key={v} href={link({ turno: v })} className={`rounded-controle px-2.5 py-1 ${turno === v ? "bg-texto text-fundo" : "border border-borda-forte text-texto-suave  "}`}>{r}</Link>
+          <Link key={v} href={link({ turno: v })} aria-current={turno === v ? "page" : undefined} className="filtro">{r}</Link>
         ))}
         <span className="ml-3 text-texto-suave">Agrupar por:</span>
         {([["produto", "Produto"], ["categoria", "Categoria"], ["turno", "Turno"], ["forma", "Forma de pagamento"], ["garcom", "Garçom"], ["origem", "Origem"]] as [Agrupar, string][]).map(([v, r]) => (
-          <Link key={v} href={link({ agrupar: v })} className={`rounded-controle px-2.5 py-1 ${agrupar === v ? "bg-texto text-fundo" : "border border-borda-forte text-texto-suave  "}`}>{r}</Link>
+          <Link key={v} href={link({ agrupar: v })} aria-current={agrupar === v ? "page" : undefined} className="filtro">{r}</Link>
         ))}
-        <Link href={link({ pagos: soPagos ? undefined : "1" })} className={`ml-3 rounded-controle px-2.5 py-1 ${soPagos ? "bg-texto text-fundo" : "border border-borda-forte text-texto-suave  "}`}>
+        <Link href={link({ pagos: soPagos ? undefined : "1" })} aria-current={soPagos ? "page" : undefined} className="filtro ml-3">
           {soPagos ? "✓ só pagos" : "só pagos"}
         </Link>
       </div>
@@ -262,7 +262,7 @@ export default async function VendidosPage({ searchParams }: { searchParams: Pro
 
       {(cancelados.length > 0 || excluidas.length > 0) && (
         <details className="mt-6 rounded-cartao border border-urgente-texto/40">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-urgente-texto">
+          <summary className="min-h-11 cursor-pointer content-center px-4 py-3 text-sm font-semibold text-urgente-texto">
             ✗ Cancelados no período: {brl(cancelValor)} ({cancelados.length} {cancelados.length === 1 ? "item" : "itens"}, {excluidas.length} {excluidas.length === 1 ? "comanda excluída" : "comandas excluídas"}) — clique pra ver
           </summary>
           <div className="space-y-3 px-4 pb-4">

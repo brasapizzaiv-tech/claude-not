@@ -15,7 +15,7 @@ export function RemoverContagem({ id, nome }: { id: string; nome: string }) {
         if (!(await confirmar(`Excluir a contagem "${nome}"?`, {
           detalhe: "Ela some de vez, com os itens contados e os links enviados.",
           perigo: true,
-          okTexto: "Remover a contagem",
+          okTexto: "Excluir a contagem",
         })))
           return;
         const r = await excluirContagem(id);
@@ -23,7 +23,7 @@ export function RemoverContagem({ id, nome }: { id: string; nome: string }) {
         router.refresh();
       }}
     >
-      Remover
+      Excluir
     </BotaoAcao>
   );
 }

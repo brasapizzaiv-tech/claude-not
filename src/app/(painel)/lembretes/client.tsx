@@ -17,7 +17,7 @@ export type LinhaLembrete = {
 
 const CAMPO = "campo w-full";
 const ROTULO = "mb-1 block text-xs text-texto-suave";
-const CHIP = "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm has-[:checked]:border-ok-texto has-[:checked]:bg-ok-texto has-[:checked]:text-painel-cartao border-borda-forte text-texto-suave";
+const CHIP = "inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm has-[:checked]:border-ok-texto has-[:checked]:bg-ok-texto has-[:checked]:text-painel-cartao border-borda-forte text-texto-suave";
 const ORDEM_SEMANA = [1, 2, 3, 4, 5, 6, 0];
 const fHora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
@@ -122,15 +122,15 @@ function Cartao({ x, editar }: { x: LinhaLembrete; editar: () => void }) {
       )}
       {s && total === 0 && <p className="mt-2 text-sm text-texto-fraco">Ninguém desse grupo usa o app ainda.</p>}
       <div className="mt-3 flex flex-wrap gap-2 text-sm">
-        <button onClick={editar} className="min-h-9 rounded-controle border border-borda-forte px-3">Mudar</button>
-        <BotaoAcao aoClicar={() => ligarLembrete(l.id, !l.ativo)} className="min-h-9 rounded-controle border border-borda-forte px-3">
+        <button onClick={editar} className="btn-mini">Mudar</button>
+        <BotaoAcao aoClicar={() => ligarLembrete(l.id, !l.ativo)} className="btn-mini">
           {l.ativo ? "Desligar" : "Ligar de novo"}
         </BotaoAcao>
         <BotaoAcao
-          aoClicar={async () => { if (await confirmar("Apagar este lembrete?", { detalhe: "Some também o registro de quem viu.", perigo: true, okTexto: "Apagar" })) await apagarLembrete(l.id); }}
-          className="min-h-9 rounded-controle px-3 text-urgente-texto"
+          aoClicar={async () => { if (await confirmar("Excluir este lembrete?", { detalhe: "Some também o registro de quem viu.", perigo: true, okTexto: "Excluir" })) await apagarLembrete(l.id); }}
+          className="min-h-11 rounded-controle px-3 text-urgente-texto"
         >
-          Apagar
+          Excluir
         </BotaoAcao>
       </div>
     </div>

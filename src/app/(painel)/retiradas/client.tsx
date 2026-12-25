@@ -85,7 +85,7 @@ export function RetiradasClient({
           <button
             key={k}
             onClick={() => setAba(k)}
-            className={`rounded-controle px-3 py-2 text-sm font-medium ${aba === k ? "bg-texto text-fundo" : "border border-borda-forte text-texto-suave  "}`}
+            aria-pressed={aba === k} className="filtro"
           >
             {label}
           </button>
@@ -389,7 +389,7 @@ function ResumoTab({ retiradas, proc, run }: {
                             if (!(v > 0)) return;
                             run(() => receberParcial(p.colaboradorId!, Math.min(v, p.aberto)));
                           }}
-                          className="rounded-controle border border-borda-forte px-2.5 py-1 text-xs font-medium"
+                          className="btn-mini"
                         >
                           Receber parte
                         </button>

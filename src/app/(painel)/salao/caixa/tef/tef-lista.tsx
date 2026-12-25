@@ -217,7 +217,7 @@ export function TefLista({ linhas }: { linhas: TefLinha[] }) {
     });
   }
 
-  const btn = "rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-40  ";
+  const btn = "btn-mini";
 
   return (
     <div>
@@ -273,7 +273,7 @@ export function TefLista({ linhas }: { linhas: TefLinha[] }) {
                       )}
                       {podeImprimir && <button onClick={() => reimprimir(l)} disabled={proc} className={btn}><span className="inline-flex items-center gap-1.5"><Icone nome="imprimir" tamanho={14} /> Reimprimir</span></button>}
                       {podeCancelar && (
-                        <button onClick={() => cancelar(l)} disabled={proc || !agente} className="rounded-controle border border-urgente-texto/40 px-3 py-1.5 text-xs font-medium text-urgente-texto hover:bg-urgente-fundo disabled:opacity-40">
+                        <button onClick={() => cancelar(l)} disabled={proc || !agente} className="btn-mini btn-perigo">
                           {ocupadoId === l.id ? "No pinpad…" : <span className="inline-flex items-center gap-1.5"><Icone nome="fechar" tamanho={13} /> Cancelar</span>}
                         </button>
                       )}

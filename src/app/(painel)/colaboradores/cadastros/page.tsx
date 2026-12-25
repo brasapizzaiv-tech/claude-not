@@ -32,7 +32,7 @@ export default async function CadastrosPage() {
   return (
     <div className="pagina">
       <h1 className="titulo-pagina">Cadastros</h1>
-      <p className="mt-1 max-w-2xl text-sm text-texto-suave">As listas que aparecem na ficha de cada pessoa. Apagar um item que alguém usa só tira ele das listas; o histórico continua.</p>
+      <p className="mt-1 max-w-2xl text-sm text-texto-suave">As listas que aparecem na ficha de cada pessoa. Excluir um item que alguém usa só tira ele das listas; o histórico continua.</p>
       <div className="mt-5 grid gap-4 lg:grid-cols-3">
         <ListaCadastro tabela="departamentos" titulo="Departamentos" contagem="pessoas ativas" itens={montar(deps, contar("departamento_id", true))} />
         <ListaCadastro tabela="cargos" titulo="Cargos" contagem="pessoas ativas" itens={montar(cargos, contar("cargo_id", true))} />

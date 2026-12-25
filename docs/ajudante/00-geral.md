@@ -22,7 +22,7 @@ Entre parênteses, as abas de cada área (desde 29/11/2026).
 - **Equipe:** "Mural do escritório", "Feriados e eventos", "Lembretes", "Colaboradores" (Lista, Cadastros, Semana e 10%, Assiduidade), "Ponto" (Resumo, Diário, Espelhos, Relatórios, Horários, Escala de folgas, Justificativas), "Folgas", "Compras internas" e "Checklists" (Hoje, Revisar, Apontamentos, Histórico, Modelos).
 - **Financeiro:** "Movimentações" (Movimentações, Categorias do DRE), "Contas a pagar", "Conferir o dinheiro" (Fechamento de caixa, Conciliação bancária, Fatura do cartão), "Relatórios" (DRE, CMV / Consumo, Orçamento, Vendas, Produtos vendidos, Buffet: livre × quilo) e "Cofre".
 - **Site e apps:** "Reservas" (Reservas, Reservas de hoje), "Cardápio do dia" e "Marmitas do Kern".
-- **Ajustes:** "Fiscal" (Config fiscal, Perfis fiscais, Alíquotas do Simples), "Impressões" (Central de impressões, Downloads), "Saúde do sistema", "Clientes (NF-e)", "Usuários e permissões", "Aparência da empresa", "Formas de pagamento", "Sugestões do sistema" e "Conector do Claude" (só o dono).
+- **Ajustes:** "Fiscal" (Config fiscal, Perfis fiscais, Alíquotas do Simples), "Impressões" (Central de impressões, Downloads), "Saúde do sistema", "Clientes", "Usuários e permissões", "Aparência da empresa", "Formas de pagamento", "Sugestões do sistema" e "Conector do Claude" (só o dono).
 
 ## Coisas que valem para todas as telas
 

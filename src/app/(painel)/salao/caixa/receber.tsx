@@ -696,7 +696,7 @@ export function ReceberComandas({
             ) : (
               <button
                 onClick={() => setAbrirCli((v) => !v)}
-                className="rounded-controle border border-info-texto/40 px-3 py-1 text-xs font-medium text-info-texto hover:bg-info-fundo"
+                className="btn-mini text-info-texto"
               >
                 <span className="inline-flex items-center gap-1.5"><Icone nome="pessoa" tamanho={14} /> Vincular Cliente</span>
               </button>
@@ -719,7 +719,7 @@ export function ReceberComandas({
                         setAbrirCli(false);
                         setBuscaCli("");
                       }}
-                      className="block w-full rounded-controle px-2 py-1.5 text-left text-sm hover:bg-superficie-suave"
+                      className="block min-h-11 w-full rounded-controle px-2 py-1.5 text-left text-sm hover:bg-superficie-suave"
                     >
                       <span className="font-medium text-texto">{c.nome}</span>
                       {c.cpfCnpj && <span className="ml-1 text-xs text-texto-fraco">{c.cpfCnpj}</span>}
@@ -1203,7 +1203,7 @@ export function ReceberComandas({
           <button
             type="button"
             onClick={() => { try { window.print(); } catch {} }}
-            className="rounded-controle border border-borda-forte px-3 py-1 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
+            className="btn-mini"
           >
             <span className="inline-flex items-center gap-1.5"><Icone nome="cupom" tamanho={15} /> Imprimir recibo (sem valor fiscal)</span>
           </button>

@@ -1,9 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
+import { lerMarca } from "@/lib/marca";
 import { QuiosqueBalanca } from "./quiosque";
 
 export default async function QuiosquePage() {
   const supabase = await createClient();
-  const { data: cfgRows } = await supabase.from("pdv_config").select("chave, valor");
+  const [{ data: cfgRows }, marca] = await Promise.all([supabase.from("pdv_config").select("chave, valor"), lerMarca()]);
   const cfg: Record<string, string> = {};
   for (const r of cfgRows ?? []) cfg[r.chave] = r.valor;
 
@@ -18,8 +19,9 @@ export default async function QuiosquePage() {
       buffetLivre={livreDia}
       taraPadrao={Number(cfg.tara_padrao ?? 0)}
       taradaSalva={cfg.balanca_tarada === "1" ? true : cfg.balanca_tarada === "0" ? false : null}
+      logoUrl={marca.logoUrl}
       cupom={{
-        nome: cfg.nome_restaurante || "Restaurante",
+        nome: cfg.nome_restaurante || marca.nome,
         endereco: cfg.cupom_endereco || "",
         telefone: cfg.cupom_telefone || "",
         msg: cfg.cupom_msg || "",

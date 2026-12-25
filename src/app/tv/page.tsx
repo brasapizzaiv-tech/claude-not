@@ -3,6 +3,7 @@ import { QuadroRodizio } from "@/components/tv-rodizio";
 import { TV } from "@/lib/tv-cores";
 import { filaVisivel, separarColunas, type PedidoRodizio } from "@/lib/rodizio";
 import { agoraMs, aniversariantesMes, apontamentosTv, cardapioTv, chaveTvOk, eventosTv, feriadosTv, filaTv, recadosTv, temperaturaIvoti, ultimaAtividadeRodizio } from "@/lib/rodizio-server";
+import { lerMarca } from "@/lib/marca";
 import { TvPaginaCardapio, TvPontos, totalPaginasTv, type AniversarianteTv, type CardapioTv, type RecadoTv } from "@/components/tv-cardapio";
 import { paginaDaRotacao, TV_SEM_PEDIDO_MIN } from "@/lib/dia-cardapio";
 import type { ApontamentoTv } from "@/lib/checklists-core";
@@ -66,6 +67,7 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<{
     );
   }
 
+  const { nomeCurto: casa } = await lerMarca();
   let inicial: PedidoRodizio[] = [];
   let recados: RecadoTv[] = [];
   let aniversariantes: AniversarianteTv[] = [];
@@ -84,7 +86,7 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<{
   const empTv = await empresaAtualId().catch(() => null);
   const delivery = empTv ? await deliveryTv(empTv).catch(() => null) : null;
 
-  if (modo === "simples") return <TvSimples festa={festa === "1"} delivery={delivery} pedidos={inicial} agora={agora} semRede={falhou} recados={recados} temperatura={temperatura} aniversariantes={aniversariantes} cardapio={cardapio} ultimaAtividade={ultimaAtividade} apontamentos={apontamentos} feriados={feriados} eventos={eventos} />;
+  if (modo === "simples") return <TvSimples casa={casa} festa={festa === "1"} delivery={delivery} pedidos={inicial} agora={agora} semRede={falhou} recados={recados} temperatura={temperatura} aniversariantes={aniversariantes} cardapio={cardapio} ultimaAtividade={ultimaAtividade} apontamentos={apontamentos} feriados={feriados} eventos={eventos} />;
 
   // Script em JavaScript "antigo" de propósito (sem let/const/arrow): precisa
   // rodar justamente no navegador que NÃO consegue rodar o resto.
@@ -95,14 +97,14 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: fallback }} />
-      <TvClient chave={chave} inicial={inicial} agoraInicial={agora} recadosInicial={recados} temperaturaInicial={temperatura} aniversariantesInicial={aniversariantes} cardapioInicial={cardapio} ultimaAtividadeInicial={ultimaAtividade} apontamentosInicial={apontamentos} feriadosInicial={feriados} eventosInicial={eventos} deliveryInicial={delivery} testarFesta={festa === "1"} />
+      <TvClient casa={casa} chave={chave} inicial={inicial} agoraInicial={agora} recadosInicial={recados} temperaturaInicial={temperatura} aniversariantesInicial={aniversariantes} cardapioInicial={cardapio} ultimaAtividadeInicial={ultimaAtividade} apontamentosInicial={apontamentos} feriadosInicial={feriados} eventosInicial={eventos} deliveryInicial={delivery} testarFesta={festa === "1"} />
     </>
   );
 }
 
 // Modo simples: a mesma tela, sem JavaScript. O tempo de espera e o relógio
 // são calculados no servidor a cada recarga.
-function TvSimples({ festa = false, delivery, pedidos, agora, semRede, recados, temperatura, aniversariantes, cardapio, ultimaAtividade, apontamentos, feriados, eventos }: { pedidos: PedidoRodizio[]; agora: number; semRede: boolean; recados: RecadoTv[]; temperatura: number | null; aniversariantes: AniversarianteTv[]; cardapio: CardapioTv; ultimaAtividade: string | null; apontamentos: ApontamentoTv[]; feriados: Feriado[]; eventos: Evento[]; delivery: DeliveryTv | null; festa?: boolean }) {
+function TvSimples({ casa, festa = false, delivery, pedidos, agora, semRede, recados, temperatura, aniversariantes, cardapio, ultimaAtividade, apontamentos, feriados, eventos }: { casa: string; pedidos: PedidoRodizio[]; agora: number; semRede: boolean; recados: RecadoTv[]; temperatura: number | null; aniversariantes: AniversarianteTv[]; cardapio: CardapioTv; ultimaAtividade: string | null; apontamentos: ApontamentoTv[]; feriados: Feriado[]; eventos: Evento[]; delivery: DeliveryTv | null; festa?: boolean }) {
   const fila = filaVisivel(pedidos, agora);
   const ultimaMs = ultimaAtividade ? Date.parse(ultimaAtividade) : 0;
   const mostrarFila = fila.length > 0 || (ultimaMs > 0 && agora - ultimaMs < TV_SEM_PEDIDO_MIN * 60000);
@@ -135,9 +137,9 @@ function TvSimples({ festa = false, delivery, pedidos, agora, semRede, recados, 
       })()}
       <meta httpEquiv="refresh" content={String(SIMPLES_INTERVALO_SEG)} />
       {((!mostrarFila && mostraDelivery) || vezDoDelivery) && delivery ? (
-        <TvPaginaDelivery d={delivery} agora={agora} />
+        <TvPaginaDelivery casa={casa} d={delivery} agora={agora} />
       ) : !mostrarFila ? (
-        <TvPaginaCardapio cardapio={cardapio} agora={agora} recados={recados} temperatura={temperatura} aniversariantes={aniversariantes} piscar={false} apontamentos={apontamentos} pagina={pagina} feriados={feriados} eventos={eventos} />
+        <TvPaginaCardapio casa={casa} cardapio={cardapio} agora={agora} recados={recados} temperatura={temperatura} aniversariantes={aniversariantes} piscar={false} apontamentos={apontamentos} pagina={pagina} feriados={feriados} eventos={eventos} />
       ) : fila.length === 0 ? (
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <p style={{ fontSize: "5.2vh", fontWeight: 800, color: TV.fraco }}>Nenhum pedido</p>
@@ -146,7 +148,7 @@ function TvSimples({ festa = false, delivery, pedidos, agora, semRede, recados, 
         <QuadroRodizio salgadas={salgadas} doces={doces} massas={massas} agora={agora} />
       )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 24px 14px", fontSize: "1.9vh", color: TV.fraco }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 16 }}>Brasa · Rodízio{(() => { const s = (delivery?.metas ?? []).find((m) => m.chave === "rodizio" || m.chave === "buffet"); return s ? <span style={{ color: s.meta != null && s.contador >= s.meta ? TV.ok : TV.laranja, fontWeight: 800 }}>{s.chave === "buffet" ? "buffet" : "rodízio"} hoje {s.contador}{s.meta != null ? ` / meta ${s.meta}` : " pessoas"}</span> : null; })()} {!mostrarFila && <TvPontos pagina={pagina} total={totalPaginas} />}</span>
+        <span style={{ display: "flex", alignItems: "center", gap: 16 }}>{casa} · Rodízio{(() => { const s = (delivery?.metas ?? []).find((m) => m.chave === "rodizio" || m.chave === "buffet"); return s ? <span style={{ color: s.meta != null && s.contador >= s.meta ? TV.ok : TV.laranja, fontWeight: 800 }}>{s.chave === "buffet" ? "buffet" : "rodízio"} hoje {s.contador}{s.meta != null ? ` / meta ${s.meta}` : " pessoas"}</span> : null; })()} {!mostrarFila && <TvPontos pagina={pagina} total={totalPaginas} />}</span>
         <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ width: 14, height: 14, borderRadius: 7, background: semRede ? TV.atraso : TV.ok, display: "inline-block" }} />
           {semRede && <span style={{ color: TV.atraso, fontWeight: 700 }}>SEM CONEXÃO</span>}

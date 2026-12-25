@@ -105,9 +105,9 @@ export function ListaEtiquetas({ rows, hoje, historico }: { rows: EtLinha[]; hoj
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex overflow-hidden rounded-controle border border-borda-forte">
+        <div className="flex flex-wrap gap-2">
           {(["lista", "kanban"] as const).map((v) => (
-            <button key={v} onClick={() => mudarVisao(v)} className={`px-3 py-1.5 text-sm font-medium ${visao === v ? "bg-orange-500 text-marca-sobre-primaria" : "text-texto-suave"}`}>
+            <button key={v} onClick={() => mudarVisao(v)} aria-pressed={visao === v} className="filtro">
               {v === "lista" ? "☰ Lista" : "▦ Kanban"}
             </button>
           ))}
@@ -118,7 +118,7 @@ export function ListaEtiquetas({ rows, hoje, historico }: { rows: EtLinha[]; hoj
           {cats.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <span className="text-sm text-texto-suave">{lista.length} / {rows.length}</span>
-        <button onClick={exportar} disabled={lista.length === 0} className="ml-auto rounded-controle border border-borda-forte px-3 py-1.5 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-40">
+        <button onClick={exportar} disabled={lista.length === 0} className="btn-mini ml-auto">
           <Icone nome="baixar" tamanho={14} className="mr-1.5" /> Exportar CSV
         </button>
       </div>
