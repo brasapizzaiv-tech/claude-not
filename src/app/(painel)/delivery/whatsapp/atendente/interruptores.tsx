@@ -1,48 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { avisar, confirmar } from "@/components/dialogo";
+import { Chave } from "@/components/chave";
+import { confirmar } from "@/components/dialogo";
 import { ASSUNTOS, type ModoIA } from "@/lib/wpp-atendente";
 import { liberarAssunto, mudarAvisoEspera, mudarModoIA, mudarPedidosIA } from "./actions";
-
-type Resultado = { ok: true } | { ok: false; mensagem: string };
-
-// Um botão com cara de interruptor e o nome escrito do lado (o mesmo do Cardápio):
-// verde = ligado. Muda na hora e volta atrás se o servidor recusar.
-function Chave({ ligado, rotulo, detalhe, forte, aoMudar }: { ligado: boolean; rotulo: string; detalhe?: string; forte?: boolean; aoMudar: (novo: boolean) => Promise<Resultado | null> }) {
-  const [pend, start] = useTransition();
-  const [otimista, setOtimista] = useState<boolean | null>(null);
-  const on = otimista ?? ligado;
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      disabled={pend}
-      onClick={() => {
-        const novo = !on;
-        start(async () => {
-          setOtimista(novo);
-          try {
-            const r = await aoMudar(novo);
-            if (r && !r.ok) void avisar("Não deu pra mudar.", r.mensagem);
-          } finally {
-            setOtimista(null);
-          }
-        });
-      }}
-      className="flex min-h-11 w-full items-center gap-3 rounded-controle px-1.5 py-1 text-left hover:bg-superficie-suave disabled:cursor-wait"
-    >
-      <span className={`relative inline-block h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-ok-texto" : "bg-borda-forte"}`}>
-        <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
-      </span>
-      <span className="min-w-0">
-        <span className={`block ${forte ? "font-semibold" : ""} ${on ? "text-texto" : "text-texto-suave"}`}>{rotulo}</span>
-        {detalhe && <span className="block text-xs text-texto-suave">{detalhe}</span>}
-      </span>
-    </button>
-  );
-}
 
 /** Os interruptores da atendente: ler e escrever rascunhos, responder sozinha, e em quais assuntos. */
 export function Interruptores({ modo, assuntos, avisaEspera, pedidos, temChave }: { modo: ModoIA; assuntos: string[]; avisaEspera: boolean; pedidos: boolean; temChave: boolean }) {
@@ -78,20 +39,20 @@ export function Interruptores({ modo, assuntos, avisaEspera, pedidos, temChave }
     <div className="cartao space-y-3 p-4 text-sm">
       <h2 className="font-semibold">Como ela está</h2>
       <div className="space-y-1">
-        <Chave ligado={modo !== "desligado"} rotulo="Ler as mensagens e escrever rascunhos" detalhe="Aparecem nesta tela. Nada é enviado." aoMudar={mudarLeitura} />
-        <Chave
-          forte ligado={responde} rotulo="Responder os clientes sozinha"
+        <Chave largo ligado={modo !== "desligado"} rotulo="Ler as mensagens e escrever rascunhos" detalhe="Aparecem nesta tela. Nada é enviado." pergunta aoMudar={mudarLeitura} />
+        <Chave largo
+          ligado={responde} rotulo="Responder os clientes sozinha"
           detalhe={responde ? "Ligada: ela está enviando as respostas." : temChave ? "Desligada: ela só escreve o rascunho." : "Falta a chave da IA neste sistema."}
-          aoMudar={mudarResposta}
+          pergunta aoMudar={mudarResposta}
         />
-        <Chave
+        <Chave largo
           ligado={pedidos} rotulo="Anotar pedido pela conversa"
           detalhe={pedidos
             ? !responde ? "Ligado só no rascunho: ela mostra aqui o resumo que mandaria, sem criar pedido."
               : assuntos.includes("fazer_pedido") ? "Ligado: ela monta o pedido, manda o resumo e cria depois do SIM do cliente."
               : "Ligado, mas o assunto \"Quer fazer um pedido\" está desligado aqui embaixo: sem ele o resumo não é enviado."
             : "Desligado: quem quer pedir recebe o link."}
-          aoMudar={mudarPedidos}
+          pergunta aoMudar={mudarPedidos}
         />
       </div>
 
@@ -102,13 +63,13 @@ export function Interruptores({ modo, assuntos, avisaEspera, pedidos, temChave }
         </p>
         <div className="grid gap-x-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           {ASSUNTOS.map((a) => (
-            <Chave key={a.chave} ligado={assuntos.includes(a.chave)} rotulo={a.rotulo} aoMudar={(novo) => liberarAssunto(a.chave, novo)} />
+            <Chave largo key={a.chave} ligado={assuntos.includes(a.chave)} rotulo={a.rotulo} aoMudar={(novo) => liberarAssunto(a.chave, novo)} />
           ))}
         </div>
       </div>
 
       <div className="border-t border-borda pt-3">
-        <Chave
+        <Chave largo
           ligado={avisaEspera} rotulo="Avisar o cliente quando for assunto para a equipe"
           detalhe="Ela manda um recado curto dizendo que alguém da equipe continua o atendimento. Desligado, ela fica quieta e a equipe responde."
           aoMudar={(novo) => mudarAvisoEspera(novo)}

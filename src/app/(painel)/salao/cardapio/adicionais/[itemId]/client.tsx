@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Chave } from "@/components/chave";
 import { dinheiroOuZero } from "@/lib/dinheiro";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
@@ -238,19 +239,7 @@ function GrupoCard({ g, n, total, muda, subir, descer, excluir }: {
                 <input value={o.nome} onChange={(e) => mudaOp(o.k, { nome: e.target.value })} placeholder="Nome da opção (ex.: Limão)" className={`campo min-w-40 flex-1 ${o.ativo ? "" : "text-texto-fraco line-through"}`} aria-label="Nome da opção" />
                 <span className="text-xs text-texto-suave">+ R$</span>
                 <input value={o.preco} onChange={(e) => mudaOp(o.k, { preco: e.target.value })} inputMode="decimal" className="campo w-24 text-right font-numero" aria-label={`Preço a mais de ${o.nome || "opção"}`} />
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={o.ativo}
-                  onClick={() => mudaOp(o.k, { ativo: !o.ativo })}
-                  title="Desligada não aparece pra escolher (ex.: acabou)"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-controle px-1.5 text-xs font-semibold text-texto-suave hover:bg-superficie-suave"
-                >
-                  <span className={`relative inline-block h-5 w-9 shrink-0 rounded-full transition-colors ${o.ativo ? "bg-ok-texto" : "bg-borda-forte"}`}>
-                    <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-all ${o.ativo ? "left-[18px]" : "left-0.5"}`} />
-                  </span>
-                  <span className={`w-12 text-left ${o.ativo ? "text-texto" : ""}`}>{o.ativo ? "Ativa" : "Oculta"}</span>
-                </button>
+                <Chave ligado={o.ativo} rotulo={o.ativo ? "Ativa" : "Oculta"} titulo="Desligada não aparece pra escolher (ex.: acabou)" aoMudar={(novo) => mudaOp(o.k, { ativo: novo })} />
                 <button type="button" onClick={() => setOps((os) => os.filter((x) => x.k !== o.k))} aria-label={`Tirar ${o.nome || "opção"}`} className="btn-secundario size-11 p-0 text-urgente-texto">
                   <Icone nome="lixeira" tamanho={14} />
                 </button>

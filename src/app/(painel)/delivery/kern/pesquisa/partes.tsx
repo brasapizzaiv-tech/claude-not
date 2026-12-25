@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ChaveForm } from "@/components/chave";
 import { BotaoAcao, Enviar } from "@/components/enviar";
 import type { Opcao } from "@/lib/kern-pesquisa";
 import { abrirVotacao, encerrarVotacao, marcarErrada, salvarAjustes, type Resposta } from "./actions";
@@ -62,21 +63,12 @@ export function NovaVotacao({ opcoes, hoje, fim, limite }: { opcoes: Opcao[]; ho
 
 export function Ajustes({ pesquisa, errada, minutos, equipe, limite }: { pesquisa: boolean; errada: boolean; minutos: number; equipe: { id: string; nome: string; marcado: boolean }[]; limite: string }) {
   const [r, acao] = useActionState(salvarAjustes, null);
-  const chave = (nome: string, ligado: boolean, titulo: string, sub: string) => (
-    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 border-b border-borda py-2">
-      <span className="min-w-0 text-sm"><b className="block font-semibold">{titulo}</b><span className="text-texto-suave">{sub}</span></span>
-      <span className="relative h-7 w-12 shrink-0">
-        <input type="checkbox" role="switch" name={nome} defaultChecked={ligado} className="peer absolute inset-0 h-7 w-12 cursor-pointer appearance-none rounded-full bg-texto-fraco checked:bg-ok-texto" />
-        <span className="pointer-events-none absolute left-1 top-1 h-5 w-5 rounded-full bg-painel-cartao transition-transform peer-checked:translate-x-5" />
-      </span>
-    </label>
-  );
   return (
     // A chave muda quando o que está salvo muda: assim a tela mostra o que ficou gravado.
     <form key={JSON.stringify([pesquisa, errada, minutos, equipe])} action={acao} className="mt-2 flex flex-col gap-3">
       <div>
-        {chave("pesquisa", pesquisa, "Perguntar como estava a marmita", "Aparece antes do próximo pedido da pessoa")}
-        {chave("errada", errada, "Receber aviso de marmita errada", "Da hora da entrega até as 14:00")}
+        <ChaveForm nome="pesquisa" inicial={pesquisa} rotulo="Perguntar como estava a marmita" detalhe="Aparece antes do próximo pedido da pessoa" />
+        <ChaveForm nome="errada" inicial={errada} rotulo="Receber aviso de marmita errada" detalhe="Da hora da entrega até as 14:00" />
       </div>
       <fieldset>
         <legend className="mb-1 text-sm font-semibold">Quem recebe no celular o aviso de marmita errada</legend>

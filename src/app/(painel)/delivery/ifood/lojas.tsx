@@ -1,30 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { Chave } from "@/components/chave";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
 import { avisar, confirmar } from "@/components/dialogo";
 import { definirAceiteIfood, definirLojaIfoodAtiva, ligarLojaIfood, type LojaLigada } from "../ifood-actions";
 import { LojaNoIfood } from "./loja-no-ifood";
-
-// Interruptor com o nome escrito (o mesmo do Cardápio): verde = ligado.
-function Chave({ ligado, rotulo, aoMudar }: { ligado: boolean; rotulo: string; aoMudar: (novo: boolean) => Promise<unknown> }) {
-  const [pend, start] = useTransition();
-  const [otimista, setOtimista] = useState<boolean | null>(null);
-  const on = otimista ?? ligado;
-  return (
-    <button
-      type="button" role="switch" aria-checked={on} disabled={pend}
-      onClick={() => { const novo = !on; setOtimista(novo); start(async () => { try { await aoMudar(novo); } finally { setOtimista(null); } }); }}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-controle px-1.5 text-sm font-semibold text-texto-suave hover:bg-superficie-suave disabled:cursor-wait"
-    >
-      <span className={`relative inline-block h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-ok-texto" : "bg-borda-forte"}`}>
-        <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
-      </span>
-      <span className={on ? "text-texto" : ""}>{rotulo}</span>
-    </button>
-  );
-}
 
 export function LojasIfood({ lojas, configurado }: { lojas: LojaLigada[]; configurado: boolean }) {
   const router = useRouter();
@@ -71,6 +53,7 @@ export function LojasIfood({ lojas, configurado }: { lojas: LojaLigada[]; config
               <Chave
                 ligado={l.ativo}
                 rotulo="Receber pedidos aqui"
+                pergunta
                 aoMudar={async (novo) => {
                   if (!novo && !(await confirmar("Parar de receber aqui os pedidos desta loja?", { detalhe: "A loja continua aberta no app do iFood. Pedido que ninguém confirmar em 8 minutos o iFood cancela: pause a loja no iFood antes.", okTexto: "Parar de receber" }))) return;
                   await mudar(() => definirLojaIfoodAtiva(l.id, novo));

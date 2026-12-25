@@ -1,6 +1,7 @@
 "use client";
 
 import { Icone } from "@/components/icone";
+import { Chave } from "@/components/chave";
 import { FormSalvar } from "@/components/form-salvar";
 import { Enviar, BotaoAcao } from "@/components/enviar";
 import { confirmar } from "@/components/dialogo";
@@ -176,41 +177,6 @@ export function HorariosEditor({ inicial }: { inicial: Horarios }) {
         </div>
       )}
     </div>
-  );
-}
-
-// ---------- chave de liga/desliga ----------
-// Um botão com cara de interruptor e o nome escrito do lado: verde = ligado.
-// Muda na hora (otimista) e confirma quando o servidor responde.
-function Chave({ ligado, rotulo, titulo, aoMudar }: { ligado: boolean; rotulo: string; titulo?: string; aoMudar: (novo: boolean) => Promise<unknown> }) {
-  const [pend, start] = useTransition();
-  const [otimista, setOtimista] = useState<boolean | null>(null);
-  const on = otimista ?? ligado;
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      title={titulo}
-      disabled={pend}
-      onClick={() => {
-        const novo = !on;
-        setOtimista(novo);
-        start(async () => {
-          try {
-            await aoMudar(novo);
-          } finally {
-            setOtimista(null);
-          }
-        });
-      }}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-controle px-1.5 text-xs font-semibold text-texto-suave hover:bg-superficie-suave disabled:cursor-wait"
-    >
-      <span className={`relative inline-block h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-ok-texto" : "bg-borda-forte"}`}>
-        <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
-      </span>
-      <span className={on ? "text-texto" : ""}>{rotulo}</span>
-    </button>
   );
 }
 

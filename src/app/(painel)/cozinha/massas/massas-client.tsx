@@ -3,7 +3,8 @@
 // Duas listas lado a lado (massas | molhos). Em cada linha: a chave "Na folha"
 // (desligada sai da folha e do app do garçom, mas fica guardada), subir e
 // descer (a ordem da folha), renomear e excluir.
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { Chave } from "@/components/chave";
 import { useRouter } from "next/navigation";
 import { Icone } from "@/components/icone";
 import { BotaoAcao } from "@/components/enviar";
@@ -11,31 +12,6 @@ import { avisar, confirmar, perguntar } from "@/components/dialogo";
 import { alternarMassa, criarMassa, excluirMassa, moverMassa, renomearMassa, type GrupoMassa, type LinhaMassa } from "./actions";
 
 type Resposta = { ok: boolean; mensagem?: string };
-
-function Chave({ ligado, aoMudar }: { ligado: boolean; aoMudar: (novo: boolean) => Promise<unknown> }) {
-  const [pend, start] = useTransition();
-  const [otimista, setOtimista] = useState<boolean | null>(null);
-  const on = otimista ?? ligado;
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      disabled={pend}
-      onClick={() => {
-        const novo = !on;
-        setOtimista(novo);
-        start(async () => { try { await aoMudar(novo); } finally { setOtimista(null); } });
-      }}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-controle px-1.5 text-xs font-semibold text-texto-suave hover:bg-superficie-suave disabled:cursor-wait"
-    >
-      <span className={`relative inline-block h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-ok-texto" : "bg-borda-forte"}`}>
-        <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
-      </span>
-      <span className={on ? "text-texto" : ""}>{on ? "Na folha" : "Fora da folha"}</span>
-    </button>
-  );
-}
 
 function Grupo({ grupo, linhas, rodar }: { grupo: GrupoMassa; linhas: LinhaMassa[]; rodar: (fn: () => Promise<Resposta>) => Promise<boolean> }) {
   const [novo, setNovo] = useState("");
@@ -76,7 +52,7 @@ function Grupo({ grupo, linhas, rodar }: { grupo: GrupoMassa; linhas: LinhaMassa
           {linhas.map((l, i) => (
             <li key={l.id} className="flex flex-wrap items-center gap-1 py-1.5">
               <span className={`min-w-0 flex-1 basis-40 truncate font-semibold ${l.ativo ? "text-texto" : "text-texto-fraco line-through"}`}>{l.nome}</span>
-              <Chave ligado={l.ativo} aoMudar={(v) => rodar(() => alternarMassa(l.id, v))} />
+              <Chave ligado={l.ativo} rotulo={l.ativo ? "Na folha" : "Fora da folha"} aoMudar={(v) => rodar(() => alternarMassa(l.id, v))} />
               <BotaoAcao aoClicar={() => rodar(() => moverMassa(l.id, "cima"))} disabled={i === 0} className="btn-icone" aria-label={`Subir ${l.nome}`} title="Subir">↑</BotaoAcao>
               <BotaoAcao aoClicar={() => rodar(() => moverMassa(l.id, "baixo"))} disabled={i === linhas.length - 1} className="btn-icone" aria-label={`Descer ${l.nome}`} title="Descer">↓</BotaoAcao>
               <button
@@ -117,11 +93,11 @@ export function MassasClient({ linhas }: { linhas: LinhaMassa[] }) {
   async function rodar(fn: () => Promise<Resposta>): Promise<boolean> {
     try {
       const r = await fn();
-      if (!r.ok) { await avisar("Não consegui salvar.", r.mensagem ?? "Confira a internet e tente de novo."); return false; }
+      if (!r.ok) { void avisar("Não consegui salvar.", r.mensagem ?? "Confira a internet e tente de novo."); return false; }
       router.refresh();
       return true;
     } catch {
-      await avisar("Não consegui salvar.", "Confira a internet e tente de novo.");
+      void avisar("Não consegui salvar.", "Confira a internet e tente de novo.");
       return false;
     }
   }

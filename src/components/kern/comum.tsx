@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { ChaveForm } from "@/components/chave";
 import { Icone } from "@/components/icone";
 import { Janela } from "@/components/janela";
 
@@ -148,15 +149,7 @@ export function Lateral({ titulo, fechar, salvar, okTexto, children }: { titulo:
 }
 
 export function Chave({ ligada, trocar, titulo, detalhe }: { ligada: boolean; trocar: (v: boolean) => void; titulo: string; detalhe?: string }) {
-  return (
-    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 border-t border-borda py-2.5 text-sm">
-      <span className="min-w-0"><span className="block font-semibold">{titulo}</span>{detalhe && <span className="text-texto-suave">{detalhe}</span>}</span>
-      <span className="relative h-7 w-12 shrink-0">
-        <input type="checkbox" role="switch" checked={ligada} onChange={(e) => trocar(e.target.checked)} className="peer absolute inset-0 h-7 w-12 cursor-pointer appearance-none rounded-full bg-texto-fraco checked:bg-ok-texto" />
-        <span className="pointer-events-none absolute left-1 top-1 h-5 w-5 rounded-full bg-painel-cartao transition-transform peer-checked:translate-x-5" />
-      </span>
-    </label>
-  );
+  return <ChaveForm ligado={ligada} aoMudar={trocar} rotulo={titulo} detalhe={detalhe} />;
 }
 
 export const botaoEscolha = (on: boolean) => `min-h-11 rounded-controle border px-3.5 text-[13px] font-semibold ${on ? "border-primaria bg-destaque text-texto-marca-pilula" : "border-borda-forte bg-painel-cartao text-texto"}`;

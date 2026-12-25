@@ -14,6 +14,9 @@
 //   - rola quando é mais alta que a tela;
 //   - com `fundoFecha`, clicar fora fecha.
 import { useEffect, useRef } from "react";
+import { Icone } from "@/components/icone";
+
+// Pra janela comum (título, conteúdo, botões), <QuadroJanela> já traz a moldura.
 
 // Janelas abertas, da de baixo pra de cima: só a de cima responde ao Esc/Tab.
 const pilha: HTMLElement[] = [];
@@ -105,5 +108,40 @@ export function Janela({
         </div>
       </div>
     </div>
+  );
+}
+
+const LARGURAS = { p: "max-w-sm", m: "max-w-lg", g: "max-w-3xl" };
+
+/** A janela pronta: título e ✕ em cima, botões embaixo, e só o meio rola quando
+ *  é mais alta que a tela (o título e o Salvar nunca somem). Esc, foco preso e
+ *  clique fora vêm da <Janela>. */
+export function QuadroJanela({ titulo, sobre, onFechar, rodape, largura = "m", fundoFecha = false, camada, children }: {
+  titulo: string;
+  /** Linha pequena em cima do título. */
+  sobre?: string;
+  onFechar: () => void;
+  /** Botões. O principal por último, à direita. */
+  rodape?: React.ReactNode;
+  largura?: keyof typeof LARGURAS;
+  /** Clicar fora fecha. Não ligue onde a pessoa digita: perderia o digitado. */
+  fundoFecha?: boolean;
+  camada?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Janela rotulo={titulo} onFechar={onFechar} fundoFecha={fundoFecha} camada={camada}>
+      <div className={`cartao flex max-h-[calc(100dvh-2rem)] w-full flex-col ${LARGURAS[largura]}`}>
+        <div className="flex items-start gap-3 px-5 pb-3 pt-5">
+          <div className="min-w-0 flex-1">
+            {sobre && <p className="rotulo mb-1">{sobre}</p>}
+            <h2 className="font-numero text-xl font-bold leading-tight text-texto">{titulo}</h2>
+          </div>
+          <button type="button" aria-label="Fechar" onClick={onFechar} className="btn-icone -mr-1 -mt-1"><Icone nome="fechar" tamanho={18} /></button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
+        {rodape && <div className="flex flex-wrap justify-end gap-2 border-t border-borda px-5 py-4">{rodape}</div>}
+      </div>
+    </Janela>
   );
 }
