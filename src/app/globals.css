@@ -730,6 +730,33 @@ th:has(> .sr-only) { position: relative; }
   }
 }
 
+/* Verde do troco: claro no cartão grafite, escuro no creme. */
+.cartao-foco { --painel-foco-ok: #5fe3a1; }
+[data-tema="escuro"] .cartao-foco { --painel-foco-ok: #1e7a43; }
+
+/* Pedaço com a cara normal do painel DENTRO do cartão de foco (parcelas, QR do
+   Pix, vale, funcionário): fundo de cartão e as cores do tema de volta. */
+.bloco-painel { background: var(--painel-cartao); color: var(--texto); border-radius: var(--raio-controle); padding: 12px; }
+@media screen {
+  [data-tema="escuro"] .cartao-foco .bloco-painel {
+    --ok-fundo: rgba(63, 217, 140, 0.14); --ok-texto: #5fe3a1;
+    --urgente-fundo: rgba(255, 116, 72, 0.16); --urgente-texto: #ff8a66;
+    --info-fundo: rgba(98, 150, 255, 0.16); --info-texto: #8fb4ff;
+    --aviso-fundo: rgba(255, 196, 77, 0.14); --aviso-texto: #ffc94d;
+    --destaque: rgba(229, 122, 44, 0.16); --texto-marca-pilula: #ffb25e;
+    --superficie-suave: #2a1e17; --texto-suave: #b8a595;
+  }
+}
+
+/* Caixa novo (dez/2026): no computador a página não rola; cada coluna rola por
+   dentro. Abaixo de 1024px rola normal, uma etapa por vez. */
+@media (min-width: 1024px) {
+  #conteudo:has(> .caixa-tela) { display: flex; flex-direction: column; overflow: hidden; }
+  #conteudo > .caixa-tela { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 16px; }
+}
+/* Tela baixa (notebook 1280×720): as peças do caixa encolhem para caber. */
+@custom-variant baixa (@media (max-height: 800px) and (min-width: 1024px));
+
 /* Cartão do painel da Etapa 4 (`rounded-cartao bg-painel-cartao`, ~250 lugares)
    ganha a sombra quente do layout novo sem precisar mexer em cada tela. */
 .rounded-cartao.bg-painel-cartao {

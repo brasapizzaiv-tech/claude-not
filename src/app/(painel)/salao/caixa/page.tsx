@@ -7,6 +7,12 @@ import { categoriasDeSangria, finDaSangria } from "@/lib/sangria-financeiro";
 import { FechamentoZ } from "./fechamento-z";
 import { AbrirCaixaForm } from "./abrir-caixa";
 import { ReceberComandas } from "./receber";
+import { CaixaNovo } from "./novo/caixa-novo";
+import { TrocarCaixa } from "./trocar-caixa";
+import { cookies } from "next/headers";
+import { perfilDaSessao } from "@/lib/sessao";
+import { veTotaisDoCaixa } from "@/lib/caixa-permissao";
+import { lerNotaDinheiro } from "@/lib/caixa-novo";
 import { lerConvenios } from "@/lib/convenios";
 import { NotasPendentes, type Pendente } from "./notas-pendentes";
 import { pixConfigurado } from "@/lib/pix";
@@ -43,6 +49,9 @@ export default async function CaixaPage({
   searchParams: Promise<{ abrir?: string }>;
 }) {
   const { abrir } = await searchParams;
+  // Caixa novo é o padrão; o antigo fica por um botão, neste computador (Etapa 3).
+  const antigo = (await cookies()).get("caixa_antigo")?.value === "1";
+  const veTotais = veTotaisDoCaixa(await perfilDaSessao());
   const supabase = await createClient();
   const categoriasSangria = await categoriasDeSangria(supabase, undefined, await finDaSangria());
   const { data: caixa } = await supabase
@@ -69,11 +78,15 @@ export default async function CaixaPage({
   }
 
   // ---- Caixa aberto: movimentos + resumo ----
-  const { data: movRows } = await supabase
-    .from("pdv_caixa_mov")
-    .select("id, tipo, descricao, forma_pagamento, valor, criado_em, recebe_fiado")
-    .eq("caixa_id", caixa.id)
-    .order("criado_em", { ascending: false });
+  // No caixa novo o movimento só sai do servidor pra quem pode ver (contagem às
+  // cegas). O antigo ainda precisa dele no Fechamento Z.
+  const { data: movRows } = antigo || veTotais
+    ? await supabase
+        .from("pdv_caixa_mov")
+        .select("id, tipo, descricao, forma_pagamento, valor, criado_em, recebe_fiado")
+        .eq("caixa_id", caixa.id)
+        .order("criado_em", { ascending: false })
+    : { data: [] };
   const movs = (movRows as Mov[]) ?? [];
 
   // Comandas ABERTAS com o total (buffet + itens + serviço) — para receber aqui.
@@ -84,7 +97,7 @@ export default async function CaixaPage({
 
   const { data: comAbertas } = await supabase
     .from("pdv_comandas")
-    .select("id, numero, mesa, valor_buffet, buffet_pago, buffet_valor_pago, buffet_base_pago, livre, peso")
+    .select("id, numero, mesa, valor_buffet, buffet_pago, buffet_valor_pago, buffet_base_pago, livre, peso, aberta_em, conta_pedida_em")
     .eq("status", "aberta")
     .order("numero", { ascending: false });
   const abertas =
@@ -98,6 +111,8 @@ export default async function CaixaPage({
       buffet_base_pago: number | null;
       livre: boolean | null;
       peso: number | null;
+      aberta_em: string | null;
+      conta_pedida_em: string | null;
     }[]) ?? [];
 
   const fator = 1 + serv / 100;
@@ -164,6 +179,8 @@ export default async function CaixaPage({
       buffetBasePago: buffetCoberto,
       livre: !!c.livre,
       pesada: Number(c.peso ?? 0) > 0,
+      abertaEm: c.aberta_em,
+      contaPedidaEm: c.conta_pedida_em,
       itens,
     };
   });
@@ -261,6 +278,93 @@ export default async function CaixaPage({
   // Formas do cadastro (/formas-pagamento) + os dois fluxos fixos do caixa.
   const formasPgto = [...(await listarFormas("caixa")), ...FORMAS_FIXAS_VENDA];
 
+  const resumo = (
+    <div className="space-y-3">
+      <div className="space-y-1 text-sm">
+        <div className="flex justify-between text-texto-suave">
+          <span>Saldo anterior</span>
+          <span>{brl(saldoInicial)}</span>
+        </div>
+        {[...vendasPorForma.entries()].map(([forma, v]) => (
+          <div key={forma} className="flex justify-between text-texto-suave">
+            <span>Vendas · {forma}</span>
+            <span>{brl(v)}</span>
+          </div>
+        ))}
+        <div className="flex justify-between text-info-texto">
+          <span>Suprimentos</span>
+          <span>{brl(suprimentos)}</span>
+        </div>
+        <div className="flex justify-between text-urgente-texto">
+          <span>Sangrias</span>
+          <span>− {brl(sangrias)}</span>
+        </div>
+      </div>
+      <div className="space-y-1 border-t border-borda pt-2 text-sm">
+        <div className="flex justify-between font-medium text-texto">
+          <span>Total recebido</span>
+          <span>{brl(totalVendas)}</span>
+        </div>
+        {fiadoRecebido >= 0.01 && (
+          <div className="flex justify-between text-xs text-texto-fraco">
+            <span>dos quais acerto de fiado (não é venda nova)</span>
+            <span>{brl(fiadoRecebido)}</span>
+          </div>
+        )}
+        <div className="flex justify-between font-numero text-lg font-semibold tracking-apertada text-texto">
+          <span className="inline-flex items-center gap-1.5"><Icone nome="dinheiro" tamanho={14} /> Dinheiro no caixa</span>
+          <span>{brl(dinheiroEmCaixa)}</span>
+        </div>
+      </div>
+      {semDinheiro.size > 0 && (
+        <div className="space-y-1 border-t border-borda pt-2 text-sm">
+          <p className="text-xs text-texto-fraco">Fechadas sem dinheiro (fora do caixa e do faturamento)</p>
+          {[...semDinheiro.entries()].map(([forma, v]) => (
+            <div key={forma} className="flex justify-between text-texto-suave">
+              <span className="inline-flex items-center gap-1.5"><Icone nome="presente" tamanho={13} /> {forma}</span>
+              <span>{brl(v)}</span>
+            </div>
+          ))}
+          <Link href="/salao/caixa/cortesias" className="link inline-block">ver cortesias e vales com o motivo →</Link>
+        </div>
+      )}
+    </div>
+  );
+  const avisoSaude = <AvisoSaude empresaId={await empresaAtualId()} className={antigo ? "mb-4" : ""} sem={["whatsapp", "certificado", "rotina:avisos-manha", "rotina:kern-avisos", "rotina:entrega-limpar", "rotina:whatsapp-disparos", "rotina:delivery-pix", "rotina:delivery-agendados"]} />;
+
+  if (!antigo) {
+    return (
+      <CaixaNovo
+        comandas={comandasReceber}
+        formas={formasPgto}
+        servPercent={servPercent}
+        autoAbrir={abrir}
+        menu={menu}
+        pixAtivo={pixConfigurado()}
+        nfceAuto={nfce.ligado && nfce.producao}
+        notaDinheiro={lerNotaDinheiro(cfg)}
+        colaboradores={colaboradores}
+        convenios={lerConvenios(cfg)}
+        pendentes={pendentes}
+        agoraInicial={agoraMs()}
+        resumo={veTotais ? resumo : undefined}
+        aviso={avisoSaude}
+        cabecalho={
+          <>
+            <h1 className="flex flex-wrap items-center gap-3 titulo-pagina">
+              Caixa <span className="pilula pilula-ok">aberto às {abertoHora.replace(":", "h")}</span>
+            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <NfceAutoToggle ligado={nfce.ligado} producao={nfce.producao} />
+              <CaixaAcoes caixaId={caixa.id} categorias={categoriasSangria} rotulo="Entrada ou saída" />
+              <Link href="/salao/caixa/fechar" className="btn-grafite !min-h-[46px]"><Icone nome="cadeado" tamanho={15} /> Fechar caixa</Link>
+            </div>
+          </>
+        }
+      />
+    );
+  }
+
   return (
     <div className="pagina">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -271,6 +375,7 @@ export default async function CaixaPage({
           </h1>
         </div>
         <div className="flex flex-wrap items-start gap-2">
+          <TrocarCaixa antigo />
           <NfceAutoToggle ligado={nfce.ligado} producao={nfce.producao} />
           {/* Pix, Fiado, Vales, Movimentações, Fechamentos e Cartões saíram
               daqui: estão nas abas do Caixa, no topo (29/11/2026). */}
@@ -290,7 +395,7 @@ export default async function CaixaPage({
         </div>
       </div>
 
-      <AvisoSaude empresaId={await empresaAtualId()} className="mb-4" sem={["whatsapp", "certificado", "rotina:avisos-manha", "rotina:kern-avisos", "rotina:entrega-limpar", "rotina:whatsapp-disparos", "rotina:delivery-pix", "rotina:delivery-agendados"]} />
+      {avisoSaude}
 
       <NotasPendentes lista={pendentes} agoraInicial={agoraMs()} />
 
@@ -309,65 +414,16 @@ export default async function CaixaPage({
         />
       </div>
 
-      {/* Resumo: fica fechado pra tela do caixa respirar. */}
-      <details className="mt-2 rounded-cartao bg-painel-cartao">
+      {/* Resumo: fica fechado pra tela do caixa respirar. Só dono e Financeiro. */}
+      {veTotais && <details className="mt-2 rounded-cartao bg-painel-cartao">
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 p-4">
           <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-texto"><Icone nome="grafico" tamanho={15} /> Resumo do caixa</span>
           {/* Sem valores à mostra: a tela do caixa é virada pro cliente na hora
               do Pix, e o movimento do dia não é da conta de quem está pagando. */}
           <span className="text-xs text-texto-fraco">toque para ver os valores</span>
         </summary>
-        <div className="space-y-3 border-t border-borda p-4">
-          <div className="space-y-1 text-sm">
-            <div className="flex justify-between text-texto-suave">
-              <span>Saldo anterior</span>
-              <span>{brl(saldoInicial)}</span>
-            </div>
-            {[...vendasPorForma.entries()].map(([forma, v]) => (
-              <div key={forma} className="flex justify-between text-texto-suave">
-                <span>Vendas · {forma}</span>
-                <span>{brl(v)}</span>
-              </div>
-            ))}
-            <div className="flex justify-between text-info-texto">
-              <span>Suprimentos</span>
-              <span>{brl(suprimentos)}</span>
-            </div>
-            <div className="flex justify-between text-urgente-texto">
-              <span>Sangrias</span>
-              <span>− {brl(sangrias)}</span>
-            </div>
-          </div>
-          <div className="space-y-1 border-t border-borda pt-2 text-sm">
-            <div className="flex justify-between font-medium text-texto">
-              <span>Total recebido</span>
-              <span>{brl(totalVendas)}</span>
-            </div>
-            {fiadoRecebido >= 0.01 && (
-              <div className="flex justify-between text-xs text-texto-fraco">
-                <span>dos quais acerto de fiado (não é venda nova)</span>
-                <span>{brl(fiadoRecebido)}</span>
-              </div>
-            )}
-            <div className="flex justify-between font-numero text-lg font-semibold tracking-apertada text-texto">
-              <span className="inline-flex items-center gap-1.5"><Icone nome="dinheiro" tamanho={14} /> Dinheiro no caixa</span>
-              <span>{brl(dinheiroEmCaixa)}</span>
-            </div>
-          </div>
-          {semDinheiro.size > 0 && (
-            <div className="space-y-1 border-t border-borda pt-2 text-sm">
-              <p className="text-xs text-texto-fraco">Fechadas sem dinheiro (fora do caixa e do faturamento)</p>
-              {[...semDinheiro.entries()].map(([forma, v]) => (
-                <div key={forma} className="flex justify-between text-texto-suave">
-                  <span className="inline-flex items-center gap-1.5"><Icone nome="presente" tamanho={13} /> {forma}</span>
-                  <span>{brl(v)}</span>
-                </div>
-              ))}
-              <Link href="/salao/caixa/cortesias" className="link inline-block">ver cortesias e vales com o motivo →</Link>
-            </div>
-          )}
-        </div>
-      </details>
+        <div className="border-t border-borda p-4">{resumo}</div>
+      </details>}
 
     </div>
   );

@@ -76,7 +76,7 @@ function DestinoSaida({ categorias, maisUsadas }: { categorias: CategoriaSangria
   );
 }
 
-export function CaixaAcoes({ caixaId, categorias = [] }: { caixaId: string; categorias?: CategoriaSangria[] }) {
+export function CaixaAcoes({ caixaId, categorias = [], rotulo = "Movimentar caixa" }: { caixaId: string; categorias?: CategoriaSangria[]; rotulo?: string }) {
   const maisUsadas = [...categorias].filter((c) => c.usos > 0).sort((a, b) => b.usos - a.usos).slice(0, 6);
   // ?acao=sangria (botão Sangria da tela inicial) já abre na saída.
   const pediuSangria = useSearchParams().get("acao") === "sangria";
@@ -90,14 +90,14 @@ export function CaixaAcoes({ caixaId, categorias = [] }: { caixaId: string; cate
         onClick={() => setAberto(true)}
         className="btn-secundario text-sm"
       >
-        <Icone nome="dinheiro" tamanho={15} className="mr-1.5" /> Movimentar caixa
+        <Icone nome="dinheiro" tamanho={15} className="mr-1.5" /> {rotulo}
       </button>
 
       {aberto && (
         <Janela>
           <div className="w-full max-w-md rounded-cartao bg-painel-cartao p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-texto">Movimentar caixa</h2>
+              <h2 className="text-lg font-bold text-texto">{rotulo}</h2>
               <button aria-label="Fechar" onClick={() => setAberto(false)} className="btn-icone">✕</button>
             </div>
 
