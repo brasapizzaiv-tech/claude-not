@@ -31,7 +31,7 @@ export function EtiquetaBaixa({
         <button
           onClick={() => baixa("usada")}
           disabled={p}
-          className="mr-2 rounded-controle bg-texto px-3 py-1.5 text-xs font-medium text-fundo hover:opacity-90 disabled:opacity-60"
+          className="btn-grafite mr-2"
         >
           Dar baixa
         </button>

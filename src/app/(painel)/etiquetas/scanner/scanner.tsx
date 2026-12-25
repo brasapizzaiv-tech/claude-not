@@ -85,7 +85,7 @@ export function Scanner() {
         onClick={() => setModo("usada")}
         aria-pressed={modo === "usada"}
         className={`min-h-11 flex-1 rounded-controle text-sm font-semibold ${
-          modo === "usada" ? (escuro ? "bg-emerald-600 text-white" : "bg-texto text-fundo") : escuro ? "bg-zinc-800 text-white" : "btn-secundario"
+          modo === "usada" ? (escuro ? "bg-ok-texto text-painel-cartao" : "bg-texto text-fundo") : escuro ? "bg-zinc-800 text-white" : "btn-secundario"
         }`}
       >
         Dar baixa (usada)
@@ -94,7 +94,7 @@ export function Scanner() {
         onClick={() => setModo("descartada")}
         aria-pressed={modo === "descartada"}
         className={`min-h-11 flex-1 rounded-controle text-sm font-semibold ${
-          modo === "descartada" ? "bg-red-600 text-white" : escuro ? "bg-zinc-800 text-white" : "btn-secundario"
+          modo === "descartada" ? "bg-urgente-solido text-painel-cartao" : escuro ? "bg-zinc-800 text-white" : "btn-secundario"
         }`}
       >
         Descartar
@@ -121,7 +121,7 @@ export function Scanner() {
         <p className="py-2 text-center text-sm text-zinc-300">{contagem} baixa(s) nesta sessão</p>
         {ultima?.ok && (
           <div className="rounded-controle bg-zinc-900 p-3 text-sm">
-            <p className="font-semibold text-emerald-400">✓ Baixa registrada · #{ultima.numero}</p>
+            <p className="font-semibold text-ok-texto">✓ Baixa registrada · #{ultima.numero}</p>
             <p className="mt-1 text-base font-bold">{ultima.produto}</p>
             <p className="text-zinc-400">
               {ultima.status === "descartada" ? "Descartada" : "Usada"}

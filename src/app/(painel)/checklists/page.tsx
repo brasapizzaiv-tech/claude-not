@@ -83,7 +83,7 @@ export default async function ChecklistsHojePage({ searchParams }: { searchParam
                   <Link
                     key={l.modelo.id}
                     href={`/checklists?dia=${dia}&ver=${l.modelo.id}`}
-                    className={`rounded-cartao border p-3 ${l.s.concluida ? "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30" : l.s.iniciada ? "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20" : "border-dashed border-borda-forte"}`}
+                    className={`rounded-cartao border p-3 ${l.s.concluida ? "border-ok-texto/40 bg-ok-fundo" : l.s.iniciada ? "border-aviso-texto/40 bg-aviso-fundo" : "border-dashed border-borda-forte"}`}
                   >
                     <p className="text-mini text-texto-fraco">{core.ROTULO_MOMENTO[mom]}</p>
                     <p className="font-semibold text-texto">{l.modelo.nome}</p>

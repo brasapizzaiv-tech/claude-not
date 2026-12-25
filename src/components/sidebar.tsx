@@ -309,7 +309,7 @@ export function Sidebar({
       <Link
         href="/dashboard"
         aria-label={`${empresaNome} — início`}
-        className="mb-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-controle bg-marca-escuro font-numero text-lg font-bold text-primaria dark:bg-primaria dark:text-marca-sobre-primaria"
+        className="mb-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-controle bg-marca-escuro font-numero text-lg font-bold text-primaria"
       >
         {(empresaNome.trim()[0] ?? "M").toUpperCase()}
       </Link>

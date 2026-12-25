@@ -199,7 +199,7 @@ export default async function NotaDetalhePage({
         />
       )}
       {!nota.fornecedor_id && (
-        <p className="mt-2 rounded-controle bg-amber-50 px-3 py-2 text-sm text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+        <p className="mt-2 rounded-controle bg-aviso-fundo px-3 py-2 text-sm text-aviso-texto">
           Fornecedor (CNPJ {nota.emit_cnpj}) não está no seu cadastro — cadastre-o
           com esse CNPJ para o sistema reconhecer as próximas notas.
         </p>

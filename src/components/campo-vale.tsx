@@ -66,13 +66,13 @@ export function CampoVale({
             autoComplete="off"
             className={`${campoCls} font-mono uppercase tracking-wider`}
           />
-          <BotaoAcao aoClicar={conferir} disabled={!codigo.trim()} className="shrink-0 rounded-controle bg-texto px-4 text-sm font-semibold text-fundo disabled:opacity-40">
+          <BotaoAcao aoClicar={conferir} disabled={!codigo.trim()} className="btn-secundario shrink-0">
             Conferir
           </BotaoAcao>
         </div>
       </label>
       {vale && (
-        <div className="mt-2 rounded-controle border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
+        <div className="mt-2 rounded-controle border border-ok-texto/40 bg-ok-fundo px-3 py-2 text-sm text-ok-texto">
           <div className="font-semibold">
             Vale {formatarCodigo(vale.codigo)} · {vale.item ? `vale: ${vale.item}` : `saldo ${brl(vale.saldo)}`}
           </div>

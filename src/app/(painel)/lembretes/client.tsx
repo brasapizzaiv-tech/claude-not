@@ -17,7 +17,7 @@ export type LinhaLembrete = {
 
 const CAMPO = "campo w-full";
 const ROTULO = "mb-1 block text-xs text-texto-suave";
-const CHIP = "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-600 has-[:checked]:text-white border-borda-forte text-texto-suave";
+const CHIP = "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm has-[:checked]:border-ok-texto has-[:checked]:bg-ok-texto has-[:checked]:text-painel-cartao border-borda-forte text-texto-suave";
 const ORDEM_SEMANA = [1, 2, 3, 4, 5, 6, 0];
 const fHora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
@@ -103,7 +103,7 @@ function Cartao({ x, editar }: { x: LinhaLembrete; editar: () => void }) {
           </p>
         </div>
         {s && (
-          <span className={`rounded-full px-3 py-1 text-sm font-semibold ${s.pendentes.length === 0 && total > 0 ? "bg-emerald-600 text-white" : "bg-superficie-suave text-texto"}`}>
+          <span className={`rounded-full px-3 py-1 text-sm font-semibold ${s.pendentes.length === 0 && total > 0 ? "bg-ok-texto text-painel-cartao" : "bg-superficie-suave text-texto"}`}>
             {s.confirmados.length} de {total}
           </span>
         )}
@@ -112,7 +112,7 @@ function Cartao({ x, editar }: { x: LinhaLembrete; editar: () => void }) {
         <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
           <div>
             <p className="text-xs text-texto-suave">Falta {l.tipo === "tarefa" ? "fazer" : "ver"}</p>
-            <p className={s.pendentes.length ? "text-aviso-texto dark:text-amber-400" : "text-texto-fraco"}>{s.pendentes.join(", ") || "ninguém"}</p>
+            <p className={s.pendentes.length ? "text-aviso-texto" : "text-texto-fraco"}>{s.pendentes.join(", ") || "ninguém"}</p>
           </div>
           <div>
             <p className="text-xs text-texto-suave">{l.tipo === "tarefa" ? "Fizeram" : "Viram"}</p>

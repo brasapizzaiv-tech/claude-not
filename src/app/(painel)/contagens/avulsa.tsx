@@ -48,7 +48,7 @@ export function AvulsaForm({
     return (
       <button
         onClick={() => setAberto(true)}
-        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
+        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50"
       >
         <Icone nome="rapido" tamanho={15} className="mr-1.5" /> Contagem avulsa
       </button>
@@ -148,14 +148,14 @@ function Resultado({
 
   return (
     <div>
-      <div className="mb-3 rounded-cartao bg-green-50 p-3 text-sm text-ok-texto dark:bg-green-950 dark:text-green-300">
+      <div className="mb-3 rounded-cartao bg-ok-fundo p-3 text-sm text-ok-texto">
         ✓ Contagem criada para <b>{res.nome}</b>. Envie o link:
       </div>
       <input
         readOnly
         value={link}
         onFocus={(e) => e.currentTarget.select()}
-        className="mb-2 w-full rounded-controle border border-borda-forte bg-superficie-suave px-3 py-2 text-sm text-texto-suave dark:text-texto-fraco"
+        className="mb-2 w-full rounded-controle border border-borda-forte bg-superficie-suave px-3 py-2 text-sm text-texto-suave"
       />
       <div className="flex gap-2">
         <button
@@ -164,7 +164,7 @@ function Resultado({
             setCopiado(true);
             setTimeout(() => setCopiado(false), 1500);
           }}
-          className="flex-1 rounded-controle border border-borda-forte px-3 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte"
+          className="flex-1 rounded-controle border border-borda-forte px-3 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
         >
           {copiado ? "Copiado!" : "Copiar link"}
         </button>
@@ -172,7 +172,7 @@ function Resultado({
           href={zapNum ? `https://web.whatsapp.com/send?phone=${zapNum}&text=${msg}` : `https://web.whatsapp.com/`}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-1 rounded-controle bg-texto px-3 py-2 text-center text-sm font-medium text-fundo hover:opacity-90"
+          className="btn-grafite flex-1"
         >
           Enviar no WhatsApp
         </a>

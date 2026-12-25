@@ -106,9 +106,9 @@ export function ContasColab({ token, contas, hoje }: { token: string; contas: Co
                   return (
                     <label
                       key={c.id}
-                      className={`flex cursor-pointer items-start gap-3 rounded-cartao border p-3 ${sel ? "border-green-500 bg-green-50 dark:bg-green-950/30" : "border-borda bg-painel-cartao  "}`}
+                      className={`flex cursor-pointer items-start gap-3 rounded-cartao border p-3 ${sel ? "border-ok-texto/40 bg-ok-fundo" : "border-borda bg-painel-cartao  "}`}
                     >
-                      <input type="checkbox" checked={sel} onChange={() => alternar(c.id)} className="mt-1 h-5 w-5 accent-green-600" />
+                      <input type="checkbox" checked={sel} onChange={() => alternar(c.id)} className="mt-1 h-5 w-5 accent-ok-texto" />
                       <div className="min-w-0 flex-1">
                         <div className="font-semibold leading-snug text-texto">{c.descricao}</div>
                         <div className="text-xs text-texto-suave">
@@ -133,18 +133,18 @@ export function ContasColab({ token, contas, hoje }: { token: string; contas: Co
         <div className="mx-auto max-w-md">
           {feito && <p role="status" className="mb-2 text-center text-sm font-medium text-ok-texto">{feito}</p>}
           <div className="mb-2 flex items-center justify-between text-sm">
-            <span className="font-semibold text-zinc-800 dark:text-zinc-100">
+            <span className="font-semibold text-texto">
               {marcadas.size === 0 ? "Marque as contas pagas" : `${marcadas.size} selecionada(s) · ${moeda(total)}`}
             </span>
             <label className="flex items-center gap-1 text-xs text-texto-suave">
               pago em
-              <input type="date" value={dataPago} onChange={(e) => setDataPago(e.target.value)} className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-xs dark:text-zinc-100" />
+              <input type="date" value={dataPago} onChange={(e) => setDataPago(e.target.value)} className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-xs" />
             </label>
           </div>
           <button
             onClick={darBaixa}
             disabled={proc || marcadas.size === 0}
-            className="w-full rounded-cartao bg-texto py-3 text-base font-bold text-fundo disabled:opacity-40"
+            className="btn-principal w-full"
           >
             {proc ? "Dando baixa..." : `✓ Dar baixa em ${marcadas.size}`}
           </button>

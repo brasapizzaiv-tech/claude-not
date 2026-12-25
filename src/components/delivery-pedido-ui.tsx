@@ -209,7 +209,7 @@ export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial
             ))}
           </div>
           {tam && max > 1 && (
-            <span className={`shrink-0 rounded-full px-3 py-1.5 font-numero text-sm font-bold ${usados.length > 0 ? "bg-emerald-700 text-white" : "bg-superficie-suave text-texto-suave"}`}>
+            <span className={`shrink-0 rounded-full px-3 py-1.5 font-numero text-sm font-bold ${usados.length > 0 ? "bg-ok-texto text-painel-cartao" : "bg-superficie-suave text-texto-suave"}`}>
               {usados.length > 0 ? "✓ " : ""}{usados.length}/{max}
             </span>
           )}
@@ -478,7 +478,7 @@ export function ComboModal({ item, grupos, opcoesDe, onClose, onAdd, comObs }: {
 export function Overlay({ titulo, children, onClose }: { titulo: string; children: React.ReactNode; onClose: () => void }) {
   return (
     <Janela onFechar={onClose} fundoFecha escuro="bg-black/40">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-cartao border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-cartao border border-borda bg-painel-cartao p-4" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold">{titulo}</h2>
           <button aria-label="Fechar" onClick={onClose} className="btn-icone">✕</button>

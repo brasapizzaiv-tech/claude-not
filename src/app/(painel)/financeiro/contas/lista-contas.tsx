@@ -62,7 +62,7 @@ function ValorConta({ l }: { l: LinhaConta }) {
         title="Ajustar o valor cobrado no boleto"
         className="w-full text-right"
       >
-        <span className="font-medium text-zinc-800 underline decoration-dotted decoration-zinc-300 underline-offset-4 hover:text-orange-600 dark:text-zinc-200">
+        <span className="font-medium text-texto underline decoration-dotted decoration-borda-forte underline-offset-4 hover:text-orange-600">
           {moeda(Number(l.valor))}
         </span>
         {Math.abs(custas) >= 0.01 && (
@@ -82,7 +82,7 @@ function ValorConta({ l }: { l: LinhaConta }) {
         autoFocus
         inputMode="decimal"
         defaultValue={Number(l.valor).toFixed(2).replace(".", ",")}
-        className="w-24 rounded-controle border border-borda-forte bg-white px-2 py-1 text-right text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950"
+        className="w-24 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-right text-sm text-texto focus:border-orange-500"
       />
       <Enviar
         className="btn-principal min-h-9 px-3 text-xs"
@@ -277,10 +277,10 @@ function Linhas({
                   <span
                     className={`rounded-controle px-2 py-1 text-xs font-medium ${
                       l.pago
-                        ? "bg-emerald-500/15 text-ok-texto dark:text-emerald-300"
+                        ? "bg-ok-fundo text-ok-texto"
                         : l.vencimento && l.vencimento < hojeBR
-                          ? "bg-red-500/15 text-urgente-texto dark:text-red-300"
-                          : "bg-amber-500/15 text-aviso-texto dark:text-amber-300"
+                          ? "bg-urgente-fundo text-urgente-texto"
+                          : "bg-aviso-fundo text-aviso-texto"
                     }`}
                   >
                     {l.pago ? "Paga" : l.vencimento && l.vencimento < hojeBR ? "Vencida" : "Em aberto"}

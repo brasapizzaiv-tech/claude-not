@@ -198,7 +198,7 @@ export function LeitorQr({
         </div>
         <div className="absolute right-2 top-2 flex gap-1.5">
           {torchOk && (
-            <button onClick={alternarTorch} aria-pressed={torch} className={`min-h-11 rounded-full px-3 text-xs font-semibold ${torch ? "bg-amber-400 text-black" : "bg-black/60"}`}>
+            <button onClick={alternarTorch} aria-pressed={torch} className={`min-h-11 rounded-full px-3 text-xs font-semibold ${torch ? "bg-aviso-texto text-black" : "bg-black/60"}`}>
               <Icone nome="lanterna" tamanho={14} titulo="Lanterna" />
             </button>
           )}

@@ -428,7 +428,7 @@ export function NovoPedido({
             {/* Editando: o telefone se troca no próprio pedido ("Corrigir telefone"). */}
             <input aria-label="(51) 9." value={telefone} onChange={(e) => buscarCliente(e.target.value)} readOnly={!!editar} placeholder="(51) 9...." className={`campo w-full ${editar ? "opacity-60" : ""}`} />
             {sugestoes.length > 0 && (
-              <div className="absolute z-10 mt-1 w-full rounded-controle border border-borda bg-painel-cartao dark:border-borda-forte">
+              <div className="absolute z-10 mt-1 w-full rounded-controle border border-borda bg-painel-cartao">
                 {sugestoes.map((s) => (
                   <button key={s.id} onClick={() => escolherCliente(s)} className="block w-full px-3 py-2 text-left text-sm hover:bg-superficie-suave">
                     <div className="font-medium">{s.nome}</div>
@@ -446,7 +446,7 @@ export function NovoPedido({
             <label className="text-xs font-semibold text-texto-suave">Nome</label>
             <input aria-label="Nome do cliente" value={nome} onChange={(e) => digitarNome(e.target.value)} onBlur={() => setTimeout(() => setSugestoesNome([]), 200)} placeholder={editar ? "Nome do cliente" : "Nome do cliente (também busca no cadastro)"} className="campo w-full" />
             {sugestoesNome.length > 0 && (
-              <div className="absolute z-10 mt-1 w-full rounded-controle border border-borda bg-painel-cartao dark:border-borda-forte">
+              <div className="absolute z-10 mt-1 w-full rounded-controle border border-borda bg-painel-cartao">
                 {sugestoesNome.map((s) => (
                   <button key={s.id} onClick={() => escolherCliente(s)} className="block min-h-11 w-full px-3 py-2 text-left text-sm hover:bg-superficie-suave">
                     <div className="font-medium">{s.nome}</div>
@@ -459,8 +459,8 @@ export function NovoPedido({
 
           {/* Tipo */}
           <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => { setTipo("entrega"); calcularSeMudou(); }} className={`rounded-controle border py-2 text-sm font-semibold ${tipo === "entrega" ? "border-emerald-500 bg-emerald-500/10 text-ok-texto" : "border-borda text-texto-suave "}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="entrega" tamanho={14} /> Entrega</span></button>
-            <button onClick={() => setTipo("retirada")} className={`rounded-controle border py-2 text-sm font-semibold ${tipo === "retirada" ? "border-emerald-500 bg-emerald-500/10 text-ok-texto" : "border-borda text-texto-suave "}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="loja" tamanho={14} /> Retirada</span></button>
+            <button onClick={() => { setTipo("entrega"); calcularSeMudou(); }} className={`rounded-controle border py-2 text-sm font-semibold ${tipo === "entrega" ? "border-ok-texto/40 bg-ok-fundo text-ok-texto" : "border-borda text-texto-suave "}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="entrega" tamanho={14} /> Entrega</span></button>
+            <button onClick={() => setTipo("retirada")} className={`rounded-controle border py-2 text-sm font-semibold ${tipo === "retirada" ? "border-ok-texto/40 bg-ok-fundo text-ok-texto" : "border-borda text-texto-suave "}`}><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="loja" tamanho={14} /> Retirada</span></button>
           </div>
 
           {/* Endereço */}
@@ -684,12 +684,12 @@ export function NovoPedido({
               )}
             </div>
           )}
-          {descN > 0 && <div className="mb-1 flex justify-between text-sm text-rose-500"><span>Desconto</span><span>− {brl(descN)}</span></div>}
-          {cupom && cupomDesc > 0 && <div className="mb-1 flex justify-between text-sm text-rose-500"><span>Cupom {cupom.codigo}</span><span>− {brl(cupomDesc)}</span></div>}
+          {descN > 0 && <div className="mb-1 flex justify-between text-sm text-urgente-texto"><span>Desconto</span><span>− {brl(descN)}</span></div>}
+          {cupom && cupomDesc > 0 && <div className="mb-1 flex justify-between text-sm text-urgente-texto"><span>Cupom {cupom.codigo}</span><span>− {brl(cupomDesc)}</span></div>}
           <div className="mb-2 flex justify-between text-lg font-bold"><span>Total</span><span>{brl(total)}</span></div>
           {forma === "Dinheiro" && trocoN > total && <div className="mb-2 flex justify-between text-sm text-aviso-texto"><span>Troco</span><span>{brl(Math.round((trocoN - total) * 100) / 100)}</span></div>}
           {erro && <p role="alert" className="mb-2 text-sm text-urgente-texto">{erro}</p>}
-          <button onClick={finalizar} disabled={proc} className="w-full rounded-cartao bg-texto py-3 text-base font-bold text-fundo disabled:opacity-50">{proc ? (editar ? "Salvando..." : "Criando...") : <span className="inline-flex items-center justify-center gap-2"><Icone nome="certo" tamanho={17} /> {editar ? "Salvar alterações" : "Criar pedido"}</span>}</button>
+          <button onClick={finalizar} disabled={proc} className="btn-principal w-full">{proc ? (editar ? "Salvando..." : "Criando...") : <span className="inline-flex items-center justify-center gap-2"><Icone nome="certo" tamanho={17} /> {editar ? "Salvar alterações" : "Criar pedido"}</span>}</button>
         </div>
       </div>
 

@@ -75,7 +75,7 @@ export default async function EtiquetasPage({
           <p className="mt-1 text-texto-suave">Gere etiquetas de manipulação e controle a validade dos insumos.</p>
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-2">
-          <Link href="/impressao" className="rounded-cartao border border-borda-forte px-4 py-2.5 text-sm font-semibold text-texto-suave hover:bg-superficie-suave dark:border-borda-forte">
+          <Link href="/impressao" className="rounded-cartao border border-borda-forte px-4 py-2.5 text-sm font-semibold text-texto-suave hover:bg-superficie-suave">
             <Icone nome="imprimir" tamanho={15} className="mr-1.5" /> Impressoras
           </Link>
         </div>
@@ -87,7 +87,7 @@ export default async function EtiquetasPage({
         <div className="grid gap-2 lg:grid-cols-[1fr_auto]">
           <PainelVencimentos contagem={contagem} base="/etiquetas" ativo={faixa} />
           <div className="grid grid-cols-2 gap-2 lg:w-64">
-            <Link href={soVencidas ? "/etiquetas" : "/etiquetas?f=vencidas"} className={`rounded-cartao border-2 p-3 ${soVencidas ? "border-red-500 bg-red-50 dark:bg-red-950/30" : "border-borda"}`}>
+            <Link href={soVencidas ? "/etiquetas" : "/etiquetas?f=vencidas"} className={`rounded-cartao border-2 p-3 ${soVencidas ? "border-urgente-texto/40 bg-urgente-fundo" : "border-borda"}`}>
               <div className="text-3xl font-black leading-none text-urgente-texto">{contagem.vencidas}</div>
               <div className="mt-1 text-xs font-semibold text-texto-suave">Vencidas não baixadas</div>
             </Link>
@@ -101,7 +101,7 @@ export default async function EtiquetasPage({
       </div>
 
       {itens.length === 0 && (
-        <div className="mb-4 rounded-cartao border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-aviso-texto dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+        <div className="mb-4 rounded-cartao border border-aviso-texto/40 bg-aviso-fundo px-4 py-3 text-sm text-aviso-texto">
           Ainda não há itens de etiqueta cadastrados. Abra uma categoria e use <b>＋ Novo item</b> (ou cadastre em <Link href="/etiquetas/itens" className="link">Itens e categorias</Link>).
         </div>
       )}

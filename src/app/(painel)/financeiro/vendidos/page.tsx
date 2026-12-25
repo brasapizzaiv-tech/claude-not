@@ -224,11 +224,11 @@ export default async function VendidosPage({ searchParams }: { searchParams: Pro
       <div className="mb-4 flex flex-wrap items-center gap-1.5 text-xs">
         <span className="text-texto-suave">Turno:</span>
         {[["todos", "Todos"], ["dia", "Dia"], ["noite", "Noite"]].map(([v, r]) => (
-          <Link key={v} href={link({ turno: v })} className={`rounded-controle px-2.5 py-1 ${turno === v ? "bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900" : "border border-borda-forte text-texto-suave  "}`}>{r}</Link>
+          <Link key={v} href={link({ turno: v })} className={`rounded-controle px-2.5 py-1 ${turno === v ? "bg-texto text-fundo" : "border border-borda-forte text-texto-suave  "}`}>{r}</Link>
         ))}
         <span className="ml-3 text-texto-suave">Agrupar por:</span>
         {([["produto", "Produto"], ["categoria", "Categoria"], ["turno", "Turno"], ["forma", "Forma de pagamento"], ["garcom", "Garçom"], ["origem", "Origem"]] as [Agrupar, string][]).map(([v, r]) => (
-          <Link key={v} href={link({ agrupar: v })} className={`rounded-controle px-2.5 py-1 ${agrupar === v ? "bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900" : "border border-borda-forte text-texto-suave  "}`}>{r}</Link>
+          <Link key={v} href={link({ agrupar: v })} className={`rounded-controle px-2.5 py-1 ${agrupar === v ? "bg-texto text-fundo" : "border border-borda-forte text-texto-suave  "}`}>{r}</Link>
         ))}
         <Link href={link({ pagos: soPagos ? undefined : "1" })} className={`ml-3 rounded-controle px-2.5 py-1 ${soPagos ? "bg-texto text-fundo" : "border border-borda-forte text-texto-suave  "}`}>
           {soPagos ? "✓ só pagos" : "só pagos"}
@@ -261,8 +261,8 @@ export default async function VendidosPage({ searchParams }: { searchParams: Pro
       <VendidosClient linhas={linhas} total={totalValor} agrupar={agrupar} periodo={`${de} a ${ate}`} />
 
       {(cancelados.length > 0 || excluidas.length > 0) && (
-        <details className="mt-6 rounded-cartao border border-red-200 dark:border-red-900">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-urgente-texto dark:text-red-400">
+        <details className="mt-6 rounded-cartao border border-urgente-texto/40">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-urgente-texto">
             ✗ Cancelados no período: {brl(cancelValor)} ({cancelados.length} {cancelados.length === 1 ? "item" : "itens"}, {excluidas.length} {excluidas.length === 1 ? "comanda excluída" : "comandas excluídas"}) — clique pra ver
           </summary>
           <div className="space-y-3 px-4 pb-4">

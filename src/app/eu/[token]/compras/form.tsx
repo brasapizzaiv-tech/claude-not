@@ -11,9 +11,9 @@ const fData = (iso: string) =>
   new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 
 const COR: Record<Solicitacao["status"], string> = {
-  pendente: "bg-amber-100 text-aviso-texto dark:bg-amber-900/40 dark:text-amber-200",
-  comprado: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
-  rejeitado: "bg-zinc-200 text-texto-suave dark:bg-zinc-800 ",
+  pendente: "bg-aviso-fundo text-aviso-texto",
+  comprado: "bg-ok-fundo text-ok-texto",
+  rejeitado: "bg-superficie-suave text-texto-suave ",
 };
 function rotulo(s: Solicitacao) {
   if (s.status === "pendente") return "aguardando";
@@ -49,7 +49,7 @@ export function ComprasColab({ token, lista }: { token: string; lista: Solicitac
     });
   }
 
-  const cx = "w-full rounded-cartao border border-borda-forte bg-white px-3 py-3 text-base text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-900 dark:text-zinc-50";
+  const cx = "w-full rounded-cartao border border-borda-forte bg-painel-cartao px-3 py-3 text-base text-texto focus:border-orange-500";
   const pendentes = lista.filter((s) => s.status === "pendente");
   const outras = lista.filter((s) => s.status !== "pendente");
 

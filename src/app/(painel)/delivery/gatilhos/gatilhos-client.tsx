@@ -49,9 +49,9 @@ function Cartao({ def, salvo, modelos, cupons, enviados, aberto, abrir }: {
   }
 
   return (
-    <div className={`rounded-cartao border p-4 ${ativo ? "border-emerald-600/50" : "border-borda"} ${aberto ? "md:col-span-2" : ""}`}>
+    <div className={`rounded-cartao border p-4 ${ativo ? "border-ok-texto/40" : "border-borda"} ${aberto ? "md:col-span-2" : ""}`}>
       <div className="flex items-start gap-3">
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${ativo ? "bg-emerald-600 text-white" : "bg-superficie-suave text-texto-suave"}`}>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${ativo ? "bg-ok-texto text-painel-cartao" : "bg-superficie-suave text-texto-suave"}`}>
           <Icone nome={def.icone as NomeIcone} tamanho={17} />
         </span>
         <div className="min-w-0 flex-1">
@@ -62,7 +62,7 @@ function Cartao({ def, salvo, modelos, cupons, enviados, aberto, abrir }: {
           </p>
         </div>
         <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm" title={!msg.modelo ? "Escolha o modelo primeiro" : undefined}>
-          <input type="checkbox" checked={ativo} disabled={salvando || (!ativo && !msg.modelo)} onChange={(e) => salvar(e.target.checked)} className="h-5 w-5 accent-emerald-600" />
+          <input type="checkbox" checked={ativo} disabled={salvando || (!ativo && !msg.modelo)} onChange={(e) => salvar(e.target.checked)} className="h-5 w-5 accent-ok-texto" />
           {ativo ? "Ligado" : "Ligar"}
         </label>
       </div>

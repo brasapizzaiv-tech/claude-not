@@ -11,7 +11,7 @@ import { editarLancamento, excluirLancamento } from "./actions";
 const moeda = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const inputCls =
-  "rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
 
 export type LancRow = {
   id: string;
@@ -82,7 +82,7 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
 
   if (editando) {
     return (
-      <tr className="bg-orange-50/40 dark:bg-orange-950/10">
+      <tr className="bg-orange-50/40">
         <td colSpan={5} className="px-4 py-3">
           <div className="flex flex-wrap items-end gap-2">
             <div>
@@ -123,7 +123,7 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
                 <input id={`pago-em-${l.id}`} type="date" value={pagoEm} onChange={(e) => setPagoEm(e.target.value)} className={inputCls} />
               </div>
             )}
-            <button onClick={salvar} disabled={proc} className="rounded-controle bg-texto px-4 py-1.5 text-sm font-medium text-fundo hover:opacity-90 disabled:opacity-60">
+            <button onClick={salvar} disabled={proc} className="btn-principal">
               {proc ? "Salvando..." : "Salvar"}
             </button>
             <button onClick={() => setEditando(false)} className="btn-mini">
@@ -142,7 +142,7 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
       <td className="px-4 py-2 text-texto-suave">
         {l.descricao ?? l.fornecedor_nome ?? ""}
         {l.origem !== "manual" && (
-          <span className="ml-2 rounded bg-orange-100 px-1.5 py-0.5 text-mini text-orange-700 dark:bg-orange-950 dark:text-orange-300">
+          <span className="ml-2 rounded bg-orange-100 px-1.5 py-0.5 text-mini text-orange-700">
             {l.origem === "caixa" ? "caixa" : "auto"}
           </span>
         )}
@@ -180,7 +180,7 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
             </button>
           </>
         ) : (
-          <span className="text-xs text-zinc-300 dark:text-zinc-600">automático</span>
+          <span className="text-xs text-texto-fraco">automático</span>
         )}
       </td>
     </tr>

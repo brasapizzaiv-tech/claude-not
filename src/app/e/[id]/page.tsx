@@ -15,9 +15,9 @@ export default async function EtiquetaPublicaPage({
 
   if (!data) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50 p-6 dark:bg-zinc-950">
-        <div className="rounded-cartao border border-zinc-200 bg-white p-8 text-center dark:border-zinc-800 dark:bg-zinc-900">
-          <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">
+      <div className="flex min-h-screen items-center justify-center bg-superficie-suave p-6">
+        <div className="rounded-cartao border border-borda bg-painel-cartao p-8 text-center">
+          <h1 className="text-xl font-bold text-texto">
             Etiqueta não encontrada
           </h1>
         </div>
@@ -38,16 +38,16 @@ export default async function EtiquetaPublicaPage({
     : "—";
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 p-6 dark:bg-zinc-950">
-      <div className="w-full max-w-sm rounded-cartao border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-        <p className="text-center text-xs font-semibold uppercase tracking-wide text-zinc-400">
+    <div className="flex min-h-screen items-center justify-center bg-superficie-suave p-6">
+      <div className="w-full max-w-sm rounded-cartao border border-borda bg-painel-cartao p-6">
+        <p className="text-center text-xs font-semibold uppercase tracking-wide text-texto-fraco">
           Brasa · Etiqueta #{data.numero}
         </p>
-        <h1 className="mt-1 text-center text-2xl font-extrabold text-zinc-900 dark:text-zinc-50">
+        <h1 className="mt-1 text-center text-2xl font-extrabold text-texto">
           {data.produto}
         </h1>
         {(data.conservacao || data.quantidade != null) && (
-          <p className="mt-1 text-center text-sm text-zinc-500">
+          <p className="mt-1 text-center text-sm text-texto-fraco">
             {data.conservacao ? String(data.conservacao).toUpperCase() : ""}
             {data.conservacao && data.quantidade != null ? " · " : ""}
             {data.quantidade != null
@@ -60,8 +60,8 @@ export default async function EtiquetaPublicaPage({
         <div
           className={`mt-4 rounded-controle p-4 text-center ${
             vencida
-              ? "bg-red-100 text-urgente-texto dark:bg-red-950 dark:text-red-300"
-              : "bg-green-100 text-ok-texto dark:bg-green-950 dark:text-green-300"
+              ? "bg-urgente-fundo text-urgente-texto"
+              : "bg-ok-fundo text-ok-texto"
           }`}
         >
           <p className="text-xs uppercase">Validade</p>
@@ -73,13 +73,13 @@ export default async function EtiquetaPublicaPage({
               : <span className="inline-flex items-center gap-1.5"><Icone nome="certo" tamanho={14} /> dentro da validade</span>}</p>
         </div>
 
-        <div className="mt-4 space-y-1 text-sm text-zinc-600 dark:text-zinc-400">
+        <div className="mt-4 space-y-1 text-sm text-texto-suave">
           <div>
-            Manipulado em: <b className="text-zinc-800 dark:text-zinc-200">{manip}</b>
+            Manipulado em: <b className="text-texto">{manip}</b>
           </div>
           <div>
             Por:{" "}
-            <b className="text-zinc-800 dark:text-zinc-200">
+            <b className="text-texto">
               {(data.colaborador as string) ?? "—"}
             </b>
           </div>

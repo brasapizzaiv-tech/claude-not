@@ -41,7 +41,7 @@ export default async function WhatsappPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="min-w-0">
           <h2 className="mb-2 font-semibold">Modelos na Meta</h2>
-          {!mods.ok && <p className="mb-3 rounded-controle bg-red-500/10 px-3 py-2 text-sm text-urgente-texto">Não consegui ler os modelos: {mods.erro}</p>}
+          {!mods.ok && <p className="mb-3 rounded-controle bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">Não consegui ler os modelos: {mods.erro}</p>}
           <div className="space-y-2">
             {modelos.map((m) => {
               const st = STATUS_MODELO[m.status] ?? { rotulo: m.status, cor: "" };

@@ -270,20 +270,20 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
         <div className="min-w-0">
           <div className="text-lg font-bold">#{p.numero ?? "—"} · {p.nome}</div>
           <div className="text-sm text-texto-suave">{p.endereco}</div>
-          {p.referencia && <div className="flex items-start gap-1.5 text-sm text-amber-300"><Icone nome="local" tamanho={14} className="mt-0.5" /> {p.referencia}</div>}
+          {p.referencia && <div className="flex items-start gap-1.5 text-sm text-aviso-texto"><Icone nome="local" tamanho={14} className="mt-0.5" /> {p.referencia}</div>}
           {p.observacao && <div className="flex items-start gap-1.5 text-sm text-texto-suave"><Icone nome="editar" tamanho={14} className="mt-0.5" /> {p.observacao}</div>}
-          {p.codigo_ifood && <div className="mt-0.5 text-sm font-semibold text-amber-300">iFood: peça o código de entrega ao cliente</div>}
+          {p.codigo_ifood && <div className="mt-0.5 text-sm font-semibold text-aviso-texto">iFood: peça o código de entrega ao cliente</div>}
         </div>
         <div className="text-right">
           <div className="text-lg font-bold">{brl(p.pago ? p.total : p.cobrar)}</div>
-          <div className={`text-xs font-semibold ${p.pago || p.cobrar <= 0 ? "text-emerald-400" : "text-amber-400"}`}>{p.pago ? "já pago" : p.cobrar <= 0 ? "nada a receber" : `receber · ${p.cobrar_como ?? p.forma_pagamento ?? "?"}`}</div>
+          <div className={`text-xs font-semibold ${p.pago || p.cobrar <= 0 ? "text-ok-texto" : "text-aviso-texto"}`}>{p.pago ? "já pago" : p.cobrar <= 0 ? "nada a receber" : `receber · ${p.cobrar_como ?? p.forma_pagamento ?? "?"}`}</div>
           {!p.pago && p.cupom ? <div className="text-xs text-texto-suave">cupom {p.cupom}: não cobrar</div> : null}
           {!p.pago && p.cobrar > 0 && p.troco_para ? <div className="text-xs text-texto-suave">troco p/ {brl(p.troco_para)}</div> : null}
         </div>
       </div>
       <div className="mt-2 flex flex-wrap gap-2 text-sm">
-        <a href={mapaUrl(p)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-controle bg-superficie-suave px-3 py-1.5 font-semibold text-sky-300"><Icone nome="mapa" tamanho={14} /> Mapa</a>
-        {p.telefone && <a href={`https://wa.me/55${p.telefone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-controle bg-superficie-suave px-3 py-1.5 font-semibold text-emerald-300"><Icone nome="zap" tamanho={14} /> WhatsApp</a>}
+        <a href={mapaUrl(p)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-controle bg-superficie-suave px-3 py-1.5 font-semibold text-info-texto"><Icone nome="mapa" tamanho={14} /> Mapa</a>
+        {p.telefone && <a href={`https://wa.me/55${p.telefone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-controle bg-superficie-suave px-3 py-1.5 font-semibold text-ok-texto"><Icone nome="zap" tamanho={14} /> WhatsApp</a>}
         {p.telefone && <a href={`tel:${p.telefone.replace(/\D/g, "")}`} className="rounded-controle bg-superficie-suave px-3 py-1.5 font-semibold text-texto"><Icone nome="telefone" tamanho={15} titulo="Ligar" /></a>}
         <span className="ml-auto self-center text-xs text-texto-fraco">{p.saiu_em ? `saiu ${hhmm(p.saiu_em)}` : p.previsao_em ? `prev. ${hhmm(p.previsao_em)}` : ""}</span>
       </div>
@@ -316,7 +316,7 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
               <div className="space-y-2">
                 {aCaminho.map((p) => (
                   <Card key={p.id} p={p} acoes={
-                    <button onClick={() => setEntregando(p)} disabled={proc} className="mt-2 w-full rounded-cartao bg-emerald-600 py-3 text-base font-bold text-white disabled:opacity-50">✓ Entreguei</button>
+                    <button onClick={() => setEntregando(p)} disabled={proc} className="btn-principal mt-2 w-full">✓ Entreguei</button>
                   } />
                 ))}
               </div>
@@ -345,11 +345,11 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
           </section>
           {dados.disponiveis.length > 0 && (
             <section>
-              <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-emerald-300"><span className="inline-flex items-center gap-1.5"><Icone nome="certo" tamanho={15} /> Prontas sem entregador ({dados.disponiveis.length})</span></h2>
+              <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-ok-texto"><span className="inline-flex items-center gap-1.5"><Icone nome="certo" tamanho={15} /> Prontas sem entregador ({dados.disponiveis.length})</span></h2>
               <div className="space-y-2">
                 {dados.disponiveis.map((p) => (
                   <Card key={p.id} p={p} acoes={
-                    <button onClick={() => pegar(p.id)} disabled={proc} className="mt-2 w-full rounded-cartao border border-emerald-500 py-2.5 font-bold text-emerald-300 disabled:opacity-50"><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="pessoa" tamanho={15} /> Peguei essa</span></button>
+                    <button onClick={() => pegar(p.id)} disabled={proc} className="mt-2 w-full rounded-cartao border border-ok-texto/40 py-2.5 font-bold text-ok-texto disabled:opacity-50"><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="pessoa" tamanho={15} /> Peguei essa</span></button>
                   } />
                 ))}
               </div>
@@ -381,7 +381,7 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
             <>
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-cartao bg-painel-cartao p-3"><div className="text-xs text-texto-fraco">Entregas</div><div className="text-2xl font-bold">{ganhos.entregas}</div></div>
-                <div className="rounded-cartao bg-painel-cartao p-3"><div className="text-xs text-texto-fraco">Ganhos (teles + fixos{ganhos.acrescimos > 0 ? " + acréscimos" : ""})</div><div className="text-2xl font-bold text-emerald-400">{brl(ganhos.teles + ganhos.fixos + (ganhos.acrescimos ?? 0))}</div></div>
+                <div className="rounded-cartao bg-painel-cartao p-3"><div className="text-xs text-texto-fraco">Ganhos (teles + fixos{ganhos.acrescimos > 0 ? " + acréscimos" : ""})</div><div className="text-2xl font-bold text-ok-texto">{brl(ganhos.teles + ganhos.fixos + (ganhos.acrescimos ?? 0))}</div></div>
               </div>
               <div className="text-xs text-texto-fraco">Teles {brl(ganhos.teles)} · fixos já acertados {brl(ganhos.fixos)}{ganhos.acrescimos > 0 ? ` · acréscimos ${brl(ganhos.acrescimos)}` : ""}</div>
               <div>
@@ -398,7 +398,7 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
                 {ganhos.acertos.map((a) => (
                   <div key={a.data} className="flex justify-between rounded-controle bg-painel-cartao px-3 py-2 text-sm">
                     <span>{a.data.split("-").reverse().join("/")} · {a.teles_qtd} tele{a.teles_qtd === 1 ? "" : "s"}</span>
-                    <span className="font-bold text-emerald-400">{brl(a.total)}</span>
+                    <span className="font-bold text-ok-texto">{brl(a.total)}</span>
                   </div>
                 ))}
               </div>
@@ -437,10 +437,10 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
                 ? <>Com o rastreamento ligado o restaurante vê onde você está no mapa — <b>mesmo com a tela apagada</b> (fica uma notificação fixa enquanto estiver ativo). Na primeira vez, escolha <b>“Permitir o tempo todo”</b> (no iPhone, <b>“Permitir Sempre”</b>).</>
                 : <>Com o rastreamento ligado o restaurante vê onde você está no mapa. Pelo navegador só funciona com este app <b>aberto na tela</b> (a tela fica acesa sozinha). Instale o app Motelli Entregador pra rastrear em segundo plano.</>}
             </p>
-            <button onClick={alternarGps} className={`w-full rounded-cartao py-3 text-base font-bold ${gpsOn ? "bg-emerald-600 text-white" : "bg-superficie-suave text-texto"}`}>
+            <button onClick={alternarGps} className={`w-full rounded-cartao py-3 text-base font-bold ${gpsOn ? "bg-ok-texto text-painel-cartao" : "bg-superficie-suave text-texto"}`}>
               {gpsOn ? <span className="inline-flex items-center gap-1.5"><Icone nome="certo" tamanho={14} /> Rastreamento ATIVO — tocar pra desligar</span> : "Ligar rastreamento"}
             </button>
-            {gpsErro && <p role="alert" className="mt-2 text-sm text-rose-400">{gpsErro}</p>}
+            {gpsErro && <p role="alert" className="mt-2 text-sm text-urgente-texto">{gpsErro}</p>}
           </div>
           {avisoGps && (
             <div role="dialog" aria-modal="true" aria-labelledby="aviso-gps-titulo" className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}>
@@ -552,7 +552,7 @@ function ModalEntregue({ p, proc, onFechar, onOk, conferir }: {
         <div className="mb-3 text-sm text-texto-suave">Total {brl(p.total)}{p.pago ? " · já estava pago" : p.cupom ? ` · cupom ${p.cupom} · ${p.cobrar > 0 ? `receber ${brl(p.cobrar)}` : "nada a receber"}` : ""}</div>
         <div className="mb-3 grid grid-cols-2 gap-2">
           {["Dinheiro", "Cartão", "Pix", "Já pago"].map((f) => (
-            <button key={f} onClick={() => setForma(f)} className={`rounded-cartao border py-3 font-semibold ${forma === f ? "border-emerald-500 bg-emerald-600 text-white" : "border-borda-forte text-texto-suave"}`}>{f}</button>
+            <button key={f} onClick={() => setForma(f)} className={`rounded-cartao border py-3 font-semibold ${forma === f ? "border-ok-texto/40 bg-ok-texto text-painel-cartao" : "border-borda-forte text-texto-suave"}`}>{f}</button>
           ))}
         </div>
         {/* SEC-19: "Já pago" num pedido que o sistema não tem como pago fecha com R$ 0 na mão dele;
@@ -569,7 +569,7 @@ function ModalEntregue({ p, proc, onFechar, onOk, conferir }: {
           </div>
         )}
         {!p.codigo_ifood ? (
-          <button onClick={() => onOk(forma, recebido())} disabled={proc} className="w-full rounded-cartao bg-emerald-600 py-3.5 text-base font-bold text-white disabled:opacity-50">✓ Confirmar entrega</button>
+          <button onClick={() => onOk(forma, recebido())} disabled={proc} className="btn-principal w-full">✓ Confirmar entrega</button>
         ) : semCodigo ? (
           <div className="rounded-cartao border border-borda-forte p-3">
             <p className="font-bold">Entregar sem conferir o código?</p>
@@ -589,7 +589,7 @@ function ModalEntregue({ p, proc, onFechar, onOk, conferir }: {
                 {erro.mensagem}{erro.motivo === "ifood" ? " Se continuar assim, toque em \"Entregar sem o código\"." : ""}
               </p>
             )}
-            <button onClick={() => mandar({ codigo: numeros })} disabled={conferindo || numeros.length < 4} className="w-full rounded-cartao bg-emerald-600 py-3.5 text-base font-bold text-white disabled:opacity-50">{conferindo ? "Conferindo com o iFood…" : "✓ Conferir código e entregar"}</button>
+            <button onClick={() => mandar({ codigo: numeros })} disabled={conferindo || numeros.length < 4} className="btn-principal w-full">{conferindo ? "Conferindo com o iFood…" : "✓ Conferir código e entregar"}</button>
             {tentou && <button onClick={() => setSemCodigo(true)} disabled={conferindo} className="btn-mini mt-2 w-full">Entregar sem o código</button>}
           </>
         )}

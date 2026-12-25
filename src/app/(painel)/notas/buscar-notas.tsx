@@ -32,7 +32,7 @@ export function BuscarNotas({ bloqueadoAte }: { bloqueadoAte: string | null }) {
   }
 
   return (
-    <div className="rounded-cartao border border-blue-200 bg-blue-50/60 p-4 dark:border-blue-900 dark:bg-blue-950/20">
+    <div className="rounded-cartao border border-info-texto/40 bg-info-fundo/60 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-texto">
@@ -46,7 +46,7 @@ export function BuscarNotas({ bloqueadoAte }: { bloqueadoAte: string | null }) {
         <button
           onClick={buscar}
           disabled={p}
-          className="rounded-controle bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+          className="btn-principal"
         >
           {p ? "Buscando..." : "Buscar notas"}
         </button>

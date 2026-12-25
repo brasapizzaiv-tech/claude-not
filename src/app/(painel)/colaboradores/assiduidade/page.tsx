@@ -49,7 +49,7 @@ export default async function AssiduidadePage({ searchParams }: { searchParams: 
   const selo = (g: boolean | null, emAndamento: boolean) =>
     g === null ? <span className="text-texto-fraco">—</span>
       : !g ? <span className="font-semibold text-urgente-texto">perdeu</span>
-        : emAndamento ? <span className="text-aviso-texto dark:text-amber-400">até agora ok</span>
+        : emAndamento ? <span className="text-aviso-texto">até agora ok</span>
           : <span className="font-semibold text-ok-texto">ganhou</span>;
 
   return (
@@ -69,7 +69,7 @@ export default async function AssiduidadePage({ searchParams }: { searchParams: 
         </div>
       </div>
 
-      {!cfg.ativo && <p className="mb-4 rounded-controle bg-amber-50 px-3 py-2 text-sm text-aviso-texto dark:bg-amber-950/30 dark:text-amber-200">O prêmio está desligado nas regras abaixo.</p>}
+      {!cfg.ativo && <p className="mb-4 rounded-controle bg-aviso-fundo px-3 py-2 text-sm text-aviso-texto">O prêmio está desligado nas regras abaixo.</p>}
 
       {/* Mês e trimestre lado a lado em tela larga: tudo à vista sem rolar. */}
       <div className="mb-6 grid items-start gap-6 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -95,8 +95,8 @@ export default async function AssiduidadePage({ searchParams }: { searchParams: 
                   </td>
                   <td className="px-3 py-2 text-xs">
                     {r.faltas.length > 0 && <div className="text-urgente-texto">faltas: {r.faltas.map(dm).join(", ")}</div>}
-                    {r.folgas.length > 0 && <div className="text-aviso-texto dark:text-amber-400">folgas: {r.folgas.map(dm).join(", ")}</div>}
-                    {r.atestados.length > 0 && <div className="text-aviso-texto dark:text-amber-400">atestado: {r.atestados.map(dm).join(", ")}</div>}
+                    {r.folgas.length > 0 && <div className="text-aviso-texto">folgas: {r.folgas.map(dm).join(", ")}</div>}
+                    {r.atestados.length > 0 && <div className="text-aviso-texto">atestado: {r.atestados.map(dm).join(", ")}</div>}
                     {!r.faltas.length && !r.folgas.length && !r.atestados.length && <span className="text-texto-fraco">nenhuma</span>}
                   </td>
                   <td className="px-3 py-2">

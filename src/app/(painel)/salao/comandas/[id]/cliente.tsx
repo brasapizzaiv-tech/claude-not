@@ -134,7 +134,7 @@ export function LancarItens({
               className={`rounded-full px-3 py-1 text-xs font-medium ${
                 aba === c
                   ? "bg-orange-500 text-marca-sobre-primaria"
-                  : "bg-superficie-suave text-texto-suave hover:bg-zinc-200   dark:hover:bg-zinc-700"
+                  : "bg-superficie-suave text-texto-suave hover:bg-superficie-suave"
               }`}
             >
               {c}
@@ -146,7 +146,7 @@ export function LancarItens({
               className={`rounded-full px-3 py-1 text-xs font-medium ${
                 aba === PIZZAS
                   ? "bg-orange-500 text-marca-sobre-primaria"
-                  : "bg-superficie-suave text-texto-suave hover:bg-zinc-200   dark:hover:bg-zinc-700"
+                  : "bg-superficie-suave text-texto-suave hover:bg-superficie-suave"
               }`}
             >
               {PIZZAS}
@@ -170,7 +170,7 @@ export function LancarItens({
               key={i.id}
               onClick={() => add(i)}
               disabled={p && addId === i.id}
-              className="flex flex-col justify-between cartao p-2.5 text-left hover:border-orange-300 hover:bg-orange-50 disabled:opacity-50 dark:hover:border-orange-500/50 dark:hover:bg-orange-950/30"
+              className="flex flex-col justify-between cartao p-2.5 text-left hover:border-orange-300 hover:bg-orange-50 disabled:opacity-50"
             >
               <span className="text-sm font-medium leading-tight text-texto">
                 {i.nome}
@@ -303,8 +303,8 @@ function MontarCombo({
                           key={o.id}
                           className={`flex items-center justify-between rounded-controle border px-2 py-1 text-xs ${
                             n > 0
-                              ? "border-orange-500 bg-orange-50 dark:bg-orange-500/15"
-                              : "border-borda dark:border-borda-forte"
+                              ? "border-orange-500 bg-orange-50"
+                              : "border-borda"
                           }`}
                         >
                           <span className="min-w-0 flex-1 truncate text-texto-suave">
@@ -338,8 +338,8 @@ function MontarCombo({
                         onClick={() => toggle(g, o.id)}
                         className={`flex items-center justify-between rounded-controle border px-2.5 py-1.5 text-left text-xs ${
                           on
-                            ? "border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
-                            : "border-borda text-texto-suave dark:border-borda-forte "
+                            ? "border-orange-500 bg-orange-50 text-orange-700"
+                            : "border-borda text-texto-suave "
                         }`}
                       >
                         <span>
@@ -486,7 +486,7 @@ export function MontarPizza({
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               placeholder="buscar sabor..."
-              className="w-40 rounded-controle border border-borda-forte bg-white px-2 py-1 text-xs focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100"
+              className="w-40 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-xs focus:border-orange-500"
             />
           </div>
           {sel.length > 0 && (

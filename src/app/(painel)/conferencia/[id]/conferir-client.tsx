@@ -49,7 +49,7 @@ const estadoDe = (estado: Record<string, Estado>, i: ItemLinha): Estado =>
     obs: i.obs ?? "",
   };
 const numInput =
-  "w-20 rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-right text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "w-20 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-right text-sm text-texto focus:border-orange-500";
 
 export function ConferirClient({
   pedidoId,
@@ -179,14 +179,14 @@ export function ConferirClient({
           <p className="mt-1 text-sm text-texto-suave">
             {cotacao ? `${cotacao} · ` : ""}
             {dataBR(data)} · {status}
-            {confColab && <> · <span className="text-ok-texto dark:text-emerald-400">✓ recebido pela equipe ({confColab.por ?? "?"}, {quando(confColab.em)})</span></>}
+            {confColab && <> · <span className="text-ok-texto">✓ recebido pela equipe ({confColab.por ?? "?"}, {quando(confColab.em)})</span></>}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => persistir(false)}
             disabled={salvando}
-            className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60 dark:border-borda-forte"
+            className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60"
           >
             Salvar
           </button>
@@ -201,7 +201,7 @@ export function ConferirClient({
       </div>
 
       {msg && (
-        <div role="status" className="mb-4 rounded-controle bg-green-50 px-3 py-2 text-sm text-ok-texto dark:bg-green-950 dark:text-green-300">
+        <div role="status" className="mb-4 rounded-controle bg-ok-fundo px-3 py-2 text-sm text-ok-texto">
           {msg}
         </div>
       )}
@@ -210,10 +210,10 @@ export function ConferirClient({
       <div className="mb-4 cartao p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100"><Icone nome="cupom" tamanho={14} className="mr-1.5" /> Nota fiscal do fornecedor</p>
+            <p className="text-sm font-semibold text-texto"><Icone nome="cupom" tamanho={14} className="mr-1.5" /> Nota fiscal do fornecedor</p>
             {nota ? (
               <p className="text-sm text-texto-suave">
-                Nota <b className="text-zinc-800 dark:text-zinc-100">{nota.numero ?? "s/nº"}</b>
+                Nota <b className="text-texto">{nota.numero ?? "s/nº"}</b>
                 {nota.data_emissao ? ` de ${dataBR(nota.data_emissao)}` : ""} · {moeda(nota.valor)} · {nota.itens} item(ns)
                 {Math.abs(nota.valor - totais.pedido) > 0.01
                   ? <span className="ml-1 text-aviso-texto">(pedido {moeda(totais.pedido)}, dif {moeda(nota.valor - totais.pedido)})</span>
@@ -227,7 +227,7 @@ export function ConferirClient({
           <div className="flex flex-wrap gap-2">
             {nota ? (
               <>
-                <Link href={`/notas/${nota.id}`} className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte">Abrir nota</Link>
+                <Link href={`/notas/${nota.id}`} className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave">Abrir nota</Link>
                 <button onClick={() => ligarNota(null)} disabled={ligando} className="rounded-controle px-3 py-1.5 text-xs text-texto-fraco hover:text-urgente-texto disabled:opacity-50">Desligar</button>
               </>
             ) : (
@@ -236,7 +236,7 @@ export function ConferirClient({
                   key={n.id}
                   onClick={() => ligarNota(n.id)}
                   disabled={ligando}
-                  className={`rounded-controle border px-3 py-1.5 text-xs font-medium disabled:opacity-50 ${Math.abs(Number(n.valor) - totais.pedido) <= 0.01 ? "border-emerald-500 text-ok-texto hover:bg-emerald-50 dark:text-emerald-300" : "border-borda-forte text-texto-suave hover:bg-superficie-suave  "}`}
+                  className={`rounded-controle border px-3 py-1.5 text-xs font-medium disabled:opacity-50 ${Math.abs(Number(n.valor) - totais.pedido) <= 0.01 ? "border-ok-texto/40 text-ok-texto hover:bg-ok-fundo" : "border-borda-forte text-texto-suave hover:bg-superficie-suave  "}`}
                 >
                   Ligar nota {n.numero ?? "s/nº"}{n.data_emissao ? ` · ${dataBR(n.data_emissao)}` : ""} · {moeda(Number(n.valor))}
                 </button>
@@ -248,11 +248,11 @@ export function ConferirClient({
 
       {/* Divergências calculadas (pedido × equipe/painel × nota) */}
       {divergencias.n > 0 && (
-        <div className={`mb-4 rounded-cartao border p-4 ${divergencias.gravidade === "grave" ? "border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/30" : "border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30"}`}>
+        <div className={`mb-4 rounded-cartao border p-4 ${divergencias.gravidade === "grave" ? "border-urgente-texto/40 bg-urgente-fundo" : "border-aviso-texto/40 bg-aviso-fundo"}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+            <p className="text-sm font-semibold text-texto">
               <Icone nome="alerta" tamanho={14} className="mr-1.5" /> {divergencias.n} divergência{divergencias.n === 1 ? "" : "s"}
-              {divergencias.valor_a_mais > 0 && <span className="ml-2 text-urgente-texto dark:text-red-300">· {moeda(divergencias.valor_a_mais)} cobrados a mais</span>}
+              {divergencias.valor_a_mais > 0 && <span className="ml-2 text-urgente-texto">· {moeda(divergencias.valor_a_mais)} cobrados a mais</span>}
             </p>
             {cobrar}
           </div>
@@ -267,7 +267,7 @@ export function ConferirClient({
                 {d.tipo === "cobrado_nao_recebido" ? ` — nota ${fmtQ(d.nota)}, recebido ${fmtQ(d.recebido)}` : ""}
                 {d.tipo === "nota_sem_pedido" ? ` — ${fmtQ(d.nota)} × ${d.preco_nota != null ? moeda(d.preco_nota) : "—"}` : ""}
                 {d.tipo === "unidade_diferente" ? ` — nota ${moeda(d.preco_nota ?? 0)} × ${fmtQ(d.nota)} vs cotado ${moeda(d.preco_cotado ?? 0)}: parece caixa de ${d.recebido}, ajuste o fator na nota` : ""}
-                {d.valor != null && d.valor !== 0 ? <span className={d.valor > 0 ? "ml-1 text-urgente-texto dark:text-red-300" : "ml-1 text-ok-texto dark:text-emerald-300"}>({d.valor > 0 ? "+" : ""}{moeda(d.valor)})</span> : null}
+                {d.valor != null && d.valor !== 0 ? <span className={d.valor > 0 ? "ml-1 text-urgente-texto" : "ml-1 text-ok-texto"}>({d.valor > 0 ? "+" : ""}{moeda(d.valor)})</span> : null}
               </li>
             ))}
           </ul>
@@ -306,7 +306,7 @@ export function ConferirClient({
                       {i.unidade}
                     </span>
                     {i.qtd === 0 && (
-                      <span className="ml-1 rounded bg-sky-100 px-1 py-0.5 text-mini font-medium text-info-texto dark:bg-sky-950 dark:text-sky-300">
+                      <span className="ml-1 rounded bg-info-fundo px-1 py-0.5 text-mini font-medium text-info-texto">
                         veio a mais
                       </span>
                     )}
@@ -321,7 +321,7 @@ export function ConferirClient({
                   </td>
                   <td className="px-3 py-2 text-right text-texto-suave">{i.qtd}</td>
                   <td className={`px-3 py-2 text-right ${i.qtd_conf_colab != null && i.qtd_conf_colab !== i.qtd ? "font-semibold text-aviso-texto" : "text-texto-suave"}`}>
-                    {i.qtd_conf_colab != null ? fmtQ(i.qtd_conf_colab) : <span className="text-zinc-300 dark:text-zinc-600">—</span>}
+                    {i.qtd_conf_colab != null ? fmtQ(i.qtd_conf_colab) : <span className="text-texto-fraco">—</span>}
                   </td>
                   <td className="px-3 py-2 text-right">
                     <input
@@ -329,7 +329,7 @@ export function ConferirClient({
                       value={e.qtd_recebida}
                       onChange={(ev) => set("qtd_recebida", ev.target.value)}
                       className={`${numInput}  ${
-                        divQtd ? "border-amber-400 text-aviso-texto" : ""
+                        divQtd ? "border-aviso-texto/40 text-aviso-texto" : ""
                       }`}
                     />
                   </td>
@@ -343,7 +343,7 @@ export function ConferirClient({
                       value={e.preco_recebido}
                       onChange={(ev) => set("preco_recebido", ev.target.value)}
                       className={`${numInput}  ${
-                        divPreco ? "border-amber-400 text-aviso-texto" : ""
+                        divPreco ? "border-aviso-texto/40 text-aviso-texto" : ""
                       }`}
                     />
                   </td>
@@ -354,14 +354,14 @@ export function ConferirClient({
                         <span className="text-texto-fraco"> · </span>
                         <span className={i.nota_preco != null && i.preco_unit != null && i.nota_preco > i.preco_unit + 0.004 ? "font-semibold text-urgente-texto" : "text-texto-suave"}>{i.nota_preco != null ? moeda(i.nota_preco) : "—"}</span>
                       </>
-                    ) : nota ? <span className="text-zinc-300 dark:text-zinc-600" title="Produto não encontrado na nota (ou item da nota sem vínculo)">não está na nota</span> : <span className="text-zinc-300 dark:text-zinc-600">—</span>}
+                    ) : nota ? <span className="text-texto-fraco" title="Produto não encontrado na nota (ou item da nota sem vínculo)">não está na nota</span> : <span className="text-texto-fraco">—</span>}
                   </td>
                   <td className="px-3 py-2">
                     <input aria-label="ok / faltou / avariado"
                       value={e.obs}
                       onChange={(ev) => set("obs", ev.target.value)}
                       placeholder="ok / faltou / avariado"
-                      className="w-full rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950"
+                      className="w-full rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500"
                     />
                   </td>
                 </tr>
@@ -369,7 +369,7 @@ export function ConferirClient({
             })}
           </tbody>
           <tfoot>
-            <tr className="border-t-2 border-borda bg-superficie-suave font-semibold dark:border-borda-forte">
+            <tr className="border-t-2 border-borda bg-superficie-suave font-semibold">
               <td className="px-3 py-3 text-texto-suave">
                 Totais
               </td>
@@ -390,7 +390,7 @@ export function ConferirClient({
       </div>
 
       {/* Adicionar item que veio a mais */}
-      <div className="mt-3 flex flex-wrap items-end gap-2 rounded-cartao border border-dashed border-sky-300 bg-sky-50/40 p-3 dark:border-sky-800 dark:bg-sky-950/10">
+      <div className="mt-3 flex flex-wrap items-end gap-2 rounded-cartao border border-dashed border-info-texto/40 bg-info-fundo/40 p-3">
         <div className="min-w-56 flex-1">
           <label className="mb-1 block text-xs text-texto-suave">
             Adicionar item que veio a mais (não estava no pedido)
@@ -416,7 +416,7 @@ export function ConferirClient({
         <button
           onClick={adicionar}
           disabled={salvando || !addProd || numeroBR(addQtd) <= 0}
-          className="rounded-controle bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60"
+          className="btn-secundario"
         >
           + Adicionar
         </button>

@@ -60,7 +60,7 @@ export default async function PixRecebidosPage({ searchParams }: { searchParams:
           <h1 className="titulo-pagina"><Icone nome="rapido" tamanho={20} className="mr-2" /> Pix recebidos</h1>
           <p className="mt-1 text-sm text-texto-suave">
             Cobranças com QR na tela (caixa, balcão e app). Banco: {diag.banco === "sicoob" ? "Sicoob" : "Sicredi"}
-            {diag.ambiente !== "producao" && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-aviso-texto">SANDBOX</span>}
+            {diag.ambiente !== "producao" && <span className="ml-2 rounded bg-aviso-fundo px-1.5 text-xs text-aviso-texto">SANDBOX</span>}
           </p>
         </div>
         <div className="flex gap-1 text-sm">

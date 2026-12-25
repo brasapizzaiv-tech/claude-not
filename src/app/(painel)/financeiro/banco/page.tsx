@@ -297,7 +297,7 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
         <div className="flex items-center gap-2">
           <Link
             href="/financeiro"
-            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
+            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50"
           >
             Financeiro
           </Link>

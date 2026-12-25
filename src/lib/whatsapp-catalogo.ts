@@ -94,10 +94,10 @@ export const STATUS_SAIU = ["enviada", "entregue", "lida", "falha"] as const;
 
 export const STATUS_CAMPANHA: Record<string, { rotulo: string; cor: string }> = {
   rascunho: { rotulo: "Rascunho", cor: "text-texto-suave" },
-  agendada: { rotulo: "Aguardando horário", cor: "text-amber-600" },
-  enviando: { rotulo: "Enviando", cor: "text-sky-600" },
-  pausada: { rotulo: "Pausada", cor: "text-amber-600" },
-  concluida: { rotulo: "Concluída", cor: "text-emerald-600" },
+  agendada: { rotulo: "Aguardando horário", cor: "text-aviso-texto" },
+  enviando: { rotulo: "Enviando", cor: "text-info-texto" },
+  pausada: { rotulo: "Pausada", cor: "text-aviso-texto" },
+  concluida: { rotulo: "Concluída", cor: "text-ok-texto" },
   cancelada: { rotulo: "Cancelada", cor: "text-texto-fraco" },
 };
 

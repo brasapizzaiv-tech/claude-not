@@ -64,7 +64,7 @@ function foraDaEscala(p: Pessoa, turno: Turno, dow: number) {
 }
 
 const inputCls =
-  "rounded-controle border border-borda-forte bg-white px-2 py-1 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-sm text-texto focus:border-orange-500";
 
 const numBRtxt = dinheiroOuZero;
 const fmtNum = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -953,7 +953,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
       </div>
 
       {pontoSemPessoa.length > 0 && (
-        <div className="mb-4 rounded-cartao border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-aviso-texto dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+        <div className="mb-4 rounded-cartao border border-aviso-texto/40 bg-aviso-fundo px-4 py-2 text-sm text-aviso-texto">
           <b>Batidas no relógio sem colaborador ligado:</b>{" "}
           {pontoSemPessoa.map((x) => `${x.nome || "sem nome"} (CPF final ${x.cpf.slice(-4)}, ${x.n} batida${x.n === 1 ? "" : "s"})`).join(" · ")}.
           {" "}Cadastre o CPF da pessoa em <Link href="/colaboradores" className="link">Colaboradores</Link>; as próximas batidas entram sozinhas.
@@ -972,12 +972,12 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
         >
           <Icone nome="brilho" tamanho={15} className="mr-1.5" /> Preencher com a escala fixa
         </button>
-        <button onClick={() => setAddAberto((v) => !v)} className="rounded-controle border border-orange-500 px-3 py-1.5 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950">
+        <button onClick={() => setAddAberto((v) => !v)} className="rounded-controle border border-orange-500 px-3 py-1.5 text-orange-600 hover:bg-orange-50">
           + Free esporádico
         </button>
         <button
           onClick={() => setAdiantAberto((v) => !v)}
-          className="rounded-controle border border-orange-500 px-3 py-1.5 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
+          className="rounded-controle border border-orange-500 px-3 py-1.5 text-orange-600 hover:bg-orange-50"
           title="Dinheiro dado antes do acerto; sai do valor em mãos na próxima semana lançada"
         >
           <Icone nome="dinheiro" tamanho={15} className="mr-1.5" /> Adiantamento{adiantamentos.length > 0 ? ` (${adiantamentos.length})` : ""}
@@ -1008,7 +1008,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
         </button>
         <div className="flex overflow-hidden rounded-controle border border-borda-forte" title="Filtrar por turno">
           {([["todos", "Todos"], ["dia", "Dia"], ["noite", "Noite"]] as const).map(([k, rot]) => (
-            <button key={k} onClick={() => setTurnoFiltro(k)} className={`px-3 py-1.5 ${turnoFiltro === k ? "bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900" : ""}`}>
+            <button key={k} onClick={() => setTurnoFiltro(k)} className={`px-3 py-1.5 ${turnoFiltro === k ? "bg-texto text-fundo" : ""}`}>
               {rot}
             </button>
           ))}
@@ -1018,7 +1018,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
             <span className="text-xs text-texto-suave">Ordem:</span>
             <div className="flex overflow-hidden rounded-controle border border-borda-forte" role="group" aria-label="Ordem da lista">
               {([["nome", "Nome (A–Z)"], ["valor", "Maior valor"]] as const).map(([k, rot]) => (
-                <button key={k} type="button" aria-pressed={ordemResumo === k} onClick={() => setOrdemResumo(k)} className={`px-3 py-1.5 ${ordemResumo === k ? "bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900" : ""}`}>
+                <button key={k} type="button" aria-pressed={ordemResumo === k} onClick={() => setOrdemResumo(k)} className={`px-3 py-1.5 ${ordemResumo === k ? "bg-texto text-fundo" : ""}`}>
                   {rot}
                 </button>
               ))}
@@ -1044,7 +1044,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
       )}
 
       {adiantAberto && (
-        <div className="mb-4 rounded-cartao border border-orange-200 bg-orange-50/50 p-4 dark:border-orange-900 dark:bg-orange-950/20">
+        <div className="mb-4 rounded-cartao border border-orange-200 bg-orange-50/50 p-4">
           <p className="mb-1 text-sm font-medium">Adiantamento</p>
           <p className="mb-3 text-xs text-texto-suave">
             Dinheiro que você deu antes do acerto. Fica em aberto e sai do valor em mãos no próximo acerto lançado, separado do fiado das compras internas.
@@ -1108,7 +1108,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
       )}
 
       {addAberto && (
-        <div className="mb-4 rounded-cartao border border-orange-200 bg-orange-50/50 p-4 dark:border-orange-900 dark:bg-orange-950/20">
+        <div className="mb-4 rounded-cartao border border-orange-200 bg-orange-50/50 p-4">
           <p className="mb-2 text-sm font-medium">Trazer alguém pra esta semana</p>
           {foraDaGrade.length > 0 && (
             <div className="mb-3">
@@ -1283,7 +1283,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                   <td className="sticky left-0 z-10 bg-painel-cartao px-3 py-1.5">
                     <div className="font-medium text-texto">
                       {p.nome}
-                      {p.esporadico && <span className="ml-1 rounded bg-amber-100 px-1 text-mini text-aviso-texto dark:bg-amber-900/40 dark:text-amber-300">free</span>}
+                      {p.esporadico && <span className="ml-1 rounded bg-aviso-fundo px-1 text-mini text-aviso-texto">free</span>}
                     </div>
                     <div className="text-mini text-texto-fraco">
                       {clt
@@ -1303,19 +1303,19 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                     const mostraDia = p.turno !== "noite" && turnoFiltro !== "noite";
                     const mostraNoite = p.turno !== "dia" && turnoFiltro !== "dia";
                     return (
-                      <td key={d} className={`px-1 py-1 text-center ${ehHoje(d) ? "bg-orange-50/60 dark:bg-orange-950/20" : ""}`}>
+                      <td key={d} className={`px-1 py-1 text-center ${ehHoje(d) ? "bg-orange-50/60" : ""}`}>
                         <div className="flex justify-center gap-0.5">
                           <button
                             onClick={() => toggle(p, d, "dia")}
                             title="Trabalhou de dia"
-                            className={`h-8 w-8 rounded-controle border text-base ${kd ? "border-yellow-500 bg-yellow-400 text-texto" : "border-borda text-zinc-300 hover:border-yellow-400 "}  ${mostraDia ? "" : "opacity-30"} ${sd ? "animate-pulse" : ""}`}
+                            className={`h-8 w-8 rounded-controle border text-base ${kd ? "border-aviso-texto/40 bg-aviso-texto text-texto" : "border-borda text-texto-fraco hover:border-aviso-texto/40 "}  ${mostraDia ? "" : "opacity-30"} ${sd ? "animate-pulse" : ""}`}
                           >
                             <Icone nome="dia" tamanho={17} titulo="Trabalhou de dia" />
                           </button>
                           <button
                             onClick={() => toggle(p, d, "noite")}
                             title="Trabalhou de noite"
-                            className={`h-8 w-8 rounded-controle border text-base ${kn ? "border-info-texto bg-info-texto text-painel-cartao" : "border-borda text-zinc-300 hover:border-info-texto "}  ${mostraNoite ? "" : "opacity-30"} ${sn ? "animate-pulse" : ""}`}
+                            className={`h-8 w-8 rounded-controle border text-base ${kn ? "border-info-texto bg-info-texto text-painel-cartao" : "border-borda text-texto-fraco hover:border-info-texto "}  ${mostraNoite ? "" : "opacity-30"} ${sn ? "animate-pulse" : ""}`}
                           >
                             <Icone nome="noite" tamanho={17} titulo="Trabalhou de noite" />
                           </button>
@@ -1326,7 +1326,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                           const fDia = kd && vinculoDoTurno(p, "dia") === "clt" && foraDaEscala(p, "dia", dow);
                           const fNoite = kn && vinculoDoTurno(p, "noite") === "clt" && foraDaEscala(p, "noite", dow);
                           if (!fDia && !fNoite) return null;
-                          return <div className="mt-0.5 text-xs font-semibold text-ok-texto dark:text-emerald-400" title={p.valor_free ? `Free: ${brl(Number(p.valor_free))}` : "Free sem valor: preencha o valor do free no cadastro"}>free{p.valor_free ? "" : " ?"}</div>;
+                          return <div className="mt-0.5 text-xs font-semibold text-ok-texto" title={p.valor_free ? `Free: ${brl(Number(p.valor_free))}` : "Free sem valor: preencha o valor do free no cadastro"}>free{p.valor_free ? "" : " ?"}</div>;
                         })()}
                         {(() => {
                           // Horários do relógio de ponto (migration 0221), primeiro e último de cada turno.
@@ -1363,7 +1363,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
         <div className="overflow-hidden rounded-cartao bg-painel-cartao">
           {/* Gasto por turno da semana */}
           <div className="grid gap-3 border-b border-borda bg-superficie-suave p-3 sm:grid-cols-3">
-            <div className={`rounded-cartao border bg-painel-cartao p-3 ${turnoFiltro === "dia" ? "border-yellow-500" : "border-borda"}`}>
+            <div className={`rounded-cartao border bg-painel-cartao p-3 ${turnoFiltro === "dia" ? "border-aviso-texto/40" : "border-borda"}`}>
               <div className="flex items-center gap-1.5 text-xs font-bold text-texto-suave"><Icone nome="dia" tamanho={13} /> Dia</div>
               <div className="text-lg font-semibold">{brl(calc.turnoDia.diarias + calc.turnoDia.extras)}</div>
               <div className="text-xs text-texto-suave">{calc.turnoDia.presencas} presença{calc.turnoDia.presencas === 1 ? "" : "s"} · diárias {brl(calc.turnoDia.diarias)}{calc.turnoDia.extras > 0 ? ` + extras ${brl(calc.turnoDia.extras)}` : ""} (CLT não entra)</div>
@@ -1404,7 +1404,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
             </div>
           )}
           {turnoFiltro !== "todos" && (
-            <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-aviso-texto dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+            <div className="border-b border-aviso-texto/40 bg-aviso-fundo px-4 py-2 text-xs text-aviso-texto">
               Mostrando só o turno {turnoFiltro === "dia" ? "DIA" : "NOITE"}: os valores abaixo são só desse turno. Pra lançar o pagamento, volte em <b>Todos</b>.
             </div>
           )}
@@ -1478,7 +1478,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                           type="button"
                           onClick={() => lancarDiferenca(p, Math.round((total - pagoDe.get(p.id)!.valor) * 100) / 100)}
                           disabled={pending}
-                          className="mt-1 rounded-controle border border-amber-500 px-2 py-0.5 text-mini font-medium text-aviso-texto hover:bg-amber-500/10 disabled:opacity-50 dark:text-amber-400"
+                          className="mt-1 rounded-controle border border-aviso-texto/40 px-2 py-0.5 text-mini font-medium text-aviso-texto hover:bg-aviso-fundo disabled:opacity-50"
                           title="Esqueceu algo? Lança só a diferença entre o total de agora e o que já foi lançado."
                         >
                           + Lançar diferença {brl(total - pagoDe.get(p.id)!.valor)}
@@ -1513,7 +1513,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                     {turnoFiltro !== "dia" && <td className="px-3 py-2 text-right">{brl(dezM)}</td>}
                     <td className="px-3 py-2 text-right">
                       {turnoFiltro !== "todos" ? (
-                        <span className={extraM > 0 ? "" : "text-zinc-300"}>{extraM > 0 ? brl(extraM) : "—"}</span>
+                        <span className={extraM > 0 ? "" : "text-texto-fraco"}>{extraM > 0 ? brl(extraM) : "—"}</span>
                       ) : (
                         <div className="flex flex-col items-end gap-0.5">
                           <div className="flex items-center gap-1">
@@ -1561,7 +1561,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                             onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
                             inputMode="decimal"
                             placeholder="0,00"
-                            className={`${inputCls} w-20 text-right ${extraDe(p).desconto ? "border-red-400 text-urgente-texto" : ""}`}
+                            className={`${inputCls} w-20 text-right ${extraDe(p).desconto ? "border-urgente-texto/40 text-urgente-texto" : ""}`}
                           />
                           {(extraDe(p).desconto || extraDe(p).descMotivo) && (
                             <input aria-label="motivo (ex.: atraso)"
@@ -1579,11 +1579,11 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                     <td className="px-4 py-2 text-right font-semibold text-texto">{brl(totalM)}</td>
                     {turnoFiltro === "todos" && <td className="px-3 py-2 text-right whitespace-nowrap">
                       {pagoDe.has(p.id) ? (
-                        Number(pagoDe.get(p.id)!.desconto) > 0 ? <span className="text-xs text-texto-suave">− {brl(Number(pagoDe.get(p.id)!.desconto))}</span> : <span className="text-zinc-300">—</span>
+                        Number(pagoDe.get(p.id)!.desconto) > 0 ? <span className="text-xs text-texto-suave">− {brl(Number(pagoDe.get(p.id)!.desconto))}</span> : <span className="text-texto-fraco">—</span>
                       ) : (adiantPor[p.id]?.valor ?? 0) > 0.005 || (fiadoPor[p.id]?.valor ?? 0) > 0.005 ? (
                         <div className="flex flex-col items-end gap-0.5">
                           {(adiantPor[p.id]?.valor ?? 0) > 0.005 && (
-                            <label className="flex cursor-pointer items-center justify-end gap-1 text-xs text-aviso-texto dark:text-amber-400" title={`${adiantPor[p.id].n} adiantamento(s) em aberto — desmarque só se for descontar em outra semana`}>
+                            <label className="flex cursor-pointer items-center justify-end gap-1 text-xs text-aviso-texto" title={`${adiantPor[p.id].n} adiantamento(s) em aberto — desmarque só se for descontar em outra semana`}>
                               <input
                                 type="checkbox"
                                 checked={descontarAdiant.has(p.id)}
@@ -1616,10 +1616,10 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                           )}
                         </div>
                       ) : (
-                        <span className="text-zinc-300">—</span>
+                        <span className="text-texto-fraco">—</span>
                       )}
                     </td>}
-                    {turnoFiltro === "todos" && <td className="px-4 py-2 text-right font-semibold text-ok-texto dark:text-green-400">
+                    {turnoFiltro === "todos" && <td className="px-4 py-2 text-right font-semibold text-ok-texto">
                       {pagoDe.has(p.id)
                         ? brl(Number(pagoDe.get(p.id)!.valor) - Number(pagoDe.get(p.id)!.desconto || 0))
                         : brl(total - descontoDe(p.id, total))}
@@ -1685,7 +1685,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                   <td className="px-3 py-3 text-right text-urgente-texto">{calc.totalDescontosSem > 0 ? `− ${brl(calc.totalDescontosSem)}` : ""}</td>
                   <td className="px-4 py-3 text-right">{brl(calc.totalDiarias + calc.totalDez + calc.totalExtras - calc.totalDescontosSem)}</td>
                   <td className="px-3 py-3 text-right text-urgente-texto">{totalDesconto > 0 ? `− ${brl(totalDesconto)}` : ""}</td>
-                  <td className="px-4 py-3 text-right text-ok-texto dark:text-green-400">{brl(calc.totalDiarias + calc.totalDez + calc.totalExtras - calc.totalDescontosSem - totalDesconto)}</td>
+                  <td className="px-4 py-3 text-right text-ok-texto">{brl(calc.totalDiarias + calc.totalDez + calc.totalExtras - calc.totalDescontosSem - totalDesconto)}</td>
                 </tr>
               ) : turnoFiltro === "dia" ? (
                 <tr className="bg-superficie-suave font-semibold">
@@ -1714,7 +1714,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
           </div>
 
           {/* Pagar → Contas a pagar (CMO Eventual / Diaristas) */}
-          {turnoFiltro === "todos" && <div className="flex flex-wrap items-center gap-3 border-t border-borda bg-orange-50/60 p-3 text-sm dark:bg-orange-950/20">
+          {turnoFiltro === "todos" && <div className="flex flex-wrap items-center gap-3 border-t border-borda bg-orange-50/60 p-3 text-sm">
             <label className="flex items-center gap-1">
               Data
               <input type="date" value={dataPag} onChange={(e) => setDataPag(e.target.value)} className={inputCls} />
@@ -1740,7 +1740,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
               <button
                 type="button"
                 onClick={() => setDescontar((s) => (s.size >= comFiado.length ? new Set() : new Set(comFiado.map((x) => x.p.id))))}
-                className="rounded-controle border border-red-300 px-2 py-1 text-xs text-urgente-texto hover:bg-red-50 dark:hover:bg-red-950"
+                className="rounded-controle border border-urgente-texto/40 px-2 py-1 text-xs text-urgente-texto hover:bg-urgente-fundo"
               >
                 {descontar.size >= comFiado.length ? "não descontar fiado de ninguém" : `descontar fiado de todos (${comFiado.length})`}
               </button>

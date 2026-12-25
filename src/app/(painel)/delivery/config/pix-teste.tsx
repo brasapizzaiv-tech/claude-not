@@ -11,7 +11,7 @@ export function PixTeste({ banco, ambiente, configurado, faltando }: { banco: st
   const [pend, start] = useTransition();
   const nomeBanco = banco === "sicoob" ? "Sicoob" : "Sicredi";
   return (
-    <div className={`mb-4 rounded-cartao px-4 py-3 text-sm ${configurado ? "bg-emerald-500/10 text-ok-texto dark:text-emerald-400" : "bg-amber-500/10 text-aviso-texto dark:text-amber-400"}`}>
+    <div className={`mb-4 rounded-cartao px-4 py-3 text-sm ${configurado ? "bg-ok-fundo text-ok-texto" : "bg-aviso-fundo text-aviso-texto"}`}>
       {configurado ? (
         <p>✓ Pix online ({nomeBanco}, {ambiente === "producao" ? "produção" : "sandbox"}) configurado — o app do cliente oferece &quot;Pix agora&quot;.</p>
       ) : (
@@ -25,12 +25,12 @@ export function PixTeste({ banco, ambiente, configurado, faltando }: { banco: st
             type="button"
             disabled={pend}
             onClick={() => start(async () => setRes(await testarPixDelivery()))}
-            className="rounded-controle bg-texto px-3 py-1.5 text-xs font-semibold text-fundo disabled:opacity-50"
+            className="btn-secundario"
           >
             {pend ? "Testando…" : "Testar Pix (cobrança de R$ 0,01)"}
           </button>
           {res && (
-            <div className={`mt-2 rounded-controle p-2 text-xs ${res.ok ? "bg-emerald-600/10" : "bg-red-500/10 text-urgente-texto dark:text-red-400"}`}>
+            <div className={`mt-2 rounded-controle p-2 text-xs ${res.ok ? "bg-ok-fundo" : "bg-urgente-fundo text-urgente-texto"}`}>
               {res.ok ? (
                 <>
                   <p><Icone nome="certo" tamanho={14} className="mr-1.5 text-ok-texto" /> Funcionou em {res.ms} ms. Cobrança criada (expira em 1 min, não precisa pagar). Ambiente: <b>{res.ambiente === "producao" ? "PRODUÇÃO" : "SANDBOX (teste — não recebe dinheiro de verdade)"}</b>.</p>

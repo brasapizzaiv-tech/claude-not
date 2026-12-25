@@ -2,10 +2,10 @@
 export type Faixa = "hoje" | "amanha" | "sete" | "mes";
 
 export const FAIXAS: { key: Faixa; titulo: string; cor: string }[] = [
-  { key: "hoje", titulo: "Hoje", cor: "bg-red-500" },
-  { key: "amanha", titulo: "Amanhã", cor: "bg-amber-500" },
-  { key: "sete", titulo: "Em 7 dias", cor: "bg-emerald-500" },
-  { key: "mes", titulo: "Até 30 dias", cor: "bg-sky-500" },
+  { key: "hoje", titulo: "Hoje", cor: "bg-urgente-solido" },
+  { key: "amanha", titulo: "Amanhã", cor: "bg-aviso-texto" },
+  { key: "sete", titulo: "Em 7 dias", cor: "bg-ok-texto" },
+  { key: "mes", titulo: "Até 30 dias", cor: "bg-info-texto" },
 ];
 
 export type Contagem = Record<Faixa, number> & { vencidas: number };
@@ -54,10 +54,10 @@ export function faixaDias(hoje: string): DiaFaixa[] {
     const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
     const rotulo = off === -1 ? "Ontem" : off === 0 ? "Hoje" : off === 1 ? "Amanhã" : DIAS_SEM[dow];
     const cor =
-      off < 0 ? "bg-red-900 text-white"
-      : off === 0 ? "bg-red-100 text-red-800 ring-2 ring-red-400 dark:bg-red-950/40 dark:text-red-200"
-      : off === 1 ? "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
-      : "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200";
+      off < 0 ? "bg-urgente-solido text-painel-cartao"
+      : off === 0 ? "bg-urgente-fundo text-urgente-texto ring-2 ring-urgente-texto/40"
+      : off === 1 ? "bg-aviso-fundo text-aviso-texto"
+      : "bg-ok-fundo text-ok-texto";
     return { data, rotulo, sub: `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`, cor };
   });
 }

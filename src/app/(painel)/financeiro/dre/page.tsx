@@ -114,7 +114,7 @@ export default async function DrePage({
           >
             {mostrarTodas ? "✓ Todas as categorias" : "Mostrar todas"}
           </Link>
-          <Link href={`/financeiro?mes=${mes}`} className="ml-1 rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950">
+          <Link href={`/financeiro?mes=${mes}`} className="ml-1 rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50">
             Lançamentos
           </Link>
         </div>

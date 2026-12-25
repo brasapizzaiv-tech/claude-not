@@ -134,8 +134,8 @@ export function MesaDetalhe({
         <span className="inline-block h-4 w-4" />
       )}
       <span className="font-medium text-ok-texto">{l.qtd > 1 && Number.isInteger(l.qtd) ? `${l.qtd}× ` : Number.isInteger(l.qtd) ? "1× " : ""}</span>
-      <span className="flex-1 truncate text-zinc-800 dark:text-zinc-100">{l.descricao}</span>
-      <span className={`rounded px-1.5 py-0.5 text-mini font-semibold ${l.quitado ? "bg-emerald-100 text-ok-texto dark:bg-emerald-950 dark:text-emerald-300" : l.pago > 0.005 ? "bg-amber-100 text-aviso-texto dark:bg-amber-950 dark:text-amber-300" : "bg-red-100 text-urgente-texto dark:bg-red-950 dark:text-red-300"}`}>
+      <span className="flex-1 truncate text-texto">{l.descricao}</span>
+      <span className={`rounded px-1.5 py-0.5 text-mini font-semibold ${l.quitado ? "bg-ok-fundo text-ok-texto" : l.pago > 0.005 ? "bg-aviso-fundo text-aviso-texto" : "bg-urgente-fundo text-urgente-texto"}`}>
         {l.quitado ? "Pago" : l.pago > 0.005 ? "Parcial" : "Pendente"}
       </span>
       <div className="w-28 shrink-0 text-right">
@@ -220,14 +220,14 @@ export function MesaDetalhe({
         </div>
       </div>
 
-      {msg && <p role="status" className="mt-2 text-center text-sm text-ok-texto dark:text-emerald-400">{msg}</p>}
+      {msg && <p role="status" className="mt-2 text-center text-sm text-ok-texto">{msg}</p>}
 
       {/* Rodapé */}
       <div className="mt-4 flex items-center justify-between">
         <button
           onClick={cancelar}
           disabled={proc || sel.size === 0}
-          className="rounded-controle bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+          className="btn-principal btn-perigo"
         >
           {proc ? "Cancelando..." : "✕ Cancelar produtos"}
         </button>

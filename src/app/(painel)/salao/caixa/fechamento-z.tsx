@@ -108,7 +108,7 @@ export function FechamentoZ({
     <>
       <button
         onClick={() => setAberto(true)}
-        className="rounded-controle bg-zinc-800 px-4 py-2 text-sm font-semibold text-white hover:bg-black dark:bg-zinc-700 dark:hover:bg-zinc-600"
+        className="btn-grafite"
       >
         <Icone nome="cadeado" tamanho={15} className="mr-1.5" /> Fechar caixa (Z)
       </button>
@@ -189,7 +189,7 @@ export function FechamentoZ({
                 <span>Sangrias</span>
                 <span>− {brl(sangrias)}</span>
               </div>
-              <div className="mt-1 flex justify-between border-t border-borda pt-1 font-medium text-texto dark:border-borda-forte">
+              <div className="mt-1 flex justify-between border-t border-borda pt-1 font-medium text-texto">
                 <span>Total de vendas</span>
                 <span>{brl(totalVendas)}</span>
               </div>
@@ -247,10 +247,10 @@ export function FechamentoZ({
               <div
                 className={`mt-2 rounded-cartao p-3 text-center text-sm font-bold ${
                   Math.abs(quebra) < 0.01
-                    ? "bg-emerald-50 text-ok-texto dark:bg-emerald-950/40 dark:text-emerald-300"
+                    ? "bg-ok-fundo text-ok-texto"
                     : quebra > 0
-                      ? "bg-blue-50 text-info-texto dark:bg-blue-950/40 dark:text-blue-300"
-                      : "bg-red-50 text-urgente-texto dark:bg-red-950/40 dark:text-red-300"
+                      ? "bg-info-fundo text-info-texto"
+                      : "bg-urgente-fundo text-urgente-texto"
                 }`}
               >
                 {Math.abs(quebra) < 0.01
@@ -283,7 +283,7 @@ export function FechamentoZ({
                 onClick={confirmar}
                 disabled={proc || !preenchido || qtdPend > 0}
                 title={qtdPend > 0 ? "Tem comanda aberta ou delivery sem receber" : undefined}
-                className="rounded-controle bg-zinc-800 px-5 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50 dark:bg-zinc-700"
+                className="btn-principal"
               >
                 {proc ? "Fechando..." : "Fechar e imprimir Z"}
               </button>

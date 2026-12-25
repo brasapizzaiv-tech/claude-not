@@ -28,18 +28,18 @@ export function ApontamentosClient({
     start(async () => { await fn(); router.refresh(); });
   }
   const abaCls = (a: Aba) =>
-    `rounded-controle px-4 py-2 text-sm font-semibold ${aba === a ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "border border-borda-forte text-texto-suave  "}`;
+    `rounded-controle px-4 py-2 text-sm font-semibold ${aba === a ? "bg-texto text-fundo" : "border border-borda-forte text-texto-suave  "}`;
 
   return (
     <div>
       {maisRepetidos.length > 0 && (
-        <div className="mb-5 rounded-cartao border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/20">
-          <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">O que mais se repete</p>
+        <div className="mb-5 rounded-cartao border border-aviso-texto/40 bg-aviso-fundo p-4">
+          <p className="text-sm font-semibold text-texto">O que mais se repete</p>
           <ul className="mt-1.5 space-y-1 text-sm">
             {maisRepetidos.map((r, i) => (
               <li key={i} className="flex items-baseline gap-2">
-                <span className="w-7 text-right font-bold text-aviso-texto dark:text-amber-300">{r.n}×</span>
-                <span className="text-zinc-800 dark:text-zinc-100">{r.texto}</span>
+                <span className="w-7 text-right font-bold text-aviso-texto">{r.n}×</span>
+                <span className="text-texto">{r.texto}</span>
                 {r.setor && <span className="text-xs text-texto-suave">{r.setor}</span>}
               </li>
             ))}
@@ -56,10 +56,10 @@ export function ApontamentosClient({
       {lista.length === 0 ? (
         <p className="rounded-cartao bg-painel-cartao p-10 text-center text-texto-fraco">Nada por aqui.</p>
       ) : (
-        <ul className="divide-y divide-zinc-100 cartao dark:divide-zinc-800">
+        <ul className="divide-y divide-borda cartao">
           {lista.map((a) => (
             <li key={a.id} className="flex flex-wrap items-start gap-2 p-3 text-sm">
-              <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-mini font-bold dark:bg-zinc-800">{a.setor_nome ?? "geral"}</span>
+              <span className="rounded bg-superficie-suave px-1.5 py-0.5 text-mini font-bold">{a.setor_nome ?? "geral"}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-texto">{a.texto}</p>
                 <p className="text-xs text-texto-suave">
@@ -71,7 +71,7 @@ export function ApontamentosClient({
                 </p>
               </div>
               {!a.resolvido_em && (
-                <button onClick={() => agir(() => resolverApontamentoPainel(a.id))} disabled={proc} className="rounded-controle border border-emerald-500 px-2 py-1 text-xs font-medium text-ok-texto dark:text-emerald-300">✓ Resolvido</button>
+                <button onClick={() => agir(() => resolverApontamentoPainel(a.id))} disabled={proc} className="rounded-controle border border-ok-texto/40 px-2 py-1 text-xs font-medium text-ok-texto">✓ Resolvido</button>
               )}
               {a.resolvido_em && (
                 <button onClick={() => agir(() => resolverApontamentoPainel(a.id, true))} disabled={proc} className="btn-mini">Reabrir</button>

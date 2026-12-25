@@ -48,7 +48,7 @@ function GerarLink({ id, small }: { id: string; small?: boolean }) {
       <Enviar
         className={
           small
-            ? "rounded border border-orange-500 px-2 py-1 text-xs font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
+            ? "rounded border border-orange-500 px-2 py-1 text-xs font-medium text-orange-600 hover:bg-orange-50"
             : "w-full rounded-controle bg-orange-500 px-3 py-1.5 text-sm font-medium text-marca-sobre-primaria hover:brightness-105"
         }
       >
@@ -92,12 +92,12 @@ function CodigoApp({ c, link }: { c: Colaborador; link: string }) {
       </button>
       {aberto && (
         <span className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setAberto(false)}>
-          <span className="rounded-cartao bg-white p-4 text-center text-zinc-900" onClick={(e) => e.stopPropagation()}>
+          <span className="rounded-cartao bg-painel-cartao p-4 text-center text-texto" onClick={(e) => e.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {qr ? <img src={qr} alt={`QR do app de ${c.nome}`} width={220} height={220} /> : <span className="block h-[220px] w-[220px]" />}
             <span className="mt-2 block text-sm font-semibold">{c.nome}</span>
-            <span className="block text-xs text-zinc-500">No app Motelli Equipe: “Ler QR code”{cod ? ` — ou o código ${codigoFmt(cod)}` : ""}</span>
-            <button type="button" onClick={() => setAberto(false)} className="mt-3 rounded-controle bg-zinc-900 px-4 py-1.5 text-sm font-semibold text-white">Fechar</button>
+            <span className="block text-xs text-texto-fraco">No app Motelli Equipe: “Ler QR code”{cod ? ` — ou o código ${codigoFmt(cod)}` : ""}</span>
+            <button type="button" onClick={() => setAberto(false)} className="btn-secundario mt-3">Fechar</button>
           </span>
         </span>
       )}
@@ -163,7 +163,7 @@ function LinkApp({ c }: { c: Colaborador }) {
         {copiado ? "Copiado!" : "Copiar link"}
       </button>
       {zapNum && (
-        <ZapApp c={c} link={link} zapNum={zapNum} className="rounded border border-green-500 px-2 py-1 font-medium text-ok-texto hover:bg-green-50 dark:hover:bg-green-950">
+        <ZapApp c={c} link={link} zapNum={zapNum} className="rounded border border-ok-texto/40 px-2 py-1 font-medium text-ok-texto hover:bg-ok-fundo">
           Enviar no WhatsApp
         </ZapApp>
       )}
@@ -219,7 +219,7 @@ function CardApp({ c }: { c: Colaborador }) {
           {copiado ? "Copiado!" : "Copiar link"}
         </button>
         {zapNum && (
-          <ZapApp c={c} link={link} zapNum={zapNum} className="flex-1 rounded-controle bg-texto px-3 py-1.5 text-center text-sm font-medium text-fundo hover:opacity-90">
+          <ZapApp c={c} link={link} zapNum={zapNum} className="btn-grafite flex-1">
             WhatsApp
           </ZapApp>
         )}
@@ -229,7 +229,7 @@ function CardApp({ c }: { c: Colaborador }) {
 }
 
 const inputCls =
-  "w-full rounded-controle border border-borda-forte bg-white px-3 py-2 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
 
 function resumoFolga(f: FolgaPerfil | null): string {
   if (!f) return "";
@@ -306,7 +306,7 @@ function DesligarModal({ c, onClose, motivos = [] }: { c: Row; onClose: () => vo
               if (!r.ok) { setMsg(r.mensagem); return; }
               onClose();
             })}
-            className="rounded-controle bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+            className="btn-principal btn-perigo"
           >
             {proc ? "Desligando…" : "Desligar"}
           </button>
@@ -359,7 +359,7 @@ export function ColaboradoresClient({ rows, setoresChecklist = [], horarios = []
           <GarcomAvulso />
           <button
             onClick={() => setVerLinks((v) => !v)}
-            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
+            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50"
           >
             <span className="inline-flex items-center gap-1.5"><Icone nome="celular" tamanho={14} /> Enviar app</span>
           </button>
@@ -385,7 +385,7 @@ export function ColaboradoresClient({ rows, setoresChecklist = [], horarios = []
       )}
 
       {aniversariantes.length > 0 && (
-        <div className="mb-6 rounded-cartao border border-pink-200 bg-pink-50/60 p-4 text-sm dark:border-pink-900 dark:bg-pink-950/20">
+        <div className="mb-6 rounded-cartao bg-destaque p-4 text-sm">
           <span className="inline-flex items-center gap-1.5 font-semibold"><Icone nome="bolo" tamanho={14} /> Aniversariantes do mês:</span>{" "}
           {aniversariantes.map((c) => `${c.nome} (${aniversarioBR(c.nascimento)})`).join(" · ")}
         </div>
@@ -413,7 +413,7 @@ export function ColaboradoresClient({ rows, setoresChecklist = [], horarios = []
                     <td className="px-4 py-3 font-medium text-texto">
                       <Link href={`/colaboradores/${c.id}`} className="hover:underline" title="Abrir a ficha">{c.nome}</Link>
                       {c.nascimento && (
-                        <span className="ml-2 inline-flex items-center gap-1 text-xs font-normal text-pink-600">
+                        <span className="ml-2 inline-flex items-center gap-1 text-xs font-normal text-texto-marca-pilula">
                           <Icone nome="bolo" tamanho={12} /> {aniversarioBR(c.nascimento)}
                         </span>
                       )}
@@ -807,7 +807,7 @@ function EditModal({ editando, onClose, setoresChecklist = [], horarios = [], mo
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={onClose} className="rounded-controle px-4 py-2 text-sm text-texto-suave hover:bg-superficie-suave dark:text-texto-fraco">
+            <button type="button" onClick={onClose} className="rounded-controle px-4 py-2 text-sm text-texto-suave hover:bg-superficie-suave">
               Cancelar
             </button>
             <Enviar className="btn-principal min-h-11 text-sm">

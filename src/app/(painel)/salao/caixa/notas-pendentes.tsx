@@ -74,17 +74,17 @@ export function NotasPendentes({ lista, agoraInicial }: {
   const emitir = (p: Pendente, imprimir: boolean) => agir(p.id, () => emitirNotaPendenteAgora(p.id, docDe(p), imprimir));
 
   const campo =
-    "w-40 rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+    "w-40 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
   const aviso = (id: string) =>
     msg[id] ? (
       <span className={msg[id] === "✓" ? "text-xs text-ok-texto" : "text-xs text-urgente-texto"}>{msg[id]}</span>
     ) : null;
 
   return (
-    <div className="mb-3 rounded-cartao border border-emerald-300 bg-emerald-50/50 p-3 dark:border-emerald-900 dark:bg-emerald-950/20">
-      <p className="mb-2 text-sm font-bold text-emerald-800 dark:text-emerald-300">
+    <div className="mb-3 rounded-cartao border border-ok-texto/40 bg-ok-fundo/50 p-3">
+      <p className="mb-2 text-sm font-bold text-ok-texto">
         <Icone nome="cupom" tamanho={15} className="mr-1.5" /> Notas saindo automaticamente
-        <span className="ml-2 text-xs font-normal text-ok-texto/70 dark:text-emerald-400/70">
+        <span className="ml-2 text-xs font-normal text-ok-texto/70">
           a nota sai sozinha; o papel só imprime se o cliente pedir
         </span>
       </p>
@@ -94,20 +94,20 @@ export function NotasPendentes({ lista, agoraInicial }: {
           const comErro = p.status === "erro";
           return (
             <li key={p.id} className="flex flex-wrap items-center gap-2 rounded-cartao bg-painel-cartao p-2.5">
-              <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">{p.numeros || "Comanda"}</span>
+              <span className="text-sm font-semibold text-texto">{p.numeros || "Comanda"}</span>
               <span className="text-sm text-texto-suave">{brl(p.valor)}</span>
               {p.formas && <span className="text-xs text-texto-fraco">{p.formas}</span>}
 
               {comErro ? (
-                <span className="rounded-controle bg-red-100 px-2 py-0.5 text-xs font-semibold text-urgente-texto dark:bg-red-950/50 dark:text-red-300">
+                <span className="rounded-controle bg-urgente-fundo px-2 py-0.5 text-xs font-semibold text-urgente-texto">
                   não autorizou{p.erro ? `: ${p.erro}` : ""}
                 </span>
               ) : (
                 <span
                   className={
                     vencido
-                      ? "rounded-controle bg-zinc-200 px-2 py-0.5 text-xs font-bold tabular-nums text-texto-suave dark:bg-zinc-800 "
-                      : "rounded-controle bg-amber-100 px-2 py-0.5 text-xs font-bold tabular-nums text-aviso-texto dark:bg-amber-950/50 dark:text-amber-300"
+                      ? "rounded-controle bg-superficie-suave px-2 py-0.5 text-xs font-bold tabular-nums text-texto-suave "
+                      : "rounded-controle bg-aviso-fundo px-2 py-0.5 text-xs font-bold tabular-nums text-aviso-texto"
                   }
                 >
                   {vencido ? "emitindo…" : `sai em ${faltam(p.emitirEm, agora)}`}
@@ -136,7 +136,7 @@ export function NotasPendentes({ lista, agoraInicial }: {
                 onClick={() => emitir(p, true)}
                 disabled={proc}
                 title="Emite a nota e já manda o cupom pra impressora"
-                className="rounded-controle bg-texto px-3 py-1.5 text-sm font-semibold text-fundo hover:opacity-90 disabled:opacity-50"
+                className="btn-grafite"
               >
                 Emitir e imprimir
               </button>

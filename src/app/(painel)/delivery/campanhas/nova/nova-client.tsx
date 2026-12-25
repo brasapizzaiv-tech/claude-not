@@ -79,7 +79,7 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
   const bloco = (n: number, titulo: string, resumo: string, children: React.ReactNode) => (
     <div className="cartao">
       <button type="button" onClick={() => setPasso(n)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
-        <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${passo > n ? "bg-emerald-600 text-white" : passo === n ? "bg-texto text-fundo" : "bg-superficie-suave text-texto-suave"}`}>
+        <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${passo > n ? "bg-ok-texto text-painel-cartao" : passo === n ? "bg-texto text-fundo" : "bg-superficie-suave text-texto-suave"}`}>
           {passo > n ? <Icone nome="certo" tamanho={13} /> : n}
         </span>
         <span className="min-w-0 flex-1">
@@ -93,7 +93,7 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
   const navega = (pode = true, voltar = true) => (
     <div className="mt-3 flex justify-between">
       {voltar ? <button type="button" onClick={() => setPasso(passo - 1)} className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm">← Voltar</button> : <span />}
-      <button type="button" disabled={!pode} onClick={() => setPasso(passo + 1)} className="rounded-controle bg-texto px-4 py-1.5 text-sm font-semibold text-fundo disabled:opacity-40">Próximo →</button>
+      <button type="button" disabled={!pode} onClick={() => setPasso(passo + 1)} className="btn-principal">Próximo →</button>
     </div>
   );
 
@@ -147,7 +147,7 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
         <div className="mb-3 flex gap-1.5">
           {DIAS.map(([d, l]) => (
             <button key={d} type="button" onClick={() => setDias((s) => { const n = new Set(s); if (n.has(d)) n.delete(d); else n.add(d); return n; })}
-              className={`h-8 w-8 rounded-full border text-xs font-bold ${dias.has(d) ? "border-emerald-600 bg-emerald-600 text-white" : "border-borda-forte text-texto-suave"}`}>{l}</button>
+              className={`h-8 w-8 rounded-full border text-xs font-bold ${dias.has(d) ? "border-ok-texto bg-ok-texto text-painel-cartao" : "border-borda-forte text-texto-suave"}`}>{l}</button>
           ))}
         </div>
         <div className="flex items-center gap-2 text-sm">
@@ -180,7 +180,7 @@ export function NovaCampanha({ modelos, cupons, limiteDia, precoMarketing, preco
           <button type="button" onClick={() => setPasso(4)} className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm">← Voltar</button>
           <div className="flex gap-2">
             <button type="button" disabled={salvando || !conversaOk} onClick={() => salvar(false)} className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-semibold disabled:opacity-40">Salvar rascunho</button>
-            <button type="button" disabled={salvando || !msg.modelo || nome.trim().length < 2 || !conversaOk} onClick={() => salvar(true)} className="inline-flex items-center gap-1.5 rounded-controle bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+            <button type="button" disabled={salvando || !msg.modelo || nome.trim().length < 2 || !conversaOk} onClick={() => salvar(true)} className="btn-principal">
               <Icone nome="mandar" tamanho={15} /> {salvando ? "Lançando..." : "Lançar"}
             </button>
           </div>

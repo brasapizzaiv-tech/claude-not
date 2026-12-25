@@ -81,7 +81,7 @@ export function BuscaComanda({ mesas }: { mesas: string[] }) {
           <Icone nome="camera" tamanho={20} titulo="Ler código" />
         </button>
       </div>
-      {erro && <p role="alert" className="mb-2 px-1 text-sm text-red-400">{erro}</p>}
+      {erro && <p role="alert" className="mb-2 px-1 text-sm text-urgente-texto">{erro}</p>}
       {scan && (
         <Scanner onClose={() => setScan(false)} onLido={onLido} />
       )}
@@ -105,7 +105,7 @@ export function BuscaComanda({ mesas }: { mesas: string[] }) {
                   key={m}
                   onClick={() => novaComanda(m)}
                   disabled={proc}
-                  className="rounded-controle border border-borda-forte px-2 py-3 text-sm font-medium text-texto active:bg-blue-600 disabled:opacity-50"
+                  className="rounded-controle border border-borda-forte px-2 py-3 text-sm font-medium text-texto hover:brightness-95 disabled:opacity-50"
                 >
                   {m}
                 </button>
@@ -135,7 +135,7 @@ function Scanner({ onClose, onLido }: { onClose: () => void; onLido: (v: string)
         onLido(v);
       }}
     >
-      <p className="pt-2 text-center text-sm text-zinc-400">Sem câmera? Feche e digite o número da comanda.</p>
+      <p className="pt-2 text-center text-sm text-texto-fraco">Sem câmera? Feche e digite o número da comanda.</p>
     </LeitorQr>
   );
 }

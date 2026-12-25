@@ -39,15 +39,21 @@ function boySvg(tamanho: number) {
   );
 }
 
+/** A cor da empresa em hexadecimal, pra mapa e imagem, que não leem variável de CSS. Só no navegador. */
+export function corDaMarca(): string {
+  const cor = typeof document === "undefined" ? "" : getComputedStyle(document.documentElement).getPropertyValue("--marca-primaria").trim();
+  return cor || "#e57a2c";
+}
+
 /** HTML pronto pro divIcon do Leaflet. */
 export function pinoHtml(qual: "restaurante" | "entregador", tamanho = 26) {
   const sombra = "filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))";
   if (qual === "entregador") return `<div style="line-height:0;${sombra}">${boySvg(Math.max(tamanho, 32))}</div>`;
-  return `<div style="line-height:0;${sombra}">${svg(PIZZA, "#c78340", tamanho)}</div>`;
+  return `<div style="line-height:0;${sombra}">${svg(PIZZA, corDaMarca(), tamanho)}</div>`;
 }
 
 /** Endereço de imagem pro marcador do Google Maps. */
 export function pinoUrl(qual: "restaurante" | "entregador", tamanho = 22) {
-  const bruto = qual === "entregador" ? boySvg(Math.max(tamanho, 30)) : svg(PIZZA, "#c78340", tamanho);
+  const bruto = qual === "entregador" ? boySvg(Math.max(tamanho, 30)) : svg(PIZZA, corDaMarca(), tamanho);
   return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(bruto);
 }

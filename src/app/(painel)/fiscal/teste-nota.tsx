@@ -29,7 +29,7 @@ export function TesteNota() {
         type="button"
         onClick={testar}
         disabled={proc}
-        className="rounded-controle bg-zinc-800 px-4 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-60 dark:bg-zinc-700"
+        className="btn-principal"
       >
         {proc ? "Emitindo..." : "Emitir nota de teste"}
       </button>
@@ -38,8 +38,8 @@ export function TesteNota() {
         <div
           className={`mt-3 rounded-cartao p-3 text-sm ${
             res.ok
-              ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
-              : "bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200"
+              ? "bg-ok-fundo text-ok-texto"
+              : "bg-urgente-fundo text-urgente-texto"
           }`}
         >
           {res.ok ? (

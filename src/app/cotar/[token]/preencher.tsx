@@ -93,7 +93,7 @@ type Meta = {
 const EMBALAGENS = ["Unidade", "Fardo", "Caixa", "Pacote", "Kg", "Dúzia", "Saco", "Bandeja", "Litro"];
 
 const campo =
-  "rounded-controle border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-orange-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
+  "rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
 
 export function CotarPreencher({
   token,
@@ -543,7 +543,7 @@ export function CotarPreencher({
     <div className="min-h-screen bg-painel-fundo pb-24">
       <div className="sticky top-0 z-10 border-b border-borda bg-painel-cartao px-4 py-4">
         <h1 className="text-lg font-bold text-texto">{descricao}</h1>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-texto-fraco">
           Cotação para <b>{fornecedor}</b>
           {prazo ? ` · prazo ${dataBR(prazo)}` : ""}
         </p>
@@ -551,32 +551,32 @@ export function CotarPreencher({
 
       <div className="mx-auto max-w-xl px-4">
         {msg && (
-          <div role="status" className="mt-4 rounded-controle bg-green-100 px-4 py-3 text-sm font-medium text-green-800 dark:bg-green-950 dark:text-green-300">
+          <div role="status" className="mt-4 rounded-controle bg-ok-fundo px-4 py-3 text-sm font-medium text-ok-texto">
             {msg}
           </div>
         )}
         {erro && (
-          <div role="alert" className="mt-4 rounded-controle bg-red-100 px-4 py-3 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-300">
+          <div role="alert" className="mt-4 rounded-controle bg-urgente-fundo px-4 py-3 text-sm font-medium text-urgente-texto">
             <Icone nome="alerta" tamanho={15} className="mr-1.5" /> {erro}
           </div>
         )}
 
         {fechada && (
-          <div className="mt-4 rounded-controle bg-amber-50 px-4 py-3 text-sm text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+          <div className="mt-4 rounded-controle bg-aviso-fundo px-4 py-3 text-sm text-aviso-texto">
             {respostasAte && venceu(respostasAte)
               ? <>O prazo pra responder terminou <b>{textoPrazo(respostasAte)}</b>. Os preços não podem mais ser alterados — se ainda quiser mandar, fale com o comprador.</>
               : "Esta cotação está fechada. Os preços não podem mais ser alterados."}
           </div>
         )}
         {!fechada && respostasAte && (
-          <div className="mt-4 rounded-controle bg-orange-50 px-4 py-3 text-sm text-orange-800 dark:bg-orange-950 dark:text-orange-200">
+          <div className="mt-4 rounded-controle bg-orange-50 px-4 py-3 text-sm text-orange-800">
             <Icone nome="relogio" tamanho={15} className="mr-1.5" />
             Responda até <b>{textoPrazo(respostasAte)}</b>{textoFalta(respostasAte) ? ` (${textoFalta(respostasAte)})` : ""}. Depois disso o link fecha.
           </div>
         )}
 
         {!fechada && jaEnviadoEm && !msg && (
-          <div className="mt-4 rounded-controle border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-300">
+          <div className="mt-4 rounded-controle border border-ok-texto/40 bg-ok-fundo px-4 py-3 text-sm font-medium text-ok-texto">
             <Icone nome="certo" tamanho={16} className="mr-1.5" /> Você já enviou esta cotação
             {jaEnviadoEm !== "sim"
               ? ` em ${new Date(jaEnviadoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
@@ -585,7 +585,7 @@ export function CotarPreencher({
           </div>
         )}
 
-        <p className="mt-4 text-sm text-zinc-500">
+        <p className="mt-4 text-sm text-texto-fraco">
           Informe o <b>preço</b> e a <b>unidade/embalagem</b> (fardo, caixa, unidade...) de cada
           item. Se estiver <b>em falta</b>, marque o botão. O que você preencher é{" "}
           <b>salvo automaticamente</b> — pode sair e voltar sem perder.
@@ -617,7 +617,7 @@ export function CotarPreencher({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-medium text-texto">{p.nome}</p>
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-xs text-texto-fraco">
                       {p.marca ? `${p.marca} · ` : ""}Qtd: {p.qtd} {p.unidade}
                     </p>
                   </div>
@@ -625,7 +625,7 @@ export function CotarPreencher({
                     <button
                       type="button"
                       onClick={() => naoTrabalho(p.produto_id, p.nome)}
-                      className="shrink-0 rounded-controle border border-borda-forte px-2.5 py-1.5 text-xs font-medium text-texto-suave hover:border-red-300 hover:bg-red-50 hover:text-urgente-texto dark:hover:border-red-800 dark:hover:bg-red-950"
+                      className="shrink-0 rounded-controle border border-borda-forte px-2.5 py-1.5 text-xs font-medium text-texto-suave hover:border-urgente-texto/40 hover:bg-urgente-fundo hover:text-urgente-texto"
                     >
                       <Icone nome="proibido" tamanho={13} className="mr-1" /> Não trabalho
                     </button>
@@ -633,7 +633,7 @@ export function CotarPreencher({
                 </div>
 
                 <div className="mt-3 flex items-center gap-2">
-                  <span className="text-sm text-zinc-400">R$</span>
+                  <span className="text-sm text-texto-fraco">R$</span>
                   <input
                     name={`preco_${p.produto_id}`}
                     inputMode="decimal"
@@ -655,8 +655,8 @@ export function CotarPreencher({
                     }}
                     className={`shrink-0 rounded-controle border px-3 py-2 text-xs font-medium ${
                       emFalta
-                        ? "border-amber-400 bg-amber-50 text-aviso-texto dark:bg-amber-950 dark:text-amber-300"
-                        : "border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        ? "border-aviso-texto/40 bg-aviso-fundo text-aviso-texto"
+                        : "border-borda-forte text-texto-suave hover:bg-superficie-suave"
                     }`}
                   >
                     {emFalta ? "✓ Em falta" : "Em falta"}
@@ -711,7 +711,7 @@ export function CotarPreencher({
                 {!emFalta && (
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-xs text-zinc-500">Preço por (embalagem)</label>
+                      <label className="text-xs text-texto-fraco">Preço por (embalagem)</label>
                       <select
                         value={emb[p.produto_id] ?? ""}
                         disabled={fechada}
@@ -730,7 +730,7 @@ export function CotarPreencher({
                       </select>
                     </div>
                     <div>
-                      <label className="text-xs text-zinc-500">Tamanho da embalagem</label>
+                      <label className="text-xs text-texto-fraco">Tamanho da embalagem</label>
                       <input
                         value={tam[p.produto_id] ?? ""}
                         disabled={fechada}
@@ -751,7 +751,7 @@ export function CotarPreencher({
                     <p className="text-xs font-semibold text-info-texto">
                       <Icone nome="alerta" tamanho={13} className="mr-1" /> Este item tem ICMS-ST
                     </p>
-                    <label className="mt-1.5 flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-200">
+                    <label className="mt-1.5 flex items-center gap-2 text-sm text-texto">
                       <input
                         type="checkbox"
                         checked={!!stInc[p.produto_id]}
@@ -764,7 +764,7 @@ export function CotarPreencher({
                       A ST já está inclusa no preço acima
                     </label>
                     <div className="mt-2">
-                      <label className="text-xs text-zinc-500">% de ST</label>
+                      <label className="text-xs text-texto-fraco">% de ST</label>
                       <div className="mt-1 flex items-center gap-1">
                         <input
                           inputMode="decimal"
@@ -777,10 +777,10 @@ export function CotarPreencher({
                           }}
                           className={`${campo} w-24 text-right`}
                         />
-                        <span className="text-sm text-zinc-400">%</span>
+                        <span className="text-sm text-texto-fraco">%</span>
                       </div>
                     </div>
-                    <p className="mt-1 text-mini text-zinc-400">
+                    <p className="mt-1 text-mini text-texto-fraco">
                       {stInc[p.produto_id]
                         ? "Já inclusa → usamos o preço como está."
                         : "Não inclusa → somamos a % ao preço para o custo real."}
@@ -791,7 +791,7 @@ export function CotarPreencher({
                 {/* Observação do item */}
                 {!emFalta && (
                   <div className="mt-2">
-                    <label className="text-xs text-zinc-500">Observação (opcional)</label>
+                    <label className="text-xs text-texto-fraco">Observação (opcional)</label>
                     <input
                       value={obs[p.produto_id] ?? ""}
                       disabled={fechada}
@@ -811,10 +811,10 @@ export function CotarPreencher({
                     {(extras[p.produto_id] ?? []).map((x, i) => (
                       <div
                         key={i}
-                        className="mt-2 rounded-controle border border-sky-200 bg-sky-50/50 p-2.5 dark:border-sky-900 dark:bg-sky-950/20"
+                        className="mt-2 rounded-controle border border-info-texto/40 bg-info-fundo/50 p-2.5"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-sky-800 dark:text-sky-300">
+                          <span className="text-xs font-semibold text-info-texto">
                             Outra marca / oferta {i + 1}
                           </span>
                           <button
@@ -834,7 +834,7 @@ export function CotarPreencher({
                         />
                         <div className="mt-2 grid grid-cols-2 gap-2">
                           <div className="flex items-center gap-1">
-                            <span className="text-sm text-zinc-400">R$</span>
+                            <span className="text-sm text-texto-fraco">R$</span>
                             <input
                               inputMode="decimal"
                               value={x.preco}
@@ -922,11 +922,11 @@ export function CotarPreencher({
 
           {/* Outros itens da cotação que ele ainda não fornece */}
           {!fechada && outrosDisponiveis.length > 0 && (
-            <div className="rounded-cartao border border-dashed border-orange-300 bg-orange-50/40 p-4 dark:border-orange-800 dark:bg-orange-950/10">
+            <div className="rounded-cartao border border-dashed border-orange-300 bg-orange-50/40 p-4">
               <h2 className="text-sm font-semibold text-texto">
                 Outros itens pedidos nesta cotação
               </h2>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-texto-fraco">
                 A loja também pediu estes itens (a outros fornecedores). Se você
                 trabalha com algum, clique em <b>Tenho / Cotar</b> — ele entra na
                 sua lista acima para você preço.
@@ -937,7 +937,7 @@ export function CotarPreencher({
                 placeholder="Buscar item..."
                 className={`${campo} mt-3 w-full`}
               />
-              <div className="mt-2 divide-y divide-zinc-200 dark:divide-zinc-800">
+              <div className="mt-2 divide-y divide-borda">
                 {outrosFiltrados.map((o) => (
                   <div
                     key={o.produto_id}
@@ -947,21 +947,21 @@ export function CotarPreencher({
                       <p className="truncate text-sm font-medium text-texto">
                         {o.nome}
                       </p>
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-xs text-texto-fraco">
                         {o.marca ? `${o.marca} · ` : ""}Qtd: {o.qtd} {o.unidade}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => incluirOutro(o.produto_id)}
-                      className="shrink-0 rounded-controle border border-orange-400 px-3 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-100 dark:text-orange-300 dark:hover:bg-orange-950"
+                      className="shrink-0 rounded-controle border border-orange-400 px-3 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-100"
                     >
                       + Tenho / Cotar
                     </button>
                   </div>
                 ))}
                 {outrosFiltrados.length === 0 && (
-                  <p className="py-2 text-xs text-zinc-400">Nenhum item encontrado.</p>
+                  <p className="py-2 text-xs text-texto-fraco">Nenhum item encontrado.</p>
                 )}
               </div>
             </div>
@@ -973,7 +973,7 @@ export function CotarPreencher({
               <h2 className="text-sm font-semibold text-texto">
                 <Icone nome="presente" tamanho={15} className="mr-1.5" /> Tem alguma promoção ou oferta?
               </h2>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-texto-fraco">
                 Se quiser oferecer algo além da lista (um combo, um item em
                 promoção), escreva aqui e, se quiser, mande uma foto.
               </p>
@@ -1024,7 +1024,7 @@ export function CotarPreencher({
               Condições do pedido
             </h2>
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs text-zinc-500">
+              <label className="text-xs text-texto-fraco">
                 Entrega prevista <span className="text-urgente-texto">* obrigatório</span>
                 <input
                   type="date"
@@ -1036,11 +1036,11 @@ export function CotarPreencher({
                     agendarSalvar();
                   }}
                   className={`${campo} mt-1 w-full ${
-                    !dados.prazo_entrega ? "border-red-300 dark:border-red-800" : ""
+                    !dados.prazo_entrega ? "border-urgente-texto/40" : ""
                   }`}
                 />
               </label>
-              <label className="text-xs text-zinc-500">
+              <label className="text-xs text-texto-fraco">
                 Pedido mínimo (R$)
                 <input
                   inputMode="decimal"
@@ -1055,7 +1055,7 @@ export function CotarPreencher({
                 />
               </label>
             </div>
-            <label className="mt-3 block text-xs text-zinc-500">
+            <label className="mt-3 block text-xs text-texto-fraco">
               Condição de pagamento
               <input
                 placeholder="Ex.: 28 dias, boleto"
@@ -1068,7 +1068,7 @@ export function CotarPreencher({
                 className={`${campo} mt-1 w-full`}
               />
             </label>
-            <label className="mt-3 block text-xs text-zinc-500">
+            <label className="mt-3 block text-xs text-texto-fraco">
               Observações gerais
               <textarea
                 rows={2}
@@ -1088,7 +1088,7 @@ export function CotarPreencher({
       {!fechada && (
         <div className="fixed inset-x-0 bottom-0 border-t border-borda bg-painel-cartao p-4">
           <div className="mx-auto max-w-xl">
-            <p className="mb-1 text-center text-xs text-zinc-400">
+            <p className="mb-1 text-center text-xs text-texto-fraco">
               {salvo === "salvando"
                 ? "Salvando rascunho..."
                 : salvo === "ok"

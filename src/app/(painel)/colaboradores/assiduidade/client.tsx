@@ -18,7 +18,7 @@ export function LancarTrimestre({ trimestre }: { trimestre: string }) {
           const r = await lancarPremioTrimestre(trimestre);
           setMsg(r.ok ? (r.n ? `${r.n} pessoa(s), ${brl(r.total)}, no acerto da semana de ${r.segunda.slice(8, 10)}/${r.segunda.slice(5, 7)}.` : "Ninguém a receber (ou já foi lançado).") : r.erro);
         }}
-        className="min-h-10 rounded-controle bg-emerald-600 px-4 text-sm font-semibold text-white"
+        className="btn-principal"
       >
         Lançar no acerto da semana
       </BotaoAcao>

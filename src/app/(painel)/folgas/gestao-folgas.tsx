@@ -79,7 +79,7 @@ export function GestaoFolgas({
       </div>
 
       {aviso && (
-        <div role="status" className={`mb-3 rounded-controle border px-3 py-2 text-sm ${aviso.ok ? "border-emerald-500/40 bg-emerald-500/10 text-ok-texto dark:text-emerald-300" : "border-red-500/40 bg-red-500/10 text-urgente-texto dark:text-red-300"}`}>
+        <div role="status" className={`mb-3 rounded-controle border px-3 py-2 text-sm ${aviso.ok ? "border-ok-texto/40 bg-ok-fundo text-ok-texto" : "border-urgente-texto/40 bg-urgente-fundo text-urgente-texto"}`}>
           {aviso.txt}
         </div>
       )}
@@ -89,7 +89,7 @@ export function GestaoFolgas({
           <button
             key={k}
             onClick={() => { setAba(k); setAviso(null); }}
-            className={`rounded-controle px-3 py-2 text-sm font-medium ${aba === k ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : "border border-borda-forte text-texto-suave  "}`}
+            className={`rounded-controle px-3 py-2 text-sm font-medium ${aba === k ? "bg-texto text-fundo" : "border border-borda-forte text-texto-suave  "}`}
           >
             {r}
           </button>
@@ -131,7 +131,7 @@ function AbaPedidos({ equipe, pedidos, byId, limites, ajustes, bloqueios, hojeIs
     <div className="space-y-3">
       <button
         onClick={() => setLancar((v) => !v)}
-        className="rounded-controle bg-amber-500 px-3 py-2 text-sm font-bold text-white"
+        className="btn-principal"
       >
         {lancar ? "Fechar" : "+ Lançar folga direto"}
       </button>
@@ -156,7 +156,7 @@ function AbaPedidos({ equipe, pedidos, byId, limites, ajustes, bloqueios, hojeIs
         const atras = difDias(hojeIso, p.data) < DIAS_ANTECEDENCIA;
         const doisTurnos = gruposDe(f).length > 1;
         return (
-          <div key={p.id} className={`${card}  ${estoura ? "border-red-500/50" : ""}`}>
+          <div key={p.id} className={`${card}  ${estoura ? "border-urgente-texto/40" : ""}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="font-bold">{f.nome} <span className="font-normal text-texto-fraco">· {f.vinculo}</span></div>
@@ -166,7 +166,7 @@ function AbaPedidos({ equipe, pedidos, byId, limites, ajustes, bloqueios, hojeIs
                 <div className="mt-1 font-semibold">
                   {DIAS[dow(p.data)]}, {fmtData(p.data)}
                   {p.grupo_alvo && doisTurnos ? ` · turno ${TURNO[p.grupo_alvo] || ""}` : ""}
-                  {!p.grupo_alvo && doisTurnos ? <span className="text-amber-500"> · dia inteiro</span> : ""}
+                  {!p.grupo_alvo && doisTurnos ? <span className="text-aviso-texto"> · dia inteiro</span> : ""}
                 </div>
                 {p.motivo && <p className="mt-1 text-sm text-texto-suave">{p.motivo}</p>}
                 {/* Quando a pessoa pediu. Num pedido esperando resposta, o
@@ -186,22 +186,22 @@ function AbaPedidos({ equipe, pedidos, byId, limites, ajustes, bloqueios, hojeIs
                   {lim === null ? "Grupo sem operação nesse dia" : `${aprov} de ${lim} já aprovada(s) em ${GRUPOS[gApertado].nome.toLowerCase()}`}
                   {estoura ? " · aprovar aqui passa do limite" : ""}
                 </p>
-                {conc > 1 && <p className="mt-1 text-xs font-bold text-amber-500">{conc} pessoas do mesmo grupo pediram esse dia</p>}
+                {conc > 1 && <p className="mt-1 text-xs font-bold text-aviso-texto">{conc} pessoas do mesmo grupo pediram esse dia</p>}
                 {f.gerente && semGerente(p.data, equipe, pedidos) && <p className="mt-1 text-xs font-bold text-urgente-texto">A casa fica sem nenhum gerente nesse dia</p>}
-                {atras && <p className="mt-1 text-xs text-amber-500">Fora do prazo de {DIAS_ANTECEDENCIA} dias</p>}
+                {atras && <p className="mt-1 text-xs text-aviso-texto">Fora do prazo de {DIAS_ANTECEDENCIA} dias</p>}
               </div>
               <div className="flex flex-col items-end gap-2">
                 <div className="flex gap-2">
                   <button
                     disabled={proc}
                     onClick={() => run(() => decidirPedido(p.id, true))}
-                    className={`rounded-controle px-3 py-1.5 text-sm font-bold text-white ${estoura ? "bg-red-600" : "bg-emerald-600"}`}
+                    className={estoura ? "btn-principal btn-perigo" : "btn-grafite"}
                   >
                     {estoura ? "Aprovar mesmo assim" : "Aprovar"}
                   </button>
                   <button
                     onClick={() => { setNegando(negando === p.id ? null : p.id); setMotivoNeg(""); }}
-                    className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm font-medium"
+                    className="btn-mini"
                   >
                     Negar
                   </button>
@@ -220,7 +220,7 @@ function AbaPedidos({ equipe, pedidos, byId, limites, ajustes, bloqueios, hojeIs
                 <button
                   disabled={proc}
                   onClick={() => run(() => decidirPedido(p.id, false, motivoNeg), undefined)}
-                  className="rounded-controle bg-red-600 px-3 py-2 text-sm font-bold text-white"
+                  className="btn-principal btn-perigo"
                 >
                   Confirmar negativa
                 </button>
@@ -287,7 +287,7 @@ function CalendarioAprovadas({ pedidos, byId, bloqueios, hojeIso, proc, run }: {
     celulas.push(
       <div key={data} className="min-h-[64px] rounded-controle border border-borda p-1">
         <div className="flex items-center justify-between text-xs font-semibold text-texto-suave">
-          {d}{trav && <span className="h-2 w-2 rounded-full bg-red-500" title={trav} />}
+          {d}{trav && <span className="h-2 w-2 rounded-full bg-urgente-solido" title={trav} />}
         </div>
         <div className="mt-0.5 flex flex-col gap-0.5">
           {doDia.map((p) => {
@@ -362,7 +362,7 @@ function FormLancar({ equipe, pedidos, byId, limites, ajustes, proc, run, onDone
   }
 
   return (
-    <div className={`${card} border-amber-500/40`}>
+    <div className={`${card} border-aviso-texto/40`}>
       <h2 className="font-bold">Lançar folga direto</h2>
       <p className="text-sm text-texto-suave">Para quando a pessoa pede pessoalmente ou no WhatsApp. Entra já aprovada.</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -380,9 +380,9 @@ function FormLancar({ equipe, pedidos, byId, limites, ajustes, proc, run, onDone
       </div>
       {grupos.length > 1 && (
         <div className="mt-2 flex flex-wrap gap-2">
-          <button onClick={() => setTurno("")} className={`rounded-controle px-3 py-1.5 text-sm ${turno === "" ? "bg-blue-600 text-white" : "border border-borda-forte"}`}>Dia inteiro</button>
+          <button onClick={() => setTurno("")} className={`rounded-controle px-3 py-1.5 text-sm ${turno === "" ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte"}`}>Dia inteiro</button>
           {grupos.map((g) => (
-            <button key={g} onClick={() => setTurno(g)} className={`rounded-controle px-3 py-1.5 text-sm ${turno === g ? "bg-blue-600 text-white" : "border border-borda-forte"}`}>
+            <button key={g} onClick={() => setTurno(g)} className={`rounded-controle px-3 py-1.5 text-sm ${turno === g ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte"}`}>
               {GRUPOS[g].nome} ({TURNO[g]})
             </button>
           ))}
@@ -391,7 +391,7 @@ function FormLancar({ equipe, pedidos, byId, limites, ajustes, proc, run, onDone
       <input aria-label="Motivo ou observação" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo ou observação" className="campo mt-2 w-full" />
       {info && <p className="mt-2 text-xs text-texto-suave">{info}</p>}
       <div className="mt-3 flex gap-2">
-        <button disabled={proc || !pid || !data} onClick={salvar} className="rounded-controle bg-zinc-900 px-3 py-2 text-sm font-bold text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900">Lançar folga aprovada</button>
+        <button disabled={proc || !pid || !data} onClick={salvar} className="btn-principal">Lançar folga aprovada</button>
         <button onClick={onDone} className="rounded-controle border border-borda-forte px-3 py-2 text-sm">Cancelar</button>
       </div>
     </div>
@@ -418,8 +418,8 @@ function AbaCalendario({ pedidos, byId, limites, ajustes, bloqueios, hojeIso, pr
   for (let i = 0; i < primeiro; i++) celulas.push(<div key={`v${i}`} />);
   for (let d = 1; d <= total; d++) {
     const data = iso(ano, mes, d);
-    let cor = "bg-emerald-500", rot: string[] = [], abertos = 0, pior = "livre";
-    if (bloqueios[data]) { cor = "bg-zinc-400"; rot = ["Travado"]; }
+    let cor = "bg-ok-texto", rot: string[] = [], abertos = 0, pior = "livre";
+    if (bloqueios[data]) { cor = "bg-texto-fraco"; rot = ["Travado"]; }
     else {
       for (const g of GRUPO_KEYS) {
         const lim = limiteDe(data, g, limites, ajustes);
@@ -429,14 +429,14 @@ function AbaCalendario({ pedidos, byId, limites, ajustes, bloqueios, hojeIso, pr
         if (sobra <= 1) rot.push(`${GRUPOS[g].curto} ${sobra}`);
         if (sobra <= 0) pior = "cheio"; else if (sobra === 1 && pior !== "cheio") pior = "apertado";
       }
-      if (!abertos) { cor = "bg-zinc-400"; rot = ["Fechado"]; }
-      else { cor = pior === "cheio" ? "bg-red-500" : pior === "apertado" ? "bg-amber-500" : "bg-emerald-500"; if (!rot.length) rot = ["Livre"]; }
+      if (!abertos) { cor = "bg-texto-fraco"; rot = ["Fechado"]; }
+      else { cor = pior === "cheio" ? "bg-urgente-solido" : pior === "apertado" ? "bg-aviso-texto" : "bg-ok-texto"; if (!rot.length) rot = ["Livre"]; }
     }
     celulas.push(
       <button
         key={data}
         onClick={() => setSel(data)}
-        className={`flex min-h-[58px] flex-col rounded-controle border p-1 text-left ${sel === data ? "border-blue-500 ring-1 ring-blue-500" : "border-borda"}`}
+        className={`flex min-h-[58px] flex-col rounded-controle border p-1 text-left ${sel === data ? "border-info-texto/40 ring-1 ring-info-texto/40" : "border-borda"}`}
       >
         <span className="flex items-center justify-between text-sm font-semibold">
           {d}<span className={`h-2.5 w-2.5 rounded-full ${cor}`} />
@@ -464,7 +464,7 @@ function AbaCalendario({ pedidos, byId, limites, ajustes, bloqueios, hojeIso, pr
       </div>
 
       {sel && (
-        <div className={`${card} border-blue-500/30`}>
+        <div className={`${card} border-info-texto/40`}>
           <div className="flex items-center justify-between">
             <h2 className="font-bold">{DIAS[dow(sel)]}, {fmtData(sel)}</h2>
             <button onClick={() => setSel(null)} className="btn-mini">Fechar</button>
@@ -524,7 +524,7 @@ function AbaCalendario({ pedidos, byId, limites, ajustes, bloqueios, hojeIso, pr
             ) : (
               <div className="flex flex-wrap gap-2">
                 <input aria-label="Motivo da trava (ex.: Kerb, evento)" value={motivoTrava} onChange={(e) => setMotivoTrava(e.target.value)} placeholder="Motivo da trava (ex.: Kerb, evento)" className="campo min-w-[200px] flex-1" />
-                <button disabled={proc} onClick={() => run(() => travarData(sel, motivoTrava))} className="rounded-controle bg-zinc-900 px-3 py-2 text-sm font-bold text-white dark:bg-zinc-100 dark:text-zinc-900">Travar data</button>
+                <button disabled={proc} onClick={() => run(() => travarData(sel, motivoTrava))} className="btn-principal">Travar data</button>
               </div>
             )}
             <p className="mt-2 text-xs text-texto-suave">Travar só impede o pedido pelo app — você continua podendo lançar folga direto.</p>
@@ -585,7 +585,7 @@ function AbaLimites({ limites, proc, run }: { limites: Limites; proc: boolean; r
           </tbody>
         </table>
       </div>
-      <button disabled={proc} onClick={salvar} className="mt-3 rounded-controle bg-zinc-900 px-3 py-2 text-sm font-bold text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900">Salvar limites padrão</button>
+      <button disabled={proc} onClick={salvar} className="btn-principal mt-3">Salvar limites padrão</button>
       <p className="mt-2 text-xs text-texto-suave"><b>Em branco</b> = o grupo não trabalha nesse dia (nem aparece pra quem é do grupo). <b>Zero</b> = trabalha, mas sem vaga de folga (a pessoa vê &quot;Sem vaga&quot; e ainda pode pedir).</p>
     </div>
   );

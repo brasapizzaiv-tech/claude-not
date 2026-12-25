@@ -17,7 +17,7 @@ export type ItemRow = {
 };
 
 const input =
-  "w-full rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "w-full rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
 const num = (s: string) => (s.trim() === "" ? null : Math.max(0, Math.floor(Number(s))) || null);
 const str = (n: number | null) => (n == null ? "" : String(n));
 
@@ -87,7 +87,7 @@ export function ItensClient({ categorias, itens }: { categorias: CatRow[]; itens
 
   return (
     <div className="space-y-6">
-      {msg && <div role="status" className="rounded-controle bg-green-50 px-3 py-2 text-sm text-ok-texto dark:bg-green-950 dark:text-green-300">{msg}</div>}
+      {msg && <div role="status" className="rounded-controle bg-ok-fundo px-3 py-2 text-sm text-ok-texto">{msg}</div>}
 
       {/* Categorias */}
       <details className="cartao p-4">
@@ -106,13 +106,13 @@ export function ItensClient({ categorias, itens }: { categorias: CatRow[]; itens
           })}
           <div className="flex items-center gap-2">
             <input aria-label="Nova categoria" value={novaCat} onChange={(e) => setNovaCat(e.target.value)} placeholder="Nova categoria" className={input} />
-            <button onClick={criarCat} disabled={!novaCat.trim() || salvando} className="rounded-controle bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900">＋</button>
+            <button onClick={criarCat} disabled={!novaCat.trim() || salvando} className="btn-secundario">＋</button>
           </div>
         </div>
       </details>
 
       {/* Novo item */}
-      <div className="rounded-cartao border border-orange-200 bg-orange-50/40 p-4 dark:border-orange-900 dark:bg-orange-950/10">
+      <div className="rounded-cartao border border-orange-200 bg-orange-50/40 p-4">
         <p className="mb-2 font-semibold text-texto">＋ Novo item</p>
         <div className="grid gap-2 sm:grid-cols-[2fr_1.5fr_repeat(3,minmax(0,1fr))_auto]">
           <input aria-label="Nome (ex.: Base Feijão)" value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} placeholder="Nome (ex.: Base Feijão)" className={input} />

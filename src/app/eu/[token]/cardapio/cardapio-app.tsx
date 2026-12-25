@@ -177,10 +177,10 @@ export function CardapioApp({
 
   const irPara = (v: string) => router.push(`/eu/${token}/cardapio?dia=${v}`);
   const abaCls = (a: Aba) =>
-    `flex-1 rounded-cartao py-3 text-base font-bold ${aba === a ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "bg-painel-cartao text-texto-suave  "}`;
+    `flex-1 rounded-cartao py-3 text-base font-bold ${aba === a ? "bg-texto text-fundo" : "bg-painel-cartao text-texto-suave  "}`;
   const chip = (on: boolean) =>
-    `rounded-full border px-4 py-2.5 text-base font-medium ${on ? "border-green-600 bg-texto text-fundo" : "border-borda-forte bg-painel-cartao text-texto-suave   "}`;
-  const input = "h-12 w-full rounded-cartao border border-borda-forte bg-white px-3 text-base text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+    `rounded-full border px-4 py-2.5 text-base font-medium ${on ? "border-ok-texto bg-texto text-fundo" : "border-borda-forte bg-painel-cartao text-texto-suave   "}`;
+  const input = "h-12 w-full rounded-cartao border border-borda-forte bg-painel-cartao px-3 text-base text-texto focus:border-orange-500";
 
   return (
     <div>
@@ -196,8 +196,8 @@ export function CardapioApp({
 
       {/* status */}
       <div className="mt-3 cartao p-3 text-center">
-        {status === "publicado" && <p className="text-base font-bold text-ok-texto dark:text-green-400">● Publicado</p>}
-        {status === "alterado" && <p className="text-base font-bold text-aviso-texto dark:text-amber-300">● Publicado — com alterações não publicadas</p>}
+        {status === "publicado" && <p className="text-base font-bold text-ok-texto">● Publicado</p>}
+        {status === "alterado" && <p className="text-base font-bold text-aviso-texto">● Publicado — com alterações não publicadas</p>}
         {status === "rascunho" && <p className="text-base font-bold text-texto-suave">○ Rascunho (não está no site)</p>}
         {status === "vazio" && <p className="text-base font-bold text-texto-fraco">○ Ainda sem cardápio</p>}
         {cardapio?.publicado_em && <p className="mt-0.5 text-xs text-texto-fraco">publicado por {cardapio.publicado_por ?? "?"} em {quando(cardapio.publicado_em)}</p>}
@@ -280,10 +280,10 @@ export function CardapioApp({
                         key={s.id}
                         type="button"
                         onClick={() => addItem(g, s.nome)}
-                        className={`flex w-full flex-col items-start gap-0.5 rounded-cartao border px-3 py-2 text-left ${recente ? "border-amber-400 bg-amber-50 dark:border-amber-600 dark:bg-amber-950/40" : "border-orange-200 bg-orange-50 dark:border-orange-800 dark:bg-orange-950/30"}`}
+                        className={`flex w-full flex-col items-start gap-0.5 rounded-cartao border px-3 py-2 text-left ${recente ? "border-aviso-texto/40 bg-aviso-fundo" : "border-orange-200 bg-orange-50"}`}
                       >
-                        <span className={`text-base font-medium ${recente ? "text-amber-900 dark:text-amber-100" : "text-orange-900 dark:text-orange-100"}`}>+ {s.nome}</span>
-                        <span className={`text-xs leading-tight ${recente ? "text-aviso-texto dark:text-amber-300" : "text-texto-suave"}`}>{rotuloEstat(e)}</span>
+                        <span className={`text-base font-medium ${recente ? "text-aviso-texto" : "text-orange-900"}`}>+ {s.nome}</span>
+                        <span className={`text-xs leading-tight ${recente ? "text-aviso-texto" : "text-texto-suave"}`}>{rotuloEstat(e)}</span>
                       </button>
                     );
                   })}

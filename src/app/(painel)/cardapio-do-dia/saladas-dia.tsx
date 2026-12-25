@@ -74,7 +74,7 @@ export function SaladasDoDia({ dia, dow, base, marcadas, padrao }: { dia: string
 
   const chip = (on: boolean) =>
     `rounded-full border px-3 py-1.5 text-sm font-medium transition ${
-      on ? "border-green-600 bg-texto text-fundo" : "border-borda-forte bg-painel-cartao text-texto-suave hover:border-zinc-400   "
+      on ? "border-ok-texto bg-texto text-fundo" : "border-borda-forte bg-painel-cartao text-texto-suave hover:border-borda-forte   "
     }`;
 
   return (
@@ -143,7 +143,7 @@ export function SaladasDoDia({ dia, dow, base, marcadas, padrao }: { dia: string
             Adicionar
           </button>
           <div className="flex-1" />
-          <button type="button" onClick={salvarPadrao} disabled={proc || !sujo} className="rounded-controle border border-green-600 px-3 py-2 text-sm font-semibold text-ok-texto disabled:opacity-40 dark:text-green-400">
+          <button type="button" onClick={salvarPadrao} disabled={proc || !sujo} className="rounded-controle border border-ok-texto px-3 py-2 text-sm font-semibold text-ok-texto disabled:opacity-40">
             Gravar como padrão de {DIA_NOME[dow]}
           </button>
           <button type="button" onClick={salvar} disabled={proc || !sujo} className="btn-principal min-h-11 px-4 text-sm">

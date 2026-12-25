@@ -13,8 +13,8 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 
 function Moldura({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 p-6 dark:bg-zinc-950">
-      <div className="w-full max-w-sm rounded-cartao border border-zinc-200 bg-white p-6 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="flex min-h-screen items-center justify-center bg-superficie-suave p-6">
+      <div className="w-full max-w-sm rounded-cartao border border-borda bg-painel-cartao p-6 text-center shadow-sm">
         {children}
       </div>
     </div>
@@ -34,8 +34,8 @@ export default async function FolgaTokenPage({ params }: { params: Promise<{ tok
   if (!eu || !eu.ativo) {
     return (
       <Moldura>
-        <h1 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">Link inválido</h1>
-        <p className="mt-2 text-sm text-zinc-500">Peça um novo link ao responsável.</p>
+        <h1 className="text-lg font-bold text-texto">Link inválido</h1>
+        <p className="mt-2 text-sm text-texto-fraco">Peça um novo link ao responsável.</p>
       </Moldura>
     );
   }

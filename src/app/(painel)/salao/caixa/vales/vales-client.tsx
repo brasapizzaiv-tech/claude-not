@@ -101,7 +101,7 @@ export function ValesClient({ vales, formas, caixaAberto, buscaInicial }: { vale
         >
           <Icone nome="presente" tamanho={16} /> Vender vale-presente
         </button>
-        {!caixaAberto && <span className="text-xs text-aviso-texto dark:text-amber-300">Abra o caixa pra vender (o dinheiro entra no caixa do dia).</span>}
+        {!caixaAberto && <span className="text-xs text-aviso-texto">Abra o caixa pra vender (o dinheiro entra no caixa do dia).</span>}
         <input aria-label="Buscar por código, nome, telefone ou item" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por código, nome, telefone ou item" className={`${campo} ml-auto w-full sm:w-72`} />
         <label className="flex min-h-11 items-center gap-2 text-sm text-texto-suave">
           <input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Mostrar usados, vencidos e cancelados
@@ -197,7 +197,7 @@ function Detalhe({ v, hoje, doLote, onEntregar }: { v: ValeLinha; hoje: string; 
         {v.telefone && <p>WhatsApp {v.telefone}</p>}
         {v.mensagem && <p role="status" className="italic sm:col-span-2">“{v.mensagem}”</p>}
         {v.status === "cancelado" && <p className="text-urgente-texto sm:col-span-2">Cancelado: {v.canceladoMotivo}</p>}
-        {ativo && v.validade < hoje && <p className="text-aviso-texto dark:text-amber-300 sm:col-span-2">Venceu em {dataBR(v.validade)}. Prorrogue pra aceitar no caixa.</p>}
+        {ativo && v.validade < hoje && <p className="text-aviso-texto sm:col-span-2">Venceu em {dataBR(v.validade)}. Prorrogue pra aceitar no caixa.</p>}
       </div>
       {v.usos.length > 0 && (
         <ul className="space-y-1">
@@ -384,7 +384,7 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
         <label className="mt-3 block text-xs text-texto-suave">Como o cliente pagou</label>
         <div className="mt-1 flex flex-wrap gap-2">
           {formas.map((f) => (
-            <button key={f.nome} type="button" aria-pressed={!cortesia && forma === f.nome} onClick={() => { setForma(f.nome); setCortesia(false); setErro(null); }} className={`min-h-11 rounded-controle border px-3 text-sm font-semibold ${!cortesia && forma === f.nome ? "border-emerald-500 bg-emerald-500/10 text-ok-texto dark:text-emerald-300" : "border-borda-forte text-texto-suave"}`}>
+            <button key={f.nome} type="button" aria-pressed={!cortesia && forma === f.nome} onClick={() => { setForma(f.nome); setCortesia(false); setErro(null); }} className={`min-h-11 rounded-controle border px-3 text-sm font-semibold ${!cortesia && forma === f.nome ? "border-ok-texto/40 bg-ok-fundo text-ok-texto" : "border-borda-forte text-texto-suave"}`}>
               {f.nome}
             </button>
           ))}
@@ -418,7 +418,7 @@ function VenderVale({ formas, onFechar, onVendido }: { formas: FormaOpcao[]; onF
               aoTerminar={() => { if (vendido.current) onVendido(cartoes(vendido.current)); }}
             />
           ) : (
-            <BotaoAcao aoClicar={vender} disabled={!pronto} className="flex min-h-12 w-full items-center justify-center rounded-controle bg-emerald-600 px-4 text-base font-bold text-white disabled:opacity-40">
+            <BotaoAcao aoClicar={vender} disabled={!pronto} className="btn-principal w-full">
               {falta ?? (cortesia
                 ? (varios
                   ? (semValor ? `Dar os ${n} vales deste item como cortesia` : `Dar os ${n} vales de ${brl(v)} como cortesia`)

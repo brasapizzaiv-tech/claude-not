@@ -619,8 +619,8 @@ export function CompararClient({
         </p>
       )}
       {travada && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-cartao border border-green-300 bg-green-50 p-4 dark:border-green-900 dark:bg-green-950/30">
-          <p className="text-sm font-medium text-green-800 dark:text-green-300">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-cartao border border-ok-texto/40 bg-ok-fundo p-4">
+          <p className="text-sm font-medium text-ok-texto">
             <Icone nome="cadeado" tamanho={15} className="mr-1.5" /> Esta cotação já gerou pedidos e está travada — os pedidos e
             conferências ficam salvos e não podem ser sobrescritos.
           </p>
@@ -634,7 +634,7 @@ export function CompararClient({
             <button
               onClick={() => startSave(async () => { await novaCotacaoDosFaltantes(cotacaoId); })}
               disabled={salvando}
-              className="rounded-controle border border-green-500 px-4 py-2 text-sm font-medium text-ok-texto hover:bg-green-100 disabled:opacity-60 dark:text-green-300 dark:hover:bg-green-900/40"
+              className="rounded-controle border border-ok-texto/40 px-4 py-2 text-sm font-medium text-ok-texto hover:bg-ok-fundo disabled:opacity-60"
             >
               Nova cotação com os itens que faltam
             </button>
@@ -653,7 +653,7 @@ export function CompararClient({
           <p className="text-xs text-texto-fraco">Comparado à última compra</p>
           {resumo.comHist > 0 ? (
             <>
-              <p className={`mt-1 font-numero text-2xl font-semibold tracking-apertada ${resumo.diferenca > 0.005 ? "text-urgente-texto dark:text-red-400" : "text-ok-texto dark:text-emerald-400"}`}>
+              <p className={`mt-1 font-numero text-2xl font-semibold tracking-apertada ${resumo.diferenca > 0.005 ? "text-urgente-texto" : "text-ok-texto"}`}>
                 {resumo.diferenca > 0.005 ? "+" : resumo.diferenca < -0.005 ? "−" : ""}{moeda(Math.abs(resumo.diferenca))}
                 {resumo.pct != null && <span className="ml-1.5 text-base">({pct(resumo.pct)})</span>}
               </p>
@@ -673,7 +673,7 @@ export function CompararClient({
         </div>
         <div className="rounded-cartao bg-painel-cartao p-4">
           <p className="text-xs text-texto-fraco">Falta escolher</p>
-          <p className={`mt-1 font-numero text-2xl font-semibold tracking-apertada ${semEscolha > 0 ? "text-aviso-texto dark:text-amber-400" : "text-texto"}`}>{semEscolha}</p>
+          <p className={`mt-1 font-numero text-2xl font-semibold tracking-apertada ${semEscolha > 0 ? "text-aviso-texto" : "text-texto"}`}>{semEscolha}</p>
           <p className="text-xs text-texto-suave">
             {semEscolha > 0 ? <button onClick={() => setFiltro("sem_escolha")} className="link">ver quais</button> : "tudo escolhido"}
             {conf.size > 0 && <> · {conf.size} conferidos</>}
@@ -802,7 +802,7 @@ export function CompararClient({
                     <div className="mt-1 flex flex-wrap items-center justify-end gap-1">
                       {!travada && (diferencaPedido(f.id)?.total ?? 0) > 0 ? (
                         <>
-                          <span className="rounded bg-green-100 px-1.5 py-0.5 text-mini font-semibold text-ok-texto dark:bg-green-950 dark:text-green-300">
+                          <span className="rounded bg-ok-fundo px-1.5 py-0.5 text-mini font-semibold text-ok-texto">
                             ✓ gerado
                           </span>
                           <button
@@ -816,7 +816,7 @@ export function CompararClient({
                         </>
                       ) : gerados.has(f.id) ? (
                         <>
-                          <span className="rounded bg-green-100 px-1.5 py-0.5 text-mini font-semibold text-ok-texto dark:bg-green-950 dark:text-green-300">
+                          <span className="rounded bg-ok-fundo px-1.5 py-0.5 text-mini font-semibold text-ok-texto">
                             ✓ gerado
                           </span>
                           <a
@@ -824,7 +824,7 @@ export function CompararClient({
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Enviar este pedido pelo WhatsApp"
-                            className="rounded bg-texto px-2 py-0.5 text-mini font-semibold text-fundo hover:opacity-90"
+                            className="btn-grafite"
                           >
                             <Icone nome="mandar" tamanho={13} className="mr-1" /> Enviar
                           </a>
@@ -880,7 +880,7 @@ export function CompararClient({
                   // Só em produto cadastrado com vários tamanhos: em carne o fornecedor
                   // cobra por kg e escreve o tamanho da CAIXA ("10kg") — dividir mentiria.
                   const mostrarKg = !!p.porTamanho && colunas.some((f) => { const t = lerTamanho(p.precos[f.id]?.tam ?? null); return !!t && Math.abs(t.v - 1) > 0.0001; });
-                  const rowBg = conferido ? "bg-emerald-50 dark:bg-emerald-950/30" : "bg-painel-cartao";
+                  const rowBg = conferido ? "bg-ok-fundo" : "bg-painel-cartao";
                   return (
                   <tr
                     key={p.produto_id}
@@ -897,8 +897,8 @@ export function CompararClient({
                           aria-label={conferido ? `Desmarcar ${p.nome}` : `Marcar ${p.nome} como conferido`}
                           className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs ${
                             conferido
-                              ? "border-emerald-600 bg-emerald-600 text-white"
-                              : "border-zinc-400 text-transparent hover:border-emerald-500 dark:border-zinc-500"
+                              ? "border-ok-texto bg-ok-texto text-painel-cartao"
+                              : "border-borda-forte text-transparent hover:border-ok-texto/40"
                           }`}
                         >
                           ✓
@@ -942,7 +942,7 @@ export function CompararClient({
                         <>
                           <div className="text-sm font-semibold text-texto">{moeda(l.total)}</div>
                           {l.delta != null && Math.abs(l.delta) >= 0.005 ? (
-                            <div className={`whitespace-nowrap text-mini font-semibold ${l.delta > 0 ? "text-urgente-texto dark:text-red-400" : "text-ok-texto dark:text-emerald-400"}`} title="Preço escolhido comparado à última compra">
+                            <div className={`whitespace-nowrap text-mini font-semibold ${l.delta > 0 ? "text-urgente-texto" : "text-ok-texto"}`} title="Preço escolhido comparado à última compra">
                               {l.delta > 0 ? "↑" : "↓"} {pct(l.delta)} vs última
                             </div>
                           ) : l.delta != null ? (
@@ -950,7 +950,7 @@ export function CompararClient({
                           ) : null}
                         </>
                       ) : (
-                        <span className="text-mini text-aviso-texto dark:text-amber-400">sem escolha</span>
+                        <span className="text-mini text-aviso-texto">sem escolha</span>
                       )}
                     </td>
                     {colunas.map((f) => {
@@ -967,7 +967,7 @@ export function CompararClient({
                       }
                       if (!cel.disp || cel.preco == null) {
                         return (
-                          <td key={f.id} className="px-3 py-2 text-right text-xs text-aviso-texto dark:text-amber-400">
+                          <td key={f.id} className="px-3 py-2 text-right text-xs text-aviso-texto">
                             em falta
                           </td>
                         );
@@ -992,8 +992,8 @@ export function CompararClient({
                                 aria-label={`Quantidade de ${p.nome} com ${f.nome}`}
                                 className={`w-14 rounded border px-1 py-0.5 text-right text-sm ${
                                   (divisao[p.produto_id]?.[f.id] ?? 0) > 0
-                                    ? "border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-200"
-                                    : "border-borda-forte dark:bg-zinc-950"
+                                    ? "border-orange-500 bg-orange-50 text-orange-700"
+                                    : "border-borda-forte bg-painel-cartao"
                                 }`}
                               />
                             </div>
@@ -1005,7 +1005,7 @@ export function CompararClient({
                                   escolhido && ofSel === "main"
                                     ? "bg-orange-500 font-semibold text-marca-sobre-primaria"
                                     : melhor
-                                      ? "font-semibold text-ok-texto ring-1 ring-inset ring-emerald-500/60 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+                                      ? "font-semibold text-ok-texto ring-1 ring-inset ring-ok-texto/40 hover:bg-ok-fundo"
                                       : "text-texto-suave hover:bg-superficie-suave"
                                 }`}
                                 title={detalhe || (melhor ? "Mais barato" : "")}
@@ -1016,15 +1016,15 @@ export function CompararClient({
                                   if (!k) return null;
                                   const melhorKg = menorKg != null && Math.abs(k.v - menorKg) < 0.0001;
                                   return (
-                                    <span className={`block text-mini font-normal ${escolhido && ofSel === "main" ? "text-white/80" : melhorKg ? "font-semibold text-ok-texto dark:text-emerald-300" : "text-texto-fraco"}`}>
+                                    <span className={`block text-mini font-normal ${escolhido && ofSel === "main" ? "opacity-80" : melhorKg ? "font-semibold text-ok-texto" : "text-texto-fraco"}`}>
                                       {moeda(k.v)}/{k.medida}{melhorKg ? " · melhor por " + k.medida : ""}
                                     </span>
                                   );
                                 })()}
                                 {acima >= 0.005 ? (
-                                  <span className={`block text-mini font-normal ${escolhido && ofSel === "main" ? "text-white/80" : "text-texto-fraco"}`}>+{(acima * 100).toFixed(0)}%</span>
+                                  <span className={`block text-mini font-normal ${escolhido && ofSel === "main" ? "opacity-80" : "text-texto-fraco"}`}>+{(acima * 100).toFixed(0)}%</span>
                                 ) : melhor ? (
-                                  <span className={`block text-mini font-normal ${escolhido && ofSel === "main" ? "text-white/80" : ""}`}>mais barato</span>
+                                  <span className={`block text-mini font-normal ${escolhido && ofSel === "main" ? "opacity-80" : ""}`}>mais barato</span>
                                 ) : null}
                               </button>
                               {cel.extras.map((ex) => (
@@ -1071,7 +1071,7 @@ export function CompararClient({
             ))}
           </tbody>
           <tfoot>
-            <tr className="border-t-2 border-borda font-semibold dark:border-borda-forte">
+            <tr className="border-t-2 border-borda font-semibold">
               <td
                 className="sticky bottom-0 left-0 z-30 bg-superficie-suave px-3 py-3 text-texto-suave"
                 colSpan={3}

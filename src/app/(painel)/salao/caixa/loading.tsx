@@ -33,7 +33,7 @@ export default function Loading() {
       </div>
 
       {/* Barra do resumo (fechada, como fica de verdade) */}
-      <div className="mb-4 rounded-cartao border border-zinc-200 p-4 dark:border-zinc-800">
+      <div className="mb-4 rounded-cartao border border-borda p-4">
         <div className="flex items-center justify-between">
           <Bloco className="h-4 w-48" />
           <Bloco className="h-4 w-24" />
@@ -46,7 +46,7 @@ export default function Loading() {
       {/* Lista de comandas abertas */}
       <div className="space-y-2.5">
         {[...Array(6)].map((_, i) => (
-          <div key={i} className="rounded-controle border border-zinc-200 p-3.5 dark:border-zinc-800">
+          <div key={i} className="rounded-controle border border-borda p-3.5">
             <div className="flex items-center gap-3">
               <Bloco className="h-10 w-10 shrink-0 rounded-controle" />
               <div className="min-w-0 flex-1">

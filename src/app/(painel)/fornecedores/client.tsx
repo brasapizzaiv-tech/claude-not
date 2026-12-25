@@ -8,7 +8,7 @@ import { BotaoAcao } from "@/components/enviar";
 import { Janela } from "@/components/janela";
 
 const inputCls =
-  "w-full rounded-controle border border-borda-forte bg-white px-3 py-2 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
 
 export function FornecedoresClient({
   fornecedores,
@@ -242,7 +242,7 @@ export function FornecedoresClient({
               </div>
 
               {/* Categorias de produto que ele fornece → cotação já sugere/envia pra ele */}
-              <div className="rounded-cartao border border-orange-200 bg-orange-50/40 p-3 dark:border-orange-900 dark:bg-orange-950/10">
+              <div className="rounded-cartao border border-orange-200 bg-orange-50/40 p-3">
                 <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-controle bg-painel-cartao px-3 text-sm text-texto">
                   <input type="checkbox" name="cotacao_padrao" defaultChecked={!!editando?.cotacao_padrao} className="h-5 w-5 accent-[var(--marca-primaria)]" />
                   Sempre convidar pras cotações <span className="text-xs text-texto-suave">(entra sozinho quando a cotação tem item dele)</span>
@@ -298,7 +298,7 @@ export function FornecedoresClient({
                 <button
                   type="button"
                   onClick={() => setAberto(false)}
-                  className="rounded-controle px-4 py-2 text-sm text-texto-suave hover:bg-superficie-suave dark:text-texto-fraco"
+                  className="rounded-controle px-4 py-2 text-sm text-texto-suave hover:bg-superficie-suave"
                 >
                   Cancelar
                 </button>

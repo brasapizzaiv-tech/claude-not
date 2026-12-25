@@ -50,7 +50,7 @@ export default async function CmvPage({
       </div>
       <Link
         href="/financeiro"
-        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
+        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50"
       >
         Financeiro
       </Link>
@@ -298,16 +298,16 @@ export default async function CmvPage({
 
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         <Link href={atalhoAnterior} className="rounded-controle border border-borda-forte px-3 py-1.5">← semana anterior</Link>
-        <span className={`rounded-controle px-3 py-1.5 font-semibold text-marca-sobre-primaria ${emAndamento ? "bg-amber-500" : "bg-orange-500"}`}>
+        <span className={`rounded-controle px-3 py-1.5 font-semibold text-marca-sobre-primaria ${emAndamento ? "bg-aviso-texto" : "bg-orange-500"}`}>
           seg {dataBR(dEI)} → dom {dataBR(dEF)}{emAndamento ? " · em andamento" : " · fechada"}
         </span>
         {atalhoProxima ? (
           <Link href={atalhoProxima} className="rounded-controle border border-borda-forte px-3 py-1.5">próxima →</Link>
         ) : (
-          <span className="rounded-controle border border-borda px-3 py-1.5 text-zinc-300">próxima →</span>
+          <span className="rounded-controle border border-borda px-3 py-1.5 text-texto-fraco">próxima →</span>
         )}
         {atalhoAtual && (
-          <Link href={atalhoAtual} className="rounded-controle border border-amber-500 px-3 py-1.5 text-aviso-texto dark:text-amber-300">Semana atual</Link>
+          <Link href={atalhoAtual} className="rounded-controle border border-aviso-texto/40 px-3 py-1.5 text-aviso-texto">Semana atual</Link>
         )}
       </div>
 

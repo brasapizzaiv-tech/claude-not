@@ -87,10 +87,10 @@ export default async function GatilhosPage() {
         {c?.intervalo_auto_dias ? `, e o mesmo cliente recebe no máximo uma a cada ${c.intervalo_auto_dias} dias` : ""}.{" "}
         <Link href="/delivery/whatsapp" className="link">Mudar em Modelos e limites</Link>
       </p>
-      {!mods.ok && <p className="mb-3 rounded-controle bg-red-500/10 px-3 py-2 text-sm text-urgente-texto">Não consegui ler os modelos na Meta: {mods.erro}</p>}
+      {!mods.ok && <p className="mb-3 rounded-controle bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">Não consegui ler os modelos na Meta: {mods.erro}</p>}
 
       {gatilhosComCupomRuim.length > 0 && (
-        <p className="mb-3 rounded-controle bg-red-500/10 px-3 py-2 text-sm text-urgente-texto">
+        <p className="mb-3 rounded-controle bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">
           {gatilhosComCupomRuim.map(([chave, g]) => `“${titulo[chave] ?? chave}” está mandando o cupom ${g.cupom}, que está vencido ou esgotado`).join("; ")}: quem recebe não consegue usar. Mude a data em <Link href="/delivery/cupons" className="link">Cupons</Link> ou escolha outro cupom no gatilho.
         </p>
       )}

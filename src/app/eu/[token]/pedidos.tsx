@@ -69,7 +69,7 @@ export function PedidosColab({
     `flex-1 rounded-controle px-3 py-2 text-sm font-medium transition ${
       ativo
         ? "bg-orange-500 text-marca-sobre-primaria"
-        : "bg-superficie-suave text-texto-suave hover:bg-zinc-200  "
+        : "bg-superficie-suave text-texto-suave hover:bg-superficie-suave  "
     }`;
 
   return (
@@ -191,7 +191,7 @@ export function PedidoCard({
     <div
       className={`rounded-cartao border p-3 ${
         feito
-          ? "border-green-200 bg-green-50/60 dark:border-green-900 dark:bg-green-950/20"
+          ? "border-ok-texto/40 bg-ok-fundo/60"
           : "border-borda"
       }`}
     >
@@ -205,12 +205,12 @@ export function PedidoCard({
           </span>
           <span className="ml-2 text-xs text-texto-fraco">{dataBR(pedido.data)}</span>
           {pedido.nao_veio_em && !feito && (
-            <span className="mt-0.5 block text-xs font-medium text-urgente-texto dark:text-red-400">
+            <span className="mt-0.5 block text-xs font-medium text-urgente-texto">
               avisado que não veio{pedido.nao_veio_por ? ` (${pedido.nao_veio_por})` : ""} — se chegou, confira
             </span>
           )}
           {pedido.prazo_entrega && (
-            <span className="mt-0.5 block text-xs font-medium text-orange-600 dark:text-orange-400">
+            <span className="mt-0.5 block text-xs font-medium text-orange-600">
               <Icone nome="caminhao" tamanho={13} className="mr-1" /> entrega prevista: {dataBR(pedido.prazo_entrega)}
             </span>
           )}
@@ -236,7 +236,7 @@ export function PedidoCard({
                     {i.nome}
                   </div>
                   {i.qtd === 0 ? (
-                    <span className="rounded bg-sky-100 px-1 py-0.5 text-mini font-medium text-info-texto dark:bg-sky-950 dark:text-sky-300">
+                    <span className="rounded bg-info-fundo px-1 py-0.5 text-mini font-medium text-info-texto">
                       veio a mais
                     </span>
                   ) : (
@@ -251,8 +251,8 @@ export function PedidoCard({
                   onChange={(e) =>
                     setQtds((s) => ({ ...s, [i.id]: e.target.value }))
                   }
-                  className={`w-20 shrink-0 rounded-controle border bg-painel-cartao px-2 py-1.5 text-right text-sm dark:text-zinc-100 ${
-                    ruim ? "border-red-400" : "border-borda-forte"
+                  className={`w-20 shrink-0 rounded-controle border bg-painel-cartao px-2 py-1.5 text-right text-sm ${
+                    ruim ? "border-urgente-texto/40" : "border-borda-forte"
                   }`}
                 />
                 {/* Só sai o item que veio a mais e foi incluído aqui (pedido 0).
@@ -276,7 +276,7 @@ export function PedidoCard({
           })}
 
           {/* Adicionar item que veio a mais */}
-          <div className="rounded-cartao border border-dashed border-sky-300 bg-sky-50/40 p-2.5 dark:border-sky-800 dark:bg-sky-950/10">
+          <div className="rounded-cartao border border-dashed border-info-texto/40 bg-info-fundo/40 p-2.5">
             <p className="mb-1.5 text-xs font-medium text-texto-suave">
               Veio algo a mais? Adicione aqui:
             </p>
@@ -285,7 +285,7 @@ export function PedidoCard({
               value={addProd}
               onChange={setAddProd}
               placeholder="Buscar produto..."
-              className="w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm dark:text-zinc-100"
+              className="w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm"
             />
             <div className="mt-2 flex items-center gap-2">
               <input aria-label="Qtd"
@@ -293,12 +293,12 @@ export function PedidoCard({
                 value={addQtd}
                 onChange={(e) => setAddQtd(e.target.value)}
                 placeholder="Qtd"
-                className="w-20 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-right text-sm dark:text-zinc-100"
+                className="w-20 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-right text-sm"
               />
               <button
                 onClick={adicionar}
                 disabled={salvando || !addProd || !(addQtdNum > 0)}
-                className="flex-1 rounded-controle bg-sky-600 py-1.5 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60"
+                className="btn-secundario flex-1"
               >
                 + Adicionar
               </button>
@@ -306,7 +306,7 @@ export function PedidoCard({
           </div>
 
           {erro && (
-            <p role="alert" className="rounded-controle bg-red-50 px-3 py-2 text-xs text-urgente-texto dark:bg-red-950 dark:text-red-300">
+            <p role="alert" className="rounded-controle bg-urgente-fundo px-3 py-2 text-xs text-urgente-texto">
               {erro}
             </p>
           )}

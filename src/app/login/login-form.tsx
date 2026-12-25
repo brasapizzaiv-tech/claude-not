@@ -47,7 +47,7 @@ export function LoginForm({ logoUrl, nome }: { logoUrl: string; nome: string }) 
           <h1 className="text-xl font-bold text-texto">
             Motelli
           </h1>
-          <p className="mt-1 text-sm text-zinc-500">Entre para continuar</p>
+          <p className="mt-1 text-sm text-texto-fraco">Entre para continuar</p>
         </div>
 
         <form
@@ -82,7 +82,7 @@ export function LoginForm({ logoUrl, nome }: { logoUrl: string; nome: string }) 
           </div>
 
           {erro && (
-            <p role="alert" className="rounded-controle bg-red-50 px-3 py-2 text-sm text-urgente-texto dark:bg-red-950 dark:text-red-400">
+            <p role="alert" className="rounded-controle bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">
               {erro}
             </p>
           )}

@@ -244,7 +244,7 @@ export function SefazPainel({
           <button
             onClick={salvar}
             disabled={salvando}
-            className="rounded-controle bg-zinc-800 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-900 disabled:opacity-60 dark:bg-zinc-700"
+            className="btn-principal"
           >
             {salvando ? "Salvando..." : "Salvar configuração"}
           </button>
@@ -313,7 +313,7 @@ export function SefazPainel({
               : "Buscar notas agora"}
         </button>
         {travado && (
-          <p className="mt-3 rounded-controle bg-amber-50 px-3 py-2 text-sm text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+          <p className="mt-3 rounded-controle bg-aviso-fundo px-3 py-2 text-sm text-aviso-texto">
             A SEFAZ permite ~1 busca por hora. A próxima fica liberada às{" "}
             <b>{horaBR(bloqueadoAte!)}</b>. Guardamos onde parou — ao liberar, a
             busca continua de onde estava.

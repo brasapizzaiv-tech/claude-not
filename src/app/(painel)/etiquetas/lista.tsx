@@ -91,15 +91,15 @@ export function ListaEtiquetas({ rows, hoje, historico }: { rows: EtLinha[]; hoj
   // Colunas do Kanban
   const colunas = historico
     ? [
-        { key: "usada", titulo: "Usadas", cor: "border-emerald-400", f: (r: EtLinha) => r.status === "usada" },
-        { key: "descartada", titulo: "Descartadas", cor: "border-zinc-400", f: (r: EtLinha) => r.status === "descartada" },
+        { key: "usada", titulo: "Usadas", cor: "border-ok-texto/40", f: (r: EtLinha) => r.status === "usada" },
+        { key: "descartada", titulo: "Descartadas", cor: "border-borda-forte", f: (r: EtLinha) => r.status === "descartada" },
       ]
     : [
-        { key: "vencidas", titulo: "Vencidas", cor: "border-red-600", f: (r: EtLinha) => !!r.validade && r.validade < hoje },
-        { key: "hoje", titulo: "Hoje", cor: "border-red-400", f: (r: EtLinha) => r.validade === hoje },
-        { key: "amanha", titulo: "Amanhã", cor: "border-amber-400", f: (r: EtLinha) => r.validade === somarDias(hoje, 1) },
-        { key: "sete", titulo: "Em 7 dias", cor: "border-emerald-400", f: (r: EtLinha) => !!r.validade && r.validade > somarDias(hoje, 1) && r.validade <= somarDias(hoje, 7) },
-        { key: "depois", titulo: "Depois", cor: "border-sky-400", f: (r: EtLinha) => !r.validade || r.validade > somarDias(hoje, 7) },
+        { key: "vencidas", titulo: "Vencidas", cor: "border-urgente-texto", f: (r: EtLinha) => !!r.validade && r.validade < hoje },
+        { key: "hoje", titulo: "Hoje", cor: "border-urgente-texto/40", f: (r: EtLinha) => r.validade === hoje },
+        { key: "amanha", titulo: "Amanhã", cor: "border-aviso-texto/40", f: (r: EtLinha) => r.validade === somarDias(hoje, 1) },
+        { key: "sete", titulo: "Em 7 dias", cor: "border-ok-texto/40", f: (r: EtLinha) => !!r.validade && r.validade > somarDias(hoje, 1) && r.validade <= somarDias(hoje, 7) },
+        { key: "depois", titulo: "Depois", cor: "border-info-texto/40", f: (r: EtLinha) => !r.validade || r.validade > somarDias(hoje, 7) },
       ];
 
   return (
@@ -118,7 +118,7 @@ export function ListaEtiquetas({ rows, hoje, historico }: { rows: EtLinha[]; hoj
           {cats.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <span className="text-sm text-texto-suave">{lista.length} / {rows.length}</span>
-        <button onClick={exportar} disabled={lista.length === 0} className="ml-auto rounded-controle border border-borda-forte px-3 py-1.5 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-40 dark:border-borda-forte">
+        <button onClick={exportar} disabled={lista.length === 0} className="ml-auto rounded-controle border border-borda-forte px-3 py-1.5 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-40">
           <Icone nome="baixar" tamanho={14} className="mr-1.5" /> Exportar CSV
         </button>
       </div>
@@ -134,7 +134,7 @@ export function ListaEtiquetas({ rows, hoje, historico }: { rows: EtLinha[]; hoj
             return (
               <div key={c.key} className={`rounded-cartao border-t-4 bg-superficie-suave p-2 ${c.cor}`}>
                 <div className="mb-2 flex items-center justify-between px-1 text-sm font-semibold text-texto-suave">
-                  {c.titulo} <span className="rounded-full bg-white px-2 text-xs text-texto-suave dark:bg-zinc-800">{its.length}</span>
+                  {c.titulo} <span className="rounded-full bg-painel-cartao px-2 text-xs text-texto-suave">{its.length}</span>
                 </div>
                 <div className="space-y-2">
                   {its.map((r) => (

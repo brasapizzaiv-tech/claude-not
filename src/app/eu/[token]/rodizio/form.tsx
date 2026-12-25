@@ -96,11 +96,11 @@ export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { toke
     });
   }
 
-  const cx = "w-full rounded-cartao border border-borda-forte bg-white px-3 py-3 text-base text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-900 dark:text-zinc-50";
+  const cx = "w-full rounded-cartao border border-borda-forte bg-painel-cartao px-3 py-3 text-base text-texto focus:border-orange-500";
   const btnFr = (f: FracaoRodizio) =>
     `rounded-cartao py-3 text-base font-bold ${fracao === f ? "bg-orange-500 text-marca-sobre-primaria" : "bg-superficie-suave text-texto-suave  "}`;
   const btnOpcao = (ligado: boolean) =>
-    `min-h-12 rounded-controle px-2 py-2 text-left text-sm font-semibold ${ligado ? "bg-orange-500 text-marca-sobre-primaria" : "bg-superficie-suave text-zinc-800 dark:text-zinc-100"}`;
+    `min-h-12 rounded-controle px-2 py-2 text-left text-sm font-semibold ${ligado ? "bg-orange-500 text-marca-sobre-primaria" : "bg-superficie-suave text-texto"}`;
 
   return (
     <div className="space-y-3">
@@ -183,7 +183,7 @@ export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { toke
                 <p className="mb-1 text-mini font-semibold uppercase text-texto-fraco"><span className="inline-flex items-center gap-1"><Icone nome="pizza" tamanho={12} /> Salgadas</span></p>
                 <div className="space-y-1">
                   {filtrados.salgadas.map((s) => (
-                    <button key={s.id} type="button" onClick={() => setSabor(s)} className="block w-full rounded-controle bg-superficie-suave px-2 py-2 text-left text-sm font-medium text-zinc-800 active:bg-orange-100 dark:text-zinc-100">
+                    <button key={s.id} type="button" onClick={() => setSabor(s)} className="block w-full rounded-controle bg-superficie-suave px-2 py-2 text-left text-sm font-medium text-texto active:bg-orange-100">
                       {s.nome}
                     </button>
                   ))}
@@ -194,7 +194,7 @@ export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { toke
                 <p className="mb-1 text-mini font-semibold uppercase text-texto-fraco"><span className="inline-flex items-center gap-1"><Icone nome="bolo" tamanho={12} /> Doces</span></p>
                 <div className="space-y-1">
                   {filtrados.doces.map((s) => (
-                    <button key={s.id} type="button" onClick={() => setSabor(s)} className="block w-full rounded-controle bg-superficie-suave px-2 py-2 text-left text-sm font-medium text-zinc-800 active:bg-orange-100 dark:text-zinc-100">
+                    <button key={s.id} type="button" onClick={() => setSabor(s)} className="block w-full rounded-controle bg-superficie-suave px-2 py-2 text-left text-sm font-medium text-texto active:bg-orange-100">
                       {s.nome}
                     </button>
                   ))}
@@ -235,7 +235,7 @@ export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { toke
         type="button"
         onClick={enviar}
         disabled={proc || !mesaOk || (ehModoMassa ? !massaPronta : !sabor)}
-        className="w-full rounded-cartao bg-texto py-4 text-lg font-bold text-fundo hover:opacity-90 disabled:opacity-40"
+        className="btn-principal w-full"
       >
         {proc ? "Enviando…" : "Enviar para a cozinha"}
       </button>
@@ -254,7 +254,7 @@ export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { toke
                 return (
                   <li key={p.id} className="flex items-center gap-2 rounded-cartao px-2.5 py-2 text-sm" style={{ background: `${cor.borda}22` }}>
                     <span className="rounded px-1.5 py-0.5 text-mini font-black" style={{ background: cor.borda, color: "#fff" }}>{rotuloStatus(p)}</span>
-                    <span className="min-w-0 flex-1 truncate font-medium text-zinc-800 dark:text-zinc-100">
+                    <span className="min-w-0 flex-1 truncate font-medium text-texto">
                       {p.quantidade > 1 ? `${p.quantidade}× ` : ""}{nomeDoPedido(p)} <span className="text-texto-suave">· {ehMassa(p) ? "MASSA" : FRACAO_ROTULO[p.fracao]}</span>
                     </span>
                     <span className="text-xs text-texto-suave">{tempoEspera(p.criado_em, agora)}</span>

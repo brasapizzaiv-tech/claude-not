@@ -235,7 +235,7 @@ export function BancoTabela({
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           placeholder="Buscar descrição ou valor…"
-          className="w-64 rounded-controle border border-borda-forte bg-white px-3 py-1.5 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950"
+          className="w-64 rounded-controle border border-borda-forte bg-painel-cartao px-3 py-1.5 text-sm text-texto focus:border-orange-500"
         />
         <label className="flex items-center gap-1.5 text-sm text-texto-suave">
           <input type="checkbox" checked={soFalta} onChange={(e) => { setSoFalta(e.target.checked); setSel(new Set()); }} />
@@ -264,14 +264,14 @@ export function BancoTabela({
       )}
 
       {sel.size > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-cartao border border-green-300 bg-green-50 px-4 py-2.5 dark:border-green-900 dark:bg-green-950/30">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-cartao border border-ok-texto/40 bg-ok-fundo px-4 py-2.5">
           <span className="text-sm font-medium text-texto-suave">
             {sel.size} selecionada(s)
           </span>
           <button
             onClick={conciliarSelecionadas}
             disabled={proc}
-            className="rounded-controle bg-texto px-4 py-1.5 text-sm font-semibold text-fundo hover:opacity-90 disabled:opacity-60"
+            className="btn-principal"
           >
             {proc ? "Conciliando..." : "Conciliar selecionadas"}
           </button>
@@ -385,7 +385,7 @@ export function BancoTabela({
                             </span>
                           </span>
                         ) : t.notaSugeridaLabel ? (
-                          <span className="text-orange-600 dark:text-orange-400">
+                          <span className="text-orange-600">
                             nota pendente: {t.notaSugeridaLabel}
                           </span>
                         ) : (
@@ -428,7 +428,7 @@ export function BancoTabela({
                                   run(t.id, () => conciliar(t.id, t.sugestaoId!));
                                 }}
                                 disabled={ocupada}
-                                className="rounded-controle bg-amber-500 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-60"
+                                className="btn-mini"
                               >
                                 Conciliar assim mesmo
                               </button>
@@ -437,7 +437,7 @@ export function BancoTabela({
                               <button
                                 disabled={ocupada}
                                 onClick={() => run(t.id, () => conciliar(t.id, t.sugestaoId!))}
-                                className="rounded-controle bg-texto px-3 py-1.5 text-xs font-medium text-fundo hover:opacity-90 disabled:opacity-60"
+                                className="btn-grafite"
                               >
                                 Conciliar
                               </button>
@@ -447,7 +447,7 @@ export function BancoTabela({
                                 disabled={ocupada}
                                 onClick={() => run(t.id, () => gerarLancamentoDaTransacao(t.id, t.aprendida!.categoriaId))}
                                 title={`Gera o lançamento em ${t.aprendida.nome} e concilia`}
-                                className="rounded-controle bg-texto px-3 py-1.5 text-xs font-medium text-fundo hover:opacity-90 disabled:opacity-60"
+                                className="btn-grafite"
                               >
                                 Lançar em {t.aprendida.nome.split(" / ")[0]}
                               </button>
@@ -490,7 +490,7 @@ export function BancoTabela({
                       </td>
                     </tr>
                     {aberto && !conciliado && (
-                      <tr className="bg-orange-50/40 dark:bg-orange-950/10">
+                      <tr className="bg-orange-50/40">
                         <td colSpan={6} className="px-4 py-3">
                           <div className="grid gap-4 sm:grid-cols-2">
                             {/* Gerar novo */}
@@ -524,7 +524,7 @@ export function BancoTabela({
                                   ＋ dividir em várias categorias (fatura do cartão, compra grande)
                                 </button>
                               ) : (
-                                <div className="mt-3 space-y-2 rounded-controle border border-orange-300 p-2 dark:border-orange-900">
+                                <div className="mt-3 space-y-2 rounded-controle border border-orange-300 p-2">
                                   <p className="text-mini font-semibold text-texto-suave">
                                     Dividir {moeda(Math.abs(Number(t.valor)))} entre categorias
                                   </p>
@@ -536,21 +536,21 @@ export function BancoTabela({
                                           value={x.categoriaId}
                                           onChange={(v) => mudarParte(x.uid, "categoriaId", v)}
                                           placeholder="Categoria..."
-                                          className="w-full rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-xs focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100"
+                                          className="w-full rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-xs focus:border-orange-500"
                                         />
                                       </div>
                                       <input aria-label="o que é (opcional)"
                                         value={x.descricao}
                                         onChange={(e) => mudarParte(x.uid, "descricao", e.target.value)}
                                         placeholder="o que é (opcional)"
-                                        className="w-32 rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-xs focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100"
+                                        className="w-32 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-xs focus:border-orange-500"
                                       />
                                       <input
                                         inputMode="decimal"
                                         value={x.valor}
                                         onChange={(e) => mudarParte(x.uid, "valor", e.target.value)}
                                         placeholder="0,00"
-                                        className="w-24 rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-right text-xs focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100"
+                                        className="w-24 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-right text-xs focus:border-orange-500"
                                       />
                                       <button aria-label="Fechar" type="button" onClick={() => tirarParte(x.uid)} className="btn-icone btn-perigo">✕</button>
                                     </div>
@@ -620,7 +620,7 @@ export function BancoTabela({
                               <button
                                 disabled={ocupada || !lancSel}
                                 onClick={() => run(t.id, () => conciliar(t.id, lancSel))}
-                                className="mt-2 rounded-controle bg-zinc-800 px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-900 disabled:opacity-60 dark:bg-zinc-700"
+                                className="btn-grafite mt-2"
                               >
                                 Vincular
                               </button>

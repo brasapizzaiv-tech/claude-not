@@ -35,7 +35,7 @@ function QrPix({ codigo }: { codigo: string }) {
   }, [codigo]);
   if (!src) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="QR Code Pix" className="mx-auto h-64 w-64 rounded-cartao bg-white p-2" />;
+  return <img src={src} alt="QR Code Pix" className="mx-auto h-64 w-64 rounded-cartao bg-painel-cartao p-2" />;
 }
 const STATUS_LABEL: Record<string, string> = {
   pendente: "Aguardando confirmação", aceito: "Confirmado", em_preparo: "Preparando",
@@ -610,7 +610,7 @@ export function PedirClient({
                 {pixCopiado ? <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="ok" tamanho={14} /> Código copiado!</span> : <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="copiar" tamanho={14} /> Copiar código Pix</span>}
               </button>
               <p className="mt-3 flex items-center justify-center gap-2 text-sm text-texto-suave">
-                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-amber-500" />
+                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-aviso-texto" />
                 Aguardando o pagamento... confirma sozinho aqui.
               </p>
               <p className="mt-2 text-sm font-semibold text-texto">
@@ -619,7 +619,7 @@ export function PedirClient({
             </div>
           )}
           {feito.pix && pixPago && (
-            <div className="mx-auto mt-6 max-w-sm rounded-cartao bg-emerald-500/10 p-4 text-lg font-bold text-ok-texto">
+            <div className="mx-auto mt-6 max-w-sm rounded-cartao bg-ok-fundo p-4 text-lg font-bold text-ok-texto">
               <span className="inline-flex items-center gap-1.5"><Icone nome="certo" tamanho={14} /> Pagamento confirmado! Seu pedido já está como PAGO.</span>
             </div>
           )}
@@ -874,7 +874,7 @@ export function PedirClient({
                 </div>
               )}
               {!aberto && !horario.podeAgendar && (
-                <p className="mb-4 rounded-cartao bg-rose-500/10 px-3 py-2 text-sm text-rose-600">Estamos fechados{horario.quandoAbre ? `: ${horario.quandoAbre}` : ""}.</p>
+                <p className="mb-4 rounded-cartao bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">Estamos fechados{horario.quandoAbre ? `: ${horario.quandoAbre}` : ""}.</p>
               )}
             </>
           )}
@@ -1082,7 +1082,7 @@ export function PedirClient({
                 <button key={s.id} onClick={() => { setPzSabor(s.id); setPzTamanho(tamGrande?.id ?? pizza.tamanhos[0]?.id ?? null); }} className="cartao w-48 shrink-0 overflow-hidden text-left">
                   {s.foto_url ? <FotoItem url={s.foto_url} size="h-24 w-full" /> : <div className="flex h-24 w-full items-center justify-center" style={{ background: "color-mix(in srgb, var(--marca-primaria) 10%, transparent)" }}><Icone nome="pizza" tamanho={30} className="text-orange-500/70" /></div>}
                   <div className="p-2.5">
-                    <div className="flex items-center gap-1.5 font-semibold leading-tight"><span className="truncate">{s.nome}</span><span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-emerald-500">novo</span></div>
+                    <div className="flex items-center gap-1.5 font-semibold leading-tight"><span className="truncate">{s.nome}</span><span className="shrink-0 rounded-full bg-ok-fundo px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-ok-texto">novo</span></div>
                     {s.descricao && <div className="mt-1 line-clamp-2 text-xs leading-snug text-texto-suave">{s.descricao}</div>}
                     {Number.isFinite(menor) && <div className="mt-1.5 font-numero text-sm font-bold text-texto-marca">a partir de {brl(menor)}</div>}
                   </div>

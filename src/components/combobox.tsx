@@ -102,7 +102,7 @@ export function Combobox({
         autoComplete="off"
       />
       {open && filtradas.length > 0 && (
-        <ul className="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-controle border border-zinc-200 bg-white py-1 text-sm shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+        <ul className="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-controle border border-borda bg-painel-cartao py-1 text-sm shadow-lg">
           {filtradas.map((o, i) => (
             <li key={o.value}>
               <button
@@ -114,8 +114,8 @@ export function Combobox({
                 onMouseEnter={() => setHi(i)}
                 className={`block w-full px-3 py-2 text-left ${
                   i === hi
-                    ? "bg-orange-50 text-orange-700 dark:bg-orange-950 dark:text-orange-300"
-                    : "text-zinc-700 dark:text-zinc-200"
+                    ? "bg-orange-50 text-orange-700"
+                    : "text-texto"
                 } ${o.value === value ? "font-semibold" : ""}`}
               >
                 {o.label}
@@ -125,7 +125,7 @@ export function Combobox({
         </ul>
       )}
       {open && filtradas.length === 0 && (
-        <div className="absolute z-30 mt-1 w-full rounded-controle border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-500 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+        <div className="absolute z-30 mt-1 w-full rounded-controle border border-borda bg-painel-cartao px-3 py-2 text-sm text-texto-fraco shadow-lg">
           Nada encontrado.
         </div>
       )}

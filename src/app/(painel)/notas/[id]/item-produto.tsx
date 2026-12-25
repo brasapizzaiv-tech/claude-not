@@ -62,10 +62,10 @@ export function ItemProduto({
         }
         placeholder="— buscar produto —"
         disabled={salvando}
-        className={`w-full rounded-controle border px-2 py-1 text-xs focus:border-orange-500 dark:bg-zinc-950 ${
+        className={`w-full rounded-controle border px-2 py-1 text-xs focus:border-orange-500 bg-painel-cartao ${
           produtoId
             ? "border-borda-forte text-texto-suave  "
-            : "border-amber-400 text-aviso-texto"
+            : "border-aviso-texto/40 text-aviso-texto"
         }`}
       />
       {!produtoId && (

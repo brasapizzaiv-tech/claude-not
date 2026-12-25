@@ -68,7 +68,7 @@ export default async function RelatorioRodizioPage({ searchParams }: { searchPar
           <label className="mb-1 block text-xs text-texto-suave">Até</label>
           <input type="date" name="ate" defaultValue={ate} className={inputCls} />
         </div>
-        <button className="rounded-controle bg-zinc-800 px-4 py-2 text-sm font-semibold text-white dark:bg-zinc-700">Ver</button>
+        <button className="btn-secundario">Ver</button>
       </form>
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">

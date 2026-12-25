@@ -188,7 +188,7 @@ export function Dialogos() {
             ref={okRef}
             onClick={confirmarAgora}
             disabled={faltaTexto}
-            className={`text-sm ${perigo ? "min-h-[46px] rounded-controle bg-erro px-5 font-bold text-white transition hover:opacity-90 disabled:opacity-40" : "btn-principal"}`}
+            className={`btn-principal text-sm ${perigo ? "btn-perigo" : ""}`}
           >
             {pedido.tipo === "avisar"
               ? "Entendi"

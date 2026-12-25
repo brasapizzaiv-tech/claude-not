@@ -87,10 +87,10 @@ export type EntregadorOpt = { id: string; nome: string };
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const ST: Record<string, { label: string; cor: string; bg: string; proximo?: string }> = {
-  pendente: { label: "Pendente", cor: "text-rose-600", bg: "bg-rose-500/10", proximo: "aceito" },
-  aceito: { label: "Aceito", cor: "text-info-texto", bg: "bg-blue-500/10", proximo: "em_preparo" },
-  em_preparo: { label: "Em preparo", cor: "text-aviso-texto", bg: "bg-amber-500/10", proximo: "pronto" },
-  pronto: { label: "Pronto", cor: "text-ok-texto", bg: "bg-emerald-500/10", proximo: "saiu" },
+  pendente: { label: "Pendente", cor: "text-urgente-texto", bg: "bg-urgente-fundo", proximo: "aceito" },
+  aceito: { label: "Aceito", cor: "text-info-texto", bg: "bg-info-fundo", proximo: "em_preparo" },
+  em_preparo: { label: "Em preparo", cor: "text-aviso-texto", bg: "bg-aviso-fundo", proximo: "pronto" },
+  pronto: { label: "Pronto", cor: "text-ok-texto", bg: "bg-ok-fundo", proximo: "saiu" },
   saiu: { label: "Saiu p/ entrega", cor: "text-info-texto", bg: "bg-info-texto/10", proximo: "entregue" },
   entregue: { label: "Entregue", cor: "text-texto-suave", bg: "bg-superficie-suave" },
   cancelado: { label: "Cancelado", cor: "text-texto-fraco", bg: "bg-superficie-suave" },
@@ -171,7 +171,7 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
         <span className="ml-auto min-w-0 truncate text-xs font-bold uppercase tracking-wide" title={etapaTxt}>{etapaTxt}</span>
       </div>
       {p.agendado_para && p.status !== "entregue" && p.status !== "cancelado" && (
-        <div className={`mb-2 rounded-controle px-2 py-1 text-xs font-bold ${p.status === "aceito" || p.status === "pendente" ? "bg-sky-500/15 text-info-texto dark:text-sky-300" : "bg-amber-500/20 text-aviso-texto dark:text-amber-300"}`}>
+        <div className={`mb-2 rounded-controle px-2 py-1 text-xs font-bold ${p.status === "aceito" || p.status === "pendente" ? "bg-info-fundo text-info-texto" : "bg-aviso-fundo text-aviso-texto"}`}>
           <Icone nome="agenda" tamanho={13} className="mr-1" /> Agendado pra {hora(p.agendado_para)}
           {p.status === "aceito" && <span className="font-medium"> · imprime às {(new Date(p.agendado_para).getUTCHours() + 21) % 24 < 16 ? "10:30" : "18:00"}</span>}
         </div>
@@ -187,7 +187,7 @@ function CardPedido({ p, nowMs, proc, entregadores, atrasado, avancar, irPara, t
           <span className="whitespace-nowrap">{lerPartes(p.pagamentos) ? nomesPartes(lerPartes(p.pagamentos)!) : p.forma_pagamento ?? "—"}</span>
           {doIfood && p.forma_pagamento === "iFood" && !lerPartes(p.pagamentos)
             ? <span className="pilula pilula-ok whitespace-nowrap">pago no iFood</span>
-            : !p.pago && <span className="whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 font-semibold text-aviso-texto">{p.status === "entregue" && p.entregadorNome ? `com ${p.entregadorNome}` : "a receber"}</span>}
+            : !p.pago && <span className="whitespace-nowrap rounded-full bg-aviso-fundo px-2 py-0.5 font-semibold text-aviso-texto">{p.status === "entregue" && p.entregadorNome ? `com ${p.entregadorNome}` : "a receber"}</span>}
         </div>
         {doIfood && (
           <div className="mt-1.5 flex flex-wrap gap-1 text-xs">

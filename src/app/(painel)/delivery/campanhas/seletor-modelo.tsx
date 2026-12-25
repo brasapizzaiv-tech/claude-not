@@ -67,7 +67,7 @@ export function SeletorModelo({
   return (
     <div className="space-y-3">
       {aprovados.length === 0 ? (
-        <p className="rounded-controle bg-amber-500/10 px-3 py-2 text-sm text-aviso-texto dark:text-amber-400">
+        <p className="rounded-controle bg-aviso-fundo px-3 py-2 text-sm text-aviso-texto">
           Nenhum modelo aprovado ainda. Crie em Delivery, Campanhas, Modelos e limites. A Meta costuma aprovar em minutos.
         </p>
       ) : (
@@ -99,7 +99,7 @@ export function SeletorModelo({
       )}
 
       {avisos.length > 0 && (
-        <div role="status" className="space-y-1 rounded-controle bg-amber-500/10 px-3 py-2 text-sm text-aviso-texto dark:text-amber-400">
+        <div role="status" className="space-y-1 rounded-controle bg-aviso-fundo px-3 py-2 text-sm text-aviso-texto">
           {avisos.map((a) => <p key={a}>{a}</p>)}
         </div>
       )}
@@ -127,7 +127,7 @@ export function SeletorModelo({
       )}
 
       {m && (
-        <div className="rounded-cartao bg-[#e7f5df] p-3 text-sm text-zinc-900 dark:bg-[#1f3a2a] dark:text-zinc-100">
+        <div className="rounded-cartao bg-[#e7f5df] p-3 text-sm text-texto dark:bg-[#1f3a2a]">
           {valor.imagemUrl && m.cabecalho === "IMAGE" && <img src={valor.imagemUrl} alt="" className="mb-2 max-h-40 rounded" />}
           <div className="whitespace-pre-wrap">{previa}</div>
           {m.rodape && <div className="mt-1 text-xs opacity-60">{m.rodape}</div>}

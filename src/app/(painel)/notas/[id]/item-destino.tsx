@@ -41,7 +41,7 @@ export function ItemDestino({
     });
   }
 
-  const campo = "rounded border border-borda-forte bg-transparent px-1.5 py-1 text-xs text-texto dark:bg-zinc-950";
+  const campo = "rounded border border-borda-forte bg-transparent px-1.5 py-1 text-xs text-texto";
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5">
       <select
@@ -50,7 +50,7 @@ export function ItemDestino({
         disabled={salvando}
         aria-label="Pra quem é este item"
         title="Item que não é da casa sai do estoque e do CMV"
-        className={`${campo} ${d ? "border-orange-400 bg-orange-50/60 dark:border-orange-700 dark:bg-orange-950/20" : ""}`}
+        className={`${campo} ${d ? "border-orange-400 bg-orange-50/60" : ""}`}
       >
         <option value="">Pra casa (estoque)</option>
         <option value="socios">Pra Ana e Rafa</option>

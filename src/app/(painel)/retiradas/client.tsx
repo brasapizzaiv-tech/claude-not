@@ -78,14 +78,14 @@ export function RetiradasClient({
         </button>
       </div>
 
-      {aviso && <div role="status" className="mb-3 rounded-controle border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-urgente-texto">{aviso}</div>}
+      {aviso && <div role="status" className="mb-3 rounded-controle border border-urgente-texto/40 bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">{aviso}</div>}
 
       <div className="mb-4 flex gap-2">
         {([["resumo", "Resumo"], ["lancamentos", "Lançamentos"], ["acertos", "Acertos"], ["produtos", "Produtos e preços"]] as const).map(([k, label]) => (
           <button
             key={k}
             onClick={() => setAba(k)}
-            className={`rounded-controle px-3 py-2 text-sm font-medium ${aba === k ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : "border border-borda-forte text-texto-suave  "}`}
+            className={`rounded-controle px-3 py-2 text-sm font-medium ${aba === k ? "bg-texto text-fundo" : "border border-borda-forte text-texto-suave  "}`}
           >
             {label}
           </button>
@@ -127,7 +127,7 @@ export function RetiradasClient({
                             if (obs === null) return;
                             run(() => definirStatusRetirada(r.id, true, obs));
                           }}
-                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.status === "pago" ? "bg-emerald-500/15 text-ok-texto" : "bg-amber-500/15 text-aviso-texto"}`}
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.status === "pago" ? "bg-ok-fundo text-ok-texto" : "bg-aviso-fundo text-aviso-texto"}`}
                           title="Clique para alternar"
                         >
                           {r.status === "pago" ? "Pago" : "Em aberto"}
@@ -400,7 +400,7 @@ function ResumoTab({ retiradas, proc, run }: {
                             if (obs === null) return;
                             run(() => quitarColaborador(p.colaboradorId!, obs));
                           }}
-                          className="rounded-controle bg-texto px-2.5 py-1 text-xs font-medium text-fundo"
+                          className="btn-grafite"
                         >
                           Quitar
                         </button>
@@ -411,7 +411,7 @@ function ResumoTab({ retiradas, proc, run }: {
               ))}
             </tbody>
             <tfoot>
-              <tr className="border-t-2 border-borda font-bold dark:border-borda-forte">
+              <tr className="border-t-2 border-borda font-bold">
                 <td className="py-2 pr-2">Total</td>
                 <td className="py-2 pr-2 text-right">{brl(totais.comprado)}</td>
                 <td className="py-2 pr-2 text-right text-ok-texto">{brl(totais.pago)}</td>

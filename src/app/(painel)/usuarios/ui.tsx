@@ -121,21 +121,21 @@ export function NovoUsuario({ modulos = null }: { modulos?: ModulosEmpresa }) {
           value={nome}
           onChange={(e) => setNome(e.target.value)}
           placeholder="Nome"
-          className="rounded-cartao border border-borda-forte px-3 py-2 text-sm dark:bg-zinc-950"
+          className="rounded-cartao border border-borda-forte px-3 py-2 text-sm bg-painel-cartao"
         />
         <input aria-label="E-mail (login)"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="E-mail (login)"
           type="email"
-          className="rounded-cartao border border-borda-forte px-3 py-2 text-sm dark:bg-zinc-950"
+          className="rounded-cartao border border-borda-forte px-3 py-2 text-sm bg-painel-cartao"
         />
         <input aria-label="Senha (mín. 6)"
           value={senha}
           onChange={(e) => setSenha(e.target.value)}
           placeholder="Senha (mín. 6)"
           type="text"
-          className="rounded-cartao border border-borda-forte px-3 py-2 text-sm dark:bg-zinc-950"
+          className="rounded-cartao border border-borda-forte px-3 py-2 text-sm bg-painel-cartao"
         />
       </div>
       <div className="mt-4">
@@ -244,7 +244,7 @@ export function UsuarioLinha({
           <p className="font-medium text-texto">
             {usuario.nome}{" "}
             {usuario.dono && (
-              <span className="ml-1 rounded bg-orange-100 px-1.5 py-0.5 text-mini font-semibold text-orange-700 dark:bg-orange-950 dark:text-orange-300">
+              <span className="ml-1 rounded bg-orange-100 px-1.5 py-0.5 text-mini font-semibold text-orange-700">
                 DONO
               </span>
             )}
@@ -256,7 +256,7 @@ export function UsuarioLinha({
         <div className="flex gap-2">
           <button
             onClick={() => setEditando((v) => !v)}
-            className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte"
+            className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave"
           >
             {editando ? "Fechar" : "Editar acesso"}
           </button>
@@ -284,7 +284,7 @@ export function UsuarioLinha({
           <button
             onClick={salvarAcesso}
             disabled={p}
-            className="rounded-controle bg-texto px-3 py-1.5 text-xs font-semibold text-fundo hover:opacity-90 disabled:opacity-60"
+            className="btn-principal"
           >
             Salvar acesso
           </button>
@@ -299,12 +299,12 @@ export function UsuarioLinha({
                 onChange={(e) => setNovaSenha(e.target.value)}
                 placeholder="Nova senha (mín. 6)"
                 type="text"
-                className="flex-1 rounded-controle border border-borda-forte px-3 py-1.5 text-sm dark:bg-zinc-900"
+                className="flex-1 rounded-controle border border-borda-forte px-3 py-1.5 text-sm bg-painel-cartao"
               />
               <button
                 onClick={salvarSenha}
                 disabled={p}
-                className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium hover:bg-superficie-suave disabled:opacity-60 dark:border-borda-forte"
+                className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium hover:bg-superficie-suave disabled:opacity-60"
               >
                 Salvar senha
               </button>

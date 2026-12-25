@@ -69,7 +69,7 @@ const campo =
 const rotulo = "mb-1 block text-xs text-texto-suave";
 const cartao = "rounded-cartao border border-borda p-4 ";
 const btn =
-  "rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte  ";
+  "rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave  ";
 
 function addDias(iso: string, n: number) {
   const [a, m, d] = iso.split("-").map(Number);
@@ -285,7 +285,7 @@ export function AgendaReservas({
                   Math.round((pes * 100) / (lim[t].max_pessoas || 1)),
                 );
                 const cor =
-                  pct >= 95 ? "bg-red-500" : pct >= 70 ? "bg-amber-500" : "bg-green-500";
+                  pct >= 95 ? "bg-urgente-solido" : pct >= 70 ? "bg-aviso-texto" : "bg-ok-texto";
                 return (
                   <div key={t}>
                     <div className="flex justify-between text-xs text-texto-suave">
@@ -359,14 +359,14 @@ function CartaoReserva({
 }) {
   const borda =
     r.status === "confirmada"
-      ? "border-l-4 border-l-green-500"
+      ? "border-l-4 border-l-ok-texto/40"
       : r.status === "cancelada"
-        ? "border-l-4 border-l-red-400 opacity-60"
+        ? "border-l-4 border-l-urgente-texto/40 opacity-60"
         : r.status === "aguardando"
-          ? "border-l-4 border-l-amber-500 bg-amber-50/40 dark:bg-amber-950/20"
+          ? "border-l-4 border-l-aviso-texto/40 bg-aviso-fundo/40"
           : "border-l-4 border-l-orange-500";
   const tag =
-    "rounded-full border border-borda px-2 py-0.5 text-mini text-texto-suave dark:border-borda-forte";
+    "rounded-full border border-borda px-2 py-0.5 text-mini text-texto-suave";
   const zap = (chave: string) =>
     `https://web.whatsapp.com/send?phone=${foneWhats(r.telefone)}&text=${encodeURIComponent(
       montarMsg(modeloDoTurno(mensagens, chave, r.turno), r),
@@ -394,7 +394,7 @@ function CartaoReserva({
           {r.pessoas} {r.pessoas === 1 ? "pessoa" : "pessoas"}
         </span>
         {r.criancas > 0 && (
-          <span className="rounded-full border border-amber-300 px-2 py-0.5 text-mini text-aviso-texto">
+          <span className="rounded-full border border-aviso-texto/40 px-2 py-0.5 text-mini text-aviso-texto">
             {r.criancas} cadeirão
           </span>
         )}
@@ -402,22 +402,22 @@ function CartaoReserva({
           <span className={tag}>{r.ocasiao}</span>
         )}
         {r.status === "aguardando" && (
-          <span className="rounded-full border border-amber-400 px-2 py-0.5 text-mini font-medium text-aviso-texto">
+          <span className="rounded-full border border-aviso-texto/40 px-2 py-0.5 text-mini font-medium text-aviso-texto">
             aguardando mesa
           </span>
         )}
         {r.status === "confirmada" && (
-          <span className="rounded-full border border-green-400 px-2 py-0.5 text-mini font-medium text-ok-texto">
+          <span className="rounded-full border border-ok-texto/40 px-2 py-0.5 text-mini font-medium text-ok-texto">
             confirmada
           </span>
         )}
         {r.status === "cancelada" && (
-          <span className="rounded-full border border-red-300 px-2 py-0.5 text-mini text-urgente-texto">
+          <span className="rounded-full border border-urgente-texto/40 px-2 py-0.5 text-mini text-urgente-texto">
             cancelada
           </span>
         )}
         {r.chegou_em && (
-          <span className="rounded-full border border-green-400 px-2 py-0.5 text-mini font-medium text-ok-texto">
+          <span className="rounded-full border border-ok-texto/40 px-2 py-0.5 text-mini font-medium text-ok-texto">
             chegou
           </span>
         )}
@@ -444,7 +444,7 @@ function CartaoReserva({
           <button
             disabled={proc}
             onClick={() => acao(() => definirStatus(r.id, "confirmada"))}
-            className="rounded-controle bg-texto px-3 py-1.5 text-xs font-medium text-fundo hover:opacity-90 disabled:opacity-60"
+            className="btn-grafite"
           >
             Confirmar
           </button>
@@ -531,7 +531,7 @@ function FormReserva({
   const set = (k: string, v: string) => setD((s) => ({ ...s, [k]: v }));
 
   return (
-    <div className={`${cartao} border-orange-300 dark:border-orange-800`}>
+    <div className={`${cartao} border-orange-300`}>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className={rotulo}>Nome</label>
@@ -815,7 +815,7 @@ function Bloqueios({
               setMotivo("");
             })
           }
-          className="rounded-controle bg-zinc-800 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-900 disabled:opacity-60 dark:bg-zinc-700"
+          className="btn-principal"
         >
           Fechar
         </button>
@@ -895,7 +895,7 @@ function ProximosDias({
                     Math.round((pes * 100) / (lim[t].max_pessoas || 1)),
                   );
                   const cor =
-                    pct >= 95 ? "bg-red-500" : pct >= 70 ? "bg-amber-500" : "bg-green-500";
+                    pct >= 95 ? "bg-urgente-solido" : pct >= 70 ? "bg-aviso-texto" : "bg-ok-texto";
                   return (
                     <span key={t} className="flex-1">
                       <span className="block h-1.5 overflow-hidden rounded-full bg-superficie-suave">
@@ -1009,7 +1009,7 @@ function Ajustes({
               setMsg("✓ Salvo.");
             });
           }}
-          className="w-full rounded-controle bg-zinc-800 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-900 disabled:opacity-60 dark:bg-zinc-700"
+          className="btn-principal w-full"
         >
           Salvar ajustes
         </button>

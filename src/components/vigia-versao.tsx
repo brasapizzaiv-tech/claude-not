@@ -104,7 +104,7 @@ export function VigiaVersao() {
       role="status"
       // Em cima, não embaixo: embaixo é onde os apps de celular têm o botão
       // principal (Lançar, Entreguei…), e a faixa ficava por cima dele.
-      className="fixed inset-x-0 top-0 z-[70] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-zinc-900 px-4 py-2 text-sm text-white shadow-lg print:hidden"
+      className="fixed inset-x-0 top-0 z-[70] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-texto px-4 py-2 text-sm text-fundo shadow-lg print:hidden"
     >
       <span>O sistema foi atualizado. Pra continuar sem erro:</span>
       <button

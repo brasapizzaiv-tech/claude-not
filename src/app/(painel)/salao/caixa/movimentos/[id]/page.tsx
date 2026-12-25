@@ -78,7 +78,7 @@ export default async function RecebimentoPage({ params }: { params: Promise<{ id
         <ul className="divide-y divide-borda">
           {pagamentos.map((p) => (
             <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-sm">
-              <span className="text-zinc-800 dark:text-zinc-100">
+              <span className="text-texto">
                 {p.forma_pagamento ?? "—"}
                 {p.bandeira && <span className="ml-2 rounded bg-superficie-suave px-1.5 py-0.5 text-mini text-texto-suave">{p.bandeira}</span>}
                 {p.tef_nsu && (
@@ -89,7 +89,7 @@ export default async function RecebimentoPage({ params }: { params: Promise<{ id
                 {p.observacao && <span className="ml-2 text-xs text-texto-suave">{p.observacao}</span>}
                 <span className="ml-2 text-xs text-texto-fraco">{hora(p.criado_em)}</span>
               </span>
-              <b className={Number(p.valor) < 0 ? "text-urgente-texto" : "text-ok-texto dark:text-emerald-400"}>{brl(Number(p.valor))}</b>
+              <b className={Number(p.valor) < 0 ? "text-urgente-texto" : "text-ok-texto"}>{brl(Number(p.valor))}</b>
             </li>
           ))}
         </ul>
@@ -116,13 +116,13 @@ export default async function RecebimentoPage({ params }: { params: Promise<{ id
                   Comanda #{c.numero}
                   {c.mesa ? <span className="ml-2 text-sm font-normal text-texto-suave">{c.mesa}</span> : null}
                   {c.livre && <span className="ml-2 rounded bg-orange-500 px-1.5 py-0.5 text-mini font-bold text-marca-sobre-primaria">LIVRE</span>}
-                  <span className={`ml-2 rounded-full px-2 py-0.5 text-mini font-medium ${c.status === "fechada" ? "bg-emerald-100 text-ok-texto dark:bg-emerald-950 dark:text-emerald-300" : "bg-amber-100 text-aviso-texto dark:bg-amber-950 dark:text-amber-300"}`}>
+                  <span className={`ml-2 rounded-full px-2 py-0.5 text-mini font-medium ${c.status === "fechada" ? "bg-ok-fundo text-ok-texto" : "bg-aviso-fundo text-aviso-texto"}`}>
                     {c.status}
                   </span>
                 </p>
                 <Link href={`/salao/comandas/${c.id}`} className="btn-mini">Abrir a comanda</Link>
               </div>
-              <ul className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
+              <ul className="divide-y divide-borda text-sm">
                 {buffet > 0 && (
                   <li className="flex justify-between py-1.5">
                     <span className="text-texto-suave">Buffet{c.livre ? " (livre)" : ""}</span>

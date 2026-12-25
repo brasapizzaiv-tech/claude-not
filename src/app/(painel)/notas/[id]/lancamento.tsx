@@ -234,7 +234,7 @@ export function LancamentoNota({
         <label className="mb-1 block text-xs text-texto-suave">Fornecedor</label>
         {fornecedorId && !trocando ? (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-controle bg-green-100 px-3 py-1.5 text-sm font-medium text-ok-texto dark:bg-green-950 dark:text-green-300">
+            <span className="rounded-controle bg-ok-fundo px-3 py-1.5 text-sm font-medium text-ok-texto">
               ✓ {fornecedorNome}
             </span>
             <button
@@ -258,7 +258,7 @@ export function LancamentoNota({
             <button
               onClick={cadastrarForn}
               disabled={proc || !novoNome.trim()}
-              className="rounded-controle bg-texto px-3 py-2 text-sm font-medium text-fundo hover:opacity-90 disabled:opacity-60"
+              className="btn-secundario"
             >
               Cadastrar e vincular
             </button>
@@ -272,7 +272,7 @@ export function LancamentoNota({
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             {!fornecedorId && (
-              <p className="w-full rounded-controle bg-amber-50 px-3 py-2 text-xs text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+              <p className="w-full rounded-controle bg-aviso-fundo px-3 py-2 text-xs text-aviso-texto">
                 Não reconheci o fornecedor pelo CNPJ ({emitCnpj || "?"}). Escolha
                 abaixo, ou cadastre um novo.
               </p>
@@ -289,7 +289,7 @@ export function LancamentoNota({
             <button
               onClick={vincularForn}
               disabled={proc}
-              className="rounded-controle bg-zinc-800 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-900 disabled:opacity-60 dark:bg-zinc-700"
+              className="btn-secundario"
             >
               Vincular
             </button>
@@ -298,7 +298,7 @@ export function LancamentoNota({
                 setNovoNome(emitNome ?? "");
                 setModoNovo(true);
               }}
-              className="rounded-controle border border-borda-forte px-3 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte"
+              className="rounded-controle border border-borda-forte px-3 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
             >
               <Icone nome="novo" tamanho={14} className="mr-1" /> Cadastrar novo
             </button>
@@ -395,7 +395,7 @@ export function LancamentoNota({
 
       {/* Valor cobrado no boleto (custas/juros do banco) */}
       {!(parcelar && temParcelas) && (
-        <div className="rounded-cartao border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900 dark:bg-amber-950/20">
+        <div className="rounded-cartao border border-aviso-texto/40 bg-aviso-fundo/50 p-3">
           <label className="mb-1 block text-xs font-medium text-texto-suave">
             Valor do boleto (com custas/juros)
           </label>
@@ -412,7 +412,7 @@ export function LancamentoNota({
               type="button"
               onClick={salvarBoleto}
               disabled={proc}
-              className="rounded-controle bg-amber-600 px-3 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60"
+              className="btn-secundario"
             >
               Salvar valor do boleto
             </button>
@@ -465,11 +465,11 @@ export function LancamentoNota({
 
       {/* Marcada como lançada, mas a conta não existe (apagada numa limpeza) */}
       {semConta && (
-        <div className="rounded-cartao border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/30">
-          <p className="font-semibold text-aviso-texto dark:text-amber-300">
+        <div className="rounded-cartao border border-aviso-texto/40 bg-aviso-fundo p-3 text-sm">
+          <p className="font-semibold text-aviso-texto">
             <Icone nome="alerta" tamanho={15} className="mr-1.5" /> Esta nota está marcada como lançada, mas não tem conta a pagar.
           </p>
-          <p className="mt-1 text-aviso-texto/90 dark:text-amber-400/90">
+          <p className="mt-1 text-aviso-texto/90">
             Sem a conta ela não aparece no Contas a pagar nem na conciliação do banco.
             Confira o vencimento acima e clique em <b>Lançar no financeiro</b> — mas só
             se o pagamento já não estiver lançado por fora, pra não duplicar.

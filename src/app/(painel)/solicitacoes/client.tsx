@@ -31,9 +31,9 @@ const fData = (iso: string) =>
 const diasAtras = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
 
 const BADGE: Record<Solic["status"], string> = {
-  pendente: "bg-amber-100 text-aviso-texto dark:bg-amber-900/40 dark:text-amber-200",
-  comprado: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
-  rejeitado: "bg-zinc-200 text-texto-suave dark:bg-zinc-800 ",
+  pendente: "bg-aviso-fundo text-aviso-texto",
+  comprado: "bg-ok-fundo text-ok-texto",
+  rejeitado: "bg-superficie-suave text-texto-suave ",
 };
 const ROTULO: Record<Solic["status"], string> = { pendente: "Pendente", comprado: "Comprado", rejeitado: "Rejeitado" };
 const rotulo = (s: Solic) => (s.status === "comprado" && s.tipo === "manutencao" ? "Feito" : ROTULO[s.status]);
@@ -123,18 +123,18 @@ export function SolicitacoesClient({ lista, pessoas }: { lista: Solic[]; pessoas
     { k: "rejeitado", rotulo: "Rejeitadas", n: contagem.rejeitado },
     { k: "todas", rotulo: "Todas" },
   ];
-  const inp = "rounded-cartao border border-borda-forte bg-white px-3 py-2 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-900 dark:text-zinc-50";
+  const inp = "rounded-cartao border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
 
   return (
     <div className="pagina">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 titulo-pagina">
-            <Icone nome="ferramenta" tamanho={22} className="text-orange-600 dark:text-orange-400" /> Pedidos da equipe
+            <Icone nome="ferramenta" tamanho={22} className="text-orange-600" /> Pedidos da equipe
           </h1>
           <p className="text-sm text-texto-suave">Compras pra repor e manutenções que o pessoal pediu pelo app. Marque comprado/feito ou rejeite.</p>
         </div>
-        <button onClick={() => setNovo((v) => !v)} className="rounded-cartao bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-700 dark:bg-white dark:text-zinc-900">
+        <button onClick={() => setNovo((v) => !v)} className="btn-principal">
           {novo ? "Fechar" : "+ Anotar pedido"}
         </button>
       </div>
@@ -146,7 +146,7 @@ export function SolicitacoesClient({ lista, pessoas }: { lista: Solic[]; pessoas
           <button
             key={a.k}
             onClick={() => { setAba(a.k); setMarcadas(new Set()); }}
-            className={`rounded-full px-3 py-1.5 text-sm font-semibold ${aba === a.k ? "bg-orange-500 text-marca-sobre-primaria" : "bg-superficie-suave text-texto-suave hover:bg-zinc-200  "}`}
+            className={`rounded-full px-3 py-1.5 text-sm font-semibold ${aba === a.k ? "bg-orange-500 text-marca-sobre-primaria" : "bg-superficie-suave text-texto-suave hover:bg-superficie-suave  "}`}
           >
             {a.rotulo}{a.n != null ? ` (${a.n})` : ""}
           </button>
@@ -164,15 +164,15 @@ export function SolicitacoesClient({ lista, pessoas }: { lista: Solic[]; pessoas
           {pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
         </select>
         <label className="flex items-center gap-1.5 text-sm text-texto-suave">
-          <input type="checkbox" checked={soUrgentes} onChange={(e) => setSoUrgentes(e.target.checked)} className="accent-orange-500" /> <Icone nome="fogo" tamanho={14} className="text-urgente-texto dark:text-red-400" /> só urgentes
+          <input type="checkbox" checked={soUrgentes} onChange={(e) => setSoUrgentes(e.target.checked)} className="accent-orange-500" /> <Icone nome="fogo" tamanho={14} className="text-urgente-texto" /> só urgentes
         </label>
       </div>
 
       {marcadas.size > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-cartao border border-orange-200 bg-orange-50 p-3 text-sm dark:border-orange-900 dark:bg-orange-950/30">
-          <span className="font-semibold text-zinc-800 dark:text-zinc-100">{marcadas.size} selecionado(s):</span>
-          <button onClick={loteComprado} disabled={proc} className="rounded-controle bg-texto px-3 py-1.5 font-semibold text-fundo hover:opacity-90 disabled:opacity-50">✓ Comprado / feito</button>
-          <button onClick={loteRejeitar} disabled={proc} className="rounded-controle bg-zinc-700 px-3 py-1.5 font-semibold text-white hover:bg-zinc-800 disabled:opacity-50">✕ Rejeitar</button>
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-cartao border border-orange-200 bg-orange-50 p-3 text-sm">
+          <span className="font-semibold text-texto">{marcadas.size} selecionado(s):</span>
+          <button onClick={loteComprado} disabled={proc} className="btn-principal">✓ Comprado / feito</button>
+          <button onClick={loteRejeitar} disabled={proc} className="btn-secundario">✕ Rejeitar</button>
           <button onClick={() => setMarcadas(new Set())} className="btn-mini">Limpar</button>
         </div>
       )}
@@ -208,7 +208,7 @@ export function SolicitacoesClient({ lista, pessoas }: { lista: Solic[]; pessoas
               {filtradas.map((s) => {
                 const dias = diasAtras(s.criado_em);
                 return (
-                  <tr key={s.id} className={s.status === "pendente" && s.urgente ? "bg-red-50/60 dark:bg-red-950/20" : ""}>
+                  <tr key={s.id} className={s.status === "pendente" && s.urgente ? "bg-urgente-fundo/60" : ""}>
                     <td className="px-3 py-2 align-top">
                       {s.status === "pendente" && (
                         <input type="checkbox" className="accent-orange-500" checked={marcadas.has(s.id)} onChange={() => alternar(s.id)} />
@@ -216,7 +216,7 @@ export function SolicitacoesClient({ lista, pessoas }: { lista: Solic[]; pessoas
                     </td>
                     <td className="px-3 py-2 align-top">
                       <div className="font-semibold text-texto">
-                        {s.urgente && <Icone nome="fogo" tamanho={14} className="mr-1 text-urgente-texto dark:text-red-400" />}
+                        {s.urgente && <Icone nome="fogo" tamanho={14} className="mr-1 text-urgente-texto" />}
                         <Icone nome={s.tipo === "manutencao" ? "ferramenta" : "compras"} tamanho={14} className="mr-1.5 text-texto-suave" />
                         {s.item}
                         {s.quantidade ? <span className="font-normal text-texto-suave"> · {s.quantidade}</span> : null}
@@ -244,8 +244,8 @@ export function SolicitacoesClient({ lista, pessoas }: { lista: Solic[]; pessoas
                     <td className="px-3 py-2 align-top text-right whitespace-nowrap">
                       {s.status === "pendente" ? (
                         <>
-                          <button onClick={() => comprado(s)} disabled={proc} className="rounded-controle bg-texto px-2.5 py-1 text-xs font-semibold text-fundo hover:opacity-90 disabled:opacity-50">{s.tipo === "manutencao" ? "✓ Feito" : "✓ Comprado"}</button>
-                          <button onClick={() => rejeitar(s)} disabled={proc} className="ml-1 rounded-controle bg-zinc-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50">✕ Rejeitar</button>
+                          <button onClick={() => comprado(s)} disabled={proc} className="btn-grafite">{s.tipo === "manutencao" ? "✓ Feito" : "✓ Comprado"}</button>
+                          <button onClick={() => rejeitar(s)} disabled={proc} className="btn-mini ml-1">✕ Rejeitar</button>
                         </>
                       ) : (
                         <>
@@ -275,7 +275,7 @@ function NovoPedido({ pessoas, onFeito }: { pessoas: Pessoa[]; onFeito: () => vo
   const [urgente, setUrgente] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [proc, start] = useTransition();
-  const inp = "rounded-cartao border border-borda-forte bg-white px-3 py-2 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-900 dark:text-zinc-50";
+  const inp = "rounded-cartao border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
 
   function salvar() {
     setMsg(null);
@@ -302,7 +302,7 @@ function NovoPedido({ pessoas, onFeito }: { pessoas: Pessoa[]; onFeito: () => vo
       <input aria-label="Pra quê / observação" className={`${inp} md:col-span-3`} placeholder="Pra quê / observação" value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={500} />
       <div className="flex items-center gap-3">
         <label className="flex items-center gap-1.5 text-sm text-texto-suave">
-          <input type="checkbox" checked={urgente} onChange={(e) => setUrgente(e.target.checked)} className="accent-orange-500" /> <Icone nome="fogo" tamanho={14} className="text-urgente-texto dark:text-red-400" /> urgente
+          <input type="checkbox" checked={urgente} onChange={(e) => setUrgente(e.target.checked)} className="accent-orange-500" /> <Icone nome="fogo" tamanho={14} className="text-urgente-texto" /> urgente
         </label>
         <button onClick={salvar} disabled={proc || item.trim().length < 2} className="btn-principal min-h-11 px-4 text-sm">
           {proc ? "Salvando…" : "Salvar"}

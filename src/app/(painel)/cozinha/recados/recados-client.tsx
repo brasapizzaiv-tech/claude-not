@@ -64,7 +64,7 @@ export function RecadosClient({ inicial }: { inicial: RecadoTvLinha[] }) {
         {erro && <p role="alert" className="mt-2 text-sm text-urgente-texto">{erro}</p>}
       </div>
 
-      <div className="divide-y divide-zinc-100 cartao dark:divide-zinc-800">
+      <div className="divide-y divide-borda cartao">
         {inicial.length === 0 && <p className="p-6 text-center text-sm text-texto-fraco">Nenhum recado. A TV mostra só o relógio.</p>}
         {inicial.map((r) => {
           const vencido = !!r.ate && r.ate < new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });

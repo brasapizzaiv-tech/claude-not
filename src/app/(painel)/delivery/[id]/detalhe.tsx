@@ -236,7 +236,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
 
       {/* Timeline */}
       {cancelado ? (
-        <div className="mb-4 rounded-cartao bg-rose-500/10 px-4 py-3 font-semibold text-rose-600">Pedido cancelado {p.carimbos.cancelado_em ? `às ${hhmm(p.carimbos.cancelado_em)}` : ""}{p.canceladoMotivo ? <span className="block text-sm font-normal">Motivo: {p.canceladoMotivo}</span> : null}</div>
+        <div className="mb-4 rounded-cartao bg-urgente-fundo px-4 py-3 font-semibold text-urgente-texto">Pedido cancelado {p.carimbos.cancelado_em ? `às ${hhmm(p.carimbos.cancelado_em)}` : ""}{p.canceladoMotivo ? <span className="block text-sm font-normal">Motivo: {p.canceladoMotivo}</span> : null}</div>
       ) : (
         <div className="cartao mb-4 flex items-center gap-1 overflow-x-auto p-4">
           {ETAPAS.map((e, i) => {
@@ -245,7 +245,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             return (
               <div key={e.key} className="flex items-center gap-1">
                 <div className="text-center">
-                  <div className={`rounded-full px-3 py-1 text-xs font-bold ${atual ? "bg-marca-escuro text-painel-foco-rotulo dark:bg-painel-foco-fundo" : feito ? "bg-destaque text-texto-marca-pilula" : "bg-superficie-suave text-texto-fraco"}`}>{e.label}</div>
+                  <div className={`rounded-full px-3 py-1 text-xs font-bold ${atual ? "bg-marca-escuro text-painel-foco-rotulo" : feito ? "bg-destaque text-texto-marca-pilula" : "bg-superficie-suave text-texto-fraco"}`}>{e.label}</div>
                   <div className="mt-1 text-mini text-texto-fraco">{hhmm(feito)}</div>
                 </div>
                 {i < ETAPAS.length - 1 && <div className={`h-0.5 w-6 ${feito ? "bg-primaria" : "bg-borda"}`} />}
@@ -306,7 +306,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
           )}
 
           {p.observacao && (
-            <div className="rounded-cartao border border-amber-300 bg-amber-500/5 p-4 dark:border-amber-800">
+            <div className="rounded-cartao border border-aviso-texto/40 bg-aviso-fundo p-4">
               <h2 className="mb-1 flex items-center gap-1.5 font-bold text-aviso-texto"><Icone nome="editar" tamanho={15} /> Observação</h2>
               <p className="text-sm">{p.observacao}</p>
             </div>
@@ -331,8 +331,8 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
           <div className="mt-3 space-y-1 border-t border-borda pt-3 text-sm">
             <div className="flex justify-between"><span>Subtotal</span><span>{brl(subtotal)}</span></div>
             {p.tipo === "entrega" && <div className="flex justify-between"><span>Taxa de entrega</span><span>{brl(taxa)}</span></div>}
-            {descPedido > 0 && <div className="flex justify-between text-rose-500"><span>Desconto {p.descontoMotivo ? `· ${p.descontoMotivo}` : ""}</span><span>− {brl(descPedido)}</span></div>}
-            {p.descontoCaixa > 0 && <div className="flex justify-between text-rose-500"><span>Desconto no caixa {p.descontoCaixaMotivo ? `· ${p.descontoCaixaMotivo}` : ""}</span><span>− {brl(p.descontoCaixa)}</span></div>}
+            {descPedido > 0 && <div className="flex justify-between text-urgente-texto"><span>Desconto {p.descontoMotivo ? `· ${p.descontoMotivo}` : ""}</span><span>− {brl(descPedido)}</span></div>}
+            {p.descontoCaixa > 0 && <div className="flex justify-between text-urgente-texto"><span>Desconto no caixa {p.descontoCaixaMotivo ? `· ${p.descontoCaixaMotivo}` : ""}</span><span>− {brl(p.descontoCaixa)}</span></div>}
             <div className="flex justify-between pt-1 text-lg font-bold"><span>Total</span><span>{brl(total)}</span></div>
           </div>
           <div className="mt-3 border-t border-borda pt-3">

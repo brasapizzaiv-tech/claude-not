@@ -60,7 +60,7 @@ const campo =
   "campo";
 const rotulo = "mb-1 block text-xs font-medium text-orange-600";
 const btn =
-  "rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte  ";
+  "rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave  ";
 
 function addDias(iso: string, n: number) {
   const [a, m, d] = iso.split("-").map(Number);
@@ -286,7 +286,7 @@ export function EditorCardapio({
           </div>
 
           {domingo && (
-            <p className="mb-3 rounded-controle bg-amber-50 px-3 py-2 text-xs text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+            <p className="mb-3 rounded-controle bg-aviso-fundo px-3 py-2 text-xs text-aviso-texto">
               Domingo a casa não abre — normalmente não precisa de cardápio.
             </p>
           )}
@@ -405,7 +405,7 @@ export function EditorCardapio({
                 {atual?.publicado ? "Salvar sem publicar" : "Salvar rascunho"}
               </button>
               {status === "alterado" && (
-                <button disabled={proc} onClick={publicarSo} className="rounded-controle border border-amber-500 px-3 py-1.5 text-xs font-semibold text-aviso-texto hover:bg-amber-50 dark:text-amber-300">
+                <button disabled={proc} onClick={publicarSo} className="rounded-controle border border-aviso-texto/40 px-3 py-1.5 text-xs font-semibold text-aviso-texto hover:bg-aviso-fundo">
                   Publicar o que está salvo
                 </button>
               )}
@@ -472,7 +472,7 @@ export function EditorCardapio({
                       onClick={() => irPara(v)}
                       className={`flex w-full items-center justify-between gap-2 rounded-controle px-2 py-1.5 text-left text-xs ${
                         v === dia
-                          ? "bg-orange-50 dark:bg-orange-950/30"
+                          ? "bg-orange-50"
                           : "hover:bg-superficie-suave "
                       }`}
                     >
@@ -486,7 +486,7 @@ export function EditorCardapio({
                             ? "font-medium text-ok-texto"
                             : c
                               ? "text-texto-fraco"
-                              : "text-zinc-300 dark:text-zinc-600"
+                              : "text-texto-fraco"
                         }
                       >
                         {c?.publicado ? "no ar" : c ? "rascunho" : "vazio"}
@@ -615,7 +615,7 @@ function BlocoItens({
           {escolhidos.map((nome, i) => (
             <li
               key={nome}
-              className="flex items-center gap-2 rounded-controle bg-superficie-suave px-2.5 py-1.5 text-sm text-zinc-800 dark:text-zinc-200"
+              className="flex items-center gap-2 rounded-controle bg-superficie-suave px-2.5 py-1.5 text-sm text-texto"
             >
               <span className={`flex-1 ${tvSite?.fora.includes(nome) ? "text-texto-fraco" : ""}`}>{nome}</span>
               {tvSite && (() => {
@@ -688,7 +688,7 @@ function BlocoItens({
         {novoItem && (
           <button
             onClick={() => add(busca)}
-            className="rounded-full border border-dashed border-orange-400 px-2.5 py-1 text-xs font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/30"
+            className="rounded-full border border-dashed border-orange-400 px-2.5 py-1 text-xs font-medium text-orange-600 hover:bg-orange-50"
           >
             + criar “{busca.trim()}”
           </button>
@@ -698,7 +698,7 @@ function BlocoItens({
             key={i.id}
             onClick={() => add(i.nome)}
             title={i.usos > 0 ? `usado ${i.usos}x` : "ainda não usado"}
-            className="rounded-full border border-borda px-2.5 py-1 text-xs text-texto-suave hover:border-orange-400 hover:text-orange-600 dark:border-borda-forte"
+            className="rounded-full border border-borda px-2.5 py-1 text-xs text-texto-suave hover:border-orange-400 hover:text-orange-600"
           >
             {i.nome}
           </button>
@@ -793,7 +793,7 @@ function GerenciarCatalogo({ itens, proc }: { itens: ItemCat[]; proc: boolean })
                 router.refresh();
               })
             }
-            className="mt-2 rounded-controle bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-900 disabled:opacity-60 dark:bg-zinc-700"
+            className="btn-secundario mt-2"
           >
             Cadastrar
           </button>

@@ -91,8 +91,8 @@ export function BaixaScanner({ token }: { token: string }) {
         mensagem={lista.length === 0 ? "Aponte para o QR da etiqueta…" : "Continue lendo as etiquetas…"}
         acima={
           <div className="flex gap-2">
-            <button onClick={() => setStatus("usada")} aria-pressed={status === "usada"} className={`min-h-11 flex-1 rounded-controle text-sm font-bold ${status === "usada" ? "bg-emerald-600" : "bg-zinc-800"}`}>Usada</button>
-            <button onClick={() => setStatus("descartada")} aria-pressed={status === "descartada"} className={`min-h-11 flex-1 rounded-controle text-sm font-bold ${status === "descartada" ? "bg-red-600" : "bg-zinc-800"}`}>Descartada</button>
+            <button onClick={() => setStatus("usada")} aria-pressed={status === "usada"} className={`min-h-11 flex-1 rounded-controle text-sm font-bold ${status === "usada" ? "bg-ok-texto" : "bg-zinc-800"}`}>Usada</button>
+            <button onClick={() => setStatus("descartada")} aria-pressed={status === "descartada"} className={`min-h-11 flex-1 rounded-controle text-sm font-bold ${status === "descartada" ? "bg-urgente-solido" : "bg-zinc-800"}`}>Descartada</button>
           </div>
         }
         acoes={
@@ -104,7 +104,7 @@ export function BaixaScanner({ token }: { token: string }) {
           <button
             onClick={darBaixa}
             disabled={proc || lista.length === 0}
-            className={`w-full rounded-cartao py-3 text-base font-bold text-white disabled:opacity-40 ${status === "descartada" ? "bg-red-600" : "bg-emerald-600"}`}
+            className={`w-full rounded-cartao py-3 text-base font-bold text-white disabled:opacity-40 ${status === "descartada" ? "bg-urgente-solido" : "bg-ok-texto"}`}
           >
             {proc ? "Dando baixa..." : `✓ Dar baixa em ${lista.length} (${status})`}
           </button>
@@ -140,7 +140,7 @@ export function BaixaScanner({ token }: { token: string }) {
       {feito && (
         <div role="status" className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60">
           <div className="rounded-cartao bg-zinc-800 px-8 py-6 text-center text-white">
-            <div className="mb-2 flex justify-center"><Icone nome="certo" tamanho={42} className="text-emerald-500" /></div>
+            <div className="mb-2 flex justify-center"><Icone nome="certo" tamanho={42} className="text-ok-texto" /></div>
             <p className="font-semibold">{feito}</p>
           </div>
         </div>

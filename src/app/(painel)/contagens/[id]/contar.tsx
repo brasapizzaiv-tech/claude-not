@@ -23,9 +23,9 @@ type ItemInicial = {
 };
 
 const numInput =
-  "w-28 rounded-controle border border-borda-forte bg-white px-2 py-1 text-sm text-right text-texto focus:border-orange-500 disabled:opacity-60 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "w-28 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-sm text-right text-texto focus:border-orange-500 disabled:opacity-60";
 const campo =
-  "rounded-controle border border-borda-forte bg-white px-3 py-2 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
 
 export function ContarClient({
   contagem,
@@ -268,7 +268,7 @@ export function ContarClient({
             <button
               onClick={reabrir}
               disabled={salvando}
-              className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60 dark:border-borda-forte"
+              className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60"
             >
               Reabrir
             </button>
@@ -285,14 +285,14 @@ export function ContarClient({
               </span>
               <Link
                 href={`/contagens/${contagem.id}/atribuir`}
-                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte"
+                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
               >
                 Dividir por categoria
               </Link>
               <button
                 onClick={salvar}
                 disabled={salvando}
-                className="rounded-controle bg-zinc-800 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-900 disabled:opacity-60 dark:bg-zinc-700"
+                className="btn-principal"
               >
                 {salvando ? "Salvando..." : "Salvar"}
               </button>
@@ -309,7 +309,7 @@ export function ContarClient({
       </div>
 
       {msg && (
-        <div role="status" className="mb-4 rounded-controle bg-green-50 px-3 py-2 text-sm text-ok-texto dark:bg-green-950 dark:text-green-300">
+        <div role="status" className="mb-4 rounded-controle bg-ok-fundo px-3 py-2 text-sm text-ok-texto">
           {msg}
         </div>
       )}
@@ -384,7 +384,7 @@ export function ContarClient({
                           <td className="px-4 py-2 text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               {!preenchidos.has(p.id) && !finalizada && (
-                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-mini font-medium text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+                                <span className="rounded bg-aviso-fundo px-1.5 py-0.5 text-mini font-medium text-aviso-texto">
                                   falta
                                 </span>
                               )}
@@ -396,7 +396,7 @@ export function ContarClient({
                                       type="button"
                                       disabled={finalizada}
                                       onClick={() => { setSimNao((m) => ({ ...m, [p.id]: v })); marcar(p.id, true); }}
-                                      className={`rounded-controle px-2.5 py-1 text-xs font-semibold ${simNao[p.id] === v ? (v ? "bg-orange-500 text-marca-sobre-primaria" : "bg-emerald-600 text-white") : "border border-borda-forte text-texto-suave hover:bg-superficie-suave"}`}
+                                      className={`rounded-controle px-2.5 py-1 text-xs font-semibold ${simNao[p.id] === v ? (v ? "bg-orange-500 text-marca-sobre-primaria" : "bg-ok-texto text-painel-cartao") : "border border-borda-forte text-texto-suave hover:bg-superficie-suave"}`}
                                     >
                                       {rot}
                                     </button>
@@ -407,7 +407,7 @@ export function ContarClient({
                                   type="button"
                                   onClick={() => contarZero(p.id)}
                                   title="Contei e deu 0 (item zerado)"
-                                  className="rounded-controle border border-borda-forte px-2 py-1 text-xs font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte"
+                                  className="rounded-controle border border-borda-forte px-2 py-1 text-xs font-medium text-texto-suave hover:bg-superficie-suave"
                                 >
                                   0
                                 </button>
@@ -423,7 +423,7 @@ export function ContarClient({
                                   setValores((o) => ({ ...o, [p.id]: v }));
                                   setConfirmados((s) => { if (!s.has(p.id)) return s; const n = new Set(s); n.delete(p.id); return n; });
                                 }}
-                                className={`${numInput}  ${precisaConferir(p.id) ? "border-amber-500 ring-2 ring-amber-200" : ""}`}
+                                className={`${numInput}  ${precisaConferir(p.id) ? "border-aviso-texto/40 ring-2 ring-aviso-texto/40" : ""}`}
                               />}
                             </div>
                             {/* Como foi contado pelo link: por local (congelado/resfriado/ambiente) e etiquetas lidas. */}
@@ -434,9 +434,9 @@ export function ContarClient({
                             )}
                             {refs.get(p.id) && !finalizada && (
                               precisaConferir(p.id) ? (
-                                <div className="mt-1 max-w-md text-right text-mini text-aviso-texto dark:text-amber-300">
+                                <div className="mt-1 max-w-md text-right text-mini text-aviso-texto">
                                   <Icone nome="alerta" tamanho={12} className="mr-1" /> {explicacao(refs.get(p.id)!, valores[p.id] ?? 0)}{" "}
-                                  <button type="button" onClick={() => setConfirmados((s) => new Set(s).add(p.id))} className="ml-1 rounded bg-amber-600 px-1.5 py-0.5 font-semibold text-white">
+                                  <button type="button" onClick={() => setConfirmados((s) => new Set(s).add(p.id))} className="btn-mini ml-1">
                                     contei de novo, está certo
                                   </button>
                                 </div>
@@ -487,7 +487,7 @@ export function ContarClient({
                   setAvisoSusp(null);
                   setTimeout(() => (acao === "finalizar" ? finalizar() : salvar()), 0);
                 }}
-                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte"
+                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
               >
                 Já contei de novo, está certo
               </button>
@@ -519,15 +519,15 @@ export function ContarClient({
             <div className="mt-4 flex justify-end gap-2">
               <button
                 onClick={() => setAviso(null)}
-                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte"
+                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
               >
                 Voltar e preencher
               </button>
               <button
                 onClick={confirmarAviso}
                 disabled={salvando}
-                className={`rounded-controle px-4 py-2 text-sm font-medium text-white disabled:opacity-60 ${
-                  aviso.acao === "finalizar" ? "bg-orange-500 hover:bg-orange-600" : "bg-zinc-800 hover:bg-zinc-900 dark:bg-zinc-700"
+                className={`rounded-controle px-4 py-2 text-sm font-bold disabled:opacity-60 ${
+                  aviso.acao === "finalizar" ? "bg-primaria text-marca-sobre-primaria" : "bg-texto text-fundo"
                 }`}
               >
                 {aviso.acao === "finalizar" ? "Finalizar (em branco = 0)" : "Salvar assim mesmo"}

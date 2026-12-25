@@ -72,7 +72,7 @@ function CampoIdeal({ valor, aoSalvar, rotulo }: { valor: number; aoSalvar: (n: 
         placeholder="—"
         aria-label={rotulo}
         title="Estoque ideal do produto: muda o cadastro e refaz a sugestão"
-        className={`w-20 rounded-controle border bg-transparent px-2 py-1.5 text-right text-sm focus:border-orange-500 ${estado === "erro" ? "border-red-500" : estado === "ok" ? "border-emerald-500" : "border-borda-forte"}`}
+        className={`w-20 rounded-controle border bg-transparent px-2 py-1.5 text-right text-sm focus:border-orange-500 ${estado === "erro" ? "border-urgente-texto/40" : estado === "ok" ? "border-ok-texto/40" : "border-borda-forte"}`}
       />
       {estado === "ok" && <span className="absolute -right-4 top-2 text-xs text-ok-texto">✓</span>}
       {estado === "salvando" && <span className="absolute -right-4 top-2 text-xs text-texto-fraco">…</span>}
@@ -81,7 +81,7 @@ function CampoIdeal({ valor, aoSalvar, rotulo }: { valor: number; aoSalvar: (n: 
   );
 }
 const numInput =
-  "w-24 rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-right text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "w-24 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-right text-sm text-texto focus:border-orange-500";
 
 export function CotacaoClient({
   cotacao,
@@ -298,14 +298,14 @@ export function CotacaoClient({
               <button
                 onClick={usarSugestao}
                 disabled={salvando}
-                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60 dark:border-borda-forte"
+                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60"
               >
                 Preencher com a sugestão
               </button>
               <button
                 onClick={salvar}
                 disabled={salvando}
-                className="rounded-controle bg-zinc-800 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-900 disabled:opacity-60 dark:bg-zinc-700"
+                className="btn-principal"
               >
                 {salvando ? "Salvando..." : "Salvar"}
               </button>
@@ -313,7 +313,7 @@ export function CotacaoClient({
                 onClick={desfazer}
                 disabled={salvando}
                 title="Volta as quantidades como estavam antes do último salvamento"
-                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60 dark:border-borda-forte"
+                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60"
               >
                 <Icone nome="desfazer" tamanho={14} className="mr-1.5" /> Desfazer salvamento
               </button>
@@ -321,7 +321,7 @@ export function CotacaoClient({
                 onClick={gerarExclusivos}
                 disabled={salvando}
                 title="Gera o pedido dos itens exclusivos (1 fornecedor) para você já enviar"
-                className="rounded-controle border border-emerald-500 px-4 py-2 text-sm font-medium text-ok-texto hover:bg-emerald-50 disabled:opacity-60 dark:hover:bg-emerald-950"
+                className="rounded-controle border border-ok-texto/40 px-4 py-2 text-sm font-medium text-ok-texto hover:bg-ok-fundo disabled:opacity-60"
               >
                 <Icone nome="rapido" tamanho={14} className="mr-1.5" /> Gerar pedidos exclusivos
               </button>
@@ -335,20 +335,20 @@ export function CotacaoClient({
           </Link>
           <Link
             href={`/cotacoes/${cotacao.id}/comparar`}
-            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
+            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50"
           >
             Comparar preços →
           </Link>
           <Link
             href={`/cotacoes/${cotacao.id}/pedidos`}
-            className="rounded-controle border border-emerald-500 px-4 py-2 text-sm font-medium text-ok-texto hover:bg-emerald-50 dark:hover:bg-emerald-950"
+            className="rounded-controle border border-ok-texto/40 px-4 py-2 text-sm font-medium text-ok-texto hover:bg-ok-fundo"
           >
             Ver pedidos →
           </Link>
           <button
             onClick={alternarStatus}
             disabled={salvando}
-            className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60 dark:border-borda-forte"
+            className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave disabled:opacity-60"
           >
             {fechada ? "Reabrir" : "Fechar"}
           </button>
@@ -360,7 +360,7 @@ export function CotacaoClient({
       </div>
 
       {msg && (
-        <div role="status" className="mb-4 rounded-controle bg-green-50 px-3 py-2 text-sm text-ok-texto dark:bg-green-950 dark:text-green-300">
+        <div role="status" className="mb-4 rounded-controle bg-ok-fundo px-3 py-2 text-sm text-ok-texto">
           {msg}
         </div>
       )}

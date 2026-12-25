@@ -310,7 +310,7 @@ export function GarcomPedido({
           <Link href="/garcom" className="btn-icone">←</Link>
           <span className="text-lg font-bold">{mesa}</span>
         </div>
-        <div className="flex items-center gap-4 text-sm font-medium text-blue-400">
+        <div className="flex items-center gap-4 text-sm font-medium text-info-texto">
           <button onClick={() => setContaOpen(true)} className="btn-mini"><Icone nome="cupom" tamanho={14} /> Conta</button>
           <button onClick={() => { setTrocaComanda(comandas[0]?.id ?? ""); setTrocaMesa(""); setTrocaOpen(true); }} className="btn-mini">⇄ Trocar mesa</button>
         </div>
@@ -359,7 +359,7 @@ export function GarcomPedido({
                 return (
                   <button key={t.id} type="button" onClick={() => setPzTam(t.id)} className="flex w-full flex-col rounded-controle border border-borda bg-painel-cartao p-3 text-left">
                     <span className="font-medium">{t.nome}</span>
-                    <span className="text-sm text-emerald-400">{ps.length ? `A partir de ${brl(Math.min(...ps))}` : ""} <span className="text-texto-fraco">· {t.max_sabores} sabor{t.max_sabores > 1 ? "es" : ""}</span></span>
+                    <span className="text-sm text-ok-texto">{ps.length ? `A partir de ${brl(Math.min(...ps))}` : ""} <span className="text-texto-fraco">· {t.max_sabores} sabor{t.max_sabores > 1 ? "es" : ""}</span></span>
                   </button>
                 );
               })}
@@ -375,14 +375,14 @@ export function GarcomPedido({
                   <div
                     key={i.id}
                     onClick={() => (q === 0 || temCompl) && add(i)}
-                    className={`flex items-center justify-between rounded-controle border p-3 ${q > 0 ? "border-blue-500 bg-blue-500/10" : "border-borda bg-painel-cartao"}`}
+                    className={`flex items-center justify-between rounded-controle border p-3 ${q > 0 ? "border-info-texto/40 bg-info-fundo" : "border-borda bg-painel-cartao"}`}
                   >
                     <div className="min-w-0">
                       <div className="truncate font-medium">{i.nome}{temCompl && <Icone nome="ajustes" tamanho={12} className="ml-1 text-texto-suave" />}</div>
-                      <div className="text-sm text-emerald-400">{i.preco > 0 ? brl(i.preco) : "Preço variável"}</div>
+                      <div className="text-sm text-ok-texto">{i.preco > 0 ? brl(i.preco) : "Preço variável"}</div>
                     </div>
                     {q > 0 && (
-                      <div className="flex items-center gap-3 rounded-controle border border-blue-500 px-2 py-1">
+                      <div className="flex items-center gap-3 rounded-controle border border-info-texto/40 px-2 py-1">
                         <button onClick={(e) => { e.stopPropagation(); tiraUm(i.id); }} className="btn-icone">{q === 1 ? <Icone nome="lixeira" tamanho={16} titulo="Tirar" /> : "−"}</button>
                         <span className="w-5 text-center font-bold">{q}</span>
                         <button aria-label="Mais um" onClick={(e) => { e.stopPropagation(); add(i); }} className="btn-icone">+</button>
@@ -425,7 +425,7 @@ export function GarcomPedido({
         <button
           onClick={() => setCartOpen(true)}
           disabled={cartCount === 0}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-cartao py-3 text-base font-bold ${cartCount > 0 ? "bg-blue-600 text-white" : "bg-superficie-suave text-texto-fraco"}`}
+          className={`flex flex-1 items-center justify-center gap-2 rounded-cartao py-3 text-base font-bold ${cartCount > 0 ? "bg-primaria text-marca-sobre-primaria" : "bg-superficie-suave text-texto-fraco"}`}
         >
           <Icone nome="compras" tamanho={16} className="mr-1.5" /> Carrinho{cartCount > 0 ? ` (${cartCount})` : ""}
         </button>
@@ -447,7 +447,7 @@ export function GarcomPedido({
                   <div key={l.uid} className="flex items-start justify-between rounded-controle border border-borda bg-painel-cartao p-3">
                     <div className="min-w-0 flex-1">
                       <div className="whitespace-pre-line text-sm font-medium leading-tight">{l.descricao}</div>
-                      <div className="mt-0.5 text-sm text-emerald-400">{brl(l.preco * l.qtd)}</div>
+                      <div className="mt-0.5 text-sm text-ok-texto">{brl(l.preco * l.qtd)}</div>
                     </div>
                     {l.porKg ? (
                       <button onClick={() => setQtdLinha(l.uid, 0)} className="ml-2 flex min-h-11 items-center rounded-controle border border-borda-forte px-3" aria-label="Tirar"><Icone nome="lixeira" tamanho={16} titulo="Tirar" /></button>
@@ -471,14 +471,14 @@ export function GarcomPedido({
                 <button
                   key={c.id}
                   onClick={() => setComandaSel(c.id)}
-                  className={`rounded-controle px-3 py-1.5 text-sm font-medium ${comandaSel === c.id ? "bg-blue-600 text-white" : "border border-borda-forte text-texto-suave"}`}
+                  className={`rounded-controle px-3 py-1.5 text-sm font-medium ${comandaSel === c.id ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte text-texto-suave"}`}
                 >
                   Comanda {c.numero}
                 </button>
               ))}
               <button
                 onClick={() => setComandaSel("nova")}
-                className={`rounded-controle px-3 py-1.5 text-sm font-medium ${comandaSel === "nova" ? "bg-blue-600 text-white" : "border border-borda-forte text-texto-suave"}`}
+                className={`rounded-controle px-3 py-1.5 text-sm font-medium ${comandaSel === "nova" ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte text-texto-suave"}`}
               >
                 + Nova comanda
               </button>
@@ -521,7 +521,7 @@ export function GarcomPedido({
                   <div key={c.id} className="rounded-controle border border-borda bg-painel-cartao">
                     <div className="flex items-center justify-between border-b border-borda px-3 py-2">
                       <span className="font-bold">Comanda {c.numero}</span>
-                      <span className="font-bold text-emerald-400">{brl(c.total)}</span>
+                      <span className="font-bold text-ok-texto">{brl(c.total)}</span>
                     </div>
                     {/* Avisa o caixa que a mesa chamou pra fechar: pinta a mesa
                         no mapa da tela inicial. O caixa também pode marcar. */}
@@ -536,7 +536,7 @@ export function GarcomPedido({
                       <button
                         onClick={() => avisarConta(c.id, true)}
                         disabled={avisando === c.id}
-                        className="flex min-h-11 w-full items-center justify-center gap-2 border-b border-borda text-sm font-semibold text-amber-300 disabled:opacity-60"
+                        className="flex min-h-11 w-full items-center justify-center gap-2 border-b border-borda text-sm font-semibold text-aviso-texto disabled:opacity-60"
                       >
                         <Icone nome="cupom" tamanho={15} />
                         Avisar o caixa que pediu a conta
@@ -587,7 +587,7 @@ export function GarcomPedido({
           </div>
           <div className="flex items-center justify-between border-t border-borda p-3 text-lg">
             <span className="font-medium text-texto-suave">Total da mesa</span>
-            <span className="font-bold text-emerald-400">{brl(totalMesa)}</span>
+            <span className="font-bold text-ok-texto">{brl(totalMesa)}</span>
           </div>
         </div>
       )}
@@ -612,7 +612,7 @@ export function GarcomPedido({
                         <button
                           key={c.id}
                           onClick={() => setTrocaComanda(c.id)}
-                          className={`rounded-controle px-3 py-1.5 text-sm font-medium ${trocaComanda === c.id ? "bg-blue-600 text-white" : "border border-borda-forte text-texto-suave"}`}
+                          className={`rounded-controle px-3 py-1.5 text-sm font-medium ${trocaComanda === c.id ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte text-texto-suave"}`}
                         >
                           Comanda {c.numero}
                         </button>
@@ -626,7 +626,7 @@ export function GarcomPedido({
                     <button
                       key={m}
                       onClick={() => setTrocaMesa(m)}
-                      className={`rounded-controle px-2 py-2.5 text-sm font-medium ${trocaMesa === m ? "bg-blue-600 text-white" : "border border-borda-forte text-texto-suave"}`}
+                      className={`rounded-controle px-2 py-2.5 text-sm font-medium ${trocaMesa === m ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte text-texto-suave"}`}
                     >
                       {m}
                     </button>
@@ -670,7 +670,7 @@ export function GarcomPedido({
                     <button
                       key={c.id}
                       onClick={() => { setObsComanda(c.id); setObsTexto(textoDe(c, obsTipo)); }}
-                      className={`min-h-11 rounded-controle px-3 py-1.5 text-sm font-medium ${obsComanda === c.id ? "bg-blue-600 text-white" : "border border-borda-forte text-texto-suave"}`}
+                      className={`min-h-11 rounded-controle px-3 py-1.5 text-sm font-medium ${obsComanda === c.id ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte text-texto-suave"}`}
                     >
                       Comanda {c.numero}
                     </button>
@@ -717,7 +717,7 @@ export function GarcomPedido({
       {toast && (
         <div className="area-segura fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
           <div className="rounded-cartao bg-superficie-suave px-8 py-6 text-center">
-            <div className="mb-2 flex justify-center"><Icone nome="certo" tamanho={42} className="text-emerald-500" /></div>
+            <div className="mb-2 flex justify-center"><Icone nome="certo" tamanho={42} className="text-ok-texto" /></div>
             <p className="font-semibold">{toast}</p>
           </div>
         </div>

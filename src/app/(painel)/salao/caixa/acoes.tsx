@@ -105,7 +105,7 @@ export function CaixaAcoes({ caixaId, categorias = [] }: { caixaId: string; cate
               <button
                 type="button"
                 onClick={() => setTipo("suprimento")}
-                className={`flex-1 rounded-cartao border-2 px-3 py-3 text-sm font-semibold ${entrada ? "border-emerald-500 bg-emerald-50 text-ok-texto dark:bg-emerald-950/40 dark:text-emerald-300" : "border-borda-forte text-texto-suave "}`}
+                className={`flex-1 rounded-cartao border-2 px-3 py-3 text-sm font-semibold ${entrada ? "border-ok-texto/40 bg-ok-fundo text-ok-texto" : "border-borda-forte text-texto-suave "}`}
               >
                 + Entrada
                 <span className="block text-mini font-normal">suprimento / troco</span>
@@ -113,7 +113,7 @@ export function CaixaAcoes({ caixaId, categorias = [] }: { caixaId: string; cate
               <button
                 type="button"
                 onClick={() => setTipo("sangria")}
-                className={`flex-1 rounded-cartao border-2 px-3 py-3 text-sm font-semibold ${!entrada ? "border-red-500 bg-red-50 text-urgente-texto dark:bg-red-950/40 dark:text-red-300" : "border-borda-forte text-texto-suave "}`}
+                className={`flex-1 rounded-cartao border-2 px-3 py-3 text-sm font-semibold ${!entrada ? "border-urgente-texto/40 bg-urgente-fundo text-urgente-texto" : "border-borda-forte text-texto-suave "}`}
               >
                 − Saída
                 <span className="block text-mini font-normal">sangria / pagamento</span>

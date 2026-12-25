@@ -34,7 +34,7 @@ export const SITUACAO: Record<SituacaoFeriado, { curto: string; longo: string; c
   // naquele dia, não uma ação que alguém vai fazer.
   abre: { curto: "ABERTO", longo: "Abre normal", cor: "#9dbd7c" },
   fecha: { curto: "FECHADO", longo: "Fechado", cor: "#9b8878" },
-  especial: { curto: "ESPECIAL", longo: "Abre diferente", cor: "#C78340" },
+  especial: { curto: "ESPECIAL", longo: "Abre diferente", cor: "var(--marca-primaria)" },
 };
 
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];

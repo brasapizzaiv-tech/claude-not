@@ -45,9 +45,9 @@ function CampoInline({ id, campo, valor, placeholder }: { id: string; campo: "es
         onFocus={(e) => e.target.select()}
         inputMode="decimal"
         placeholder={placeholder ?? "—"}
-        className={`w-16 rounded-controle border bg-transparent px-2 py-1 text-right text-sm focus:border-orange-500 ${estado === "erro" ? "border-red-500" : estado === "ok" ? "border-emerald-500" : "border-borda dark:border-borda-forte"}`}
+        className={`w-16 rounded-controle border bg-transparent px-2 py-1 text-right text-sm focus:border-orange-500 ${estado === "erro" ? "border-urgente-texto/40" : estado === "ok" ? "border-ok-texto/40" : "border-borda"}`}
       />
-      {estado === "ok" && <span className="absolute -right-4 top-1 text-xs text-emerald-500">✓</span>}
+      {estado === "ok" && <span className="absolute -right-4 top-1 text-xs text-ok-texto">✓</span>}
       {estado === "salvando" && <span className="absolute -right-4 top-1 text-xs text-texto-fraco">…</span>}
     </span>
   );
@@ -56,7 +56,7 @@ function CampoInline({ id, campo, valor, placeholder }: { id: string; campo: "es
 type Fornecedor = { id: string; nome: string };
 
 const inputCls =
-  "w-full rounded-controle border border-borda-forte bg-white px-3 py-2 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
 
 const UNIDADES = [
   "un", "kg", "g", "L", "ml", "cx", "pct", "fardo", "dz", "saco", "bandeja",
@@ -281,7 +281,7 @@ export function ProdutosClient({
       </div>
 
       {semForn > 0 && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-controle bg-amber-50 px-3 py-2 text-sm text-aviso-texto dark:bg-amber-950/30 dark:text-amber-300">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-controle bg-aviso-fundo px-3 py-2 text-sm text-aviso-texto">
           <span>
             {semForn} produto(s) sem nenhum fornecedor — não aparecem pra ninguém na cotação.
           </span>
@@ -318,7 +318,7 @@ export function ProdutosClient({
       </div>
 
       {sel.size > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-cartao border border-orange-300 bg-orange-50 px-4 py-3 dark:border-orange-800 dark:bg-orange-950/20">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-cartao border border-orange-300 bg-orange-50 px-4 py-3">
           <span className="text-sm font-medium text-texto-suave">
             {sel.size} produto(s) selecionado(s)
           </span>
@@ -343,7 +343,7 @@ export function ProdutosClient({
               onClick={abrirMesclar}
               disabled={proc}
               title="Os dois são o mesmo produto com nomes diferentes? Junta num só."
-              className="min-h-11 rounded-controle border border-orange-500 px-4 text-sm font-semibold text-orange-700 hover:bg-orange-100 disabled:opacity-60 dark:text-orange-300 dark:hover:bg-orange-900/30"
+              className="min-h-11 rounded-controle border border-orange-500 px-4 text-sm font-semibold text-orange-700 hover:bg-orange-100 disabled:opacity-60"
             >
               Mesclar os 2
             </button>
@@ -372,7 +372,7 @@ export function ProdutosClient({
         </div>
       )}
       {bulkMsg && (
-        <p className="mb-3 text-sm text-ok-texto dark:text-green-400">{bulkMsg}</p>
+        <p className="mb-3 text-sm text-ok-texto">{bulkMsg}</p>
       )}
 
       {filtrados.length === 0 ? (
@@ -415,7 +415,7 @@ export function ProdutosClient({
                   <button
                     type="button"
                     onClick={marcarTodosExclusivos}
-                    className="ml-1 rounded bg-orange-100 px-1.5 py-0.5 text-mini font-medium normal-case text-orange-700 hover:bg-orange-200 dark:bg-orange-500/15 dark:text-orange-300"
+                    className="ml-1 rounded bg-orange-100 px-1.5 py-0.5 text-mini font-medium normal-case text-orange-700 hover:bg-orange-200"
                     title="Marcar todos os produtos filtrados como exclusivos (os que têm 1 fornecedor)"
                   >
                     todos
@@ -431,7 +431,7 @@ export function ProdutosClient({
                   key={p.id}
                   className={`hover:bg-superficie-suave ${
                     sel.has(p.id)
-                      ? "bg-orange-50/50 dark:bg-orange-950/10"
+                      ? "bg-orange-50/50"
                       : "bg-painel-cartao "
                   }`}
                 >
@@ -445,7 +445,7 @@ export function ProdutosClient({
                   <td className="px-4 py-3 font-medium text-texto">
                     {p.nome}
                     {p.contagem_sim_nao && (
-                      <span className="ml-2 rounded bg-sky-100 px-1.5 py-0.5 text-mini font-semibold text-info-texto dark:bg-sky-900/40 dark:text-sky-300" title="Na contagem só pergunta se precisa comprar">
+                      <span className="ml-2 rounded bg-info-fundo px-1.5 py-0.5 text-mini font-semibold text-info-texto" title="Na contagem só pergunta se precisa comprar">
                         sim/não
                       </span>
                     )}
@@ -475,8 +475,8 @@ export function ProdutosClient({
                           onClick={() => setFornDe(p)}
                           className={`rounded-controle px-2 py-1 text-xs font-medium ${
                             n === 0
-                              ? "bg-amber-100 text-aviso-texto dark:bg-amber-500/15 dark:text-amber-400"
-                              : "bg-superficie-suave text-texto-suave hover:bg-zinc-200  "
+                              ? "bg-aviso-fundo text-aviso-texto"
+                              : "bg-superficie-suave text-texto-suave hover:bg-superficie-suave  "
                           }`}
                         >
                           {n === 0 ? "sem fornecedor" : `${n} fornecedor${n > 1 ? "es" : ""}`}
@@ -759,7 +759,7 @@ export function ProdutosClient({
                 <button
                   type="button"
                   onClick={() => setAberto(false)}
-                  className="rounded-controle px-4 py-2 text-sm text-texto-suave hover:bg-superficie-suave dark:text-texto-fraco"
+                  className="rounded-controle px-4 py-2 text-sm text-texto-suave hover:bg-superficie-suave"
                 >
                   Cancelar
                 </button>
@@ -782,11 +782,11 @@ export function ProdutosClient({
               key={p.id}
               type="button"
               onClick={() => setMesclar({ ...mesclar, fica: p.id })}
-              className={`w-full rounded-cartao border p-3 text-left ${ativo ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30" : "border-borda hover:bg-superficie-suave"}`}
+              className={`w-full rounded-cartao border p-3 text-left ${ativo ? "border-ok-texto/40 bg-ok-fundo" : "border-borda hover:bg-superficie-suave"}`}
             >
               <span className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-texto">{p.nome}</span>
-                <span className={`text-xs font-semibold ${ativo ? "text-ok-texto dark:text-emerald-300" : "text-texto-fraco"}`}>{ativo ? "FICA" : "sai"}</span>
+                <span className={`text-xs font-semibold ${ativo ? "text-ok-texto" : "text-texto-fraco"}`}>{ativo ? "FICA" : "sai"}</span>
               </span>
               <span className="mt-0.5 block text-xs text-texto-suave">
                 {p.categorias?.nome ?? "sem categoria"} · {p.unidade} · {vinc.get(p.id)?.size ?? 0} fornecedor(es){p.estoque_ideal ? ` · ideal ${p.estoque_ideal}` : ""}
@@ -807,7 +807,7 @@ export function ProdutosClient({
                 {lado(mesclar.b)}
               </div>
               {unidadesDiferentes && (
-                <p className="mt-3 rounded-controle bg-amber-50 px-3 py-2 text-sm text-aviso-texto dark:bg-amber-950/30 dark:text-amber-300">
+                <p className="mt-3 rounded-controle bg-aviso-fundo px-3 py-2 text-sm text-aviso-texto">
                   <Icone nome="alerta" tamanho={14} className="mr-1" /> Unidades diferentes ({mesclar.a.unidade} × {mesclar.b.unidade}). As quantidades antigas do que sai passam como se fossem na unidade do que fica — confira antes.
                 </p>
               )}
@@ -868,7 +868,7 @@ function FeiraBotao() {
         })
       }
       disabled={p}
-      className="shrink-0 rounded-controle bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+      className="btn-secundario shrink-0"
     >
       {p
         ? "Vinculando..."
@@ -970,7 +970,7 @@ function FornecedoresModal({
                 onClick={() => toggle(f.id)}
                 className={`flex w-full items-center gap-2 rounded-controle px-3 py-2 text-left text-sm ${
                   on
-                    ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
+                    ? "bg-orange-50 text-orange-700"
                     : "text-texto-suave hover:bg-superficie-suave  "
                 }`}
               >
@@ -989,7 +989,7 @@ function FornecedoresModal({
         <div className="flex justify-end gap-2 border-t border-borda p-4">
           <button
             onClick={onFechar}
-            className="rounded-controle px-4 py-2 text-sm text-texto-suave hover:bg-superficie-suave dark:text-texto-fraco"
+            className="rounded-controle px-4 py-2 text-sm text-texto-suave hover:bg-superficie-suave"
           >
             Cancelar
           </button>

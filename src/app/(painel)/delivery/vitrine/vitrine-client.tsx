@@ -274,7 +274,7 @@ function Gatilho({ chave, titulo, explica, d, executar, comMinutos, comValidade,
           aria-label={ativo ? `Desligar ${titulo}` : `Ligar ${titulo}`}
           className={`relative h-7 w-12 shrink-0 rounded-full transition ${ativo ? "bg-primaria" : "bg-borda-forte"}`}
         >
-          <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${ativo ? "left-6" : "left-1"}`} />
+          <span className={`absolute top-1 h-5 w-5 rounded-full bg-painel-cartao shadow transition-all ${ativo ? "left-6" : "left-1"}`} />
         </BotaoAcao>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-texto-suave">

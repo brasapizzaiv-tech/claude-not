@@ -16,7 +16,7 @@ export function PainelVencimentos({ contagem, base, ativo }: { contagem: Contage
           <Link
             key={f.key}
             href={sel ? base : `${base}?f=${f.key}`}
-            className={`rounded-cartao p-3 text-white shadow-sm transition ${f.cor} ${sel ? "ring-4 ring-zinc-900/30 dark:ring-white/50" : "hover:opacity-90"}`}
+            className={`rounded-cartao p-3 text-painel-cartao shadow-sm transition ${f.cor} ${sel ? "ring-4 ring-texto/40" : "hover:opacity-90"}`}
           >
             <div className="text-3xl font-black leading-none">{contagem[f.key]}</div>
             <div className="mt-1 text-sm font-semibold">{f.titulo}</div>
@@ -40,7 +40,7 @@ export function FaixaDias({ dias, contagens, base, ativo }: { dias: DiaFaixa[]; 
           <Link
             key={d.data}
             href={sel ? base : `${base}?d=${d.data}`}
-            className={`rounded-controle p-2 text-center transition ${d.cor} ${sel ? "ring-4 ring-zinc-900/40 dark:ring-white/50" : "hover:opacity-90"}`}
+            className={`rounded-controle p-2 text-center transition ${d.cor} ${sel ? "ring-4 ring-texto/40" : "hover:opacity-90"}`}
           >
             <div className="text-xs font-bold uppercase">{d.rotulo}</div>
             <div className="text-xs opacity-80">{d.sub}</div>
@@ -82,9 +82,9 @@ export type NovoItemDados = {
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const inputCls =
-  "w-full rounded-controle border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 focus:border-orange-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
+  "w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2.5 text-sm text-texto focus:border-orange-500";
 const itemBtn =
-  "rounded-controle border border-zinc-300 bg-white px-3 py-3 text-left text-sm font-semibold text-zinc-800 hover:border-orange-500 hover:bg-orange-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-orange-950/30";
+  "rounded-controle border border-borda-forte bg-painel-cartao px-3 py-3 text-left text-sm font-semibold text-texto hover:border-orange-500 hover:bg-orange-50";
 
 export function SeletorItem({
   itens,
@@ -114,10 +114,10 @@ export function SeletorItem({
   const sel = itens.find((i) => i.id === value);
   if (sel) {
     return (
-      <div className="flex items-center justify-between rounded-controle border-2 border-orange-500 bg-orange-50 px-3 py-2.5 dark:bg-orange-950/30">
+      <div className="flex items-center justify-between rounded-controle border-2 border-orange-500 bg-orange-50 px-3 py-2.5">
         <div className="min-w-0">
-          <div className="truncate font-bold text-zinc-900 dark:text-zinc-50">{sel.nome}</div>
-          <div className="text-xs text-zinc-500">{categorias.find((c) => c.id === sel.categoria_id)?.nome ?? "Sem categoria"}</div>
+          <div className="truncate font-bold text-texto">{sel.nome}</div>
+          <div className="text-xs text-texto-fraco">{categorias.find((c) => c.id === sel.categoria_id)?.nome ?? "Sem categoria"}</div>
         </div>
         <button type="button" onClick={() => { onChange(""); setBusca(""); }} className="btn-mini shrink-0">
           Trocar
@@ -153,7 +153,7 @@ export function SeletorItem({
 
       {q ? (
         filtrados.length === 0 ? (
-          <p className="rounded-controle border border-dashed border-zinc-300 p-3 text-center text-sm text-zinc-400 dark:border-zinc-700">
+          <p className="rounded-controle border border-dashed border-borda-forte p-3 text-center text-sm text-texto-fraco">
             Nada encontrado.{onNovo ? " Escolha uma categoria abaixo e use ＋ pra cadastrar." : ""}
           </p>
         ) : (
@@ -167,7 +167,7 @@ export function SeletorItem({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <button type="button" onClick={() => { setCat(null); setNovo(false); }} className="btn-mini">← Categorias</button>
-            <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">{catNome}</span>
+            <span className="text-sm font-semibold text-texto">{catNome}</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
             {daCat.map((i) => (
@@ -179,14 +179,14 @@ export function SeletorItem({
               </button>
             )}
           </div>
-          {daCat.length === 0 && !novo && <p className="text-center text-xs text-zinc-400">Nenhum item nesta categoria ainda.</p>}
+          {daCat.length === 0 && !novo && <p className="text-center text-xs text-texto-fraco">Nenhum item nesta categoria ainda.</p>}
           {novo && (
-            <div className="space-y-2 rounded-controle border border-orange-300 bg-orange-50/50 p-3 dark:border-orange-800 dark:bg-orange-950/20">
-              <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">Novo item em {catNome}</p>
+            <div className="space-y-2 rounded-controle border border-orange-300 bg-orange-50/50 p-3">
+              <p className="text-xs font-semibold text-texto-suave">Novo item em {catNome}</p>
               <input aria-label="Nome (ex.: Base Feijão)" value={nNome} onChange={(e) => setNNome(e.target.value)} placeholder="Nome (ex.: Base Feijão)" className={inputCls} autoFocus />
               <div className="grid grid-cols-3 gap-2">
                 {[["Resfriado", nResf, setNResf], ["Congelado", nCong, setNCong], ["Ambiente", nAmb, setNAmb]].map(([lab, v, set]) => (
-                  <label key={lab as string} className="text-xs text-zinc-500">
+                  <label key={lab as string} className="text-xs text-texto-fraco">
                     {lab as string} (dias)
                     <input inputMode="numeric" value={v as string} onChange={(e) => (set as (s: string) => void)(e.target.value)} placeholder="—" className={`${inputCls} mt-0.5 px-2 py-2 text-center`} />
                   </label>
@@ -196,7 +196,7 @@ export function SeletorItem({
                 <button type="button" onClick={salvarNovo} disabled={salvando || !nNome.trim()} className="flex-1 rounded-controle bg-orange-500 py-2 text-sm font-semibold text-marca-sobre-primaria disabled:opacity-50">
                   {salvando ? "Salvando..." : "Salvar e usar"}
                 </button>
-                <button type="button" onClick={() => setNovo(false)} className="rounded-controle border border-zinc-300 px-3 text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">Cancelar</button>
+                <button type="button" onClick={() => setNovo(false)} className="rounded-controle border border-borda-forte px-3 text-sm text-texto-suave">Cancelar</button>
               </div>
             </div>
           )}
@@ -205,10 +205,10 @@ export function SeletorItem({
         <div className="space-y-3">
           {recs.length > 0 && (
             <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-400">Recentes</p>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-texto-fraco">Recentes</p>
               <div className="flex flex-wrap gap-1.5">
                 {recs.map((i) => (
-                  <button key={i.id} type="button" onClick={() => onChange(i.id)} className="rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-orange-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <button key={i.id} type="button" onClick={() => onChange(i.id)} className="rounded-full border border-borda-forte bg-painel-cartao px-3 py-1.5 text-xs font-medium text-texto hover:border-orange-500">
                     {i.nome}
                   </button>
                 ))}
@@ -216,7 +216,7 @@ export function SeletorItem({
             </div>
           )}
           <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-400">Categorias</p>
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-texto-fraco">Categorias</p>
             <div className="grid grid-cols-3 gap-2">
               {categorias.map((c) => (
                 <button
@@ -247,7 +247,7 @@ export function TipoSelector({ value, onChange }: { value: TipoEtiqueta; onChang
           onClick={() => onChange(t.key)}
           title={t.dica}
           className={`min-w-0 overflow-hidden rounded-controle border px-1 py-2 text-center text-xs font-semibold leading-tight ${
-            value === t.key ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria" : "border-zinc-300 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            value === t.key ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria" : "border-borda-forte bg-painel-cartao text-texto"
           }`}
         >
           <div className="text-base"><Icone nome={t.icone} tamanho={18} /></div>
@@ -276,19 +276,19 @@ export function CamposExtras({ value, onChange }: { value: Extras; onChange: (v:
   }
   const set = (p: Partial<Extras>) => onChange({ ...value, ...p });
   return (
-    <div className="rounded-controle border border-zinc-200 p-3 dark:border-zinc-800">
+    <div className="rounded-controle border border-borda p-3">
       <button type="button" onClick={() => setAberto(false)} className="btn-mini mb-2">Mais campos ▾</button>
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs text-zinc-500">Marca / fornecedor
+        <label className="text-xs text-texto-fraco">Marca / fornecedor
           <input value={value.marca} onChange={(e) => set({ marca: e.target.value })} className={`${inputCls} mt-0.5 py-2`} />
         </label>
-        <label className="text-xs text-zinc-500">Lote
+        <label className="text-xs text-texto-fraco">Lote
           <input value={value.lote} onChange={(e) => set({ lote: e.target.value })} className={`${inputCls} mt-0.5 py-2`} />
         </label>
-        <label className="text-xs text-zinc-500">Validade original (fabricante)
+        <label className="text-xs text-texto-fraco">Validade original (fabricante)
           <input type="date" value={value.validadeOriginal} onChange={(e) => set({ validadeOriginal: e.target.value })} className={`${inputCls} mt-0.5 py-2`} />
         </label>
-        <label className="text-xs text-zinc-500">SIF / registro
+        <label className="text-xs text-texto-fraco">SIF / registro
           <input value={value.sif} onChange={(e) => set({ sif: e.target.value })} className={`${inputCls} mt-0.5 py-2`} />
         </label>
       </div>
@@ -405,7 +405,7 @@ export function ValidadePresets({ value, onChange }: { value: string; onChange: 
             key={n}
             type="button"
             onClick={() => onChange(iso)}
-            className={`rounded-controle border py-2 text-sm font-semibold ${sel ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria" : "border-zinc-300 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"}`}
+            className={`rounded-controle border py-2 text-sm font-semibold ${sel ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria" : "border-borda-forte bg-painel-cartao text-texto"}`}
           >
             {n} dias
           </button>
@@ -420,13 +420,13 @@ export const qtdValida = (s: string) => /^\s*\d+([.,]\d+)?\s*$/.test(s) && Numbe
 
 // ---------- Contador de cópias ----------
 export function Copias({ value, onChange }: { value: number; onChange: (n: number) => void }) {
-  const b = "h-10 w-10 rounded-controle border border-zinc-300 text-lg font-bold text-zinc-700 dark:border-zinc-700 dark:text-zinc-200";
+  const b = "btn-icone";
   return (
     <div className="flex items-center gap-2">
       <button aria-label="Menos um" type="button" onClick={() => onChange(Math.max(1, value - 1))} className={b}>−</button>
-      <span className="w-8 text-center text-lg font-bold text-zinc-900 dark:text-zinc-50">{value}</span>
+      <span className="w-8 text-center text-lg font-bold text-texto">{value}</span>
       <button aria-label="Mais um" type="button" onClick={() => onChange(Math.min(10, value + 1))} className={b}>+</button>
-      <span className="text-xs text-zinc-500">cópia(s)</span>
+      <span className="text-xs text-texto-fraco">cópia(s)</span>
     </div>
   );
 }

@@ -58,7 +58,7 @@ export function LinkDaTv({ chave, origem }: { chave: string | null; origem: stri
               readOnly
               value={url}
               onFocus={(e) => e.currentTarget.select()}
-              className="min-w-0 flex-1 rounded-controle border border-borda-forte bg-superficie-suave px-3 py-2 text-sm text-texto-suave dark:text-texto-fraco"
+              className="min-w-0 flex-1 rounded-controle border border-borda-forte bg-superficie-suave px-3 py-2 text-sm text-texto-suave"
             />
             <button
               onClick={copiar}
@@ -70,7 +70,7 @@ export function LinkDaTv({ chave, origem }: { chave: string | null; origem: stri
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-controle bg-texto px-3 py-2 text-sm font-medium text-fundo hover:opacity-90"
+              className="btn-secundario"
             >
               Abrir
             </a>

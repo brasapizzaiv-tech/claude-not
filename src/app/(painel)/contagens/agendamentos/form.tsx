@@ -91,7 +91,7 @@ export function AgendamentosClient({
                 <p className="font-medium text-texto">
                   {a.nome}
                   {!a.ativo && (
-                    <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-mini text-texto-suave dark:bg-zinc-800">
+                    <span className="ml-2 rounded bg-superficie-suave px-1.5 py-0.5 text-mini text-texto-suave">
                       pausado
                     </span>
                   )}
@@ -109,7 +109,7 @@ export function AgendamentosClient({
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setForm(a)}
-                  className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte"
+                  className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave"
                 >
                   Editar
                 </button>
@@ -186,7 +186,7 @@ function AgendamentoForm({
         await salvarAgendamento(fd);
         onClose();
       }}
-      className="mb-6 space-y-4 rounded-cartao border border-orange-200 bg-orange-50/40 p-5 dark:border-orange-900/50 dark:bg-orange-950/20"
+      className="mb-6 space-y-4 rounded-cartao border border-orange-200 bg-orange-50/40 p-5"
     >
       {editar && <input type="hidden" name="id" value={editar.id} />}
       <p className="text-sm font-semibold text-texto-suave">

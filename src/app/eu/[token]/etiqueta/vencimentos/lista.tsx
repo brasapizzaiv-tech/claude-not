@@ -49,7 +49,7 @@ export function ListaVencimentos({ token, lista, hoje }: { token: string; lista:
         return (
           <div
             key={e.id}
-            className={`rounded-cartao border p-3 ${f ? "opacity-50" : ""}  ${vencida ? "border-red-300 bg-red-50/60 dark:border-red-900 dark:bg-red-950/20" : "border-borda bg-painel-cartao  "}`}
+            className={`rounded-cartao border p-3 ${f ? "opacity-50" : ""}  ${vencida ? "border-urgente-texto/40 bg-urgente-fundo/60" : "border-borda bg-painel-cartao  "}`}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -62,7 +62,7 @@ export function ListaVencimentos({ token, lista, hoje }: { token: string; lista:
                   {e.colaborador_nome ? ` · ${e.colaborador_nome.split(" ")[0]}` : ""}
                 </div>
               </div>
-              <div className={`shrink-0 text-right text-sm font-bold ${vencida ? "text-urgente-texto" : "text-zinc-800 dark:text-zinc-100"}`}>
+              <div className={`shrink-0 text-right text-sm font-bold ${vencida ? "text-urgente-texto" : "text-texto"}`}>
                 {e.validade ? dataBR(e.validade) : "—"}
                 {vencida && <div className="text-mini font-semibold uppercase">vencida</div>}
               </div>
@@ -71,8 +71,8 @@ export function ListaVencimentos({ token, lista, hoje }: { token: string; lista:
               <p className="mt-2 text-center text-xs font-medium text-ok-texto">✓ {f}</p>
             ) : (
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <button onClick={() => baixa(e.id, "usada")} disabled={proc} className="rounded-controle bg-texto py-2 text-sm font-semibold text-fundo disabled:opacity-50">✓ Usada</button>
-                <button onClick={() => baixa(e.id, "descartada")} disabled={proc} className="rounded-controle bg-zinc-700 py-2 text-sm font-semibold text-white disabled:opacity-50"><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="lixeira" tamanho={13} /> Descartada</span></button>
+                <button onClick={() => baixa(e.id, "usada")} disabled={proc} className="btn-grafite">✓ Usada</button>
+                <button onClick={() => baixa(e.id, "descartada")} disabled={proc} className="btn-secundario"><span className="inline-flex items-center justify-center gap-1.5"><Icone nome="lixeira" tamanho={13} /> Descartada</span></button>
               </div>
             )}
           </div>

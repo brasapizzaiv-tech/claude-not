@@ -142,7 +142,7 @@ export function NovoPedidoClient({
               <button
                 key={p.id}
                 onClick={() => adicionar(p)}
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-orange-50 dark:hover:bg-orange-950/30"
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-orange-50"
               >
                 <span className="text-texto">{p.nome}</span>
                 <span className="text-xs text-texto-fraco">{p.unidade}</span>
@@ -177,7 +177,7 @@ export function NovoPedidoClient({
                         inputMode="decimal"
                         value={i.qtd}
                         onChange={(e) => alterar(idx, "qtd", e.target.value)}
-                        className="w-16 rounded border border-borda-forte bg-painel-cartao px-2 py-1 text-right dark:text-zinc-100"
+                        className="w-16 rounded border border-borda-forte bg-painel-cartao px-2 py-1 text-right"
                       />
                     </td>
                     <td className="px-2 py-1 text-right">
@@ -186,7 +186,7 @@ export function NovoPedidoClient({
                         value={i.preco}
                         placeholder="—"
                         onChange={(e) => alterar(idx, "preco", e.target.value)}
-                        className="w-20 rounded border border-borda-forte bg-painel-cartao px-2 py-1 text-right dark:text-zinc-100"
+                        className="w-20 rounded border border-borda-forte bg-painel-cartao px-2 py-1 text-right"
                       />
                     </td>
                     <td className="px-3 py-2 text-right text-texto-suave">

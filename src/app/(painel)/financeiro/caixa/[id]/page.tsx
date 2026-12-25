@@ -93,7 +93,7 @@ export default async function FechamentoRelatorio({
         <div className="flex items-center gap-2">
           <Link
             href={`/financeiro/caixa/novo?id=${r.id}`}
-            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
+            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50"
           >
             Editar
           </Link>
@@ -122,7 +122,7 @@ export default async function FechamentoRelatorio({
                       : "border-b border-borda /60"
                   }`}
                 >
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-mini font-bold text-texto-suave dark:bg-zinc-700">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-superficie-suave text-mini font-bold text-texto-suave">
                     {letra}
                   </span>
                   <span

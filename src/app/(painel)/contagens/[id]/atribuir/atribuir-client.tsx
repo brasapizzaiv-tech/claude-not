@@ -95,7 +95,7 @@ export function AtribuirClient({
       </p>
 
       {colaboradores.length === 0 && (
-        <div className="mt-4 rounded-controle bg-amber-50 px-4 py-3 text-sm text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+        <div className="mt-4 rounded-controle bg-aviso-fundo px-4 py-3 text-sm text-aviso-texto">
           Você ainda não tem colaboradores.{" "}
           <Link href="/colaboradores" className="link">
             Cadastre um colaborador
@@ -113,7 +113,7 @@ export function AtribuirClient({
           <select
             value={todosPara}
             onChange={(e) => setTodosPara(e.target.value)}
-            className="rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950"
+            className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500"
           >
             <option value="">escolha...</option>
             {colaboradores.map((col) => (
@@ -156,7 +156,7 @@ export function AtribuirClient({
                       value={c.colaboradorId ?? ""}
                       onChange={(e) => atribuir(c.id, e.target.value)}
                       disabled={colaboradores.length === 0 || salvando === c.id}
-                      className="rounded-controle border border-borda-forte bg-white px-2 py-1 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950"
+                      className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-sm text-texto focus:border-orange-500"
                     >
                       <option value="">— ninguém —</option>
                       {colaboradores.map((col) => (
@@ -223,11 +223,11 @@ export function AtribuirClient({
                       readOnly
                       value={url}
                       onFocus={(e) => e.currentTarget.select()}
-                      className="min-w-0 flex-1 rounded-controle border border-borda-forte bg-superficie-suave px-3 py-2 text-sm text-texto-suave dark:text-texto-fraco"
+                      className="min-w-0 flex-1 rounded-controle border border-borda-forte bg-superficie-suave px-3 py-2 text-sm text-texto-suave"
                     />
                     <button
                       onClick={() => navigator.clipboard.writeText(url)}
-                      className="rounded-controle border border-borda-forte px-3 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte"
+                      className="rounded-controle border border-borda-forte px-3 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
                     >
                       Copiar
                     </button>
@@ -235,7 +235,7 @@ export function AtribuirClient({
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-controle bg-texto px-3 py-2 text-sm font-medium text-fundo hover:opacity-90"
+                      className="btn-grafite"
                     >
                       WhatsApp
                     </a>

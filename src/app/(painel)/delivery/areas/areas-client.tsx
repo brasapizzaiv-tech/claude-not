@@ -14,10 +14,11 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { corDaMarca } from "@/lib/mapa-icones";
 import type { AreaEntrega, PromoTele } from "@/lib/delivery-areas";
 import { alternarArea, alternarPromoTele, excluirArea, excluirPromoTele, salvarArea, salvarPromoTele } from "./actions";
 
-const CORES = ["#C78340", "#2563eb", "#059669", "#e11d48", "#7c3aed", "#d97706", "#0891b2", "#db2777", "#65a30d", "#78716c"];
+const CORES = ["#E57A2C", "#2563eb", "#059669", "#e11d48", "#7c3aed", "#d97706", "#0891b2", "#db2777", "#65a30d", "#78716c"];
 const DIAS = [["1", "Seg"], ["2", "Ter"], ["3", "Qua"], ["4", "Qui"], ["5", "Sex"], ["6", "Sáb"], ["0", "Dom"]] as const;
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const inp = "rounded-controle border border-borda-forte bg-transparent px-2 py-1.5 text-sm ";
@@ -44,7 +45,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
     const centro: [number, number] = origem ? [origem.lat, origem.lng] : [-29.591, -51.16];
     const map = L.map(divRef.current).setView(centro, 14);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
-    if (origem) L.circleMarker(centro, { radius: 8, color: "#C78340", fillColor: "#C78340", fillOpacity: 1 }).addTo(map).bindTooltip("Restaurante");
+    if (origem) L.circleMarker(centro, { radius: 8, color: corDaMarca(), fillColor: corDaMarca(), fillOpacity: 1 }).addTo(map).bindTooltip("Restaurante");
     camadaAreas.current = L.layerGroup().addTo(map);
     camadaRasc.current = L.layerGroup().addTo(map);
     map.on("click", (e: L.LeafletMouseEvent) => {
@@ -159,7 +160,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
             <div><label className="text-mini text-texto-suave">Tempo (min)</label><input value={rasc.tempoMin} onChange={(e) => setRasc({ ...rasc, tempoMin: e.target.value })} inputMode="numeric" placeholder="opcional" className={`${inp} w-full`} /></div>
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button onClick={salvar} disabled={proc || rasc.pontos.length < 3 || rasc.nome.trim().length < 2} className="rounded-controle bg-texto px-3 py-1.5 text-sm font-semibold text-fundo disabled:opacity-40">{rasc.id ? "Salvar alterações" : "Salvar área"}</button>
+            <button onClick={salvar} disabled={proc || rasc.pontos.length < 3 || rasc.nome.trim().length < 2} className="btn-principal">{rasc.id ? "Salvar alterações" : "Salvar área"}</button>
             <button onClick={() => setRasc({ ...rasc, pontos: rasc.pontos.slice(0, -1) })} disabled={rasc.pontos.length === 0} className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm disabled:opacity-40">↶ Desfazer ponto</button>
             <button onClick={() => setRasc(vazio(rasc.cor))} className="rounded-controle px-3 py-1.5 text-sm text-texto-suave underline">limpar</button>
           </div>
@@ -167,7 +168,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
         </div>
 
         {/* lista */}
-        <div className="divide-y divide-zinc-100 cartao dark:divide-zinc-800">
+        <div className="divide-y divide-borda cartao">
           {areasIniciais.length === 0 && <p className="p-4 text-center text-sm text-texto-fraco">Nenhuma área ainda. Desenhe a primeira no mapa.</p>}
           {areasIniciais.map((a) => (
             <div key={a.id} className={`flex items-center gap-2 p-2.5 ${a.ativo ? "" : "opacity-50"}`}>
@@ -199,7 +200,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
               <div className="text-mini text-texto-suave">Áreas (nenhuma marcada = todas)</div>
               <div className="flex flex-wrap gap-1.5">
                 {areasIniciais.map((a) => (
-                  <button key={a.id} type="button" onClick={() => setPAreas((s) => { const n = new Set(s); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; })} className={`rounded-full border px-2 py-0.5 text-xs ${pAreas.has(a.id) ? "border-emerald-600 bg-texto text-fundo" : "border-borda-forte"}`}>{a.nome}</button>
+                  <button key={a.id} type="button" onClick={() => setPAreas((s) => { const n = new Set(s); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; })} className={`rounded-full border px-2 py-0.5 text-xs ${pAreas.has(a.id) ? "border-ok-texto bg-texto text-fundo" : "border-borda-forte"}`}>{a.nome}</button>
                 ))}
               </div>
             </div>
@@ -207,7 +208,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
               <div className="text-mini text-texto-suave">Dias (nenhum = todos)</div>
               <div className="flex flex-wrap gap-1.5">
                 {DIAS.map(([v, l]) => (
-                  <button key={v} type="button" onClick={() => setPDias((s) => { const n = new Set(s); const d = Number(v); if (n.has(d)) n.delete(d); else n.add(d); return n; })} className={`rounded-full border px-2 py-0.5 text-xs ${pDias.has(Number(v)) ? "border-emerald-600 bg-texto text-fundo" : "border-borda-forte"}`}>{l}</button>
+                  <button key={v} type="button" onClick={() => setPDias((s) => { const n = new Set(s); const d = Number(v); if (n.has(d)) n.delete(d); else n.add(d); return n; })} className={`rounded-full border px-2 py-0.5 text-xs ${pDias.has(Number(v)) ? "border-ok-texto bg-texto text-fundo" : "border-borda-forte"}`}>{l}</button>
                 ))}
               </div>
             </div>
@@ -218,7 +219,7 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
               <div><label className="text-mini text-texto-suave">Até</label><input type="time" value={pFim} onChange={(e) => setPFim(e.target.value)} className={`${inp} w-full`} /></div>
             </div>
             <div className="flex gap-2">
-              <button onClick={salvarPromo} disabled={proc || pNome.trim().length < 2} className="rounded-controle bg-texto px-3 py-1.5 text-sm font-semibold text-fundo disabled:opacity-40">{pId ? "Salvar" : "Criar promoção"}</button>
+              <button onClick={salvarPromo} disabled={proc || pNome.trim().length < 2} className="btn-principal">{pId ? "Salvar" : "Criar promoção"}</button>
               {pId && <button onClick={limparPromo} className="btn-mini">Cancelar</button>}
             </div>
           </div>

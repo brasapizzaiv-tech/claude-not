@@ -62,7 +62,7 @@ export function EmitirNotaCaixa({
 
   return (
     <div className="mt-3 cartao p-3">
-      <p className="mb-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100"><Icone nome="cupom" tamanho={14} className="mr-1.5" /> {autoIds.length > 0 ? "CPF ou CNPJ na nota?" : "Emitir NFC-e"} {autoIds.length > 0 && <span className="ml-1 text-xs font-normal text-ok-texto">(nota automática: Pix/cartão)</span>}</p>
+      <p className="mb-2 text-sm font-semibold text-texto"><Icone nome="cupom" tamanho={14} className="mr-1.5" /> {autoIds.length > 0 ? "CPF ou CNPJ na nota?" : "Emitir NFC-e"} {autoIds.length > 0 && <span className="ml-1 text-xs font-normal text-ok-texto">(nota automática: Pix/cartão)</span>}</p>
       <div className="space-y-2">
         {grupos.map((g) => {
           const r = res[g.key];
@@ -78,7 +78,7 @@ export function EmitirNotaCaixa({
                   onKeyDown={(e) => { if (e.key === "Enter" && !proc) emitir(g); }}
                   inputMode="numeric"
                   placeholder="CPF ou CNPJ (opcional)"
-                  className={`w-44 rounded-controle border bg-painel-cartao px-2 py-1 text-sm ${auto ? "border-emerald-500 ring-2 ring-emerald-200 dark:ring-emerald-900" : "border-borda-forte"}`}
+                  className={`w-44 rounded-controle border bg-painel-cartao px-2 py-1 text-sm ${auto ? "border-ok-texto/40 ring-2 ring-ok-texto/40" : "border-borda-forte"}`}
                 />
               )}
               {r?.ok ? (
@@ -88,14 +88,14 @@ export function EmitirNotaCaixa({
                   <button
                     onClick={() => { setCpf((s) => ({ ...s, [g.key]: "" })); emitir(g, ""); }}
                     disabled={proc}
-                    className="rounded-controle border border-borda-forte px-3 py-1 text-sm font-semibold text-texto-suave hover:bg-superficie-suave disabled:opacity-60 dark:border-borda-forte"
+                    className="rounded-controle border border-borda-forte px-3 py-1 text-sm font-semibold text-texto-suave hover:bg-superficie-suave disabled:opacity-60"
                   >
                     {proc ? "Emitindo…" : "Sem CPF"}
                   </button>
                   <button
                     onClick={() => emitir(g)}
                     disabled={proc || !(cpf[g.key] ?? "").trim()}
-                    className="rounded-controle bg-texto px-3 py-1 text-sm font-semibold text-fundo hover:opacity-90 disabled:opacity-60"
+                    className="btn-grafite"
                   >
                     {proc ? "Emitindo…" : "Com CPF/CNPJ"}
                   </button>
@@ -104,16 +104,16 @@ export function EmitirNotaCaixa({
                 <button
                   onClick={() => emitir(g)}
                   disabled={proc}
-                  className="rounded-controle bg-zinc-800 px-3 py-1 text-sm font-semibold text-white hover:bg-black disabled:opacity-60 dark:bg-zinc-700"
+                  className="btn-grafite"
                 >
                   {proc ? "Emitindo…" : "Emitir"}
                 </button>
               )}
               {r && !r.ok && <span className="text-sm text-urgente-texto">{r.msg}</span>}
               {r?.ok && !r.impressao && r.nfceId && (
-                <span className="flex items-center gap-1.5 rounded-controle border border-emerald-500 bg-emerald-500/10 px-2 py-1 text-sm">
-                  <span className="font-semibold text-ok-texto dark:text-emerald-400">Imprimir nota?</span>
-                  <button onClick={() => imprimir(g.key)} disabled={proc} className="rounded-controle bg-texto px-2.5 py-0.5 text-xs font-semibold text-fundo disabled:opacity-60">Sim</button>
+                <span className="flex items-center gap-1.5 rounded-controle border border-ok-texto/40 bg-ok-fundo px-2 py-1 text-sm">
+                  <span className="font-semibold text-ok-texto">Imprimir nota?</span>
+                  <button onClick={() => imprimir(g.key)} disabled={proc} className="btn-grafite">Sim</button>
                   <button onClick={() => setRes((s) => ({ ...s, [g.key]: { ...s[g.key], impressao: "sem impressão" } }))} className="rounded-controle px-2 py-0.5 text-xs text-texto-suave">Não</button>
                 </span>
               )}

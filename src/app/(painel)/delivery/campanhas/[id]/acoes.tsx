@@ -20,7 +20,7 @@ export function AcoesCampanha({ id, status }: { id: string; status: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {status === "rascunho" && (
-        <BotaoAcao aoClicar={agir("lancar", "Lançar a campanha? Ela começa a sair no próximo horário marcado.")} className="rounded-controle bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Lançar</BotaoAcao>
+        <BotaoAcao aoClicar={agir("lancar", "Lançar a campanha? Ela começa a sair no próximo horário marcado.")} className="btn-principal">Lançar</BotaoAcao>
       )}
       {["agendada", "enviando"].includes(status) && <BotaoAcao aoClicar={agir("pausar")} className={b}>Pausar</BotaoAcao>}
       {status === "pausada" && <BotaoAcao aoClicar={agir("retomar")} className={b}>Retomar</BotaoAcao>}

@@ -216,17 +216,17 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
               <Icone
                 nome={feito.pago ? "certo" : "panela"}
                 tamanho={52}
-                className={feito.pago ? "text-ok-texto dark:text-emerald-400" : "text-aviso-texto dark:text-amber-400"}
+                className={feito.pago ? "text-ok-texto" : "text-aviso-texto"}
               />
             </div>
         <h1 className="font-numero text-[28px] font-bold leading-[1.1] tracking-apertada text-texto">Venda nº {feito.numero} {feito.pago ? "paga!" : "enviada!"}</h1>
-        {feito.viagem && <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-sm font-bold text-aviso-texto"><Icone nome="viagem" tamanho={14} /> Viagem</div>}
+        {feito.viagem && <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-aviso-fundo px-3 py-1 text-sm font-bold text-aviso-texto"><Icone nome="viagem" tamanho={14} /> Viagem</div>}
         <p className="mt-1 text-texto-suave">
           {feito.pago ? <>Pagou em <b>{feito.forma}</b> e o pedido foi pra cozinha.</> : "O pedido foi pra cozinha. Receba o pagamento no caixa."}
         </p>
         {feito.pago && (feito.desconto ?? 0) > 0 && <p className="mt-1 text-sm text-texto-suave">Com {brl(feito.desconto!)} de desconto.</p>}
         {feito.pago && ((feito.cashbackUsado ?? 0) > 0 || (feito.cashbackGanho ?? 0) > 0) && (
-          <p className="mt-3 inline-flex items-center gap-1.5 rounded-cartao bg-emerald-500/10 px-3 py-2 text-sm text-ok-texto dark:text-emerald-400">
+          <p className="mt-3 inline-flex items-center gap-1.5 rounded-cartao bg-ok-fundo px-3 py-2 text-sm text-ok-texto">
             <Icone nome="presente" tamanho={15} />
             {feito.cliente ?? "Cliente"}
             {(feito.cashbackUsado ?? 0) > 0 ? ` usou ${brl(feito.cashbackUsado!)} de cashback` : ""}
@@ -235,7 +235,7 @@ export function PdvClient({ itens, categorias, pixAtivo = false, nfce = { ligado
           </p>
         )}
         {feito.pago && (feito.troco ?? 0) > 0 && (
-          <div className="mt-4 rounded-cartao bg-amber-500/10 px-4 py-3 text-xl font-bold text-aviso-texto">Troco: {brl(feito.troco!)}</div>
+          <div className="mt-4 rounded-cartao bg-aviso-fundo px-4 py-3 text-xl font-bold text-aviso-texto">Troco: {brl(feito.troco!)}</div>
         )}
         {feito.pago && feito.semCaixa && (
           <p className="mt-3 flex items-start gap-1.5 text-sm text-aviso-texto"><Icone nome="alerta" tamanho={15} className="mt-0.5" /> Nenhum caixa aberto — a venda foi registrada, mas não entrou no caixa. Abra o caixa pra controlar o dinheiro.</p>

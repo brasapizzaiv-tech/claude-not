@@ -151,7 +151,7 @@ export function BalancaLeitor({ taraPadrao }: { taraPadrao: number }) {
       </div>
 
       {erro && (
-        <p role="alert" className="rounded-controle bg-red-50 p-2 text-xs text-urgente-texto dark:bg-red-950/30">{erro}</p>
+        <p role="alert" className="rounded-controle bg-urgente-fundo p-2 text-xs text-urgente-texto">{erro}</p>
       )}
 
       {/* Peso lido */}
@@ -211,21 +211,21 @@ export function BalancaLeitor({ taraPadrao }: { taraPadrao: number }) {
               {bytes} bytes recebidos
             </p>
           </div>
-          <pre className="max-h-28 overflow-auto whitespace-pre-wrap break-all rounded-controle bg-zinc-900 p-2 text-mini text-green-400">
+          <pre className="max-h-28 overflow-auto whitespace-pre-wrap break-all rounded-controle bg-superficie-suave p-2 text-mini text-texto">
             {raw || "aguardando dados... (coloque um prato na balança)"}
           </pre>
 
           {bytes === 0 && (
-            <div className="mt-2 rounded-controle bg-amber-50 p-2 text-xs text-aviso-texto dark:bg-amber-950/30">
+            <div className="mt-2 rounded-controle bg-aviso-fundo p-2 text-xs text-aviso-texto">
               <p className="mb-2 font-medium">
                 Conectou, mas a balança não está enviando. Tente “cutucar” (a POP-31 às vezes só manda o peso quando recebe um comando):
               </p>
               <div className="flex flex-wrap gap-1.5">
-                <button onClick={() => enviar([0x05], "ENQ")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto dark:text-amber-300">Enviar ENQ</button>
-                <button onClick={() => enviar([0x0d], "CR")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto dark:text-amber-300">Enviar Enter</button>
-                <button onClick={() => enviar([0x50, 0x0d], "P")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto dark:text-amber-300">Enviar P</button>
-                <button onClick={() => enviar([0x57, 0x0d], "W")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto dark:text-amber-300">Enviar W</button>
-                <button onClick={() => enviar([0x11], "DC1")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto dark:text-amber-300">Enviar DC1</button>
+                <button onClick={() => enviar([0x05], "ENQ")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto">Enviar ENQ</button>
+                <button onClick={() => enviar([0x0d], "CR")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto">Enviar Enter</button>
+                <button onClick={() => enviar([0x50, 0x0d], "P")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto">Enviar P</button>
+                <button onClick={() => enviar([0x57, 0x0d], "W")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto">Enviar W</button>
+                <button onClick={() => enviar([0x11], "DC1")} className="rounded bg-painel-cartao px-2 py-1 font-medium text-aviso-texto">Enviar DC1</button>
               </div>
               <p className="mt-2">
                 Se nada mudar em nenhum, provavelmente a balança está com a **transmissão contínua desligada** (config da própria balança) ou a **velocidade** está diferente — tente 4800 ou 2400 nos ajustes (desconecte e reconecte).
@@ -246,7 +246,7 @@ export function BalancaLeitor({ taraPadrao }: { taraPadrao: number }) {
             inputMode="decimal"
             defaultValue={peso != null ? peso.toFixed(3).replace(".", ",") : ""}
             placeholder="0,000"
-            className="w-28 rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm dark:text-zinc-100"
+            className="w-28 rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm"
           />
         </div>
         <div>
@@ -256,7 +256,7 @@ export function BalancaLeitor({ taraPadrao }: { taraPadrao: number }) {
             inputMode="decimal"
             defaultValue={taraPadrao ? String(taraPadrao).replace(".", ",") : ""}
             placeholder="0,000"
-            className="w-24 rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm dark:text-zinc-100"
+            className="w-24 rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm"
           />
         </div>
         <Enviar className="btn-principal text-sm">

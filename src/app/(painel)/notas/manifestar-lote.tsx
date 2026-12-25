@@ -64,7 +64,7 @@ export function ManifestarLote({ notas }: { notas: NotaResumo[] }) {
   }
 
   return (
-    <div className="mb-6 rounded-cartao border border-blue-200 bg-blue-50/60 p-4 dark:border-blue-900 dark:bg-blue-950/20">
+    <div className="mb-6 rounded-cartao border border-info-texto/40 bg-info-fundo/60 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-texto">
@@ -79,13 +79,13 @@ export function ManifestarLote({ notas }: { notas: NotaResumo[] }) {
             onClick={completar}
             disabled={proc}
             title="Puxa da SEFAZ o XML completo (com os itens) das notas já manifestadas"
-            className="rounded-controle border border-blue-400 px-3 py-1.5 text-sm font-medium text-info-texto hover:bg-blue-100 disabled:opacity-60 dark:text-blue-300 dark:hover:bg-blue-950"
+            className="rounded-controle border border-info-texto/40 px-3 py-1.5 text-sm font-medium text-info-texto hover:bg-info-fundo disabled:opacity-60"
           >
             {proc ? "Buscando..." : "Buscar itens agora"}
           </button>
           <button
             onClick={() => setAberto((v) => !v)}
-            className="rounded-controle border border-blue-400 px-3 py-1.5 text-sm font-medium text-info-texto hover:bg-blue-100 dark:text-blue-300 dark:hover:bg-blue-950"
+            className="rounded-controle border border-info-texto/40 px-3 py-1.5 text-sm font-medium text-info-texto hover:bg-info-fundo"
           >
             {aberto ? "Fechar" : "Selecionar notas"}
           </button>
@@ -103,7 +103,7 @@ export function ManifestarLote({ notas }: { notas: NotaResumo[] }) {
               <button
                 onClick={manifestar}
                 disabled={proc}
-                className="rounded-controle bg-blue-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                className="btn-principal"
               >
                 {proc ? "Manifestando..." : `Manifestar ${sel.size} selecionada(s)`}
               </button>

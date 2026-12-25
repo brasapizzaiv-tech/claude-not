@@ -187,7 +187,7 @@ export function EtiquetaColabForm({
                     value={quantidade}
                     onChange={(e) => setQuantidade(e.target.value)}
                     placeholder="ex.: 1,5"
-                    className={`${input}  ${quantidade && !qtdValida(quantidade) ? "border-red-400" : ""}`}
+                    className={`${input}  ${quantidade && !qtdValida(quantidade) ? "border-urgente-texto/40" : ""}`}
                   />
                 </div>
                 <div>
@@ -245,7 +245,7 @@ export function EtiquetaColabForm({
       )}
 
       {toast && (
-        <div className="fixed inset-x-4 bottom-6 z-50 rounded-cartao bg-zinc-900 px-4 py-3 text-center text-sm font-medium text-white">
+        <div className="fixed inset-x-4 bottom-6 z-50 rounded-cartao bg-texto px-4 py-3 text-center text-sm font-medium text-fundo">
           {toast}
         </div>
       )}

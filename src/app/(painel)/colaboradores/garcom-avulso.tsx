@@ -47,7 +47,7 @@ export function GarcomAvulso() {
       <button
         type="button"
         onClick={abrir}
-        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
+        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50"
       >
         <span className="inline-flex items-center gap-1.5"><Icone nome="garcom" tamanho={14} /> Garçom avulso</span>
       </button>
@@ -64,7 +64,7 @@ export function GarcomAvulso() {
             {link ? (
               <div className="mt-4 flex flex-col items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {qr ? <img src={qr} alt="QR do link do garçom" width={240} height={240} className="rounded-controle bg-white p-2" /> : <span className="block h-[240px] w-[240px]" />}
+                {qr ? <img src={qr} alt="QR do link do garçom" width={240} height={240} className="rounded-controle bg-painel-cartao p-2" /> : <span className="block h-[240px] w-[240px]" />}
                 <p className="text-xs text-texto-suave">Vale até <b className="text-texto">{textoValidade(link.valido_ate)}</b></p>
                 <p className="w-full break-all rounded-controle bg-superficie-suave px-3 py-2 text-center text-xs text-texto">{url}</p>
                 <div className="flex w-full flex-wrap gap-2">

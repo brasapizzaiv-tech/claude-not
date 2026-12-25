@@ -149,14 +149,14 @@ export function CobrarPinpad({
   }
 
   return (
-    <div className="rounded-cartao border border-emerald-600/40 bg-emerald-50 p-3 dark:bg-emerald-950/30">
+    <div className="rounded-cartao border border-ok-texto/40 bg-ok-fundo p-3">
       {etapa ? (
         <div className="text-center">
-          <p className="text-base font-bold text-emerald-800 dark:text-emerald-300">
+          <p className="text-base font-bold text-ok-texto">
             {etapa === "gravando" ? "Aprovado — registrando a venda…" : etapa === "preparando" ? "Preparando o pinpad…" : ehPix ? "Aguardando o Pix no pinpad…" : "Aguardando o cartão no pinpad…"}
           </p>
           {etapa === "pinpad" && (
-            <p className="mt-1 text-xs text-ok-texto/80 dark:text-emerald-400/80">
+            <p className="mt-1 text-xs text-ok-texto/80">
               {ehPix
                 ? "O cliente lê o QR da maquininha com o app do banco. Assim que pagar, entra sozinho. Pra desistir, cancele no pinpad."
                 : "O cliente insere ou aproxima o cartão e digita a senha. Pra desistir, cancele no pinpad."}
@@ -168,14 +168,14 @@ export function CobrarPinpad({
           <button
             onClick={cobrar}
             disabled={desabilitado || !(valor > 0.005)}
-            className="w-full rounded-cartao bg-texto py-3 text-base font-bold text-fundo hover:opacity-90 disabled:opacity-50"
+            className="btn-principal w-full"
           >
             <span className="inline-flex items-center justify-center gap-1.5">
               <Icone nome={ehPix ? "rapido" : "cartao"} tamanho={16} />
               {ehPix ? "Mostrar QR na maquininha" : "Passar no cartão"} · {brl(valor)}
             </span>
           </button>
-          <p className="mt-1.5 text-center text-mini text-emerald-800/70 dark:text-emerald-400/70">
+          <p className="mt-1.5 text-center text-mini text-ok-texto">
             Pinpad {agente.terminal}{agente.gerenciador ? "" : " · gerenciador de TEF não encontrado neste PC"}.
           </p>
         </>

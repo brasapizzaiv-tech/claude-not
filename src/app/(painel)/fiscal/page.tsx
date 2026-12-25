@@ -42,8 +42,8 @@ export default async function FiscalPage() {
       </p>
 
       {v("emissor_ambiente") === "producao" ? (
-        <div className="mt-4 rounded-cartao border-2 border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
-          <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-red-500 align-middle" /> <b>PRODUÇÃO ligada</b>: toda NFC-e emitida no caixa vale de verdade na SEFAZ (série {v("nfce_serie") || "padrão do Focus"}).
+        <div className="mt-4 rounded-cartao border-2 border-urgente-texto/40 bg-urgente-fundo px-4 py-3 text-sm text-urgente-texto">
+          <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-urgente-solido align-middle" /> <b>PRODUÇÃO ligada</b>: toda NFC-e emitida no caixa vale de verdade na SEFAZ (série {v("nfce_serie") || "padrão do Focus"}).
         </div>
       ) : (
         <div className="mt-4 cartao bg-superficie-suave px-4 py-3 text-sm">

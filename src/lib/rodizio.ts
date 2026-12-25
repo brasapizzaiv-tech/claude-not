@@ -46,7 +46,7 @@ export const FRACAO_ROTULO: Record<FracaoRodizio, string> = {
 // grossa da esquerda, o tom do cartão e a palavra escrita — porque na cozinha
 // a TV é vista de longe e de lado.
 export const STATUS_COR: Record<StatusRodizio, { fundo: string; borda: string; texto: string; rotulo: string }> = {
-  pendente: { fundo: "#3a2712", borda: "#C78340", texto: "#eac79c", rotulo: "PENDENTE" },
+  pendente: { fundo: "#3a2712", borda: "var(--marca-primaria)", texto: "#eac79c", rotulo: "PENDENTE" },
   forno:    { fundo: "#1c2c3d", borda: "#6aa9e0", texto: "#bcd9f2", rotulo: "NO FORNO" },
   pronto:   { fundo: "#1c2e20", borda: "#7ec98a", texto: "#c3e6c9", rotulo: "PRONTO" },
   cancelado:{ fundo: "#2b211b", borda: "#57463b", texto: "#9b8878", rotulo: "CANCELADO" },

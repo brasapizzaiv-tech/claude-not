@@ -24,8 +24,8 @@ export type NotaLinha = {
 };
 
 const badge: Record<string, string> = {
-  pendente: "bg-amber-100 text-aviso-texto dark:bg-amber-950 dark:text-amber-300",
-  lancada: "bg-green-100 text-ok-texto dark:bg-green-950 dark:text-green-300",
+  pendente: "bg-aviso-fundo text-aviso-texto",
+  lancada: "bg-ok-fundo text-ok-texto",
   cancelada: "bg-superficie-suave text-texto-fraco line-through",
 };
 const rotulo: Record<string, string> = {
@@ -131,7 +131,7 @@ export function NotasLista({ notas }: { notas: NotaLinha[] }) {
                       </span>
                       {n.aguardando && (
                         <span
-                          className="rounded-controle bg-blue-100 px-2 py-0.5 text-xs font-medium text-info-texto dark:bg-blue-950 dark:text-blue-300"
+                          className="rounded-controle bg-info-fundo px-2 py-0.5 text-xs font-medium text-info-texto"
                           title="Manifestada — a busca automática vai trazer os itens em alguns minutos."
                         >
                           <Icone nome="ampulheta" tamanho={12} className="mr-1" /> aguardando itens

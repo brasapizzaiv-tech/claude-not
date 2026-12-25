@@ -20,9 +20,10 @@ import { Icone, type NomeIcone } from "@/components/icone";
 
 // ---------- Botão ----------
 /** principal: a ação final da tela, laranja (um por tela ou janela).
- *  secundario: as outras ações. mini: ação na linha da lista, Cancelar, Voltar.
+ *  secundario: as outras ações. grafite: a ação que se repete em cada linha
+ *  (Pagar, Aprovar). mini: ação na linha da lista, Cancelar, Voltar.
  *  icone: só o desenho (pede aria-label). foco: dentro do cartão invertido. */
-export type TipoBotao = "principal" | "secundario" | "mini" | "icone" | "foco";
+export type TipoBotao = "principal" | "secundario" | "grafite" | "mini" | "icone" | "foco";
 
 export function classeBotao(tipo: TipoBotao, perigo = false): string {
   return `btn-${tipo}${perigo ? " btn-perigo" : ""}`;
@@ -30,7 +31,7 @@ export function classeBotao(tipo: TipoBotao, perigo = false): string {
 
 type BotaoProps = {
   tipo?: TipoBotao;
-  /** Some de vez (Excluir): letra vermelha. Só com mini, icone e secundario. */
+  /** Some de vez (Excluir): letra vermelha; no principal, vermelho cheio. */
   perigo?: boolean;
   icone?: NomeIcone;
   /** Com endereço vira link (mesma cara). */

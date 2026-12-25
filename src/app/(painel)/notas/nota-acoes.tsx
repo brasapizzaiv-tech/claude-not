@@ -47,7 +47,7 @@ export function NotaAcoes({
         <>
           <Link
             href={`/notas/${notaId}`}
-            className="flex min-h-11 items-center whitespace-nowrap rounded-controle bg-texto px-3 text-xs font-medium text-fundo transition hover:opacity-90"
+            className="btn-grafite whitespace-nowrap"
           >
             Revisar e lançar
           </Link>

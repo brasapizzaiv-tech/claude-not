@@ -114,7 +114,7 @@ export default async function DivergenciasPage({ searchParams }: { searchParams:
             <input type="date" name="ate" defaultValue={ate} className={inputCls} />
           </div>
           {sp.forn && <input type="hidden" name="forn" value={sp.forn} />}
-          <button className="rounded-controle bg-zinc-900 px-4 py-2 text-sm font-semibold text-white dark:bg-white dark:text-zinc-900">Filtrar</button>
+          <button className="btn-secundario">Filtrar</button>
           {sp.forn && <Link href={`/conferencia/divergencias?de=${de}&ate=${ate}`} className="link">todos os fornecedores</Link>}
         </form>
       </div>
@@ -165,7 +165,7 @@ export default async function DivergenciasPage({ searchParams }: { searchParams:
       ) : (
         <div className="space-y-3">
           {pedidos.map((p) => (
-            <div key={p.id} className={`rounded-cartao border p-4 ${p.divergencias?.gravidade === "grave" ? "border-red-200 dark:border-red-900" : "border-amber-200 dark:border-amber-900"}`}>
+            <div key={p.id} className={`rounded-cartao border p-4 ${p.divergencias?.gravidade === "grave" ? "border-urgente-texto/40" : "border-aviso-texto/40"}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <Link href={`/conferencia/${p.id}`} className="font-semibold text-texto hover:text-orange-600 hover:underline">{p.fornecedores?.nome ?? "—"}</Link>
@@ -178,7 +178,7 @@ export default async function DivergenciasPage({ searchParams }: { searchParams:
               </div>
               <ul className="mt-2 grid gap-1 text-sm text-texto-suave sm:grid-cols-2">
                 {(p.divergencias?.itens ?? []).map((d, i) => (
-                  <li key={i} className={GRAVE.has(d.tipo) ? "text-urgente-texto dark:text-red-300" : ""}>
+                  <li key={i} className={GRAVE.has(d.tipo) ? "text-urgente-texto" : ""}>
                     <b>{d.produto}</b>: {ROTULO_DIVERGENCIA[d.tipo]}
                     {d.tipo === "qtd_recebida" || d.tipo === "faltou" ? ` (pedido ${fmtQ(d.pedido)}, recebido ${fmtQ(d.recebido)})` : ""}
                     {d.tipo === "preco_nota_acima" || d.tipo === "preco_nota_abaixo" ? ` (cotado ${moeda(d.preco_cotado ?? 0)}, nota ${moeda(d.preco_nota ?? 0)})` : ""}

@@ -11,7 +11,7 @@ export const textoResposta = (v: ConversaBotao, cupom: string | null) => v.respo
 export const textoLembrete = (v: ConversaBotao, cupom: string | null) => v.lembrete ?? sugestaoLembrete(!!cupom);
 
 const EXEMPLO_LINK = "brasarestaurante.com.br/pedir";
-const balao = "whitespace-pre-wrap rounded-cartao bg-[#e7f5df] p-3 text-sm text-zinc-900 dark:bg-[#1f3a2a] dark:text-zinc-100";
+const balao = "whitespace-pre-wrap rounded-cartao bg-[#e7f5df] p-3 text-sm text-texto dark:bg-[#1f3a2a]";
 
 export function BotaoResposta({ botoes, cupom, valor, onChange }: {
   botoes: string[]; cupom: string | null; valor: ConversaBotao; onChange: (v: ConversaBotao) => void;
@@ -44,7 +44,7 @@ export function BotaoResposta({ botoes, cupom, valor, onChange }: {
         </div>
       )}
       {valor.responder && usaCupomSemCupom(resposta, cupom) && (
-        <p role="status" className="rounded-controle bg-amber-500/10 px-3 py-2 text-aviso-texto dark:text-amber-400">O texto usa {"{cupom}"}, mas a campanha está sem cupom. Escolha o cupom no passo 4 ou tire o {"{cupom}"} do texto.</p>
+        <p role="status" className="rounded-controle bg-aviso-fundo px-3 py-2 text-aviso-texto">O texto usa {"{cupom}"}, mas a campanha está sem cupom. Escolha o cupom no passo 4 ou tire o {"{cupom}"} do texto.</p>
       )}
       {valor.responder && cupom && <p className="text-xs text-texto-suave">Se o cupom {cupom} já tiver vencido ou esgotado quando o cliente tocar, ele recebe um aviso de que o cupom encerrou, com o link do cardápio.</p>}
 
@@ -62,7 +62,7 @@ export function BotaoResposta({ botoes, cupom, valor, onChange }: {
             <div className={balao}>{previa(lembrete)}</div>
           </div>
           {usaCupomSemCupom(lembrete, cupom) && (
-            <p role="status" className="rounded-controle bg-amber-500/10 px-3 py-2 text-aviso-texto dark:text-amber-400">O lembrete usa {"{cupom}"}, mas a campanha está sem cupom.</p>
+            <p role="status" className="rounded-controle bg-aviso-fundo px-3 py-2 text-aviso-texto">O lembrete usa {"{cupom}"}, mas a campanha está sem cupom.</p>
           )}
           <p className="text-xs text-texto-suave">Um lembrete só por pessoa, dentro do horário dos automáticos (Modelos e limites). Não vai pra quem já pediu, pra quem respondeu SAIR, nem se o cupom já venceu.</p>
         </>

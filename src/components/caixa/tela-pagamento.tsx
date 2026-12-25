@@ -642,7 +642,7 @@ export function TelaPagamento({
               <button
                 onClick={finalizar}
                 disabled={proc || pinpadOcupado || !podeFinalizar}
-                className="w-full rounded-controle bg-texto py-3 text-base font-semibold text-fundo hover:opacity-90 disabled:opacity-50"
+                className="btn-principal w-full"
               >
                 {proc ? "Recebendo..." : c.falta > 0.005 ? `Falta lançar ${brl(c.falta)}` : `Finalizar ${brl(c.total)}`}
               </button>

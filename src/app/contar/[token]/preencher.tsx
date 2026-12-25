@@ -256,7 +256,7 @@ export function PreencherClient({
     const f = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
     if (!ehSuspeito(id)) {
       return (
-        <div className="mt-1 text-mini text-zinc-400">
+        <div className="mt-1 text-mini text-texto-fraco">
           última contagem: {f(r.ultima_qtd)}{r.comprado > 0 ? ` · chegou depois: ${f(r.comprado)}` : ""}{textoConsumo(r.consumo_semana) ? ` · ${textoConsumo(r.consumo_semana)}` : ""}
         </div>
       );
@@ -265,13 +265,13 @@ export function PreencherClient({
       return <div className="mt-1 text-mini text-ok-texto">✓ Conferido: você contou de novo e confirmou {f(totalDe(id))}.</div>;
     }
     return (
-      <div className="mt-2 rounded-controle border border-amber-300 bg-amber-50 p-2 text-xs text-aviso-texto dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+      <div className="mt-2 rounded-controle border border-aviso-texto/40 bg-aviso-fundo p-2 text-xs text-aviso-texto">
         <Icone nome="alerta" tamanho={13} className="mr-1" /> {explicacao(r, totalDe(id))}
         <div className="mt-1.5 flex gap-2">
           <button
             type="button"
             onClick={() => confirmar(id, totalDe(id))}
-            className="rounded-controle bg-amber-600 px-2 py-1 font-semibold text-white"
+            className="btn-mini"
           >
             Contei de novo, está certo
           </button>
@@ -288,19 +288,19 @@ export function PreencherClient({
     const base = "flex-1 rounded-controle py-3 text-sm font-semibold ring-1 transition";
     return (
       <div>
-        <p className="mb-1.5 text-sm text-zinc-500">Só de olhar: precisa comprar?</p>
+        <p className="mb-1.5 text-sm text-texto-fraco">Só de olhar: precisa comprar?</p>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => responderSimNao(id, false)}
-            className={`${base} ${r === false ? "bg-emerald-600 text-white ring-emerald-600" : "bg-white text-zinc-700 ring-zinc-300 dark:bg-zinc-950 dark:text-zinc-200 dark:ring-zinc-700"}`}
+            className={`${base} ${r === false ? "bg-ok-texto text-painel-cartao ring-ok-texto" : "bg-painel-cartao text-texto ring-borda-forte"}`}
           >
             Tem o suficiente
           </button>
           <button
             type="button"
             onClick={() => responderSimNao(id, true)}
-            className={`${base} ${r === true ? "bg-orange-500 text-marca-sobre-primaria ring-orange-500" : "bg-white text-zinc-700 ring-zinc-300 dark:bg-zinc-950 dark:text-zinc-200 dark:ring-zinc-700"}`}
+            className={`${base} ${r === true ? "bg-orange-500 text-marca-sobre-primaria ring-orange-500" : "bg-painel-cartao text-texto ring-borda-forte"}`}
           >
             Precisa comprar
           </button>
@@ -446,7 +446,7 @@ export function PreencherClient({
         <h1 className="text-lg font-bold text-texto">
           {tituloCurto}
         </h1>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-texto-fraco">
           Contagem de {colaborador}
           {categoriasAvulsa && (
             <button type="button" onClick={() => setVerCategorias((v) => !v)} className="ml-2 font-semibold text-orange-600 underline-offset-2 hover:underline">
@@ -454,17 +454,17 @@ export function PreencherClient({
             </button>
           )}
         </p>
-        {categoriasAvulsa && verCategorias && <p className="mt-1 text-xs text-zinc-500">{categoriasAvulsa}</p>}
+        {categoriasAvulsa && verCategorias && <p className="mt-1 text-xs text-texto-fraco">{categoriasAvulsa}</p>}
       </header>
 
       <div className="mx-auto max-w-xl px-4">
         {msg && (
-          <div role="status" className="mt-4 rounded-controle bg-green-50 px-4 py-3 text-sm text-ok-texto dark:bg-green-950 dark:text-green-300">
+          <div role="status" className="mt-4 rounded-controle bg-ok-fundo px-4 py-3 text-sm text-ok-texto">
             {msg}
           </div>
         )}
         {erroEnvio && (
-          <div role="alert" className="mt-4 rounded-controle bg-red-50 px-4 py-3 text-sm font-medium text-urgente-texto dark:bg-red-950 dark:text-red-300">
+          <div role="alert" className="mt-4 rounded-controle bg-urgente-fundo px-4 py-3 text-sm font-medium text-urgente-texto">
             <Icone nome="alerta" tamanho={15} className="mr-1.5" /> {erroEnvio}
           </div>
         )}
@@ -487,16 +487,16 @@ export function PreencherClient({
         )}
 
         {finalizada ? (
-          <div className="mt-6 rounded-cartao border border-amber-200 bg-amber-50 p-6 text-center text-aviso-texto dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
+          <div className="mt-6 rounded-cartao border border-aviso-texto/40 bg-aviso-fundo p-6 text-center text-aviso-texto">
             Esta contagem já foi finalizada. Não é mais possível editar.
           </div>
         ) : produtos.length === 0 ? (
-          <div className="mt-6 rounded-cartao border border-borda p-6 text-center text-zinc-500">
+          <div className="mt-6 rounded-cartao border border-borda p-6 text-center text-texto-fraco">
             Nenhum produto atribuído a você nesta contagem.
           </div>
         ) : (
           <>
-            <p className="mt-4 text-sm text-zinc-500">
+            <p className="mt-4 text-sm text-texto-fraco">
               Preencha <b>quanto tem em estoque</b> de cada item. Em cada caixa dá pra dizer se está no congelado, resfriado ou ambiente.
             </p>
             <div className="mt-3 flex gap-2">
@@ -512,7 +512,7 @@ export function PreencherClient({
                     type="button"
                     onClick={() => setBusca("")}
                     aria-label="Limpar a busca"
-                    className="absolute right-0 top-0 flex h-full w-11 items-center justify-center text-xl text-zinc-400"
+                    className="absolute right-0 top-0 flex h-full w-11 items-center justify-center text-xl text-texto-fraco"
                   >
                     ✕
                   </button>
@@ -522,7 +522,7 @@ export function PreencherClient({
               <button
                 type="button"
                 onClick={() => setLeitor(true)}
-                className="shrink-0 rounded-controle bg-zinc-900 px-3 py-2 text-sm font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+                className="btn-secundario shrink-0"
               >
                 <span className="inline-flex items-center gap-1.5"><Icone nome="camera" tamanho={15} /> Ler etiquetas{lidas > 0 ? ` (${lidas})` : ""}</span>
               </button>
@@ -531,14 +531,14 @@ export function PreencherClient({
               <button
                 type="button"
                 onClick={() => filtrarFaltam(false)}
-                className={`rounded-full px-3 py-1.5 text-sm font-semibold ${!soFaltam ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : "bg-white text-zinc-600 ring-1 ring-zinc-300 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700"}`}
+                className={`rounded-full px-3 py-1.5 text-sm font-semibold ${!soFaltam ? "bg-texto text-fundo" : "bg-painel-cartao text-texto-suave ring-1 ring-borda-forte"}`}
               >
                 Todos ({todosItens.length})
               </button>
               <button
                 type="button"
                 onClick={() => filtrarFaltam(true)}
-                className={`rounded-full px-3 py-1.5 text-sm font-semibold ${soFaltam ? "bg-orange-500 text-marca-sobre-primaria" : "bg-white text-orange-600 ring-1 ring-orange-300 dark:bg-zinc-900 dark:ring-orange-800"}`}
+                className={`rounded-full px-3 py-1.5 text-sm font-semibold ${soFaltam ? "bg-orange-500 text-marca-sobre-primaria" : "bg-painel-cartao text-orange-600 ring-1 ring-orange-300"}`}
               >
                 Faltam ({faltamAgora})
               </button>
@@ -550,7 +550,7 @@ export function PreencherClient({
             </div>
             {leitor && (
               <LeitorQr titulo="Ler etiquetas da contagem" aoLer={aoLerQr} fechar={() => setLeitor(false)} aviso={avisoLeitor}>
-                <p className="py-2 text-center text-xs text-zinc-400">
+                <p className="py-2 text-center text-xs text-texto-fraco">
                   Cada etiqueta lida soma no item dela, com a quantidade e o local impressos. {lidas > 0 ? `${lidas} lida(s) nesta contagem.` : ""}
                 </p>
                 <div className="flex gap-2">
@@ -566,13 +566,13 @@ export function PreencherClient({
                     Adicionar
                   </button>
                 </div>
-                <button onClick={() => setLeitor(false)} className="mt-4 w-full rounded-cartao bg-emerald-600 py-3 text-base font-bold text-white">
+                <button onClick={() => setLeitor(false)} className="btn-principal mt-4 w-full">
                   Pronto, voltar pra contagem
                 </button>
               </LeitorQr>
             )}
             {gruposFiltrados.length === 0 && (
-              <p className="mt-4 text-center text-sm text-zinc-400">
+              <p className="mt-4 text-center text-sm text-texto-fraco">
                 Nenhum item com “{busca}”.
               </p>
             )}
@@ -580,7 +580,7 @@ export function PreencherClient({
               {gruposFiltrados.map(([cat, itensCat]) => (
                 <Fragment key={cat}>
                   <div>
-                    <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                    <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-texto-fraco">
                       {cat} ({itensCat.length})
                     </h2>
                     <div className="space-y-2">
@@ -589,20 +589,20 @@ export function PreencherClient({
                         return (
                           <div
                             key={p.id}
-                            className={`rounded-controle border bg-white p-3 dark:bg-zinc-900 ${feito ? "border-emerald-300 dark:border-emerald-800" : "border-zinc-200 dark:border-zinc-800"}`}
+                            className={`rounded-controle border bg-painel-cartao p-3 ${feito ? "border-ok-texto/40" : "border-borda"}`}
                           >
                             <div className="mb-2 font-medium text-texto">
                               {feito && <span role="status" className="mr-1 text-ok-texto">✓</span>}
                               {p.nome}
-                              <span className="ml-1 text-xs font-normal text-zinc-400">
+                              <span className="ml-1 text-xs font-normal text-texto-fraco">
                                 ({p.unidade})
                               </span>
                             </div>
                             {p.contagem_sim_nao ? botoesSimNao(p.id) : (
                               <>
-                                <label className="block text-sm text-zinc-500">
+                                <label className="block text-sm text-texto-fraco">
                                   Em estoque
-                                  <span className="ml-1 text-xs text-zinc-400">
+                                  <span className="ml-1 text-xs text-texto-fraco">
                                     (em mais de um lugar? toque em “+ caixa”)
                                   </span>
                                   <div className="mt-1">
@@ -637,18 +637,18 @@ export function PreencherClient({
                     {extras.map((p) => {
                       const feito = foiPreenchido(p.id);
                       return (
-                        <div key={p.id} className={`rounded-controle border bg-white p-3 dark:bg-zinc-900 ${feito ? "border-emerald-300 dark:border-emerald-800" : "border-orange-200 dark:border-orange-900"}`}>
+                        <div key={p.id} className={`rounded-controle border bg-painel-cartao p-3 ${feito ? "border-ok-texto/40" : "border-orange-200"}`}>
                           <div className="mb-2 flex items-start justify-between gap-2">
                             <div className="font-medium text-texto">
                               {feito && <span role="status" className="mr-1 text-ok-texto">✓</span>}
                               {p.nome}
-                              <span className="ml-1 text-xs font-normal text-zinc-400">({p.unidade})</span>
+                              <span className="ml-1 text-xs font-normal text-texto-fraco">({p.unidade})</span>
                             </div>
                             <button onClick={() => removerExtra(p.id)} className="btn-mini">Tirar</button>
                           </div>
                           {p.sim_nao ? botoesSimNao(p.id) : (
                             <>
-                              <label className="block text-sm text-zinc-500">
+                              <label className="block text-sm text-texto-fraco">
                                 Em estoque
                                 <div className="mt-1">
                                   <EstoqueInput
@@ -693,9 +693,9 @@ export function PreencherClient({
                     {addResultados.length > 0 && (
                       <div className="mt-2 space-y-1">
                         {addResultados.map((p) => (
-                          <button key={p.id} onClick={() => adicionarExtra(p)} className="flex w-full items-center justify-between rounded-controle border border-borda px-3 py-2 text-left text-sm hover:bg-orange-50 dark:hover:bg-orange-950">
-                            <span>{p.nome} <span className="text-xs text-zinc-400">({p.unidade})</span></span>
-                            <span className="text-xs text-zinc-400">{p.categoria}</span>
+                          <button key={p.id} onClick={() => adicionarExtra(p)} className="flex w-full items-center justify-between rounded-controle border border-borda px-3 py-2 text-left text-sm hover:bg-orange-50">
+                            <span>{p.nome} <span className="text-xs text-texto-fraco">({p.unidade})</span></span>
+                            <span className="text-xs text-texto-fraco">{p.categoria}</span>
                           </button>
                         ))}
                       </div>
@@ -711,7 +711,7 @@ export function PreencherClient({
       {!finalizada && !antiga && produtos.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 border-t border-borda bg-painel-cartao p-3">
           <div className="mx-auto max-w-xl">
-            <div className="mb-1.5 text-center text-xs text-zinc-500">
+            <div className="mb-1.5 text-center text-xs text-texto-fraco">
               {preenchidos} de {todosItens.length} itens preenchidos · não tem nenhum? digite <b>0</b>
               {busca && " · a busca só filtra a tela, nada se perde"}
             </div>

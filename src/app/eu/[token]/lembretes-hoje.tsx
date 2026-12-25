@@ -20,7 +20,7 @@ export function LembretesHoje({ token, itens }: { token: string; itens: Lembrete
   const ordenados = [...pendentes, ...itens.filter((i) => i.confirmado)];
 
   return (
-    <div className={`mb-3 rounded-cartao border p-4 ${pendentes.length ? "border-amber-400 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/30" : "border-borda"}`}>
+    <div className={`mb-3 rounded-cartao border p-4 ${pendentes.length ? "border-aviso-texto/40 bg-aviso-fundo" : "border-borda"}`}>
       <p className="mb-2 flex items-center justify-between font-semibold text-texto">
         <span className="inline-flex items-center gap-2"><Icone nome="sino" tamanho={17} /> Lembretes de hoje</span>
         <span className="text-xs font-normal text-texto-suave">{pendentes.length ? `${pendentes.length} pra confirmar` : "tudo confirmado"}</span>
@@ -47,7 +47,7 @@ export function LembretesHoje({ token, itens }: { token: string; itens: Lembrete
                     if (!r.ok) setErro(r.mensagem);
                     else router.refresh();
                   }}
-                  className="min-h-11 shrink-0 rounded-controle bg-emerald-600 px-4 text-sm font-semibold text-white"
+                  className="btn-grafite shrink-0"
                 >
                   {l.tipo === "tarefa" ? "Feito" : "Visto"}
                 </BotaoAcao>

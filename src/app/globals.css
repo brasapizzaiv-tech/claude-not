@@ -636,6 +636,17 @@ th:has(> .sr-only) { position: relative; }
   }
   .btn-mini:hover { background: var(--superficie-suave); }
   .btn-mini:disabled { opacity: 0.45; cursor: not-allowed; }
+  /* Grafite: a ação que se repete em cada linha da lista (Pagar, Aprovar,
+     Conciliar). A ação final da tela é o .btn-principal. */
+  .btn-grafite {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; padding: 6px 14px;
+    border-radius: var(--raio-controle);
+    background: var(--texto); color: var(--fundo);
+    font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center;
+  }
+  .btn-grafite:hover { opacity: 0.9; }
+  .btn-grafite:disabled { opacity: 0.4; cursor: not-allowed; }
   /* Botão de ícone (✕, ↑ ↓, +): quadrado de 44px com contorno. */
   .btn-icone {
     display: inline-flex; align-items: center; justify-content: center;
@@ -650,6 +661,10 @@ th:has(> .sr-only) { position: relative; }
   .btn-icone:disabled { opacity: 0.35; cursor: not-allowed; }
   .btn-perigo { color: var(--urgente-texto); }
   .btn-perigo:hover { background: var(--urgente-fundo); color: var(--urgente-texto); }
+  /* Ação final que apaga, cancela ou devolve: vermelho cheio. */
+  .btn-principal.btn-perigo { background: var(--urgente-solido); color: var(--painel-cartao); box-shadow: none; }
+  .btn-principal.btn-perigo:hover { background: var(--urgente-solido); color: var(--painel-cartao); }
+  .btn-principal.btn-perigo:disabled { background: var(--superficie-suave); color: var(--texto-fraco); }
   /* Link dentro de uma frase: laranja da marca, sempre sublinhado. */
   .link { color: var(--texto-marca); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
   .link:hover { text-decoration-thickness: 2px; }

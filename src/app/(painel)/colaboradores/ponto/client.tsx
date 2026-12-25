@@ -93,7 +93,7 @@ export function AjustarDia({ colaboradorId, nome, dia, tipos = [] }: { colaborad
               type="button"
               disabled={salvando || !hora}
               onClick={() => start(async () => { setErro(null); const r = await incluirBatida(colaboradorId, dia, hora, obs); if (r.ok) { setAberto(""); setHora(""); setObs(""); } else setErro(r.erro); })}
-              className="min-h-8 rounded-controle bg-texto px-3 font-semibold text-fundo disabled:opacity-40"
+              className="btn-grafite"
             >
               {salvando ? "Salvando..." : "Incluir"}
             </button>
@@ -124,7 +124,7 @@ export function BatidaMenu({ id, hora, manual, ignorada, destaque }: { id?: stri
         type="button"
         onClick={() => setAberto((v) => !v)}
         title={manual ? "Batida incluída à mão" : "Alterações de ponto"}
-        className={`rounded px-1 hover:bg-superficie-suave ${ignorada ? "text-texto-fraco line-through" : ""} ${destaque ? "font-semibold text-aviso-texto dark:text-amber-400" : ""} ${manual ? "italic" : ""}`}
+        className={`rounded px-1 hover:bg-superficie-suave ${ignorada ? "text-texto-fraco line-through" : ""} ${destaque ? "font-semibold text-aviso-texto" : ""} ${manual ? "italic" : ""}`}
       >
         {hora}{manual ? "*" : ""}
       </button>

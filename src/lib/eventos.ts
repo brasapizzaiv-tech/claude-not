@@ -21,7 +21,7 @@ export type Evento = {
 };
 
 export const STATUS_EVENTO: Record<StatusEvento, { longo: string; cor: string }> = {
-  marcado: { longo: "Marcado", cor: "#C78340" },
+  marcado: { longo: "Marcado", cor: "var(--marca-primaria)" },
   confirmado: { longo: "Confirmado", cor: "#9dbd7c" },
   cancelado: { longo: "Cancelado", cor: "#9b8878" },
 };

@@ -519,7 +519,7 @@ export function PainelPagamentos({
               <span className="min-w-0 flex-1 truncate text-texto-suave">
                 {p.forma}
                 {p.bandeira ? <span className="text-texto-fraco"> · {p.bandeira}</span> : null}
-                {p.tef ? <span className="ml-1 rounded bg-emerald-100 px-1 text-mini font-semibold text-ok-texto dark:bg-emerald-900/40 dark:text-emerald-300">TEF · NSU {p.tef.nsu ?? "—"}</span> : null}
+                {p.tef ? <span className="ml-1 rounded bg-ok-fundo px-1 text-mini font-semibold text-ok-texto">TEF · NSU {p.tef.nsu ?? "—"}</span> : null}
                 {p.observacao ? <span className="block truncate text-mini text-texto-fraco">{p.observacao}</span> : null}
               </span>
               <span className="font-semibold tabular-nums text-texto">{brl(p.valor)}</span>
@@ -562,11 +562,11 @@ export function PainelPagamentos({
                     key={f}
                     onClick={() => abrir(f)}
                     disabled={!ativo}
-                    className={`${btn} flex items-center gap-2 border-borda-forte text-left text-texto-suave hover:border-orange-500 hover:bg-orange-500/5 disabled:opacity-40 dark:border-borda-forte`}
+                    className={`${btn} flex items-center gap-2 border-borda-forte text-left text-texto-suave hover:border-orange-500 hover:bg-orange-500/5 disabled:opacity-40`}
                   >
                     <span className="flex h-4 items-center"><Icone nome={T.icone(f)} tamanho={15} /></span>
                     <span className="min-w-0 flex-1 truncate">
-                      <span className="rounded bg-zinc-200 px-1 text-mini font-bold text-texto-suave dark:bg-zinc-700">{k}</span>{" "}
+                      <span className="rounded bg-superficie-suave px-1 text-mini font-bold text-texto-suave">{k}</span>{" "}
                       {f}
                     </span>
                   </button>
@@ -610,7 +610,7 @@ export function PainelPagamentos({
                   <button
                     key={c}
                     onClick={(e) => cedula(c, e.shiftKey)}
-                    className="rounded-controle border border-borda-forte py-2 text-sm font-semibold tabular-nums text-texto-suave hover:border-orange-500 dark:border-borda-forte"
+                    className="rounded-controle border border-borda-forte py-2 text-sm font-semibold tabular-nums text-texto-suave hover:border-orange-500"
                   >
                     {brl(c)}
                   </button>
@@ -622,13 +622,13 @@ export function PainelPagamentos({
           )}
 
           {tefAplica(forma) && (
-            <div className="mt-3 rounded-cartao border border-emerald-600/40 bg-emerald-50 p-3 dark:bg-emerald-950/30">
+            <div className="mt-3 rounded-cartao border border-ok-texto/40 bg-ok-fundo p-3">
               {tefEtapa ? (
                 <div className="text-center">
-                  <p className="text-base font-bold text-emerald-800 dark:text-emerald-300">
+                  <p className="text-base font-bold text-ok-texto">
                     {tefEtapa === "enviando" ? "Enviando pro pinpad…" : T.tef(forma) === "pix" ? "Aguardando o Pix no pinpad…" : "Aguardando o cartão no pinpad…"}
                   </p>
-                  <p className="mt-1 text-xs text-ok-texto/80 dark:text-emerald-400/80">
+                  <p className="mt-1 text-xs text-ok-texto/80">
                     {T.tef(forma) === "pix"
                       ? "O cliente lê o QR da maquininha com o app do banco. Assim que pagar, entra sozinho. Pra desistir, cancele no pinpad."
                       : "O cliente insere ou aproxima o cartão e digita a senha. Pra desistir, cancele no pinpad."}
@@ -638,17 +638,17 @@ export function PainelPagamentos({
                 <>
                   {T.tef(forma) === "credito" && (
                     <div className="mb-2 flex items-center gap-2">
-                      <label className="text-xs font-semibold text-emerald-800/80 dark:text-emerald-300/80">Parcelas</label>
+                      <label className="text-xs font-semibold text-ok-texto">Parcelas</label>
                       <select
                         value={parcelas}
                         onChange={(e) => setParcelas(Number(e.target.value))}
-                        className="rounded-controle border border-emerald-600/40 bg-painel-cartao px-2 py-1.5 text-sm text-texto"
+                        className="rounded-controle border border-ok-texto/40 bg-painel-cartao px-2 py-1.5 text-sm text-texto"
                       >
                         {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
                           <option key={n} value={n}>{n === 1 ? "à vista" : `${n}x de ${brl(cent(aplica / n))}`}</option>
                         ))}
                       </select>
-                      {parcelas > 1 && <span className="text-mini text-emerald-800/70 dark:text-emerald-400/70">parcelado pela loja (sem juros)</span>}
+                      {parcelas > 1 && <span className="text-mini text-ok-texto">parcelado pela loja (sem juros)</span>}
                     </div>
                   )}
                   {T.tef(forma) === "debito" && agenteAceitaModalidade(tef?.versao) && (
@@ -661,13 +661,13 @@ export function PainelPagamentos({
                           </button>
                         ))}
                         {modDebito === "parcelado" && (
-                          <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))} className="rounded-controle border border-emerald-600/40 bg-painel-cartao px-2 py-1.5 text-sm text-texto">
+                          <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))} className="rounded-controle border border-ok-texto/40 bg-painel-cartao px-2 py-1.5 text-sm text-texto">
                             {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => <option key={n} value={n}>{`${n}x de ${brl(cent(aplica / n))}`}</option>)}
                           </select>
                         )}
                       </div>
                       {modDebito !== "avista" && (
-                        <p className="mt-1 text-mini text-emerald-800/80 dark:text-emerald-300/80">
+                        <p className="mt-1 text-mini text-ok-texto">
                           Só cartão <b>Banrisul (Banricompras)</b>.{modDebito === "predatado" ? " A data (ex.: 30 dias) o gerenciador pede na tela dele." : ""}
                         </p>
                       )}
@@ -675,14 +675,14 @@ export function PainelPagamentos({
                   )}
                   <button
                     onClick={passarNoCartao}
-                    className="w-full rounded-cartao bg-texto py-3 text-base font-bold text-fundo hover:opacity-90"
+                    className="btn-principal w-full"
                   >
                     {T.tef(forma) === "pix"
                       ? <><Icone nome="rapido" tamanho={15} className="mr-1.5" /> Mostrar QR na maquininha · {brl(cent(aplica))}</>
                       : <><Icone nome="cartao" tamanho={15} className="mr-1.5" /> Passar no cartão · {brl(cent(aplica))}{parcelas > 1 && (T.tef(forma) === "credito" || modDebito === "parcelado") ? ` em ${parcelas}x` : ""}{T.tef(forma) === "debito" && modDebito === "predatado" ? " pré-datado" : ""}</>}
-                    <span className="ml-2 rounded bg-white/20 px-1.5 py-0.5 text-mini font-semibold">Enter</span>
+                    <span className="ml-2 rounded border border-current px-1.5 py-0.5 text-mini font-semibold">Enter</span>
                   </button>
-                  <p className="mt-1.5 text-center text-mini text-emerald-800/70 dark:text-emerald-400/70">
+                  <p className="mt-1.5 text-center text-mini text-ok-texto">
                     Pinpad {tef?.terminal}{tef?.gerenciador ? "" : " · gerenciador de TEF não encontrado neste PC"}. Bandeira, NSU e autorização vêm sozinhos.
                   </p>
                 </>
@@ -744,9 +744,9 @@ export function PainelPagamentos({
                     value={buscaColab}
                     onChange={(e) => setBuscaColab(e.target.value)}
                     placeholder="Buscar pelo nome…"
-                    className="mb-1.5 w-full rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950"
+                    className="mb-1.5 w-full rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500"
                   />
-                  <div className="max-h-36 overflow-y-auto rounded-controle border border-borda dark:border-borda-forte">
+                  <div className="max-h-36 overflow-y-auto rounded-controle border border-borda">
                     {colaboradores
                       .filter((c) => !buscaColab.trim() || c.nome.toLowerCase().includes(buscaColab.trim().toLowerCase()))
                       .slice(0, 40)
@@ -758,7 +758,7 @@ export function PainelPagamentos({
                           className={`flex w-full items-center justify-between px-2 py-1.5 text-left text-sm ${c.id === colabId ? "bg-orange-500 text-marca-sobre-primaria" : "hover:bg-superficie-suave "}`}
                         >
                           <span>{c.nome}</span>
-                          <span className={`text-xs ${c.id === colabId ? "text-white/80" : "text-texto-fraco"}`}>
+                          <span className={`text-xs ${c.id === colabId ? "text-marca-sobre-primaria" : "text-texto-fraco"}`}>
                             {c.aberto > 0 ? `já deve ${brl(c.aberto)}` : "em dia"}
                           </span>
                         </button>
@@ -786,7 +786,7 @@ export function PainelPagamentos({
             />
           )}
           {T.semDinheiro(forma) && (
-            <p className="mt-3 rounded-controle bg-amber-50 px-3 py-2 text-xs text-aviso-texto dark:bg-amber-950/30 dark:text-amber-300">
+            <p className="mt-3 rounded-controle bg-aviso-fundo px-3 py-2 text-xs text-aviso-texto">
               Fecha a conta sem entrar dinheiro: não conta no caixa nem no faturamento e não sai nota. Fica no relatório de cortesias e vales.
             </p>
           )}
@@ -819,7 +819,7 @@ export function PainelPagamentos({
             ) : (
               <button
                 onClick={salvar}
-                className={`${btn} flex-[2] border-emerald-600 bg-texto text-fundo hover:opacity-90`}
+                className="btn-principal flex-[2]"
               >
                 ✓ Salvar {aplica > 0.005 ? brl(cent(aplica)) : ""}
               </button>

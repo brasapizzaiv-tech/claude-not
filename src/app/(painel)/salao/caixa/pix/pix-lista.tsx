@@ -112,7 +112,7 @@ export function PixLista({ linhas }: { linhas: PixLinha[] }) {
                   </td>
                   <td className="px-3 py-2 text-right">
                     {podeEstornar && aberto !== l.txid && (
-                      <button onClick={() => abrir(l)} className="rounded-controle border border-amber-500 px-3 py-1 text-xs font-medium text-aviso-texto dark:text-amber-400">
+                      <button onClick={() => abrir(l)} className="rounded-controle border border-aviso-texto/40 px-3 py-1 text-xs font-medium text-aviso-texto">
                         Estornar
                       </button>
                     )}
@@ -132,7 +132,7 @@ export function PixLista({ linhas }: { linhas: PixLinha[] }) {
                         />
                         <div className="flex gap-1.5">
                           <button onClick={() => setAberto(null)} className="rounded-controle px-3 py-1 text-xs text-texto-suave">Cancelar</button>
-                          <button onClick={() => confirmar(l)} disabled={pend} className="rounded-controle bg-amber-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50">
+                          <button onClick={() => confirmar(l)} disabled={pend} className="btn-principal btn-perigo">
                             {pend ? "Devolvendo…" : "Devolver"}
                           </button>
                         </div>

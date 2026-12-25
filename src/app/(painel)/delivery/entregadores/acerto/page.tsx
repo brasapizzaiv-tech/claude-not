@@ -84,7 +84,7 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
         <form className="ml-auto flex items-center gap-2">
           <Link href={`?data=${addDias(data, -1)}`} className="rounded-controle border border-borda-forte px-2 py-1 text-sm">‹</Link>
           <input type="date" name="data" defaultValue={data} className="rounded-controle border border-borda-forte bg-transparent px-2 py-1 text-sm" />
-          <button className="rounded-controle bg-zinc-800 px-3 py-1 text-sm text-white">Ver</button>
+          <button className="btn-secundario">Ver</button>
           <Link href={`?data=${addDias(data, 1)}`} className="rounded-controle border border-borda-forte px-2 py-1 text-sm">›</Link>
         </form>
       </div>
@@ -109,7 +109,7 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
               <div className="rounded-controle bg-superficie-suave p-2"><div className="text-mini text-texto-suave">Teles</div><div className="font-semibold">{brl(teles)}</div>
                 {a.gratisIncluidas != null && a.gratisDia > 0 && <div className="text-mini text-texto-suave">{a.gratisDia} grátis no almoço ({Math.min(a.gratisDia, a.gratisIncluidas)} no fixo)</div>}</div>
               <div className="rounded-controle bg-superficie-suave p-2"><div className="text-mini text-texto-suave">Fixo</div><div className="font-semibold">{brl(fixo)}</div></div>
-              <div className="rounded-controle bg-amber-50 p-2 dark:bg-amber-950/30"><div className="text-mini text-texto-suave">Trouxe em dinheiro</div><div className="font-semibold">{brl(rec.Dinheiro)}</div></div>
+              <div className="rounded-controle bg-aviso-fundo p-2"><div className="text-mini text-texto-suave">Trouxe em dinheiro</div><div className="font-semibold">{brl(rec.Dinheiro)}</div></div>
               <div className="rounded-controle bg-superficie-suave p-2"><div className="text-mini text-texto-suave">Cartão / Pix</div><div className="font-semibold">{brl(rec.Cartão)} / {brl(rec.Pix)}</div></div>
             </div>
             <details className="mt-2 text-xs text-texto-suave">

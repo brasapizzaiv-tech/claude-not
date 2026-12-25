@@ -125,7 +125,7 @@ export function FeriadosClient({ feriados, hoje }: { feriados: Feriado[]; hoje: 
       </div>
 
       {msg && (
-        <p role="status" className="rounded-controle bg-amber-50 px-4 py-3 text-sm text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+        <p role="status" className="rounded-controle bg-aviso-fundo px-4 py-3 text-sm text-aviso-texto">
           {msg}
         </p>
       )}
@@ -185,7 +185,7 @@ export function FeriadosClient({ feriados, hoje }: { feriados: Feriado[]; hoje: 
               />
 
               {f.situacao === "indefinido" && (
-                <span className="rounded-controle bg-amber-100 px-1.5 py-0.5 text-mini font-semibold text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+                <span className="rounded-controle bg-aviso-fundo px-1.5 py-0.5 text-mini font-semibold text-aviso-texto">
                   a definir
                 </span>
               )}

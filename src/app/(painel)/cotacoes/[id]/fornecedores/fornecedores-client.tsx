@@ -237,7 +237,7 @@ export function FornecedoresClient({
                       {l.nome}
                       {l.sempre && <span className="pilula ml-2 align-middle">sempre</span>}
                       {!l.whatsapp && (
-                        <span className="ml-2 text-mini text-amber-500">sem WhatsApp</span>
+                        <span className="ml-2 text-mini text-aviso-texto">sem WhatsApp</span>
                       )}
                     </td>
                     <td className="px-4 py-2 text-right text-texto-suave">
@@ -254,7 +254,7 @@ export function FornecedoresClient({
                       ) : (
                         <BotaoAcao
                           aoClicar={() => convidar(l.id)}
-                          className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte"
+                          className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave"
                         >
                           Convidar
                         </BotaoAcao>
@@ -283,7 +283,7 @@ export function FornecedoresClient({
                   <Icone nome="zap" tamanho={15} className="mr-1.5" /> Abrir WhatsApp do próximo ({convidados.length - enviadosCount} faltam)
                 </button>
               ) : (
-                <span className="rounded-controle bg-green-100 px-3 py-2 text-sm font-medium text-ok-texto dark:bg-green-950 dark:text-green-300">
+                <span className="rounded-controle bg-ok-fundo px-3 py-2 text-sm font-medium text-ok-texto">
                   ✓ Todos abertos
                 </span>
               )}
@@ -346,7 +346,7 @@ export function FornecedoresClient({
             </div>
           </details>
 
-          <div className="mb-3 rounded-cartao bg-blue-50 p-3 text-xs text-blue-800 dark:bg-blue-950/30 dark:text-blue-200">
+          <div className="mb-3 rounded-cartao bg-info-fundo p-3 text-xs text-info-texto">
             <b>Como enviar:</b> clique em <b>Abrir WhatsApp do próximo</b> (ou em <b>Envio manual</b> na linha):
             abre o WhatsApp Web já com a mensagem e o link — é só apertar Enviar e voltar aqui pro próximo.
             <b>Envio automático:</b> com a extensão <b>Brasa WhatsApp Sender</b> instalada neste Chrome (e o WhatsApp Web
@@ -372,7 +372,7 @@ export function FornecedoresClient({
                   return (
                     <tr
                       key={l.id}
-                      className={foi ? "bg-green-50/50 dark:bg-green-950/15" : "bg-painel-cartao "}
+                      className={foi ? "bg-ok-fundo/50" : "bg-painel-cartao "}
                     >
                       <td className="px-4 py-2 font-medium text-texto">
                         {l.nome}
@@ -384,7 +384,7 @@ export function FornecedoresClient({
                         {zap ? (
                           zap
                         ) : (
-                          <span className="text-amber-500">sem número</span>
+                          <span className="text-aviso-texto">sem número</span>
                         )}
                       </td>
                       <td className="px-4 py-2 whitespace-nowrap">
@@ -408,19 +408,19 @@ export function FornecedoresClient({
                             data-fornecedor-id={l.id}
                             data-fornecedor-nome={l.nome}
                             data-enviado={enviados.has(l.id) ? "1" : "0"}
-                            className="rounded-controle bg-texto px-3 py-1.5 text-xs font-semibold text-fundo hover:opacity-90"
+                            className="btn-grafite"
                           >
                             Envio manual
                           </a>
                           <button
                             onClick={() => navigator.clipboard.writeText(url)}
-                            className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte"
+                            className="rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave"
                           >
                             Copiar link
                           </button>
                           <BotaoAcao
                             aoClicar={() => remover(l.id)}
-                            className="rounded-controle border border-red-300 px-3 py-1.5 text-xs font-medium text-urgente-texto hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950/30"
+                            className="rounded-controle border border-urgente-texto/40 px-3 py-1.5 text-xs font-medium text-urgente-texto hover:bg-urgente-fundo"
                           >
                             Retirar
                           </BotaoAcao>

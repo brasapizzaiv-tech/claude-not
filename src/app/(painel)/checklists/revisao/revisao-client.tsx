@@ -26,7 +26,7 @@ type SetorMini = { id: string; nome: string; cor: string | null };
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const inputCls = "campo";
-const btnSec = "rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte  ";
+const btnSec = "rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave  ";
 
 // Prazos rápidos + data escolhida.
 const PRAZOS = [
@@ -104,7 +104,7 @@ export function RevisaoClient({
         {listas.map((l) => {
           const abertaAgora = aberta === l.modelo.id;
           return (
-            <div key={l.modelo.id} className={`rounded-cartao border p-4 ${l.situacao.concluida ? "border-borda" : "border-amber-300 dark:border-amber-900"}`}>
+            <div key={l.modelo.id} className={`rounded-cartao border p-4 ${l.situacao.concluida ? "border-borda" : "border-aviso-texto/40"}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-semibold text-texto">
@@ -122,7 +122,7 @@ export function RevisaoClient({
                 </div>
                 <div className="flex gap-1.5">
                   <button onClick={() => setAberta(abertaAgora ? null : l.modelo.id)} className={btnSec}>{abertaAgora ? "fechar" : "ver itens"}</button>
-                  <button onClick={() => setApontando({ lista: l, item: null })} className="rounded-controle border border-amber-500 px-3 py-1.5 text-xs font-semibold text-aviso-texto hover:bg-amber-50 dark:text-amber-300">
+                  <button onClick={() => setApontando({ lista: l, item: null })} className="rounded-controle border border-aviso-texto/40 px-3 py-1.5 text-xs font-semibold text-aviso-texto hover:bg-aviso-fundo">
                     Apontar correção
                   </button>
                 </div>
@@ -136,7 +136,7 @@ export function RevisaoClient({
                       <button
                         key={item.id}
                         onClick={() => setApontando({ lista: l, item })}
-                        className="shrink-0 rounded-controle border border-amber-400 px-2 py-1 text-mini font-medium text-aviso-texto hover:bg-amber-50 dark:text-amber-300"
+                        className="shrink-0 rounded-controle border border-aviso-texto/40 px-2 py-1 text-mini font-medium text-aviso-texto hover:bg-aviso-fundo"
                       >
                         Apontar
                       </button>
@@ -158,18 +158,18 @@ export function RevisaoClient({
 
       {/* Apontamentos do dia ainda não publicados */}
       {naoPublicados.length > 0 && (
-        <div className="mt-5 rounded-cartao border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/20">
-          <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">{naoPublicados.length} apontamento(s) deste dia ainda fora da TV</p>
+        <div className="mt-5 rounded-cartao border border-aviso-texto/40 bg-aviso-fundo p-4">
+          <p className="text-sm font-semibold text-texto">{naoPublicados.length} apontamento(s) deste dia ainda fora da TV</p>
           <ul className="mt-2 space-y-1 text-sm">
             {naoPublicados.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-mini font-bold dark:bg-zinc-800">{a.setor_nome ?? "geral"}</span>
-                <span className="flex-1 text-zinc-800 dark:text-zinc-100">{a.texto}</span>
+                <span className="rounded bg-superficie-suave px-1.5 py-0.5 text-mini font-bold">{a.setor_nome ?? "geral"}</span>
+                <span className="flex-1 text-texto">{a.texto}</span>
                 <button onClick={() => agir(() => excluirApontamentoPainel(a.id))} disabled={proc} className="btn-mini btn-perigo">Excluir</button>
               </li>
             ))}
           </ul>
-          <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-amber-200 pt-3 dark:border-amber-900">
+          <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-aviso-texto/40 pt-3">
             <div>
               <label className="mb-1 block text-xs text-texto-suave">Fica na TV por</label>
               <div className="flex flex-wrap gap-1.5">
@@ -200,17 +200,17 @@ export function RevisaoClient({
       {/* O que está na TV agora */}
       <div className="mt-6 cartao p-4">
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100"><span className="inline-flex items-center gap-1.5"><Icone nome="tv" tamanho={14} /> Na TV agora ({naTv.length})</span></p>
+          <p className="text-sm font-semibold text-texto"><span className="inline-flex items-center gap-1.5"><Icone nome="tv" tamanho={14} /> Na TV agora ({naTv.length})</span></p>
           <a href="/checklists/apontamentos" className="link">histórico de apontamentos</a>
         </div>
         {naTv.length === 0 ? (
           <p className="text-sm text-texto-fraco">Nenhum apontamento na TV. Ela segue mostrando só o cardápio.</p>
         ) : (
-          <ul className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
+          <ul className="divide-y divide-borda text-sm">
             {naTv.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-2 py-2">
-                <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-mini font-bold dark:bg-zinc-800">{a.setor_nome ?? "geral"}</span>
-                <span className="flex-1 text-zinc-800 dark:text-zinc-100">
+                <span className="rounded bg-superficie-suave px-1.5 py-0.5 text-mini font-bold">{a.setor_nome ?? "geral"}</span>
+                <span className="flex-1 text-texto">
                   {a.texto}
                   {a.mostrar_nome && a.pessoa_nome && <span className="ml-1 text-xs text-texto-suave">({a.pessoa_nome})</span>}
                 </span>
@@ -219,7 +219,7 @@ export function RevisaoClient({
                   {a.publicado_por ? ` · ${a.publicado_por}` : ""}
                   {a.publicado_em ? ` ${quando(a.publicado_em)}` : ""}
                 </span>
-                <button onClick={() => agir(() => resolverApontamentoPainel(a.id), "Marcado como resolvido — saiu da TV.")} disabled={proc} className="rounded-controle border border-emerald-500 px-2 py-1 text-xs font-medium text-ok-texto dark:text-emerald-300">
+                <button onClick={() => agir(() => resolverApontamentoPainel(a.id), "Marcado como resolvido — saiu da TV.")} disabled={proc} className="rounded-controle border border-ok-texto/40 px-2 py-1 text-xs font-medium text-ok-texto">
                   ✓ Resolvido
                 </button>
                 <button onClick={() => agir(() => tirarApontamentoDaTv(a.id), "Tirado da TV.")} disabled={proc} className="btn-mini">Tirar da TV</button>

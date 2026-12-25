@@ -125,7 +125,7 @@ export function FaturaClient({
             />
             <Enviar
               disabled={proc}
-              className="rounded-controle bg-zinc-800 px-4 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-60 dark:bg-zinc-700"
+              className="btn-principal"
             >
               {proc ? "Lendo..." : "Ler fatura"}
             </Enviar>
@@ -137,12 +137,12 @@ export function FaturaClient({
       )}
 
       {erro && (
-        <p role="alert" className="rounded-cartao border border-red-300 bg-red-50 p-3 text-sm text-urgente-texto dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+        <p role="alert" className="rounded-cartao border border-urgente-texto/40 bg-urgente-fundo p-3 text-sm text-urgente-texto">
           {erro}
         </p>
       )}
       {feito && (
-        <p role="status" className="rounded-cartao border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+        <p role="status" className="rounded-cartao border border-ok-texto/40 bg-ok-fundo p-3 text-sm text-ok-texto">
           {feito}
         </p>
       )}
@@ -188,8 +188,8 @@ export function FaturaClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-4 rounded-cartao bg-superficie-suave px-4 py-2.5 text-sm">
-            <span className="font-semibold text-zinc-800 dark:text-zinc-100">{compras.length} compras</span>
-            <span className="text-texto-suave">soma <b className="text-zinc-800 dark:text-zinc-100">{brl(total)}</b></span>
+            <span className="font-semibold text-texto">{compras.length} compras</span>
+            <span className="text-texto-suave">soma <b className="text-texto">{brl(total)}</b></span>
             {totalImpresso != null && (
               <span className={Math.abs(totalImpresso - total) < 0.01 ? "text-ok-texto" : "text-aviso-texto"}>
                 {Math.abs(totalImpresso - total) < 0.01
@@ -214,11 +214,11 @@ export function FaturaClient({
               </thead>
               <tbody className="divide-y divide-borda">
                 {compras.map((c) => (
-                  <tr key={c.uid} className={c.categoriaId ? "" : "bg-amber-50/50 dark:bg-amber-950/10"}>
+                  <tr key={c.uid} className={c.categoriaId ? "" : "bg-aviso-fundo/50"}>
                     <td className="whitespace-nowrap px-3 py-2 text-texto-suave">{c.data ? dataBR(c.data) : c.dataTexto}</td>
                     <td className="px-3 py-2 text-texto">
                       {c.descricao}
-                      {c.parcela && <span className="ml-1 rounded bg-zinc-200 px-1 text-mini text-texto-suave dark:bg-zinc-700">{c.parcela}</span>}
+                      {c.parcela && <span className="ml-1 rounded bg-superficie-suave px-1 text-mini text-texto-suave">{c.parcela}</span>}
                       {c.sugerida && <span className="ml-1 text-mini text-ok-texto">já classificada antes</span>}
                     </td>
                     <td className="px-3 py-2">
@@ -229,7 +229,7 @@ export function FaturaClient({
                             value={c.categoriaId ?? ""}
                             onChange={(v) => mudarCategoria(c.uid, v)}
                             placeholder="Escolher..."
-                            className="w-full rounded-controle border border-borda-forte bg-white px-2 py-1 text-xs focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100"
+                            className="w-full rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-xs focus:border-orange-500"
                           />
                         </div>
                         {c.categoriaId && (

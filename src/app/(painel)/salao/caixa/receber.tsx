@@ -658,7 +658,7 @@ export function ReceberComandas({
 
   const inputCls =
     "campo";
-  const titulo = "text-center text-base font-bold text-zinc-800 dark:text-zinc-100";
+  const titulo = "text-center text-base font-bold text-texto";
 
   return (
     <>
@@ -695,7 +695,7 @@ export function ReceberComandas({
             ) : (
               <button
                 onClick={() => setAbrirCli((v) => !v)}
-                className="rounded-controle border border-blue-400 px-3 py-1 text-xs font-medium text-info-texto hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                className="rounded-controle border border-info-texto/40 px-3 py-1 text-xs font-medium text-info-texto hover:bg-info-fundo"
               >
                 <span className="inline-flex items-center gap-1.5"><Icone nome="pessoa" tamanho={14} /> Vincular Cliente</span>
               </button>
@@ -720,7 +720,7 @@ export function ReceberComandas({
                       }}
                       className="block w-full rounded-controle px-2 py-1.5 text-left text-sm hover:bg-superficie-suave"
                     >
-                      <span className="font-medium text-zinc-800 dark:text-zinc-100">{c.nome}</span>
+                      <span className="font-medium text-texto">{c.nome}</span>
                       {c.cpfCnpj && <span className="ml-1 text-xs text-texto-fraco">{c.cpfCnpj}</span>}
                     </button>
                   ))}
@@ -791,14 +791,14 @@ export function ReceberComandas({
               className={`${inputCls} w-full`}
             />
             {busca.trim() && sugestoes.length > 0 && (
-              <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-controle border border-borda bg-painel-cartao dark:border-borda-forte">
+              <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-controle border border-borda bg-painel-cartao">
                 {sugestoes.map((c) => (
                   <button
                     key={c.id}
                     onClick={() => addComanda(c.id)}
                     className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-superficie-suave"
                   >
-                    <span className="font-medium text-zinc-800 dark:text-zinc-100">
+                    <span className="font-medium text-texto">
                       Comanda {c.numero} {c.mesa ? `· ${c.mesa}` : ""}
                     </span>
                     <span className="text-texto-suave">{brl(c.restante)}</span>
@@ -837,7 +837,7 @@ export function ReceberComandas({
                         noCarrinho ? "opacity-40" : "hover:bg-superficie-suave "
                       }`}
                     >
-                      <span className={`flex-1 truncate ${noCarrinho ? "line-through" : ""} text-zinc-800 dark:text-zinc-100`}>
+                      <span className={`flex-1 truncate ${noCarrinho ? "line-through" : ""} text-texto`}>
                         {l.tipo === "item" && l.qtd > 1 ? `${l.qtd}× ` : ""}
                         {l.nome}
                         <span className="ml-1 text-mini text-texto-fraco">#{l.numero}</span>
@@ -849,7 +849,7 @@ export function ReceberComandas({
                         onClick={() => mover(l.key)}
                         disabled={noCarrinho}
                         title="Adicionar ao pagamento"
-                        className="rounded-controle bg-texto px-2 py-0.5 text-xs font-bold text-fundo hover:opacity-90 disabled:opacity-30"
+                        className="btn-grafite"
                       >
                         +
                       </button>
@@ -858,7 +858,7 @@ export function ReceberComandas({
                           onClick={() => dividirItem(l)}
                           disabled={noCarrinho || proc}
                           title="Dividir este item em partes (cada pessoa paga a sua)"
-                          className="rounded-controle px-1.5 text-xs font-bold text-info-texto hover:bg-blue-50 disabled:opacity-30 dark:hover:bg-blue-950/40"
+                          className="rounded-controle px-1.5 text-xs font-bold text-info-texto hover:bg-info-fundo disabled:opacity-30"
                         >
                           ÷
                         </button>
@@ -878,7 +878,7 @@ export function ReceberComandas({
                           onClick={() => excluirItem(l)}
                           disabled={noCarrinho || proc}
                           title="Excluir este item da comanda (pede o motivo)"
-                          className="rounded-controle px-1.5 text-urgente-texto hover:bg-red-50 disabled:opacity-30 dark:hover:bg-red-950/40"
+                          className="rounded-controle px-1.5 text-urgente-texto hover:bg-urgente-fundo disabled:opacity-30"
                         >
                           <Icone nome="lixeira" tamanho={15} titulo="Excluir item" />
                         </button>
@@ -916,7 +916,7 @@ export function ReceberComandas({
                 </button>
                 <button
                   onClick={pagarTudo}
-                  className="min-h-11 rounded-controle bg-texto py-2 text-sm font-semibold text-fundo hover:opacity-90"
+                  className="btn-grafite"
                 >
                   Pagar tudo
                 </button>
@@ -941,7 +941,7 @@ export function ReceberComandas({
                           Parte da conta{parte.pessoas ? ` (1 de ${parte.pessoas} pessoas)` : ""}
                         </span>
                         <span className="font-numero font-bold text-texto">{brl(parte.valor)}</span>
-                        <button onClick={() => setParte(null)} title="Tirar" className="rounded-controle px-1.5 text-urgente-texto hover:bg-red-50 dark:hover:bg-red-950/40">
+                        <button onClick={() => setParte(null)} title="Tirar" className="rounded-controle px-1.5 text-urgente-texto hover:bg-urgente-fundo">
                           <Icone nome="lixeira" tamanho={15} titulo="Tirar a parte" />
                         </button>
                       </div>
@@ -954,7 +954,7 @@ export function ReceberComandas({
                   )}
                   {gruposCarrinho.map((g) => (
                     <div key={g.chave} className="flex items-center gap-2 rounded-controle px-2 py-1.5 text-sm">
-                      <span className="min-w-0 flex-1 truncate text-zinc-800 dark:text-zinc-100" title={g.comandas.map((n) => `#${n}`).join(", ")}>
+                      <span className="min-w-0 flex-1 truncate text-texto" title={g.comandas.map((n) => `#${n}`).join(", ")}>
                         {g.qtd > 1 ? <b className="font-numero">{g.qtd.toLocaleString("pt-BR")}× </b> : ""}
                         {g.nome}
                         <span className="ml-1 text-mini text-texto-fraco">
@@ -983,10 +983,10 @@ export function ReceberComandas({
                   ))}
                   {extras.map((e) => (
                     <div key={e.uid} className="flex items-center gap-2 rounded-controle px-2 py-1.5 text-sm">
-                      <span className="flex-1 truncate text-zinc-800 dark:text-zinc-100">
+                      <span className="flex-1 truncate text-texto">
                         {e.qtd > 1 ? `${e.qtd}× ` : ""}
                         {e.nome}
-                        <span className="ml-1 rounded bg-blue-100 px-1 text-mini text-info-texto dark:bg-blue-500/20 dark:text-blue-200">
+                        <span className="ml-1 rounded bg-info-fundo px-1 text-mini text-info-texto">
                           avulso
                         </span>
                       </span>
@@ -1045,7 +1045,7 @@ export function ReceberComandas({
                 <button aria-label="Mais um"
                   onClick={addExtra}
                   disabled={!novoProd}
-                  className="rounded-controle bg-blue-600 px-3 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-40"
+                  className="btn-grafite"
                 >
                   +
                 </button>
@@ -1166,7 +1166,7 @@ export function ReceberComandas({
               <button
                 onClick={() => emitirNota("")}
                 disabled={notaProc}
-                className="rounded-cartao border-2 border-emerald-600 py-3 text-base font-bold text-ok-texto hover:bg-emerald-50 disabled:opacity-40 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+                className="rounded-cartao border-2 border-ok-texto py-3 text-base font-bold text-ok-texto hover:bg-ok-fundo disabled:opacity-40"
               >
                 <span className="inline-flex items-center justify-center gap-2"><Icone nome="imprimir" tamanho={18} /> Sim, sem CPF</span>
               </button>
@@ -1202,14 +1202,14 @@ export function ReceberComandas({
           <button
             type="button"
             onClick={() => { try { window.print(); } catch {} }}
-            className="rounded-controle border border-borda-forte px-3 py-1 text-sm font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte"
+            className="rounded-controle border border-borda-forte px-3 py-1 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
           >
             <span className="inline-flex items-center gap-1.5"><Icone nome="cupom" tamanho={15} /> Imprimir recibo (sem valor fiscal)</span>
           </button>
         </div>
       )}
       {pagas.length > 0 && autoNaFila && (
-        <p className="mt-3 rounded-cartao border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+        <p className="mt-3 rounded-cartao border border-ok-texto/40 bg-ok-fundo p-3 text-sm text-ok-texto">
           <Icone nome="cupom" tamanho={14} className="mr-1.5" /> A nota sai sozinha em alguns minutos, sem imprimir. Se o cliente quiser o papel ou CPF, use lá em cima, em
           &quot;Notas saindo automaticamente&quot; — <b>Emitir e imprimir</b>.
         </p>

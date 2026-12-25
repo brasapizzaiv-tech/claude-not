@@ -84,13 +84,13 @@ export default async function HistoricoChecklistsPage({
             </select>
           </div>
           <div><label className="mb-1 block text-xs text-texto-suave">Pessoa</label><input aria-label="nome" name="pessoa" defaultValue={sp.pessoa ?? ""} placeholder="nome" className={`${inputCls} w-28`} /></div>
-          <button className="rounded-controle bg-zinc-900 px-4 py-2 text-sm font-semibold text-white dark:bg-white dark:text-zinc-900">Filtrar</button>
+          <button className="btn-secundario">Filtrar</button>
         </form>
       </div>
 
       <div className="mb-6 grid gap-3 sm:grid-cols-2">
         <div className={card}>
-          <p className="mb-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100">Conclusão por setor</p>
+          <p className="mb-2 text-sm font-semibold text-texto">Conclusão por setor</p>
           {resumo.length === 0 ? <p className="text-sm text-texto-fraco">Nada no período.</p> : (
             <ul className="space-y-1.5 text-sm">
               {resumo.map((r) => {
@@ -100,7 +100,7 @@ export default async function HistoricoChecklistsPage({
                   <li key={r.nome} className="flex items-center gap-2">
                     <span className="w-20 shrink-0 font-medium" style={{ color: r.cor ?? undefined }}>{r.nome}</span>
                     <span className="h-2 flex-1 overflow-hidden rounded-full bg-superficie-suave">
-                      <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                      <span className="block h-full rounded-full bg-ok-texto" style={{ width: `${pct}%` }} />
                     </span>
                     <span className="w-32 shrink-0 text-right text-xs text-texto-suave">{pct}% das listas · {pctItens}% dos itens</span>
                   </li>
@@ -110,13 +110,13 @@ export default async function HistoricoChecklistsPage({
           )}
         </div>
         <div className={card}>
-          <p className="mb-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100">Itens que mais ficam pendentes</p>
+          <p className="mb-2 text-sm font-semibold text-texto">Itens que mais ficam pendentes</p>
           {maisPendentes.length === 0 ? <p className="text-sm text-texto-fraco">Nenhum pendente.</p> : (
             <ol className="space-y-1 text-sm">
               {maisPendentes.map((p, i) => (
                 <li key={i} className="flex items-baseline gap-2">
                   <span className="w-6 text-right font-bold text-urgente-texto">{p.n}×</span>
-                  <span className="text-zinc-800 dark:text-zinc-100">{p.texto}</span>
+                  <span className="text-texto">{p.texto}</span>
                   <span className="text-xs text-texto-fraco">{p.setor}</span>
                 </li>
               ))}
@@ -151,7 +151,7 @@ export default async function HistoricoChecklistsPage({
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">{sit.feitos}/{sit.total}</td>
                     <td className="px-4 py-2">
-                      <span className={`rounded-full px-2 py-0.5 text-mini font-medium ${e.concluido_em ? "bg-emerald-100 text-ok-texto dark:bg-emerald-950 dark:text-emerald-300" : "bg-amber-100 text-aviso-texto dark:bg-amber-950 dark:text-amber-300"}`}>
+                      <span className={`rounded-full px-2 py-0.5 text-mini font-medium ${e.concluido_em ? "bg-ok-fundo text-ok-texto" : "bg-aviso-fundo text-aviso-texto"}`}>
                         {e.concluido_em ? "concluída" : "em andamento"}
                       </span>
                     </td>

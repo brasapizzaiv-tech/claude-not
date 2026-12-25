@@ -26,7 +26,7 @@ export default async function NovaCampanhaPage() {
     <div className="pagina">
       <Link href="/delivery/campanhas" className="btn-mini">← Voltar pras campanhas</Link>
       <h1 className="mb-4 mt-2 flex items-center gap-2 titulo-pagina"><Icone nome="megafone" tamanho={19} /> Nova campanha</h1>
-      {!mods.ok && <p className="mb-3 rounded-controle bg-red-500/10 px-3 py-2 text-sm text-urgente-texto">Não consegui ler os modelos na Meta: {mods.erro}</p>}
+      {!mods.ok && <p className="mb-3 rounded-controle bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">Não consegui ler os modelos na Meta: {mods.erro}</p>}
       {foraDaLista.length > 0 && (
         <p className="mb-3 rounded-controle bg-superficie-suave px-3 py-2 text-sm text-texto-suave">
           {foraDaLista.length === 1 ? "O cupom" : "Os cupons"} <b className="text-texto">{foraDaLista.join(", ")}</b> {foraDaLista.length === 1 ? "não aparece" : "não aparecem"} na lista porque {foraDaLista.length === 1 ? "está vencido ou esgotado" : "estão vencidos ou esgotados"}. Pra usar, mude a data em <Link href="/delivery/cupons" className="link">Cupons</Link>.

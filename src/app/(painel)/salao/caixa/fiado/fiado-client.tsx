@@ -69,7 +69,7 @@ export function FiadoClient({ clientes, formas }: { clientes: ClienteFiado[]; fo
         <label className="flex items-center gap-2 text-sm text-texto-suave">
           <input type="checkbox" checked={soAbertos} onChange={(e) => setSoAbertos(e.target.checked)} /> só com saldo em aberto
         </label>
-        {msg && <p role="status" className="text-sm text-ok-texto dark:text-emerald-400">{msg}</p>}
+        {msg && <p role="status" className="text-sm text-ok-texto">{msg}</p>}
       </div>
       {lista.length === 0 ? (
         <p className="rounded-cartao bg-painel-cartao p-8 text-center text-sm text-texto-suave">Nenhum cliente com fiado.</p>
@@ -85,7 +85,7 @@ export function FiadoClient({ clientes, formas }: { clientes: ClienteFiado[]; fo
                 <div className="flex items-center gap-3">
                   <span className={`text-lg font-bold ${c.saldo > 0.005 ? "text-urgente-texto" : "text-ok-texto"}`}>{brl(c.saldo)}</span>
                   {c.saldo > 0.005 && aberto !== c.id && (
-                    <button onClick={() => { setAberto(c.id); setValor(c.saldo.toFixed(2).replace(".", ",")); setBaixaValor(c.saldo.toFixed(2).replace(".", ",")); setMsg(null); }} className="rounded-controle bg-texto px-3 py-1.5 text-sm font-semibold text-fundo">
+                    <button onClick={() => { setAberto(c.id); setValor(c.saldo.toFixed(2).replace(".", ",")); setBaixaValor(c.saldo.toFixed(2).replace(".", ",")); setMsg(null); }} className="btn-grafite">
                       Receber
                     </button>
                   )}
@@ -95,13 +95,13 @@ export function FiadoClient({ clientes, formas }: { clientes: ClienteFiado[]; fo
               {aberto === c.id && (
                 <div className="mt-3 space-y-2 border-t border-borda pt-3">
                   {c.saldo > 0.005 && (
-                    <div className="flex flex-wrap items-center gap-2 rounded-controle bg-emerald-500/10 p-2">
+                    <div className="flex flex-wrap items-center gap-2 rounded-controle bg-ok-fundo p-2">
                       <span className="text-sm font-medium">Receber</span>
                       <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" className="w-28 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-right text-sm" />
                       <select value={forma} onChange={(e) => setForma(e.target.value)} className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-sm">
                         {formas.map((f) => <option key={f}>{f}</option>)}
                       </select>
-                      <button onClick={() => receber(c)} disabled={pend} className="rounded-controle bg-texto px-3 py-1 text-sm font-semibold text-fundo disabled:opacity-50">{pend ? "…" : "Confirmar"}</button>
+                      <button onClick={() => receber(c)} disabled={pend} className="btn-principal">{pend ? "…" : "Confirmar"}</button>
                     </div>
                   )}
                   {c.saldo > 0.005 && (

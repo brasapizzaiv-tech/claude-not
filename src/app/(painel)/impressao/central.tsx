@@ -61,8 +61,8 @@ export function CentralImpressao({
       </p>
 
       {(semImpressora.length > 0 || temPizzaSemImpressora) && (
-        <div className="mb-4 rounded-cartao border border-amber-500/40 bg-amber-500/5 p-4 text-sm">
-          <p className="font-semibold text-aviso-texto dark:text-amber-400"><Icone nome="alerta" tamanho={16} className="mr-1.5 inline" />Pedidos que não saem em nenhuma impressora de cozinha</p>
+        <div className="mb-4 rounded-cartao border border-aviso-texto/40 bg-aviso-fundo p-4 text-sm">
+          <p className="font-semibold text-aviso-texto"><Icone nome="alerta" tamanho={16} className="mr-1.5 inline" />Pedidos que não saem em nenhuma impressora de cozinha</p>
           {temPizzaSemImpressora && <p className="mt-1"><Icone nome="pizza" tamanho={16} className="mr-1.5 inline" /><b>Pizzas montadas</b>: nenhuma impressora está marcada &quot;Recebe as pizzas montadas&quot;.</p>}
           {semImpressora.length > 0 && (
             <details className="mt-1">
@@ -75,10 +75,10 @@ export function CentralImpressao({
       )}
 
       {/* Status do agente / PC responsável */}
-      <div className={`mb-4 rounded-cartao border p-4 ${online ? "border-emerald-500/40 bg-emerald-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
+      <div className={`mb-4 rounded-cartao border p-4 ${online ? "border-ok-texto/40 bg-ok-fundo" : "border-aviso-texto/40 bg-aviso-fundo"}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className={`inline-block h-2.5 w-2.5 rounded-full ${online ? "bg-emerald-500" : "bg-amber-500"}`} />
+            <span className={`inline-block h-2.5 w-2.5 rounded-full ${online ? "bg-ok-texto" : "bg-aviso-texto"}`} />
             <span className="font-bold text-texto">
               {online ? "Agente conectado" : "Agente não conectado"}
             </span>
@@ -116,11 +116,11 @@ export function CentralImpressao({
 
       {/* Impressoras detectadas ainda não cadastradas */}
       {online && detectadasNovas.length > 0 && (
-        <div className="mb-4 rounded-cartao border border-blue-500/30 bg-blue-500/5 p-3">
+        <div className="mb-4 rounded-cartao border border-info-texto/40 bg-info-fundo p-3">
           <p className="mb-2 text-sm font-medium text-texto-suave">Impressoras detectadas no PC (ainda não usadas):</p>
           <div className="flex flex-wrap gap-2">
             {detectadasNovas.map((p) => (
-              <button key={p} disabled={proc} onClick={() => run(() => criarImpressoraDetectada(p))} className="rounded-controle border border-blue-400 px-3 py-1.5 text-sm text-info-texto hover:bg-blue-500/10">
+              <button key={p} disabled={proc} onClick={() => run(() => criarImpressoraDetectada(p))} className="rounded-controle border border-info-texto/40 px-3 py-1.5 text-sm text-info-texto hover:bg-info-fundo">
                 + {p}
               </button>
             ))}
@@ -133,7 +133,7 @@ export function CentralImpressao({
       <div className="space-y-2">
         {impressoras.length === 0 && <p className="text-sm text-texto-suave">Nenhuma impressora ainda. Adicione uma detectada acima, ou manualmente abaixo.</p>}
         {impressoras.map((im) => (
-          <div key={im.id} className={`rounded-cartao border p-3 dark:border-borda ${im.ativo ? "border-borda" : "border-borda opacity-60"}`}>
+          <div key={im.id} className={`rounded-cartao border p-3 ${im.ativo ? "border-borda" : "border-borda opacity-60"}`}>
             {editId === im.id ? (
               <div className="flex flex-wrap items-center gap-2">
                 <input value={editNome} onChange={(e) => setEditNome(e.target.value)} className="campo flex-1" />
@@ -198,7 +198,7 @@ export function CentralImpressao({
       </div>
 
       {msg && (
-        <div role="status" className="fixed inset-x-4 bottom-6 z-50 mx-auto max-w-md rounded-cartao bg-zinc-900 px-4 py-3 text-center text-sm font-medium text-white">
+        <div role="status" className="fixed inset-x-4 bottom-6 z-50 mx-auto max-w-md rounded-cartao bg-texto px-4 py-3 text-center text-sm font-medium text-fundo">
           {msg}
         </div>
       )}
@@ -272,7 +272,7 @@ function EtiquetaFormato({ im, proc, run }: {
         <button
           disabled={proc}
           onClick={() => { setSalvo(false); run(async () => { await imprimirTesteEtiqueta(im.id); setSalvo(true); setTimeout(() => setSalvo(false), 2500); }); }}
-          className="rounded-controle border border-orange-400 px-2.5 py-1 text-xs font-semibold text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/30"
+          className="rounded-controle border border-orange-400 px-2.5 py-1 text-xs font-semibold text-orange-600 hover:bg-orange-50"
         >
           <Icone nome="etiqueta" tamanho={14} className="mr-1.5 inline" />Imprimir etiqueta de teste
         </button>
@@ -355,7 +355,7 @@ function ViaProdutos({ im, produtos, proc, run }: {
           const alguns = marcados > 0 && !todos;
           const aberta = abertas.has(cat);
           return (
-            <div key={cat} className="rounded-controle border border-borda dark:border-borda-forte">
+            <div key={cat} className="rounded-controle border border-borda">
               <div className="flex items-center gap-2 px-2 py-1.5">
                 <button onClick={() => toggleAberta(cat)} className="text-texto-fraco">{aberta ? "▾" : "▸"}</button>
                 <input
@@ -369,7 +369,7 @@ function ViaProdutos({ im, produtos, proc, run }: {
                 <span className="text-xs text-texto-fraco">{marcados}/{prods.length}</span>
               </div>
               {aberta && (
-                <div className="space-y-0.5 border-t border-borda px-3 py-1.5 dark:border-borda-forte">
+                <div className="space-y-0.5 border-t border-borda px-3 py-1.5">
                   {prods.map((p) => (
                     <label key={p.id} className="flex items-center gap-2 text-sm text-texto-suave">
                       <input type="checkbox" checked={sel.has(p.id)} disabled={proc} onChange={() => toggleProd(p.id)} />
@@ -418,7 +418,7 @@ function WinField({ im, printersPc, proc, run }: {
         />
       )}
       {mudou && (
-        <button disabled={proc} onClick={() => run(() => definirImpressoraWindows(im.id, val))} className="rounded-controle bg-texto px-3 py-1 text-xs font-medium text-fundo">Salvar</button>
+        <button disabled={proc} onClick={() => run(() => definirImpressoraWindows(im.id, val))} className="btn-secundario">Salvar</button>
       )}
     </div>
   );

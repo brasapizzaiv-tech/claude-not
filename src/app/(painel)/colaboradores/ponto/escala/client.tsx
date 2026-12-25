@@ -48,7 +48,7 @@ export function SemanaEscala({ dias, linhas, hoje }: { dias: { dia: string; dow:
                         {c.rotulo}
                       </BotaoAcao>
                     ) : (
-                      <span className={`block break-words text-xs ${c.tipo === "ausente" ? "text-info-texto dark:text-sky-400" : "text-texto-suave"}`}>{c.rotulo || <span aria-label="não trabalha">–</span>}</span>
+                      <span className={`block break-words text-xs ${c.tipo === "ausente" ? "text-info-texto" : "text-texto-suave"}`}>{c.rotulo || <span aria-label="não trabalha">–</span>}</span>
                     )}
                   </td>
                 ))}

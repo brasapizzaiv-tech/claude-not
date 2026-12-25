@@ -159,7 +159,7 @@ export function CategoriasDreClient({ linhas }: { linhas: CategoriaDre[] }) {
       </form>
 
       {msg && (
-        <p role="status" className="rounded-controle bg-amber-50 px-4 py-3 text-sm text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+        <p role="status" className="rounded-controle bg-aviso-fundo px-4 py-3 text-sm text-aviso-texto">
           {msg}
         </p>
       )}
@@ -225,7 +225,7 @@ export function CategoriasDreClient({ linhas }: { linhas: CategoriaDre[] }) {
                             <button
                               onClick={() => salvarNome(c)}
                               disabled={salvando}
-                              className="min-h-9 rounded-controle bg-texto px-3 text-xs font-semibold text-fundo"
+                              className="btn-principal"
                             >
                               Salvar
                             </button>
@@ -243,7 +243,7 @@ export function CategoriasDreClient({ linhas }: { linhas: CategoriaDre[] }) {
                             </span>
                             {c.doSistema && (
                               <span
-                                className="rounded-controle bg-amber-100 px-1.5 py-0.5 text-mini font-medium text-aviso-texto dark:bg-amber-950 dark:text-amber-300"
+                                className="rounded-controle bg-aviso-fundo px-1.5 py-0.5 text-mini font-medium text-aviso-texto"
                                 title="O sistema procura esta categoria pelo nome (fechamento de caixa, conferência, diaristas). Renomear quebra essa ligação."
                               >
                                 usada pelo sistema

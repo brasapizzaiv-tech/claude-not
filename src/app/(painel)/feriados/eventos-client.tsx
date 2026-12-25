@@ -155,7 +155,7 @@ export function EventosClient({ eventos, hoje }: { eventos: Evento[]; hoje: stri
       )}
 
       {msg && (
-        <p role="status" className="rounded-controle bg-amber-50 px-4 py-3 text-sm text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+        <p role="status" className="rounded-controle bg-aviso-fundo px-4 py-3 text-sm text-aviso-texto">
           {msg}
         </p>
       )}
@@ -174,7 +174,7 @@ export function EventosClient({ eventos, hoje }: { eventos: Evento[]; hoje: stri
                 <p className="font-numero text-sm font-semibold tracking-apertada text-texto">{rotuloDoDia(e.data)}</p>
                 <p className="text-xs text-texto-fraco">{quandoE(hoje, e.data)}</p>
                 <p className="flex-1 text-sm font-semibold text-texto">{e.titulo}</p>
-                <span className="text-xs font-semibold" style={{ color: STATUS_EVENTO[e.status].cor }}>
+                <span className={`pilula ${e.status === "confirmado" ? "pilula-ok" : e.status === "cancelado" ? "pilula-neutra" : ""}`}>
                   {STATUS_EVENTO[e.status].longo}
                 </span>
               </div>

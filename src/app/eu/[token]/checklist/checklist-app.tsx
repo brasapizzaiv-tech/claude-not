@@ -177,9 +177,9 @@ export function ChecklistApp({
 
 function Aviso({ tipo, children }: { tipo: "off" | "fila" | "msg"; children: React.ReactNode }) {
   const cls = tipo === "off"
-    ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+    ? "bg-aviso-fundo text-aviso-texto"
     : tipo === "fila"
-      ? "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200"
+      ? "bg-info-fundo text-info-texto"
       : "bg-superficie-suave text-texto-suave  ";
   return <p className={`mb-3 rounded-cartao px-3 py-2 text-sm font-medium ${cls}`}>{children}</p>;
 }
@@ -296,14 +296,14 @@ function ExecutarLista({
           return (
             <div
               key={i.id}
-              className={`rounded-cartao border p-3 ${ok ? "border-emerald-400 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/30" : "border-borda bg-painel-cartao  "}`}
+              className={`rounded-cartao border p-3 ${ok ? "border-ok-texto/40 bg-ok-fundo" : "border-borda bg-painel-cartao  "}`}
             >
               <div className="flex items-start gap-3">
                 <button
                   type="button"
                   disabled={travado || i.tipo !== "feito"}
                   onClick={() => gravar(i.id, { feito: !r.feito })}
-                  className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-cartao border-2 text-2xl ${ok ? "border-emerald-500 bg-emerald-500 text-white" : "border-borda-forte text-transparent dark:border-zinc-600"}  ${i.tipo !== "feito" ? "opacity-60" : ""}`}
+                  className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-cartao border-2 text-2xl ${ok ? "border-ok-texto/40 bg-ok-texto text-painel-cartao" : "border-borda-forte text-transparent"}  ${i.tipo !== "feito" ? "opacity-60" : ""}`}
                   aria-label={i.tipo === "feito" ? "marcar feito" : "preencha abaixo"}
                 >
                   ✓
@@ -326,7 +326,7 @@ function ExecutarLista({
                         gravar(i.id, { valor: v === "" ? null : numeroBR(v) });
                       }}
                       placeholder={i.tipo === "contagem" ? "quantidade" : "valor"}
-                      className="mt-2 h-12 w-full rounded-cartao border border-borda-forte bg-white px-3 text-lg text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950"
+                      className="mt-2 h-12 w-full rounded-cartao border border-borda-forte bg-painel-cartao px-3 text-lg text-texto focus:border-orange-500"
                     />
                   )}
                   {i.tipo === "texto" && (
@@ -336,7 +336,7 @@ function ExecutarLista({
                       defaultValue={r.texto ?? ""}
                       onBlur={(e) => gravar(i.id, { texto: e.target.value.trim() || null })}
                       placeholder="Escreva aqui"
-                      className="mt-2 w-full rounded-cartao border border-borda-forte bg-white px-3 py-2 text-base text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950"
+                      className="mt-2 w-full rounded-cartao border border-borda-forte bg-painel-cartao px-3 py-2 text-base text-texto focus:border-orange-500"
                     />
                   )}
 
@@ -346,7 +346,7 @@ function ExecutarLista({
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img src={r.foto_url} alt="foto do item" className="h-16 w-16 rounded-controle object-cover" />
                       )}
-                      <label className={`inline-flex h-12 items-center rounded-cartao px-4 text-base font-semibold ${travado ? "bg-zinc-200 text-texto-fraco dark:bg-zinc-800" : "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"}`}>
+                      <label className={`inline-flex h-12 items-center rounded-cartao px-4 text-base font-semibold ${travado ? "bg-superficie-suave text-texto-fraco" : "bg-texto text-fundo"}`}>
                         {subindo === i.id ? "Enviando…" : r.foto_url ? "Trocar foto" : <span className="inline-flex items-center gap-1.5"><Icone nome="camera" tamanho={13} /> Tirar foto</span>}
                         <input
                           type="file"
@@ -374,7 +374,7 @@ function ExecutarLista({
           <button
             onClick={concluir}
             disabled={proc || faltamObrig.length > 0 || !execucaoId}
-            className="h-14 w-full rounded-cartao bg-texto text-lg font-bold text-fundo disabled:opacity-40"
+            className="btn-principal w-full"
           >
             {proc ? "Concluindo…" : faltamObrig.length > 0 ? `Faltam ${faltamObrig.length} obrigatório(s)` : `Concluir (${itensOk.length}/${lista.itens.length})`}
           </button>

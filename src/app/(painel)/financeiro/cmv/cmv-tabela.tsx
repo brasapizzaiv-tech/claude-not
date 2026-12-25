@@ -18,7 +18,7 @@ const moeda = (n: number) =>
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 const num = numeroBR; // quantidade da contagem; dinheiro é dinheiroOuZero
 const inp =
-  "w-20 rounded border border-borda-forte bg-painel-cartao px-2 py-1 text-right text-sm   dark:text-zinc-100";
+  "w-20 rounded border border-borda-forte bg-painel-cartao px-2 py-1 text-right text-sm  ";
 
 export type CmvRow = {
   produtoId: string;
@@ -204,7 +204,7 @@ export function CmvTabela({
     <div>
       {emAndamento ? (
         <>
-          <div className="mb-3 rounded-cartao border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-aviso-texto dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+          <div className="mb-3 rounded-cartao border border-aviso-texto/40 bg-aviso-fundo px-4 py-2 text-sm text-aviso-texto">
             <b>Semana em andamento.</b> O estoque final ainda não foi contado, então o CMV desta semana só fecha quando a próxima contagem for finalizada. Enquanto isso: compras e faturamento até agora.
           </div>
           <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -253,7 +253,7 @@ export function CmvTabela({
             if (!temDia && !temNoite) return null;
             const [, m, dd] = d.data.split("-");
             const campoFat =
-              "mt-0.5 block w-24 rounded border border-borda-forte bg-painel-cartao px-2 py-1 text-right text-sm   dark:text-zinc-100";
+              "mt-0.5 block w-24 rounded border border-borda-forte bg-painel-cartao px-2 py-1 text-right text-sm  ";
             return (
               <div key={d.data} className="rounded-controle border border-borda p-2">
                 <p className="mb-1 text-mini font-semibold text-texto-suave">
@@ -294,17 +294,17 @@ export function CmvTabela({
       </div>
 
       {aumentos.length > 0 && (
-        <div className="mb-6 rounded-cartao border border-red-200 bg-red-50/60 p-4 dark:border-red-900/60 dark:bg-red-950/20">
-          <h2 className="mb-2 text-sm font-semibold text-urgente-texto dark:text-red-300">
+        <div className="mb-6 rounded-cartao border border-urgente-texto/40 bg-urgente-fundo/60 p-4">
+          <h2 className="mb-2 text-sm font-semibold text-urgente-texto">
             <Icone nome="subindo" tamanho={15} className="mr-1.5" /> Maiores aumentos de preço na semana
           </h2>
           <div className="flex flex-wrap gap-2">
             {aumentos.map((r) => (
               <div
                 key={r.produtoId}
-                className="rounded-controle border border-red-200 bg-painel-cartao px-3 py-1.5 text-xs dark:border-red-900/60"
+                className="rounded-controle border border-urgente-texto/40 bg-painel-cartao px-3 py-1.5 text-xs"
               >
-                <span className="font-semibold text-zinc-800 dark:text-zinc-100">{r.nome}</span>{" "}
+                <span className="font-semibold text-texto">{r.nome}</span>{" "}
                 <span className="font-bold text-urgente-texto">
                   ▲ {((r.variacao ?? 0) * 100).toFixed(0)}% (+{moeda(r.precoCompra - r.precoAnterior)})
                 </span>
@@ -394,7 +394,7 @@ export function CmvTabela({
                     return (
                       <tr
                         key={id}
-                        className={dentro ? "bg-painel-cartao " : "bg-superficie-suave/40 dark:bg-zinc-900/30"}
+                        className={dentro ? "bg-painel-cartao " : "bg-superficie-suave/40"}
                       >
                         <td className="px-3 py-1.5">
                           <input
@@ -424,10 +424,10 @@ export function CmvTabela({
                             onChange={(e) => setCompras((s) => ({ ...s, [id]: e.target.value }))}
                             onBlur={(e) => persistCompras(id, e.target.value, r.comprasAuto)}
                             title="Valor de compras (R$) da semana — edite para corrigir quando algo cair fora."
-                            className={`w-24 rounded border px-2 py-1 text-right text-sm dark:bg-zinc-950 dark:text-zinc-100 ${
+                            className={`w-24 rounded border px-2 py-1 text-right text-sm bg-painel-cartao ${
                               comprasManualNow
-                                ? "border-orange-400 bg-orange-50/60 dark:border-orange-700 dark:bg-orange-950/20"
-                                : "border-borda-forte bg-white "
+                                ? "border-orange-400 bg-orange-50/60"
+                                : "border-borda-forte bg-painel-cartao "
                             }`}
                           />
                           <div className="mt-0.5 text-mini leading-tight text-texto-fraco">
@@ -466,7 +466,7 @@ export function CmvTabela({
                         </td>
                         <td className="px-3 py-1 text-right">
                           {emAndamento ? (
-                            <span className="text-xs text-zinc-300" title="Ainda não contado">—</span>
+                            <span className="text-xs text-texto-fraco" title="Ainda não contado">—</span>
                           ) : (
                             <input
                               inputMode="decimal"
@@ -479,7 +479,7 @@ export function CmvTabela({
                           )}
                         </td>
                         <td className={`px-4 py-1.5 text-right font-medium ${dentro ? "text-texto" : "text-texto-fraco"}`}>
-                          {emAndamento ? <span className="text-xs text-zinc-300">—</span> : moeda(cmvDe(id))}
+                          {emAndamento ? <span className="text-xs text-texto-fraco">—</span> : moeda(cmvDe(id))}
                         </td>
                         <td className="px-3 py-1.5 text-right text-texto-fraco">
                           {r.nivel > 0 ? r.nivel : "—"}
@@ -489,7 +489,7 @@ export function CmvTabela({
                         </td>
                         <td className="px-3 py-1.5">
                           {r.nivel <= 0 ? (
-                            <span className="text-xs text-zinc-300 dark:text-zinc-600">—</span>
+                            <span className="text-xs text-texto-fraco">—</span>
                           ) : comprar ? (
                             <span className="pilula">
                               COMPRAR
@@ -536,7 +536,7 @@ export function CmvTabela({
                   key={r.produtoId}
                   onClick={() => toggleProduto(r.produtoId, true)}
                   title="Trazer de volta para o CMV"
-                  className="group inline-flex items-center gap-1.5 rounded-controle border border-borda-forte bg-white px-3 py-1.5 text-xs text-texto-suave hover:border-orange-500 hover:text-orange-600 dark:border-borda-forte dark:bg-zinc-900"
+                  className="group inline-flex items-center gap-1.5 rounded-controle border border-borda-forte bg-painel-cartao px-3 py-1.5 text-xs text-texto-suave hover:border-orange-500 hover:text-orange-600"
                 >
                   <span className="font-medium">{r.nome}</span>
                   <span className="text-texto-fraco group-hover:text-orange-500">+ voltar</span>

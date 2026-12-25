@@ -17,7 +17,7 @@ export async function salvarArea(input: { id?: string | null; nome: string; cor:
   if (pol.length < 3) return { ok: false as const, mensagem: "Desenhe a área no mapa (pelo menos 3 pontos)." };
   const supabase = await createClient();
   const row = {
-    nome, cor: /^#[0-9a-f]{6}$/i.test(input.cor) ? input.cor : "#C78340",
+    nome, cor: /^#[0-9a-f]{6}$/i.test(input.cor) ? input.cor : "#E57A2C",
     valor: Math.max(0, num(input.valor)),
     taxa_motoboy: input.taxaMotoboy != null && input.taxaMotoboy !== ("" as unknown) ? Math.max(0, num(input.taxaMotoboy)) : null,
     tempo_min: input.tempoMin ? Math.max(0, Math.round(num(input.tempoMin))) : null,

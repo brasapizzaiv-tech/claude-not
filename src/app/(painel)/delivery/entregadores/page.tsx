@@ -94,7 +94,7 @@ export default async function EntregadoresPage() {
                   <div className="text-xs text-texto-suave">
                     {e.telefone ?? "sem telefone"}
                     {posMin != null && (
-                      <> · {posMin <= 3 ? <span className="inline-flex items-center gap-1.5 text-ok-texto"><span className="h-2 w-2 rounded-full bg-emerald-500" /> online agora</span> : `visto há ${posMin} min`}
+                      <> · {posMin <= 3 ? <span className="inline-flex items-center gap-1.5 text-ok-texto"><span className="h-2 w-2 rounded-full bg-ok-texto" /> online agora</span> : `visto há ${posMin} min`}
                         {e.ultima_lat != null && <> · <a href={`https://www.google.com/maps/search/?api=1&query=${e.ultima_lat},${e.ultima_lng}`} target="_blank" rel="noreferrer" className="btn-mini">Ver no mapa</a></>}
                       </>
                     )}
@@ -120,12 +120,12 @@ export default async function EntregadoresPage() {
                     <a href={`https://web.whatsapp.com/send?phone=${e.telefone ? (d => d.length > 11 ? d : "55" + d)(e.telefone.replace(/\D/g, "")) : ""}&text=${encodeURIComponent(`Seu acesso ao app de entregas${empresa?.nome ? ` do ${empresa.nome}` : ""}.
 No app Motelli Entregador, digite o código: ${cod ? codigoFmt(cod) : ""}
 Ou abra este link: ${link}
-O código é seu, não passe pra ninguém.`)}`} target="_blank" rel="noreferrer" className="ml-auto rounded-controle bg-texto px-2 py-1 font-semibold text-fundo">Mandar no WhatsApp</a>
+O código é seu, não passe pra ninguém.`)}`} target="_blank" rel="noreferrer" className="btn-grafite ml-auto">Mandar no WhatsApp</a>
                   </div>
                   <details className="mt-2">
                     <summary className="cursor-pointer font-semibold text-texto-suave">Mostrar QR code e link</summary>
                     <div className="mt-2 flex flex-wrap items-start gap-3">
-                      {qrs.get(e.id) && <div className="rounded-controle bg-white p-2" dangerouslySetInnerHTML={{ __html: qrs.get(e.id) as string }} />}
+                      {qrs.get(e.id) && <div className="rounded-controle bg-painel-cartao p-2" dangerouslySetInnerHTML={{ __html: qrs.get(e.id) as string }} />}
                       <div className="min-w-0 flex-1 space-y-1">
                         <p className="text-texto-suave">No app, toque em <b>Ler QR code</b> e aponte pra esta tela.</p>
                         <code className="block select-all break-all text-texto-suave">{link}</code>

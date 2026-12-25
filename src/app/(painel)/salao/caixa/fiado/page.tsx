@@ -43,7 +43,7 @@ export default async function FiadoPage() {
       <h1 className="titulo-pagina"><Icone nome="equipe" tamanho={20} className="mr-2" /> Fiado de clientes</h1>
       <p className="mb-4 mt-1 text-sm text-texto-suave">
         Contas recebidas como &quot;Saldo cliente&quot; no caixa. Quando o cliente pagar, clique em Receber: entra no caixa do dia com a forma usada.
-        Em aberto: <b className="text-zinc-800 dark:text-zinc-100">{totalAberto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</b>
+        Em aberto: <b className="text-texto">{totalAberto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</b>
       </p>
       <FiadoClient clientes={clientes} formas={(await listarFormas("fiado")).map((f) => f.nome)} />
     </div>

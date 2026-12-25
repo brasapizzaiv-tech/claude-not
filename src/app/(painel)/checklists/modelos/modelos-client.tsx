@@ -16,10 +16,10 @@ import {
 import { Janela } from "@/components/janela";
 
 const inputCls = "campo";
-const btnSec = "rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave dark:border-borda-forte  ";
+const btnSec = "rounded-controle border border-borda-forte px-3 py-1.5 text-xs font-medium text-texto-suave hover:bg-superficie-suave  ";
 // Valor literal porque <input type="color"> não aceita variável de CSS.
 // Etapa 3: passa a vir da cor da empresa.
-const COR_PRIMARIA = "#c78340"; // <input type="color"> não aceita variável de CSS; é só o valor inicial do seletor
+const COR_PRIMARIA = "#e57a2c"; // <input type="color"> não aceita variável de CSS; é só o valor inicial do seletor
 const chip = (on: boolean) =>
   `rounded-full border px-3 py-1 text-xs font-medium ${on ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria" : "border-borda-forte text-texto-suave  "}`;
 
@@ -45,19 +45,19 @@ export function ModelosClient({ setores, modelos, itens }: { setores: Setor[]; m
 
   return (
     <div className="space-y-6">
-      {msg && <p role="status" className="rounded-controle bg-red-50 px-3 py-2 text-sm text-urgente-texto dark:bg-red-950 dark:text-red-300">{msg}</p>}
+      {msg && <p role="status" className="rounded-controle bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">{msg}</p>}
 
       {/* Setores */}
       <div className="cartao p-4">
         <div className="flex items-center justify-between">
-          <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Setores</p>
+          <p className="text-sm font-semibold text-texto">Setores</p>
           <button onClick={() => setVerSetores((v) => !v)} className="btn-mini">
             {verSetores ? "Fechar setores" : "Editar setores"}
           </button>
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
           {setores.map((s) => (
-            <span key={s.id} className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${s.ativo ? "text-zinc-800 dark:text-zinc-100" : "text-texto-fraco line-through"}`} style={{ background: (s.cor ?? "#888") + "22", border: `2px solid ${s.cor ?? "#888"}` }}>
+            <span key={s.id} className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${s.ativo ? "text-texto" : "text-texto-fraco line-through"}`} style={{ background: (s.cor ?? "#888") + "22", border: `2px solid ${s.cor ?? "#888"}` }}>
               {s.nome}
               {verSetores && (
                 <>
@@ -76,7 +76,7 @@ export function ModelosClient({ setores, modelos, itens }: { setores: Setor[]; m
 
       {/* Listas por setor */}
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Listas</p>
+        <p className="text-sm font-semibold text-texto">Listas</p>
         <button onClick={() => setEditando("novo")} className="btn-principal min-h-11 px-4 text-sm">
           + Nova lista
         </button>
@@ -216,14 +216,14 @@ function ItensDoModelo({
               onDrop={() => soltar(id)}
               className={`flex items-start gap-2 rounded-controle px-2 py-1.5 text-sm ${arrastando === id ? "opacity-40" : "hover:bg-superficie-suave "}`}
             >
-              <span className="cursor-grab select-none pt-0.5 text-zinc-300 dark:text-zinc-600" title="Arraste para reordenar">⠿</span>
+              <span className="cursor-grab select-none pt-0.5 text-texto-fraco" title="Arraste para reordenar">⠿</span>
               <span className="w-5 pt-0.5 text-right text-xs text-texto-fraco">{n + 1}</span>
               <span className="flex-1">
                 {i.secao && <span className="mr-1.5 rounded bg-superficie-suave px-1.5 py-0.5 text-mini font-bold text-texto-suave">{i.secao}</span>}
-                <span className="text-zinc-800 dark:text-zinc-100">{i.texto}</span>
+                <span className="text-texto">{i.texto}</span>
                 <span className="ml-2 text-mini text-texto-fraco">{ROTULO_TIPO[i.tipo]}</span>
-                {i.obrigatorio && <span className="ml-1 rounded bg-red-100 px-1.5 py-0.5 text-mini font-medium text-urgente-texto dark:bg-red-950 dark:text-red-300">obrigatório</span>}
-                {i.exige_foto && <span className="ml-1 rounded bg-sky-100 px-1.5 py-0.5 text-mini font-medium text-info-texto dark:bg-sky-950 dark:text-sky-300">foto</span>}
+                {i.obrigatorio && <span className="ml-1 rounded bg-urgente-fundo px-1.5 py-0.5 text-mini font-medium text-urgente-texto">obrigatório</span>}
+                {i.exige_foto && <span className="ml-1 rounded bg-info-fundo px-1.5 py-0.5 text-mini font-medium text-info-texto">foto</span>}
                 {i.instrucao && <span className="block text-xs text-texto-fraco">{i.instrucao}</span>}
               </span>
               <button onClick={() => setEditItem(i)} className="btn-mini">Editar</button>

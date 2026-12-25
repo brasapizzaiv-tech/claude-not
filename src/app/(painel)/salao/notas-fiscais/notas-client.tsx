@@ -42,10 +42,10 @@ function Card({ titulo, valor, cor }: { titulo: string; valor: string; cor?: str
 }
 
 function badge(status: string) {
-  if (status === "autorizado") return "bg-emerald-100 text-ok-texto dark:bg-emerald-950 dark:text-emerald-300";
-  if (status === "cancelado") return "bg-zinc-200 text-texto-suave dark:bg-zinc-800 ";
+  if (status === "autorizado") return "bg-ok-fundo text-ok-texto";
+  if (status === "cancelado") return "bg-superficie-suave text-texto-suave ";
   if (status === "enviando" || status === "processando_autorizacao" || status === "cancelando") return "pilula-info";
-  return "bg-red-100 text-urgente-texto dark:bg-red-950 dark:text-red-300";
+  return "bg-urgente-fundo text-urgente-texto";
 }
 // Situações que ainda não são finais (FIS-01/NFE-01/NFE-07): a rotina de
 // conferência pergunta à Focus e atualiza sozinha.
@@ -136,7 +136,7 @@ export function NotasClient({
     a.click();
   }
 
-  const sel = "rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  const sel = "rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
 
   return (
     <div className="mt-4">
@@ -167,7 +167,7 @@ export function NotasClient({
           <option value="nfe">NF-e</option>
         </select>
         <button type="submit" className="btn-secundario text-sm">Buscar</button>
-        <button type="button" onClick={baixarCsv} disabled={baixando} className="rounded-controle bg-texto px-3 py-1.5 text-sm font-medium text-fundo hover:opacity-90 disabled:opacity-60">
+        <button type="button" onClick={baixarCsv} disabled={baixando} className="btn-secundario">
           <Icone nome="baixar" tamanho={14} className="mr-1.5" /> {baixando ? "Gerando…" : "XLS"}
         </button>
       </form>
@@ -188,7 +188,7 @@ export function NotasClient({
             {filtradas.map((l) => (
               <tr key={l.id} className="">
                 <td className="px-4 py-2">
-                  <div className="font-medium text-zinc-800 dark:text-zinc-100">
+                  <div className="font-medium text-texto">
                     {(l.comandas?.length ?? 0) > 1 ? `Comandas nº ${l.comandas!.join(", ")}` : l.comandaNumero != null ? `Comanda nº ${l.comandaNumero}` : "—"}
                   </div>
                   <div className="text-xs text-texto-fraco">{dataHora(l.criadoEm)}</div>

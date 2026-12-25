@@ -68,7 +68,7 @@ export default async function VendasPage({
         <div className="flex items-center gap-2">
           <Link
             href="/financeiro"
-            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950"
+            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50"
           >
             Financeiro
           </Link>
@@ -127,7 +127,7 @@ export default async function VendasPage({
         </div>
       </div>
       {somaFat.diasSistema > 0 && (
-        <p className="mb-6 rounded-controle bg-amber-50 px-4 py-3 text-sm text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+        <p className="mb-6 rounded-controle bg-aviso-fundo px-4 py-3 text-sm text-aviso-texto">
           Nos dias marcados &quot;caixa&quot;, o faturamento é o que passou pelo caixa do sistema.
           Hoje isso é só o almoço: a noite ainda não passa por ele. Importando a planilha
           desses dias no botão <b>Importar faturamento (planilha)</b>, ela passa a valer no lugar.
@@ -161,7 +161,7 @@ export default async function VendasPage({
                     <td className="px-4 py-2 text-right font-medium text-texto">
                       {moeda(g.valor)}
                     </td>
-                    <td className="px-4 py-2 text-right text-ok-texto dark:text-green-400">
+                    <td className="px-4 py-2 text-right text-ok-texto">
                       {fat != null ? moeda(fat.total) : "—"}
                     </td>
                     <td className="px-4 py-2 text-xs text-texto-fraco">{fat ? (fat.fonte === "planilha" ? "planilha" : fat.externo > 0 ? "caixa + Suitable" : "caixa") : ""}</td>

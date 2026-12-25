@@ -58,7 +58,7 @@ export default async function DeliveryConfigPage() {
       <h1 className="mb-1 flex items-center gap-2 titulo-pagina"><Icone nome="ajustes" tamanho={19} /> Config do delivery</h1>
       <p className="mb-4 text-sm text-texto-suave">A taxa de entrega é cobrada de um jeito só: {modoTaxa === "area" ? <>por <Link href="/delivery/areas" className="link">área desenhada no mapa</Link></> : "pela distância até o restaurante"}. Dá pra trocar em “Como cobrar a entrega”, abaixo.</p>
 
-      <div className={`mb-4 rounded-cartao px-4 py-3 text-sm ${temChave ? "bg-emerald-500/10 text-ok-texto dark:text-emerald-400" : "bg-amber-500/10 text-aviso-texto dark:text-amber-400"}`}>
+      <div className={`mb-4 rounded-cartao px-4 py-3 text-sm ${temChave ? "bg-ok-fundo text-ok-texto" : "bg-aviso-fundo text-aviso-texto"}`}>
         {temChave
           ? "✓ Chave do Google Maps configurada — distância precisa (por rota)."
           : "ⓘ Sem chave do Google Maps: usando um cálculo grátis aproximado (linha reta). Pra ficar preciso, adicione GOOGLE_MAPS_API_KEY no .env do servidor."}

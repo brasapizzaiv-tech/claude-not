@@ -17,7 +17,7 @@ export type Categoria = { id: string; nome: string; perfil_fiscal_id: string | n
 export type ItemCard = { id: string; nome: string; categoria: string | null; perfil_fiscal_id: string | null };
 
 const inputCls =
-  "rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
 
 const VAZIO: Omit<Perfil, "id" | "ativo"> = { nome: "", ncm: "", cest: "", cfop: "5102", csosn: "102", origem: "0", unidade: "UN", pis_cst: "49", cofins_cst: "49", homologado: false, obs: "", is_cst: "", is_classificacao: "", ibs_cbs_cst: "", ibs_cbs_classificacao: "", c_ativ_sn: "01" };
 
@@ -151,7 +151,7 @@ export function PerfisClient({ perfis, categorias, itens, oficiais, padrao, pode
           ))}
         </div>
         {semPerfil.length > 0 && (
-          <p className="mt-2 text-xs text-aviso-texto dark:text-amber-400"><Icone nome="alerta" tamanho={13} className="mr-1" /> {semPerfil.length === 1 ? "1 produto sem perfil fiscal: na nota ele sai" : `${semPerfil.length} produtos sem perfil fiscal: na nota eles saem`} com o padrão da config.</p>
+          <p className="mt-2 text-xs text-aviso-texto"><Icone nome="alerta" tamanho={13} className="mr-1" /> {semPerfil.length === 1 ? "1 produto sem perfil fiscal: na nota ele sai" : `${semPerfil.length} produtos sem perfil fiscal: na nota eles saem`} com o padrão da config.</p>
         )}
       </section>
 
@@ -299,7 +299,7 @@ export function PerfisClient({ perfis, categorias, itens, oficiais, padrao, pode
               <label className="mb-1 block text-xs text-texto-suave">Observação</label>
               <input name="obs" defaultValue={editando.obs ?? ""} className={`${inputCls} w-full`} />
             </div>
-            <label className="flex items-start gap-2 rounded-controle bg-amber-50 p-2 text-sm dark:bg-amber-950/30">
+            <label className="flex items-start gap-2 rounded-controle bg-aviso-fundo p-2 text-sm">
               <input type="checkbox" name="homologado" defaultChecked={editando.homologado} className="mt-0.5 h-4 w-4" />
               <span><b>Perfil homologado pelo contador.</b> Marque só depois que o responsável fiscal conferiu — perfil errado gera multa e imposto a mais.</span>
             </label>

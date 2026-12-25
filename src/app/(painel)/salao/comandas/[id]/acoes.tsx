@@ -122,7 +122,7 @@ export function AcoesComanda({
       <button
         onClick={excluir}
         disabled={p}
-        className="rounded-controle border border-red-300 px-4 py-2 text-sm font-medium text-urgente-texto hover:bg-red-50 disabled:opacity-60 dark:border-red-900 dark:hover:bg-red-950/40"
+        className="rounded-controle border border-urgente-texto/40 px-4 py-2 text-sm font-medium text-urgente-texto hover:bg-urgente-fundo disabled:opacity-60"
       >
         {p ? "Aguarde..." : <span className="inline-flex items-center justify-center gap-1.5"><Icone nome="lixeira" tamanho={14} /> Excluir comanda</span>}
       </button>

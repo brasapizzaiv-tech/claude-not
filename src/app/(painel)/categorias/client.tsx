@@ -22,7 +22,7 @@ export type CategoriaComContagem = {
 };
 
 const inputCls =
-  "w-full rounded-controle border border-borda-forte bg-white px-3 py-2 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm text-texto focus:border-orange-500";
 
 export function CategoriasClient({
   categorias,
@@ -115,7 +115,7 @@ export function CategoriasClient({
                       value={c.dreCategoriaId ?? ""}
                       onChange={(e) => mapear(c.id, e.target.value)}
                       disabled={salvando === c.id}
-                      className="rounded-controle border border-borda-forte bg-white px-2 py-1 text-sm text-texto focus:border-orange-500 disabled:opacity-60 dark:border-borda-forte dark:bg-zinc-950"
+                      className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-sm text-texto focus:border-orange-500 disabled:opacity-60"
                     >
                       <option value="">— não lançar —</option>
                       {[...porGrupo.entries()].map(([grupo, ds]) => (
@@ -200,7 +200,7 @@ export function CategoriasClient({
                 <button
                   type="button"
                   onClick={() => setAberto(false)}
-                  className="rounded-controle px-4 py-2 text-sm text-texto-suave hover:bg-superficie-suave dark:text-texto-fraco"
+                  className="rounded-controle px-4 py-2 text-sm text-texto-suave hover:bg-superficie-suave"
                 >
                   Cancelar
                 </button>

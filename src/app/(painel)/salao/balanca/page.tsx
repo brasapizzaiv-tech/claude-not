@@ -49,7 +49,7 @@ export default async function BalancaPage() {
 
       {/* Agente da balança: status + ALERTA de fila offline (nunca em silêncio) */}
       {filaPendente > 0 && (
-        <div className="mt-4 rounded-cartao border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-aviso-texto dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
+        <div className="mt-4 rounded-cartao border border-aviso-texto/40 bg-aviso-fundo px-4 py-3 text-sm font-semibold text-aviso-texto">
           <Icone nome="alerta" tamanho={15} className="mr-1.5" /> {filaPendente} pesagem(ns) na fila offline do agente — sincronizam sozinhas quando a internet do PC da balança voltar.
         </div>
       )}
@@ -78,7 +78,7 @@ export default async function BalancaPage() {
         <p className="mt-3 text-xs text-texto-fraco">
           Agente da balança:{" "}
           <span className="inline-flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-full ${agenteOnline ? "bg-emerald-500" : "bg-red-500"}`} />
+            <span className={`h-2 w-2 rounded-full ${agenteOnline ? "bg-ok-texto" : "bg-urgente-solido"}`} />
             {agenteOnline ? "online" : "sem sinal"}
           </span>
           {ag.hostname ? ` · PC ${ag.hostname}` : ""}{ag.versao ? ` · versão ${ag.versao}` : ""} · visto {new Date(ag.visto_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}
@@ -102,7 +102,7 @@ export default async function BalancaPage() {
             inputMode="decimal"
             autoFocus
             placeholder="0,000"
-            className="w-36 rounded-controle border border-borda-forte bg-white px-3 py-2 text-lg text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950"
+            className="w-36 rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-lg text-texto focus:border-orange-500"
           />
         </div>
         <div>
@@ -112,7 +112,7 @@ export default async function BalancaPage() {
             inputMode="decimal"
             defaultValue={taraPadrao ? String(taraPadrao).replace(".", ",") : ""}
             placeholder="0,000"
-            className="w-28 rounded-controle border border-borda-forte bg-white px-3 py-2 text-lg text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950"
+            className="w-28 rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-lg text-texto focus:border-orange-500"
           />
         </div>
         <Enviar className="btn-principal min-h-11 px-5 text-sm">

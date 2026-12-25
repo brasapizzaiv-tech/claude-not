@@ -21,7 +21,7 @@ function addMeses(iso: string, m: number) {
 }
 
 const campo =
-  "rounded-controle border border-borda-forte bg-white px-2 py-1.5 text-sm text-texto focus:border-orange-500 dark:border-borda-forte dark:bg-zinc-950 dark:text-zinc-100";
+  "rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500";
 
 export function ParcelasEditor({
   notaId,
@@ -112,9 +112,9 @@ export function ParcelasEditor({
       </button>
 
       {aberto && (
-        <div className="border-t border-info-texto p-4 dark:border-info-texto/60">
+        <div className="border-t border-info-texto p-4">
           {lancada && (
-            <p className="mb-3 rounded-controle bg-amber-50 px-3 py-2 text-xs text-aviso-texto dark:bg-amber-950 dark:text-amber-300">
+            <p className="mb-3 rounded-controle bg-aviso-fundo px-3 py-2 text-xs text-aviso-texto">
               Esta nota já está <b>lançada</b>. Para o parcelamento valer, salve as
               parcelas aqui, depois <b>estorne</b> e <b>lance de novo</b> (o
               parcelado já vem marcado).
