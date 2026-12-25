@@ -163,7 +163,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
         <h1 className="titulo-pagina">Pedido #{p.numero ?? "—"}</h1>
         <span className="text-sm text-texto-suave">{ORIGEM[p.origem] ?? p.origem} · {new Date(p.carimbos.criado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>
         {semPixAinda && <span role="status" className="pilula inline-flex items-center gap-1.5"><Icone nome="ampulheta" tamanho={14} /> Esperando o Pix · entra sozinho</span>}
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
           {PROX[p.status] && !cancelado && (
             <button onClick={() => act(() => mudarEtapa(p.id, PROX[p.status]))} disabled={proc} className={`${semPixAinda ? "btn-secundario" : "btn-principal"} text-sm`}>{semPixAinda ? "Aceitar sem o Pix" : `→ ${ETAPAS.find((e) => e.key === PROX[p.status])?.label}`}</button>
           )}
@@ -246,7 +246,7 @@ export function Detalhe({ pedido: p, entregadores, formas = [], colaboradores = 
             return (
               <div key={e.key} className="flex items-center gap-1">
                 <div className="text-center">
-                  <div className={`rounded-full px-3 py-1 text-xs font-bold ${atual ? "bg-marca-escuro text-painel-foco-rotulo" : feito ? "bg-destaque text-texto-marca-pilula" : "bg-superficie-suave text-texto-fraco"}`}>{e.label}</div>
+                  <div className={`rounded-full px-3 py-1 text-xs font-bold ${atual ? "bg-texto text-painel-fundo" : feito ? "bg-destaque text-texto-marca-pilula" : "bg-superficie-suave text-texto-fraco"}`}>{e.label}</div>
                   <div className="mt-1 text-mini text-texto-fraco">{hhmm(feito)}</div>
                 </div>
                 {i < ETAPAS.length - 1 && <div className={`h-0.5 w-6 ${feito ? "bg-primaria" : "bg-borda"}`} />}

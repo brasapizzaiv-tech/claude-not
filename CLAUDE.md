@@ -47,6 +47,8 @@ paleta inteira gira pro tom dela; com o laranja do Brasa sai exatamente:
 - **Botão principal** `.btn-principal`: laranja, letra grafite em negrito, 46px,
   brilho laranja embaixo. **Secundário** `.btn-secundario`: superfície com a
   sombra do cartão. Dentro do cartão de foco: `.btn-foco`.
+  **Ação que se repete em cada linha** (Pagar, Aprovar) `.btn-grafite`; ação final
+  que apaga `.btn-principal.btn-perigo` (vermelho cheio). Nunca verde nem azul.
 - **Comando nunca é texto solto** (revisão de 29/11/2026): ação na linha da
   lista, Cancelar/Fechar e "← Voltar" usam `.btn-mini` (contorno, 44px);
   Excluir/Apagar soma `.btn-perigo` (só o que some de vez); ✕ ↑ ↓ + e lixeira
@@ -54,6 +56,8 @@ paleta inteira gira pro tom dela; com o laranja do Brasa sai exatamente:
   chave com o nome escrito (`<Chave>`).
 - **Título da tela** `.titulo-pagina` (Space Grotesk 28px). **Campo** `.campo`: input, select
   e textarea (44px, contorno forte, fundo do cartão); largura fica com quem usa.
+- **Janela**: `<QuadroJanela>`, `<Janela>` ou `<TelaCheia>` (app de celular), de
+  `components/janela.tsx`: já trazem Esc e foco preso. Nunca `fixed inset-0` solto.
 - **Rótulo** `.rotulo`: maiúsculas, 13px, espaçamento 0.05em, texto fraco.
 - **Letra mínima 13px** (`text-xs`) nas telas de uso diário (dez/2026): nada de
   `text-[11px]`. Menor só na etiqueta impressa, no crédito do mapa,
@@ -74,6 +78,8 @@ paleta inteira gira pro tom dela; com o laranja do Brasa sai exatamente:
 - **Cartão de foco** `.cartao-foco`: UM por tela, invertido (grafite no claro,
   creme no escuro), rótulo em `text-painel-foco-rotulo`, valor grande e as ações
   principais da tela.
+- **Laranja claro** `orange-50…400` não vira no tema escuro: usar `bg-destaque`,
+  `border-primaria/50`, `text-texto-marca-pilula`. Em mapa e canvas, `corDaMarca()`.
 - **Laranja forte** só no botão principal, no item ativo do menu, nas mesas
   ocupadas e no destaque de gráfico. O resto do destaque é pêssego.
 - **Filtros** em pílula com contador: ativo em grafite com contador laranja; os
@@ -85,6 +91,10 @@ paleta inteira gira pro tom dela; com o laranja do Brasa sai exatamente:
   (interface). A escolha mora em `--fonte-interface`/`--fonte-numero`.
 - **Acessibilidade**: alvo de toque ≥ 44px, foco visível (regra global, nunca
   `outline-none`), contraste ≥ 4,5:1 em texto nos dois temas.
+- **Mesmo nome pra mesma coisa**: etapas do delivery só de `NOME_ETAPA`
+  (`src/lib/etapas-delivery.ts`): Novo, Aceito, Na cozinha, Pronto, Na rua,
+  Entregue. Título da tela igual ao do menu ou da aba. Nome e logo da empresa por
+  `lerMarca()` / `useNomeEmpresa()`, nunca escritos. Erro em vermelho, sucesso em verde.
 - **Nome das ações** (TXT-04): **Excluir** = some de vez (lixeira); **Desativar** =
   sai da lista, volta depois; **Tirar** = sai da conta/seleção mas continua onde
   estava (ícone ✕); **Cancelar** = só nota fiscal e pedido; **Fechar** = fecha a

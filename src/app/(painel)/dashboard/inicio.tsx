@@ -160,7 +160,7 @@ function Busca({ salao, clientes }: { salao: boolean; clientes: boolean }) {
 const CORES_AVATAR = [
   "bg-[linear-gradient(135deg,color-mix(in_srgb,var(--marca-primaria)_60%,white)_0%,var(--marca-primaria)_100%)] text-marca-escuro",
   "bg-destaque text-texto-marca-pilula",
-  "bg-marca-escuro text-painel-foco-rotulo",
+  "bg-texto text-painel-fundo",
 ];
 
 export function Inicio({ d }: { d: DadosInicio }) {
@@ -331,7 +331,7 @@ export function Inicio({ d }: { d: DadosInicio }) {
             </div>
             {d.abre.salao && <Link
               href="/salao"
-              className="flex min-h-11 items-center justify-center rounded-controle bg-marca-escuro text-sm font-semibold text-painel-foco-texto transition hover:opacity-90"
+              className="btn-grafite w-full"
             >
               Abrir o salão
             </Link>}

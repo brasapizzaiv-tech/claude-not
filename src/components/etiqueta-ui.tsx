@@ -405,7 +405,7 @@ export function ValidadePresets({ value, onChange }: { value: string; onChange: 
             key={n}
             type="button"
             onClick={() => onChange(iso)}
-            className={`rounded-controle border py-2 text-sm font-semibold ${sel ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria" : "border-borda-forte bg-painel-cartao text-texto"}`}
+            className={`min-h-11 rounded-controle border text-sm font-semibold ${sel ? "border-orange-500 bg-orange-500 text-marca-sobre-primaria" : "border-borda-forte bg-painel-cartao text-texto"}`}
           >
             {n} dias
           </button>
