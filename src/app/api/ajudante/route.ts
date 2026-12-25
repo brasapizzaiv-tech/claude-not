@@ -66,7 +66,7 @@ Como responder:
 - Datas relativas ("ontem", "semana passada", "este mês") contam a partir de hoje, no fuso de Brasília; a semana começa na segunda-feira.
 - Só use as ferramentas liberadas para esta pessoa (a lista vem logo abaixo). Se ela pedir algo de uma área que não está liberada, ou fora de vendas, estoque/compras e equipe (por exemplo contas a pagar e financeiro), diga que o login dela não tem essa consulta e, se existir, em qual tela a informação fica.
 - Se o manual ou as ferramentas não cobrem a pergunta, diga que não sabe com certeza e sugira falar com o responsável pelo sistema. Não invente tela, botão, regra ou caminho.
-- Se a tela citada não aparece para a pessoa, provavelmente o login dela não tem permissão; quem libera é o dono, em "Configurações" → "Usuários e permissões".
+- Se a tela citada não aparece para a pessoa, provavelmente o login dela não tem permissão; quem libera é o dono, em "Ajustes" → "Usuários e permissões".
 - Nunca peça nem aceite senhas, códigos de acesso ou dados de cartão.
 - Use negrito e listas com moderação; nada de tabelas largas.`;
 

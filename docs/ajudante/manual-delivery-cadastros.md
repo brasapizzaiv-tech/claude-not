@@ -60,7 +60,7 @@ Menu Operação. Precisa da permissão "Delivery".
 - O pedido foi lançado no nome da pessoa errada: em "Alterar cliente", use a busca do alto ("É outra pessoa? Busque no cadastro"), por nome ou telefone, e toque no cliente certo. O nome e o telefone dele entram nos campos; confira e toque em "Trocar cliente". O pedido passa pra ele e o cadastro de quem estava antes não muda (não escreva o nome novo por cima do antigo com a caixinha do cadastro marcada: isso troca o nome no cadastro da pessoa errada). Se o cliente certo não está no cadastro, toque em "Não está no cadastro: cliente novo", escreva nome e telefone e ele já fica cadastrado. "Voltar pro cliente de antes" desiste da troca.
 - Na troca de cliente a entrega continua no endereço que está no pedido, a não ser que você puxe o do cadastro. Pedido que ainda não saiu: depois de escolher o cliente certo, toque em "Entregar no endereço do cadastro". A tela mostra o endereço, a área e a taxa nova antes de salvar ("A taxa de entrega passa de R$ 6,00 pra R$ 8,00"); ao tocar em "Trocar cliente" o pedido fica com o endereço do cadastro, o ponto no mapa, a taxa e o total refeitos (com a tele grátis do dia, se valer), e se o pedido já está na cozinha sai uma via de entrega nova. "Deixar no endereço do pedido" desiste. O mesmo botão aparece sem trocar de cliente, pra levar o pedido pro endereço que está no cadastro de quem já está nele. Pedido já pago ou com o Pix do app esperando: o endereço muda, mas o valor fica como foi cobrado (a tela avisa quanto seria). Cadastro sem endereço não mostra o botão; endereço fora das áreas de entrega ou que o mapa não acha é recusado com a explicação (aí troque o cliente e acerte no "Editar pedido"). Pra escrever um endereço que não está no cadastro, use o "Editar pedido". Pedido que já saiu ou foi entregue: o botão "Usar o endereço do cadastro" preenche os campos com o endereço do cliente escolhido (o valor não muda).
 - Cliente com mais de um endereço (casa, trabalho): ao tocar em "Entregar no endereço do cadastro" a tela pergunta "Qual endereço?" e mostra a lista; toque no certo e ela faz a conta da área e da taxa daquele. Com um endereço só, vai direto. Em pedido que já saiu, cada endereço do cliente escolhido vira um botão "Usar: …".
-- Vários endereços por cliente: cada cliente tem uma lista de endereços de entrega. Ela se enche sozinha: todo pedido de entrega (app, painel, Editar pedido) guarda o endereço na lista do cliente; a mesma rua com o mesmo número conta como um endereço só. No "Novo pedido" e no "Editar pedido", quem tem mais de um aparece com os botões "Endereços de (nome)" em cima dos campos: um toque preenche e já calcula a taxa. No app de pedidos, o cliente que já pediu naquele aparelho vê "Seus endereços (toque pra usar)". Pra dar nome ("Casa", "Trabalho"), corrigir, cadastrar outro ou excluir: Configurações > Clientes > "Editar" > "Endereços de entrega". O endereço escrito no alto do cadastro continua sendo o da nota fiscal e fica com o do último pedido.
+- Vários endereços por cliente: cada cliente tem uma lista de endereços de entrega. Ela se enche sozinha: todo pedido de entrega (app, painel, Editar pedido) guarda o endereço na lista do cliente; a mesma rua com o mesmo número conta como um endereço só. No "Novo pedido" e no "Editar pedido", quem tem mais de um aparece com os botões "Endereços de (nome)" em cima dos campos: um toque preenche e já calcula a taxa. No app de pedidos, o cliente que já pediu naquele aparelho vê "Seus endereços (toque pra usar)". Pra dar nome ("Casa", "Trabalho"), corrigir, cadastrar outro ou excluir: Ajustes > Clientes > "Editar" > "Endereços de entrega". O endereço escrito no alto do cadastro continua sendo o da nota fiscal e fica com o do último pedido.
 - A troca de cliente é recusada em dois casos: o pedido usou cashback de quem estava nele (abra o Editar pedido, apague o desconto do cashback e salve: o cashback volta pro saldo do cliente de antes e a troca passa a funcionar; pedido já pago ou que já saiu não dá pra editar, então cancele e lance de novo no nome certo) ou foi recebido em Saldo cliente (acerte a conta em Caixa → Saldo cliente antes). Pedido já entregue que gerou cashback: o cashback fica com o cliente de antes e a tela avisa.
 - "Alterar cliente" não mexe em dinheiro: em pedido que já saiu, a taxa de entrega, a área e o total ficam como foram cobrados. Se o endereço novo cai em outra área, a tela avisa quanto custaria. Trocou o telefone: use "Enviar status no WhatsApp" para mandar a mensagem ao número certo.
 - "O caixa está fechado. Abra o caixa antes de receber."
@@ -385,7 +385,7 @@ Menu Cozinha. Precisa da permissão "Fichas técnicas (custo dos pratos)". A che
 
 ## Clientes (NF-e) (/clientes)
 
-Menu Configurações. Abre para quem tem Salão, PDV, Delivery ou Financeiro.
+Menu Ajustes. Abre para quem tem Salão, PDV, Delivery ou Financeiro.
 
 **Para que serve:** cadastro de clientes (NF-e, fiado, delivery, campanhas).
 
@@ -447,7 +447,7 @@ Só o dono.
 
 ## Notas de entrada (/notas)
 
-Menu Estoque e compras. Precisa da permissão "Notas Fiscais".
+Menu Compras. Precisa da permissão "Notas Fiscais".
 
 **Para que serve:** trazer notas de compra (XML, SEFAZ ou QR do cupom de mercado), revisar e lançar como conta a pagar. O arquivo XML de cada nota fica guardado para baixar depois.
 

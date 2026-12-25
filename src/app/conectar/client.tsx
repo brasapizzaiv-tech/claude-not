@@ -71,7 +71,7 @@ export function ConectarClient(props: { cliente: string; pessoa: string; empresa
           </li>
           <li className="flex gap-2">
             <Icone nome="ajustes" tamanho={16} className="mt-0.5 shrink-0" />
-            <span>Você desliga quando quiser em Configurações → Conector do Claude.</span>
+            <span>Você desliga quando quiser em Ajustes → Conector do Claude.</span>
           </li>
         </ul>
 

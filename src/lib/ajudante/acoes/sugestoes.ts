@@ -5,7 +5,7 @@ import { texto, type Acao } from "./tipos";
 
 // Sugestão para o sistema (migration 0317). Quando alguém quer fazer algo que o
 // sistema ainda não tem, o Ajudante prepara o cartão "mandar a sugestão pro
-// desenvolvedor"; a pessoa confirma e cai em Configurações → Sugestões do
+// desenvolvedor"; a pessoa confirma e cai em Ajustes → Sugestões do
 // sistema, que só o dono vê. Vale pra QUALQUER login (é só um recado: não
 // muda nada no sistema).
 

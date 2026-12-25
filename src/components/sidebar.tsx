@@ -11,12 +11,15 @@ import { teclaDe } from "@/lib/atalhos";
 import { EVENTO_IR_PARA } from "@/components/ir-para";
 import { ABAS_DELIVERY, ABAS_FIN_DINHEIRO, ABAS_FIN_RELATORIOS, ABAS_IMPRESSOES, ABAS_RODIZIO, enderecosDoConjunto } from "@/lib/abas-areas";
 
-// Menu lateral — barra estreita só de ícones (72 px).
+// Menu lateral — barra de 88 px com o ícone e o nome de cada grupo.
 //
-// Por que assim: o sistema tem 7 grupos e cerca de 40 telas. Em 72 px cabem os
-// 7 ícones de grupo, não as 40 telas. Então a barra mostra os grupos, e clicar
+// Por que assim: o sistema tem 7 grupos e cerca de 40 telas. Na barra cabem os
+// 7 grupos, não as 40 telas. Então a barra mostra os grupos, e clicar
 // num deles abre um painel ao lado com as telas daquele grupo. O conteúdo ganha
-// ~176 px de largura, que é onde as tabelas agradecem.
+// ~160 px de largura, que é onde as tabelas agradecem.
+//
+// Os nomes entraram em dez/2026 (Etapa 2 da atualização): só com o desenho, a
+// pessoa tinha que passar o mouse em cada um pra descobrir. No tablet nem isso.
 //
 // No celular continua o menu que desliza por cima, porque já existia e dá conta
 // das 40 telas melhor que uma barra embaixo com 5 lugares.
@@ -30,7 +33,7 @@ import { ABAS_DELIVERY, ABAS_FIN_DINHEIRO, ABAS_FIN_RELATORIOS, ABAS_IMPRESSOES,
 type Item = { href: string; label: string; icon: NomeIcone; external?: boolean; aviso?: number; ativoEm?: string[] };
 type Grupo = { key: string; label: string; icon: NomeIcone; itens: Item[]; aviso?: number };
 
-const RAIL = 72; // largura da barra, em pixels
+const RAIL = 88; // largura da barra, em pixels
 const K_ABERTOS = "sidebar_grupos";
 
 // Quais grupos estão abertos no menu do celular, lembrado no navegador.
@@ -67,29 +70,30 @@ function Rodinha() {
 // Botão da barra estreita. Fora do componente de cima: componente criado
 // dentro do render perde o estado a cada desenho.
 function BotaoRail({
-  icone, rotulo, ativo, aviso, onClick, href,
+  icone, rotulo, dica, ativo, aviso, onClick, href, aberto,
 }: {
-  icone: NomeIcone; rotulo: string; ativo: boolean; aviso?: number;
+  icone: NomeIcone; rotulo: string; dica?: string; ativo: boolean; aviso?: number;
   onClick?: () => void; href?: string;
+  /** A lista do grupo ao lado está aberta? (o leitor de tela diz). */
+  aberto?: boolean;
 }) {
-  // 44 px de alvo, que é o mínimo confortável pro dedo.
-  const cls = `group relative flex h-11 w-11 items-center justify-center rounded-controle transition ${
-      ativo ? "bg-destaque text-texto-marca" : "text-texto-fraco hover:bg-superficie-suave hover:text-texto"
+  // 60 px de altura; em tela baixa (notebook) 48, pra caber tudo sem rolar.
+  const cls = `flex h-[60px] w-[76px] shrink-0 flex-col items-center justify-center gap-[5px] rounded-controle transition [@media(max-height:800px)]:h-12 [@media(max-height:800px)]:gap-0.5 ${
+      ativo ? "bg-destaque text-texto-marca-pilula" : "text-texto-suave hover:bg-superficie-suave hover:text-texto"
     }`;
   const dentro = (
     <>
-      <Icone nome={icone} tamanho={20} />
-      {!!aviso && <Badge n={aviso} canto />}
-      {/* O nome aparece ao lado quando o mouse passa. */}
-      <span className="pointer-events-none absolute left-full z-50 ml-2 hidden whitespace-nowrap rounded-mesa bg-painel-foco-fundo px-2.5 py-1.5 text-xs font-semibold text-painel-foco-texto shadow-controle group-hover:block group-focus-visible:block">
-        {rotulo}
+      <span className="relative">
+        <Icone nome={icone} tamanho={20} />
+        {!!aviso && <Badge n={aviso} canto />}
       </span>
+      <span className="whitespace-nowrap text-xs font-semibold leading-none">{rotulo}</span>
     </>
   );
   return href ? (
-    <Link href={href} aria-label={rotulo} className={cls}>{dentro}</Link>
+    <Link href={href} title={dica} aria-current={ativo ? "page" : undefined} className={cls}>{dentro}</Link>
   ) : (
-    <button type="button" onClick={onClick} aria-label={rotulo} aria-expanded={ativo} className={cls}>
+    <button type="button" onClick={onClick} title={dica} aria-expanded={aberto} className={cls}>
       {dentro}
     </button>
   );
@@ -98,8 +102,8 @@ function BotaoRail({
 function Badge({ n, canto = false }: { n: number; canto?: boolean }) {
   return (
     <span
-      className={`flex h-4 min-w-4 items-center justify-center rounded-full bg-urgente-solido px-1 text-mini font-bold text-marca-escuro ${
-        canto ? "absolute -right-0.5 -top-0.5" : ""
+      className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-urgente-solido px-1 font-numero text-xs font-bold leading-none text-marca-escuro ${
+        canto ? "absolute -right-3.5 -top-2" : ""
       }`}
     >
       {n > 9 ? "9+" : n}
@@ -205,7 +209,7 @@ export function Sidebar({
       ],
     },
     {
-      key: "estoque", label: "Estoque e compras", icon: "pacote",
+      key: "estoque", label: "Compras", icon: "pacote",
       itens: [
         ...so(has("produtos"), { href: "/produtos", label: "Produtos", icon: "pacote" }),
         ...so(has("contagem"), { href: "/contagens", label: "Contagem de estoque", icon: "lista" }),
@@ -258,7 +262,7 @@ export function Sidebar({
       ],
     },
     {
-      key: "config", label: "Configurações", icon: "ajustes", aviso: sugestoes || undefined,
+      key: "config", label: "Ajustes", icon: "ajustes", aviso: sugestoes || undefined,
       itens: [
         ...so(admin, { href: "/fiscal", label: "Fiscal", icon: "cupom" }),
         ...so(has("impressao"), { href: "/impressao", label: "Impressões", icon: "imprimir", ativoEm: enderecosDoConjunto(ABAS_IMPRESSOES) }),
@@ -301,26 +305,27 @@ export function Sidebar({
   // ---------- Botão da barra estreita ----------
   // ---------- A barra estreita (computador) ----------
   const rail = (
-    <div className="flex h-full flex-col items-center gap-2 bg-painel-cartao py-5" style={{ boxShadow: "1px 0 0 var(--borda), 6px 0 24px color-mix(in srgb, var(--marca-escuro) 5%, transparent)" }}>
+    <div className="flex h-full flex-col items-center gap-1.5 bg-painel-cartao py-5 [@media(max-height:800px)]:gap-1 [@media(max-height:800px)]:py-3" style={{ boxShadow: "1px 0 0 var(--borda), 6px 0 24px color-mix(in srgb, var(--marca-escuro) 5%, transparent)" }}>
       <Link
         href="/dashboard"
         aria-label={`${empresaNome} — início`}
-        className="mb-3 flex h-10 w-10 items-center justify-center rounded-controle bg-marca-escuro font-numero text-lg font-bold text-primaria dark:bg-primaria dark:text-marca-sobre-primaria"
+        className="mb-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-controle bg-marca-escuro font-numero text-lg font-bold text-primaria dark:bg-primaria dark:text-marca-sobre-primaria"
       >
         {(empresaNome.trim()[0] ?? "M").toUpperCase()}
       </Link>
 
       <BotaoRail icone="inicio" rotulo="Início" ativo={noInicio} href="/dashboard" />
       {/* Ir para… (Ctrl+K): busca qualquer tela pelo nome. */}
-      <BotaoRail icone="buscar" rotulo="Ir para… (Ctrl+K)" ativo={false} onClick={() => window.dispatchEvent(new Event(EVENTO_IR_PARA))} />
+      <BotaoRail icone="buscar" rotulo="Buscar" dica="Ir para qualquer tela (Ctrl+K)" ativo={false} onClick={() => window.dispatchEvent(new Event(EVENTO_IR_PARA))} />
 
-      <nav className="flex flex-1 flex-col items-center gap-1 overflow-y-auto">
+      <nav aria-label="Menu" className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto [scrollbar-width:thin] [@media(max-height:800px)]:gap-1">
         {grupos.map((g) => (
           <BotaoRail
             key={g.key}
             icone={g.icon}
             rotulo={g.label}
             aviso={g.aviso}
+            aberto={g.key === flyout}
             ativo={g.key === flyout || (flyout === null && g.key === grupoAtivo)}
             onClick={() => abrirFlyout(flyout === g.key ? null : g.key)}
           />
@@ -336,7 +341,7 @@ export function Sidebar({
           aria-expanded={contaAberta}
           className="flex h-11 w-11 items-center justify-center rounded-full"
         >
-          <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full text-[12.5px] font-bold text-marca-escuro" style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--marca-primaria) 60%, white) 0%, var(--marca-primaria) 100%)" }}>
+          <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full text-xs font-bold text-marca-escuro" style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--marca-primaria) 60%, white) 0%, var(--marca-primaria) 100%)" }}>
             {iniciais}
           </span>
         </button>
@@ -377,7 +382,7 @@ export function Sidebar({
             </span>
             <span className="truncate">{it.label}</span>
             {!!it.aviso && <Badge n={it.aviso} />}
-            {teclaDe(it.href) && <kbd className="ml-auto shrink-0 rounded-[6px] border border-borda px-1.5 font-numero text-[11px] font-semibold text-texto-fraco" title={`Tecla rápida: ${teclaDe(it.href)}`}>{teclaDe(it.href)}</kbd>}
+            {teclaDe(it.href) && <kbd className="ml-auto shrink-0 rounded-[6px] border border-borda px-1.5 font-numero text-xs font-semibold text-texto-fraco" title={`Tecla rápida: ${teclaDe(it.href)}`}>{teclaDe(it.href)}</kbd>}
           </>
         );
         return it.external ? (
@@ -495,7 +500,7 @@ export function Sidebar({
         </div>
       )}
 
-      {/* ---------- Computador: barra fixa de 72 px ---------- */}
+      {/* ---------- Computador: barra fixa de 88 px ---------- */}
       <div className="hidden shrink-0 md:block print:!hidden" style={{ width: RAIL }} />
       <aside className="fixed inset-y-0 left-0 z-40 hidden md:block print:!hidden" style={{ width: RAIL }}>
         {rail}

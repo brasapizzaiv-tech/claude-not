@@ -28,7 +28,7 @@ export default async function AparenciaPage() {
   return (
     <div className="pagina">
       <Link href="/usuarios" className="link">
-        Configurações
+        Ajustes
       </Link>
       <h1 className="mt-1 titulo-pagina">
         Aparência da empresa

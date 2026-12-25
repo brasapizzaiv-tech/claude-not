@@ -2,7 +2,7 @@
 
 ## O caminho de uma compra, do começo ao fim
 
-1. **Contagem** (menu Estoque e compras → Contagem de estoque): a equipe conta o que tem. Ao finalizar, a contagem vira a base da compra e também do CMV.
+1. **Contagem** (menu Compras → Contagem de estoque): a equipe conta o que tem. Ao finalizar, a contagem vira a base da compra e também do CMV.
 2. **Cotação** (Cotações): o sistema sugere quanto comprar (estoque ideal − o que foi contado, arredondado pra fechar fardos). Você ajusta as quantidades, convida os fornecedores e manda o link pelo WhatsApp. Cada fornecedor responde os preços pelo link.
 3. **Comparar preços e gerar pedidos**: na comparação você escolhe de quem comprar cada item e clica em "Gerar pedidos →". Sai um pedido por fornecedor, que você envia pelo WhatsApp em "Ver pedidos →". Produto com um fornecedor só (exclusivo) nem passa pela comparação: vai direto pro pedido dele, não aparece pros outros fornecedores no link da cotação e ninguém entra nele sozinho. O fornecedor desse produto só muda quando alguém muda no cadastro do produto (coluna "Fornecedores" em Produtos); comprar uma vez de outro, dar entrada na nota de outro ou editar o produto não mexe nisso. Fornecedor desativado não conta.
 4. **Chegada da mercadoria**: o app da equipe tem o cartão "Entregas esperadas" com todos os pedidos que estão para chegar. Quando o fornecedor chega, a pessoa toca nele ("Chegou — conferir") e conta o que recebeu, ou marca "Não veio". Depois das 15 h, se algo previsto para o dia ficou sem resposta, a lista abre sozinha uma vez, com o botão "Os outros ainda não chegaram" (pergunta de novo no dia seguinte). O que foi marcado "Não veio" continua na lista com "Chegou agora — conferir", para quando aparecer depois. O dia previsto de cada fornecedor sai da data remarcada, do prazo da cotação ou, sem eles, do histórico (quantos dias esse fornecedor costuma levar). No painel, a tela Conferência mostra o pedido para o escritório revisar e clicar em "Confirmar conferência".
@@ -44,7 +44,7 @@ Lista de tudo que o restaurante compra e conta no estoque: unidade, estoque idea
 ## Categorias de produtos (/categorias)
 
 ### Para que serve
-As seções dos produtos (Bebidas, Limpeza etc.). Elas organizam a contagem, a cotação e dizem em qual conta do DRE a compra cai. Fica na aba "Categorias" da área Produtos (Estoque e compras → Produtos). Quem tem a permissão de Produtos pode usar.
+As seções dos produtos (Bebidas, Limpeza etc.). Elas organizam a contagem, a cotação e dizem em qual conta do DRE a compra cai. Fica na aba "Categorias" da área Produtos (Compras → Produtos). Quem tem a permissão de Produtos pode usar.
 
 ### Como fazer
 - "+ Adicionar" cria uma categoria; "Editar" muda o nome.

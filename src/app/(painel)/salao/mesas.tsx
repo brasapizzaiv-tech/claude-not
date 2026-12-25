@@ -140,7 +140,7 @@ export function MesasGrid({
         </label>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
         {filtradas.map((m) => (
           <MesaCard key={m.nome} mesa={m} base={base} destino={destino} />
         ))}
@@ -203,7 +203,7 @@ function MesaCard({ mesa, base, destino }: { mesa: Mesa; base: string; destino: 
       </div>
 
       {pediuConta && (
-        <p className="mb-1.5"><span className="pilula">pediu a conta{quemMarcou ? ` · ${quemMarcou}` : ""}</span></p>
+        <p className="mb-1.5"><span className="pilula whitespace-normal">pediu a conta{quemMarcou ? ` · ${quemMarcou}` : ""}</span></p>
       )}
 
       <div className="mb-2 min-h-[2.5rem] space-y-1">

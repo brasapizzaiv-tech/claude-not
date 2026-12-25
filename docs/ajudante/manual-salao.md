@@ -261,7 +261,7 @@ Menu Rodízio → aba "Massas". É a lista de massas e de molhos que a pessoa es
 - *Folha da mesa:* botão "Folha da mesa" → "Imprimir". Sai uma folha A4 deitada com duas cópias; corte no meio. Na janela de impressão: "Paisagem" e margens "Nenhuma". Mudou a lista? Imprima de novo.
 - *Como o garçom lança:* app da equipe → "Rodízio" → digite a mesa → toque em "Massa" → escolha a massa e o molho (ou "Sem molho", pra quem quer só a massa) → "Porções" → "Enviar para a cozinha". Dá pra cancelar na lista da mesa enquanto a cozinha não marcou pronto. O botão "Massa" só aparece no app quando existe pelo menos uma massa ligada no cadastro.
 - A massa do rodízio não entra na comanda nem tem valor: faz parte do rodízio.
-- *Papel na cozinha:* cada massa lançada também sai impressa (mesa em letra grande, massa, molho, observação, hora e garçom) na impressora que tiver a caixinha "Recebe as massas do rodízio" marcada em Configurações → Estação de impressão. Sem nenhuma impressora marcada, a massa aparece só na TV e no tablet. Se o garçom cancela a massa, sai outro papel escrito "CANCELADA — NÃO FAZER". Pizza do rodízio continua sem papel.
+- *Papel na cozinha:* cada massa lançada também sai impressa (mesa em letra grande, massa, molho, observação, hora e garçom) na impressora que tiver a caixinha "Recebe as massas do rodízio" marcada em Ajustes → Impressões. Sem nenhuma impressora marcada, a massa aparece só na TV e no tablet. Se o garçom cancela a massa, sai outro papel escrito "CANCELADA — NÃO FAZER". Pizza do rodízio continua sem papel.
 
 ## Recados da TV (/cozinha/recados)
 

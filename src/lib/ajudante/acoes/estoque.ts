@@ -288,7 +288,7 @@ const gerarCotacao: Acao = {
   async executar(dados) {
     const r = await criarCotacaoId((dados.descricao as string | null) ?? null, String(dados.contagem_id ?? ""));
     if (!r.ok) throw new Error(r.erro);
-    return "Cotação criada. Abra em Estoque e compras → Cotações para conferir as quantidades e convidar os fornecedores.";
+    return "Cotação criada. Abra em Compras → Cotações para conferir as quantidades e convidar os fornecedores.";
   },
 };
 
