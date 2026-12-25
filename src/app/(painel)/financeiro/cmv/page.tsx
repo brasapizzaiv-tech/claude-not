@@ -50,7 +50,7 @@ export default async function CmvPage({
       </div>
       <Link
         href="/financeiro"
-        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50"
+        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque"
       >
         Financeiro
       </Link>

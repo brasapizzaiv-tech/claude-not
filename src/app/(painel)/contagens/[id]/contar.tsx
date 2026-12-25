@@ -1,5 +1,6 @@
 "use client";
 import { Icone } from "@/components/icone";
+import { QuadroJanela } from "@/components/janela";
 
 import { Fragment, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
@@ -460,81 +461,62 @@ export function ContarClient({
       </form>
 
       {avisoSusp && (
-        <div role="status" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-cartao bg-painel-cartao p-5">
-            <h2 className="text-lg font-bold text-texto">
-              <Icone nome="alerta" tamanho={14} className="mr-1.5" /> {avisoSusp.nomes.length} {avisoSusp.nomes.length === 1 ? "item" : "itens"} com número maior do que podia ter
-            </h2>
-            <p className="mt-1 text-sm text-texto-suave">
-              Na última contagem tinha menos, e o que deu entrada depois não fecha com o número digitado. Pode ser erro de digitação, ou mercadoria que chegou e cuja nota ainda não foi lançada. Conte de novo antes de seguir.
-            </p>
-            <div className="mt-3 max-h-56 overflow-y-auto cartao p-2 text-sm">
-              {avisoSusp.nomes.map((n) => (
-                <div key={n} className="px-1 py-0.5 text-texto-suave">• {n}</div>
-              ))}
-            </div>
-            <div className="mt-4 flex justify-end gap-2">
+        <QuadroJanela
+          titulo={`${avisoSusp.nomes.length} ${avisoSusp.nomes.length === 1 ? "item" : "itens"} com número maior do que podia ter`}
+          onFechar={() => setAvisoSusp(null)}
+          rodape={<>
               <button
-                onClick={() => setAvisoSusp(null)}
-                className="btn-principal min-h-11 px-4 text-sm"
-              >
-                Voltar e conferir
-              </button>
-              <button
+                type="button"
                 onClick={() => {
                   const acao = avisoSusp.acao;
                   setConfirmados((s) => { const n = new Set(s); for (const p of produtos) if (ehSuspeito(p.id)) n.add(p.id); return n; });
                   setAvisoSusp(null);
                   setTimeout(() => (acao === "finalizar" ? finalizar() : salvar()), 0);
                 }}
-                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
+                className="btn-mini"
               >
                 Já contei de novo, está certo
               </button>
+              <button type="button" onClick={() => setAvisoSusp(null)} className="btn-principal">Voltar e conferir</button>
+          </>}
+        >
+            <p className="text-sm text-texto-suave">
+              Na última contagem tinha menos, e o que deu entrada depois não fecha com o número digitado. Pode ser erro de digitação, ou mercadoria que chegou e cuja nota ainda não foi lançada. Conte de novo antes de seguir.
+            </p>
+            <div className="mt-3 rounded-controle bg-superficie-suave p-2 text-sm">
+              {avisoSusp.nomes.map((n) => (
+                <div key={n} className="px-1 py-0.5 text-texto-suave">• {n}</div>
+              ))}
             </div>
-          </div>
-        </div>
+        </QuadroJanela>
       )}
 
       {aviso && (
-        <div role="status" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-cartao bg-painel-cartao p-5">
-            <h2 className="text-lg font-bold text-texto">
-              Faltam {aviso.faltam.length} {aviso.faltam.length === 1 ? "item" : "itens"} sem contar
-            </h2>
-            <p className="mt-1 text-sm text-texto-suave">
+        <QuadroJanela
+          titulo={`${aviso.faltam.length === 1 ? "Falta 1 item" : `Faltam ${aviso.faltam.length} itens`} sem contar`}
+          onFechar={() => setAviso(null)}
+          rodape={<>
+              <button type="button" onClick={() => setAviso(null)} className="btn-mini">Voltar e preencher</button>
+              <button type="button" onClick={confirmarAviso} disabled={salvando} className="btn-principal">
+                {aviso.acao === "finalizar" ? "Finalizar (em branco = 0)" : "Salvar assim mesmo"}
+              </button>
+          </>}
+        >
+            <p className="text-sm text-texto-suave">
               {aviso.acao === "finalizar" ? (
                 <>Esses produtos ficaram em branco. Ao finalizar, <b>eles serão gravados como 0</b> (estoque zerado) e vão entrar na cotação. Se algum não era pra contar, volte e tire ele da lista.</>
               ) : (
                 <>Esses produtos ficaram em branco. Se algum realmente zerou, use o botão <b>0</b> nele. Se não for contar agora, pode salvar assim mesmo.</>
               )}
             </p>
-            <div className="mt-3 max-h-56 overflow-y-auto cartao p-2 text-sm">
+            <div className="mt-3 rounded-controle bg-superficie-suave p-2 text-sm">
               {aviso.faltam.map((n) => (
                 <div key={n} className="px-1 py-0.5 text-texto-suave">
                   • {n}
                 </div>
               ))}
             </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                onClick={() => setAviso(null)}
-                className="rounded-controle border border-borda-forte px-4 py-2 text-sm font-medium text-texto-suave hover:bg-superficie-suave"
-              >
-                Voltar e preencher
-              </button>
-              <button
-                onClick={confirmarAviso}
-                disabled={salvando}
-                className={`rounded-controle px-4 py-2 text-sm font-bold disabled:opacity-60 ${
-                  aviso.acao === "finalizar" ? "bg-primaria text-marca-sobre-primaria" : "bg-texto text-fundo"
-                }`}
-              >
-                {aviso.acao === "finalizar" ? "Finalizar (em branco = 0)" : "Salvar assim mesmo"}
-              </button>
-            </div>
-          </div>
-        </div>
+        </QuadroJanela>
       )}
     </div>
   );

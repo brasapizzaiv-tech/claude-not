@@ -1,4 +1,5 @@
 "use client";
+import { TelaCheia } from "@/components/janela";
 import { Icone } from "@/components/icone";
 
 import { useCallback, useRef, useState, useTransition } from "react";
@@ -86,7 +87,7 @@ export function BuscaComanda({ mesas }: { mesas: string[] }) {
         <Scanner onClose={() => setScan(false)} onLido={onLido} />
       )}
       {abrirCod !== null && (
-        <div className="area-segura fixed inset-0 z-[65] flex flex-col bg-painel-fundo text-texto">
+        <TelaCheia rotulo="Abrir comanda" onFechar={() => setAbrirCod(null)} className="area-segura z-[65] flex flex-col bg-painel-fundo text-texto">
           <div className="flex items-center justify-between border-b border-borda p-3">
             <span className="text-lg font-bold">Abrir comanda</span>
             <button aria-label="Fechar" onClick={() => setAbrirCod(null)} className="btn-icone">✕</button>
@@ -112,7 +113,7 @@ export function BuscaComanda({ mesas }: { mesas: string[] }) {
               ))}
             </div>
           </div>
-        </div>
+        </TelaCheia>
       )}
     </>
   );

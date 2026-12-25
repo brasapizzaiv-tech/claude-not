@@ -318,7 +318,7 @@ export function ProdutosClient({
       </div>
 
       {sel.size > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-cartao border border-orange-300 bg-orange-50 px-4 py-3">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-cartao border border-primaria/50 bg-destaque px-4 py-3">
           <span className="text-sm font-medium text-texto-suave">
             {sel.size} produto(s) selecionado(s)
           </span>
@@ -343,7 +343,7 @@ export function ProdutosClient({
               onClick={abrirMesclar}
               disabled={proc}
               title="Os dois são o mesmo produto com nomes diferentes? Junta num só."
-              className="min-h-11 rounded-controle border border-orange-500 px-4 text-sm font-semibold text-orange-700 hover:bg-orange-100 disabled:opacity-60"
+              className="min-h-11 rounded-controle border border-orange-500 px-4 text-sm font-semibold text-texto-marca-pilula hover:bg-destaque disabled:opacity-60"
             >
               Mesclar os 2
             </button>
@@ -415,7 +415,7 @@ export function ProdutosClient({
                   <button
                     type="button"
                     onClick={marcarTodosExclusivos}
-                    className="ml-1 rounded bg-orange-100 px-1.5 py-0.5 text-mini font-medium normal-case text-orange-700 hover:bg-orange-200"
+                    className="ml-1 rounded bg-destaque px-1.5 py-0.5 text-mini font-medium normal-case text-texto-marca-pilula hover:bg-destaque"
                     title="Marcar todos os produtos filtrados como exclusivos (os que têm 1 fornecedor)"
                   >
                     todos
@@ -431,7 +431,7 @@ export function ProdutosClient({
                   key={p.id}
                   className={`hover:bg-superficie-suave ${
                     sel.has(p.id)
-                      ? "bg-orange-50/50"
+                      ? "bg-destaque"
                       : "bg-painel-cartao "
                   }`}
                 >
@@ -970,7 +970,7 @@ function FornecedoresModal({
                 onClick={() => toggle(f.id)}
                 className={`flex w-full items-center gap-2 rounded-controle px-3 py-2 text-left text-sm ${
                   on
-                    ? "bg-orange-50 text-orange-700"
+                    ? "bg-destaque text-texto-marca-pilula"
                     : "text-texto-suave hover:bg-superficie-suave  "
                 }`}
               >

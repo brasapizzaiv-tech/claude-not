@@ -81,7 +81,7 @@ export function ItemFator({
           placeholder="1"
           disabled={salvando}
           className={`w-14 rounded border px-1.5 py-0.5 text-right text-xs focus:border-orange-500 bg-painel-cartao ${
-            f !== 1 ? "border-orange-400 bg-orange-50/60" : "border-borda-forte"
+            f !== 1 ? "border-primaria/50 bg-destaque" : "border-borda-forte"
           }`}
         />
         {temProduto && produtoId ? (

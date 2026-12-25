@@ -1,5 +1,6 @@
 "use client";
 
+import { Janela } from "@/components/janela";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { dinheiroOuZero } from "@/lib/dinheiro";
 import type { Convenio } from "@/lib/convenios";
@@ -1127,7 +1128,7 @@ export function ReceberComandas({
 
       {/* ---------- Tela cheia: NOTA FISCAL ---------- */}
       {etapa === "nota" && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-3 sm:p-6">
+        <Janela rotulo="Nota fiscal" onFechar={() => { if (!notaProc) fecharNota(); }} escuro="bg-black/60">
           <div className="w-full max-w-md rounded-cartao bg-painel-cartao p-5">
             <p className="text-center text-sm font-semibold text-ok-texto">Recebido</p>
             <p className="mb-1 text-center text-3xl font-black text-texto">{brl(recibo?.total ?? 0)}</p>
@@ -1192,7 +1193,7 @@ export function ReceberComandas({
               Imprimir recibo (sem valor fiscal)
             </button>
           </div>
-        </div>
+        </Janela>
       )}
 
       {/* Após receber: recibo (sem valor fiscal) e NFC-e */}

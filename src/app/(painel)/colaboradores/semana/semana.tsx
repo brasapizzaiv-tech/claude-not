@@ -972,12 +972,12 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
         >
           <Icone nome="brilho" tamanho={15} className="mr-1.5" /> Preencher com a escala fixa
         </button>
-        <button onClick={() => setAddAberto((v) => !v)} className="rounded-controle border border-orange-500 px-3 py-1.5 text-orange-600 hover:bg-orange-50">
+        <button onClick={() => setAddAberto((v) => !v)} className="rounded-controle border border-orange-500 px-3 py-1.5 text-orange-600 hover:bg-destaque">
           + Free esporádico
         </button>
         <button
           onClick={() => setAdiantAberto((v) => !v)}
-          className="rounded-controle border border-orange-500 px-3 py-1.5 text-orange-600 hover:bg-orange-50"
+          className="rounded-controle border border-orange-500 px-3 py-1.5 text-orange-600 hover:bg-destaque"
           title="Dinheiro dado antes do acerto; sai do valor em mãos na próxima semana lançada"
         >
           <Icone nome="dinheiro" tamanho={15} className="mr-1.5" /> Adiantamento{adiantamentos.length > 0 ? ` (${adiantamentos.length})` : ""}
@@ -1044,7 +1044,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
       )}
 
       {adiantAberto && (
-        <div className="mb-4 rounded-cartao border border-orange-200 bg-orange-50/50 p-4">
+        <div className="mb-4 rounded-cartao border border-primaria/50 bg-destaque p-4">
           <p className="mb-1 text-sm font-medium">Adiantamento</p>
           <p className="mb-3 text-xs text-texto-suave">
             Dinheiro que você deu antes do acerto. Fica em aberto e sai do valor em mãos no próximo acerto lançado, separado do fiado das compras internas.
@@ -1108,7 +1108,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
       )}
 
       {addAberto && (
-        <div className="mb-4 rounded-cartao border border-orange-200 bg-orange-50/50 p-4">
+        <div className="mb-4 rounded-cartao border border-primaria/50 bg-destaque p-4">
           <p className="mb-2 text-sm font-medium">Trazer alguém pra esta semana</p>
           {foraDaGrade.length > 0 && (
             <div className="mb-3">
@@ -1303,7 +1303,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                     const mostraDia = p.turno !== "noite" && turnoFiltro !== "noite";
                     const mostraNoite = p.turno !== "dia" && turnoFiltro !== "dia";
                     return (
-                      <td key={d} className={`px-1 py-1 text-center ${ehHoje(d) ? "bg-orange-50/60" : ""}`}>
+                      <td key={d} className={`px-1 py-1 text-center ${ehHoje(d) ? "bg-destaque" : ""}`}>
                         <div className="flex justify-center gap-0.5">
                           <button
                             onClick={() => toggle(p, d, "dia")}
@@ -1714,7 +1714,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
           </div>
 
           {/* Pagar → Contas a pagar (CMO Eventual / Diaristas) */}
-          {turnoFiltro === "todos" && <div className="flex flex-wrap items-center gap-3 border-t border-borda bg-orange-50/60 p-3 text-sm">
+          {turnoFiltro === "todos" && <div className="flex flex-wrap items-center gap-3 border-t border-borda bg-destaque p-3 text-sm">
             <label className="flex items-center gap-1">
               Data
               <input type="date" value={dataPag} onChange={(e) => setDataPag(e.target.value)} className={inputCls} />

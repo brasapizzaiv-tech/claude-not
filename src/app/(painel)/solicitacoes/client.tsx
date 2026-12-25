@@ -169,7 +169,7 @@ export function SolicitacoesClient({ lista, pessoas }: { lista: Solic[]; pessoas
       </div>
 
       {marcadas.size > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-cartao border border-orange-200 bg-orange-50 p-3 text-sm">
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-cartao border border-primaria/50 bg-destaque p-3 text-sm">
           <span className="font-semibold text-texto">{marcadas.size} selecionado(s):</span>
           <button onClick={loteComprado} disabled={proc} className="btn-principal">✓ Comprado / feito</button>
           <button onClick={loteRejeitar} disabled={proc} className="btn-secundario">✕ Rejeitar</button>

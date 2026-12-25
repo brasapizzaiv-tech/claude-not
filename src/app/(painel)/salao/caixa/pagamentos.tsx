@@ -241,8 +241,9 @@ export function PainelPagamentos({
       const f = formas.find((x) => T.atalho(x.nome) === letra)?.nome;
       if (f) { e.preventDefault(); abrir(f); }
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Na captura: o Esc fecha primeiro a forma aberta, e só o próximo fecha a tela de pagamento.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [forma, formas, ativo, falta, tefEtapa]);
 

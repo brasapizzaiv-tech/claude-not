@@ -183,7 +183,7 @@ export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { toke
                 <p className="mb-1 text-mini font-semibold uppercase text-texto-fraco"><span className="inline-flex items-center gap-1"><Icone nome="pizza" tamanho={12} /> Salgadas</span></p>
                 <div className="space-y-1">
                   {filtrados.salgadas.map((s) => (
-                    <button key={s.id} type="button" onClick={() => setSabor(s)} className="block w-full rounded-controle bg-superficie-suave px-2 py-2 text-left text-sm font-medium text-texto active:bg-orange-100">
+                    <button key={s.id} type="button" onClick={() => setSabor(s)} className="block w-full rounded-controle bg-superficie-suave px-2 py-2 text-left text-sm font-medium text-texto active:bg-destaque">
                       {s.nome}
                     </button>
                   ))}
@@ -194,7 +194,7 @@ export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { toke
                 <p className="mb-1 text-mini font-semibold uppercase text-texto-fraco"><span className="inline-flex items-center gap-1"><Icone nome="bolo" tamanho={12} /> Doces</span></p>
                 <div className="space-y-1">
                   {filtrados.doces.map((s) => (
-                    <button key={s.id} type="button" onClick={() => setSabor(s)} className="block w-full rounded-controle bg-superficie-suave px-2 py-2 text-left text-sm font-medium text-texto active:bg-orange-100">
+                    <button key={s.id} type="button" onClick={() => setSabor(s)} className="block w-full rounded-controle bg-superficie-suave px-2 py-2 text-left text-sm font-medium text-texto active:bg-destaque">
                       {s.nome}
                     </button>
                   ))}

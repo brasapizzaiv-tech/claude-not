@@ -169,7 +169,7 @@ export function EstoqueInput({
           type="button"
           onClick={addCaixa}
           disabled={disabled}
-          className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm font-medium text-orange-600 hover:bg-orange-50 disabled:opacity-60"
+          className="rounded-controle border border-borda-forte px-3 py-1.5 text-sm font-medium text-orange-600 hover:bg-destaque disabled:opacity-60"
         >
           + caixa
         </button>
@@ -180,7 +180,7 @@ export function EstoqueInput({
           title="Calculadora"
           className={`rounded-controle border px-3 py-1.5 text-base disabled:opacity-60 ${
             calc
-              ? "border-orange-500 bg-orange-50"
+              ? "border-orange-500 bg-destaque"
               : "border-borda-forte hover:bg-superficie-suave"
           }`}
         >
@@ -219,7 +219,7 @@ export function EstoqueInput({
                 t === "C"
                   ? "bg-urgente-fundo text-urgente-texto"
                   : "÷×−+".includes(t)
-                    ? "bg-orange-100 text-orange-700"
+                    ? "bg-destaque text-texto-marca-pilula"
                     : "bg-painel-cartao text-texto"
               }`}
             >

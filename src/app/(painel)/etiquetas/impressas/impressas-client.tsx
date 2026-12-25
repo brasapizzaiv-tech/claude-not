@@ -85,7 +85,7 @@ export function ImpressasClient({ rows, periodo, ini, fim }: { rows: EtImp[]; pe
           {porHora.map((n, h) => (
             <div key={h} className="flex flex-1 flex-col items-center justify-end gap-1" title={`${h}h: ${n}`}>
               {n > 0 && <span className="text-mini text-texto-suave">{n}</span>}
-              <div className="w-full rounded-t bg-orange-400" style={{ height: `${(n / max) * 100}%`, minHeight: n > 0 ? 3 : 0 }} />
+              <div className="w-full rounded-t bg-primaria" style={{ height: `${(n / max) * 100}%`, minHeight: n > 0 ? 3 : 0 }} />
               <span className="text-mini text-texto-fraco">{h}</span>
             </div>
           ))}

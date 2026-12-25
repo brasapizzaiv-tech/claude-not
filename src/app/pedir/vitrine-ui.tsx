@@ -3,6 +3,7 @@
 // Peças da Vitrine no app do cliente (/pedir): banner de destaques, folha
 // "Quer adicionar?", fila "Pra fechar com chave de ouro" e o cartão do cupom
 // dos gatilhos. Desenho do layout novo (out/2026), tudo por token.
+import { TelaCheia } from "@/components/janela";
 import { useEffect, useState } from "react";
 import { Icone } from "@/components/icone";
 import { brl, type Item, type PizzaData } from "@/components/delivery-pedido-ui";
@@ -97,8 +98,8 @@ function ItemSugerido({ i, onAdd }: { i: Item; onAdd: (i: Item) => void }) {
 /** Folha "Quer adicionar?", logo depois de escolher um produto. */
 export function SheetQuerAdicionar({ itens, onAdd, onFechar }: { itens: Item[]; onAdd: (i: Item) => void; onFechar: () => void }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={onFechar}>
-      <div className="w-full max-w-lg rounded-t-[24px] bg-painel-cartao p-5 pb-7" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Quer adicionar?">
+    <TelaCheia rotulo="Quer adicionar?" onFechar={onFechar} onClick={onFechar} className="z-40 flex items-end justify-center bg-black/40">
+      <div className="w-full max-w-lg rounded-t-[24px] bg-painel-cartao p-5 pb-7" onClick={(e) => e.stopPropagation()}>
         <div className="mb-1 flex items-center justify-between">
           <p className="font-numero text-lg font-bold text-texto">Quer adicionar?</p>
           <button type="button" onClick={onFechar} aria-label="Fechar" className="btn-icone"><Icone nome="fechar" tamanho={18} /></button>
@@ -109,7 +110,7 @@ export function SheetQuerAdicionar({ itens, onAdd, onFechar }: { itens: Item[]; 
         </div>
         <button type="button" onClick={onFechar} className="btn-secundario mt-4 w-full text-sm">Não, obrigado</button>
       </div>
-    </div>
+    </TelaCheia>
   );
 }
 

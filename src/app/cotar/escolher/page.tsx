@@ -69,7 +69,7 @@ export default async function EscolherEmpresaPage({
                 <Link
                   key={l.token}
                   href={`/cotar/${l.token}`}
-                  className="flex items-center justify-between rounded-controle border border-borda px-4 py-3 font-semibold text-texto hover:border-orange-400 hover:bg-orange-50"
+                  className="flex items-center justify-between rounded-controle border border-borda px-4 py-3 font-semibold text-texto hover:border-primaria/50 hover:bg-destaque"
                 >
                   <span className="inline-flex items-center gap-1.5"><Icone nome="empresa" tamanho={14} /> {l.empresa}</span>
                   <span className={`text-xs font-medium ${l.respondido ? "text-ok-texto" : "text-texto-fraco"}`}>

@@ -33,25 +33,11 @@ function botaoDeFechar(raiz: HTMLElement): HTMLElement | null {
   return null;
 }
 
-export function Janela({
-  onFechar,
-  rotulo,
-  fundoFecha = false,
-  camada = "z-50",
-  escuro = "bg-black/50",
-  children,
-}: {
-  /** Fechar a janela (Esc e, com fundoFecha, clique fora). */
-  onFechar?: () => void;
-  /** Nome da janela pro leitor de tela, quando não há um título visível com id. */
-  rotulo?: string;
-  fundoFecha?: boolean;
-  /** z-index (z-50 padrão; z-[60] pra janela sobre janela). */
-  camada?: string;
-  /** Escurecimento do fundo. */
-  escuro?: string;
-  children: React.ReactNode;
-}) {
+/** O comportamento de janela (Esc, foco preso, foco de volta) pra quem monta a
+ *  própria moldura. Ponha o ref na caixa da janela e tabIndex={-1} nela.
+ *  `focaCampo` desligado: o foco começa na janela, não no primeiro campo (não
+ *  abre o teclado do celular, e os atalhos de letra do caixa seguem valendo). */
+export function useJanela(onFechar?: () => void, focaCampo = true) {
   const ref = useRef<HTMLDivElement>(null);
   const fecharRef = useRef(onFechar);
   useEffect(() => { fecharRef.current = onFechar; }, [onFechar]);
@@ -64,7 +50,7 @@ export function Janela({
     // Foco no primeiro campo (ou na própria janela), sem roubar se já há foco dentro.
     const t = setTimeout(() => {
       if (el.contains(document.activeElement)) return;
-      const campo = el.querySelector<HTMLElement>("input:not([disabled]):not([type=hidden]), select, textarea") ?? el;
+      const campo = (focaCampo && el.querySelector<HTMLElement>("input:not([disabled]):not([type=hidden]), select, textarea")) || el;
       campo.focus({ preventScroll: true });
     }, 0);
 
@@ -94,10 +80,33 @@ export function Janela({
       if (i >= 0) pilha.splice(i, 1);
       if (antes && document.contains(antes)) antes.focus({ preventScroll: true });
     };
-  }, []);
+  }, [focaCampo]);
+  return ref;
+}
+
+export function Janela({
+  onFechar,
+  rotulo,
+  fundoFecha = false,
+  camada = "z-50",
+  escuro = "bg-black/50",
+  children,
+}: {
+  /** Fechar a janela (Esc e, com fundoFecha, clique fora). */
+  onFechar?: () => void;
+  /** Nome da janela pro leitor de tela, quando não há um título visível com id. */
+  rotulo?: string;
+  fundoFecha?: boolean;
+  /** z-index (z-50 padrão; z-[60] pra janela sobre janela). */
+  camada?: string;
+  /** Escurecimento do fundo. */
+  escuro?: string;
+  children: React.ReactNode;
+}) {
+  const ref = useJanela(onFechar);
 
   const foraFecha = (e: React.MouseEvent) => {
-    if (fundoFecha && e.target === e.currentTarget) fecharRef.current?.();
+    if (fundoFecha && e.target === e.currentTarget) onFechar?.();
   };
 
   return (
@@ -107,6 +116,27 @@ export function Janela({
           {children}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Janela que ocupa a tela toda (app do garçom, do entregador e da equipe) ou que
+ *  tem moldura própria. Mesmo Esc e mesmo foco preso da <Janela>; a aparência é
+ *  de quem usa, por className. */
+export function TelaCheia({ onFechar, rotulo, rotuladaPor, className = "", style, onClick, children }: {
+  onFechar?: () => void;
+  rotulo?: string;
+  /** id do título visível, no lugar do rotulo. */
+  rotuladaPor?: string;
+  className?: string;
+  style?: React.CSSProperties;
+  onClick?: React.MouseEventHandler<HTMLDivElement>;
+  children: React.ReactNode;
+}) {
+  const ref = useJanela(onFechar, false);
+  return (
+    <div ref={ref} role="dialog" aria-modal="true" aria-label={rotulo} aria-labelledby={rotuladaPor} tabIndex={-1} className={`fixed inset-0 ${className}`} style={style} onClick={onClick}>
+      {children}
     </div>
   );
 }

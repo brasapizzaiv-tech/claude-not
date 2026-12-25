@@ -280,9 +280,9 @@ export function CardapioApp({
                         key={s.id}
                         type="button"
                         onClick={() => addItem(g, s.nome)}
-                        className={`flex w-full flex-col items-start gap-0.5 rounded-cartao border px-3 py-2 text-left ${recente ? "border-aviso-texto/40 bg-aviso-fundo" : "border-orange-200 bg-orange-50"}`}
+                        className={`flex w-full flex-col items-start gap-0.5 rounded-cartao border px-3 py-2 text-left ${recente ? "border-aviso-texto/40 bg-aviso-fundo" : "border-primaria/50 bg-destaque"}`}
                       >
-                        <span className={`text-base font-medium ${recente ? "text-aviso-texto" : "text-orange-900"}`}>+ {s.nome}</span>
+                        <span className={`text-base font-medium ${recente ? "text-aviso-texto" : "text-texto-marca-pilula"}`}>+ {s.nome}</span>
                         <span className={`text-xs leading-tight ${recente ? "text-aviso-texto" : "text-texto-suave"}`}>{rotuloEstat(e)}</span>
                       </button>
                     );

@@ -569,7 +569,7 @@ export function CotarPreencher({
           </div>
         )}
         {!fechada && respostasAte && (
-          <div className="mt-4 rounded-controle bg-orange-50 px-4 py-3 text-sm text-orange-800">
+          <div className="mt-4 rounded-controle bg-destaque px-4 py-3 text-sm text-texto-marca-pilula">
             <Icone nome="relogio" tamanho={15} className="mr-1.5" />
             Responda até <b>{textoPrazo(respostasAte)}</b>{textoFalta(respostasAte) ? ` (${textoFalta(respostasAte)})` : ""}. Depois disso o link fecha.
           </div>
@@ -922,7 +922,7 @@ export function CotarPreencher({
 
           {/* Outros itens da cotação que ele ainda não fornece */}
           {!fechada && outrosDisponiveis.length > 0 && (
-            <div className="rounded-cartao border border-dashed border-orange-300 bg-orange-50/40 p-4">
+            <div className="rounded-cartao border border-dashed border-primaria/50 bg-destaque p-4">
               <h2 className="text-sm font-semibold text-texto">
                 Outros itens pedidos nesta cotação
               </h2>
@@ -954,7 +954,7 @@ export function CotarPreencher({
                     <button
                       type="button"
                       onClick={() => incluirOutro(o.produto_id)}
-                      className="shrink-0 rounded-controle border border-orange-400 px-3 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-100"
+                      className="shrink-0 rounded-controle border border-primaria/50 px-3 py-1.5 text-xs font-medium text-texto-marca-pilula hover:bg-destaque"
                     >
                       + Tenho / Cotar
                     </button>

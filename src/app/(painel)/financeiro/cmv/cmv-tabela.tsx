@@ -426,7 +426,7 @@ export function CmvTabela({
                             title="Valor de compras (R$) da semana — edite para corrigir quando algo cair fora."
                             className={`w-24 rounded border px-2 py-1 text-right text-sm bg-painel-cartao ${
                               comprasManualNow
-                                ? "border-orange-400 bg-orange-50/60"
+                                ? "border-primaria/50 bg-destaque"
                                 : "border-borda-forte bg-painel-cartao "
                             }`}
                           />

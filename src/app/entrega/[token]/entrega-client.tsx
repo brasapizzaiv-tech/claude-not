@@ -1,5 +1,6 @@
 "use client";
 
+import { TelaCheia } from "@/components/janela";
 import { Icone, type NomeIcone } from "@/components/icone";
 import { dinheiroOuZero } from "@/lib/dinheiro";
 
@@ -443,7 +444,7 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
             {gpsErro && <p role="alert" className="mt-2 text-sm text-urgente-texto">{gpsErro}</p>}
           </div>
           {avisoGps && (
-            <div role="dialog" aria-modal="true" aria-labelledby="aviso-gps-titulo" className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}>
+            <TelaCheia rotuladaPor="aviso-gps-titulo" onFechar={() => { setAvisoGps(false); ligarGps(false); }} className="z-50 flex items-end justify-center overflow-y-auto bg-black/60 p-4 sm:items-center" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}>
               <div className="w-full max-w-md rounded-cartao bg-painel-cartao p-5">
                 <div id="aviso-gps-titulo" className="mb-2 flex items-center gap-2 text-lg font-bold"><Icone nome="local" tamanho={18} /> Sua localização</div>
                 <p className="text-sm text-texto">
@@ -460,7 +461,7 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
                   <button onClick={aceitarAvisoGps} className="btn-principal">Aceitar e ligar</button>
                 </div>
               </div>
-            </div>
+            </TelaCheia>
           )}
           <div className="grid grid-cols-2 gap-2 text-sm">
             <div className="rounded-cartao bg-painel-cartao p-3"><div className="text-xs text-texto-fraco">Modo</div><div className="font-bold">{nativo ? "App (2º plano)" : "Navegador"} · {GPS_INTERVALO_MS / 1000} s</div></div>
@@ -546,7 +547,7 @@ function ModalEntregue({ p, proc, onFechar, onOk, conferir }: {
   }
   const fechar = () => { if (!conferindo) onFechar(); };
   return (
-    <div className="fixed inset-0 z-20 flex items-end bg-black/70" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }} onClick={fechar}>
+    <TelaCheia rotulo={`Entreguei #${p.numero}`} onFechar={fechar} onClick={fechar} className="z-20 flex items-end bg-black/70" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <div className="max-h-full w-full overflow-y-auto rounded-t-cartao bg-painel-cartao p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mb-1 text-lg font-bold">Entreguei #{p.numero} · {p.nome}</div>
         <div className="mb-3 text-sm text-texto-suave">Total {brl(p.total)}{p.pago ? " · já estava pago" : p.cupom ? ` · cupom ${p.cupom} · ${p.cobrar > 0 ? `receber ${brl(p.cobrar)}` : "nada a receber"}` : ""}</div>
@@ -595,7 +596,7 @@ function ModalEntregue({ p, proc, onFechar, onOk, conferir }: {
         )}
         <button onClick={fechar} disabled={conferindo} className="btn-mini mt-2 w-full">Cancelar</button>
       </div>
-    </div>
+    </TelaCheia>
   );
 }
 
@@ -632,7 +633,7 @@ function ModalScan({ onFechar, onLido, refManual, setRefManual }: { onFechar: ()
     );
   }
   return (
-    <div className="fixed inset-0 z-20 flex flex-col bg-black" style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+    <TelaCheia rotulo="Ler o QR do cupom" onFechar={onFechar} className="z-20 flex flex-col bg-black" style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <div className="flex items-center justify-between p-3 text-white"><span className="font-bold">Ler o QR do cupom</span><button onClick={onFechar} className="min-h-11 rounded-controle bg-superficie-suave px-3">Fechar</button></div>
       <div className="flex flex-1 items-center justify-center p-6">
         <div className="max-w-sm rounded-cartao bg-painel-cartao p-5 text-texto">
@@ -643,6 +644,6 @@ function ModalScan({ onFechar, onLido, refManual, setRefManual }: { onFechar: ()
         </div>
       </div>
       <div className="p-3">{digitar}</div>
-    </div>
+    </TelaCheia>
   );
 }

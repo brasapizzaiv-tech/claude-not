@@ -2,6 +2,7 @@
 
 import { useNomeEmpresa } from "@/components/nome-empresa";
 import { Icone } from "@/components/icone";
+import { Janela } from "@/components/janela";
 import { avisar, confirmar } from "@/components/dialogo";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -992,7 +993,7 @@ export function CompararClient({
                                 aria-label={`Quantidade de ${p.nome} com ${f.nome}`}
                                 className={`w-14 rounded border px-1 py-0.5 text-right text-sm ${
                                   (divisao[p.produto_id]?.[f.id] ?? 0) > 0
-                                    ? "border-orange-500 bg-orange-50 text-orange-700"
+                                    ? "border-orange-500 bg-destaque text-texto-marca-pilula"
                                     : "border-borda-forte bg-painel-cartao"
                                 }`}
                               />
@@ -1159,24 +1160,23 @@ export function CompararClient({
       </p>
 
       {fotoAberta && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-          onClick={() => setFotoAberta(null)}
-        >
+        <Janela rotulo="Foto do produto" fundoFecha onFechar={() => setFotoAberta(null)} escuro="bg-black/80">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={fotoAberta}
+            onClick={() => setFotoAberta(null)}
             alt="Foto do produto"
             className="max-h-[90vh] max-w-full rounded-controle object-contain"
           />
           <button
             type="button"
-            className="absolute right-4 top-4 text-4xl leading-none text-white/90 hover:text-white"
+            className="btn-icone fixed right-4 top-4"
             aria-label="Fechar"
+            onClick={() => setFotoAberta(null)}
           >
-            ×
+            <Icone nome="fechar" tamanho={18} />
           </button>
-        </div>
+        </Janela>
       )}
     </div>
   );

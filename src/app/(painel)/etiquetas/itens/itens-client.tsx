@@ -112,7 +112,7 @@ export function ItensClient({ categorias, itens }: { categorias: CatRow[]; itens
       </details>
 
       {/* Novo item */}
-      <div className="rounded-cartao border border-orange-200 bg-orange-50/40 p-4">
+      <div className="rounded-cartao border border-primaria/50 bg-destaque p-4">
         <p className="mb-2 font-semibold text-texto">＋ Novo item</p>
         <div className="grid gap-2 sm:grid-cols-[2fr_1.5fr_repeat(3,minmax(0,1fr))_auto]">
           <input aria-label="Nome (ex.: Base Feijão)" value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} placeholder="Nome (ex.: Base Feijão)" className={input} />

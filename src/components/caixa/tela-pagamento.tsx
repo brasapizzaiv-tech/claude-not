@@ -15,6 +15,7 @@
 // Fica sempre montada pelo dono (prop `aberta`): os pagamentos lançados não
 // somem ao voltar pra conta, e sair da página com cartão aprovado manda ele pra
 // "Recebido sem conta" em vez de perder (BUG-001).
+import { TelaCheia } from "@/components/janela";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { dinheiroOuZero } from "@/lib/dinheiro";
 import { PainelPagamentos, type ColabMini, type Pagamento } from "@/app/(painel)/salao/caixa/pagamentos";
@@ -443,7 +444,7 @@ export function TelaPagamento({
     || pagos.some((x) => !!x.tef?.idAgente || ["saldo", "equipe"].includes(tipo(x.forma)) || naoEntraNoCaixa(tipo(x.forma)));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Pagamento">
+    <TelaCheia rotulo="Pagamento" onFechar={() => { if (!pinpadOcupado && !proc) { setMsg(null); aoVoltar(); } }} className="z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-3 sm:p-6">
       <div className="w-full max-w-3xl rounded-cartao bg-painel-cartao">
         <div className="flex items-center justify-between gap-3 border-b border-borda px-4 py-3">
           <div className="min-w-0">
@@ -656,6 +657,6 @@ export function TelaPagamento({
           )}
         </div>
       </div>
-    </div>
+    </TelaCheia>
   );
 }

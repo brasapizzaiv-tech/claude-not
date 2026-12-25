@@ -10,7 +10,7 @@ import { nomesDosSabores } from "@/lib/pizza-sabores";
 import { bordasDoTamanho } from "@/lib/pizza-borda";
 import { Icone } from "@/components/icone";
 import { precoComEtapas, problemaDasEscolhas } from "@/lib/combo-preco";
-import { Janela } from "@/components/janela";
+import { Janela, TelaCheia } from "@/components/janela";
 
 // combo (migration 0263): item com etapas; a_partir = menor preço possível (o card mostra "a partir de").
 export type Item = { id: string; nome: string; categoria: string; preco: number; preco_antigo?: number | null; foto_url?: string | null; descricao?: string | null; combo?: boolean; a_partir?: number | null };
@@ -185,11 +185,8 @@ export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial
   const redondo = "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl font-bold";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/50 sm:items-center sm:p-4" onClick={onClose}>
+    <TelaCheia rotulo="Montar pizza" onFechar={onClose} onClick={onClose} className="z-50 flex items-stretch justify-center bg-black/50 sm:items-center sm:p-4">
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Montar pizza"
         className="area-segura flex h-full w-full max-w-lg flex-col bg-painel-fundo text-texto sm:h-[90vh] sm:rounded-cartao sm:pb-0 sm:pt-0"
         onClick={(e) => e.stopPropagation()}
       >
@@ -337,7 +334,7 @@ export function PizzaModal({ pizza, onClose, onAdd, tamanhoInicial, saborInicial
           </div>
         </div>
       </div>
-    </div>
+    </TelaCheia>
   );
 }
 

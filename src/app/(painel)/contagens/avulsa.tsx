@@ -48,7 +48,7 @@ export function AvulsaForm({
     return (
       <button
         onClick={() => setAberto(true)}
-        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50"
+        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque"
       >
         <Icone nome="rapido" tamanho={15} className="mr-1.5" /> Contagem avulsa
       </button>

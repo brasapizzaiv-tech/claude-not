@@ -186,7 +186,7 @@ function AgendamentoForm({
         await salvarAgendamento(fd);
         onClose();
       }}
-      className="mb-6 space-y-4 rounded-cartao border border-orange-200 bg-orange-50/40 p-5"
+      className="mb-6 space-y-4 rounded-cartao border border-primaria/50 bg-destaque p-5"
     >
       {editar && <input type="hidden" name="id" value={editar.id} />}
       <p className="text-sm font-semibold text-texto-suave">

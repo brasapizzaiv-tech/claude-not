@@ -1,5 +1,6 @@
 "use client";
 
+import { TelaCheia } from "@/components/janela";
 import { Icone } from "@/components/icone";
 import { avisar, perguntar } from "@/components/dialogo";
 import { fmtKg, lerPesoKg } from "@/lib/peso-kg";
@@ -433,7 +434,7 @@ export function GarcomPedido({
 
       {/* Carrinho */}
       {cartOpen && (
-        <div className="area-segura fixed inset-0 z-50 flex flex-col bg-painel-fundo">
+        <TelaCheia rotulo="Carrinho" onFechar={() => setCartOpen(false)} className="area-segura z-50 flex flex-col bg-painel-fundo">
           <div className="flex items-center justify-between border-b border-borda p-3">
             <span className="text-lg font-bold">Carrinho · {mesa}</span>
             <button aria-label="Fechar" onClick={() => setCartOpen(false)} className="btn-icone">✕</button>
@@ -502,12 +503,12 @@ export function GarcomPedido({
               {proc ? "Lançando..." : "✓ Lançar pedido"}
             </button>
           </div>
-        </div>
+        </TelaCheia>
       )}
 
       {/* Conta / histórico do que foi lançado */}
       {contaOpen && (
-        <div className="area-segura fixed inset-0 z-[65] flex flex-col bg-painel-fundo">
+        <TelaCheia rotulo="Conta da mesa" onFechar={() => setContaOpen(false)} className="area-segura z-[65] flex flex-col bg-painel-fundo">
           <div className="flex items-center justify-between border-b border-borda p-3">
             <span className="text-lg font-bold">Conta · {mesa}</span>
             <button aria-label="Fechar" onClick={() => setContaOpen(false)} className="btn-icone">✕</button>
@@ -589,12 +590,12 @@ export function GarcomPedido({
             <span className="font-medium text-texto-suave">Total da mesa</span>
             <span className="font-bold text-ok-texto">{brl(totalMesa)}</span>
           </div>
-        </div>
+        </TelaCheia>
       )}
 
       {/* Trocar mesa: mover a comanda para outra mesa */}
       {trocaOpen && (
-        <div className="area-segura fixed inset-0 z-[65] flex flex-col bg-painel-fundo">
+        <TelaCheia rotulo="Trocar mesa" onFechar={() => setTrocaOpen(false)} className="area-segura z-[65] flex flex-col bg-painel-fundo">
           <div className="flex items-center justify-between border-b border-borda p-3">
             <span className="text-lg font-bold">Trocar mesa</span>
             <button aria-label="Fechar" onClick={() => setTrocaOpen(false)} className="btn-icone">✕</button>
@@ -646,12 +647,12 @@ export function GarcomPedido({
               </button>
             </div>
           )}
-        </div>
+        </TelaCheia>
       )}
 
       {/* Observação / atenção da mesa */}
       {obsOpen && (
-        <div className="area-segura fixed inset-0 z-[65] flex flex-col bg-painel-fundo">
+        <TelaCheia rotulo={obsTipo === "atencao" ? "Atenção na mesa" : "Observação da mesa"} onFechar={() => setObsOpen(false)} className="area-segura z-[65] flex flex-col bg-painel-fundo">
           <div className="flex items-center justify-between border-b border-borda p-3">
             <span className="text-lg font-bold">{obsTipo === "atencao" ? "Atenção na mesa" : "Observação da mesa"}</span>
             <button aria-label="Fechar" onClick={() => setObsOpen(false)} className="btn-icone">✕</button>
@@ -706,7 +707,7 @@ export function GarcomPedido({
               {proc ? "Salvando..." : obsTipo === "atencao" ? "Marcar atenção" : "Salvar observação"}
             </button>
           </div>
-        </div>
+        </TelaCheia>
       )}
 
       {/* Montador de pizza / combos (compartilhados com o delivery) */}

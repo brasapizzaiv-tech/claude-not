@@ -47,7 +47,7 @@ export function GarcomAvulso() {
       <button
         type="button"
         onClick={abrir}
-        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50"
+        className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque"
       >
         <span className="inline-flex items-center gap-1.5"><Icone nome="garcom" tamanho={14} /> Garçom avulso</span>
       </button>

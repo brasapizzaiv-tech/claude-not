@@ -472,7 +472,7 @@ export function EditorCardapio({
                       onClick={() => irPara(v)}
                       className={`flex w-full items-center justify-between gap-2 rounded-controle px-2 py-1.5 text-left text-xs ${
                         v === dia
-                          ? "bg-orange-50"
+                          ? "bg-destaque"
                           : "hover:bg-superficie-suave "
                       }`}
                     >
@@ -688,7 +688,7 @@ function BlocoItens({
         {novoItem && (
           <button
             onClick={() => add(busca)}
-            className="rounded-full border border-dashed border-orange-400 px-2.5 py-1 text-xs font-medium text-orange-600 hover:bg-orange-50"
+            className="rounded-full border border-dashed border-primaria/50 px-2.5 py-1 text-xs font-medium text-orange-600 hover:bg-destaque"
           >
             + criar “{busca.trim()}”
           </button>
@@ -698,7 +698,7 @@ function BlocoItens({
             key={i.id}
             onClick={() => add(i.nome)}
             title={i.usos > 0 ? `usado ${i.usos}x` : "ainda não usado"}
-            className="rounded-full border border-borda px-2.5 py-1 text-xs text-texto-suave hover:border-orange-400 hover:text-orange-600"
+            className="rounded-full border border-borda px-2.5 py-1 text-xs text-texto-suave hover:border-primaria/50 hover:text-orange-600"
           >
             {i.nome}
           </button>

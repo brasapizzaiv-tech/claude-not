@@ -1,5 +1,6 @@
 "use client";
 import { Icone } from "@/components/icone";
+import { QuadroJanela } from "@/components/janela";
 import { avisar, perguntar } from "@/components/dialogo";
 import { lerPesoKg } from "@/lib/peso-kg";
 
@@ -170,7 +171,7 @@ export function LancarItens({
               key={i.id}
               onClick={() => add(i)}
               disabled={p && addId === i.id}
-              className="flex flex-col justify-between cartao p-2.5 text-left hover:border-orange-300 hover:bg-orange-50 disabled:opacity-50"
+              className="flex flex-col justify-between cartao p-2.5 text-left hover:border-primaria/50 hover:bg-destaque disabled:opacity-50"
             >
               <span className="text-sm font-medium leading-tight text-texto">
                 {i.nome}
@@ -268,19 +269,18 @@ function MontarCombo({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
-      <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-cartao bg-painel-cartao sm:rounded-cartao">
-        <div className="flex items-center justify-between border-b border-borda p-4">
-          <div>
-            <p className="font-bold text-texto">{item.nome}</p>
-            <p className="text-xs text-texto-suave">Base {brl(Number(item.preco))}</p>
-          </div>
-          <button aria-label="Fechar" onClick={onFechar} className="btn-icone">
-            ×
+    <QuadroJanela
+      titulo={item.nome}
+      sobre={`Base ${brl(Number(item.preco))}`}
+      onFechar={onFechar}
+      rodape={<>
+          <span className="mr-auto self-center font-numero text-xl font-bold text-texto">{brl(total)}</span>
+          <button type="button" onClick={confirmar} disabled={p || faltaMin} className="btn-principal">
+            {faltaMin ? "Escolha as opções" : "Adicionar"}
           </button>
-        </div>
-
-        <div className="space-y-4 overflow-y-auto p-4">
+      </>}
+    >
+        <div className="space-y-4">
           {grupos.map((g) => {
             const escolhidas = sel[g.id]?.length ?? 0;
             const okMin = escolhidas >= g.min;
@@ -303,7 +303,7 @@ function MontarCombo({
                           key={o.id}
                           className={`flex items-center justify-between rounded-controle border px-2 py-1 text-xs ${
                             n > 0
-                              ? "border-orange-500 bg-orange-50"
+                              ? "border-orange-500 bg-destaque"
                               : "border-borda"
                           }`}
                         >
@@ -315,7 +315,7 @@ function MontarCombo({
                             <button aria-label="Menos um"
                               onClick={() => dec(g, o.id)}
                               disabled={n === 0}
-                              className="h-6 w-6 rounded bg-superficie-suave text-texto-suave disabled:opacity-30"
+                              className="btn-icone"
                             >
                               −
                             </button>
@@ -323,7 +323,7 @@ function MontarCombo({
                             <button aria-label="Mais um"
                               onClick={() => inc(g, o.id)}
                               disabled={cheio}
-                              className="h-6 w-6 rounded bg-orange-500 text-marca-sobre-primaria disabled:opacity-30"
+                              className="btn-icone"
                             >
                               +
                             </button>
@@ -336,9 +336,9 @@ function MontarCombo({
                       <button
                         key={o.id}
                         onClick={() => toggle(g, o.id)}
-                        className={`flex items-center justify-between rounded-controle border px-2.5 py-1.5 text-left text-xs ${
+                        className={`flex min-h-11 items-center justify-between rounded-controle border px-2.5 py-1.5 text-left text-xs ${
                           on
-                            ? "border-orange-500 bg-orange-50 text-orange-700"
+                            ? "border-orange-500 bg-destaque text-texto-marca-pilula"
                             : "border-borda text-texto-suave "
                         }`}
                       >
@@ -355,19 +355,7 @@ function MontarCombo({
             );
           })}
         </div>
-
-        <div className="flex items-center justify-between border-t border-borda p-4">
-          <span className="text-lg font-bold text-texto">{brl(total)}</span>
-          <button
-            onClick={confirmar}
-            disabled={p || faltaMin}
-            className="btn-principal min-h-11 px-5 text-sm"
-          >
-            {faltaMin ? "Escolha as opções" : "Adicionar"}
-          </button>
-        </div>
-      </div>
-    </div>
+    </QuadroJanela>
   );
 }
 

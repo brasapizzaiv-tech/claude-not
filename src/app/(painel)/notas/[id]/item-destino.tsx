@@ -50,7 +50,7 @@ export function ItemDestino({
         disabled={salvando}
         aria-label="Pra quem é este item"
         title="Item que não é da casa sai do estoque e do CMV"
-        className={`${campo} ${d ? "border-orange-400 bg-orange-50/60" : ""}`}
+        className={`${campo} ${d ? "border-primaria/50 bg-destaque" : ""}`}
       >
         <option value="">Pra casa (estoque)</option>
         <option value="socios">Pra Ana e Rafa</option>

@@ -59,7 +59,7 @@ export function UploadVendas() {
 
   return (
     <div>
-      <label className="inline-flex cursor-pointer items-center gap-2 rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50">
+      <label className="inline-flex cursor-pointer items-center gap-2 rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque">
         {processando ? "Importando..." : "Atualizar (importar relatório)"}
         <input
           type="file"

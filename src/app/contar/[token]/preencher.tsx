@@ -538,7 +538,7 @@ export function PreencherClient({
               <button
                 type="button"
                 onClick={() => filtrarFaltam(true)}
-                className={`rounded-full px-3 py-1.5 text-sm font-semibold ${soFaltam ? "bg-orange-500 text-marca-sobre-primaria" : "bg-painel-cartao text-orange-600 ring-1 ring-orange-300"}`}
+                className={`rounded-full px-3 py-1.5 text-sm font-semibold ${soFaltam ? "bg-orange-500 text-marca-sobre-primaria" : "bg-painel-cartao text-orange-600 ring-1 ring-primaria/50"}`}
               >
                 Faltam ({faltamAgora})
               </button>
@@ -637,7 +637,7 @@ export function PreencherClient({
                     {extras.map((p) => {
                       const feito = foiPreenchido(p.id);
                       return (
-                        <div key={p.id} className={`rounded-controle border bg-painel-cartao p-3 ${feito ? "border-ok-texto/40" : "border-orange-200"}`}>
+                        <div key={p.id} className={`rounded-controle border bg-painel-cartao p-3 ${feito ? "border-ok-texto/40" : "border-primaria/50"}`}>
                           <div className="mb-2 flex items-start justify-between gap-2">
                             <div className="font-medium text-texto">
                               {feito && <span role="status" className="mr-1 text-ok-texto">✓</span>}
@@ -693,7 +693,7 @@ export function PreencherClient({
                     {addResultados.length > 0 && (
                       <div className="mt-2 space-y-1">
                         {addResultados.map((p) => (
-                          <button key={p.id} onClick={() => adicionarExtra(p)} className="flex w-full items-center justify-between rounded-controle border border-borda px-3 py-2 text-left text-sm hover:bg-orange-50">
+                          <button key={p.id} onClick={() => adicionarExtra(p)} className="flex w-full items-center justify-between rounded-controle border border-borda px-3 py-2 text-left text-sm hover:bg-destaque">
                             <span>{p.nome} <span className="text-xs text-texto-fraco">({p.unidade})</span></span>
                             <span className="text-xs text-texto-fraco">{p.categoria}</span>
                           </button>

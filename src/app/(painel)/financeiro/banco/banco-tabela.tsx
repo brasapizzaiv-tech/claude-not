@@ -490,7 +490,7 @@ export function BancoTabela({
                       </td>
                     </tr>
                     {aberto && !conciliado && (
-                      <tr className="bg-orange-50/40">
+                      <tr className="bg-destaque">
                         <td colSpan={6} className="px-4 py-3">
                           <div className="grid gap-4 sm:grid-cols-2">
                             {/* Gerar novo */}
@@ -524,7 +524,7 @@ export function BancoTabela({
                                   ＋ dividir em várias categorias (fatura do cartão, compra grande)
                                 </button>
                               ) : (
-                                <div className="mt-3 space-y-2 rounded-controle border border-orange-300 p-2">
+                                <div className="mt-3 space-y-2 rounded-controle border border-primaria/50 p-2">
                                   <p className="text-mini font-semibold text-texto-suave">
                                     Dividir {moeda(Math.abs(Number(t.valor)))} entre categorias
                                   </p>

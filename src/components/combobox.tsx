@@ -114,7 +114,7 @@ export function Combobox({
                 onMouseEnter={() => setHi(i)}
                 className={`block w-full px-3 py-2 text-left ${
                   i === hi
-                    ? "bg-orange-50 text-orange-700"
+                    ? "bg-destaque text-texto-marca-pilula"
                     : "text-texto"
                 } ${o.value === value ? "font-semibold" : ""}`}
               >

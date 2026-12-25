@@ -1,5 +1,6 @@
 "use client";
 
+import { TelaCheia } from "@/components/janela";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
@@ -163,11 +164,11 @@ export function EntregasDoDia({
     );
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="entregas-titulo"
-      className="fixed inset-0 z-50 overflow-y-auto bg-painel-fundo"
+    // Obrigatória: o Esc não pula a conferência; com um pedido aberto, volta pra lista.
+    <TelaCheia
+      rotuladaPor="entregas-titulo"
+      onFechar={() => { if (pedidoConf) setConferindo(null); else if (!obrigatoria) setAberto(false); }}
+      className="z-50 overflow-y-auto bg-painel-fundo"
       style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       <div className="mx-auto max-w-md p-4 pb-10">
@@ -222,6 +223,6 @@ export function EntregasDoDia({
 
         {erro && <p role="alert" className="mt-3 rounded-controle bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">{erro}</p>}
       </div>
-    </div>
+    </TelaCheia>
   );
 }

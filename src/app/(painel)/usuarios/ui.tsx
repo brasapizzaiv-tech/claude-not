@@ -244,7 +244,7 @@ export function UsuarioLinha({
           <p className="font-medium text-texto">
             {usuario.nome}{" "}
             {usuario.dono && (
-              <span className="ml-1 rounded bg-orange-100 px-1.5 py-0.5 text-mini font-semibold text-orange-700">
+              <span className="ml-1 rounded bg-destaque px-1.5 py-0.5 text-mini font-semibold text-texto-marca-pilula">
                 DONO
               </span>
             )}

@@ -84,7 +84,7 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 const inputCls =
   "w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2.5 text-sm text-texto focus:border-orange-500";
 const itemBtn =
-  "rounded-controle border border-borda-forte bg-painel-cartao px-3 py-3 text-left text-sm font-semibold text-texto hover:border-orange-500 hover:bg-orange-50";
+  "rounded-controle border border-borda-forte bg-painel-cartao px-3 py-3 text-left text-sm font-semibold text-texto hover:border-orange-500 hover:bg-destaque";
 
 export function SeletorItem({
   itens,
@@ -114,7 +114,7 @@ export function SeletorItem({
   const sel = itens.find((i) => i.id === value);
   if (sel) {
     return (
-      <div className="flex items-center justify-between rounded-controle border-2 border-orange-500 bg-orange-50 px-3 py-2.5">
+      <div className="flex items-center justify-between rounded-controle border-2 border-orange-500 bg-destaque px-3 py-2.5">
         <div className="min-w-0">
           <div className="truncate font-bold text-texto">{sel.nome}</div>
           <div className="text-xs text-texto-fraco">{categorias.find((c) => c.id === sel.categoria_id)?.nome ?? "Sem categoria"}</div>
@@ -174,14 +174,14 @@ export function SeletorItem({
               <button key={i.id} type="button" onClick={() => onChange(i.id)} className={itemBtn}>{i.nome}</button>
             ))}
             {onNovo && !novo && (
-              <button type="button" onClick={() => setNovo(true)} className="rounded-controle border-2 border-dashed border-orange-400 px-3 py-3 text-sm font-semibold text-orange-600">
+              <button type="button" onClick={() => setNovo(true)} className="rounded-controle border-2 border-dashed border-primaria/50 px-3 py-3 text-sm font-semibold text-orange-600">
                 ＋ Novo item
               </button>
             )}
           </div>
           {daCat.length === 0 && !novo && <p className="text-center text-xs text-texto-fraco">Nenhum item nesta categoria ainda.</p>}
           {novo && (
-            <div className="space-y-2 rounded-controle border border-orange-300 bg-orange-50/50 p-3">
+            <div className="space-y-2 rounded-controle border border-primaria/50 bg-destaque p-3">
               <p className="text-xs font-semibold text-texto-suave">Novo item em {catNome}</p>
               <input aria-label="Nome (ex.: Base Feijão)" value={nNome} onChange={(e) => setNNome(e.target.value)} placeholder="Nome (ex.: Base Feijão)" className={inputCls} autoFocus />
               <div className="grid grid-cols-3 gap-2">

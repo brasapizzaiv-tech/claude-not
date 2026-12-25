@@ -48,7 +48,7 @@ function GerarLink({ id, small }: { id: string; small?: boolean }) {
       <Enviar
         className={
           small
-            ? "rounded border border-orange-500 px-2 py-1 text-xs font-medium text-orange-600 hover:bg-orange-50"
+            ? "rounded border border-orange-500 px-2 py-1 text-xs font-medium text-orange-600 hover:bg-destaque"
             : "w-full rounded-controle bg-orange-500 px-3 py-1.5 text-sm font-medium text-marca-sobre-primaria hover:brightness-105"
         }
       >
@@ -91,15 +91,15 @@ function CodigoApp({ c, link }: { c: Colaborador; link: string }) {
         QR
       </button>
       {aberto && (
-        <span className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setAberto(false)}>
-          <span className="rounded-cartao bg-painel-cartao p-4 text-center text-texto" onClick={(e) => e.stopPropagation()}>
+        <Janela rotulo={`QR do app de ${c.nome}`} fundoFecha onFechar={() => setAberto(false)}>
+          <span className="cartao p-4 text-center text-texto">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {qr ? <img src={qr} alt={`QR do app de ${c.nome}`} width={220} height={220} /> : <span className="block h-[220px] w-[220px]" />}
             <span className="mt-2 block text-sm font-semibold">{c.nome}</span>
             <span className="block text-xs text-texto-fraco">No app Motelli Equipe: “Ler QR code”{cod ? ` — ou o código ${codigoFmt(cod)}` : ""}</span>
             <button type="button" onClick={() => setAberto(false)} className="btn-secundario mt-3">Fechar</button>
           </span>
-        </span>
+        </Janela>
       )}
     </span>
   );
@@ -359,7 +359,7 @@ export function ColaboradoresClient({ rows, setoresChecklist = [], horarios = []
           <GarcomAvulso />
           <button
             onClick={() => setVerLinks((v) => !v)}
-            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50"
+            className="rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque"
           >
             <span className="inline-flex items-center gap-1.5"><Icone nome="celular" tamanho={14} /> Enviar app</span>
           </button>

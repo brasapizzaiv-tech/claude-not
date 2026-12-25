@@ -422,7 +422,7 @@ function CartaoReserva({
           </span>
         )}
         {r.mesa && (
-          <span className="rounded-full border border-orange-400 px-2 py-0.5 text-mini font-medium text-orange-600">
+          <span className="rounded-full border border-primaria/50 px-2 py-0.5 text-mini font-medium text-orange-600">
             {rotuloMesa(r.mesa).toLowerCase()}
           </span>
         )}
@@ -531,7 +531,7 @@ function FormReserva({
   const set = (k: string, v: string) => setD((s) => ({ ...s, [k]: v }));
 
   return (
-    <div className={`${cartao} border-orange-300`}>
+    <div className={`${cartao} border-primaria/50`}>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className={rotulo}>Nome</label>

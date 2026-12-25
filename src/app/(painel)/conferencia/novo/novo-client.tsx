@@ -142,7 +142,7 @@ export function NovoPedidoClient({
               <button
                 key={p.id}
                 onClick={() => adicionar(p)}
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-orange-50"
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-destaque"
               >
                 <span className="text-texto">{p.nome}</span>
                 <span className="text-xs text-texto-fraco">{p.unidade}</span>

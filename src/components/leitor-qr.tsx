@@ -1,5 +1,6 @@
 "use client";
 
+import { TelaCheia } from "@/components/janela";
 import { Icone } from "@/components/icone";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -183,7 +184,7 @@ export function LeitorQr({
 
   const textoAviso = aviso ?? avisoFoto;
   return (
-    <div className="area-segura fixed inset-0 z-[70] flex flex-col bg-black text-white">
+    <TelaCheia rotulo={titulo} onFechar={fechar} className="area-segura z-[70] flex flex-col bg-black text-white">
       <div className="flex items-center justify-between p-3">
         {voltar ?? (
           <button onClick={fechar} className="btn-mini">← Voltar</button>
@@ -226,6 +227,6 @@ export function LeitorQr({
       </div>
       <div className="flex-1 overflow-y-auto px-3 pb-3">{children}</div>
       {rodape && <div className="border-t border-zinc-800 p-3">{rodape}</div>}
-    </div>
+    </TelaCheia>
   );
 }

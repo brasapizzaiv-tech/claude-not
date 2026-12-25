@@ -272,7 +272,7 @@ function EtiquetaFormato({ im, proc, run }: {
         <button
           disabled={proc}
           onClick={() => { setSalvo(false); run(async () => { await imprimirTesteEtiqueta(im.id); setSalvo(true); setTimeout(() => setSalvo(false), 2500); }); }}
-          className="rounded-controle border border-orange-400 px-2.5 py-1 text-xs font-semibold text-orange-600 hover:bg-orange-50"
+          className="rounded-controle border border-primaria/50 px-2.5 py-1 text-xs font-semibold text-orange-600 hover:bg-destaque"
         >
           <Icone nome="etiqueta" tamanho={14} className="mr-1.5 inline" />Imprimir etiqueta de teste
         </button>

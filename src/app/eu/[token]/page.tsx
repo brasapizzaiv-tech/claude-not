@@ -444,7 +444,7 @@ export default async function AppColaboradorPage({
                 >
                   <Icone nome="pacote" tamanho={15} className="mr-1.5" /> {c.descricao || "Contagem"}
                   {c.data && (
-                    <span className="mt-0.5 block text-xs font-normal text-orange-100">
+                    <span className="mt-0.5 block text-xs font-normal">
                       {dataBR(c.data)}
                     </span>
                   )}

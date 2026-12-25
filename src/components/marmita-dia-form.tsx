@@ -36,7 +36,7 @@ export function MarmitaDiaForm({
 
   const txt = grande ? "text-base" : "text-sm";
   const input = `${grande ? "h-12 text-base" : "h-9 text-sm"} w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 text-texto focus:border-orange-500`;
-  const chip = `${grande ? "px-4 py-2.5 text-base" : "px-3 py-1.5 text-sm"} inline-flex items-center gap-2 rounded-full bg-orange-100 font-medium text-orange-900`;
+  const chip = `${grande ? "px-4 py-2.5 text-base" : "px-3 py-1.5 text-sm"} inline-flex items-center gap-2 rounded-full bg-destaque font-medium text-texto-marca-pilula`;
   const editavel = pode.ok && !!kern && !kern.bloqueado;
 
   if (!kern) return <p className={`${txt} text-texto-fraco`}>Cadastro das marmitas não encontrado.</p>;

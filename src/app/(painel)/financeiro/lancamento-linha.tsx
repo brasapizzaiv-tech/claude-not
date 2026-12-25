@@ -82,7 +82,7 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
 
   if (editando) {
     return (
-      <tr className="bg-orange-50/40">
+      <tr className="bg-destaque">
         <td colSpan={5} className="px-4 py-3">
           <div className="flex flex-wrap items-end gap-2">
             <div>
@@ -142,7 +142,7 @@ export function LancamentoLinha({ l, categorias }: { l: LancRow; categorias: Cat
       <td className="px-4 py-2 text-texto-suave">
         {l.descricao ?? l.fornecedor_nome ?? ""}
         {l.origem !== "manual" && (
-          <span className="ml-2 rounded bg-orange-100 px-1.5 py-0.5 text-mini text-orange-700">
+          <span className="ml-2 rounded bg-destaque px-1.5 py-0.5 text-mini text-texto-marca-pilula">
             {l.origem === "caixa" ? "caixa" : "auto"}
           </span>
         )}

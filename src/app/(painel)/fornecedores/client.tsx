@@ -242,7 +242,7 @@ export function FornecedoresClient({
               </div>
 
               {/* Categorias de produto que ele fornece → cotação já sugere/envia pra ele */}
-              <div className="rounded-cartao border border-orange-200 bg-orange-50/40 p-3">
+              <div className="rounded-cartao border border-primaria/50 bg-destaque p-3">
                 <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-controle bg-painel-cartao px-3 text-sm text-texto">
                   <input type="checkbox" name="cotacao_padrao" defaultChecked={!!editando?.cotacao_padrao} className="h-5 w-5 accent-[var(--marca-primaria)]" />
                   Sempre convidar pras cotações <span className="text-xs text-texto-suave">(entra sozinho quando a cotação tem item dele)</span>
