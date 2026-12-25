@@ -51,10 +51,21 @@ paleta inteira gira pro tom dela; com o laranja do Brasa sai exatamente:
   lista, Cancelar/Fechar e "← Voltar" usam `.btn-mini` (contorno, 44px);
   Excluir/Apagar soma `.btn-perigo` (só o que some de vez); ✕ ↑ ↓ + e lixeira
   usam `.btn-icone`; `.link` só para link dentro de uma frase. Liga/desliga é
-  chave com o nome escrito (ver o Cardápio).
+  chave com o nome escrito (`<Chave>`).
 - **Título da tela** `.titulo-pagina` (Space Grotesk 28px). **Campo** `.campo`: input, select
   e textarea (44px, contorno forte, fundo do cartão); largura fica com quem usa.
-- **Rótulo** `.rotulo`: maiúsculas, 11px, espaçamento 0.1em, texto fraco.
+- **Rótulo** `.rotulo`: maiúsculas, 13px, espaçamento 0.05em, texto fraco.
+- **Letra mínima 13px** (`text-xs`) nas telas de uso diário (dez/2026): nada de
+  `text-[11px]`. Menor só na etiqueta impressa, no crédito do mapa,
+  no quiosque da balança e no cartão da cozinha.
+- **Menu** de 88px com o nome embaixo do ícone (`sidebar.tsx`): nome curto, que
+  caiba em 76px. Mudou o nome do grupo, mude também em `abas-areas.ts`.
+- **Peças prontas** (dez/2026), para tela nova não montar à mão: `<Botao>`,
+  `<Campo>`, `<Etiqueta>`, `<Filtros>`/`<Filtro>` e `<Tabela>` em
+  `components/pecas.tsx`; `<Chave>` (salva na hora) e `<ChaveForm>` (dentro de
+  formulário) em `components/chave.tsx`; `<QuadroJanela>` (título e botões
+  parados, meio rola) em `components/janela.tsx`. Botão que chama o servidor
+  continua `<Enviar>`/`<BotaoAcao>`. Exemplo de uso: Formas de pagamento.
 - **Número grande** `.numero-grande` / `font-numero`: Space Grotesk 700, −0.03em.
 - **Etiqueta** `.pilula` (pêssego) · `pilula-urgente` · `pilula-ok` · `pilula-info`
   · `pilula-neutra` · `pilula-grafite` · `pilula-urgente-solido`.
