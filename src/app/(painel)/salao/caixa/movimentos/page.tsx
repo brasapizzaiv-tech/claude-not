@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { perfilDaSessao } from "@/lib/sessao";
+import { veTotaisDoCaixa } from "@/lib/caixa-permissao";
 
 // Histórico do caixa aberto: tudo que entrou e saiu. Fica fora da tela de
 // receber porque lá o operador precisa de foco, não de histórico.
@@ -66,6 +68,8 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
       </div>
     );
   }
+  // Caixa ainda aberto: o total só pro dono e pro Financeiro (a gaveta é contada às cegas).
+  const veTotais = !!caixa.fechado_em || veTotaisDoCaixa(await perfilDaSessao());
   const anteriores = caixas.filter((c) => c.id !== caixa.id);
   const diaBR = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
@@ -99,12 +103,13 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
             {caixa.fechado_em ? <> e <b>fechado</b> às {hora(caixa.fechado_em)}</> : null} · {movs.length} lançamento(s)
           </p>
         </div>
-        <div className="flex flex-wrap gap-4 text-sm">
+        {!veTotais && <p className="text-sm text-texto-suave">Os totais aparecem depois que o caixa fechar.</p>}
+        {veTotais && <div className="flex flex-wrap gap-4 text-sm">
           <span className="text-texto-suave">Vendas <b className="text-ok-texto">{brl(vendas)}</b></span>
           <span className="text-texto-suave">Suprimentos <b className="text-info-texto">{brl(suprimentos)}</b></span>
           <span className="text-texto-suave">Sangrias <b className="text-urgente-texto">{brl(sangrias)}</b></span>
           {semDinheiro > 0 && <Link href="/salao/caixa/cortesias" className="btn-mini">Cortesias e vales <b className="text-texto">{brl(semDinheiro)}</b></Link>}
-        </div>
+        </div>}
       </div>
 
       <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
@@ -145,12 +150,12 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
                 </td>
               </tr>
             ))}
-            <tr className="">
+            {veTotais && <tr className="">
               <td className="px-4 py-2 text-texto-suave">Saldo anterior</td>
               <td className="px-4 py-2 text-texto-suave">Dinheiro</td>
               <td className="px-4 py-2 text-texto-fraco">{abertoHora}</td>
               <td className="px-4 py-2 text-right text-texto-suave">{brl(saldoInicial)}</td>
-            </tr>
+            </tr>}
             {movs.length === 0 && (
               <tr>
                 <td colSpan={4} className="px-4 py-8 text-center text-texto-fraco">

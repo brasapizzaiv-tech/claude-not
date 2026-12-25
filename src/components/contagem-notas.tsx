@@ -19,9 +19,13 @@ type Props = {
   focoInicial?: boolean;
   /** Avisa quando algum valor digitado não fecha em notas inteiras. */
   aoMudarErro?: (temErro: boolean) => void;
+  /** Tela inteira do fechamento: campos maiores e uma linha entre as notas. */
+  grande?: boolean;
+  /** Enter no último campo da coluna. */
+  aoTerminar?: () => void;
 };
 
-export function ContagemNotas({ valor, onChange, saldo, mostrarSaldo, lado, focoInicial, aoMudarErro }: Props) {
+export function ContagemNotas({ valor, onChange, saldo, mostrarSaldo, lado, focoInicial, aoMudarErro, grande, aoTerminar }: Props) {
   // O que a pessoa está digitando em Valor, antes de virar quantidade.
   const [rascunho, setRascunho] = useState<Record<string, string>>({});
   const caixa = useRef<HTMLDivElement>(null);
@@ -64,7 +68,8 @@ export function ContagemNotas({ valor, onChange, saldo, mostrarSaldo, lado, foco
     if (e.key !== "Enter") return;
     e.preventDefault();
     const campos = [...(caixa.current?.querySelectorAll<HTMLInputElement>(`input[data-coluna="${coluna}"]`) ?? [])];
-    campos[campos.indexOf(e.currentTarget) + 1]?.focus();
+    const proximo = campos[campos.indexOf(e.currentTarget) + 1];
+    if (proximo) { proximo.focus(); proximo.select(); } else aoTerminar?.();
   }
 
   const linha = (c: number, primeira: boolean) => {
@@ -72,8 +77,8 @@ export function ContagemNotas({ valor, onChange, saldo, mostrarSaldo, lado, foco
     const erro = invalido(c, rascunho);
     const nome = `${moedaOuNota(c)} de ${rotuloDen(c)}`;
     return (
-      <div key={c} className="grid grid-cols-[4.5rem_1fr_1fr] items-center gap-2">
-        <span className="whitespace-nowrap text-sm font-semibold text-texto">
+      <div key={c} className={`grid grid-cols-[4.5rem_1fr_1fr] items-center gap-2 ${grande ? "border-b border-borda py-1.5 baixa:py-0.5" : ""}`}>
+        <span className={`whitespace-nowrap font-semibold text-texto ${grande ? "font-numero" : "text-sm"}`}>
           {rotuloDen(c)}
           {mostrarSaldo && <span className="block text-xs font-normal text-texto-fraco">tem {saldo?.[k] ?? 0}</span>}
         </span>
@@ -86,7 +91,7 @@ export function ContagemNotas({ valor, onChange, saldo, mostrarSaldo, lado, foco
           onChange={(e) => porQuantidade(c, e.target.value)}
           onKeyDown={(e) => aoTeclar(e, "qtd")}
           placeholder="0"
-          className={CAMPO}
+          className={grande ? `${CAMPO} min-h-12 text-lg font-bold baixa:min-h-11` : CAMPO}
         />
         <input
           inputMode="decimal"
@@ -98,7 +103,7 @@ export function ContagemNotas({ valor, onChange, saldo, mostrarSaldo, lado, foco
           onBlur={() => aoSairDoValor(c)}
           onKeyDown={(e) => aoTeclar(e, "valor")}
           placeholder="0,00"
-          className={CAMPO}
+          className={grande ? `${CAMPO} min-h-12 text-lg font-bold baixa:min-h-11` : CAMPO}
         />
         {erro && <p role="alert" className="col-span-3 text-xs font-semibold text-urgente-texto">Esse valor não fecha em {moedaOuNota(c)} de {rotuloDen(c)}.</p>}
       </div>
@@ -106,7 +111,7 @@ export function ContagemNotas({ valor, onChange, saldo, mostrarSaldo, lado, foco
   };
 
   const bloco = (titulo: string, lista: number[], primeiroBloco: boolean) => (
-    <div className="space-y-1.5">
+    <div className={grande ? "" : "space-y-1.5"}>
       <div className="grid grid-cols-[4.5rem_1fr_1fr] gap-2">
         <span className="rotulo">{titulo}</span>
         <span className="rotulo text-right">Quantidade</span>
@@ -117,7 +122,7 @@ export function ContagemNotas({ valor, onChange, saldo, mostrarSaldo, lado, foco
   );
 
   return (
-    <div ref={caixa} className={lado ? "grid gap-4 sm:grid-cols-2" : "space-y-4"}>
+    <div ref={caixa} className={lado ? `grid sm:grid-cols-2 ${grande ? "gap-x-8 gap-y-4 pr-2" : "gap-4"}` : "space-y-4"}>
       {bloco("Notas", DENOMINACOES.filter((c) => !ehMoeda(c)), true)}
       {bloco("Moedas", DENOMINACOES.filter(ehMoeda), false)}
     </div>

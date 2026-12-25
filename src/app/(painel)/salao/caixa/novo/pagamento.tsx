@@ -92,8 +92,9 @@ export function Pagamento({ p, f, aVista, outras, verOutras, setVerOutras, divid
   return (
     <div className="flex min-h-0 flex-1 flex-col" style={{ "--foco": "var(--painel-foco-texto)" } as React.CSSProperties}>
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <p className="rotulo !text-painel-foco-rotulo">{lancando ? "Total da conta" : "Total a receber"}</p>
+          {forma && !mostraObs && !travado && <button type="button" onClick={() => setVerObs(true)} className="-my-3.5 ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-controle px-2 text-sm font-semibold text-painel-foco-suave hover:bg-painel-foco-texto/10"><Icone nome="editar" tamanho={14} /> Observação</button>}
           <button type="button" onClick={aoVoltar} disabled={travado} className="btn-foco !min-h-11 !px-3 text-sm lg:hidden"><Icone nome="voltar" tamanho={15} /> Consumo</button>
         </div>
         <p className="numero-grande text-[48px] baixa:text-[36px]">{brl(total)}</p>
@@ -202,31 +203,30 @@ export function Pagamento({ p, f, aVista, outras, verOutras, setVerOutras, divid
                 {pedeCodigo ? `${pedeCodigo} (obrigatório)` : pedeMotivo ? "Motivo (obrigatório)" : "Observação"}
                 <input value={f.obs} onChange={(e) => { setObs(e.target.value.slice(0, 200)); setAviso(null); }} disabled={travado} placeholder={pedeCodigo ? "digite o código" : pedeMotivo ? "ex.: aniversário do cliente" : "opcional"} className="campo mt-1 w-full font-normal" />
               </label>
-            ) : !travado && (
-              <button type="button" onClick={() => setVerObs(true)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-painel-foco-suave underline underline-offset-2 baixa:hidden"><Icone nome="editar" tamanho={14} /> Escrever uma observação</button>
-            )}
+            ) : null}
           </div>
         )}
         {f.aviso && <p role="alert" className="mt-3 rounded-controle bg-aviso-fundo px-3 py-2 text-sm font-medium text-aviso-texto">{f.aviso}</p>}
 
-        {/* ---------- nota ---------- */}
-        <div role="group" aria-label="Nota fiscal" className="mt-4 baixa:mt-2">
-          <div className="flex min-h-7 items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-painel-foco-suave">Nota fiscal</p>
-            {(nota.escolhida === "semcpf" || nota.escolhida === "cpf") && (
-              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-painel-foco-suave baixa:min-h-7"><input type="checkbox" checked={nota.papel} disabled={travado} onChange={(e) => nota.setPapel(e.target.checked)} className="size-5 accent-[var(--marca-primaria)]" /> imprimir</label>
-            )}
-          </div>
-          <div className="mt-1 grid grid-cols-3 gap-1.5">
-            {nota.opcoes.map((n) => (
-              <button key={n} type="button" aria-pressed={nota.escolhida === n} onClick={() => nota.escolher(n)} disabled={travado} className={chip(nota.escolhida === n)}>{NOME_NOTA[n]}</button>
-            ))}
-          </div>
-          {nota.escolhida === "auto" && <p className="mt-1 text-xs text-painel-foco-suave">Sai sozinha em alguns minutos, sem papel.</p>}
-          {nota.escolhida === "cpf" && (
-            <input id="caixa-doc" aria-label="CPF ou CNPJ do cliente" inputMode="numeric" autoComplete="off" autoFocus value={nota.doc} disabled={travado} onChange={(e) => nota.setDoc(e.target.value)} placeholder="CPF ou CNPJ" className="campo mt-2 w-full text-center font-numero !text-lg font-bold" />
+      </div>
+
+      {/* ---------- nota ---------- */}
+      <div role="group" aria-label="Nota fiscal" className="mt-3 shrink-0 baixa:mt-2">
+        <div className="flex min-h-7 items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-painel-foco-suave">Nota fiscal</p>
+          {(nota.escolhida === "semcpf" || nota.escolhida === "cpf") && (
+            <label className="-my-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-painel-foco-suave"><input type="checkbox" checked={nota.papel} disabled={travado} onChange={(e) => nota.setPapel(e.target.checked)} className="size-5 accent-[var(--marca-primaria)]" /> imprimir</label>
           )}
         </div>
+        <div className="mt-1 grid grid-cols-3 gap-1.5">
+          {nota.opcoes.map((n) => (
+            <button key={n} type="button" aria-pressed={nota.escolhida === n} onClick={() => nota.escolher(n)} disabled={travado} className={chip(nota.escolhida === n)}>{NOME_NOTA[n]}</button>
+          ))}
+        </div>
+        {nota.escolhida === "auto" && <p className="mt-1 text-xs text-painel-foco-suave">Sai sozinha em alguns minutos, sem papel.</p>}
+        {nota.escolhida === "cpf" && (
+          <input id="caixa-doc" aria-label="CPF ou CNPJ do cliente" inputMode="numeric" autoComplete="off" autoFocus value={nota.doc} disabled={travado} onChange={(e) => nota.setDoc(e.target.value)} placeholder="CPF ou CNPJ" className="campo mt-2 w-full text-center font-numero !text-lg font-bold" />
+        )}
       </div>
 
       {/* ---------- o botão ---------- */}

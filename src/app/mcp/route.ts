@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { adminDaEmpresa } from "@/lib/supabase/admin-empresa";
 import { podeAcessar } from "@/lib/permissoes";
+import { veTotaisDoCaixa } from "@/lib/caixa-permissao";
 import { MANUAL } from "@/lib/ajudante/manual";
 import { FERRAMENTAS } from "@/lib/ajudante/ferramentas";
 import { FERRAMENTAS_FINANCEIRO } from "@/lib/ajudante/ferramentas/financeiro";
@@ -100,7 +101,7 @@ export async function POST(req: Request) {
   const base = adminDaEmpresa(empresa.id, admin) as unknown as Db;
   const db = (empresas ?? 0) === 1 ? base : semRpcCompartilhado(base);
   const hoje = hojeBR();
-  const ctx = { empresaId: empresa.id, hoje };
+  const ctx = { empresaId: empresa.id, hoje, veCaixaAberto: veTotaisDoCaixa({ papel: pessoa.dono ? "dono" : null, permissoes: pessoa.permissoes }) };
   const pode = (telas: string[]) => telas.some((t) => podeAcessar(t, pessoa.dono, pessoa.permissoes, empresa.modulos));
 
   const leituras = [...FERRAMENTAS, ...FERRAMENTAS_FINANCEIRO].filter((f) => pode(f.telas));

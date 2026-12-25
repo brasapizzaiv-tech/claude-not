@@ -201,6 +201,7 @@ export default async function DashboardPage({
   const fatDia = somaEntre(j.de, j.ate);
   // Cartão do caixa: com caixa aberto (hoje), só o que entrou NESSE caixa — o
   // da noite começa do zero quando é aberto. Sem caixa aberto, o dia todo.
+  const veCaixaAberto = !caixaAberto || pode("financeiro");
   const caixaAbertoId = ehHoje ? ((caixaAberto as { id: string } | null)?.id ?? null) : null;
   const movsCaixa = caixaAbertoId ? movs.filter((m) => m.caixa_id === caixaAbertoId) : movs.filter((m) => m.criado_em >= j.de && m.criado_em < j.ate);
   const fatCaixa = movsCaixa.reduce((s, m) => s + Number(m.valor || 0), 0);
@@ -415,11 +416,12 @@ export default async function DashboardPage({
     ],
     caixa: !veDinheiro ? null : {
       aberto: !!caixaAberto,
-      valor: moedaBR(fatCaixa),
-      pix: moedaBR(porTipo.pix),
-      cartao: moedaBR(porTipo.cartao),
-      dinheiro: moedaBR(porTipo.dinheiro),
-      outras: [...outras].filter(([, v]) => Math.abs(v) >= 0.01).sort((a, b) => b[1] - a[1]).map(([nome, v]) => ({ nome, valor: moedaBR(v) })),
+      // Com o caixa aberto, só dono e Financeiro veem quanto entrou nele.
+      valor: veCaixaAberto ? moedaBR(fatCaixa) : null,
+      pix: veCaixaAberto ? moedaBR(porTipo.pix) : "",
+      cartao: veCaixaAberto ? moedaBR(porTipo.cartao) : "",
+      dinheiro: veCaixaAberto ? moedaBR(porTipo.dinheiro) : "",
+      outras: !veCaixaAberto ? [] : [...outras].filter(([, v]) => Math.abs(v) >= 0.01).sort((a, b) => b[1] - a[1]).map(([nome, v]) => ({ nome, valor: moedaBR(v) })),
       desde: caixaAberto?.aberto_em
         ? new Date(caixaAberto.aberto_em as string).toLocaleTimeString("pt-BR", {
             hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo",

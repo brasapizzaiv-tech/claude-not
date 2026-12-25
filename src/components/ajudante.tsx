@@ -288,7 +288,7 @@ export function Ajudante({ usuarioId }: { usuarioId: string }) {
           onClick={abrir}
           // Fechado é só a bolinha com o "?": a palavra Ajuda abre ao passar o
           // mouse, pra não tampar o valor da última linha da tela (01/12).
-          className="btn-secundario group fixed bottom-5 right-5 z-30 inline-flex items-center rounded-full !gap-0 !px-[14px]"
+          className="botao-ajudante btn-secundario group fixed bottom-5 right-5 z-30 inline-flex items-center rounded-full !gap-0 !px-[14px]"
           aria-label="Abrir o Ajudante do sistema"
           title="Ajuda"
         >

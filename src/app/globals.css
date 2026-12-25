@@ -737,6 +737,7 @@ th:has(> .sr-only) { position: relative; }
 /* Pedaço com a cara normal do painel DENTRO do cartão de foco (parcelas, QR do
    Pix, vale, funcionário): fundo de cartão e as cores do tema de volta. */
 .bloco-painel { background: var(--painel-cartao); color: var(--texto); border-radius: var(--raio-controle); padding: 12px; }
+.bloco-painel button, .bloco-painel input:not([type="checkbox"]), .bloco-painel select { min-height: 44px; }
 @media screen {
   [data-tema="escuro"] .cartao-foco .bloco-painel {
     --ok-fundo: rgba(63, 217, 140, 0.14); --ok-texto: #5fe3a1;
@@ -750,7 +751,10 @@ th:has(> .sr-only) { position: relative; }
 
 /* Caixa novo (dez/2026): no computador a página não rola; cada coluna rola por
    dentro. Abaixo de 1024px rola normal, uma etapa por vez. */
-@media (min-width: 1024px) {
+@media screen and (min-width: 1024px) {
+  body:has(#conteudo > .caixa-tela) { height: 100dvh; overflow: hidden; }
+  /* No caixa o canto de baixo é do botão de receber: a Ajuda sobe pra linha das abas. */
+  body:has(#conteudo > .caixa-tela) .botao-ajudante { top: 22px; right: 30px; bottom: auto; }
   #conteudo:has(> .caixa-tela) { display: flex; flex-direction: column; overflow: hidden; }
   #conteudo > .caixa-tela { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 16px; }
 }

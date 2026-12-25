@@ -152,6 +152,7 @@ const vendasPorForma: Ferramenta = {
       quebra: number | null; dinheiro_contado: number | null; dinheiro_esperado: number | null; obs: string | null;
     };
     const caixas = ((cxRows as Cx[]) ?? [])
+      .filter((c) => ctx.veCaixaAberto || c.status === "fechado")
       .filter((c) => turno === "todos" || (horaNum(c.aberto_em) < 16 ? "almoco" : "noite") === turno);
     const [movs, formas] = await Promise.all([movsDosCaixas(db, caixas.map((c) => c.id)), formasCadastradas(db)]);
 
@@ -209,6 +210,7 @@ const vendasPorForma: Ferramenta = {
     });
 
     const obs = ["Vendas = tudo que entrou nos caixas como venda (com o 10%)."];
+    if (!ctx.veCaixaAberto) obs.push("O caixa ainda aberto não entra: os valores dele só aparecem para o dono e o Financeiro.");
     if (fiado >= 0.01) obs.push(`Inclui ${r2(fiado).toFixed(2)} de acerto de fiado recebido no caixa (não é venda nova e fica fora do faturamento oficial).`);
     if (semDinheiro >= 0.01) obs.push("Cortesias e vales-presente fecham conta sem dinheiro e ficam fora (campo cortesias_e_vales).");
     if (caixas.length === 500) obs.push("Passou de 500 caixas: o período foi cortado, peça um período menor.");
@@ -587,7 +589,13 @@ const caixaHoje: Ferramenta = {
     const movs = await movsDosCaixas(db, ids);
 
     let resumoAberto: Record<string, unknown> | null = null;
-    if (cxAberto) {
+    if (cxAberto && !ctx.veCaixaAberto) {
+      resumoAberto = {
+        nome: cxAberto.nome,
+        aberto_em: `${diaSP(cxAberto.aberto_em)} ${horaMin(cxAberto.aberto_em)}`,
+        aviso: "Os valores do caixa aberto só aparecem para o dono e o Financeiro. Quem fecha conta a gaveta sem saber o esperado.",
+      };
+    } else if (cxAberto) {
       const porForma = new Map<string, number>();
       const semDinheiro = new Map<string, number>();
       let suprimentos = 0, sangrias = 0, fiado = 0;
@@ -626,7 +634,7 @@ const caixaHoje: Ferramenta = {
       hoje: ctx.hoje,
       caixa_aberto: resumoAberto,
       caixas_de_hoje: hoje.map((c) => ({
-        nome: c.nome, status: c.status, abriu: horaMin(c.aberto_em), fechou: c.fechado_em ? horaMin(c.fechado_em) : null, vendas: vendasDe(c.id),
+        nome: c.nome, status: c.status, abriu: horaMin(c.aberto_em), fechou: c.fechado_em ? horaMin(c.fechado_em) : null, vendas: c.status === "fechado" || ctx.veCaixaAberto ? vendasDe(c.id) : null,
       })),
       observacao:
         "Total recebido inclui acerto de fiado (não é venda nova). Dinheiro no caixa = saldo inicial + vendas em 'Dinheiro' + suprimentos − sangrias. " +

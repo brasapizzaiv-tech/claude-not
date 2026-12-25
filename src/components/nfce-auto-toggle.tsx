@@ -6,7 +6,7 @@ import { definirNfceAuto } from "@/app/(painel)/salao/fiscal-actions";
 
 // Interruptor "NFC-e automática": com ele ligado, venda paga em Pix ou cartão
 // emite a nota sozinha (caixa e PDV). Dinheiro continua manual.
-export function NfceAutoToggle({ ligado, producao, compacto }: { ligado: boolean; producao: boolean; compacto?: boolean }) {
+export function NfceAutoToggle({ ligado, producao, compacto, rotulo }: { ligado: boolean; producao: boolean; compacto?: boolean; /** Nome curto (caixa novo): a chave já diz ligada ou desligada. */ rotulo?: string }) {
   const router = useRouter();
   const [pend, start] = useTransition();
   function alternar() {
@@ -32,7 +32,7 @@ export function NfceAutoToggle({ ligado, producao, compacto }: { ligado: boolean
       <span className={`inline-block h-4 w-7 rounded-full p-0.5 transition ${ligado ? "bg-ok-texto" : "bg-texto-fraco"}`}>
         <span className={`block h-3 w-3 rounded-full bg-painel-cartao transition ${ligado ? "translate-x-3" : ""}`} />
       </span>
-      {compacto ? "Nota auto" : `NFC-e automática (Pix/cartão): ${ligado ? "ligada" : "desligada"}`}
+      {rotulo ?? (compacto ? "Nota auto" : `NFC-e automática (Pix/cartão): ${ligado ? "ligada" : "desligada"}`)}
       {!producao && !compacto && <span className="text-mini text-aviso-texto">só em produção</span>}
     </button>
   );

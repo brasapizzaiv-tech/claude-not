@@ -35,7 +35,7 @@ export type Fechamento = {
 const Contexto = createContext<(f: Fechamento) => void>(() => {});
 export const useFechamentoFeito = () => useContext(Contexto);
 
-const imprimirNoNavegador = () => { try { window.print(); } catch {} };
+export const imprimirNoNavegador = () => { try { window.print(); } catch {} };
 
 export function FechamentoFeito({ children }: { children: React.ReactNode }) {
   const [feito, setFeito] = useState<Fechamento | null>(null);
@@ -88,8 +88,15 @@ export function FechamentoFeito({ children }: { children: React.ReactNode }) {
         </Janela>
       )}
 
-      {/* Cupom Z (só na impressão — térmica) */}
-      {feito && (
+      {feito && <CupomZ feito={feito} />}
+    </Contexto.Provider>
+  );
+}
+
+/** O cupom do fechamento, só na impressão do navegador (térmica). */
+export function CupomZ({ feito }: { feito: Fechamento }) {
+  return (
+    <>
         <div aria-hidden className="cupom-z">
           <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "14pt" }}>FECHAMENTO Z</div>
           <div style={{ textAlign: "center" }}>{feito.nome}</div>
@@ -139,8 +146,7 @@ export function FechamentoFeito({ children }: { children: React.ReactNode }) {
           </div>
           {feito.obs && <div style={{ marginTop: "2mm" }}>Obs: {feito.obs}</div>}
         </div>
-      )}
-      {feito && <style>{`
+      <style>{`
         .cupom-z { display: none; }
         @media print {
           @page { size: 72mm auto; margin: 0; }
@@ -153,7 +159,7 @@ export function FechamentoFeito({ children }: { children: React.ReactNode }) {
             font-family: 'Courier New', monospace; font-size: 11pt; line-height: 1.3;
           }
         }
-      `}</style>}
-    </Contexto.Provider>
+      `}</style>
+    </>
   );
 }

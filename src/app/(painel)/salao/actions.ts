@@ -7,6 +7,7 @@ import { registrarErro } from "@/lib/saude";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { servicoAgora } from "./util";
+import { somarMovimento } from "@/lib/caixa-fechamento";
 import { aplicarParte, DIVIDIR_MAX, faltasDaComanda, r2, servicoCobrado } from "@/lib/comanda-parte";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { conferirFormasEspeciais, lancarFormasEspeciais } from "@/lib/pagamento-especial";
@@ -2341,27 +2342,11 @@ export async function fecharCaixaZ(caixaId: string, dinheiroContado: number, obs
     .select("tipo, forma_pagamento, valor, recebe_fiado")
     .eq("caixa_id", caixaId);
 
-  const vendasPorForma: Record<string, number> = {};
-  let suprimentos = 0;
-  let sangrias = 0;
-  // Acerto de fiado: conta na conferência por forma, mas não é venda nova (BUG-006).
-  let recebidoFiado = 0;
-  for (const m of movs ?? []) {
-    const v = Number(m.valor);
-    if (m.tipo === "venda") {
-      const f = m.forma_pagamento || "Outros";
-      vendasPorForma[f] = (vendasPorForma[f] || 0) + v;
-      if (m.recebe_fiado) recebidoFiado += v;
-    } else if (m.tipo === "suprimento") suprimentos += v;
-    else if (m.tipo === "sangria") sangrias += v;
-  }
   const saldoInicial = Number(caixa.saldo_inicial);
-  const vendasDinheiro = vendasPorForma["Dinheiro"] || 0;
-  const esperado = Math.round((saldoInicial + vendasDinheiro + suprimentos - sangrias) * 100) / 100;
+  const { vendasPorForma, suprimentos, sangrias, recebidoFiado, totalVendas, esperado } = somarMovimento(movs ?? [], saldoInicial);
   const notasDoResumo = notasContadas && Object.keys(notasContadas).length > 0 ? notasContadas : null;
   const contado = Math.round((notasDoResumo ? valorDe(notasDoResumo) : dinheiroContado) * 100) / 100;
   const quebra = Math.round((contado - esperado) * 100) / 100;
-  const totalVendas = Object.values(vendasPorForma).reduce((s, v) => s + v, 0);
 
   // Quem fechou (sai no cupom).
   const { data: authZ } = await supabase.auth.getUser();
@@ -2373,10 +2358,10 @@ export async function fecharCaixaZ(caixaId: string, dinheiroContado: number, obs
   const resumo = {
     saldoInicial,
     vendasPorForma,
-    totalVendas: Math.round(totalVendas * 100) / 100,
-    ...(recebidoFiado >= 0.01 ? { recebidoFiado: Math.round(recebidoFiado * 100) / 100 } : {}),
-    suprimentos: Math.round(suprimentos * 100) / 100,
-    sangrias: Math.round(sangrias * 100) / 100,
+    totalVendas,
+    ...(recebidoFiado >= 0.01 ? { recebidoFiado } : {}),
+    suprimentos,
+    sangrias,
     operador,
     ...(notasDoResumo ? { notas: notasDoResumo } : {}),
   };

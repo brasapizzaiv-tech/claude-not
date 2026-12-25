@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { perfilDaSessao, usuarioDaSessao } from "@/lib/sessao";
 import { empresaAtual } from "@/lib/empresa";
 import { podeAcessar } from "@/lib/permissoes";
+import { veTotaisDoCaixa } from "@/lib/caixa-permissao";
 import { modulosDaEmpresa } from "@/lib/modulos-empresa";
 import { MANUAL } from "@/lib/ajudante/manual";
 import { FERRAMENTAS } from "@/lib/ajudante/ferramentas";
@@ -284,7 +285,7 @@ export async function POST(req: Request) {
             }
             mandar("st", `Consultando ${f.nome.replace(/_/g, " ")}…`);
             try {
-              const r = await f.executar(db, args, { empresaId, hoje });
+              const r = await f.executar(db, args, { empresaId, hoje, veCaixaAberto: veTotaisDoCaixa(perfil) });
               let json = JSON.stringify(r ?? null);
               if (json.length > MAX_RESULTADO) json = json.slice(0, MAX_RESULTADO) + '…"(resultado cortado: peça um período ou filtro menor)"';
               resultados.push({ type: "tool_result", tool_use_id: p.id, content: json });

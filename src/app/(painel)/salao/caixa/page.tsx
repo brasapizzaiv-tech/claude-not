@@ -349,16 +349,17 @@ export default async function CaixaPage({
         agoraInicial={agoraMs()}
         resumo={veTotais ? resumo : undefined}
         aviso={avisoSaude}
-        cabecalho={
+        titulo={
+          <h1 className="flex flex-wrap items-center gap-3 titulo-pagina">
+            Caixa <span className="pilula pilula-ok">aberto às {abertoHora.replace(":", "h")}</span>
+          </h1>
+        }
+        botoes={
           <>
-            <h1 className="flex flex-wrap items-center gap-3 titulo-pagina">
-              Caixa <span className="pilula pilula-ok">aberto às {abertoHora.replace(":", "h")}</span>
-            </h1>
-            <div className="flex flex-wrap items-center gap-2">
-              <NfceAutoToggle ligado={nfce.ligado} producao={nfce.producao} />
-              <CaixaAcoes caixaId={caixa.id} categorias={categoriasSangria} rotulo="Entrada ou saída" />
-              <Link href="/salao/caixa/fechar" className="btn-grafite !min-h-[46px]"><Icone nome="cadeado" tamanho={15} /> Fechar caixa</Link>
-            </div>
+            <TrocarCaixa antigo={false} />
+            <NfceAutoToggle ligado={nfce.ligado} producao={nfce.producao} rotulo="Nota automática" />
+            <CaixaAcoes caixaId={caixa.id} categorias={categoriasSangria} rotulo="Entrada ou saída" />
+            <Link href="/salao/caixa/fechar" className="btn-grafite !min-h-[46px]"><Icone nome="cadeado" tamanho={15} /> Fechar caixa</Link>
           </>
         }
       />

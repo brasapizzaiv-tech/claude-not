@@ -20,7 +20,6 @@ import type { FormaOpcao } from "@/lib/formas-pagamento";
 import { CupomRecibo } from "../cupom-recibo";
 import { NotasPendentes, type Pendente } from "../notas-pendentes";
 import { PagarParte } from "../pagar-parte";
-import { TrocarCaixa } from "../trocar-caixa";
 import { emitirNotaDoRecebimento, useContaCaixa, type Comanda, type ItemMenu, type RecebimentoFeito } from "../usar-conta";
 import { Consumo, type JanelaDoCaixa } from "./consumo";
 import { JanelaCliente, JanelaProduto } from "./janelas";
@@ -36,7 +35,7 @@ type Passo = "comanda" | "consumo" | "pagamento";
 type Ultimo = { id: number; total: number; troco: number; contas: string; nota: "auto" | "sem" | "emitindo" | "ok"; notaTexto: string };
 type NotaComProblema = { id: number; contas: string; erro: string; feito: RecebimentoFeito; doc: string; papel: boolean };
 
-export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, menu, pixAtivo, nfceAuto, notaDinheiro, colaboradores, convenios, pendentes, agoraInicial, cabecalho, resumo, aviso }: {
+export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, menu, pixAtivo, nfceAuto, notaDinheiro, colaboradores, convenios, pendentes, agoraInicial, titulo, botoes, resumo, aviso }: {
   comandas: Comanda[];
   formas: FormaOpcao[];
   servPercent: number;
@@ -50,8 +49,9 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
   convenios: Convenio[];
   pendentes: Pendente[];
   agoraInicial: number;
+  titulo: ReactNode;
   /** Botões do alto que vêm prontos do servidor (nota automática, entrada e saída, fechar). */
-  cabecalho: ReactNode;
+  botoes: ReactNode;
   /** Resumo do caixa: só vem pra quem é dono ou do Financeiro. */
   resumo?: ReactNode;
   aviso?: ReactNode;
@@ -182,7 +182,8 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
     const sobrou = Object.entries(marcas).filter(([, m]) => !m.inteira).map(([k]) => k);
     setSel(new Set(sobrou));
     setPasso(sobrou.length > 0 ? "consumo" : "comanda");
-    if (telaLarga()) setTimeout(() => buscaRef.current?.focus(), 0);
+    // Ficou resto na comanda: o foco fica no pagamento (as letras valem). Senão, volta pra busca.
+    if (telaLarga()) setTimeout(() => (sobrou.length > 0 ? painelRef : buscaRef).current?.focus({ preventScroll: true }), 0);
   }
 
   // ---------- escolher comandas ----------
@@ -287,7 +288,7 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
   useEffect(() => {
     teclado.current = (e: KeyboardEvent) => {
       const g = guardadas.current;
-      const hora = performance.now();
+      const hora = e.timeStamp; // a hora da tecla, não a de quando a tela conseguiu atender
       const imprime = e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey;
       if (imprime) {
         g.seguidas = hora - g.ultima < 40 ? g.seguidas + 1 : 1;
@@ -331,9 +332,9 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
           else { conta.setBusca(t); buscaRef.current?.focus(); }
           return;
         }
-        const nome = formas.find((x) => T.atalho(x.nome) === t[0].toUpperCase())?.nome;
+        const nome = formas.find((x) => T.atalho(x.nome) === t.at(-1)!.toUpperCase())?.nome;
         if (nome && nome !== forma && selComandas.length > 0) void trocarForma(nome);
-      }, 60);
+      }, 90);
     };
   });
   useEffect(() => {
@@ -370,10 +371,21 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
   return (
     <div className="pagina caixa-tela">
       <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3 baixa:mb-3">
-        {cabecalho}
+        <div className="flex flex-wrap items-center gap-3">
+          {titulo}
+          {pendentes.length > 0 && (
+            <button type="button" onClick={() => setJanela("notas")} className={`filtro !px-3 ${notasComErro > 0 ? "!text-urgente-texto" : ""}`}>
+              {notasComErro > 0 ? "Nota com problema" : "Notas saindo"} <span className={`filtro-contador ${notasComErro > 0 ? "filtro-contador-urgente" : ""}`}>{notasComErro || pendentes.length}</span>
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {resumo && <button type="button" onClick={() => setJanela("resumo")} className="btn-mini !min-h-[46px]"><Icone nome="grafico" tamanho={15} /> Resumo</button>}
+          {botoes}
+        </div>
       </div>
-      {(pendentes.length > 0 || problemas.length > 0 || resumo || aviso) && (
-        <div className="mb-3 shrink-0 space-y-2">
+      {(problemas.length > 0 || aviso) && (
+        <div className="mb-3 shrink-0 space-y-2 empty:hidden">
           {aviso}
           {problemas.map((x) => (
             <div key={x.id} role="alert" className="flex flex-wrap items-center gap-2 rounded-controle bg-urgente-fundo px-3 py-1.5 text-sm text-urgente-texto">
@@ -382,16 +394,6 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
               <button type="button" onClick={() => setProblemas((l) => l.filter((y) => y.id !== x.id))} className="btn-mini">Resolver depois</button>
             </div>
           ))}
-          {(pendentes.length > 0 || resumo) && (
-            <div className="flex flex-wrap gap-2">
-              {pendentes.length > 0 && (
-                <button type="button" onClick={() => setJanela("notas")} className={`filtro ${notasComErro > 0 ? "!text-urgente-texto" : ""}`}>
-                  <Icone nome="cupom" tamanho={15} /> {notasComErro > 0 ? "Nota com problema" : "Notas saindo"} <span className={`filtro-contador ${notasComErro > 0 ? "filtro-contador-urgente" : ""}`}>{notasComErro || pendentes.length}</span>
-                </button>
-              )}
-              {resumo && <button type="button" onClick={() => setJanela("resumo")} className="filtro"><Icone nome="grafico" tamanho={15} /> Resumo do caixa</button>}
-            </div>
-          )}
         </div>
       )}
 
@@ -416,7 +418,7 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
           />
         </section>
 
-        <div className={`gap-2 ${coluna("pagamento")}`}>
+        <div className={coluna("pagamento")}>
           <section ref={painelRef} tabIndex={-1} aria-label="Pagamento" className="cartao-foco flex min-h-0 flex-1 flex-col p-5 outline-offset-2 baixa:p-4">
             {selComandas.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
@@ -433,8 +435,6 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
               />
             )}
           </section>
-          {/* O botão da Ajuda mora no canto de baixo: esta faixa é o lugar dele. */}
-          <div className="flex shrink-0 items-center pr-16"><TrocarCaixa antigo={false} desligado={parado} /></div>
         </div>
       </div>
 

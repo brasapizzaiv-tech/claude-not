@@ -40,7 +40,8 @@ export type DadosInicio = {
     turnos?: { rotulo: string; valor: string }[]; // faturamento: dia (até 16h) e noite
   }[];
   /** null = a pessoa não vê dinheiro (só o dono, Financeiro e Salão / PDV). */
-  caixa: { aberto: boolean; valor: string; desde: string | null; pix: string; cartao: string; dinheiro: string; outras: { nome: string; valor: string }[] } | null;
+  /** `valor` null = caixa aberto e a pessoa não é dono nem Financeiro (a gaveta é contada às cegas). */
+  caixa: { aberto: boolean; valor: string | null; desde: string | null; pix: string; cartao: string; dinheiro: string; outras: { nome: string; valor: string }[] } | null;
   salao: {
     grupos: { nome: string; mesas: Mesa[] }[];
     ocupadas: number;
@@ -216,15 +217,17 @@ export function Inicio({ d }: { d: DadosInicio }) {
               {d.caixa.aberto ? `aberto${d.caixa.desde ? ` às ${d.caixa.desde.replace(":", "h")}` : ""}` : "fechado"}
             </span>
           </div>
+          {d.caixa.valor === null ? <p className="mt-3 text-sm text-painel-foco-suave">Os valores aparecem depois que o caixa fechar.</p> : <>
           <p className="numero-grande mt-1.5 text-[36px]">{d.caixa.valor}</p>
           <p className="mt-0.5 text-xs text-painel-foco-suave">
             Pix {d.caixa.pix} · cartão {d.caixa.cartao} · dinheiro {d.caixa.dinheiro}
             {d.caixa.outras.map((o) => ` · ${o.nome} ${o.valor}`).join("")}
           </p>
+          </>}
           {d.abre.salao && <div className="mt-auto flex gap-2 pt-3">
             {d.caixa.aberto ? (
               <>
-                <Link href="/salao/caixa" className="btn-principal min-h-11 flex-1 text-[13.5px]">Fechar caixa</Link>
+                <Link href="/salao/caixa/fechar" className="btn-principal min-h-11 flex-1 text-[13.5px]">Fechar caixa</Link>
                 <Link href="/salao/caixa?acao=sangria" className="btn-foco flex-1 text-[13.5px]">Sangria</Link>
               </>
             ) : (

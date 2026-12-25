@@ -18,6 +18,8 @@ export type ContextoFerramenta = {
   empresaId: string;
   /** Hoje em Brasília, AAAA-MM-DD. */
   hoje: string;
+  /** Dono ou Financeiro: vê o movimento do caixa ainda aberto. Os outros contam a gaveta às cegas. */
+  veCaixaAberto?: boolean;
 };
 
 export type EsquemaJson = {

@@ -5,6 +5,8 @@ import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
 import { tipoDe } from "@/lib/formas-pagamento";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
 import { ReimprimirZ } from "./reimprimir";
+import { perfilDaSessao } from "@/lib/sessao";
+import { veTotaisDoCaixa } from "@/lib/caixa-permissao";
 
 export const metadata = { title: "Fechamentos de caixa · Salão" };
 export const dynamic = "force-dynamic";
@@ -66,7 +68,9 @@ export default async function FechamentosPage({ searchParams }: { searchParams: 
     .lt("aberto_em", `${somarDias(ate, 1)}T03:00:00Z`)
     .order("aberto_em", { ascending: false })
     .limit(500);
-  const caixas = (cxRows as Caixa[]) ?? [];
+  // O caixa ainda aberto só aparece pro dono e pro Financeiro (a gaveta é contada às cegas).
+  const veAberto = veTotaisDoCaixa(await perfilDaSessao());
+  const caixas = ((cxRows as Caixa[]) ?? []).filter((c) => veAberto || c.fechado_em);
   const ids = caixas.map((c) => c.id);
 
   // Movimentos em PÁGINAS (um caixa tem ~100; duas semanas passam de 1000, o
@@ -74,6 +78,13 @@ export default async function FechamentosPage({ searchParams }: { searchParams: 
   type Mov = { caixa_id: string; tipo: string; forma_pagamento: string | null; valor: number; comanda_id: string | null; comanda_ids: string[] | null };
   const lotes: string[][] = [];
   for (let i = 0; i < ids.length; i += 60) lotes.push(ids.slice(i, i + 60));
+  // Quantas vezes a gaveta foi contada em cada caixa (tabela nova; sem ela, nada aparece).
+  type Contagem = { caixa_id: string; criado_em: string; contado_nome: string | null; contado: number; diferenca: number };
+  const contagens = new Map<string, Contagem[]>();
+  for (const lote of lotes) {
+    const { data } = await db.from("pdv_caixa_contagens").select("caixa_id, criado_em, contado_nome, contado, diferenca").in("caixa_id", lote).order("criado_em").limit(1000);
+    for (const c of (data as Contagem[]) ?? []) contagens.set(c.caixa_id, [...(contagens.get(c.caixa_id) ?? []), c]);
+  }
   const [movsPorLote, formas] = await Promise.all([
     Promise.all(lotes.map((lote) => buscarTodas<Mov>((a, b) =>
       db.from("pdv_caixa_mov").select("caixa_id, tipo, forma_pagamento, valor, comanda_id, comanda_ids").in("caixa_id", lote).order("id").range(a, b),
@@ -201,6 +212,14 @@ export default async function FechamentosPage({ searchParams }: { searchParams: 
                         </>
                       ) : (
                         <span className="text-xs text-texto-fraco">{l.caixa.fechado_em ? "fechado sem contagem" : "aberto"}</span>
+                      )}
+                      {(contagens.get(l.caixa.id)?.length ?? 0) > 1 && (
+                        <details className="mt-1 text-xs text-texto-suave">
+                          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-texto-marca">contado {contagens.get(l.caixa.id)!.length} vezes</summary>
+                          {contagens.get(l.caixa.id)!.map((c) => (
+                            <span key={c.criado_em} className="block whitespace-nowrap">{hora(c.criado_em)}{c.contado_nome ? ` · ${c.contado_nome}` : ""} · {brl(Number(c.contado))} ({Math.abs(Number(c.diferenca)) < 0.01 ? "bateu" : `${Number(c.diferenca) < 0 ? "falta" : "sobra"} ${brl(Math.abs(Number(c.diferenca)))}`})</span>
+                          ))}
+                        </details>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-right">
