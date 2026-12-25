@@ -85,7 +85,9 @@ export type OpcoesPagamento = {
   pronta?: boolean;
   cashbackTeto?: number;
   descontoInicial?: number;
-  /** Fecha sozinha com QUALQUER forma, não só pinpad (caixa novo: o botão principal já é a confirmação). */
+  /** Caixa novo: o botão principal já é a confirmação. Fecha sozinha com
+   *  QUALQUER forma, não só pinpad, e se a venda não gravar nenhum pagamento
+   *  fica lançado (os descontos ficam). */
   fechaSozinha?: boolean;
   outraAcao?: { rotulo: string; titulo?: string; executar: (dados: DadosPagamento) => Promise<{ ok: boolean; mensagem?: string | null }> };
   receber: (dados: DadosPagamento) => Promise<RespostaReceber>;
@@ -292,7 +294,7 @@ export function usePagamento({
     };
     // O cartão foi desfeito (ou guardado em Cartões): sai da lista, senão um
     // segundo "Finalizar" gravava a venda com um cartão que já voltou.
-    const tirarCartoes = () => setPagos((l) => l.filter((x) => !x.tef?.idAgente || !!x.tef.semContaId));
+    const tirarCartoes = () => setPagos((l) => (fechaSozinha ? [] : l.filter((x) => !x.tef?.idAgente || !!x.tef.semContaId)));
 
     setMsg(null);
     start(async () => {

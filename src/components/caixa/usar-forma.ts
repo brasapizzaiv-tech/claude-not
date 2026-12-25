@@ -96,11 +96,13 @@ export type OpcoesForma = {
   comSemConta?: boolean;
   /** Letra abre a forma, Esc fecha, letra da bandeira. O caixa novo tem as próprias (leitor de QR). */
   atalhos?: boolean;
+  /** Muda a cada conta aberta: procura de novo o que ficou no pinpad e o "sem conta". */
+  abertura?: string;
 };
 
 export function useForma({
   formas, total, pagos, onAdicionar, onRemover, onTefConfirmado, ativo, fiado, colaboradores = [], fatorDinheiro = 1, fatorDaForma,
-  conta = "", onOcupado, comSemConta = false, atalhos = true,
+  conta = "", onOcupado, comSemConta = false, atalhos = true, abertura = "",
 }: OpcoesForma) {
   const T = useMemo(() => testesDeForma(formas), [formas]);
   const [forma, setForma] = useState<string | null>(null); // forma sendo lançada
@@ -141,7 +143,7 @@ export function useForma({
     return () => clearTimeout(t);
     // Só ao abrir o pagamento.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recarregarSemConta]);
+  }, [recarregarSemConta, abertura]);
 
   // Enquanto o pinpad espera o cliente, o dono da tela trava a saída da conta
   // e o navegador pergunta antes de fechar ou recarregar a aba.

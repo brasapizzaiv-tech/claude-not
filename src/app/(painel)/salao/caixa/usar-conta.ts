@@ -45,6 +45,8 @@ export type Comanda = {
   livre: boolean;   // já é buffet livre
   pesada: boolean;  // veio da balança (tem peso)
   itens: ItemComanda[];
+  abertaEm?: string | null;
+  contaPedidaEm?: string | null; // o garçom avisou que pediram a conta
 };
 
 // Uma linha de consumo (item ou buffet de uma comanda), com o que ainda falta pagar.
@@ -71,6 +73,25 @@ export type ClienteMini = {
   limiteCredito?: number | null; // teto do fiado (null = sem limite)
 };
 export type Extra = { uid: string; produtoId: string; nome: string; preco: number; qtd: number };
+
+export type RecebimentoFeito = { pendenteId: string | null; recebimentoId: string | null; comandas: { id: string; numero: number }[] };
+
+/** Emite a nota de um recebimento. Pagamento eletrônico já criou a pendência
+ *  (fila dos minutos): emitir aqui é "adiantar" essa pendência. Dinheiro não tem
+ *  pendência, emite direto. imprimir = false: a nota sai, mas sem papel. */
+export async function emitirNotaDoRecebimento(u: RecebimentoFeito, documento: string, imprimir: boolean): Promise<{ ok: boolean; mensagem: string }> {
+  const doc = (documento || "").replace(/\D/g, "");
+  const como = imprimir ? " e enviada pra impressora" : ", sem imprimir";
+  if (u.pendenteId) {
+    const r = await emitirNotaPendenteAgora(u.pendenteId, doc, imprimir);
+    return { ok: r.ok, mensagem: r.ok ? `Nota ${r.numero ?? ""} emitida${como}.` : r.mensagem };
+  }
+  const r = await emitirNfceComandas(u.comandas.map((c) => c.id), doc, u.recebimentoId);
+  if (!r.ok) return { ok: false, mensagem: r.mensagem ?? "não autorizou" };
+  const nfceId = "id" in r ? (r.id as string | undefined) : undefined;
+  if (nfceId && imprimir) await imprimirNfce(nfceId);
+  return { ok: true, mensagem: `✓ Nota ${r.numero ?? ""} emitida${como}.` };
+}
 
 export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu = [], nfceAuto = false, tudoEntra = false }: {
   comandas: Comanda[];
@@ -426,18 +447,20 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
     return () => { vivo = false; clearTimeout(t); clearTimeout(limpar); };
   }, [buscaCli]);
 
-  function addExtra() {
-    const p = menu.find((m) => m.id === novoProd);
-    const q = Math.max(1, Math.round(num(novoQtd) || 1));
-    if (!p) return;
+  function lancarAvulso(p: ItemMenu, qtd: number) {
     setParte(null);
     setExtras((s) => [
       ...s,
-      { uid: `${p.id}-${new Date().getTime()}`, produtoId: p.id, nome: p.nome, preco: p.preco, qtd: q },
+      { uid: `${p.id}-${new Date().getTime()}`, produtoId: p.id, nome: p.nome, preco: p.preco, qtd: Math.max(1, Math.round(qtd || 1)) },
     ]);
+    setMsg(null);
+  }
+  function addExtra() {
+    const p = menu.find((m) => m.id === novoProd);
+    if (!p) return;
+    lancarAvulso(p, num(novoQtd));
     setNovoProd("");
     setNovoQtd("1");
-    setMsg(null);
   }
   function tirarExtra(uid: string) {
     setExtras((s) => s.filter((e) => e.uid !== uid));
@@ -555,9 +578,9 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
   }
 
   // Venda gravada: recibo, pergunta da nota e limpa a conta.
-  function contaRecebida(dados: DadosPagamento) {
+  function contaRecebida(dados: DadosPagamento): RecebimentoFeito | null {
     const u = ultimoRef.current;
-    if (!u) return;
+    if (!u) return null;
     setRecibo({
       itens: [...u.porComanda.values()],
       subtotal: subtotalBruto,
@@ -592,31 +615,15 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
   }
 
   // ---------- etapa da nota (logo depois de receber) ----------
-  // Pagamento eletrônico já criou a pendência (fila dos minutos): emitir aqui é
-  // "adiantar" essa pendência. Dinheiro não tem pendência — emite direto.
-  // imprimir = false: a nota sai com o CPF, mas sem papel (o cliente não quer).
   function emitirNota(documento: string, imprimir = true) {
     if (notaProc) return;
     setNotaProc(true);
     setNotaMsg("Emitindo…");
-    const doc = (documento || "").replace(/\D/g, "");
     start(async () => {
       try {
-        if (pendenteId) {
-          const r = await emitirNotaPendenteAgora(pendenteId, doc, imprimir);
-          setNotaMsg(r.ok ? `Nota ${r.numero ?? ""} emitida${imprimir ? " e enviada pra impressora" : ", sem imprimir"}.` : r.mensagem);
-          if (r.ok) setTimeout(fecharNota, 1800);
-        } else {
-          const r = await emitirNfceComandas(pagas.map((c) => c.id), doc, recebimentoId);
-          if (r.ok) {
-            const nfceId = "id" in r ? (r.id as string | undefined) : undefined;
-            if (nfceId && imprimir) await imprimirNfce(nfceId);
-            setNotaMsg(`✓ Nota ${r.numero ?? ""} emitida${imprimir ? " e enviada pra impressora" : ", sem imprimir"}.`);
-            setTimeout(fecharNota, 1800);
-          } else {
-            setNotaMsg(r.mensagem ?? "não autorizou");
-          }
-        }
+        const r = await emitirNotaDoRecebimento({ pendenteId, recebimentoId, comandas: pagas }, documento, imprimir);
+        setNotaMsg(r.mensagem);
+        if (r.ok) setTimeout(fecharNota, 1800);
       } catch {
         setNotaMsg("Sem conexão. Confira em Notas fiscais.");
       } finally {
@@ -641,7 +648,7 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
     setRecibo, cobrarServico, setCobrarServico, parte, setParte, parteAberta, setParteAberta, selComandas, contaTexto, sugestoes, linhas,
     linhasCarrinho, gruposCarrinho, dobroImpar, completarDobro, baseCarrinho, comServCarrinho, servicoCarrinho, servicoParte, subtotalBruto, faltaSem,
     faltaCom, temAlgo, totalBaseSel, pagoDinheiroSel, servFrac, consumoBase, pixDescricao, fiadoCli, itensFuncionario, linhasResumo, cliFiltrados,
-    setCliFiltrados, buscandoCli, setBuscandoCli, addExtra, tirarExtra, addComanda, virarLivre, removeComanda, mover, tirar, pagarTudo,
+    setCliFiltrados, buscandoCli, setBuscandoCli, addExtra, lancarAvulso, tirarExtra, addComanda, virarLivre, removeComanda, mover, tirar, pagarTudo,
     limparCarrinho, receberConta, contaRecebida, emitirNota, fecharNota,
   };
 }

@@ -17,12 +17,18 @@ export function PixQr({
   origem,
   onPago,
   compacto,
+  automatico = false,
+  aoCancelar,
 }: {
   valor: number;
   descricao: string;
   origem: "caixa" | "pdv";
   onPago: () => void;
   compacto?: boolean;
+  /** Gera o QR assim que aparece (caixa novo: o botão principal já pediu). */
+  automatico?: boolean;
+  /** Tocou em "Cancelar QR" (e o Pix não tinha caído). */
+  aoCancelar?: () => void;
 }) {
   const [cob, setCob] = useState<{ txid: string; copiaECola: string; valor: number } | null>(null);
   const [src, setSrc] = useState("");
@@ -110,6 +116,18 @@ export function PixQr({
       else setErro(r.erro);
     });
   }
+  // Uma vez só, ao aparecer. O gerar() da primeira tela basta: o valor já é o final.
+  const jaPediu = useRef(false);
+  useEffect(() => {
+    if (!automatico) return;
+    const t = setTimeout(() => {
+      if (jaPediu.current) return;
+      jaPediu.current = true;
+      gerar();
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [automatico]);
   async function cancelar() {
     if (cob) {
       const r = await encerrarPixCaixa(cob.txid, "cancelado", true).catch(() => null);
@@ -123,6 +141,7 @@ export function PixQr({
       }
     }
     setCob(null); setSrc(""); setPago(false);
+    aoCancelar?.();
   }
   async function confirmarNaMao() {
     if (atualRef.current) atualRef.current.pago = true;
