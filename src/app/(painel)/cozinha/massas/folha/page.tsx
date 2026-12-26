@@ -24,7 +24,7 @@ export default async function FolhaMassasPage() {
           <div>
             <h1 className="titulo-pagina">Folha da mesa</h1>
             <p className="mt-1 max-w-3xl text-sm text-texto-suave">
-              Sai numa folha A4 deitada com duas cópias: corte na linha do meio e cada metade vai pra uma mesa. Na janela de impressão, deixe em “Paisagem” e margens em “Nenhuma”. Mudou a lista de massas ou de molhos? Imprima de novo.
+              Sai numa folha A4 deitada com duas cópias, na medida do plástico de 29 × 23 cm. Recorte as duas pela linha tracejada, ponha no mesmo plástico com 1 cm entre elas, plastifique e corte no meio desse 1 cm. Na janela de impressão, deixe em “Paisagem”, margens em “Nenhuma” e escala em 100%. Mudou a lista de massas ou de molhos? Imprima de novo.
             </p>
           </div>
           {massas.length > 0 && <ImprimirFolha />}
