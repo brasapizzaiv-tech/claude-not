@@ -92,7 +92,7 @@ function Coluna({
       >
         {visiveis.map((p) => (
           <div key={p.id} style={duasColunas ? { width: "calc(50% - 6px)" } : undefined}>
-            <RodizioCard p={p} agora={agora} tv escala={escala} />
+            <RodizioCard p={p} agora={agora} escala={escala} />
           </div>
         ))}
       </div>

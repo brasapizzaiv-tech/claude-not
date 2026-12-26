@@ -9,6 +9,7 @@ import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { acaoPedido, ErroIfood, ifoodConfigurado, mensagemIfood } from "@/lib/ifood/api";
 import { ETAPAS_PEDIDO, passosParaIfood, type ResumoIfood } from "@/lib/ifood/pedido";
+import { SEGURA_AVISO_SEG } from "@/lib/cozinha-delivery";
 import { registrarErro } from "@/lib/saude";
 
 type Resultado = { ok: true } | { ok: false; mensagem: string };
@@ -89,7 +90,7 @@ export async function avisarPendentesIfood(): Promise<{ avisados: number; falhas
   const desde = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
   const { data } = await admin
     .from("delivery_pedidos")
-    .select("id, status, ifood_status")
+    .select("id, status, ifood_status, pronto_em")
     .eq("origem", "ifood")
     // "entregue" entra: pedido marcado entregue sem passar pelo "saiu" ainda
     // deve o "pronto"/"saiu" ao iFood.
@@ -97,7 +98,9 @@ export async function avisarPendentesIfood(): Promise<{ avisados: number; falhas
     .lt("ifood_tentativas", 10)
     .gte("criado_em", desde)
     .limit(200);
-  const atrasados = ((data as { id: string; status: string; ifood_status: string | null }[] | null) ?? [])
+  const atrasados = ((data as { id: string; status: string; ifood_status: string | null; pronto_em: string | null }[] | null) ?? [])
+    // Pronto marcado agora há pouco no tablet: ainda dá pra desfazer (cozinha-avisos.ts).
+    .filter((p) => !(p.status === "pronto" && p.pronto_em && Date.now() - Date.parse(p.pronto_em) < SEGURA_AVISO_SEG * 1000))
     .filter((p) => ETAPAS_PEDIDO.indexOf(p.ifood_status ?? "pendente") < ETAPAS_PEDIDO.indexOf(p.status));
   let avisados = 0, falhas = 0;
   for (const p of atrasados) {

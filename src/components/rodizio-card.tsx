@@ -1,9 +1,9 @@
 "use client";
 import { Icone } from "@/components/icone";
 
-// Card de um pedido do rodízio — o mesmo desenho na TV (só leitura) e no
-// tablet da cozinha (com botões). Feito pra ser lido de longe: mesa e sabor
-// grandes, selo colorido da fração, tempo de espera.
+// Card de um pedido do rodízio na TV da cozinha (só leitura; o tablet tem o
+// dele, em app/(painel)/cozinha/cartoes.tsx). Feito pra ser lido de longe: mesa
+// e sabor grandes, selo colorido da fração, tempo de espera.
 import { FRACAO_ROTULO, STATUS_COR, ESPERA_ALERTA_MIN, ehMassa, minutosDesde, rotuloMolho, rotuloStatus, tempoEspera, type PedidoRodizio } from "@/lib/rodizio";
 import { TV } from "@/lib/tv-cores";
 
@@ -11,36 +11,24 @@ export function RodizioCard({
   p,
   agora,
   escala = 1,
-  tv = false,
-  acoes,
-  acoesEmbaixo = false,
 }: {
   p: PedidoRodizio;
   agora: number;
-  escala?: number;          // 1 = TV; 0.85 = tablet (mais cards na tela)
-  tv?: boolean;             // na TV o cartão mede pela ALTURA da tela
-  acoes?: React.ReactNode;  // botões do tablet
-  acoesEmbaixo?: boolean;   // coluna estreita (3 colunas no tablet): botões numa linha embaixo, pro nome não espremer
+  escala?: number; // 0.8 quando são três colunas
 }) {
   const cor = STATUS_COR[p.status];
   const esperaMin = minutosDesde(p.criado_em, agora);
   const atrasado = p.status === "pendente" && esperaMin >= ESPERA_ALERTA_MIN;
-  // No tablet o cartão é medido em pixels, porque o tablet é sempre o mesmo
-  // aparelho. Na TV não: o mesmo projeto tem que servir numa de 32" e numa de
-  // 50", então tudo é medido em "por cento da altura da tela" — os números
-  // continuam sendo os do projeto de 1080p, só mudam de unidade. Era isto que
-  // faltava: em pixel fixo, a TV de 768p cortava o sexto cartão.
-  const px = tv
-    ? (n: number) => `${((n * escala) / 10.8).toFixed(2)}vh`
-    : (n: number) => `${Math.round(n * escala)}px`;
+  // O mesmo projeto tem que servir numa TV de 32" e numa de 50", então tudo é
+  // medido em "por cento da altura da tela" — os números continuam sendo os do
+  // projeto de 1080p, só mudam de unidade. Em pixel fixo, a TV de 768p cortava
+  // o sexto cartão.
+  const px = (n: number) => `${((n * escala) / 10.8).toFixed(2)}vh`;
   // Nome do sabor NUNCA abreviado: nome comprido só diminui a letra e quebra
   // em quantas linhas precisar ("Bacon com Cebola Caramelizada" tem que caber).
   const nome = p.sabor.trim();
-  const maiorPalavra = Math.max(...nome.split(/\s+/).map((w) => w.length));
-  const tamSabor = nome.length > 30 || (!tv && maiorPalavra > 12) ? 24 : nome.length > 20 || (!tv && maiorPalavra > 9) ? 28 : 34;
-  // No tablet a palavra nunca parte: o nome ocupa pelo menos a maior palavra e, se
-  // faltar largura, quem desce pra linha de baixo é o botão.
-  const quebra: React.CSSProperties = tv ? { overflowWrap: "anywhere" } : { overflowWrap: "normal" };
+  const tamSabor = nome.length > 30 ? 24 : nome.length > 20 ? 28 : 34;
+  const quebra: React.CSSProperties = { overflowWrap: "anywhere" };
   // Massa (porção da folha da mesa): selo "MASSA" no lugar da fração e o molho
   // numa linha própria, pra cozinha ler as duas escolhas separadas.
   const massa = ehMassa(p);
@@ -71,7 +59,6 @@ export function RodizioCard({
         padding: `${px(14)} ${px(18)}`,
         display: "flex",
         alignItems: "center",
-        flexWrap: tv ? undefined : "wrap",
         gap: px(18),
         minHeight: px(96),
         boxShadow: atrasado ? `0 0 0 3px ${TV.atraso} inset` : undefined,
@@ -84,7 +71,7 @@ export function RodizioCard({
       </div>
 
       {/* sabor + detalhes */}
-      <div style={tv ? { flex: 1, minWidth: 0 } : { flex: "1000 1 0%", minWidth: "min-content" }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: px(10), flexWrap: "wrap" }}>
           <span
             style={{
@@ -124,11 +111,7 @@ export function RodizioCard({
         )}
       </div>
 
-      {acoesEmbaixo ? null : tempo}
-
-      {acoes && acoesEmbaixo
-        ? <div style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: px(12) }}><div style={{ flex: 1, minWidth: 0 }}>{acoes}</div>{tempo}</div>
-        : acoes && <div style={{ flex: "1 0 auto" }}>{acoes}</div>}
+      {tempo}
     </div>
   );
 }

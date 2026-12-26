@@ -21,11 +21,18 @@ export type PedidoCozinha = {
   desde: string;
   pronto_em: string | null;
   observacao: string | null;
+  /** O cliente (WhatsApp da retirada) ou o iFood já recebeu o "pronto". */
+  avisado: boolean;
   itens: { qtd: number; descricao: string }[];
 };
 
-/** "Pronto" fica na tela um pouco (pra dar pra desfazer o toque errado). */
+/** O pronto fica um pouco em "Prontos" (pra dar pra voltar o toque errado). */
 export const DELIVERY_PRONTO_SOME_SEG = 120;
+/** A barra "Desfazer" depois de cada Pronto (10 s combinados com o Rafael, 26/12/2026). */
+export const DESFAZER_SEG = 10;
+/** Quanto o servidor segura o WhatsApp do cliente e o aviso ao iFood depois do
+ *  Pronto do tablet: a barra mais 2 s, pro "Desfazer" do último segundo chegar antes. */
+export const SEGURA_AVISO_SEG = DESFAZER_SEG + 2;
 /** Na cozinha há mais que isso sem previsão: o cartão avisa. */
 export const DELIVERY_ALERTA_MIN = 35;
 
@@ -61,14 +68,21 @@ export function partesDoItem(descricao: string): { nome: string; sabores: string
   return { nome, sabores, linhas };
 }
 
-/** O que mostrar: na cozinha + prontos recentes; agendados à parte. */
+/** O que mostrar: na cozinha (quem entrou primeiro em cima), os prontos dos
+ *  últimos 2 min (o mais novo em cima) e, à parte, os agendados.
+ *  Agendados liberados juntos (10:30, 18:00) entram no mesmo minuto: entre eles
+ *  vale a hora combinada, e depois o número. */
 export function separarDelivery(pedidos: PedidoCozinha[], agora = Date.now()) {
-  const visivel = (p: PedidoCozinha) =>
-    p.status !== "pronto" || (!!p.pronto_em && agora - Date.parse(p.pronto_em) < DELIVERY_PRONTO_SOME_SEG * 1000);
-  const porNumero = (a: PedidoCozinha, b: PedidoCozinha) =>
-    (a.numero ?? 1e9) - (b.numero ?? 1e9) || a.desde.localeCompare(b.desde);
+  const minuto = (p: PedidoCozinha) => Math.floor(Date.parse(p.desde) / 60000);
+  const alvo = (p: PedidoCozinha) => Date.parse(horaAlvo(p) ?? "") || Infinity;
+  const comparar = (a: number, b: number) => (a === b ? 0 : a - b);
+  const maisAntigo = (a: PedidoCozinha, b: PedidoCozinha) =>
+    minuto(a) - minuto(b) || comparar(alvo(a), alvo(b)) || comparar(a.numero ?? Infinity, b.numero ?? Infinity);
   return {
-    cozinha: pedidos.filter((p) => (p.naCozinha || p.status === "pronto") && visivel(p)).sort(porNumero),
+    cozinha: pedidos.filter((p) => p.naCozinha && p.status !== "pronto").sort(maisAntigo),
+    prontos: pedidos
+      .filter((p) => p.status === "pronto" && !!p.pronto_em && agora - Date.parse(p.pronto_em) < DELIVERY_PRONTO_SOME_SEG * 1000)
+      .sort((a, b) => Date.parse(b.pronto_em!) - Date.parse(a.pronto_em!)),
     depois: pedidos
       .filter((p) => !p.naCozinha && p.status !== "pronto")
       .sort((a, b) => (a.agendado_para ?? "").localeCompare(b.agendado_para ?? "")),

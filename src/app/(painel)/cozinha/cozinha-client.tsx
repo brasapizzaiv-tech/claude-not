@@ -1,38 +1,37 @@
 "use client";
-import { Icone } from "@/components/icone";
-import { confirmar } from "@/components/dialogo";
-
 // Tablet da cozinha (KDS): pedidos do DELIVERY (o que já foi impresso, com o
 // botão "Pronto") e o quadro do RODÍZIO (No forno → Pronto), na mesma tela.
 // A MASSA do rodízio (porção da folha da mesa) entra no mesmo quadro, com um
-// toque só: "✓ Pronto".
+// toque só: "Pronto".
 // Cada tablet escolhe o que mostra (Tudo / Delivery / Rodízio) e lembra.
+// A página nunca rola: o topo, os avisos e a barra "Desfazer" ficam parados e
+// cada coluna rola sozinha, dizendo quantos pedidos ficaram fora da vista.
 // Realtime do Supabase (usuário logado) + busca a cada 10 s como reserva.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { unstable_isUnrecognizedActionError } from "next/navigation";
+import { Icone } from "@/components/icone";
+import { pareceVersaoVelha, recarregarUmaVez } from "@/components/vigia-versao";
 import { createClient } from "@/lib/supabase/client";
-import { RodizioCard } from "@/components/rodizio-card";
-import { ehMassa, filaVisivel, nomeDoPedido, separarColunas, minutosDesde, type PedidoRodizio } from "@/lib/rodizio";
-import { DELIVERY_ALERTA_MIN, horaAlvo, partesDoItem, separarDelivery, type PedidoCozinha } from "@/lib/cozinha-delivery";
-import { avancarRodizio, cancelarRodizio, deliveryPronto, deliveryVoltarPreparo, filaDeliveryCozinha, filaRodizio, massaPronta } from "./actions";
+import { ehMassa, nomeDoPedido, separarColunas, type PedidoRodizio } from "@/lib/rodizio";
+import { DESFAZER_SEG, separarDelivery, type PedidoCozinha } from "@/lib/cozinha-delivery";
+import { separarRodizio, toqueRepetido, type Toque } from "@/lib/cozinha-tablet";
+import { avancarRodizio, cancelarRodizio, deliveryPronto, deliveryVoltarPreparo, filaDeliveryCozinha, filaRodizio, massaPronta, voltarRodizio } from "./actions";
 import { TV } from "@/lib/tv-cores";
-import { separarQtd } from "@/lib/sabores-linhas";
 import { useGuardado } from "@/lib/use-guardado";
+import { CartaoDelivery, CartaoRodizio, hhmm } from "./cartoes";
+import { Coluna } from "./coluna";
+import { ListaProntos, OpcoesRodizio, tituloDelivery, type ProntoDaLista } from "./janelas";
 
-// Escolha em dobro ("2x Legumes"): a quantidade em destaque, igual ao papel.
-function EscolhaComQtd({ qtd, resto, tamanho }: { qtd: number; resto: string; tamanho: number }) {
-  return (
-    <div style={{ fontSize: tamanho, fontWeight: 800, color: TV.texto, lineHeight: 1.3, paddingLeft: 10, marginTop: 2 }}>
-      <span style={{ display: "inline-block", background: TV.laranja, color: TV.fundo, fontWeight: 900, fontSize: tamanho + 2, borderRadius: 8, padding: "0 8px", marginRight: 6 }}>{qtd}x</span>
-      {resto}
-    </div>
-  );
-}
-
-const ESCALA = 0.8; // tablet: um pouco menor que a TV, pra caber mais
 type Modo = "tudo" | "delivery" | "rodizio";
 const MODOS: [Modo, string][] = [["tudo", "Tudo"], ["delivery", "Delivery"], ["rodizio", "Rodízio"]];
 
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+// Sem resposta boa por mais que isto (duas buscas e meia), a tela avisa.
+const SEM_RESPOSTA_SEG = 25;
+
+const relogio = () => Date.now();
+
+type Resposta = { ok: boolean; mensagem?: string };
+type Desfazer = { chave: string; texto: string; detalhe: string | null; ate: number; fn: () => Promise<Resposta> };
 
 // Tela cheia lida do navegador sem quebrar a hidratação: a primeira montagem
 // sai igual à do servidor ("não") e o valor de verdade entra em seguida.
@@ -61,18 +60,29 @@ function tocarAlerta() {
 }
 
 export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
-  inicial: PedidoRodizio[];
-  inicialDelivery: PedidoCozinha[];
+  /** Nulo = o servidor não conseguiu ler (a tela avisa em vez de parecer vazia). */
+  inicial: PedidoRodizio[] | null;
+  inicialDelivery: PedidoCozinha[] | null;
   /** O `Date.now()` que a página leu no servidor: a primeira montagem no navegador usa a mesma hora (o relógio de 1 s assume em seguida). */
   agoraInicial: number;
 }) {
-  const [pedidos, setPedidos] = useState<PedidoRodizio[]>(inicial);
-  const [delivery, setDelivery] = useState<PedidoCozinha[]>(inicialDelivery);
+  const [pedidos, setPedidos] = useState<PedidoRodizio[]>(inicial ?? []);
+  const [delivery, setDelivery] = useState<PedidoCozinha[]>(inicialDelivery ?? []);
   const [agora, setAgora] = useState(agoraInicial);
   const [realtime, setRealtime] = useState(false);
   // Pedidos esperando o servidor: só o botão DELES trava, o resto da tela segue.
   const [presos, setPresos] = useState<ReadonlySet<string>>(new Set());
   const [erro, setErro] = useState<string | null>(null);
+  // Conexão: a hora da última leitura que deu certo e se a mais recente falhou.
+  const leuNoServidor = inicial !== null && inicialDelivery !== null;
+  const [leuAlgum, setLeuAlgum] = useState(leuNoServidor);
+  const [ultimoOk, setUltimoOk] = useState(agoraInicial);
+  const [falhou, setFalhou] = useState(!leuNoServidor);
+  // Barra "Desfazer": uma por Pronto; aparece a mais nova que ainda está no tempo.
+  const [desfazer, setDesfazer] = useState<Desfazer[]>([]);
+  const [opcoes, setOpcoes] = useState<string | null>(null); // id do pedido do rodízio
+  const [verProntos, setVerProntos] = useState(false);
+  const ultimoToque = useRef<Toque | null>(null);
   // Preferências deste tablet (o que mostra e o som), lembradas no aparelho.
   // (entram logo depois da primeira montagem, que sai igual à do servidor: ver use-guardado)
   const [modoGuardado, guardarModo] = useGuardado("cozinha_modo");
@@ -94,9 +104,16 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
         repetir.current = false;
         try {
           const [r, d] = await Promise.all([filaRodizio(), filaDeliveryCozinha()]);
-          setPedidos(r);
-          setDelivery(d);
-        } catch { /* sem rede: mantém */ }
+          // O que veio entra; o que falhou mantém o que estava na tela.
+          if (r) setPedidos(r);
+          if (d) setDelivery(d);
+          setFalhou(!r || !d);
+          if (r && d) { setUltimoOk(Date.now()); setLeuAlgum(true); }
+        } catch (e) {
+          // Publicaram versão nova com o tablet aberto: não é falta de internet.
+          if (pareceVersaoVelha(e) || unstable_isUnrecognizedActionError(e)) recarregarUmaVez();
+          setFalhou(true);
+        }
       } while (repetir.current);
       buscando.current = null;
     })();
@@ -115,12 +132,15 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
     const t = setInterval(recarregar, 10000);
     const acordar = () => { if (document.visibilityState === "visible") recarregar(); };
     document.addEventListener("visibilitychange", acordar);
+    const caiu = () => setFalhou(true);
     window.addEventListener("online", recarregar);
+    window.addEventListener("offline", caiu);
     return () => {
       supabase.removeChannel(canal);
       clearInterval(t);
       document.removeEventListener("visibilitychange", acordar);
       window.removeEventListener("online", recarregar);
+      window.removeEventListener("offline", caiu);
     };
   }, [recarregar]);
 
@@ -143,16 +163,15 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
     return () => { document.removeEventListener("visibilitychange", pedir); trava?.release().catch(() => {}); };
   }, []);
 
-  const fila = filaVisivel(pedidos, agora);
+  const { fila, prontos: prontosRodizio } = separarRodizio(pedidos, agora);
   const { salgadas, doces, massas } = separarColunas(fila);
-  const { cozinha, depois } = separarDelivery(delivery, agora);
-  const abertosDelivery = cozinha.filter((p) => p.status !== "pronto").length;
-  const abertosRodizio = fila.filter((p) => p.status !== "pronto").length;
+  const { cozinha, prontos: prontosDelivery, depois } = separarDelivery(delivery, agora);
+  const semConexao = falhou || agora - ultimoOk > SEM_RESPOSTA_SEG * 1000;
 
   // Som quando chega coisa nova pra fazer (não toca na primeira carga).
   useEffect(() => {
     const ids = [
-      ...cozinha.filter((p) => p.status !== "pronto").map((p) => `d:${p.id}`),
+      ...cozinha.map((p) => `d:${p.id}`),
       ...fila.filter((p) => p.status === "pendente").map((p) => `r:${p.id}`),
     ];
     if (vistos.current) {
@@ -167,345 +186,224 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
     document.documentElement.requestFullscreen?.().catch(() => setErro("Este navegador não deixa abrir em tela cheia. Use “Instalar app” no menu ⋮."));
   }
 
-  function escolherModo(m: Modo) { guardarModo(m); }
   function alternarSom() {
     const v = !som;
     guardarSom(v ? "1" : "0");
     if (v) tocarAlerta(); // toque de teste e libera o áudio no navegador
   }
 
-  async function agir(id: string, fn: () => Promise<{ ok: boolean; mensagem?: string }>) {
-    if (presos.has(id)) return;
+  // `chave` = "d:" ou "r:" + id: só os botões deste pedido travam.
+  async function agir(chave: string, fn: () => Promise<Resposta>, depoisDeOk?: () => void) {
+    if (presos.has(chave)) return;
     setErro(null);
-    setPresos((s) => new Set(s).add(id));
+    setPresos((s) => new Set(s).add(chave));
     try {
       const r = await fn();
-      if (!r.ok) setErro(r.mensagem ?? "Não deu certo. Confira a internet e tente de novo.");
+      if (r.ok) depoisDeOk?.();
+      else setErro(r.mensagem ?? "Não deu certo. Confira a internet e tente de novo.");
       await recarregar();
     } catch {
       setErro("Não deu certo. Confira a internet e tente de novo.");
     } finally {
-      setPresos((s) => { const n = new Set(s); n.delete(id); return n; });
+      setPresos((s) => { const n = new Set(s); n.delete(chave); return n; });
     }
   }
 
-  // ── Rodízio ────────────────────────────────────────────────────────────
-  // "embaixo": três colunas no tablet — o botão vira uma linha inteira embaixo
-  // do cartão, pro nome da pizza não ficar espremido ao lado dele.
-  const botaoRodizio = (p: PedidoRodizio, estreito = false, embaixo = false) => {
-    const larg = embaixo ? 0 : estreito ? 112 : 150;
-    const letra = estreito || embaixo ? 19 : 22;
-    const alto = embaixo ? 56 : 72;
-    const cheio = embaixo ? { flex: 1 } : {};
-    // Massa: não tem forno. Um toque e saiu.
-    if (ehMassa(p) && (p.status === "pendente" || p.status === "forno")) {
-      return (
-        <button
-          onClick={() => agir(p.id, () => massaPronta(p.id))}
-          disabled={presos.has(p.id)}
-          style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, whiteSpace: "nowrap", padding: embaixo ? "0 8px" : "0 18px" }}
-        >
-          ✓ Pronto
-        </button>
-      );
-    }
-    if (p.status === "pendente") {
-      return (
-        <button
-          onClick={() => agir(p.id, () => avancarRodizio(p.id, "forno"))}
-          disabled={presos.has(p.id)}
-          style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.info, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, whiteSpace: "nowrap", padding: embaixo ? "0 8px" : "0 18px" }}
-        >
-          <Icone nome="fogo" tamanho={16} className="mr-1.5" /> No forno
-        </button>
-      );
-    }
-    if (p.status === "forno") {
-      return (
-        <button
-          onClick={() => agir(p.id, () => avancarRodizio(p.id, "pronto"))}
-          disabled={presos.has(p.id)}
-          style={{ ...cheio, minHeight: alto, minWidth: larg, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: letra, fontWeight: 900, border: 0, whiteSpace: "nowrap", padding: embaixo ? "0 8px" : "0 18px" }}
-        >
-          ✓ Pronto
-        </button>
-      );
-    }
-    return <div style={{ ...cheio, minWidth: larg, textAlign: embaixo ? "right" : "center", fontSize: 20, fontWeight: 800, color: TV.ok }}>saiu</div>;
+  // O segundo toque de um toque duplo não pode cair no pedido que subiu pro
+  // lugar: passa por aqui antes de chegar nos botões que mudam um pedido.
+  function segurarToqueDuplo(e: React.MouseEvent) {
+    const pedido = (e.target as Element).closest<HTMLElement>("[data-chave]")?.dataset.chave;
+    if (!pedido || e.detail === 0) return; // outro botão, ou veio do teclado
+    const t: Toque = { pedido, x: e.clientX, y: e.clientY, em: e.timeStamp };
+    if (toqueRepetido(ultimoToque.current, t)) e.stopPropagation();
+    ultimoToque.current = t;
+  }
+
+  const tirarDaBarra = (chave: string) => setDesfazer((l) => l.filter((d) => d.chave !== chave));
+  const oferecerDesfazer = (d: Omit<Desfazer, "ate">) => {
+    const quando = relogio();
+    setAgora(quando);
+    setDesfazer((l) => [...l.filter((x) => x.chave !== d.chave && x.ate > quando), { ...d, ate: quando + DESFAZER_SEG * 1000 }]);
   };
 
-  const acoesRodizio = (p: PedidoRodizio, estreito = false, embaixo = false) => (
-    <div style={embaixo ? { display: "flex", alignItems: "center", gap: 8 } : { display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6 }}>
-      {botaoRodizio(p, estreito, embaixo)}
-      {(p.status === "pendente" || p.status === "forno") && (
-        <button
-          onClick={async () => { if (await confirmar(`Cancelar ${nomeDoPedido(p)} da mesa ${p.mesa}?`, { perigo: true, okTexto: "Cancelar o pedido" })) agir(p.id, () => cancelarRodizio(p.id)); }}
-          disabled={presos.has(p.id)}
-          style={{ fontSize: 14, color: TV.fraco, background: "transparent", border: 0, textDecoration: "underline", padding: 6, minHeight: 44 }}
-        >
-          cancelar
-        </button>
-      )}
-    </div>
-  );
+  const voltarDelivery = (p: PedidoCozinha) => () => deliveryVoltarPreparo(p.id);
+  const voltarDoRodizio = (p: PedidoRodizio) => () => voltarRodizio(p.id);
+  const nomeRodizio = (p: PedidoRodizio) => `Mesa ${p.mesa} · ${p.quantidade > 1 ? `${p.quantidade}× ` : ""}${nomeDoPedido(p)}`;
 
-  const titulo = (texto: string, cor: string, n: number) => (
-    <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: "0.12em", color: cor, marginBottom: 8 }}>
-      {texto} <span style={{ color: TV.fraco, fontWeight: 700 }}>{n}</span>
-    </div>
-  );
+  function prontoDelivery(p: PedidoCozinha) {
+    const chave = `d:${p.id}`;
+    agir(chave, () => deliveryPronto(p.id), () => oferecerDesfazer({
+      chave, texto: `${tituloDelivery(p)} saiu como pronto`,
+      detalhe: p.tipo === "retirada" ? "O cliente é avisado quando esta barra sumir." : null,
+      fn: voltarDelivery(p),
+    }));
+  }
+  function avancar(p: PedidoRodizio) {
+    const chave = `r:${p.id}`;
+    if (!ehMassa(p) && p.status === "pendente") { agir(chave, () => avancarRodizio(p.id, "forno")); return; }
+    agir(chave, () => (ehMassa(p) ? massaPronta(p.id) : avancarRodizio(p.id, "pronto")), () => oferecerDesfazer({
+      chave, texto: `${nomeRodizio(p)} saiu como pronta`, detalhe: null, fn: voltarDoRodizio(p),
+    }));
+  }
+  const voltar = (chave: string, fn: () => Promise<Resposta>) => () => agir(chave, fn, () => tirarDaBarra(chave));
 
-  const vazio = (texto: string, alto = true) => (
-    <div style={{ height: alto ? "60vh" : 120, display: "flex", alignItems: "center", justifyContent: "center", background: alto ? "transparent" : TV.bloco, borderRadius: 16 }}>
-      <p style={{ fontSize: alto ? 36 : 20, fontWeight: 800, color: TV.fraco }}>{texto}</p>
-    </div>
-  );
+  const barra = desfazer.filter((d) => d.ate > agora).at(-1);
+  const listaProntos: ProntoDaLista[] = [
+    ...prontosDelivery.map((p) => ({ chave: `d:${p.id}`, titulo: tituloDelivery(p), detalhe: `${p.tipo === "retirada" ? "Retirada" : "Entrega"} · ${p.nome}`, em: p.pronto_em!, avisado: p.avisado, voltar: voltar(`d:${p.id}`, voltarDelivery(p)) })),
+    ...prontosRodizio.map((p) => ({ chave: `r:${p.id}`, titulo: nomeRodizio(p), detalhe: "Rodízio", em: p.pronto_em!, avisado: false, voltar: voltar(`r:${p.id}`, voltarDoRodizio(p)) })),
+  ].sort((a, b) => Date.parse(b.em) - Date.parse(a.em));
+  const comOpcoes = opcoes ? fila.find((p) => p.id === opcoes) : undefined;
 
-  // Rodízio em duas colunas (tela só dele) ou numa só (dividindo com o delivery).
-  const blocoRodizio = (estreito: boolean) => {
-    if (fila.length === 0) return vazio("Nenhum pedido do rodízio", !estreito);
-    if (estreito) {
-      return (
-        <div>
-          {titulo("RODÍZIO", TV.laranja, abertosRodizio)}
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {fila.map((p) => <RodizioCard key={p.id} p={p} agora={agora} escala={0.7} acoes={acoesRodizio(p, true)} />)}
-          </div>
-        </div>
-      );
-    }
-    // Salgadas e doces sempre (são os dois fornos); a coluna das massas só
-    // aparece quando tem massa pedida — e aí os cartões encolhem um pouco pra
-    // caber as três.
-    const grupos: [string, string, PedidoRodizio[]][] = [["SALGADAS", TV.laranja, salgadas], ["DOCES", TV.rosa, doces]];
-    if (massas.length > 0) grupos.push(["MASSAS", TV.areia, massas]);
+  // ── Colunas ────────────────────────────────────────────────────────────
+  const vazio = (texto: string) => (leuAlgum ? texto : "Ainda não deu pra carregar os pedidos.");
+
+  const cartoesRodizio = (lista: PedidoRodizio[], embaixo = false) => lista.map((p) => (
+    <CartaoRodizio key={p.id} p={p} agora={agora} preso={presos.has(`r:${p.id}`)} embaixo={embaixo} onAvancar={() => avancar(p)} onOpcoes={() => setOpcoes(p.id)} />
+  ));
+
+  // Rodízio com a tela só dele: salgadas e doces sempre (são os dois fornos); a
+  // coluna das massas só aparece quando tem massa pedida.
+  const rodizioInteiro = () => {
+    const grupos: [string, string, PedidoRodizio[]][] = [["Salgadas", TV.destaque, salgadas], ["Doces", TV.rosa, doces]];
+    if (massas.length > 0) grupos.push(["Massas", TV.areia, massas]);
     const tres = grupos.length === 3;
     return (
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${grupos.length}, minmax(0, 1fr))`, gap: tres ? 12 : 16 }}>
+      <Lado n={grupos.length}>
         {grupos.map(([t, cor, lista]) => (
-          <div key={t}>
-            {titulo(t, cor, lista.length)}
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {lista.map((p) => <RodizioCard key={p.id} p={p} agora={agora} escala={tres ? 0.7 : ESCALA} acoes={acoesRodizio(p, false, tres)} acoesEmbaixo={tres} />)}
-            </div>
-          </div>
+          <Coluna key={t} titulo={t} cor={cor} quantos={lista.length} estreita={tres} vazio={vazio("Nenhum pedido")}>{cartoesRodizio(lista, tres)}</Coluna>
         ))}
-      </div>
+      </Lado>
     );
   };
 
-  // ── Delivery ───────────────────────────────────────────────────────────
-  const cartaoDelivery = (p: PedidoCozinha) => {
-    const pronto = p.status === "pronto";
-    const alvo = horaAlvo(p);
-    const passou = !pronto && (alvo ? agora > Date.parse(alvo) : minutosDesde(p.desde, agora) >= DELIVERY_ALERTA_MIN);
-    const corTipo = p.tipo === "retirada" ? TV.areia : TV.info;
-    const borda = pronto ? TV.ok : passou ? TV.atraso : TV.laranja;
-    return (
-      <div
-        key={p.id}
-        style={{
-          background: pronto ? "#1c2e20" : TV.bloco,
-          borderTop: `10px solid ${borda}`,
-          borderRadius: 16,
-          padding: 14,
-          display: "flex",
-          flexDirection: "column",
-          gap: 10,
-          boxShadow: passou ? `0 0 0 3px ${TV.atraso} inset` : undefined,
-          opacity: pronto ? 0.85 : 1,
-        }}
-      >
-        {/* número + tipo + hora */}
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-          <div style={{ fontSize: 46, lineHeight: 1, fontWeight: 900, color: TV.texto, fontVariantNumeric: "tabular-nums" }}>
-            {p.numero ?? "—"}
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "inline-block", fontSize: 14, fontWeight: 900, letterSpacing: "0.08em", padding: "3px 10px", borderRadius: 999, background: corTipo, color: TV.fundo }}>
-              {p.tipo === "retirada" ? "RETIRADA" : "ENTREGA"}
-            </span>
-            <div style={{ fontSize: 16, color: TV.suave, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nome}</div>
-          </div>
-          <div style={{ textAlign: "right", flexShrink: 0 }}>
-            {pronto ? (
-              <div style={{ fontSize: 22, fontWeight: 900, color: TV.ok }}>✓ PRONTO</div>
-            ) : (
-              <>
-                <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: "0.08em", color: passou ? TV.atraso : TV.fraco }}>
-                  {p.agendado_para ? (p.tipo === "retirada" ? "RETIRA ÀS" : "ENTREGA ÀS") : "PREVISÃO"}
-                </div>
-                <div style={{ fontSize: 26, fontWeight: 900, color: passou ? TV.atraso : TV.texto, fontVariantNumeric: "tabular-nums" }}>
-                  {alvo ? hhmm(alvo) : "—"}
-                </div>
-                <div style={{ fontSize: 14, color: TV.fraco }}>na cozinha há {minutosDesde(p.desde, agora)} min</div>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* itens, do jeito que saem no papel */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: `1px solid ${TV.borda}`, paddingTop: 10 }}>
-          {p.itens.length === 0 && <div style={{ color: TV.fraco }}>Sem itens</div>}
-          {p.itens.map((it, i) => {
-            const { nome, sabores, linhas } = partesDoItem(it.descricao);
-            return (
-              <div key={i}>
-                <div style={{ fontSize: 21, fontWeight: 900, color: TV.texto, lineHeight: 1.2 }}>
-                  <span style={{ color: TV.laranja }}>{it.qtd}×</span> {nome}
-                </div>
-                {sabores && <div style={{ fontSize: 20, fontWeight: 800, color: TV.texto, lineHeight: 1.25, marginTop: 2 }}>{sabores}</div>}
-                {linhas.map((l, j) =>
-                  l.tipo === "etapa" ? (
-                    <div key={j} style={{ fontSize: 13, fontWeight: 900, letterSpacing: "0.1em", color: TV.areia, marginTop: 6, textTransform: "uppercase" }}>{l.texto}</div>
-                  ) : l.tipo === "borda" ? (
-                    <div key={j} style={{ display: "inline-block", fontSize: 18, fontWeight: 900, color: TV.laranja, border: `2px solid ${TV.laranja}`, borderRadius: 10, padding: "2px 10px", marginTop: 4, textTransform: "uppercase" }}>{l.texto}</div>
-                  ) : l.tipo === "sabor" && separarQtd(l.texto) ? (
-                    <EscolhaComQtd key={j} {...separarQtd(l.texto)!} tamanho={19} />
-                  ) : l.tipo === "sabor" ? (
-                    <div key={j} style={{ fontSize: 19, fontWeight: 800, color: TV.texto, lineHeight: 1.3, paddingLeft: 10 }}>• {l.texto}</div>
-                  ) : l.tipo === "obs" ? (
-                    <div key={j} style={{ fontSize: 17, fontWeight: 800, color: TV.atencao, background: TV.atencaoFundo, borderRadius: 10, padding: "4px 8px", marginTop: 4 }}>
-                      <Icone nome="alerta" tamanho={16} className="mr-1.5" />{l.texto}
-                    </div>
-                  ) : l.tipo === "escolha" && separarQtd(l.texto) ? (
-                    <EscolhaComQtd key={j} {...separarQtd(l.texto)!} tamanho={17} />
-                  ) : (
-                    <div key={j} style={{ fontSize: 17, color: TV.texto, lineHeight: 1.3, paddingLeft: 10 }}>• {l.texto}</div>
-                  ),
-                )}
-              </div>
-            );
-          })}
-          {p.observacao && (
-            <div style={{ fontSize: 17, fontWeight: 800, color: TV.atencao, background: TV.atencaoFundo, borderRadius: 10, padding: "6px 10px" }}>
-              <Icone nome="alerta" tamanho={16} className="mr-1.5" />Pedido: {p.observacao}
-            </div>
-          )}
-        </div>
-
-        {/* ação */}
-        <div style={{ marginTop: "auto" }}>
-          {pronto ? (
-            <button
-              onClick={() => agir(p.id, () => deliveryVoltarPreparo(p.id))}
-              disabled={presos.has(p.id)}
-              style={{ width: "100%", minHeight: 48, borderRadius: 14, background: "transparent", color: TV.suave, fontSize: 16, fontWeight: 800, border: `2px solid ${TV.borda}` }}
-            >
-              <Icone nome="desfazer" tamanho={16} className="mr-1.5" /> Toquei errado: voltar
-            </button>
-          ) : (
-            <button
-              onClick={() => agir(p.id, () => deliveryPronto(p.id))}
-              disabled={presos.has(p.id)}
-              style={{ width: "100%", minHeight: 68, borderRadius: 14, background: TV.ok, color: TV.fundo, fontSize: 24, fontWeight: 900, border: 0 }}
-            >
-              ✓ Pronto
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  // Agendados que ainda não foram pra cozinha: só pra saber o que vem.
+  // Agendados que ainda não foram pra cozinha: só pra saber o que vem. Uma linha
+  // só, que corre pro lado, pra não empurrar os pedidos pra baixo.
   const faixaDepois = depois.length > 0 && (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-      <span style={{ fontSize: 14, fontWeight: 900, letterSpacing: "0.1em", color: TV.fraco }}>
-        <Icone nome="relogio" tamanho={15} className="mr-1.5" />MAIS TARDE
+    <div role="group" aria-label="Mais tarde" style={{ display: "flex", alignItems: "center", gap: 8, flex: "none", overflowX: "auto", minHeight: 40 }}>
+      <span style={{ flex: "none", fontSize: 16, fontWeight: 700, color: TV.suave }}>
+        <Icone nome="relogio" tamanho={16} className="mr-1.5" />Mais tarde {depois.length}
       </span>
-      {depois.map((p) => (
-        <span key={p.id} style={{ background: TV.bloco, border: `1px solid ${TV.borda}`, borderRadius: 999, padding: "6px 12px", fontSize: 15, color: TV.suave }}>
-          <b style={{ color: TV.texto, fontVariantNumeric: "tabular-nums" }}>{p.agendado_para ? hhmm(p.agendado_para) : "—"}</b>
-          {" "}· nº {p.numero ?? "—"} · {p.tipo === "retirada" ? "retirada" : "entrega"} · {p.itens.reduce((s, i) => s + i.qtd, 0)} {p.itens.reduce((s, i) => s + i.qtd, 0) === 1 ? "item" : "itens"}
-        </span>
-      ))}
+      {depois.map((p) => {
+        const itens = p.itens.reduce((s, i) => s + i.qtd, 0);
+        return (
+          <span key={p.id} style={{ flex: "none", background: TV.bloco, border: `1px solid ${TV.borda}`, borderRadius: 999, padding: "6px 12px", fontSize: 16, color: TV.suave, whiteSpace: "nowrap" }}>
+            <b style={{ color: TV.texto }}>{p.agendado_para ? hhmm(p.agendado_para) : "—"}</b>
+            {" "}· nº {p.numero ?? "—"} · {p.tipo === "retirada" ? "retirada" : "entrega"} · {itens} {itens === 1 ? "item" : "itens"}
+          </span>
+        );
+      })}
     </div>
   );
 
-  const blocoDelivery = (colunaMin: number) => (
-    <div>
-      {titulo("DELIVERY", TV.info, abertosDelivery)}
-      {faixaDepois}
-      {cozinha.length === 0
-        ? vazio("Nenhum pedido do delivery na cozinha", false)
-        : (
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${colunaMin}px, 1fr))`, gap: 14, alignItems: "stretch" }}>
-            {cozinha.map(cartaoDelivery)}
-          </div>
-        )}
-    </div>
+  const colunaDelivery = (inteira: boolean) => (
+    <Coluna titulo="Delivery" faixa={faixaDepois} vazio={vazio("Nenhum pedido do delivery na cozinha")} grade={inteira ? "repeat(auto-fill, minmax(min(310px, 100%), 1fr))" : undefined}>
+      {cozinha.map((p) => <CartaoDelivery key={p.id} p={p} agora={agora} preso={presos.has(`d:${p.id}`)} onPronto={() => prontoDelivery(p)} />)}
+    </Coluna>
   );
 
-  // No "Tudo": quem não tem pedido encolhe, pra sobrar tela pro outro.
   const conteudo = () => {
-    if (modo === "delivery") return blocoDelivery(300);
-    if (modo === "rodizio") return blocoRodizio(false);
+    if (modo === "delivery") return <Lado n={1}>{colunaDelivery(true)}</Lado>;
+    if (modo === "rodizio") return rodizioInteiro();
     const temD = cozinha.length > 0 || depois.length > 0;
     const temR = fila.length > 0;
-    if (!temD && !temR) return vazio("Nenhum pedido");
-    if (temD && !temR) return <>{blocoDelivery(300)}<p style={{ marginTop: 14, color: TV.fraco, fontSize: 15 }}>Rodízio: nenhum pedido agora.</p></>;
-    if (!temD && temR) return <>{blocoRodizio(false)}<p style={{ marginTop: 14, color: TV.fraco, fontSize: 15 }}>Delivery: nenhum pedido na cozinha.</p></>;
+    // Só um dos dois tem pedido: ele ocupa a tela toda.
+    if (temD && !temR) return <Lado n={1}>{colunaDelivery(true)}</Lado>;
+    if (temR && !temD) return rodizioInteiro();
+    if (!temD && !temR) {
+      return <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 34, fontWeight: 700, color: TV.suave }}>{vazio("Nenhum pedido")}</div>;
+    }
     return (
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)", gap: 18, alignItems: "start" }}>
-        {blocoDelivery(260)}
-        {blocoRodizio(true)}
-      </div>
+      <Lado n={2}>
+        {colunaDelivery(false)}
+        <Coluna titulo="Rodízio" vazio="">{cartoesRodizio(fila)}</Coluna>
+      </Lado>
     );
   };
 
-  const contador = (m: Modo) => (m === "delivery" ? abertosDelivery : m === "rodizio" ? abertosRodizio : abertosDelivery + abertosRodizio);
+  const contador = (m: Modo) => (m === "delivery" ? cozinha.length : m === "rodizio" ? fila.length : cozinha.length + fila.length);
+  const pilula: React.CSSProperties = { minHeight: 52, padding: "0 20px", borderRadius: 999, border: 0, fontSize: 18, fontWeight: 600, whiteSpace: "nowrap", background: TV.bloco2, color: TV.texto, cursor: "pointer" };
+  const redondo: React.CSSProperties = { ...pilula, width: 52, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" };
+  const estado = semConexao ? { cor: TV.atraso, texto: "sem conexão" } : realtime ? { cor: TV.ok, texto: "ao vivo" } : { cor: TV.aviso, texto: "a cada 10 s" };
 
   return (
-    <div style={{ minHeight: "100vh", background: TV.fundo, color: TV.texto, padding: 16 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
-        <span style={{ fontSize: 22, fontWeight: 900, letterSpacing: "0.08em", color: TV.laranja }}>
-          <Icone nome="cozinha" tamanho={22} className="mr-2" /> COZINHA
-        </span>
+    <div onClickCapture={segurarToqueDuplo} style={{ position: "fixed", inset: 0, zIndex: 10, background: TV.fundo, color: TV.texto, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 12, overflow: "hidden" }}>
+      <header style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", flex: "none" }}>
         <div role="tablist" aria-label="O que mostrar" style={{ display: "flex", gap: 8 }}>
-          {MODOS.map(([m, rot]) => {
-            const ativo = modo === m;
-            const n = contador(m);
-            return (
-              <button
-                key={m}
-                role="tab"
-                aria-selected={ativo}
-                onClick={() => escolherModo(m)}
-                style={{ minHeight: 48, padding: "0 18px", borderRadius: 999, border: `2px solid ${ativo ? TV.texto : TV.borda}`, background: ativo ? TV.texto : TV.bloco, color: ativo ? TV.fundo : TV.texto, fontSize: 17, fontWeight: 800 }}
-              >
-                {rot}
-                {n > 0 && <span style={{ marginLeft: 8, background: TV.laranja, color: TV.fundo, borderRadius: 999, padding: "1px 9px", fontSize: 15 }}>{n}</span>}
-              </button>
-            );
-          })}
-        </div>
-        <span style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 16, color: TV.fraco }}>
-          {!cheia && (
+          {MODOS.map(([m, rot]) => (
             <button
-              onClick={telaCheia}
-              style={{ minHeight: 48, padding: "0 14px", borderRadius: 999, border: `2px solid ${TV.borda}`, background: TV.bloco, color: TV.suave, fontSize: 15, fontWeight: 800 }}
+              key={m} type="button" role="tab" aria-selected={modo === m} onClick={() => guardarModo(m)}
+              style={{ ...pilula, ...(modo === m ? { background: TV.texto, color: TV.fundo, fontWeight: 700 } : {}) }}
             >
-              <Icone nome="tela" tamanho={16} className="mr-1.5" />Tela cheia
+              {rot} {contador(m)}
+            </button>
+          ))}
+        </div>
+        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
+          {listaProntos.length > 0 && (
+            <button type="button" onClick={() => setVerProntos(true)} aria-haspopup="dialog" style={{ ...pilula, padding: "0 16px" }}>
+              <Icone nome="ok" tamanho={18} className="mr-1.5" />Prontos {listaProntos.length}
             </button>
           )}
-          <button
-            onClick={alternarSom}
-            aria-pressed={som}
-            style={{ minHeight: 48, padding: "0 14px", borderRadius: 999, border: `2px solid ${som ? TV.ok : TV.borda}`, background: TV.bloco, color: som ? TV.ok : TV.suave, fontSize: 15, fontWeight: 800 }}
-          >
-            <Icone nome={som ? "som" : "mudo"} tamanho={16} className="mr-1.5" />{som ? "Som ligado" : "Ligar som"}
-          </button>
-          <span style={{ width: 12, height: 12, borderRadius: 6, background: realtime ? TV.ok : TV.aviso, display: "inline-block" }} />
-          {realtime ? "ao vivo" : "atualizando a cada 10 s"}
-          {/* O servidor desenha a hora e o tablet acerta logo depois: na virada do minuto os dois diferem (normal), sem refazer a tela. */}
-          <span suppressHydrationWarning style={{ fontVariantNumeric: "tabular-nums", fontWeight: 700, color: TV.suave, fontSize: 20 }}>
-            {hhmm(new Date(agora).toISOString())}
+          {!cheia && <button type="button" onClick={telaCheia} aria-label="Tela cheia" title="Tela cheia" style={redondo}><Icone nome="tela" tamanho={22} /></button>}
+          {som
+            ? <button type="button" onClick={alternarSom} aria-pressed aria-label="Som ligado" title="Som ligado" style={{ ...redondo, color: TV.ok }}><Icone nome="som" tamanho={22} /></button>
+            : <button type="button" onClick={alternarSom} aria-pressed={false} style={{ ...pilula, padding: "0 16px" }}><Icone nome="mudo" tamanho={18} className="mr-1.5" />Ligar som</button>}
+          <span style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: 6, fontSize: 16, fontWeight: 600, whiteSpace: "nowrap", color: estado.cor }}>
+            <span style={{ width: 12, height: 12, borderRadius: 999, background: estado.cor }} />{estado.texto}
           </span>
-        </span>
-      </div>
-      {erro && <p role="alert" style={{ color: TV.atraso, fontWeight: 700, marginBottom: 8 }}>{erro}</p>}
+          {/* O servidor desenha a hora e o tablet acerta logo depois: na virada do minuto os dois diferem (normal), sem refazer a tela. */}
+          <span suppressHydrationWarning className="font-numero" style={{ marginLeft: 8, fontSize: 34, lineHeight: 1, fontWeight: 700 }}>{hhmm(new Date(agora).toISOString())}</span>
+        </div>
+      </header>
+
+      {semConexao && (
+        <Faixa texto={leuAlgum ? `Sem conexão. Lista de ${hhmm(new Date(ultimoOk).toISOString())}: pode faltar pedido novo.` : "Sem conexão. Ainda não deu pra carregar os pedidos."} detalhe="Confira a internet. A tela tenta de novo sozinha." />
+      )}
+      {erro && <Faixa texto={erro} onFechar={() => setErro(null)} />}
+
       {conteudo()}
+
+      {barra && (
+        <div role="status" style={{ display: "flex", alignItems: "center", gap: 14, minHeight: 60, flex: "none", padding: "7px 8px 7px 18px", borderRadius: 16, background: TV.texto, color: TV.fundo }}>
+          <span style={{ color: TV.okNoClaro, display: "inline-flex" }}><Icone nome="ok" tamanho={26} /></span>
+          <span style={{ flex: 1, minWidth: 0, fontSize: 18, fontWeight: 600, lineHeight: 1.2 }}>
+            {barra.texto}{barra.detalhe && <span style={{ fontWeight: 500 }}>. {barra.detalhe}</span>}
+          </span>
+          <button
+            type="button" data-chave={barra.chave} onClick={voltar(barra.chave, barra.fn)} disabled={presos.has(barra.chave)}
+            style={{ minHeight: 46, padding: "0 22px", borderRadius: 12, border: 0, background: TV.fundo, color: TV.texto, fontSize: 17, fontWeight: 700, whiteSpace: "nowrap", cursor: "pointer", opacity: presos.has(barra.chave) ? 0.5 : 1 }}
+          >
+            Desfazer <span aria-hidden="true" style={{ display: "inline-block", minWidth: 34, textAlign: "right", fontVariantNumeric: "tabular-nums", color: TV.suave }}>{Math.max(1, Math.ceil((barra.ate - agora) / 1000))} s</span>
+          </button>
+        </div>
+      )}
+
+      {comOpcoes && (
+        <OpcoesRodizio
+          p={comOpcoes} agora={agora} onFechar={() => setOpcoes(null)}
+          onCancelar={() => { setOpcoes(null); agir(`r:${comOpcoes.id}`, () => cancelarRodizio(comOpcoes.id)); }}
+        />
+      )}
+      {verProntos && <ListaProntos prontos={listaProntos} agora={agora} presos={presos} onFechar={() => setVerProntos(false)} />}
+    </div>
+  );
+}
+
+// Colunas iguais lado a lado; no celular, uma embaixo da outra.
+function Lado({ n, children }: { n: number; children: React.ReactNode }) {
+  return <div className="flex flex-col gap-4 md:grid" style={{ flex: 1, minHeight: 0, gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gridTemplateRows: "minmax(0, 1fr)" }}>{children}</div>;
+}
+
+function Faixa({ texto, detalhe, onFechar }: { texto: string; detalhe?: string; onFechar?: () => void }) {
+  return (
+    <div role="alert" style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 52, flex: "none", padding: "4px 8px 4px 18px", borderRadius: 16, background: TV.atraso, color: TV.fundo, fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>
+      <Icone nome="alerta" tamanho={22} />
+      <span style={{ flex: 1 }}>{texto}{detalhe && <span style={{ fontWeight: 500 }}> {detalhe}</span>}</span>
+      {onFechar && (
+        <button type="button" onClick={onFechar} aria-label="Fechar aviso" style={{ width: 44, height: 44, border: 0, borderRadius: 12, background: "transparent", color: "inherit", cursor: "pointer" }}>
+          <Icone nome="fechar" tamanho={20} />
+        </button>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import {
-  AlarmClock, ArrowRight, ArrowUp, Ban, Banknote, Bell, BellOff, BellRing, Bike, BookOpen, Building2, Cake, Calculator, CalendarClock, CalendarDays,
+  AlarmClock, ArrowDown, ArrowRight, ArrowUp, Ban, Banknote, Bell, BellOff, BellRing, Bike, BookOpen, Building2, Cake, Calculator, CalendarClock, CalendarDays,
   Camera, ChartColumn, ChartLine, Check, ChefHat, ChevronRight, CircleAlert, CircleCheck,
   CircleDollarSign, CircleHelp, CircleX, ClipboardCheck, ClipboardList, Clock, Coins, CookingPot,
   ChevronLeft, Copy, LoaderCircle, CreditCard, Flashlight, Keyboard, Pin, Turtle, SwitchCamera, Crown, CupSoda, DoorOpen, Download, Eye, EyeOff, FileText, Flame, Gift, Globe,
@@ -124,6 +124,7 @@ const MAPA = {
   seguir: ChevronRight,
   voltar: ChevronLeft,
   subir: ArrowUp,
+  descer: ArrowDown,
   avancar: ArrowRight,
   fixar: Pin,
   lanterna: Flashlight,
