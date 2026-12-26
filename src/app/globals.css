@@ -758,6 +758,13 @@ th:has(> .sr-only) { position: relative; }
   #conteudo:has(> .caixa-tela) { display: flex; flex-direction: column; overflow: hidden; }
   #conteudo > .caixa-tela { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 16px; }
 }
+/* Tela com painel ao lado da lista (Movimentações): o painel acompanha a rolagem.
+   O overflow do <main> prende qualquer `sticky` no lugar, então aqui ele só corta
+   para os lados. O canto de baixo é do botão do painel: a Ajuda vai pra esquerda. */
+@media (min-width: 1200px) {
+  #conteudo:has(.painel-ao-lado) { overflow: visible; overflow-x: clip; min-width: 0; }
+  body:has(.painel-ao-lado) .botao-ajudante { right: auto; left: 94px; }
+}
 /* Tela baixa (notebook 1280×720): as peças do caixa encolhem para caber. */
 @custom-variant baixa (@media (max-height: 800px) and (min-width: 1024px));
 

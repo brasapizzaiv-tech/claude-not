@@ -1,343 +1,94 @@
-import Link from "next/link";
 import { buscarTodas } from "@/lib/supabase/todas";
-import { EscolhaComBusca } from "@/components/escolha-com-busca";
-import { Enviar } from "@/components/enviar";
 import { createClient } from "@/lib/supabase/server";
 import type { DreCategoria } from "@/lib/types";
-import { BANCOS, TIPOS_PAGAMENTO } from "@/lib/financeiro";
-import { hojeSP } from "@/lib/etiqueta-vencimentos";
-import { criarLancamento } from "./actions";
-import { LancamentosTabela } from "./lancamentos-tabela";
+import { hojeSP, somarDias } from "@/lib/etiqueta-vencimentos";
+import { usaTarifaCalculada } from "@/lib/dre-calculo";
+import { faturamentoPorDia } from "@/lib/faturamento";
+import { avancarData, diaNaLista, jaNoFaturamento, linhasDeFaturamento, rotuloMes, somaDoMes } from "@/lib/lancamento";
+import { Movimentacoes, type LinhaMov } from "./movimentacoes";
 
-export const metadata = { title: "Financeiro" };
+export const metadata = { title: "Movimentações" };
 
-const moeda = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const deslocaMes = (mes: string, n: number) => avancarData(`${mes}-01`, n, "mensal", 0).slice(0, 7);
 
-function mesAtual() {
-  return hojeSP().slice(0, 7); // fuso de Brasília
-}
-function desloca(mes: string, delta: number) {
-  const [a, m] = mes.split("-").map(Number);
-  const d = new Date(a, m - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-function rotuloMes(mes: string) {
-  const [a, m] = mes.split("-").map(Number);
-  return new Date(a, m - 1, 1).toLocaleDateString("pt-BR", {
-    month: "long",
-    year: "numeric",
-  });
-}
+type Lanc = {
+  id: string; data: string; descricao: string | null; valor: number; forma_pagamento: string | null; banco: string | null; origem: string;
+  categoria_id: string | null; vencimento: string | null; emissao: string | null; lancamento_em: string | null; pago: boolean; pago_em: string | null;
+  dre_categorias: { nome?: string; tipo?: string; grupo?: string } | null; fornecedores: { nome?: string } | null;
+};
 
-export default async function FinanceiroPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ mes?: string }>;
-}) {
+export default async function FinanceiroPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const sp = await searchParams;
-  const mes = sp.mes && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : mesAtual();
+  const hoje = hojeSP();
+  const mes = sp.mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes) ? sp.mes : hoje.slice(0, 7);
   const ini = `${mes}-01`;
-  const fim = `${desloca(mes, 1)}-01`;
+  const fim = `${deslocaMes(mes, 1)}-01`;
 
   const supabase = await createClient();
-  const [{ data: catData }, lancData] = await Promise.all([
+  const [{ data: catData }, lancs, dias] = await Promise.all([
     supabase.from("dre_categorias").select("*").eq("ativo", true).order("ordem"),
     // Em páginas: o banco corta em 1000 e o mês cheio sairia com a soma errada.
-    buscarTodas<unknown>((de, ate) => supabase
+    buscarTodas<Lanc>((de, ate) => supabase
       .from("lancamentos")
-      .select("id, data, descricao, valor, forma_pagamento, origem, categoria_id, vencimento, pago, pago_em, dre_categorias(nome, tipo, grupo), fornecedores(nome)")
+      .select("id, data, descricao, valor, forma_pagamento, banco, origem, categoria_id, vencimento, emissao, lancamento_em, pago, pago_em, dre_categorias(nome, tipo, grupo), fornecedores(nome)")
       .gte("data", ini)
       .lt("data", fim)
       .order("data", { ascending: false })
       .order("id")
-      .range(de, ate)),
+      .range(de, ate) as never),
+    // A receita mora no caixa (e na planilha antiga), não nos lançamentos: é a
+    // mesma fonte do DRE. Sem ela, a tela mostrava receita zero.
+    faturamentoPorDia(supabase, ini, somarDias(fim, -1)),
   ]);
 
-  const categorias = (catData as DreCategoria[]) ?? [];
-  const catsEdit = categorias.map((c) => ({ id: c.id, nome: c.nome, grupo: c.grupo }));
-  type Lanc = {
-    id: string;
-    data: string;
-    descricao: string | null;
-    valor: number;
-    forma_pagamento: string | null;
-    origem: string;
-    categoria_id: string | null;
-    vencimento: string | null;
-    pago: boolean;
-    pago_em: string | null;
-    dre_categorias: { nome?: string; tipo?: string; grupo?: string } | null;
-    fornecedores: { nome?: string } | null;
-  };
-  const lancamentos = lancData as Lanc[];
+  const faturamento = linhasDeFaturamento(dias);
+  const diasComFaturamento = new Set(faturamento.map((f) => f.dia));
+  const contas = lancs.map((l) => ({ ...l, valor: Number(l.valor), tipo: l.dre_categorias?.tipo ?? null }));
 
-  let receitas = 0;
-  let saidas = 0;
-  for (const l of lancamentos) {
-    if (l.dre_categorias?.tipo === "receita") receitas += Number(l.valor);
-    else if (l.dre_categorias?.tipo !== "nao_operacional")
-      saidas += Number(l.valor);
-  }
-  const resultado = receitas - saidas;
-
-  // Agrupa categorias por grupo para o select.
-  const porGrupo = new Map<string, DreCategoria[]>();
-  for (const c of categorias) {
-    const arr = porGrupo.get(c.grupo) ?? [];
-    arr.push(c);
-    porGrupo.set(c.grupo, arr);
-  }
-
-  const inputCls =
-    "campo";
+  const linhas: LinhaMov[] = [
+    ...faturamento.map((f) => ({
+      id: f.id, dia: f.dia, nome: f.nome, detalhe: `Receita · ${f.fonte === "planilha" ? "planilha" : "caixa"}`, valor: f.valor, entrada: true, aberta: false, editavel: null,
+    })),
+    ...contas.map((l): LinhaMov => {
+      const nome = l.descricao ?? l.fornecedores?.nome ?? l.dre_categorias?.nome ?? "Sem descrição";
+      const repetida = jaNoFaturamento(l, diasComFaturamento);
+      return {
+        id: l.id,
+        dia: diaNaLista(l),
+        nome,
+        detalhe: [
+          l.dre_categorias?.nome ?? "Sem categoria",
+          ORIGENS[l.origem],
+          repetida ? "já está no faturamento, não soma" : l.tipo === "nao_operacional" ? "fora do resultado" : null,
+        ].filter(Boolean).join(" · "),
+        busca: l.fornecedores?.nome,
+        valor: l.valor,
+        entrada: l.tipo === "receita",
+        aberta: !l.pago,
+        vencimento: l.vencimento,
+        editavel: l.origem === "manual"
+          ? { id: l.id, data: l.data, descricao: l.descricao, valor: l.valor, categoria_id: l.categoria_id, categoria_nome: l.dre_categorias?.nome ?? null, tipo: l.tipo, vencimento: l.vencimento, pago: l.pago, pago_em: l.pago_em, banco: l.banco, forma_pagamento: l.forma_pagamento, emissao: l.emissao }
+          : null,
+      };
+    }),
+    // Mais novas em cima; no mesmo dia, o faturamento fica depois dos lançamentos.
+  ].sort((a, b) => b.dia.localeCompare(a.dia) || Number(a.id.startsWith("fat|")) - Number(b.id.startsWith("fat|")));
 
   return (
-    <div className="pagina">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="titulo-pagina">
-            Movimentações
-          </h1>
-          <p className="mt-1 text-texto-suave">
-            Lançamentos de receitas e despesas. Pedidos conferidos entram
-            sozinhos como CMV.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={`/financeiro?mes=${desloca(mes, -1)}`}
-            aria-label="Mês anterior"
-            className="btn-secundario min-h-11 px-3 text-sm"
-          >
-            ‹
-          </Link>
-          <span className="min-w-40 text-center text-sm font-medium capitalize text-texto-suave">
-            {rotuloMes(mes)}
-          </span>
-          <Link
-            href={`/financeiro?mes=${desloca(mes, 1)}`}
-            aria-label="Próximo mês"
-            className="btn-secundario min-h-11 px-3 text-sm"
-          >
-            ›
-          </Link>
-          <Link
-            href="/financeiro/contas"
-            className="btn-secundario ml-2 min-h-11 px-4 text-sm"
-          >
-            Contas a pagar
-          </Link>
-          <Link
-            href={`/financeiro/orcamento?mes=${mes}`}
-            className="btn-secundario min-h-11 px-4 text-sm"
-          >
-            Orçamento
-          </Link>
-          <Link
-            href="/financeiro/banco"
-            className="btn-secundario min-h-11 px-4 text-sm"
-          >
-            Banco
-          </Link>
-          <Link
-            href="/financeiro/vendas"
-            className="btn-secundario min-h-11 px-4 text-sm"
-          >
-            Vendas
-          </Link>
-          <Link
-            href="/financeiro/vendidos"
-            className="btn-secundario min-h-11 px-4 text-sm"
-          >
-            Produtos vendidos
-          </Link>
-          <Link
-            href={`/financeiro/dre?mes=${mes}`}
-            className="btn-secundario min-h-11 px-4 text-sm font-bold"
-          >
-            Ver DRE
-          </Link>
-        </div>
-      </div>
-
-      {/* Resumo */}
-      <div className="mb-6 grid grid-cols-3 gap-4">
-        <div className="cartao p-4">
-          <p className="text-xs text-texto-suave">Receitas</p>
-          <p className="mt-1 text-xl font-bold text-ok-texto">
-            {moeda(receitas)}
-          </p>
-        </div>
-        <div className="cartao p-4">
-          <p className="text-xs text-texto-suave">Despesas</p>
-          <p className="mt-1 text-xl font-bold text-urgente-texto">{moeda(saidas)}</p>
-        </div>
-        <div className="cartao p-4">
-          <p className="text-xs text-texto-suave">Resultado</p>
-          <p
-            className={`mt-1 text-xl font-bold ${
-              resultado >= 0 ? "text-ok-texto" : "text-urgente-texto"
-            }`}
-          >
-            {moeda(resultado)}
-          </p>
-        </div>
-      </div>
-
-      {/* Novo lançamento */}
-      <form
-        action={criarLancamento}
-        className="mb-6 flex flex-wrap items-start gap-x-3 gap-y-3 cartao p-4"
-      >
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave" title="Mês em que a despesa aconteceu — é por aqui que ela entra no DRE.">
-            Competência
-          </label>
-          {/* Mês e ano: o dia não importa pro DRE (a ação grava o dia 1º). */}
-          <input
-            type="month"
-            name="competencia"
-            defaultValue={mes}
-            title="Mês da despesa (entra no DRE por aqui). Pagou em agosto uma conta de julho? Ponha julho aqui e a data do boleto no Vencimento."
-            className={inputCls}
-          />
-          <p className="mt-0.5 max-w-[9rem] text-mini leading-tight text-texto-fraco">mês da despesa (vai pro DRE)</p>
-        </div>
-        <div className="min-w-56 flex-1">
-          <label className="mb-1 block text-xs text-texto-suave">Categoria</label>
-          {/* 117 categorias: digitar filtra. O grupo entra no rótulo pra
-              procurar tanto por "Salários" quanto por "Pessoal". */}
-          <EscolhaComBusca
-            className={`${inputCls} w-full`}
-            name="categoria_id"
-            obrigatorio
-            rotuloVazio="Escolha..."
-            opcoes={[...porGrupo.entries()].flatMap(([grupo, cs]) =>
-              cs.map((c) => ({ value: c.id, label: `${c.nome} — ${grupo}` })),
-            )}
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Valor (R$)</label>
-          <input name="valor" inputMode="decimal" placeholder="0,00" className={`${inputCls} w-28`} />
-        </div>
-        <div className="min-w-32 flex-1">
-          <label className="mb-1 block text-xs text-texto-suave">Descrição</label>
-          <input name="descricao" placeholder="opcional" className={`${inputCls} w-full`} />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Emissão</label>
-          <input type="date" name="emissao" title="Data da nota/recibo (opcional)" className={inputCls} />
-          <p className="mt-0.5 max-w-[9rem] text-mini leading-tight text-texto-fraco">da nota/recibo</p>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Vencimento</label>
-          <input type="date" name="vencimento" className={inputCls} />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Pago em</label>
-          <input type="date" name="pago_em" title="Quando saiu do banco. Em branco com 'Já pago' marcado, vale o vencimento." className={inputCls} />
-          <p className="mt-0.5 max-w-[9rem] text-mini leading-tight text-texto-fraco">só se já pagou</p>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Lançado em</label>
-          <input type="date" name="lancamento_em" defaultValue={hojeSP()} title="Quando esta conta foi cadastrada no sistema" className={inputCls} />
-          <p className="mt-0.5 max-w-[9rem] text-mini leading-tight text-texto-fraco">cadastro (hoje)</p>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Origem (banco)</label>
-          <select name="banco" defaultValue="" className={inputCls}>
-            <option value="">—</option>
-            {BANCOS.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Tipo pagto.</label>
-          <select name="forma_pagamento" defaultValue="" className={inputCls}>
-            <option value="">—</option>
-            {TIPOS_PAGAMENTO.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Repetir</label>
-          <select name="repeticao" defaultValue="nenhuma" className={inputCls}>
-            <option value="nenhuma">Não</option>
-            <option value="parcelado">Parcelado</option>
-            <option value="fixo">Mensal fixo</option>
-          </select>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Vezes</label>
-          <input
-            name="vezes"
-            type="number"
-            min="1"
-            max="60"
-            defaultValue="1"
-            className={`${inputCls} w-16`}
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Frequência</label>
-          <select name="frequencia" defaultValue="mensal" className={inputCls}>
-            <option value="semanal">Semanal</option>
-            <option value="quinzenal">Quinzenal</option>
-            <option value="mensal">Mensal</option>
-            <option value="dias">A cada X dias</option>
-          </select>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Dias</label>
-          <input
-            name="dias"
-            type="number"
-            min="1"
-            defaultValue="30"
-            className={`${inputCls} w-16`}
-          />
-        </div>
-        <label className="mt-5 flex min-h-11 items-center gap-1.5 text-sm text-texto-suave">
-          <input type="checkbox" name="pago" defaultChecked />
-          Já pago
-        </label>
-        <div className="mt-5">
-          <Enviar className="btn-principal min-h-11 px-5 text-sm">Lançar</Enviar>
-        </div>
-      </form>
-
-      {/* Lista */}
-      {lancamentos.length === 0 ? (
-        <div className="rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-          Nenhum lançamento neste mês.
-        </div>
-      ) : (
-        <LancamentosTabela
-          lancamentos={lancamentos.map((l) => ({
-            id: l.id,
-            data: l.data,
-            descricao: l.descricao,
-            valor: Number(l.valor),
-            origem: l.origem,
-            categoria_id: l.categoria_id,
-            tipo: l.dre_categorias?.tipo ?? null,
-            categoria_nome: l.dre_categorias?.nome ?? null,
-            fornecedor_nome: l.fornecedores?.nome ?? null,
-            vencimento: l.vencimento,
-            pago: l.pago,
-            pago_em: l.pago_em,
-          }))}
-          categorias={catsEdit}
-        />
-      )}
-    </div>
+    <Movimentacoes
+      key={mes}
+      mes={mes}
+      nomeDoMes={rotuloMes(mes)}
+      anterior={deslocaMes(mes, -1)}
+      proximo={deslocaMes(mes, 1)}
+      hoje={hoje}
+      soma={somaDoMes(contas, faturamento)}
+      semTaxaDosCartoes={faturamento.length > 0 && usaTarifaCalculada(mes, lancs.map((l) => l.dre_categorias))}
+      linhas={linhas}
+      categorias={((catData as DreCategoria[]) ?? []).map((c) => ({ id: c.id, nome: c.nome, grupo: c.grupo, tipo: c.tipo }))}
+    />
   );
 }
+
+// De onde veio o lançamento automático: é lá que ele se corrige.
+const ORIGENS: Record<string, string | undefined> = { nota: "nota", pedido: "conferência", caixa: "caixa", cofre: "cofre", planilha: "planilha antiga", manual: undefined };

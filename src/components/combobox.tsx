@@ -15,6 +15,7 @@ export function Combobox({
   className = "",
   name,
   required,
+  id,
 }: {
   options: ComboOpt[];
   value: string;
@@ -30,6 +31,8 @@ export function Combobox({
    *  de digitar (que fica vazio até escolher algo) — campo escondido o
    *  navegador não valida. */
   required?: boolean;
+  /** Para o <label htmlFor> apontar pro campo de digitar. */
+  id?: string;
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -87,6 +90,7 @@ export function Combobox({
       {name && <input type="hidden" name={name} value={value} />}
       <input
         type="text"
+        id={id}
         disabled={disabled}
         required={required && !value}
         value={open ? query : selected?.label ?? ""}
