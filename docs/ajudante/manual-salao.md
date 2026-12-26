@@ -186,6 +186,34 @@ Lista as sangrias e se viraram despesa no financeiro. Para classificar as antiga
 
 ---
 
+## App do garçom (/garcom)
+
+**Para que serve:** o garçom vê as mesas, lança o pedido pelo celular e avisa o caixa quando a mesa pede a conta. Abre pelo "Modo garçom" do app da equipe ou pelo menu Operação → Garçom (celular).
+
+**Tela Mesas**
+- A ordem é: mesa com atenção (vermelho), mesa que pediu a conta (creme), ocupadas (laranja, com o tempo e a comanda) e livres. Balcão e Balança ficam no fim. A lista atualiza sozinha a cada 30 segundos.
+- Filtros "Todas", "Ocupadas" e "Conta".
+- "Comanda ou mesa": digite o número e toque no que aparecer. Se o número é de uma mesa e também de uma comanda, aparecem os dois. Comanda que não está aberta: "Abrir a comanda" → escolha a mesa. "Ler QR" lê o cupom ou o cartão pela câmera.
+- "Últimos pedidos": os lançamentos mais recentes, com quem lançou.
+
+**Lançar um pedido**
+1. Toque na mesa. No alto aparece em qual comanda o pedido vai cair; toque ali para trocar ou escolher "Comanda nova".
+2. Escolha a categoria (a primeira é "Mais pedidos") ou use "Buscar produto ou sabor". "+" põe e "−" tira. Produto por kg pede o peso. Pizza e marmita com opções abrem o montador.
+3. "Ver pedido" → confira, escreva a observação se precisar → "Lançar pedido".
+
+**Conta, observação e troca de mesa**
+- "Conta": itens de cada comanda, "Reimprimir" na cozinha e "Avisar o caixa: pediu a conta". Depois de avisar, o botão mostra a hora ("avisada 20:15"); se só uma parte das comandas foi avisada, mostra "avisada 1 de 2". "Desmarcar" desfaz.
+- "Observação" (vegetariana, aniversário) e "Atenção" (reclamação) aparecem na TV da saída do rodízio. "Trocar mesa" leva a comanda e o pedido que ainda não foi lançado.
+
+**Regras e avisos**
+- O pedido fica guardado no celular até lançar ou "Descartar", por até 12 horas. A tela de mesas mostra "Pedido não lançado". Ele só aparece no celular em que foi montado.
+- "Sem conexão": toque em "Lançar pedido" de novo. O sistema confere se o pedido já tinha chegado e não duplica.
+- "Uma parte do pedido já tinha ido para a cozinha": o que foi tirado depois da queda da internet já tinha sido lançado; peça ao caixa para cancelar.
+- "Escolha a comanda": a comanda do pedido guardado já foi fechada; escolha outra.
+- "Lançar mesmo assim?": o item esgotou ou saiu do cardápio depois de entrar no pedido.
+
+---
+
 ## Cardápio (/salao/cardapio)
 
 **Para que serve:** um cardápio só para salão, garçom, PDV e app do cliente. Fica em Operação → Cardápio e config. Tem duas abas: "Cardápio" e "Buffet, serviço e cupom". Se houver produto ativo sem perfil fiscal, um aviso no alto diz quantos são ("X produtos sem perfil fiscal"); o dono tem o botão "Ver e resolver", que abre os Perfis fiscais já na lista deles.
