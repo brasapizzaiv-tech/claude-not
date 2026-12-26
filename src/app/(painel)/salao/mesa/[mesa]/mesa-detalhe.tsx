@@ -8,7 +8,7 @@ import Link from "next/link";
 import { Enviar } from "@/components/enviar";
 import { Filtro, Filtros } from "@/components/pecas";
 import { haQuanto } from "@/lib/caixa-novo";
-import { criarComandaMesa } from "../../actions";
+import { FormAbrir } from "../../abrir-comanda";
 import { cancelarItensComanda } from "../../fiscal-actions";
 
 export type ComandaMesa = {
@@ -163,10 +163,9 @@ export function MesaDetalhe({
   };
 
   const abrir = (cls: string, texto: string) => existe && (
-    <form action={criarComandaMesa}>
-      <input type="hidden" name="mesa" value={mesa} />
+    <FormAbrir mesa={mesa}>
       <Enviar className={cls}><Icone nome="novo" tamanho={16} /> {texto}</Enviar>
-    </form>
+    </FormAbrir>
   );
   const avisos = comandas.flatMap((c) => [
     ...(c.atencao ? [{ k: `a${c.id}`, cls: "pilula-urgente-solido", t: c.atencao }] : []),

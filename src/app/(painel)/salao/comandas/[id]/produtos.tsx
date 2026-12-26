@@ -68,7 +68,7 @@ export function Produtos({ menu, soltos, aoLancar }: { menu: Menu; soltos: ItemC
       return { produtos: produtos.filter((p) => bate(p.nome, busca)), ...pz };
     }
     const nada = { sabores: [], tamanhoId: null };
-    if (aba === MAIS) return { produtos: menu.maisPedidos.slice(0, 16).flatMap((id) => porId.get(id) ?? []), tamanhos, ...nada };
+    if (aba === MAIS) return { produtos: menu.maisPedidos.slice(0, 16).flatMap((id) => porId.get(id) ?? []), tamanhos: [], ...nada };
     return { produtos: produtos.filter((p) => p.categoria === aba), tamanhos: aba === PIZZAS ? tamanhos : [], ...nada };
   }, [aba, busca, menu, pizza.sabores, produtos, tamanhos]);
 

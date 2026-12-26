@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { haQuanto } from "@/lib/caixa-novo";
-import { criarComandaMesa } from "./actions";
+import { FormAbrir } from "./abrir-comanda";
 
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -177,9 +177,8 @@ function MesaCard({ mesa, agora }: { mesa: Mesa; agora: number }) {
   // Mesa livre: o cartão inteiro abre a comanda, num toque.
   if (!ocupada && mesa.tipo !== "balanca") {
     return (
-      <form action={criarComandaMesa} className="flex">
-        <input type="hidden" name="mesa" value={mesa.nome} />
-        <Enviar aria-label={`Abrir comanda: ${mesa.nome}`} className="cartao flex min-h-[84px] w-full items-center p-3.5 text-left transition hover:bg-destaque [&>span:first-child]:w-full">
+      <FormAbrir mesa={mesa.nome} className="flex self-start">
+        <Enviar aria-label={`Abrir comanda: ${mesa.nome}`} className="cartao flex min-h-[72px] w-full items-center p-3.5 text-left transition hover:bg-destaque [&>span:first-child]:w-full">
           {numero}
           <span className="min-w-0 flex-1">
             <span className="block truncate font-semibold text-texto">{mesa.nome}</span>
@@ -187,21 +186,22 @@ function MesaCard({ mesa, agora }: { mesa: Mesa; agora: number }) {
           </span>
           <Icone nome="novo" tamanho={18} className="shrink-0 text-texto-fraco" />
         </Enviar>
-      </form>
+      </FormAbrir>
     );
   }
 
   return (
     <div className={`cartao flex flex-col p-3.5 ${atencao.length ? "ring-2 ring-[var(--urgente-solido)]" : pediuConta ? "ring-2 ring-primaria" : ""}`}>
       <div className="mb-2 flex items-center gap-2">
-        {numero}
         {ocupada && mesa.tipo !== "balanca" ? (
           <Link
             href={`/salao/mesa/${encodeURIComponent(mesa.nome)}`}
-            className="flex min-h-11 min-w-0 items-center font-semibold text-texto hover:underline"
+            className="flex min-h-11 min-w-0 items-center gap-2 font-semibold text-texto hover:underline"
             title="Ver detalhes da mesa"
           >
-            <span className="truncate">{mesa.nome}</span>
+            {/* No celular o cartão é estreito: fica só o quadradinho com o número. */}
+            {numero}
+            <span className={numero ? "truncate max-sm:sr-only" : "truncate"}>{mesa.nome}</span>
           </Link>
         ) : (
           <span className="truncate font-semibold text-texto">{mesa.nome}</span>
@@ -228,8 +228,10 @@ function MesaCard({ mesa, agora }: { mesa: Mesa; agora: number }) {
             href={`/salao/comandas/${c.id}`}
             className="flex min-h-11 items-center gap-2 rounded-mesa bg-painel-fundo px-2.5 text-[13px] transition hover:bg-destaque"
           >
-            <span className="font-semibold text-texto">{c.numero}</span>
-            <span className="min-w-0 flex-1 truncate text-xs text-texto-suave">{haQuanto(c.abertaEm, agora)}</span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="font-semibold text-texto">{c.numero}</span>
+              <span className="whitespace-nowrap text-xs text-texto-suave max-sm:block sm:ml-2">{haQuanto(c.abertaEm, agora)}</span>
+            </span>
             <span className="font-numero tracking-apertada text-texto">{brl(c.total)}</span>
           </Link>
         ))}
@@ -240,10 +242,9 @@ function MesaCard({ mesa, agora }: { mesa: Mesa; agora: number }) {
           <Icone nome="balanca" tamanho={15} /> Pesar
         </Link>
       ) : (
-        <form action={criarComandaMesa} className="mt-auto">
-          <input type="hidden" name="mesa" value={mesa.nome} />
+        <FormAbrir mesa={mesa.nome} className="mt-auto">
           <Enviar aria-label={`Mais uma comanda: ${mesa.nome}`} className="btn-mini w-full">+ Comanda</Enviar>
-        </form>
+        </FormAbrir>
       )}
     </div>
   );

@@ -12,40 +12,44 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
 
 ## Mesas e comandas (/salao)
 
-**Para que serve:** mapa do salão com todas as mesas, o Balcão e a Balança, mostrando quais estão ocupadas, quanto cada uma está devendo e quem pediu a conta. No topo aparece quantas mesas estão ocupadas e quantas pediram a conta.
+**Para que serve:** mapa do salão com todas as mesas, o Balcão e a Balança, mostrando quais estão ocupadas, há quanto tempo, quanto cada uma está devendo, quem pediu a conta e quem tem aviso de atenção ou observação. A tela se atualiza sozinha a cada 15 segundos.
 
 **Como fazer**
-- *Abrir uma comanda numa mesa:* no cartão da mesa (ou do Balcão), clique em "+ Comanda". A comanda nova abre na hora para lançar os itens.
+- *Abrir uma comanda numa mesa livre:* toque no cartão da mesa ("Livre · abrir comanda"). A comanda abre na hora para lançar os itens. Em mesa já ocupada, "+ Comanda" abre mais uma.
 - *Ir direto receber uma comanda:* no campo escuro do topo ("Pagamento rápido"), digite o número da comanda ou passe o leitor no QR do cupom e tecle Enter (ou clique em "Ir ao caixa"). Abre o Caixa com a comanda já escolhida.
 - *Filtrar:* use os botões "Todas", "Ocupadas" e "Livres", ou o campo "Buscar por mesa…".
-- *Ver tudo de uma mesa:* clique no nome da mesa ocupada. Abre "Detalhes da mesa", com as abas "produtos" e "comandas", o que está pago e pendente, e os totais (Subtotal, Total pago, Total pendente).
-- *Cancelar produtos de uma mesa:* em Detalhes da mesa, marque os itens (ou "Marcar/Desmarcar todos"), clique em "✕ Cancelar produtos" e escreva o motivo.
+- *Ver tudo de uma mesa:* clique no nome da mesa ocupada. Abre "Detalhes da mesa", com "Produtos" e "Comandas", o que está pago e pendente, "Falta receber", o total da mesa e o que já foi pago.
+- *Cancelar produtos de uma mesa:* em Detalhes da mesa, marque os itens (ou "Marcar/Desmarcar todos"), clique em "Cancelar produtos" e escreva o motivo.
 - *Pesar no buffet:* no cartão "Balança", clique em "Pesar" (leva para Balança do buffet).
 
 **Regras e avisos**
-- Mesa com contorno laranja = pediu a conta. Quadradinho laranja cheio = ocupada.
+- Contorno laranja = pediu a conta. Contorno vermelho = tem aviso de atenção. Quadradinho laranja cheio = ocupada.
 - "Comanda “X” não encontrada (aberta).": o número não é de comanda aberta (já paga ou excluída).
 - Comandas de delivery não aparecem aqui; ficam na tela Delivery.
 - Itens já pagos não podem ser cancelados. O motivo precisa de pelo menos 3 letras.
 
 ### Tela da comanda (aberta ao clicar no número da comanda)
 
-**Para que serve:** lançar e tirar itens de uma comanda. O pagamento não é feito aqui, é no Caixa.
+**Para que serve:** lançar itens, mandar para a cozinha e ver quanto falta receber. O pagamento não é feito aqui, é no Caixa. À esquerda ficam os produtos; à direita, o pedido e a conta. No celular, troque entre "Produtos" e "Pedido".
 
 **Como fazer**
-1. *Lançar item:* abas de categoria ou "Buscar produto pelo nome..." e toque no produto; entra na hora. Produto com opções abre um montador ("Adicionar"). Pizza: tamanho, sabores (pode repetir sabor, ex.: 2/3 e 1/3), borda opcional → "Adicionar pizza". Produto por kg pede o peso (0,452 ou 452).
-2. *Tirar um item:* "×" da linha → "Tirar o item" (fica em Cancelados). No Buffet, o "×" pede o motivo.
-3. "Reimprimir na cozinha" ao lado de cada pedido manda de novo para a cozinha.
-4. "Marcar que pediu a conta" destaca a mesa no mapa (clique de novo para desmarcar).
-5. "Virar buffet livre": o cliente pesou e resolveu comer à vontade.
-6. "Receber no caixa" abre o Caixa com essa comanda.
-7. "Excluir comanda": motivo obrigatório (fica em Cancelados).
+1. *Lançar item:* toque no produto ("Mais pedidos", categorias ou "Buscar produto ou sabor", que acha sabor de pizza com ou sem acento). Já entra na comanda. Marmita com opções abre um montador. Pizza: tamanho, sabores, borda e observação, igual ao app do garçom. Produto por kg pede o peso (0,452 ou 452).
+2. *Falta mandar:* o que a cozinha ainda não viu. Mude a quantidade com − e +, escreva a observação no lápis e toque em "Mandar para a cozinha". Vai tudo num papel só, separado por impressora.
+3. *Não passa pela cozinha:* cerveja, suco e o que nenhuma impressora da cozinha recebe entram direto aqui. Quem decide é o cadastro de cada impressora, em Central de impressões.
+4. *Reimprimir:* botão ao lado de "Na cozinha desde" (a hora em que foi mandado).
+5. *Tirar um item já mandado:* ✕ da linha → "Tirar o item" (fica em Cancelados). No Buffet, o ✕ pede o motivo.
+6. "Trocar de mesa": leva a comanda inteira para outra mesa.
+7. "Pediu a conta" destaca a mesa no mapa ("Desmarcar a conta" desfaz).
+8. "Mais opções": "Virar buffet livre" (o cliente pesou e resolveu comer à vontade), "Fechar comanda" (já paga) e "Excluir comanda" (motivo obrigatório, fica em Cancelados).
+9. "Receber no caixa" abre o Caixa com essa comanda.
 
 **Regras e avisos**
+- Sair da comanda com item em "Falta mandar" mostra um aviso. O item continua na conta, mas a cozinha só recebe quando alguém mandar.
+- "Nenhuma impressora da cozinha recebe esses itens": confira os produtos marcados em cada impressora, na Central de impressões.
 - "Essa comanda já foi fechada no caixa.": a comanda já foi paga.
-- Comanda com parte já paga não pode ser excluída (se virou buffet livre, use o botão de buffet livre; recebimento errado, fale com a gerência). Buffet já pago também não; o caminho é o estorno pelo caixa.
+- Comanda com parte já paga não pode ser excluída (se virou buffet livre, use o botão de buffet livre; recebimento errado, fale com a gerência). Buffet já pago também não; o caminho é o estorno pelo caixa. Item pago aparece com "pago" e não tem ✕.
 - Tudo pago mas a comanda aberta: aparece "Tudo já foi pago no caixa. Falta só fechar a comanda." e o botão "Fechar comanda".
-- "Sem conexão. Confira se o item entrou antes de tentar de novo.": olhe a lista antes de lançar de novo, para não duplicar.
+- "Sem conexão. Confira na lista se a mudança entrou antes de tentar de novo.": olhe a lista antes de lançar de novo, para não duplicar.
 
 ---
 

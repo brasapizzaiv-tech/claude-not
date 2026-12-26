@@ -699,19 +699,21 @@ export async function gerarComandaBuffetKiosk(
 }
 
 // Nova comanda "à la carte" numa mesa (sem buffet). Abre a comanda em seguida.
-export async function criarComandaMesa(formData: FormData) {
+// Abre a comanda e leva para ela. Só volta (com a mensagem) quando não deu.
+export async function criarComandaMesa(formData: FormData): Promise<{ ok: false; mensagem: string }> {
   await exigirAcesso("/salao");
   const supabase = await createClient();
   const mesa = ((formData.get("mesa") as string) || "").trim();
-  if (!mesa) return;
+  if (!mesa) return { ok: false, mensagem: "Escolha a mesa." };
   const { data: com } = await supabase
     .from("pdv_comandas")
     .insert({ mesa, peso: 0, tara: 0, valor_buffet: 0, livre: false })
     .select("id")
     .single();
+  if (!com) return { ok: false, mensagem: "Não consegui abrir a comanda. Confira a internet e tente de novo." };
   revalidatePath("/salao");
   revalidatePath("/garcom");
-  if (com) redirect(`/salao/comandas/${com.id}`);
+  redirect(`/salao/comandas/${com.id}`);
 }
 
 // Caixa: troca rápida entre buffet (com teto livre) e marmita (só por kg),

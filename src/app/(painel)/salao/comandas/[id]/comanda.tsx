@@ -128,7 +128,7 @@ export function TelaComanda({ comanda, buffet, itens: gravados, mandadoEm, percS
     if (await confirmar(`Tirar ${Number.isInteger(l.qtd) ? `${l.qtd} ` : ""}${titulo} da comanda?`, { detalhe: "Fica registrado em Cancelados.", okTexto: "Tirar o item", perigo: true })) tirar(l);
   }
   async function observar(g: LinhaJunta) {
-    const obs = await perguntar(`Observação — ${partesDoNome(g)[0]}`, g.obs, { detalhe: `Sai no papel da cozinha${g.itens.length > 1 ? `, nos ${contarItens([g])}` : ""}. Deixe em branco para tirar.`, okTexto: "Salvar" });
+    const obs = await perguntar(`Observação — ${partesDoNome(g)[0]}`, g.obs, { detalhe: `${g.itens.length > 1 ? `Vale para os ${contarItens([g])} desta linha e sai` : "Sai"} no papel da cozinha. Deixe em branco para tirar.`, okTexto: "Salvar" });
     if (obs == null || obs.trim() === g.obs) return;
     const ids = g.itens.filter(gravada).map((i) => i.id);
     fazer({ tipo: "obs", ids, obs }, () => observarNaComanda(comanda.id, ids, obs));
@@ -182,7 +182,7 @@ export function TelaComanda({ comanda, buffet, itens: gravados, mandadoEm, percS
         {!fechada && comanda.atencao && <span className="pilula pilula-urgente-solido whitespace-normal"><Icone nome="alerta" tamanho={13} /> {comanda.atencao}</span>}
         {!fechada && comanda.obs && <span className="pilula pilula-neutra whitespace-normal">Obs.: {comanda.obs}</span>}
         {!fechada && (
-          <div className="ml-auto flex flex-wrap gap-2">
+          <div className="grid w-full grid-cols-3 gap-2 max-sm:[&>button]:!px-1.5 max-sm:[&>button]:!text-[13px] sm:ml-auto sm:flex sm:w-auto sm:flex-wrap">
             <button type="button" onClick={() => setJanela("mesa")} className="btn-secundario text-sm">Trocar de mesa</button>
             <BotaoAcao aoClicar={marcarConta} className="btn-secundario text-sm">{comanda.contaPedida ? "Desmarcar a conta" : "Pediu a conta"}</BotaoAcao>
             <button type="button" onClick={() => setJanela("opcoes")} className="btn-secundario text-sm">Mais opções</button>
@@ -240,7 +240,7 @@ export function TelaComanda({ comanda, buffet, itens: gravados, mandadoEm, percS
 
           <section aria-label="Já lançado" className="cartao flex flex-col gap-3 px-[18px] py-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto baixa:py-3" tabIndex={-1}>
             {recado && <p role="status" className="rounded-controle bg-ok-fundo px-3 py-2 text-sm font-semibold text-ok-texto">{recado}</p>}
-            {vazia && <p className="text-sm text-texto-suave">Nenhum item ainda. Toque nos produtos para lançar.</p>}
+            {vazia && <p className="text-sm text-texto-suave">{fechada ? "Nenhum item nesta comanda." : "Nenhum item ainda. Toque nos produtos para lançar."}</p>}
             {!vazia && !temBuffet && direto.length === 0 && pedidos.length === 0 && !fechada && <p className="text-sm text-texto-suave">Nada foi para a cozinha ainda.</p>}
             {(temBuffet || direto.length > 0 || (fechada && falta.length > 0)) && (
               <div className={bloco}>
@@ -279,7 +279,7 @@ export function TelaComanda({ comanda, buffet, itens: gravados, mandadoEm, percS
                 <p className="text-sm font-semibold text-painel-foco-rotulo">{fechada ? "Total da comanda" : "Falta receber"}</p>
                 <p className="numero-grande text-[38px] leading-[1.1] baixa:text-[32px]">{moeda(fechada ? conta.total : conta.falta)}</p>
               </div>
-              <dl className="grid grid-cols-[auto_auto] gap-x-2 text-right text-[13px] leading-normal text-painel-foco-suave">
+              <dl className="grid grid-cols-[auto_auto] gap-x-2 whitespace-nowrap text-right text-[13px] leading-normal text-painel-foco-suave">
                 {conta.servico > 0 && <><dt>Consumo</dt><dd className="font-numero">{moeda(conta.subtotal)}</dd></>}
                 {conta.servico > 0 && <><dt>Serviço{!fechada && percServico > 0 ? ` (${percServico}%)` : ""}</dt><dd className="font-numero">{moeda(conta.servico)}</dd></>}
                 {!fechada && conta.jaPago > 0.005 && <><dt>Total</dt><dd className="font-numero">{moeda(conta.total)}</dd></>}
