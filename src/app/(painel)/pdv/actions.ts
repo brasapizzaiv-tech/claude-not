@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { lancarPedidoGarcomLinhas } from "@/app/(garcom)/garcom/actions";
-import type { LinhaPedido } from "@/lib/delivery-core";
+import { reimprimirNaCozinha } from "@/lib/delivery-core";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { FORMAS_FIXAS_VENDA, codigoDaForma, naoEntraNoCaixa, tipoDe, tipoDoMovimento } from "@/lib/formas-pagamento";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
@@ -12,11 +12,13 @@ import { debitarVale, estornarBaixas, ligarBaixaAoMov, obsDaBaixa, type BaixaVal
 import { fiadoDoCliente } from "@/lib/caixa-dados-server";
 import { normalizarCodigo } from "@/lib/vale-presente";
 import { descontoValido } from "@/lib/desconto-pdv";
+import { linhasDaVenda, respostaDaGravada, type ItemVenda, type VendaGravada } from "@/lib/pdv-pedido";
+import { buscarPorLotes } from "@/lib/supabase/todas";
 
-// Linha do balcão: item simples ou item com adicionais (kind "combo" com as
-// opções escolhidas, o mesmo do garçom). "preco" é a estimativa da tela, só pra
-// conferir o desconto antes de mandar pra cozinha; o preço que vale é o do servidor.
-type ItemVenda = (Extract<LinhaPedido, { kind: "item" }> | Extract<LinhaPedido, { kind: "combo" }>) & { preco: number };
+type Banco = Awaited<ReturnType<typeof createClient>>;
+// O rótulo da "mesa" vira o cabeçalho grande da comanda na cozinha — então
+// "VIAGEM" aparece bem visível pra saberem que é pra embalar.
+const MESAS = { aqui: "Balcão", viagem: "Balcão · VIAGEM" };
 
 /** Um pagamento lançado na tela de pagamento (a mesma do caixa do salão e do delivery). */
 export type PagamentoPdv = {
@@ -52,8 +54,15 @@ export async function finalizarVendaPdv(
     rotuloDesconto?: string | null;
   } | null,
   local: "aqui" | "viagem" = "aqui",
+  /** Marca do pedido, criada na tela. A mesma marca de novo (a internet caiu e a
+   *  pessoa repetiu) devolve o que já está gravado: não vai duas vezes pra cozinha
+   *  nem cobra outra vez. */
+  lancId?: string,
 ) {
   await exigirAcesso("/pdv");
+  const cartoes = pagamento ? pagamento.pagamentos.flatMap((x) => x.tef?.idAgente ?? []) : null;
+  const antes = lancId ? await vendaGravada(await createClient(), lancId) : null;
+  if (antes) return respostaDaGravada(antes, cartoes);
   const r2 = (n: number) => Math.round(n * 100) / 100;
   const dinheiro = (n: number) => n.toFixed(2).replace(".", ",");
   // Desconto em reais, conferido antes de mandar pra cozinha.
@@ -63,9 +72,6 @@ export async function finalizarVendaPdv(
   if (!descontoValido(estimado, desconto)) {
     return { ok: false as const, mensagem: "O desconto precisa ficar abaixo do total da venda. Pra dar de graça, use Cortesia." };
   }
-  // O rótulo da "mesa" vira o cabeçalho grande da comanda na cozinha — então
-  // "VIAGEM" aparece bem visível pra saberem que é pra embalar.
-  const mesa = local === "viagem" ? "Balcão · VIAGEM" : "Balcão";
   const pagamentos = (pagamento?.pagamentos ?? [])
     .map((x) => ({
       forma: String(x?.forma ?? "").trim(),
@@ -128,17 +134,15 @@ export async function finalizarVendaPdv(
     }
   }
 
-  const linhas: LinhaPedido[] = itens
-    .filter((i) => i.qtd > 0 && i.itemId)
-    .map((i) => {
-      const obsItem = (i.obs || "").trim().slice(0, 200) || undefined;
-      return i.kind === "combo"
-        ? { kind: "combo" as const, itemId: i.itemId, opcaoIds: Array.isArray(i.opcaoIds) ? i.opcaoIds.map(String) : [], qtd: i.qtd, obs: obsItem }
-        : { kind: "item" as const, itemId: i.itemId, qtd: i.qtd, obs: obsItem };
-    });
-  if (linhas.length === 0) return { ok: false as const, mensagem: "Carrinho vazio." };
-  const r = await lancarPedidoGarcomLinhas(mesa, linhas, obs);
+  const linhas = linhasDaVenda(itens);
+  if (linhas.length === 0) return { ok: false as const, mensagem: "O pedido está vazio." };
+  const r = await lancarPedidoGarcomLinhas(MESAS[local] ?? MESAS.aqui, linhas, obs, undefined, lancId);
   if (!r.ok || !r.comandaId) return r;
+  // As duas tentativas chegaram juntas: quem chegou depois não cobra.
+  if ("jaLancado" in r && r.jaLancado && lancId) {
+    const v = await vendaGravada(await createClient(), lancId);
+    if (v) return respostaDaGravada(v, cartoes);
+  }
 
   if (!pagamento) {
     return { ok: true as const, numero: r.numero, comandaId: r.comandaId, pago: false, semCaixa: false };
@@ -301,6 +305,98 @@ export async function finalizarVendaPdv(
   }
 
   return { ok: true as const, numero: r.numero, comandaId: r.comandaId, pago: true, semCaixa: !cx?.id, total: cobrar, desconto, cashbackUsado, cashbackGanho, tefRegistros };
+}
+
+// O que o banco sabe do pedido mandado com esta marca (null = não chegou). Sem
+// resposta do banco dá erro: "não sei" nunca pode virar "não gravou".
+async function vendaGravada(db: Banco, lancId: string): Promise<VendaGravada | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(lancId)) return null;
+  const { data: item, error } = await db.from("pdv_comanda_itens").select("comanda_id").eq("lancamento_id", lancId).limit(1).maybeSingle();
+  if (error) throw new Error("sem resposta do banco");
+  const comandaId = (item as { comanda_id?: string } | null)?.comanda_id;
+  if (!comandaId) return null;
+  const [com, mov, tef] = await Promise.all([
+    db.from("pdv_comandas").select("numero, status").eq("id", comandaId).maybeSingle(),
+    db.from("pdv_caixa_mov").select("id").eq("comanda_id", comandaId).limit(1),
+    db.from("tef_transacoes").select("id, id_agente, status").overlaps("comanda_ids", [comandaId]),
+  ]);
+  if (com.error || mov.error || tef.error || !com.data) throw new Error("sem resposta do banco");
+  const paga = com.data.status === "fechada";
+  return {
+    numero: Number(com.data.numero) || 0,
+    comandaId,
+    paga,
+    semCaixa: paga && (mov.data ?? []).length === 0,
+    tefs: ((tef.data ?? []) as { id: string; id_agente: string | null; status: string }[]).map((t) => ({ idAgente: t.id_agente ?? "", transacaoId: t.id, status: t.status })),
+  };
+}
+
+/** A internet caiu no "Receber": a venda chegou? Só pergunta, não grava nada. */
+export async function conferirVendaPdv(lancId: string, cartoes: string[] | null) {
+  await exigirAcesso("/pdv");
+  const v = await vendaGravada(await createClient(), lancId);
+  if (!v) return { situacao: "nao" as const };
+  return { situacao: v.paga ? ("paga" as const) : ("aberta" as const), resposta: respostaDaGravada(v, cartoes) };
+}
+
+export type VendaDoDia = {
+  comandaId: string; numero: number; hora: string; viagem: boolean; aberta: boolean;
+  itens: { descricao: string; qtd: number }[];
+  total: number; formas: string[]; notas: string[]; cartoes: string[];
+};
+
+// "Últimas vendas": o que o balcão vendeu hoje, da mais nova pra mais antiga. O
+// pedido de balcão lançado no app do garçom não entra (não tem usuário do sistema).
+export async function ultimasVendasPdv() {
+  await exigirAcesso("/pdv");
+  const db = await createClient();
+  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const { data, error } = await db.from("pdv_comandas").select("id, numero, mesa, status, aberta_em")
+    .in("mesa", Object.values(MESAS)).gte("aberta_em", `${hoje}T00:00:00-03:00`).order("aberta_em", { ascending: false }).limit(300);
+  if (error) return { ok: false as const, mensagem: "Não deu para carregar. Confira a internet e tente de novo." };
+  const comandas = (data ?? []) as { id: string; numero: number; mesa: string; status: string; aberta_em: string }[];
+  const ids = comandas.map((c) => c.id);
+  type Item = { comanda_id: string; descricao: string; qtd: number; preco_unit: number; criado_por: string | null };
+  const [itens, movs, notas, tefs] = ids.length ? await Promise.all([
+    buscarPorLotes<Item>(ids, (l) => db.from("pdv_comanda_itens").select("comanda_id, descricao, qtd, preco_unit, criado_por").in("comanda_id", l).order("criado_em").order("id"), 50),
+    buscarPorLotes<{ comanda_id: string; forma_pagamento: string | null; valor: number }>(ids, (l) => db.from("pdv_caixa_mov").select("comanda_id, forma_pagamento, valor").in("comanda_id", l).order("criado_em"), 50),
+    buscarPorLotes<{ comanda_id: string; numero: string | number | null }>(ids, (l) => db.from("nfce_emitidas").select("comanda_id, numero").in("comanda_id", l).eq("status", "autorizado"), 50),
+    buscarPorLotes<{ id: string; comanda_ids: string[] | null; via_cliente: string[] | null }>(ids, (l) => db.from("tef_transacoes").select("id, comanda_ids, via_cliente").overlaps("comanda_ids", l).eq("status", "confirmada"), 50),
+  ]) : [[], [], [], []];
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const vendas = comandas.flatMap((c): VendaDoDia[] => {
+    const meus = itens.filter((i) => i.comanda_id === c.id);
+    if (!meus.some((i) => i.criado_por)) return [];
+    const pagos = movs.filter((m) => m.comanda_id === c.id);
+    return [{
+      comandaId: c.id, numero: c.numero, viagem: c.mesa === MESAS.viagem, aberta: c.status === "aberta",
+      hora: new Date(c.aberta_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }),
+      itens: meus.map((i) => ({ descricao: i.descricao, qtd: Number(i.qtd) })),
+      // O que entrou; em aberto (ou vendida sem caixa), o valor do pedido.
+      total: r2(pagos.length ? pagos.reduce((s, m) => s + Number(m.valor), 0) : meus.reduce((s, i) => s + r2(Number(i.qtd) * Number(i.preco_unit)), 0)),
+      formas: [...new Set(pagos.flatMap((m) => m.forma_pagamento ?? []))],
+      notas: notas.filter((n) => n.comanda_id === c.id).flatMap((n) => (n.numero != null ? String(n.numero) : [])),
+      cartoes: tefs.filter((t) => t.comanda_ids?.includes(c.id) && (t.via_cliente ?? []).length > 0).map((t) => t.id),
+    }];
+  });
+  return { ok: true as const, vendas: vendas.slice(0, 100) };
+}
+
+/** Reimprime na cozinha o pedido de uma venda do balcão. */
+export async function reimprimirVendaPdv(comandaId: string) {
+  await exigirAcesso("/pdv");
+  const db = await createClient();
+  const { data: com } = await db.from("pdv_comandas").select("mesa").eq("id", comandaId).maybeSingle();
+  if (!Object.values(MESAS).includes((com?.mesa as string | null) ?? "")) return { ok: false as const, mensagem: "Essa venda não é do balcão." };
+  const { data } = await db.from("pdv_comanda_itens").select("lancamento_id").eq("comanda_id", comandaId);
+  const lancs = [...new Set(((data ?? []) as { lancamento_id: string | null }[]).flatMap((i) => i.lancamento_id ?? []))];
+  let vias = 0;
+  let erro = "";
+  for (const l of lancs.length ? lancs : [null]) {
+    const r = await reimprimirNaCozinha(db, comandaId, l);
+    if (r.ok) vias += r.vias; else erro ||= r.mensagem;
+  }
+  return vias > 0 ? { ok: true as const, vias } : { ok: false as const, mensagem: erro };
 }
 
 /** Cliente vinculado no balcão: quanto já deve e o limite (pro "Saldo cliente"). */

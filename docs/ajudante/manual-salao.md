@@ -166,23 +166,27 @@ Lista as sangrias e se viraram despesa no financeiro. Para classificar as antiga
 
 ## PDV balcão (/pdv)
 
-**Para que serve:** o atendente lança o pedido de balcão, cobra na hora e manda para a cozinha.
+**Para que serve:** o atendente lança o pedido de balcão, cobra na hora e manda para a cozinha. A tela se chama "Balcão".
 
 **Como fazer**
-1. Toque nos produtos (abas de categoria ou "Buscar produto…"). Ajuste a quantidade com "+" e "−". Produto com adicionais (sabor da caipira, escolhas da marmita) abre a janela de escolha, igual à do garçom; cada escolha vira uma linha no pedido. Combo não aparece no PDV (é só do delivery e do app).
-2. Escolha "Comer aqui" ou "Viagem" e, se quiser, "Nome do cliente / obs (opcional)".
-3. Para cobrar: "Cobrar e finalizar". Para só mandar para a cozinha e receber depois no caixa: "Só enviar pra cozinha (pago no caixa)".
-4. Abre a tela "Pagamento", a mesma do caixa do salão (veja "Receber uma conta" no Caixa): convênio, "Funcionário", "Desconto" (R$ ou %), "Acréscimo (R$)", "5% no dinheiro" (no PDV vem desligado; ligue se for o caso) e várias formas de pagamento na mesma venda.
-   - No alto da tela: "Cliente" (opcional, por nome, telefone ou CPF). Serve para o cashback ("Usar cashback") e para a forma "Saldo cliente".
-   - Dinheiro: clique nas cédulas; o troco é calculado. Pix: "Gerar QR Code Pix" (entra sozinho quando cai). Cartão: "Passar no cartão" (pinpad) ou "Lançar sem passar no pinpad".
-   - Compra da equipe: escolha o funcionário. Cortesia: motivo obrigatório. Vale-presente: código e "Conferir"; se o saldo do vale for menor que a venda, complete com outra forma. Vale de item: digite quanto o item custa na conta e complete o resto com outra forma.
-5. "Finalizar" (mostra o valor) grava a venda e manda o pedido pra cozinha. Cartão no pinpad que fecha a conta finaliza sozinho. Depois, "Nova venda".
+1. A busca já abre pronta para digitar: escreva o nome (com ou sem acento) e aperte Enter, ou toque no produto. As categorias ficam em botões; a primeira é "Mais vendidos" e "Todos" mostra tudo. Produto com escolhas (marmita, sabor da caipira) abre a janela de escolha. Produto por quilo pede o peso. Pizza abre a montagem de tamanho, borda e sabores, a mesma do garçom.
+2. O pedido fica no cartão escuro da direita: "+" e "−" mudam a quantidade, a lixeira tira o item, "+ observação" abre o recado daquele item e "Esvaziar" começa de novo. Embaixo: "Comer aqui" ou "Viagem", "Cliente e cashback" e "Nome ou recado".
+   - No celular e no tablet em pé, os produtos ocupam a tela e o pedido fica na barra "Ver pedido", embaixo.
+3. "Cobrar" abre o pagamento, no mesmo desenho da Frente de caixa: escolha a forma, a nota fiscal ("Sem nota", "Sem CPF" ou "Com CPF") e toque no botão laranja. À esquerda ficam convênio, "Funcionário", "Desconto" (R$ ou %), "Acréscimo (R$)", "5% no dinheiro" (vem desligado) e "Quanto dá por pessoa" (só faz a conta).
+   - Dinheiro: toque na nota que o cliente entregou; o troco aparece grande. Cartão: "Passar no crédito/débito" (pinpad). Em "Outras": Pix com QR, Saldo cliente, Compra da equipe, Vale-presente, Cortesia (motivo obrigatório) e "Duas ou mais formas".
+   - Atalhos: A dinheiro, B débito, C crédito, Q Pix na máquina, R vale-refeição, Enter recebe, Esc volta.
+4. "Só mandar para a cozinha e pagar no caixa" envia o pedido sem cobrar; a comanda fica aberta para receber no caixa.
+5. Depois da venda aparece "Venda nº … paga", com o troco. É só digitar o próximo produto. Se saiu sem nota, "Emitir nota" emite ali mesmo.
+
+**Últimas vendas:** o botão no alto lista as vendas do balcão de hoje, com "Pedido na cozinha" (imprime o pedido de novo), "Via do cartão" (quando passou no pinpad) e "Receber no caixa" (quando falta pagar). A nota se reimprime em "Notas fiscais".
 
 **Regras e avisos**
+- "O caixa está fechado. Dá para vender, mas o dinheiro não entra em nenhum caixa.": aparece antes da venda, com o botão "Abrir o caixa".
+- "Sem conexão. O pedido continua aqui…": quando a internet voltar, toque de novo. Se a venda já tinha sido gravada, não sai em dobro.
+- Com um pagamento já lançado, desconto e cliente ficam travados; tire o pagamento para mudar.
+- Se a nota não sair, a venda continua paga e o aviso oferece "Tentar de novo".
 - "O desconto precisa ficar abaixo do total. Pra dar de graça, use Cortesia."
-- "Nenhum caixa aberto — a venda foi registrada, mas não entrou no caixa."
-- Se a cobrança falhar depois do pedido ir para a cozinha, a comanda fica aberta para receber no caixa (a mensagem diz o número).
-- Combos não são vendidos no PDV nem no garçom.
+- Combos não são vendidos no PDV nem no garçom (só no delivery e no app).
 
 ---
 

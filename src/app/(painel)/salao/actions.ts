@@ -1991,7 +1991,8 @@ export async function resolverTefSemConta(id: string) {
 
 // Reimprime a via do cliente de um cartão já passado.
 export async function reimprimirTef(transacaoId: string) {
-  await exigirAcesso("/salao");
+  // O PDV reimprime a via da venda dele em "Últimas vendas".
+  await exigirAcesso(["/salao", "/pdv"]);
   const supabase = await createClient();
   const { data: imps } = await supabase.from("impressoras").select("id").eq("ativo", true).eq("recebe_nfce", true);
   const ids = ((imps as { id: string }[]) ?? []).map((i) => i.id);
