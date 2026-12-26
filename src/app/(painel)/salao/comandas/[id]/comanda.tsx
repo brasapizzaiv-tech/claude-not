@@ -193,7 +193,7 @@ export function TelaComanda({ comanda, buffet, itens: gravados, mandadoEm, percS
       {menu && (
         <Filtros rotulo="Partes da comanda" className="mb-3 shrink-0 lg:hidden">
           <Filtro ativo={passo === "produtos"} aoClicar={() => setPasso("produtos")}>Produtos</Filtro>
-          <Filtro ativo={passo === "pedido"} contador={nFalta} urgente={nFalta > 0} aoClicar={() => setPasso("pedido")}>Pedido</Filtro>
+          <Filtro ativo={passo === "pedido"} contador={nFalta || undefined} urgente={nFalta > 0} aoClicar={() => setPasso("pedido")}>Pedido</Filtro>
         </Filtros>
       )}
 
