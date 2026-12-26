@@ -149,12 +149,14 @@ export function MesaDetalhe({
           {l.descricao}
           {aba === "produtos" && comandas.length > 1 && <span className="block text-[13px] text-texto-suave">Comanda {l.comandaNumero}</span>}
         </span>
+        <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
         <span className={`pilula ${l.quitado ? "pilula-ok" : l.pago > 0.005 ? "pilula-aviso" : "pilula-neutra"}`}>
           {l.quitado ? "pago" : l.pago > 0.005 ? "pago em parte" : "pendente"}
         </span>
-        <span className="w-28 shrink-0 text-right">
+        <span className="text-right sm:w-28">
           <span className="block font-numero text-[15px] font-bold text-texto">{brl(l.payable)}</span>
           {l.pago > 0.005 && !l.quitado && <span className="block text-[13px] text-texto-suave">falta {brl(l.pendente)}</span>}
+        </span>
         </span>
       </>
     );
@@ -177,7 +179,7 @@ export function MesaDetalhe({
     <div className="pagina">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Link href="/salao" aria-label="Voltar para as mesas" className="btn-icone"><Icone nome="voltar" tamanho={18} /></Link>
-        <h1 className="titulo-pagina">Detalhes da mesa · {mesa}</h1>
+        <h1 className="titulo-pagina"><span className="max-sm:sr-only">Detalhes da mesa · </span>{mesa}</h1>
         {comandas.length > 0 && <span className="pilula pilula-neutra">{comandas.length} {comandas.length === 1 ? "comanda" : "comandas"}</span>}
         {avisos.map((a) => <span key={a.k} className={`pilula ${a.cls} whitespace-normal`}>{a.t}</span>)}
         <div className="ml-auto flex flex-wrap gap-2">
