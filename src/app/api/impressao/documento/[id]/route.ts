@@ -18,6 +18,7 @@ import { servicoForaDaNota, type ItemCoberto } from "@/lib/fiscal/recebimento-no
 import { gerarValeEscPos, gerarValePdf } from "@/lib/vale-cupom";
 import { qrDaEntrega } from "@/lib/qr-pdf";
 import { rotuloMolho } from "@/lib/rodizio";
+import { juntarNoPapel } from "@/lib/comanda-tela";
 
 export const runtime = "nodejs";
 
@@ -422,7 +423,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         hora,
         garcom: (prof?.nome as string) ?? null,
         observacao: null,
-        itens: filtrados.map((i) => ({ qtd: Number(i.qtd), descricao: i.descricao, preco: i.preco_unit != null ? Number(i.preco_unit) : undefined, categoria: catDe(i) })),
+        // Comanda do salão: cada toque na tela é uma linha, e no papel os iguais
+        // saem somados ("3 Batata frita"). O delivery continua linha por linha.
+        itens: (dp ? filtrados : juntarNoPapel(filtrados)).map((i) => ({ qtd: Number(i.qtd), descricao: i.descricao, preco: i.preco_unit != null ? Number(i.preco_unit) : undefined, categoria: catDe(i) })),
         // O QR do motoboy saiu da cozinha (27/11/2026): vai na via de entrega do caixa.
         qr: entrega && (config as { qrEntrega?: boolean } | null)?.qrEntrega ? qrDaEntrega(entrega.id as string) : null,
         // Horário em destaque: agendado (ou a previsão) — a cozinha sabe a ordem.

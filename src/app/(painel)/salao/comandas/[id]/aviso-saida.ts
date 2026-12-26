@@ -2,15 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Icone } from "@/components/icone";
 import { avisar, confirmar } from "@/components/dialogo";
-import { BotaoAcao } from "@/components/enviar";
-import { reimprimirPedidoComanda } from "../../actions";
 
-// Item lançado aqui na comanda não vai sozinho para a cozinha: junta tudo e manda
-// num papel só (escolha do Rafael, 24/12/2026). Quem sai sem mandar é avisado.
-export function MandarCozinha({ comandaId, numero, itens }: { comandaId: string; numero: number; itens: string[] }) {
-  const n = itens.length;
+// Quem sai da comanda sem mandar para a cozinha é avisado (escolha do Rafael,
+// 24/12/2026). `n` = quantos itens ainda não foram.
+export function useAvisoDeSaida(n: number, numero: number) {
   const router = useRouter();
   const falta = `${n} ${n === 1 ? "item ainda não foi" : "itens ainda não foram"} para a cozinha`;
   // O aviso de saída roda fora do desenho da tela: lê o estado mais novo daqui.
@@ -50,22 +46,6 @@ export function MandarCozinha({ comandaId, numero, itens }: { comandaId: string;
     };
   }, [router, numero]);
 
-  if (n === 0) return null;
-  return (
-    <div role="status" className="mx-1 mt-1 flex flex-wrap items-center gap-3 rounded-controle bg-destaque p-3">
-      <span className="min-w-0 flex-1 basis-52 text-sm text-texto">
-        <b className="block font-semibold">{falta}</b>
-        <span className="text-texto-suave">{itens.join(", ")}</span>
-      </span>
-      <BotaoAcao
-        aoClicar={async () => {
-          const r = await reimprimirPedidoComanda(comandaId, null);
-          void avisar(r.ok ? `Mandado para a cozinha (${r.vias} via${r.vias === 1 ? "" : "s"}).` : r.mensagem);
-        }}
-        className="btn-principal text-sm"
-      >
-        <Icone nome="imprimir" tamanho={15} /> Mandar para a cozinha ({n})
-      </BotaoAcao>
-    </div>
-  );
+  /** A própria comanda deixou de existir (excluída): não tem mais o que mandar. */
+  return () => { estado.current.liberado = true; };
 }

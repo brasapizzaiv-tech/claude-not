@@ -17,11 +17,10 @@ import { sessaoGarcom } from "@/lib/garcom-auth";
 import { dbGarcomOuUsuario } from "@/lib/garcom-auth";
 import { fecharTefNoBanco, PREFIXO_SEM_CONTA, transacaoSemConta } from "@/lib/tef-venda-server";
 import { codigoDaForma, emiteNotaAuto, naoEntraNoCaixa, tipoDe, tipoDoMovimento } from "@/lib/formas-pagamento";
-import { reimprimirNaCozinha, resolverCombo } from "@/lib/delivery-core";
+import { reimprimirNaCozinha, resolverLinhas, type LinhaPedido } from "@/lib/delivery-core";
+import { trocarObs } from "@/lib/comanda-tela";
+import { moverComanda } from "@/lib/comanda-mesa";
 import { debitarVale, estornarBaixas, ligarBaixaAoMov, obsDaBaixa, type BaixaVale } from "@/lib/vale-presente-server";
-import { nomesDosSabores } from "@/lib/pizza-sabores";
-import { bordaNoTamanho } from "@/lib/pizza-borda";
-import { fmtKg } from "@/lib/peso-kg";
 import { aplicarJuntar, buffetJuntado, lerParaJuntar, podeSomar, type ModoJuntar, type PrecoBuffet } from "@/lib/juntar-comandas";
 import { contagemValida, valorDe, type Quantidades } from "@/lib/cofre";
 import { repartirDesconto } from "@/lib/fiscal/desconto-nota";
@@ -847,114 +846,62 @@ export async function juntarComandasCaixa(ids: string[], modo: ModoJuntar) {
   return r;
 }
 
-// pesoKg: item vendido por kg (migration 0259) — a quantidade é o peso.
-export async function adicionarItemComanda(comandaId: string, itemId: string, pesoKg?: number) {
-  await exigirAcesso(["/salao", "/garcom"]);
-  const supabase = await dbGarcomOuUsuario();
+// ---------- Tela da comanda no painel (Etapa 5, 26/12/2026) ----------
+// O item é gravado na hora (se alguém esquecer de mandar, a conta sai certa).
+// Sem lancamento_id ele aparece em "Falta mandar" até ir para a cozinha.
+
+// Produto, pizza ou marmita: o preço é resolvido aqui, pelo mesmo motor do
+// garçom e do delivery. O navegador só manda o que foi escolhido.
+export async function lancarNaComanda(comandaId: string, linha: LinhaPedido) {
+  await exigirAcesso("/salao");
+  const supabase = await createClient();
   if (!(await comandaAberta(supabase, comandaId))) return { ok: false as const, mensagem: "Essa comanda já foi fechada no caixa." };
-  const { data: item } = await supabase
-    .from("pdv_itens")
-    .select("nome, preco, promo_preco, por_kg")
-    .eq("id", itemId)
-    .single();
-  if (!item) return { ok: false as const, mensagem: "Produto não encontrado." };
-  const kg = item.por_kg ? Math.round(Math.min(20, Math.max(0, Number(pesoKg) || 0)) * 1000) / 1000 : 0;
-  if (item.por_kg && kg <= 0) return { ok: false as const, mensagem: "Digite o peso (ex.: 0,452)." };
-  const { error } = await supabase.from("pdv_comanda_itens").insert({
-    comanda_id: comandaId,
-    item_id: itemId,
-    descricao: item.por_kg ? `${item.nome} (${fmtKg(kg)})` : item.nome,
-    qtd: item.por_kg ? kg : 1,
-    preco_unit: precoVenda(item),
-  });
-  if (error) return { ok: false as const, mensagem: "Não consegui adicionar. Tente de novo." };
+  const falhas: string[] = [];
+  const [l] = await resolverLinhas(supabase, [linha], falhas);
+  if (!l || falhas.length) return { ok: false as const, mensagem: `Não consegui montar ${falhas.join(", ") || "esse produto"}. Atualize a tela e escolha de novo.` };
+  const { error } = await supabase.from("pdv_comanda_itens").insert({ comanda_id: comandaId, item_id: l.itemId, descricao: l.descricao, qtd: l.qtd, preco_unit: l.preco });
+  if (error) return { ok: false as const, mensagem: "Não consegui lançar. Confira a internet e tente de novo." };
   revalidatePath(`/salao/comandas/${comandaId}`);
   return { ok: true as const };
 }
 
-// Monta uma pizza (tamanho + sabores + borda) e adiciona à comanda.
-// Preço = média dos sabores escolhidos (para o tamanho) + borda (para o tamanho).
-// O cálculo é feito no servidor a partir das tabelas — o cliente só manda os ids.
-export async function adicionarPizzaComanda(
-  comandaId: string,
-  tamanhoId: string,
-  saborIds: string[],
-  bordaId: string | null,
-) {
-  await exigirAcesso(["/salao", "/garcom"]);
-  const supabase = await dbGarcomOuUsuario();
-  if (!tamanhoId || saborIds.length === 0) return { ok: false as const, mensagem: "Escolha tamanho e sabor." };
+// O "+" da linha: mais um igual (mesma montagem, mesma observação, mesmo preço).
+// Vira outra linha: a quantidade de uma linha gravada nunca muda, porque o caixa
+// pode estar com a conta aberta e receberia por uma quantidade que não cobrou.
+export async function maisUmNaComanda(comandaId: string, linhaId: string) {
+  await exigirAcesso("/salao");
+  const supabase = await createClient();
   if (!(await comandaAberta(supabase, comandaId))) return { ok: false as const, mensagem: "Essa comanda já foi fechada no caixa." };
-
-  const [{ data: tam }, { data: sabPrecos }, { data: sabores }] = await Promise.all([
-    supabase.from("pdv_pizza_tamanhos").select("nome, max_sabores").eq("id", tamanhoId).single(),
-    supabase
-      .from("pdv_pizza_sabor_precos")
-      .select("sabor_id, preco")
-      .eq("tamanho_id", tamanhoId)
-      .in("sabor_id", saborIds),
-    supabase.from("pdv_pizza_sabores").select("id, nome").in("id", saborIds),
-  ]);
-  if (!tam) return { ok: false as const, mensagem: "Tamanho não encontrado." };
-
-  const ids = saborIds.slice(0, tam.max_sabores);
-  const precoDe = new Map((sabPrecos ?? []).map((p) => [p.sabor_id, Number(p.preco)]));
-  const nomeDe = new Map((sabores ?? []).map((s) => [s.id, s.nome]));
-  const usados = ids.filter((id) => precoDe.has(id));
-  if (usados.length === 0) return { ok: false as const, mensagem: "Sabor sem preço para esse tamanho." };
-
-  const media =
-    usados.reduce((s, id) => s + (precoDe.get(id) || 0), 0) / usados.length;
-
-  let bordaNome = "";
-  let bordaPreco = 0;
-  if (bordaId) {
-    // Borda sem preço neste tamanho não é vendida nele: a pizza sai sem borda.
-    const b = await bordaNoTamanho(supabase, bordaId, tamanhoId);
-    if (b) { bordaNome = b.nome; bordaPreco = b.preco; }
-  }
-
-  const preco = Math.round((media + bordaPreco) * 100) / 100;
-  const nomes = nomesDosSabores(usados, (id) => nomeDe.get(id) || "?");
-  const descricao =
-    `${tam.nome} — ${nomes}` + (bordaNome ? ` · borda ${bordaNome}` : "");
-
-  const { error } = await supabase.from("pdv_comanda_itens").insert({
-    comanda_id: comandaId,
-    descricao,
-    qtd: 1,
-    preco_unit: preco,
-  });
-  if (error) return { ok: false as const, mensagem: "Não consegui adicionar a pizza. Tente de novo." };
+  const { data: l } = await supabase.from("pdv_comanda_itens").select("item_id, descricao, preco_unit").eq("id", linhaId).eq("comanda_id", comandaId).maybeSingle();
+  if (!l) return { ok: false as const, mensagem: "Esse item já não está na comanda. Atualize a tela." };
+  const { error } = await supabase.from("pdv_comanda_itens").insert({ comanda_id: comandaId, item_id: l.item_id, descricao: l.descricao, qtd: 1, preco_unit: l.preco_unit });
+  if (error) return { ok: false as const, mensagem: "Não consegui lançar. Confira a internet e tente de novo." };
   revalidatePath(`/salao/comandas/${comandaId}`);
   return { ok: true as const };
 }
 
-// Adiciona um item com complementos (marmita) à comanda.
-// Preço = preço base do item + soma das opções escolhidas (tudo validado no servidor).
-export async function adicionarComboComanda(
-  comandaId: string,
-  itemId: string,
-  opcaoIds: string[],
-) {
-  await exigirAcesso(["/salao", "/garcom"]);
-  const supabase = await dbGarcomOuUsuario();
-  if (!(await comandaAberta(supabase, comandaId))) return { ok: false as const, mensagem: "Essa comanda já foi fechada no caixa." };
-  // Mesma conta do delivery/garçom (etapas, média da pizza, mínimo/máximo).
-  const linha = await resolverCombo(supabase, itemId, opcaoIds);
-  if (!linha) return { ok: false as const, mensagem: "Confira as escolhas desse produto." };
-  const { descricao, preco } = linha;
-
-  const { error } = await supabase.from("pdv_comanda_itens").insert({
-    comanda_id: comandaId,
-    item_id: itemId,
-    descricao,
-    qtd: 1,
-    preco_unit: preco,
-  });
-  if (error) return { ok: false as const, mensagem: "Não consegui adicionar. Tente de novo." };
+// Observação do que ainda não foi para a cozinha. Depois de mandado não muda
+// mais: o papel já saiu e a tela mostraria uma coisa e a cozinha teria outra.
+export async function observarNaComanda(comandaId: string, linhaIds: string[], obs: string) {
+  await exigirAcesso("/salao");
+  const supabase = await createClient();
+  const ids = [...new Set(linhaIds)].slice(0, 100);
+  const { data } = await supabase.from("pdv_comanda_itens").select("id, descricao").eq("comanda_id", comandaId).in("id", ids).is("lancamento_id", null).eq("pago", false);
+  const linhas = (data as { id: string; descricao: string }[] | null) ?? [];
+  const feitos = await Promise.all(linhas.map((l) =>
+    supabase.from("pdv_comanda_itens").update({ descricao: trocarObs(l.descricao, obs) }).eq("id", l.id).is("lancamento_id", null).eq("pago", false).select("id")));
   revalidatePath(`/salao/comandas/${comandaId}`);
+  if (feitos.filter((f) => f.data?.length).length < ids.length) return { ok: false as const, mensagem: "Esse item já foi para a cozinha ou já foi pago: a observação não mudou." };
   return { ok: true as const };
+}
+
+export async function trocarMesaComanda(comandaId: string, novaMesa: string) {
+  await exigirAcesso("/salao");
+  const r = await moverComanda(await createClient(), comandaId, novaMesa);
+  revalidatePath("/salao");
+  revalidatePath("/garcom");
+  revalidatePath(`/salao/comandas/${comandaId}`);
+  return r;
 }
 
 export async function removerItemComanda(formData: FormData) {

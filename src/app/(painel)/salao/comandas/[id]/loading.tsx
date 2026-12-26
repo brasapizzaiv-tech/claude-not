@@ -3,5 +3,5 @@
 import { EsqueletoPagina } from "@/components/esqueleto";
 
 export default function Loading() {
-  return <EsqueletoPagina largura="max-w-3xl" />;
+  return <EsqueletoPagina largura="max-w-none" />;
 }

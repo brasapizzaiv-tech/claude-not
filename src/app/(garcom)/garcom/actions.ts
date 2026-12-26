@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { sessaoGarcom } from "@/lib/garcom-auth";
 import { resolverLinhas, enfileirarCozinha, reimprimirNaCozinha, type LinhaPedido } from "@/lib/delivery-core";
+import { moverComanda } from "@/lib/comanda-mesa";
 import { explicarErro } from "@/lib/erro-amigavel";
 
 // Lança um pedido com PIZZA/COMBO/itens (Fase C): as linhas chegam como ids e
@@ -180,21 +181,10 @@ export async function abrirComanda(mesa: string, cartao?: string) {
 export async function transferirComanda(comandaId: string, novaMesa: string) {
   const sessao = await sessaoGarcom();
   if (!sessao) return { ok: false as const, mensagem: "Sem acesso. Abra o app de novo." };
-  const supabase = sessao.db;
-  const cid = (comandaId || "").trim();
-  const mesa = (novaMesa || "").trim();
-  if (!cid || !mesa) return { ok: false as const, mensagem: "Escolha a comanda e a mesa." };
-  const { data: mov, error } = await supabase
-    .from("pdv_comandas")
-    .update({ mesa })
-    .eq("id", cid)
-    .eq("status", "aberta")
-    .select("id");
-  if (error) return { ok: false as const, mensagem: explicarErro(error) };
-  if (!mov || mov.length === 0) return { ok: false as const, mensagem: "Essa comanda já foi fechada — não dá mais pra mover." };
+  const r = await moverComanda(sessao.db, comandaId, novaMesa);
   revalidatePath("/garcom");
   revalidatePath("/salao");
-  return { ok: true as const };
+  return r;
 }
 
 // Observação da mesa (05/12/2026): "vegetariana", "alergia a camarão"... O garçom
