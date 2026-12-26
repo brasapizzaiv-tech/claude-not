@@ -1,114 +1,86 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { ajustarTotalBoleto, lerValorBR } from "@/lib/boleto";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { explicarErro } from "@/lib/erro-amigavel";
+import { repeticoes, type Repeticao } from "@/lib/lancamento";
 
-export async function criarLancamento(formData: FormData) {
+/** O código das parcelas sai do código do lançamento: mandar de novo dá os mesmos. */
+function codigosDasContas(id: string, quantas: number): string[] {
+  return Array.from({ length: quantas }, (_, i) => {
+    if (i === 0) return id;
+    const h = createHash("sha256").update(`${id}:${i}`).digest("hex");
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  });
+}
+
+/** Lança uma receita ou despesa à mão (Movimentações, Contas a pagar e o ajudante).
+ *  Com `lancamento_id` (criado na tela), tocar de novo depois de a internet cair não
+ *  grava duas vezes. */
+export async function criarLancamento(formData: FormData): Promise<{ ok: true } | { ok: false; mensagem: string }> {
   await exigirAcesso("/financeiro");
   const supabase = await createClient();
 
   // Competência: vem como mês (AAAA-MM) do formulário; o dia não importa pro
   // DRE, então vale o 1º. "data" ainda é aceito por compatibilidade.
-  const competenciaMes = ((formData.get("competencia") as string) || "").trim();
-  const data = competenciaMes
-    ? `${competenciaMes}-01`
-    : (formData.get("data") as string) || null;
-  const emissao = ((formData.get("emissao") as string) || "").trim() || null;
-  const pagoEmInformado = ((formData.get("pago_em") as string) || "").trim() || null;
-  const lancadoEm = ((formData.get("lancamento_em") as string) || "").trim() || null;
-  const categoria_id = (formData.get("categoria_id") as string) || null;
-  const descricao = (formData.get("descricao") as string)?.trim() || null;
-  const forma_pagamento =
-    (formData.get("forma_pagamento") as string)?.trim() || null;
-  const banco = (formData.get("banco") as string)?.trim() || null;
-  const vencimento = (formData.get("vencimento") as string) || null;
+  const texto = (campo: string) => ((formData.get(campo) as string) || "").trim() || null;
+  const competenciaMes = texto("competencia");
+  const hoje = hojeSP();
+  const dataLanc = (competenciaMes ? `${competenciaMes}-01` : texto("data")) || hoje;
+  const categoria_id = texto("categoria_id");
+  const descricao = texto("descricao");
+  const vencimento = texto("vencimento");
   const pago = formData.get("pago") === "on";
   const valor = lerValorBR((formData.get("valor") as string) || "0");
+  // Antes faltar um dos dois não gravava nem avisava.
+  if (!(valor > 0)) return { ok: false, mensagem: "Digite o valor, por exemplo 380,00." };
+  if (!categoria_id) return { ok: false, mensagem: "Escolha a categoria." };
 
-  if (!categoria_id || valor <= 0) return;
-
-  const dataLanc = data || hojeSP();
-  const hoje = hojeSP();
-  const repeticao = (formData.get("repeticao") as string) || "nenhuma";
+  const repeticao = (texto("repeticao") ?? "nenhuma") as Repeticao;
   const vezes = Math.max(1, Math.min(60, Number(formData.get("vezes")) || 1));
-  const frequencia = (formData.get("frequencia") as string) || "mensal";
-  const dias = Math.max(1, Number(formData.get("dias")) || 30);
+  const comum = {
+    data: dataLanc,
+    categoria_id,
+    forma_pagamento: texto("forma_pagamento"),
+    banco: texto("banco"),
+    lancamento_em: texto("lancamento_em") ?? hoje,
+    emissao: texto("emissao"),
+    origem: "manual",
+  };
+  const contas = repeticao === "nenhuma" || vezes <= 1
+    // Marcou "Já pago": vale a data informada; sem ela, a do boleto — nunca a
+    // competência (conta de julho paga em agosto tem competência 07, baixa 08).
+    ? [{ ...comum, descricao, valor, vencimento, pago, pago_em: pago ? texto("pago_em") || vencimento || dataLanc : null }]
+    : repeticoes({
+        valor, descricao, base: vencimento || dataLanc, repeticao, vezes,
+        frequencia: texto("frequencia") ?? "mensal", dias: Math.max(1, Number(formData.get("dias")) || 30),
+      }).map((p) => ({ ...comum, ...p, pago: false, pago_em: null }));
 
-  if (repeticao === "nenhuma" || vezes <= 1) {
-    const { error } = await supabase.from("lancamentos").insert({
-      data: dataLanc,
-      categoria_id,
-      descricao,
-      forma_pagamento,
-      banco,
-      lancamento_em: lancadoEm ?? hoje,
-      emissao,
-      valor,
-      origem: "manual",
-      vencimento: vencimento || null,
-      pago,
-      // Marcou "Já pago": vale a data informada; sem ela, a do boleto — nunca a
-      // competência (conta de julho paga em agosto tem competência 07, baixa 08).
-      pago_em: pago ? pagoEmInformado || vencimento || dataLanc : null,
-    });
-    // Antes a falha passava calada e parecia ter lançado.
-    if (error) throw new Error(explicarErro(error));
-  } else {
-    // Parcelado = divide o total; Mensal/fixo = repete o mesmo valor.
-    const base = vencimento || dataLanc;
-    const parcela =
-      repeticao === "parcelado"
-        ? Math.round((valor / vezes) * 100) / 100
-        : valor;
-    const linhas = [];
-    for (let i = 0; i < vezes; i++) {
-      const v =
-        repeticao === "parcelado" && i === vezes - 1
-          ? Math.round((valor - parcela * (vezes - 1)) * 100) / 100
-          : parcela;
-      const rot = repeticao === "parcelado" ? `${i + 1}/${vezes}` : `mês ${i + 1}`;
-      linhas.push({
-        data: dataLanc,
-        categoria_id,
-        descricao: `${descricao ?? ""} (${rot})`.trim(),
-        forma_pagamento,
-        banco,
-        lancamento_em: lancadoEm ?? hoje,
-        emissao,
-        valor: v,
-        origem: "manual",
-        vencimento: avancar(base, i, frequencia, dias),
-        pago: false,
-        pago_em: null,
-      });
-    }
-    const { error } = await supabase.from("lancamentos").insert(linhas);
-    if (error) throw new Error(explicarErro(error));
+  const id = texto("lancamento_id");
+  const ids = id && /^[0-9a-f-]{36}$/i.test(id) ? codigosDasContas(id, contas.length) : null;
+  const { error } = await supabase.from("lancamentos").insert(ids ? contas.map((c, i) => ({ id: ids[i], ...c })) : contas);
+  if (error && ids && error.code === "23505") {
+    // Já tinha gravado na primeira vez e a resposta se perdeu. Se a pessoa mudou
+    // alguma coisa antes de tocar de novo, não dá para dizer que gravou a mudança.
+    const { data: gravadas } = await supabase.from("lancamentos").select("id, valor, categoria_id, descricao, data, pago, pago_em, vencimento").in("id", codigosDasContas(ids[0], 60));
+    const ja = gravadas?.find((g) => g.id === ids[0]);
+    const c = contas[0];
+    const igual = !!ja && gravadas!.length === contas.length && Number(ja.valor) === c.valor && ja.categoria_id === c.categoria_id && (ja.descricao ?? null) === (c.descricao ?? null)
+      && ja.data === c.data && ja.pago === c.pago && (ja.pago_em ?? null) === (c.pago_em ?? null) && (ja.vencimento ?? null) === (c.vencimento ?? null);
+    revalidatePath("/financeiro");
+    revalidatePath("/financeiro/contas");
+    if (!igual) return { ok: false, mensagem: "Este lançamento já tinha sido gravado na primeira vez, sem a sua última mudança. Feche o painel e use Editar na lista." };
+    return { ok: true };
   }
+  if (error) return { ok: false, mensagem: explicarErro(error) };
 
   revalidatePath("/financeiro");
   revalidatePath("/financeiro/contas");
-}
-
-// Avança a i-ésima repetição a partir de uma data, conforme a frequência.
-function avancar(dataStr: string, i: number, frequencia: string, dias: number) {
-  const [a, m, d] = dataStr.split("-").map(Number);
-  let dt: Date;
-  if (frequencia === "mensal") {
-    // FIN-06: dia 29–31 em mês mais curto fica no último dia (31/01 → 28/02, e
-    // não 03/03 pulando fevereiro).
-    const ultimoDia = new Date(a, m + i, 0).getDate();
-    dt = new Date(a, m - 1 + i, Math.min(d, ultimoDia));
-  } else {
-    const passo =
-      frequencia === "semanal" ? 7 : frequencia === "quinzenal" ? 15 : dias;
-    dt = new Date(a, m - 1, d + i * passo);
-  }
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  return { ok: true };
 }
 
 export async function excluirLancamento(formData: FormData) {
@@ -122,7 +94,7 @@ export async function excluirLancamento(formData: FormData) {
   return { ok: true as const };
 }
 
-// Edita um lançamento manual (data, categoria, valor, descrição, vencimento).
+// Edita um lançamento manual. Banco, tipo de pagamento e emissão só mudam quando vêm.
 export async function editarLancamento(
   id: string,
   dados: {
@@ -134,6 +106,9 @@ export async function editarLancamento(
     pago: boolean;
     /** Data do pagamento que está na tela. Só vale com `pago`. */
     pago_em: string | null;
+    banco?: string | null;
+    forma_pagamento?: string | null;
+    emissao?: string | null;
   },
 ) {
   await exigirAcesso("/financeiro");
@@ -156,6 +131,9 @@ export async function editarLancamento(
       // vencimento ou a competência: corrigir a descrição de uma conta paga
       // trocava o dia em que ela foi paga.
       pago_em: dados.pago ? dados.pago_em : null,
+      ...(dados.banco !== undefined && { banco: dados.banco || null }),
+      ...(dados.forma_pagamento !== undefined && { forma_pagamento: dados.forma_pagamento || null }),
+      ...(dados.emissao !== undefined && { emissao: dados.emissao || null }),
     })
     .eq("id", id)
     .eq("origem", "manual")

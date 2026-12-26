@@ -13,6 +13,11 @@ type Db = SupabaseClient<any, any, any>; // eslint-disable-line @typescript-esli
 export type DreCategoria = { nome: string; tipo: string; grupo: string; ordem: number; total: number };
 export type DreGrupo = { tipo: string; total: number };
 
+/** Taxa das maquininhas: sem uma destas lançada no mês (de out/2026 em diante), o DRE
+ *  usa a calculada, que não é um lançamento. */
+export const usaTarifaCalculada = (mes: string, cats: ({ tipo?: string | null; nome?: string | null } | null)[]) =>
+  mes >= "2026-10" && !cats.some((c) => c?.tipo === "tarifa" && ["Cartão de Crédito e Débito", "Tickets"].includes(c.nome ?? ""));
+
 export type DreMes = {
   mes: string;
   receitaBruta: number;
@@ -135,10 +140,8 @@ export async function calcularDre(db: Db, mes: string, opcoes: { mostrarTodas?: 
   // "Cartão de Crédito e Débito" / "Tickets", como as do relatório da Sifra),
   // vale ela; senão, a calculada pela conferência das maquininhas (o que passou
   // × taxa combinada + aluguel), a partir de out/2026, quando o pinpad começou.
-  const CATS_TARIFA = ["Cartão de Crédito e Débito", "Tickets"];
-  const temTarifaLancada = lancs.some((l) => l.dre_categorias?.tipo === "tarifa" && CATS_TARIFA.includes(l.dre_categorias?.nome ?? ""));
   let tarifaCalculada = 0;
-  if (!temTarifaLancada && mes >= "2026-10") {
+  if (usaTarifaCalculada(mes, lancs.map((l) => l.dre_categorias))) {
     const conf = await buscarConferencia(db, mes);
     const t = taxaDoMes(conf.grupos, conf.fixos);
     const partes = [

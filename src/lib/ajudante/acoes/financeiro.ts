@@ -162,11 +162,12 @@ const lancarConta: Acao = {
     };
   },
   async executar(d, ctx) {
-    await criarLancamento(formData({
+    const r = await criarLancamento(formData({
       competencia: String(d.competencia), categoria_id: String(d.categoria_id), descricao: String(d.descricao),
       valor: Number(d.valor).toFixed(2).replace(".", ","), vencimento: String(d.vencimento), lancamento_em: ctx.hoje,
       forma_pagamento: (d.forma as string | null) ?? null, repeticao: String(d.repeticao), vezes: Number(d.vezes), frequencia: "mensal",
     }));
+    if (!r.ok) throw new Error(r.mensagem);
     return `Conta "${String(d.descricao)}" lançada em ${String(d.categoria)}, ${brl(Number(d.valor))}, vencendo em ${brData(String(d.vencimento))}. Está em aberto.`;
   },
 };
