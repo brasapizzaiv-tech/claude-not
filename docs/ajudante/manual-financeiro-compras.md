@@ -216,23 +216,33 @@ O "fiado" dos funcionários: o que cada um pega ou compra do restaurante, e os a
 ## Movimentações (/financeiro)
 
 ### Para que serve
-Todos os lançamentos de receitas e despesas do mês, com Receitas, Despesas e Resultado no topo. Pedidos conferidos e notas entram sozinhos.
+Tudo o que entrou e saiu no mês, numa lista só, com três números no topo: "Entrou" (faturamento e outras receitas), "Saiu" (contas do mês, pagas ou não) e "Sobrou". O resultado oficial é o do DRE; o botão "Ver DRE" abre o mês que está na tela.
 
 ### Como fazer
-Para lançar uma despesa ou receita manual:
-1. **Competência**: o mês da despesa, que é o que vale no DRE. Pagou em agosto uma conta de julho? Ponha julho aqui e a data do boleto no Vencimento.
-2. **Categoria**, **Valor (R$)**, **Descrição** (opcional), **Emissão**, **Vencimento**, **Pago em** / "Já pago", **Origem (banco)** e **Tipo pagto.**
-3. **Repetir**: "Não", "Parcelado" ou "Mensal fixo", com "Vezes" e "Frequência".
-4. Clique em "Lançar".
+Lançar uma despesa ou receita à mão:
+1. Clique em "+ Lançar". O painel abre ao lado da lista (no celular, por cima).
+2. Escolha "Saiu" ou "Entrou", digite o **Valor**, busque a **Categoria** pelo nome e, se quiser, escreva a **Descrição**.
+3. Escolha "Já paguei" (a data já vem em hoje) ou "Vou pagar" (coloque o vencimento; a conta vai para Contas a pagar).
+4. Clique em "Lançar". O aviso verde confirma, e o painel fica pronto para o próximo. Se faltar algo, o aviso vermelho diz o quê e nada do que foi digitado se perde.
 
-As setas trocam o mês; os botões do topo levam às outras telas do financeiro.
+Em "Mais opções" ficam: **Mês da despesa**, **Emissão da nota**, **Vencimento**, **Lançado em**, **Banco**, **Tipo de pagamento** e **Repetir**.
+- **Mês da despesa** é o que vale no DRE. Pagou em agosto uma conta de julho? Ponha julho aqui e a data em que pagou no "Pago em".
+- **Repetir**: "Parcelado" divide o valor; "Mensal fixo" repete o valor. Diga as "Vezes" e a "Frequência"; o painel mostra quantas contas vão nascer antes de lançar. Repetido entra sempre em aberto, e a baixa de cada um é em Contas a pagar.
+
+Corrigir ou apagar: clique em "Editar" na linha; o mesmo painel abre preenchido, com "Salvar" e "Excluir".
+
+As setas trocam o mês. "Tudo", "Entradas" e "Saídas" filtram a lista, e a busca acha pela descrição, categoria, fornecedor ou valor.
 
 ### Regras e avisos
-- Só lançamento manual tem "Editar" e remover. Os automáticos aparecem com a etiqueta "caixa" ou "auto" e se corrigem na origem (nota, conferência, caixa).
+- As linhas "Faturamento do almoço" e "Faturamento da noite" entram sozinhas, do caixa. Não lance o faturamento à mão.
+- Só lançamento manual tem "Editar". Os outros aparecem como "automático" e se corrigem onde nasceram (nota, conferência, caixa, cofre).
+- "Sobrou" pode ficar um pouco maior que o DRE: o DRE ainda desconta a taxa das maquininhas, calculada pela conferência, enquanto ela não for lançada. Nesse caso o número avisa "sem a taxa dos cartões".
+- "fora do resultado": sócios, empréstimos e investimentos aparecem na lista mas não entram em "Saiu" nem em "Sobrou", como no DRE.
+- Se a internet cair na hora de lançar, clique em "Lançar" de novo: não entra duas vezes.
 
 ## Categorias do DRE (/financeiro/categorias)
 
-Acesso pelo botão "Categorias" em Movimentações. Cada conta lançada entra numa destas categorias, e é assim que o DRE se monta.
+Fica na aba "Categorias do DRE", ao lado de Movimentações. Cada conta lançada entra numa destas categorias, e é assim que o DRE se monta.
 
 - Para criar: preencha "Nova categoria", "Onde entra no DRE" (Receita, Deduções, CMV, CMO variável, Tarifas, Despesa fixa, Financeiras, Impostos, Não operacional) e "Grupo", e clique em "Criar".
 - Na lista: "renomear", "desativar"/"reativar" e "apagar".
