@@ -199,6 +199,7 @@ export const TODAS_AREAS: ConjuntoAbas[] = [
     nome: "Movimentações",
     abas: [
       { rotulo: "Movimentações", href: "/financeiro" },
+      { rotulo: "Contas a pagar", href: "/financeiro/contas" },
       { rotulo: "Categorias do DRE", href: "/financeiro/categorias" },
     ],
   },
@@ -243,7 +244,6 @@ export const DESTINOS_SOLTOS: Destino[] = [
   { nome: "Mural do escritório", area: "Equipe", href: "/mural", palavras: "tv" },
   { nome: "Feriados e eventos", area: "Equipe", href: "/feriados" },
   { nome: "Lembretes", area: "Equipe", href: "/lembretes" },
-  { nome: "Contas a pagar", area: "Financeiro", href: "/financeiro/contas", palavras: "boletos" },
   { nome: "Cofre", area: "Financeiro", href: "/cofre", palavras: "troco" },
   { nome: "Cardápio do dia", area: "Site e apps", href: "/cardapio-do-dia" },
   { nome: "Saúde do sistema", area: "Ajustes", href: "/saude", palavras: "avisos erros configurações" },
@@ -263,6 +263,7 @@ const PALAVRAS_ABAS: Record<string, string> = {
   "/salao/caixa": "receber pagar comanda",
   "/salao/caixa/fiado": "saldo cliente",
   "/financeiro/dre": "resultado lucro",
+  "/financeiro/contas": "boletos financeiro",
   "/colaboradores/semana": "10% dez por cento pagamento semanal",
   "/colaboradores/ponto/espelhos": "assinatura",
   "/delivery/whatsapp": "modelos mensagens",
