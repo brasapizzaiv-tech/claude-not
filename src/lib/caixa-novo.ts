@@ -79,11 +79,13 @@ export const lerNotaDinheiro = (cfg: Record<string, string>): NotaEscolha | null
   NOTAS_DO_DINHEIRO.find((n) => n === cfg.caixa_nota_dinheiro) ?? null;
 
 /** As opções da nota e a que vem marcada, conforme a forma (e o que já entrou). */
-export function notaDaForma({ forma, pagas, formas, nfceAuto, notaDinheiro }: {
+export function notaDaForma({ forma, pagas, formas, nfceAuto, notaDinheiro, semFila = false }: {
   forma: string | null; pagas: string[]; formas: FormaOpcao[]; nfceAuto: boolean; notaDinheiro: NotaEscolha | null;
+  /** PDV: a nota não vai pra fila, sai na hora. Automática ligada = já vem "Sem CPF". */
+  semFila?: boolean;
 }): { opcoes: NotaEscolha[]; padrao: NotaEscolha | null } {
   const tipos = [...pagas, ...(forma ? [forma] : [])].map((f) => tipoDe(f, formas));
-  if (nfceAuto && tipos.some(emiteNotaAuto)) return { opcoes: ["auto", "semcpf", "cpf"], padrao: "auto" };
+  if (nfceAuto && tipos.some(emiteNotaAuto)) return semFila ? { opcoes: NOTAS_DO_DINHEIRO, padrao: "semcpf" } : { opcoes: ["auto", "semcpf", "cpf"], padrao: "auto" };
   // Cortesia, vale-presente, fiado e compra da equipe: a nota não sai na hora.
   if (tipos.length > 0 && tipos.every((t) => naoEntraNoCaixa(t) || t === "saldo" || t === "equipe")) return { opcoes: NOTAS_DO_DINHEIRO, padrao: "sem" };
   return { opcoes: NOTAS_DO_DINHEIRO, padrao: tipos.length > 0 ? notaDinheiro : null };

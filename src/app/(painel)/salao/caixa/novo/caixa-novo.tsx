@@ -4,17 +4,19 @@
 // janela por cima no caminho comum. Comanda → forma → receber.
 //
 // Aqui só se decide O QUE mostrar e QUANDO pode: a conta mora em ../usar-conta,
-// os descontos e a proteção do pinpad em usar-pagamento e cada forma em
-// usar-forma (as mesmas peças do caixa antigo, do PDV e do Delivery).
+// e receber (descontos, pinpad, formas, nota e o botão) em usar-cobranca, a
+// mesma peça do PDV.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { avisar, confirmar } from "@/components/dialogo";
 import { BotaoAcao } from "@/components/enviar";
 import { Icone } from "@/components/icone";
 import { QuadroJanela } from "@/components/janela";
 import { DescontosDaConta } from "@/components/caixa/descontos-da-conta";
-import { useForma, type ColabMini } from "@/components/caixa/usar-forma";
-import { usePagamento, type DadosPagamento } from "@/components/caixa/usar-pagamento";
-import { documentoCompleto, notaDaForma, procurarComandas, separarFormas, type NotaEscolha } from "@/lib/caixa-novo";
+import { ColunaPagamento } from "@/components/caixa/coluna-pagamento";
+import { useCobranca, type NotaDaVenda } from "@/components/caixa/usar-cobranca";
+import type { ColabMini } from "@/components/caixa/usar-forma";
+import type { DadosPagamento } from "@/components/caixa/usar-pagamento";
+import { procurarComandas, type NotaEscolha } from "@/lib/caixa-novo";
 import type { Convenio } from "@/lib/convenios";
 import type { FormaOpcao } from "@/lib/formas-pagamento";
 import { CupomRecibo } from "../cupom-recibo";
@@ -24,10 +26,8 @@ import { emitirNotaDoRecebimento, useContaCaixa, type Comanda, type ItemMenu, ty
 import { Consumo, type JanelaDoCaixa } from "./consumo";
 import { JanelaCliente, JanelaProduto } from "./janelas";
 import { ListaComandas } from "./lista-comandas";
-import { Pagamento, type AcaoPrincipal } from "./pagamento";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const emTexto = (n: number) => n.toFixed(2).replace(".", ",");
 const temJanela = () => !!document.querySelector('[role="dialog"], [role="alertdialog"]');
 const telaLarga = () => window.matchMedia("(min-width: 1024px)").matches;
 
@@ -67,15 +67,6 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
   const [soPediu, setSoPediu] = useState(false);
   const [juntando, setJuntando] = useState(false);
   const [janela, setJanela] = useState<JanelaDoCaixa | "notas" | "resumo">(null);
-  const [verOutras, setVerOutras] = useState(false);
-  const [dividindo, setDividindo] = useState(false);
-  const [tocado, setTocado] = useState(false); // digitou o valor: para de acompanhar o que falta
-  const [outro, setOutro] = useState(false);
-  const [verObs, setVerObs] = useState(false);
-  const [pixAberto, setPixAberto] = useState(false);
-  const [notaEscolhida, setNotaEscolhida] = useState<NotaEscolha | null>(null);
-  const [doc, setDoc] = useState("");
-  const [papel, setPapel] = useState(true);
   const [ultimo, setUltimo] = useState<Ultimo | null>(null);
   const [problemas, setProblemas] = useState<NotaComProblema[]>([]);
   // Acabou de receber: some da lista (ou espera, se ficou resto) até o servidor
@@ -90,8 +81,6 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
   const aguardando = selComandas.some((c) => !atualizada(c));
 
   // ---------- a conta e a forma ----------
-  // A nota tem que estar escolhida antes de cobrar: é o que deixa a conta fechar sozinha.
-  const [notaPronta, setNotaPronta] = useState(false);
   const contaPag = {
     conta: conta.contaTexto,
     subtitulo: conta.contaTexto,
@@ -100,29 +89,20 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
     servFrac: conta.servFrac,
     itens: conta.itensFuncionario,
   };
-  const p = usePagamento({
-    aberta: notaPronta, conta: contaPag, formas, fiado: conta.fiadoCli, dinheiro5Padrao: true, pronta: conta.temAlgo && selComandas.length > 0,
-    fechaSozinha: true, aoMudarPagos: conta.setInfoPagos, aoAtualizar: () => router.refresh(),
+  const temConta = conta.temAlgo && selComandas.length > 0;
+  const cob = useCobranca({
+    conta: contaPag, formas, fiado: conta.fiadoCli, colaboradores, dinheiro5Padrao: true, pronta: temConta, abertura: [...sel].join(","),
+    trava: selComandas.length === 0 ? "Escolha a comanda" : aguardando ? "Atualizando a conta…" : !conta.temAlgo ? (conta.soEscolhidos ? "Marque os itens" : "Nada a pagar") : null,
+    nota: { automatica: nfceAuto, doDinheiro: notaDinheiro }, pixAtivo, pedirCliente: () => setJanela("cliente"), ler,
+    aoMudarPagos: conta.setInfoPagos, aoAtualizar: () => router.refresh(),
     receber: async (dados) => { const r = await conta.receberConta(dados); if (!r.ok) router.refresh(); return r; },
-    aoReceber,
+    aoReceber: (dados, _r, nota) => aoReceber(dados, nota),
   });
-  const f = useForma({
-    formas, total: p.c.total, pagos: p.pagos, onAdicionar: p.lancarPagamento, onRemover: p.tirarPagamento, onTefConfirmado: p.marcarConfirmado,
-    ativo: conta.temAlgo && selComandas.length > 0 && !p.proc && !aguardando, fiado: conta.fiadoCli, colaboradores, fatorDaForma: p.fatorDaForma,
-    conta: conta.contaTexto, onOcupado: p.setPinpadOcupado, comSemConta: true, atalhos: false, abertura: [...sel].join(","),
-  });
+  const { p, f, acao, travado, parado, motivoParado, pixAberto, verOutras, setVerOutras, setOutro, trocarForma, digitarValor } = cob;
   const { T, forma } = f;
-  const travado = !!f.tefEtapa || p.proc || pixAberto;
-  const parado = travado || p.pagos.length > 0;
-  const motivoParado = f.tefEtapa ? "O pinpad está esperando o cliente." : pixAberto ? "Tem um QR de Pix esperando o cliente." : p.proc ? "Gravando o recebimento." : "Já tem pagamento lançado nesta conta.";
 
   if (parado && !congelada) setCongelada(vindas);
   if (!parado && congelada) setCongelada(null);
-  // O valor acompanha o que falta (mudou o desconto, tirou o serviço), até a pessoa digitar.
-  const valorCerto = forma ? emTexto(f.faltaNo(forma)) : "";
-  if (forma && !tocado && !travado && f.valor !== valorCerto) f.setValor(valorCerto);
-  // Trocou a forma, os itens ou o valor: o QR antigo não serve mais.
-  if (pixAberto && (!forma || !T.pix(forma) || f.falta <= 0.005)) setPixAberto(false);
   // A comanda foi recebida (ou excluída) em outro caixa.
   const sumiram = congelada ? [] : [...sel].filter((id) => !comandas.some((c) => c.id === id));
   if (sumiram.length > 0) {
@@ -130,18 +110,9 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
     if (sumiram.some((id) => !recebidas[id])) conta.setMsg("Essa comanda não está mais aberta: foi recebida em outro caixa ou excluída.");
   }
 
-  // ---------- nota ----------
-  const daNota = notaDaForma({ forma, pagas: p.pagos.map((x) => x.forma), formas, nfceAuto, notaDinheiro });
-  const nota = notaEscolhida && daNota.opcoes.includes(notaEscolhida) ? notaEscolhida : daNota.padrao;
-  const faltaNota = !nota ? "Escolha a nota fiscal" : nota === "cpf" && !documentoCompleto(doc) ? "Digite o CPF ou CNPJ" : null;
-  if (notaPronta !== !faltaNota) setNotaPronta(!faltaNota);
-
   function limparTudo() {
-    p.limpar();
-    p.setMsg(null);
-    f.fechar();
-    setVerOutras(false); setDividindo(false); setTocado(false); setOutro(false); setVerObs(false); setPixAberto(false);
-    setNotaEscolhida(null); setDoc(""); setPapel(true); setJuntando(false);
+    cob.limpar();
+    setJuntando(false);
     conta.limparCarrinho();
     conta.setSoEscolhidos(false);
     conta.setExtras([]);
@@ -165,7 +136,7 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
     );
   }
 
-  function aoReceber(dados: DadosPagamento) {
+  function aoReceber(dados: DadosPagamento, { escolha: nota, doc, papel }: NotaDaVenda) {
     const pagouLinha = new Set(conta.linhasCarrinho.map((l) => l.key));
     const marcas: typeof recebidas = {};
     for (const c of selComandas) marcas[c.id] = { restante: c.restante, inteira: !conta.parte && conta.linhas.filter((l) => l.comandaId === c.id).every((l) => pagouLinha.has(l.key)) };
@@ -175,7 +146,7 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
     const vaiEmitir = !!feito && (nota === "semcpf" || nota === "cpf");
     const sobrou = Object.entries(marcas).filter(([, m]) => !m.inteira).map(([k]) => k);
     setUltimo({ id, ficouResto: sobrou.length > 0, total: dados.total, troco: dados.troco, contas, nota: vaiEmitir ? "emitindo" : nota === "auto" ? "auto" : "sem", notaTexto: vaiEmitir ? "Emitindo a nota…" : nota === "auto" ? "A nota sai sozinha em alguns minutos." : "Sem nota." });
-    if (feito && vaiEmitir) void emitir(feito, id, contas, nota === "cpf" ? doc : "", papel);
+    if (feito && vaiEmitir) void emitir(feito, id, contas, doc, papel);
     setRecebidas((r) => ({ ...r, ...marcas }));
     // Se a lista demorar a voltar do servidor, solta de novo (o servidor recusa receber duas vezes).
     setTimeout(() => setRecebidas((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !(k in marcas)))), 20000);
@@ -221,53 +192,6 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
     if (leu) { setPasso("consumo"); setTimeout(() => painelRef.current?.focus({ preventScroll: true }), 0); }
     return leu;
   }
-  // ---------- forma ----------
-  async function trocarForma(nome: string) {
-    if (travado) { if (pixAberto) void avisar(motivoParado, "Cancele o QR antes de trocar a forma."); return; }
-    f.fechar();
-    setTocado(false); setOutro(false); setVerObs(false);
-    setVerOutras(false);
-    p.setMsg(null);
-    if (forma !== nome) f.abrir(nome);
-  }
-
-  const aplica = f.aplica;
-  const acao: AcaoPrincipal = (() => {
-    const nada = () => {};
-    const trava = (rotulo: string): AcaoPrincipal => ({ rotulo, fazer: nada, bloqueada: true });
-    if (selComandas.length === 0) return trava("Escolha a comanda");
-    if (aguardando) return trava("Atualizando a conta…");
-    if (p.proc) return trava("Recebendo…");
-    if (f.tefEtapa) return trava("Aguardando o pinpad…");
-    if (!conta.temAlgo) return trava(conta.soEscolhidos ? "Marque os itens" : "Nada a pagar");
-    if (faltaNota && (forma || p.pagos.length > 0)) return trava(faltaNota);
-    if (p.podeFinalizar) return { rotulo: `Concluir ${brl(p.c.total)}`, fazer: p.finalizar, bloqueada: false };
-    if (!forma) return trava(p.pagos.length > 0 ? `Falta receber ${brl(f.falta)}` : "Escolha a forma");
-    if (T.fiado(forma) && !conta.fiadoCli) return { rotulo: "Vincular cliente", fazer: () => setJanela("cliente"), bloqueada: false };
-    const v = brl(aplica);
-    const parcial = aplica < f.faltaNo(forma) - 0.005;
-    if (!(aplica > 0.005)) return trava("Digite o valor");
-    if (f.tefAplica(forma)) {
-      const t = T.tef(forma);
-      return { rotulo: t === "pix" ? `Mostrar o QR · ${v}` : `Passar no ${t === "credito" ? "crédito" : t === "debito" ? "débito" : "vale"} · ${v}`, fazer: () => { void f.passarNoCartao(); }, bloqueada: false };
-    }
-    if (T.pix(forma) && pixAtivo) return { rotulo: `Gerar QR do Pix · ${v}`, fazer: () => setPixAberto(true), bloqueada: pixAberto };
-    if (T.tipo(forma) === "vale_presente" && !f.valeSemCodigo && !f.vale) return trava("Confira o código do vale");
-    if (T.equipe(forma)) return f.colabId ? { rotulo: `Lançar na conta da equipe · ${v}`, fazer: f.salvar, bloqueada: false } : trava("Escolha o funcionário");
-    if (T.cartao(forma) && !f.bandeira) return trava("Escolha a bandeira");
-    if (parcial) return { rotulo: `Lançar ${v} e completar com outra forma`, fazer: f.salvar, bloqueada: false };
-    if (T.fiado(forma)) return { rotulo: `Pôr no saldo · ${v}`, fazer: f.salvar, bloqueada: false };
-    if (T.tipo(forma) === "cortesia") return { rotulo: "Fechar como cortesia", fazer: f.salvar, bloqueada: false };
-    return { rotulo: `Receber ${v}`, fazer: f.salvar, bloqueada: false };
-  })();
-
-  function digitarValor(v: string) {
-    if (ler(v)) return;
-    setTocado(v !== valorCerto);
-    f.setValor(v);
-    f.setAviso(null);
-  }
-
   function enterNaBusca() {
     const q = conta.busca.trim();
     if (!q) { if (forma) acao.fazer(); return; }
@@ -358,7 +282,6 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
   // No celular cada passo ocupa a tela: começa sempre do alto.
   useEffect(() => { if (!telaLarga()) document.getElementById("conteudo")?.scrollTo(0, 0); }, [passo]);
 
-  const { aVista, outras } = separarFormas(formas);
   const notasComErro = pendentes.filter((x) => x.status === "erro").length;
   const coluna = (qual: Passo) => `${passo === qual ? "flex" : "hidden"} min-h-0 flex-col lg:flex`;
   const imprimirRecibo = () => { try { window.print(); } catch { /* sem impressora no navegador */ } };
@@ -437,13 +360,9 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
                   <p className="flex items-center justify-between gap-2 text-xs text-painel-foco-suave"><span>{ultimo.notaTexto}</span><button type="button" onClick={imprimirRecibo} className="btn-foco !min-h-11 !px-3 text-xs"><Icone nome="cupom" tamanho={14} /> Recibo</button></p>
                 </div>
               )}
-              <Pagamento
-                p={p} f={f} aVista={aVista} outras={outras} verOutras={verOutras} setVerOutras={setVerOutras} dividindo={dividindo} setDividindo={setDividindo}
-                outro={outro} setOutro={setOutro} aoDigitarValor={digitarValor} trocarForma={(n) => { void trocarForma(n); }}
-                nota={{ opcoes: daNota.opcoes, escolhida: nota, escolher: setNotaEscolhida, doc, setDoc: (v) => { if (!ler(v)) setDoc(v); }, papel, setPapel, falta: faltaNota }}
-                acao={acao} travado={travado} pixAberto={pixAberto} setPixAberto={setPixAberto} pixDescricao={conta.pixDescricao}
-                colaboradores={colaboradores} fiado={conta.fiadoCli} servPercent={servPercent} comServico={conta.servFrac > 0}
-                aoVoltar={() => setPasso("consumo")} verObs={verObs} setVerObs={setVerObs}
+              <ColunaPagamento
+                cob={cob} pix={{ descricao: conta.pixDescricao, origem: "caixa" }} colaboradores={colaboradores} fiado={conta.fiadoCli}
+                servPercent={servPercent} comServico={conta.servFrac > 0} aoVoltar={() => setPasso("consumo")} voltarPara="Consumo"
               />
               </>
             )}
@@ -455,7 +374,7 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
         <PagarParte
           totalBase={conta.totalBaseSel} pagoDinheiro={conta.pagoDinheiroSel} faltaBase={conta.faltaSem} servPercent={servPercent}
           onCancelar={() => setJanela(null)}
-          onSalvar={(x) => { setJanela(null); conta.limparCarrinho(); conta.setSoEscolhidos(false); conta.setExtras([]); conta.setParte(x); conta.setMsg(null); setTocado(false); }}
+          onSalvar={(x) => { setJanela(null); conta.limparCarrinho(); conta.setSoEscolhidos(false); conta.setExtras([]); conta.setParte(x); conta.setMsg(null); cob.soltarValor(); }}
         />
       )}
       {janela === "desconto" && (

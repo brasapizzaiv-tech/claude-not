@@ -1,14 +1,14 @@
 "use client";
 
-// Coluna da direita do caixa (cartão de foco): total, forma, dinheiro com troco,
-// nota e UM botão que muda conforme a forma. As contas e o pinpad moram em
-// src/components/caixa (usar-pagamento e usar-forma).
+// Receber no cartão de foco (caixa do salão e PDV): total, forma, dinheiro com
+// troco, nota e UM botão que muda conforme a forma. O que ele faz mora em
+// usar-cobranca; as contas e o pinpad, em usar-pagamento e usar-forma.
 import { Icone } from "@/components/icone";
 import { CampoVale } from "@/components/campo-vale";
 import { PixQr } from "@/components/pix-qr";
 import { BandeiraNaMao, OpcoesDoPinpad, PagamentosLancados, QualFuncionario, ResumoDoFiado, SemContaNaMaquininha } from "@/components/caixa/pecas-forma";
-import type { ColabMini, FormaSendoLancada } from "@/components/caixa/usar-forma";
-import type { PagamentoDaConta } from "@/components/caixa/usar-pagamento";
+import type { ColabMini } from "@/components/caixa/usar-forma";
+import type { Cobranca } from "@/components/caixa/usar-cobranca";
 import type { FormaOpcao } from "@/lib/formas-pagamento";
 import { redondosAcima, type NotaEscolha } from "@/lib/caixa-novo";
 import { rotuloConvenio } from "@/lib/convenios";
@@ -19,43 +19,19 @@ const redondo = (n: number) => `R$ ${n.toLocaleString("pt-BR")}`;
 
 const NOME_NOTA: Record<NotaEscolha, string> = { auto: "Automática", sem: "Sem nota", semcpf: "Sem CPF", cpf: "Com CPF" };
 
-export type EstadoNota = {
-  opcoes: NotaEscolha[]; escolhida: NotaEscolha | null; escolher: (n: NotaEscolha) => void;
-  doc: string; setDoc: (v: string) => void; papel: boolean; setPapel: (v: boolean) => void;
-  /** O que ainda falta escolher ("Escolha a nota fiscal"), ou null. */
-  falta: string | null;
-};
-export type AcaoPrincipal = { rotulo: string; fazer: () => void; bloqueada: boolean };
-
-export function Pagamento({ p, f, aVista, outras, verOutras, setVerOutras, dividindo, setDividindo, outro, setOutro, aoDigitarValor, trocarForma, nota, acao, travado, pixAberto, setPixAberto, pixDescricao, colaboradores, fiado, servPercent, comServico, aoVoltar, verObs, setVerObs }: {
-  p: PagamentoDaConta;
-  f: FormaSendoLancada;
-  aVista: FormaOpcao[];
-  outras: FormaOpcao[];
-  verOutras: boolean;
-  setVerOutras: (v: boolean) => void;
-  /** Duas ou mais formas: mostra o valor desta e o que já entrou. */
-  dividindo: boolean;
-  setDividindo: (v: boolean) => void;
-  /** Dinheiro: digitando quanto o cliente entregou. */
-  outro: boolean;
-  setOutro: (v: boolean) => void;
-  aoDigitarValor: (v: string) => void;
-  trocarForma: (nome: string) => void;
-  nota: EstadoNota;
-  acao: AcaoPrincipal;
-  travado: boolean;
-  pixAberto: boolean;
-  setPixAberto: (v: boolean) => void;
-  pixDescricao: string;
+export function ColunaPagamento({ cob, pix, colaboradores, fiado, servPercent = 0, comServico = false, aoVoltar, voltarPara }: {
+  cob: Cobranca;
+  /** QR do Pix na tela: o que aparece pro cliente e de onde é a cobrança. */
+  pix: { descricao: string; origem: "caixa" | "pdv" };
   colaboradores: ColabMini[];
   fiado: { nome: string; saldo: number; limite: number | null } | null;
-  servPercent: number;
-  comServico: boolean;
+  servPercent?: number;
+  comServico?: boolean;
   aoVoltar: () => void;
-  verObs: boolean;
-  setVerObs: (v: boolean) => void;
+  /** Nome do passo anterior no celular ("Consumo", "Pedido"). */
+  voltarPara: string;
 }) {
+  const { p, f, aVista, outras, verOutras, setVerOutras, dividindo, setDividindo, outro, setOutro, digitarValor: aoDigitarValor, trocarForma, nota, acao, travado, pixAberto, setPixAberto, verObs, setVerObs } = cob;
   const { T, forma, valor, troco, aplica, tefEtapa, falta, faltaNo, campoRef, salvar, setValeSemCodigo, setObs, setAviso, setVale } = f;
   const { c, pagos, acr, convenio } = p;
   const total = forma && pagos.length === 0 && !dividindo ? faltaNo(forma) : c.total;
@@ -66,6 +42,7 @@ export function Pagamento({ p, f, aVista, outras, verOutras, setVerOutras, divid
     c.descDinheiro > 0.005 && `5% no dinheiro: ${brl(c.descDinheiro)}`,
     p.funcLigado && (forma ? "desconto de funcionário" : "o desconto de funcionário entra quando escolher a forma"),
     acr > 0.005 && `acréscimo de ${brl(acr)}`,
+    c.cashback > 0.005 && `cashback de ${brl(c.cashback)}`,
     servPercent > 0 && (comServico ? `serviço de ${servPercent}% incluso` : `sem os ${servPercent}% de serviço`),
   ].filter(Boolean).join(" · ");
 
@@ -95,7 +72,7 @@ export function Pagamento({ p, f, aVista, outras, verOutras, setVerOutras, divid
         <div className="flex items-center justify-between gap-2">
           <p className="rotulo !text-painel-foco-rotulo">{lancando ? "Total da conta" : "Total a receber"}</p>
           {forma && !mostraObs && !travado && <button type="button" onClick={() => setVerObs(true)} className="-my-3.5 ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-controle px-2 text-sm font-semibold text-painel-foco-suave hover:bg-painel-foco-texto/10"><Icone nome="editar" tamanho={14} /> Observação</button>}
-          <button type="button" onClick={aoVoltar} disabled={travado} className="btn-foco !min-h-11 !px-3 text-sm lg:hidden"><Icone nome="voltar" tamanho={15} /> Consumo</button>
+          <button type="button" onClick={aoVoltar} disabled={travado} className="btn-foco !min-h-11 !px-3 text-sm lg:hidden"><Icone nome="voltar" tamanho={15} /> {voltarPara}</button>
         </div>
         <p className="numero-grande text-[48px] baixa:text-[36px]">{brl(total)}</p>
         {obsNota && <p className="mt-1 text-sm text-painel-foco-suave baixa:text-xs">{obsNota.charAt(0).toUpperCase() + obsNota.slice(1)}</p>}
@@ -196,7 +173,7 @@ export function Pagamento({ p, f, aVista, outras, verOutras, setVerOutras, divid
             )}
             {T.semDinheiro(forma) && <p className="rounded-controle bg-aviso-fundo px-3 py-2 text-sm text-aviso-texto">Fecha a conta sem entrar dinheiro: não conta no caixa nem no faturamento e não sai nota.</p>}
             {T.pix(forma) && pixAberto && (
-              <div className="bloco-painel !p-0"><PixQr valor={aplica} descricao={pixDescricao} origem="caixa" onPago={salvar} compacto automatico aoCancelar={() => setPixAberto(false)} /></div>
+              <div className="bloco-painel !p-0"><PixQr valor={aplica} descricao={pix.descricao} origem={pix.origem} onPago={salvar} compacto automatico aoCancelar={() => setPixAberto(false)} /></div>
             )}
             {mostraObs ? (
               <label className="block text-sm font-semibold">
