@@ -704,7 +704,6 @@ export async function criarComandaMesa(formData: FormData) {
   const supabase = await createClient();
   const mesa = ((formData.get("mesa") as string) || "").trim();
   if (!mesa) return;
-  const garcom = (formData.get("destino") as string) === "garcom";
   const { data: com } = await supabase
     .from("pdv_comandas")
     .insert({ mesa, peso: 0, tara: 0, valor_buffet: 0, livre: false })
@@ -712,7 +711,7 @@ export async function criarComandaMesa(formData: FormData) {
     .single();
   revalidatePath("/salao");
   revalidatePath("/garcom");
-  if (com) redirect(`${garcom ? "/garcom/comanda" : "/salao/comandas"}/${com.id}`);
+  if (com) redirect(`/salao/comandas/${com.id}`);
 }
 
 // Caixa: troca rápida entre buffet (com teto livre) e marmita (só por kg),

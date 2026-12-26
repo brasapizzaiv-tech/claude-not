@@ -5,12 +5,20 @@ import { avisar, perguntar } from "@/components/dialogo";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Enviar } from "@/components/enviar";
+import { Filtro, Filtros } from "@/components/pecas";
+import { haQuanto } from "@/lib/caixa-novo";
+import { criarComandaMesa } from "../../actions";
 import { cancelarItensComanda } from "../../fiscal-actions";
 
 export type ComandaMesa = {
   id: string;
   numero: number;
   abertaEm: string | null;
+  /** null = não pediu; texto = quem marcou (pode ser vazio). */
+  contaPedida: string | null;
+  obs: string | null;
+  atencao: string | null;
   buffet: { valor: number; pago: boolean; valorPago: number; basePago: number } | null;
   // valorPago = dinheiro que entrou; basePago = quanto do preço ele cobriu (migration 0238)
   itens: { id: string; descricao: string; qtd: number; preco: number; pago: boolean; valorPago: number; basePago: number }[];
@@ -35,12 +43,17 @@ type Linha = {
 
 export function MesaDetalhe({
   mesa,
+  existe,
   comandas,
   fator,
+  agora,
 }: {
   mesa: string;
+  /** A casa tem essa mesa (dá pra abrir comanda nela). */
+  existe: boolean;
   comandas: ComandaMesa[];
   fator: number;
+  agora: number;
 }) {
   const router = useRouter();
   const [proc, start] = useTransition();
@@ -126,115 +139,130 @@ export function MesaDetalhe({
     });
   }
 
-  const linhaUI = (l: Linha) => (
-    <div key={l.key} className="flex items-center gap-2 py-1.5 text-sm">
-      {l.itemId && !l.quitado ? (
-        <input type="checkbox" checked={sel.has(l.key)} onChange={() => toggle(l.key)} className="h-4 w-4" />
-      ) : (
-        <span className="inline-block h-4 w-4" />
-      )}
-      <span className="font-medium text-ok-texto">{l.qtd > 1 && Number.isInteger(l.qtd) ? `${l.qtd}× ` : Number.isInteger(l.qtd) ? "1× " : ""}</span>
-      <span className="flex-1 truncate text-texto">{l.descricao}</span>
-      <span className={`rounded px-1.5 py-0.5 text-mini font-semibold ${l.quitado ? "bg-ok-fundo text-ok-texto" : l.pago > 0.005 ? "bg-aviso-fundo text-aviso-texto" : "bg-urgente-fundo text-urgente-texto"}`}>
-        {l.quitado ? "Pago" : l.pago > 0.005 ? "Parcial" : "Pendente"}
-      </span>
-      <div className="w-28 shrink-0 text-right">
-        <div className="text-texto-suave">{brl(l.payable)}</div>
-        {l.pago > 0.005 && !l.quitado && (
-          <div className="text-mini text-texto-fraco">pago {brl(l.pago)} · falta {brl(l.pendente)}</div>
-        )}
-      </div>
-    </div>
+  const linhaUI = (l: Linha) => {
+    const marcavel = !!l.itemId && !l.quitado;
+    const dentro = (
+      <>
+        {marcavel ? <input type="checkbox" checked={sel.has(l.key)} onChange={() => toggle(l.key)} className="h-5 w-5 shrink-0 accent-[var(--marca-primaria)]" /> : <span className="h-5 w-5 shrink-0" />}
+        <span className="w-8 shrink-0 font-numero text-[15px] font-bold text-texto-marca">{Number.isInteger(l.qtd) ? `${l.qtd}×` : ""}</span>
+        <span className="min-w-0 flex-1 whitespace-pre-line text-[15px] text-texto [overflow-wrap:anywhere]">
+          {l.descricao}
+          {aba === "produtos" && comandas.length > 1 && <span className="block text-[13px] text-texto-suave">Comanda {l.comandaNumero}</span>}
+        </span>
+        <span className={`pilula ${l.quitado ? "pilula-ok" : l.pago > 0.005 ? "pilula-aviso" : "pilula-neutra"}`}>
+          {l.quitado ? "pago" : l.pago > 0.005 ? "pago em parte" : "pendente"}
+        </span>
+        <span className="w-28 shrink-0 text-right">
+          <span className="block font-numero text-[15px] font-bold text-texto">{brl(l.payable)}</span>
+          {l.pago > 0.005 && !l.quitado && <span className="block text-[13px] text-texto-suave">falta {brl(l.pendente)}</span>}
+        </span>
+      </>
+    );
+    const cls = "flex min-h-[52px] items-center gap-3 px-2 py-1.5";
+    return marcavel ? <label key={l.key} className={`${cls} cursor-pointer hover:bg-superficie-suave`}>{dentro}</label> : <div key={l.key} className={cls}>{dentro}</div>;
+  };
+
+  const abrir = (cls: string, texto: string) => existe && (
+    <form action={criarComandaMesa}>
+      <input type="hidden" name="mesa" value={mesa} />
+      <Enviar className={cls}><Icone nome="novo" tamanho={16} /> {texto}</Enviar>
+    </form>
   );
+  const avisos = comandas.flatMap((c) => [
+    ...(c.atencao ? [{ k: `a${c.id}`, cls: "pilula-urgente-solido", t: c.atencao }] : []),
+    ...(c.contaPedida !== null ? [{ k: `c${c.id}`, cls: "", t: `pediu a conta${c.contaPedida ? ` · ${c.contaPedida}` : ""}` }] : []),
+    ...(c.obs ? [{ k: `o${c.id}`, cls: "pilula-neutra", t: `Obs.: ${c.obs}` }] : []),
+  ]);
 
   return (
-    <div className="mx-auto max-w-2xl p-4">
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="titulo-pagina">Detalhes da mesa · {mesa}</h1>
-          <p className="text-sm text-texto-suave">Comandas, itens e o que está pago/pendente da mesa.</p>
+    <div className="pagina">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Link href="/salao" aria-label="Voltar para as mesas" className="btn-icone"><Icone nome="voltar" tamanho={18} /></Link>
+        <h1 className="titulo-pagina">Detalhes da mesa · {mesa}</h1>
+        {comandas.length > 0 && <span className="pilula pilula-neutra">{comandas.length} {comandas.length === 1 ? "comanda" : "comandas"}</span>}
+        {avisos.map((a) => <span key={a.k} className={`pilula ${a.cls} whitespace-normal`}>{a.t}</span>)}
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Link href="/salao/cancelados" className="btn-secundario text-sm"><Icone nome="documento" tamanho={16} /> Cancelados</Link>
+          {comandas.length > 0 && abrir("btn-secundario text-sm", "Comanda")}
         </div>
-        <div className="flex gap-2">
-          <Link href="/salao/cancelados" className="btn-mini"><Icone nome="documento" tamanho={14} className="mr-1.5" /> Cancelados</Link>
-          <Link href="/salao" className="btn-mini">Fechar</Link>
-        </div>
-      </div>
+      </header>
 
-      {/* Busca + abas */}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <input aria-label="Buscar produto ou nº da comanda"
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          placeholder="Buscar produto ou nº da comanda..."
-          className="campo min-w-48 flex-1"
-        />
-        <div className="flex gap-2">
-          {(["produtos", "comandas"] as const).map((a) => (
-            <button key={a} onClick={() => setAba(a)} aria-pressed={aba === a} className="filtro capitalize">{a}</button>
-          ))}
+      {comandas.length === 0 ? (
+        <div className="cartao mt-5 flex flex-col items-start gap-4 p-6">
+          <p className="text-texto-suave">{existe ? "Mesa livre: nenhuma comanda aberta." : `Não existe "${mesa}" no salão. Confira o número.`}</p>
+          {abrir("btn-principal text-sm", "Abrir comanda") || <Link href="/salao" className="btn-secundario text-sm">Ver as mesas</Link>}
         </div>
-      </div>
-      <label className="mt-2 flex items-center gap-2 text-sm text-texto-suave">
-        <input type="checkbox" checked={ocultarPagos} onChange={(e) => setOcultarPagos(e.target.checked)} />
-        Pagos: não mostrar
-      </label>
+      ) : (
+        <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <section aria-label="Itens da mesa" className="cartao p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <input aria-label="Buscar produto ou nº da comanda"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar produto ou nº da comanda"
+                className="campo min-w-48 flex-1"
+              />
+              <Filtros rotulo="Como mostrar">
+                <Filtro ativo={aba === "produtos"} aoClicar={() => setAba("produtos")}>Produtos</Filtro>
+                <Filtro ativo={aba === "comandas"} aoClicar={() => setAba("comandas")}>Comandas</Filtro>
+              </Filtros>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+              {selecionaveis.length > 0 && <button type="button" onClick={marcarTodos} className="btn-mini">Marcar/Desmarcar todos</button>}
+              <label className="flex min-h-11 items-center gap-2 text-sm text-texto-suave">
+                <input type="checkbox" className="h-5 w-5 accent-[var(--marca-primaria)]" checked={ocultarPagos} onChange={(e) => setOcultarPagos(e.target.checked)} />
+                Pagos: não mostrar
+              </label>
+            </div>
 
-      {/* Ações de seleção */}
-      {selecionaveis.length > 0 && (
-        <div className="mt-2 flex gap-3 text-sm">
-          <button onClick={marcarTodos} className="btn-mini">Marcar/Desmarcar todos</button>
-          {sel.size > 0 && <span className="text-texto-fraco">{sel.size} selecionado(s)</span>}
+            <div className="mt-2">
+              {todasLinhas.length === 0 ? (
+                <p className="px-2 py-6 text-sm text-texto-suave">Nenhum item lançado ainda.</p>
+              ) : linhasVis.length === 0 ? (
+                <p className="px-2 py-6 text-sm text-texto-suave">Nada com esse filtro.</p>
+              ) : aba === "produtos" && <div className="divide-y divide-borda">{linhasVis.map(linhaUI)}</div>}
+              {(aba === "comandas" || todasLinhas.length === 0) && (
+                <div className="space-y-5">
+                  {porComanda.map((g) => {
+                    const vis = g.linhas.filter(visivel);
+                    if (vis.length === 0 && g.linhas.length > 0) return null;
+                    return (
+                      <div key={g.comanda.id}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borda pb-1.5">
+                          <h2 className="font-numero text-[17px] font-bold tracking-apertada text-texto">
+                            Comanda {g.comanda.numero}
+                            {g.comanda.abertaEm && <span className="ml-2 font-sans text-[13px] font-normal text-texto-suave">aberta às {hora(g.comanda.abertaEm)}, {haQuanto(g.comanda.abertaEm, agora)}</span>}
+                          </h2>
+                          <Link href={`/salao/comandas/${g.comanda.id}`} className="btn-mini">Abrir</Link>
+                        </div>
+                        <div className="divide-y divide-borda">{vis.map(linhaUI)}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+
+          <aside className="flex flex-col gap-3 lg:sticky lg:top-5">
+            <div className="cartao-foco flex flex-col gap-3 p-5">
+              <div>
+                <p className="text-sm font-semibold text-painel-foco-rotulo">Falta receber</p>
+                <p className="numero-grande text-[38px] leading-[1.1]">{brl(totalPendente)}</p>
+              </div>
+              <dl className="space-y-1 border-t border-painel-foco-linha pt-3 text-sm text-painel-foco-suave">
+                <div className="flex justify-between"><dt>Total da mesa{fator > 1 ? " com serviço" : ""}</dt><dd className="font-numero">{brl(subtotal)}</dd></div>
+                <div className="flex justify-between"><dt>Já pago</dt><dd className="font-numero">{brl(totalPago)}</dd></div>
+              </dl>
+              <Link href="/salao/caixa" className="btn-principal !min-h-[52px] w-full text-[15px]">Ir ao caixa</Link>
+            </div>
+            <button type="button" onClick={cancelar} disabled={proc || sel.size === 0} className="btn-mini btn-perigo !min-h-[46px] w-full !text-sm">
+              {proc ? "Cancelando..." : sel.size > 0 ? `Cancelar ${sel.size} ${sel.size === 1 ? "produto" : "produtos"}` : "Marque os produtos para cancelar"}
+            </button>
+            {msg && <p role="status" className={`text-center text-sm ${msg.startsWith("✓") ? "text-ok-texto" : "text-urgente-texto"}`}>{msg}</p>}
+          </aside>
         </div>
       )}
-
-      {/* Conteúdo */}
-      <div className="mt-3 cartao p-3">
-        {todasLinhas.length === 0 ? (
-          <p className="py-8 text-center text-sm text-texto-fraco">Nenhuma comanda aberta nesta mesa.</p>
-        ) : aba === "produtos" ? (
-          <div className="divide-y divide-borda">
-            {linhasVis.length === 0 ? <p className="py-6 text-center text-sm text-texto-fraco">Nada com esse filtro.</p> : linhasVis.map(linhaUI)}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {porComanda.map((g) => {
-              const vis = g.linhas.filter(visivel);
-              if (vis.length === 0) return null;
-              return (
-                <div key={g.comanda.id}>
-                  <p className="mb-1 text-xs font-semibold text-texto-suave">
-                    Comanda {g.comanda.numero}{g.comanda.abertaEm ? ` · feita às ${hora(g.comanda.abertaEm)}` : ""}
-                  </p>
-                  <div className="divide-y divide-borda">{vis.map(linhaUI)}</div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Totais */}
-        <div className="mt-3 space-y-1 border-t border-borda pt-3 text-sm">
-          <div className="flex justify-between text-texto-suave"><span>Subtotal</span><span>{brl(subtotal)}</span></div>
-          <div className="flex justify-between text-ok-texto"><span>Total pago</span><span>{brl(totalPago)}</span></div>
-          <div className="flex justify-between text-lg font-bold text-texto"><span>Total pendente</span><span>{brl(totalPendente)}</span></div>
-        </div>
-      </div>
-
-      {msg && <p role="status" className={`mt-2 text-center text-sm ${msg.startsWith("✓") ? "text-ok-texto" : "text-urgente-texto"}`}>{msg}</p>}
-
-      {/* Rodapé */}
-      <div className="mt-4 flex items-center justify-between">
-        <button
-          onClick={cancelar}
-          disabled={proc || sel.size === 0}
-          className="btn-principal btn-perigo"
-        >
-          {proc ? "Cancelando..." : "✕ Cancelar produtos"}
-        </button>
-        <Link href="/salao/caixa" className="btn-principal min-h-11 px-4 text-sm">
-          Ir ao caixa
-        </Link>
-      </div>
     </div>
   );
 }
