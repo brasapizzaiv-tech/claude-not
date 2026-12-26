@@ -33,9 +33,9 @@ function Observacao({ children }: { children: React.ReactNode }) {
 function Escolha({ texto, tamanho, forte }: { texto: string; tamanho: number; forte: boolean }) {
   const dobro = separarQtd(texto);
   return (
-    <div style={{ fontSize: tamanho, fontWeight: forte || dobro ? 700 : 500, color: forte || dobro ? TV.texto : TV.medio, lineHeight: 1.3, paddingLeft: 10, ...semPartir }}>
+    <div style={{ fontSize: tamanho, fontWeight: forte || dobro ? 700 : 500, color: forte || dobro ? TV.texto : TV.medio, lineHeight: 1.25, paddingLeft: 24, textIndent: -14, ...semPartir }}>
       {dobro
-        ? <><span style={{ display: "inline-block", background: TV.laranja, color: TV.fundo, fontWeight: 700, borderRadius: 8, padding: "0 8px", marginRight: 6 }}>{dobro.qtd}x</span>{dobro.resto}</>
+        ? <><span style={{ display: "inline-block", background: TV.laranja, color: TV.fundo, fontWeight: 700, borderRadius: 8, padding: "0 8px", marginRight: 6, textIndent: 0 }}>{dobro.qtd}x</span>{dobro.resto}</>
         : <>• {texto}</>}
     </div>
   );
@@ -143,7 +143,7 @@ export function CartaoRodizio({ p, agora, preso, embaixo = false, onAvancar, onO
               : <Selo fundo={p.fracao === "inteira" ? TV.bloco2 : TV.aviso} cor={p.fracao === "inteira" ? TV.texto : TV.fundo}>{FRACAO[p.fracao]}</Selo>}
             {p.tipo === "doce" && <Selo fundo={TV.rosaFundo} cor={TV.rosa}>Doce</Selo>}
             <span style={{ whiteSpace: "nowrap" }}>{tempoEspera(p.criado_em, agora)}</span>
-            {p.status === "forno" && !massa && <span style={{ whiteSpace: "nowrap", color: TV.info }}>no forno</span>}
+            {p.status === "forno" && !massa && <span style={{ color: TV.info }}><Icone nome="fogo" tamanho={18} titulo="No forno" /></span>}
             {p.garcom && <span style={{ color: TV.suave }}>{p.garcom.split(" ")[0]}</span>}
           </span>
           {p.observacao && <Observacao>{p.observacao}</Observacao>}

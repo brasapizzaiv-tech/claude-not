@@ -321,12 +321,14 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
   };
 
   const contador = (m: Modo) => (m === "delivery" ? cozinha.length : m === "rodizio" ? fila.length : cozinha.length + fila.length);
-  const pilula: React.CSSProperties = { minHeight: 52, padding: "0 20px", borderRadius: 999, border: 0, fontSize: 18, fontWeight: 600, whiteSpace: "nowrap", background: TV.bloco2, color: TV.texto, cursor: "pointer" };
+  const pilula: React.CSSProperties = { minHeight: 52, padding: "0 clamp(12px, 2vw, 20px)", borderRadius: 999, border: 0, fontSize: 18, fontWeight: 600, whiteSpace: "nowrap", background: TV.bloco2, color: TV.texto, cursor: "pointer" };
   const redondo: React.CSSProperties = { ...pilula, width: 52, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" };
   const estado = semConexao ? { cor: TV.atraso, texto: "sem conexão" } : realtime ? { cor: TV.ok, texto: "ao vivo" } : { cor: TV.aviso, texto: "a cada 10 s" };
 
+  // zIndex: acima do botão do Ajudante (30/40), que cairia em cima do "Desfazer";
+  // abaixo da faixa de versão nova (70) e das perguntas do sistema (100).
   return (
-    <div onClickCapture={segurarToqueDuplo} style={{ position: "fixed", inset: 0, zIndex: 10, background: TV.fundo, color: TV.texto, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 12, overflow: "hidden" }}>
+    <div onClickCapture={segurarToqueDuplo} style={{ position: "fixed", inset: 0, zIndex: 45, background: TV.fundo, color: TV.texto, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 12, overflow: "hidden" }}>
       <header style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", flex: "none" }}>
         <div role="tablist" aria-label="O que mostrar" style={{ display: "flex", gap: 8 }}>
           {MODOS.map(([m, rot]) => (
@@ -338,7 +340,7 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
             </button>
           ))}
         </div>
-        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ marginLeft: "auto", display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>
           {listaProntos.length > 0 && (
             <button type="button" onClick={() => setVerProntos(true)} aria-haspopup="dialog" style={{ ...pilula, padding: "0 16px" }}>
               <Icone nome="ok" tamanho={18} className="mr-1.5" />Prontos {listaProntos.length}
@@ -352,7 +354,7 @@ export function CozinhaClient({ inicial, inicialDelivery, agoraInicial }: {
             <span style={{ width: 12, height: 12, borderRadius: 999, background: estado.cor }} />{estado.texto}
           </span>
           {/* O servidor desenha a hora e o tablet acerta logo depois: na virada do minuto os dois diferem (normal), sem refazer a tela. */}
-          <span suppressHydrationWarning className="font-numero" style={{ marginLeft: 8, fontSize: 34, lineHeight: 1, fontWeight: 700 }}>{hhmm(new Date(agora).toISOString())}</span>
+          <span suppressHydrationWarning className="font-numero" style={{ marginLeft: 8, fontSize: "clamp(24px, 3.4vw, 34px)", lineHeight: 1, fontWeight: 700 }}>{hhmm(new Date(agora).toISOString())}</span>
         </div>
       </header>
 

@@ -249,11 +249,14 @@ Auditoria das comandas excluídas e itens cancelados: o quê, motivo, valor, que
 
 ## Tablet da cozinha (/cozinha)
 
-Tela do tablet da cozinha, em tela cheia. No topo, escolha o que este tablet mostra: "Tudo", "Delivery" ou "Rodízio" (o tablet lembra). "Ligar som" toca um aviso quando chega pedido novo.
+Tela do tablet da cozinha, sempre escura e em tela cheia. No topo ficam "Tudo", "Delivery" e "Rodízio", com a quantidade de pedidos (o tablet lembra a escolha), o botão de tela cheia, "Ligar som" (toca um aviso quando chega pedido novo), a situação da conexão e a hora.
 
-- **Delivery:** cada pedido que já foi pra cozinha aparece num cartão com o número, ENTREGA ou RETIRADA, a hora ("Entrega às"/"Retira às" no agendado, "Previsão" no pedido pra agora) e os itens do jeito que saem no papel (etapas da marmita, sabores da pizza, observações em destaque). Quando ficar pronto, toque "✓ Pronto": o pedido passa a Pronto no Delivery e, se for retirada, o cliente recebe o aviso no WhatsApp. Tocou errado? "Toquei errado: voltar" aparece por 2 minutos. Cartão com contorno vermelho = passou da hora. "Mais tarde" lista os agendados que ainda não foram liberados pra cozinha (almoço 10:30, noite 18:00). Pedidos do convênio (Kern) não aparecem: saem por etiqueta.
-- **Rodízio:** fila das pizzas que o garçom lança. Em cada pedido: "No forno", depois "✓ Pronto"; ou cancelar ("Cancelar o pedido").
-- **Massas do rodízio:** a massa que o garçom lança (uma massa + um molho, porção pequena) aparece na coluna "MASSAS", com o selo "MASSA", o nome da massa e o molho embaixo. É um toque só: "✓ Pronto" (massa não tem "No forno"). A coluna só aparece quando tem massa pedida. O mesmo pedido aparece na TV da cozinha (coluna MASSAS) e na TV da saída (lista "PIZZAS E MASSAS", com a mesa).
+- **Duas colunas:** Delivery à esquerda e Rodízio à direita. Se só um tiver pedido, ele ocupa a tela toda; no rodízio sozinho as colunas são Salgadas, Doces e Massas. O pedido mais antigo fica em cima. Cada coluna rola sozinha, e "mais 4 abaixo" diz quantos pedidos não estão aparecendo (tocar no aviso desce a lista).
+- **Delivery:** cada pedido que já foi pra cozinha aparece num cartão com o número, Entrega ou Retirada, a hora ("entrega às"/"retira às" no agendado, "previsão" no pedido pra agora), o nome do cliente e os itens do jeito que saem no papel (etapas da marmita, sabores da pizza, observações em destaque). Quando ficar pronto, toque "Pronto". Contorno vermelho = passou da hora. "Mais tarde" lista os agendados que ainda não foram liberados pra cozinha (almoço 10:30, noite 18:00). Pedidos do convênio (Kern) não aparecem: saem por etiqueta.
+- **Rodízio:** pizzas e massas que o garçom lança. Na pizza: "No forno" e depois "Pronto". Na massa (selo "Massa", com o molho embaixo) é um toque só: "Pronto". Contorno vermelho = esperando há 8 minutos ou mais sem ir pro forno. O mesmo pedido aparece na TV da cozinha e na TV da saída.
+- **Cancelar um pedido do rodízio:** toque no cartão (fora do botão) e depois em "Cancelar o pedido". Não tem volta: o garçom precisa lançar de novo.
+- **Tocou "Pronto" errado?** A barra "Desfazer" aparece embaixo por 10 segundos, no delivery e no rodízio. Só depois disso o cliente da retirada recebe o aviso no WhatsApp e o iFood fica sabendo; quem desfaz a tempo não manda nada. Passados os 10 segundos, o botão "Prontos", no topo, deixa voltar o pedido até 2 minutos depois do "Pronto" (no delivery o cliente já pode ter recebido o aviso).
+- **Faixa vermelha "Sem conexão":** a lista pode estar velha. Confira a internet do tablet; a tela tenta de novo sozinha e a faixa some quando voltar.
 
 Atualiza sozinho. "Este pedido já mudou de etapa/status." = outra tela já mexeu.
 
