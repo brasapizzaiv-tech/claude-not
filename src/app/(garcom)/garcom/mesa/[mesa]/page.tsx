@@ -1,11 +1,10 @@
 import { sessaoGarcom, destinoSemSessaoGarcom } from "@/lib/garcom-auth";
 import { redirect } from "next/navigation";
 import { GarcomPedido, type ItemMenu } from "./garcom-pedido";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
+import { empresaAtualId } from "@/lib/empresa";
+import { maisPedidos as rankingDoSalao } from "@/lib/mais-pedidos";
 import { lerMesasPuladas, numerosDasMesas } from "@/lib/mesas";
-
-// (fora do componente por causa da regra de pureza do React)
-const trintaDiasAtras = () => new Date(Date.now() - 30 * 86400000).toISOString();
 
 export default async function GarcomMesaPage({
   params,
@@ -24,7 +23,7 @@ export default async function GarcomMesaPage({
   const [
     { data: itensRows }, { data: catRows }, { data: comRows }, { data: cfgRows },
     { data: gruposItem }, { data: tamanhos }, { data: sabores }, { data: saborPrecos },
-    { data: bordas }, { data: bordaPrecos }, { data: grupos }, { data: opcoes },
+    { data: bordas }, { data: bordaPrecos }, { data: grupos }, { data: opcoes }, ranking,
   ] = await Promise.all([
     // Combo é só do delivery e do app (o garçom não monta etapas).
     supabase.from("pdv_itens").select("id, nome, categoria, preco, promo_preco, por_kg").eq("ativo", true).eq("canal_garcom", true).eq("disponivel", true).eq("combo", false).order("ordem", { nullsFirst: false }).order("nome"),
@@ -40,6 +39,8 @@ export default async function GarcomMesaPage({
     // Em páginas: as opções dos adicionais já passam de 500 e o banco corta em 1000.
     buscarTodas((de, ate) => supabase.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem").order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
     buscarTodas((de, ate) => supabase.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").eq("ativo", true).order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
+    // "Mais pedidos" (30 dias): a mesma conta da tela da comanda no painel.
+    empresaAtualId().then((e) => rankingDoSalao(supabase, e)),
   ]);
   const comRaw = (comRows as { id: string; numero: number; valor_buffet: number | null; obs_mesa: string | null; atencao_mesa: string | null; conta_pedida_em: string | null; conta_pedida_por: string | null }[]) ?? [];
 
@@ -47,12 +48,13 @@ export default async function GarcomMesaPage({
   const comandaIds = comRaw.map((c) => c.id);
   const itensPorComanda = new Map<string, { descricao: string; qtd: number; preco: number; lanc: string | null; hora: string; pago: string | null }[]>();
   if (comandaIds.length > 0) {
-    const { data: itRows } = await supabase
+    // Em lotes: a Balança junta centenas de comandas e o banco corta em 1000 linhas.
+    const itRows = await buscarPorLotes<{ comanda_id: string; descricao: string; qtd: number; preco_unit: number; criado_em: string; lancamento_id: string | null; pago: boolean; valor_pago: number | null }>(comandaIds, (lote) => supabase
       .from("pdv_comanda_itens")
       .select("comanda_id, descricao, qtd, preco_unit, criado_em, lancamento_id, pago, valor_pago")
-      .in("comanda_id", comandaIds)
-      .order("criado_em", { ascending: true });
-    for (const it of (itRows as { comanda_id: string; descricao: string; qtd: number; preco_unit: number; criado_em: string; lancamento_id: string | null; pago: boolean; valor_pago: number | null }[]) ?? []) {
+      .in("comanda_id", lote)
+      .order("criado_em", { ascending: true }), 25);
+    for (const it of itRows) {
       const lista = itensPorComanda.get(it.comanda_id) ?? [];
       const hora = new Date(it.criado_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
       lista.push({ descricao: it.descricao, qtd: Number(it.qtd), preco: Number(it.preco_unit), lanc: it.lancamento_id, hora, pago: it.pago ? "pago" : Number(it.valor_pago ?? 0) > 0.005 ? "pago em parte" : null });
@@ -97,24 +99,9 @@ export default async function GarcomMesaPage({
       porKg: !!i.por_kg,
     }));
 
-  // "Mais pedidos": quanto cada produto saiu nos últimos 30 dias (de 1000 em
-  // 1000 — o banco corta cada consulta em 1000 linhas e são ~1.500 por mês).
-  const desde = trintaDiasAtras();
-  const vendidos = new Map<string, number>();
-  for (let de = 0; de < 20000; de += 1000) {
-    const { data: pag } = await supabase
-      .from("pdv_comanda_itens")
-      .select("item_id, qtd")
-      .gte("criado_em", desde)
-      .not("item_id", "is", null)
-      .order("id")
-      .range(de, de + 999);
-    const linhas = (pag as { item_id: string; qtd: number }[]) ?? [];
-    for (const l of linhas) vendidos.set(l.item_id, (vendidos.get(l.item_id) ?? 0) + Number(l.qtd || 0));
-    if (linhas.length < 1000) break;
-  }
+  const posicao = new Map(ranking.map((id, i) => [id, i]));
   const maisPedidos = [...itens]
-    .sort((a, b) => (vendidos.get(b.id) ?? 0) - (vendidos.get(a.id) ?? 0) || a.nome.localeCompare(b.nome, "pt-BR"))
+    .sort((a, b) => (posicao.get(a.id) ?? 1e9) - (posicao.get(b.id) ?? 1e9) || a.nome.localeCompare(b.nome, "pt-BR"))
     .map((i) => i.id);
 
   // Ordem das categorias: as do cardápio (com itens) + as que sobraram.

@@ -33,6 +33,8 @@ export async function lancarPedidoGarcomLinhas(
 
   const linhas = await resolverLinhas(supabase, itens);
   if (linhas.length === 0) return { ok: false as const, mensagem: "Não consegui montar os itens." };
+  // Item que saiu do cardápio depois de entrar no pedido: antes sumia sem aviso.
+  if (linhas.length < itens.length) return { ok: false as const, mensagem: "Um item deste pedido saiu do cardápio. Tire do pedido e escolha de novo." };
 
   const uid = sessao.uid;
 
@@ -75,6 +77,58 @@ export async function lancarPedidoGarcomLinhas(
   revalidatePath("/garcom");
   revalidatePath("/salao");
   return { ok: true as const, comandaId: cid, numero };
+}
+
+// A tentativa que ficou sem resposta (a internet caiu no "Lançar") chegou a ser
+// gravada? O app pergunta antes de mandar um pedido que MUDOU depois da tentativa.
+export async function pedidoJaGravado(lancamentoId: string) {
+  const sessao = await sessaoGarcom();
+  if (!sessao) return { ok: false as const, mensagem: "Sem acesso. Abra o app de novo." };
+  if (!/^[0-9a-f-]{36}$/i.test(lancamentoId || "")) return { ok: true as const, gravado: false as const };
+  const { data, error } = await sessao.db.from("pdv_comanda_itens").select("comanda_id").eq("lancamento_id", lancamentoId).limit(1).maybeSingle();
+  if (error) return { ok: false as const, mensagem: "Não consegui conferir o pedido. Confira a internet e tente de novo." };
+  return data?.comanda_id ? { ok: true as const, gravado: true as const, comandaId: data.comanda_id as string } : { ok: true as const, gravado: false as const };
+}
+
+// "Últimos pedidos": os lançamentos mais recentes, com quem lançou.
+export async function ultimosPedidosGarcom() {
+  const sessao = await sessaoGarcom();
+  if (!sessao) return { ok: false as const, mensagem: "Sem acesso. Abra o app de novo." };
+  const supabase = sessao.db;
+  const { data, error } = await supabase
+    .from("pdv_comanda_itens")
+    .select("descricao, qtd, preco_unit, criado_em, lancamento_id, criado_por, criado_colab_id, comanda_id")
+    .order("criado_em", { ascending: false })
+    .limit(150);
+  if (error) return { ok: false as const, mensagem: "Não deu para carregar. Confira a internet e tente de novo." };
+  const itens = (data ?? []) as { descricao: string; qtd: number; preco_unit: number; criado_em: string; lancamento_id: string | null; criado_por: string | null; criado_colab_id: string | null; comanda_id: string }[];
+  const unicos = (l: (string | null)[]) => [...new Set(l.filter((x): x is string => !!x))];
+  const [{ data: coms }, { data: profs }, { data: colabs }] = await Promise.all([
+    supabase.from("pdv_comandas").select("id, numero, mesa").in("id", unicos(itens.map((i) => i.comanda_id))),
+    supabase.from("profiles").select("id, nome").in("id", unicos(itens.map((i) => i.criado_por))),
+    supabase.from("colaboradores").select("id, nome").in("id", unicos(itens.map((i) => i.criado_colab_id))),
+  ]);
+  const comanda = new Map((coms ?? []).map((c) => [c.id as string, c as { numero: number; mesa: string | null }]));
+  const nome = new Map([...(profs ?? []), ...(colabs ?? [])].map((p) => [p.id as string, p.nome as string]));
+  type Pedido = { chave: string; mesa: string; numero: number; quando: string; quem: string; total: number; itens: { desc: string; qtd: number; preco: number }[] };
+  const pedidos = new Map<string, Pedido>();
+  for (const i of itens) {
+    const chave = i.lancamento_id || `${i.comanda_id}|${i.criado_em}`;
+    const c = comanda.get(i.comanda_id);
+    const p = pedidos.get(chave) ?? {
+      chave,
+      mesa: c?.mesa || "Balcão",
+      numero: c?.numero ?? 0,
+      quando: new Date(i.criado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
+      quem: nome.get(i.criado_por ?? i.criado_colab_id ?? "") ?? "",
+      total: 0,
+      itens: [],
+    };
+    p.itens.push({ desc: i.descricao, qtd: Number(i.qtd), preco: Number(i.preco_unit) });
+    p.total += Number(i.qtd) * Number(i.preco_unit);
+    pedidos.set(chave, p);
+  }
+  return { ok: true as const, pedidos: [...pedidos.values()].slice(0, 40) };
 }
 
 // Lança um pedido do garçom numa comanda da mesa (cria a comanda se não vier

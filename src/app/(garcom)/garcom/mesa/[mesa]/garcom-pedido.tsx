@@ -1,21 +1,21 @@
 "use client";
 
-import { TelaCheia } from "@/components/janela";
-import { Icone } from "@/components/icone";
-import { avisar, perguntar } from "@/components/dialogo";
-import { fmtKg, lerPesoKg } from "@/lib/peso-kg";
-import { marcarContaPedida } from "@/app/(painel)/salao/actions";
-
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+// O pedido da mesa no app do garçom: escolher os produtos e lançar. O que está no
+// pedido fica guardado no celular (../../rascunho) até lançar ou descartar.
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { avisar, confirmar, perguntar } from "@/components/dialogo";
+import { ComboModal, PizzaModal, type CartLine, type Grupo, type Opcao, type PizzaData } from "@/components/delivery-pedido-ui";
+import { Icone } from "@/components/icone";
 import { pareceVersaoVelha, recarregarUmaVez } from "@/components/vigia-versao";
-import { lancarPedidoGarcomLinhas, reimprimirPedidoGarcom, salvarObsMesa, transferirComanda } from "../../actions";
-import { BotaoAcao } from "@/components/enviar";
-import {
-  PizzaModal, ComboModal, novoUid,
-  type Grupo, type Opcao, type PizzaData, type CartLine,
-} from "@/components/delivery-pedido-ui";
+import { bate, buscarPizzas } from "@/lib/busca-cardapio";
+import { acertar, contarItens, mudouDepois, tirarUm, totalDe, type Rascunho } from "@/lib/garcom-rascunho";
+import { fmtKg, lerPesoKg } from "@/lib/peso-kg";
+import { lancarPedidoGarcomLinhas, pedidoJaGravado } from "../../actions";
+import { mudarRascunho, novoUuid, useRascunho } from "../../rascunho";
+import { Conta, ObservacaoDaMesa, QualComanda, TrocarMesa } from "./janelas";
+import { VerPedido } from "./ver-pedido";
 
 export type ItemMenu = { id: string; nome: string; categoria: string; preco: number; porKg?: boolean };
 export type Comanda = {
@@ -32,39 +32,42 @@ export type Comanda = {
   // lanc = o pedido (lançamento) que foi junto pra cozinha; hora = quando.
   itens: { descricao: string; qtd: number; preco: number; lanc: string | null; hora: string; pago: string | null }[];
 };
+/** Onde o pedido vai cair. `null` = a comanda escolhida já fechou, precisa escolher outra. */
+export type Destino = { id: string | null; texto: string } | null;
 
-// Junta os itens da comanda por pedido, na ordem em que foram lançados.
-function porPedido(itens: Comanda["itens"]) {
-  const grupos: { lanc: string | null; hora: string; itens: Comanda["itens"] }[] = [];
-  for (const it of itens) {
-    const g = grupos.find((x) => x.lanc === it.lanc);
-    if (g) g.itens.push(it);
-    else grupos.push({ lanc: it.lanc, hora: it.hora, itens: [it] });
-  }
-  return grupos;
-}
-
-const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
-// Cores da barrinha lateral das categorias (estilo Suitable).
+export const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const hora = (ms: number) => new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
 // Primeira aba: todos os produtos em ordem do que mais sai (no lugar de "Todos").
 const MAIS_PEDIDOS = "Mais pedidos";
 // Aba das pizzas: lista os tamanhos ("a partir de"); tocar abre o montador em etapas.
-const PIZZAS = "__pizzas__";
+const PIZZAS = "Pizzas";
 
-export function GarcomPedido({
-  mesa,
-  itens,
-  categorias,
-  maisPedidos,
-  comandas,
-  mesas,
-  comandaInicial,
-  comComplemento,
-  pizza,
-  complementos,
-}: {
+/** Uma linha do cardápio. Fora do pedido, tocar em qualquer lugar põe um. */
+function Linha({ nome, preco, qtd, monta, aoPor, aoTirar }: { nome: string; preco: string; qtd: number; monta?: boolean; aoPor: () => void; aoTirar?: () => void }) {
+  const texto = (
+    <>
+      <span className="block text-[17px] font-semibold leading-tight [overflow-wrap:anywhere]">{nome}</span>
+      <span className="mt-0.5 block font-numero text-[15px] font-bold text-texto-suave">{preco}</span>
+    </>
+  );
+  return (
+    <li className={`flex min-h-[72px] items-center gap-2.5 rounded-[16px] py-2 pl-4 pr-2 ${qtd > 0 ? "bg-destaque shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-painel-cartao"}`}>
+      {qtd > 0 && !monta ? <div className="min-w-0 flex-1">{texto}</div> : <button type="button" tabIndex={-1} aria-hidden onClick={aoPor} className="min-h-14 min-w-0 flex-1 text-left">{texto}</button>}
+      {qtd > 0 && aoTirar ? (
+        <div className="flex shrink-0 items-center rounded-controle bg-superficie-suave">
+          <button type="button" aria-label={`Tirar um: ${nome}`} onClick={aoTirar} className="flex h-12 w-12 items-center justify-center text-[22px]">−</button>
+          <span className="min-w-6 text-center font-numero text-[17px] font-bold">{qtd}</span>
+          <button type="button" aria-label={`Mais um: ${nome}`} onClick={aoPor} className="flex h-12 w-12 items-center justify-center text-[22px]">+</button>
+        </div>
+      ) : (
+        <button type="button" aria-label={`Pôr ${nome}`} onClick={aoPor} className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-controle bg-superficie-suave text-2xl font-bold text-texto-marca">+</button>
+      )}
+    </li>
+  );
+}
+
+export function GarcomPedido({ mesa, itens, categorias, maisPedidos, comandas, mesas, comandaInicial, comComplemento, pizza, complementos }: {
   mesa: string;
   itens: ItemMenu[];
   categorias: string[];
@@ -79,647 +82,291 @@ export function GarcomPedido({
 }) {
   const router = useRouter();
   const [proc, start] = useTransition();
-  // Id do lançamento atual: o mesmo carrinho reenviado (depois de falha de rede)
-  // chega ao servidor com a mesma chave e não duplica o pedido.
-  const lancIdRef = useRef("");
   const [aba, setAba] = useState<string>(MAIS_PEDIDOS);
   const [busca, setBusca] = useState("");
-  const [buscaOn, setBuscaOn] = useState(false);
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [pzTam, setPzTam] = useState<string | null>(null);
+  const [montar, setMontar] = useState<{ tamanho?: string; sabor?: string } | null>(null);
   const [comboItem, setComboItem] = useState<ItemMenu | null>(null);
-  const [obs, setObs] = useState("");
-  const [toast, setToast] = useState<string | null>(null);
-  // Comanda escolhida: "nova" = cria uma nova; senão o id de uma existente.
-  const [comandaSel, setComandaSel] = useState<string>(comandaInicial ?? comandas[0]?.id ?? "nova");
-  const [contaOpen, setContaOpen] = useState(false);
-  const [avisando, setAvisando] = useState<string | null>(null);
+  const [janela, setJanela] = useState<"conta" | "trocar" | "obs" | "atencao" | null>(null);
+  const [verPedido, setVerPedido] = useState(false);
+  const [qualComanda, setQualComanda] = useState(false);
+  const [pronto, setPronto] = useState<string | null>(null);
+  const [abriuEm] = useState(() => Date.now());
 
-  // O SISTEMA FOI PUBLICADO COM O APP ABERTO (01/10/2026, almoço): o celular
-  // ainda roda a versão antiga, o servidor já não reconhece o "Lançar" dela, e
-  // o erro caía no "Sem conexão. Toque em Lançar de novo" — que nunca ia
-  // funcionar, porque não era rede. O garçom tentava e tentava e a bebida não
-  // chegava na comanda. Agora: se o erro for de versão, o carrinho é guardado,
-  // a página recarrega (vem a versão nova) e o carrinho volta como estava, com
-  // o mesmo id de lançamento (então não duplica se o servidor tiver gravado).
-  const chaveGuarda = `garcom_carrinho_${mesa}`;
-  useEffect(() => {
-    let g: { cart?: CartLine[]; obs?: string; comandaSel?: string; lancId?: string } | null = null;
-    try {
-      const raw = sessionStorage.getItem(chaveGuarda);
-      if (raw) { sessionStorage.removeItem(chaveGuarda); g = JSON.parse(raw); }
-    } catch { /* sem storage */ }
-    if (!g || !Array.isArray(g.cart) || g.cart.length === 0) return;
-    const guardado = g;
-    // Depois da hidratação (por isso o timeout), devolve o carrinho como estava.
-    const t = setTimeout(() => {
-      setCart(guardado.cart!);
-      setObs(guardado.obs ?? "");
-      if (guardado.comandaSel) setComandaSel(guardado.comandaSel);
-      lancIdRef.current = guardado.lancId ?? "";
-      setCartOpen(true);
-      setToast("O app foi atualizado. Seus itens foram mantidos: toque em Lançar de novo.");
-      setTimeout(() => setToast(null), 6000);
-    }, 0);
-    return () => clearTimeout(t);
-    // só na montagem: é o resgate do carrinho guardado antes de recarregar
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  function guardarERecarregar() {
-    try {
-      sessionStorage.setItem(chaveGuarda, JSON.stringify({ cart, obs, comandaSel, lancId: lancIdRef.current }));
-    } catch { /* sem storage: recarrega mesmo assim, o garçom refaz */ }
-    recarregarUmaVez();
+  // ---------- o pedido (guardado no celular) ----------
+  const rascunho = useRascunho(mesa);
+  const cart = useMemo(() => rascunho?.cart ?? [], [rascunho]);
+  const obs = rascunho?.obs ?? "";
+  const qtd = contarItens(cart);
+
+  // ---------- em qual comanda vai cair ----------
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const marcada = rascunho?.destino || escolhida || comandaInicial || comandas[0]?.id || "nova";
+  const destino: Destino = useMemo(() => {
+    if (marcada === "nova") return { id: null, texto: comandas.length ? "Comanda nova" : "Abre uma comanda" };
+    const c = comandas.find((x) => x.id === marcada);
+    return c ? { id: c.id, texto: `Comanda ${c.numero}` } : null;
+  }, [marcada, comandas]);
+  function escolherDestino(id: string) {
+    setEscolhida(id);
+    setQualComanda(false);
+    mudarRascunho(mesa, (r) => r && { ...r, destino: id });
   }
 
-  async function avisarConta(comandaId: string, pedida: boolean) {
-    setAvisando(comandaId);
-    try {
-      const r = await marcarContaPedida(comandaId, pedida);
-      if (!r.ok) { void avisar(r.mensagem); return; }
-      router.refresh();
-    } catch {
-      void avisar("Não deu para avisar o caixa. Confira a internet e tente de novo.");
-    } finally {
-      setAvisando(null);
-    }
-  }
-  const [trocaOpen, setTrocaOpen] = useState(false);
-  const [trocaComanda, setTrocaComanda] = useState<string>(comandas[0]?.id ?? "");
-  const [trocaMesa, setTrocaMesa] = useState<string>("");
-  // Observação e ATENÇÃO da mesa (vão pro mapa da TV da saída do rodízio).
-  const [obsOpen, setObsOpen] = useState(false);
-  const [obsTipo, setObsTipo] = useState<"obs" | "atencao">("obs");
-  const [obsComanda, setObsComanda] = useState<string>(comandas[0]?.id ?? "");
-  const [obsTexto, setObsTexto] = useState("");
-  const obsDaMesa = comandas.filter((c) => c.obsMesa).map((c) => c.obsMesa as string);
-  const atencaoDaMesa = comandas.filter((c) => c.atencaoMesa).map((c) => c.atencaoMesa as string);
-  const textoDe = (c: Comanda | undefined, tipo: "obs" | "atencao") => (tipo === "atencao" ? c?.atencaoMesa : c?.obsMesa) ?? "";
-  function abrirObs(tipo: "obs" | "atencao") {
-    const c = comandas.find((x) => textoDe(x, tipo)) ?? comandas[0];
-    setObsTipo(tipo);
-    setObsComanda(c?.id ?? "");
-    setObsTexto(textoDe(c, tipo));
-    setObsOpen(true);
-  }
-  function gravarObs(texto: string) {
-    if (!obsComanda) return;
-    const atencao = obsTipo === "atencao";
-    start(async () => {
-      try {
-        const r = await salvarObsMesa(obsComanda, texto, obsTipo);
-        if (r.ok) {
-          setObsOpen(false);
-          setToast(r.obs ? (atencao ? "Atenção marcada na mesa!" : "Observação da mesa salva!") : (atencao ? "Atenção tirada." : "Observação tirada."));
-          setTimeout(() => setToast(null), 1500);
-          router.refresh();
-        } else {
-          setToast(r.mensagem || "Não foi possível salvar.");
-          setTimeout(() => setToast(null), 3000);
-        }
-      } catch (e) {
-        if (pareceVersaoVelha(e)) { recarregarUmaVez(); return; }
-        setToast("Não foi possível salvar. Confira a internet e tente de novo.");
-        setTimeout(() => setToast(null), 3000);
-      }
-    });
-  }
+  // ---------- pôr e tirar ----------
+  const mudarCart = (muda: (c: CartLine[]) => CartLine[]) =>
+    mudarRascunho(mesa, (r) => ({ obs: "", destino: destino?.id ?? (marcada === "nova" && comandas.length ? "nova" : ""), em: Date.now(), envio: null, ...r, cart: muda(r?.cart ?? []) }));
+  // Marca própria: a do montador (l1, l2…) recomeça quando o app é reaberto.
+  const porLinha = (l: CartLine) => mudarCart((c) => [...c, { ...l, uid: novoUuid() }]);
 
-  const abas = [MAIS_PEDIDOS, ...categorias];
-  const posicao = useMemo(() => new Map(maisPedidos.map((id, i) => [id, i])), [maisPedidos]);
-
-  const visiveis = useMemo(() => {
-    const q = busca.trim().toLowerCase();
-    const lista = itens.filter((i) => {
-      if (aba !== MAIS_PEDIDOS && i.categoria !== aba) return false;
-      if (q && !i.nome.toLowerCase().includes(q)) return false;
-      return true;
-    });
-    // "Mais pedidos" mostra tudo, do que mais sai pro que menos sai.
-    if (aba === MAIS_PEDIDOS) lista.sort((a, b) => (posicao.get(a.id) ?? 1e9) - (posicao.get(b.id) ?? 1e9));
-    return lista;
-  }, [itens, aba, busca, posicao]);
-
-  const comComplSet = useMemo(() => new Set(comComplemento), [comComplemento]);
-  const gruposDe = (itemId: string) => complementos.grupos.filter((g) => g.item_id === itemId);
-  const opcoesDe = (grupoId: string) => complementos.opcoes.filter((o) => o.grupo_id === grupoId);
-
-  const cartCount = cart.reduce((s, l) => s + (l.porKg ? 1 : l.qtd), 0);
-  const cartTotal = cart.reduce((s, l) => s + l.preco * l.qtd, 0);
-
-  // Quantidade daquele produto no carrinho (itens simples e combos dele).
-  const qtdDoItem = (id: string) =>
-    cart.filter((l) => "itemId" in l.payload && l.payload.itemId === id).reduce((s, l) => s + (l.porKg ? 1 : l.qtd), 0);
-
-  const addLinha = (l: CartLine) => setCart((c) => [...c, l]);
-  const setQtdLinha = (uid: string, q: number) =>
-    setCart((c) => c.map((l) => (l.uid === uid ? { ...l, qtd: q } : l)).filter((l) => l.qtd > 0));
-
-  // Toque no produto: com complementos abre o montador; simples soma 1.
-  const add = async (i: ItemMenu) => {
-    if (comComplSet.has(i.id) && gruposDe(i.id).length) { setComboItem(i); return; }
+  const temEtapas = useMemo(() => new Set(comComplemento.filter((id) => complementos.grupos.some((g) => g.item_id === id))), [comComplemento, complementos.grupos]);
+  async function por(i: ItemMenu) {
+    if (temEtapas.has(i.id)) { setComboItem(i); return; }
     // Vendido por kg (migration 0259): pede o peso; cada pesagem é uma linha.
     if (i.porKg) {
       const txt = await perguntar(`Peso — ${i.nome}`, "", { detalhe: "Em kg (ex.: 0,452) ou em gramas (452).", obrigatorio: true });
       if (txt == null) return;
       const kg = lerPesoKg(txt);
       if (!kg) { void avisar("Peso inválido. Ex.: 0,452 ou 452."); return; }
-      setCart((c) => [...c, { uid: novoUid(), descricao: `${i.nome} (${fmtKg(kg)})`, preco: i.preco, qtd: kg, porKg: true, payload: { kind: "item", itemId: i.id, qtd: kg } }]);
+      porLinha({ uid: "", descricao: `${i.nome} (${fmtKg(kg)})`, preco: i.preco, qtd: kg, porKg: true, payload: { kind: "item", itemId: i.id, qtd: kg } });
       return;
     }
-    setCart((c) => {
+    mudarCart((c) => {
       const simples = c.find((l) => l.payload.kind === "item" && l.payload.itemId === i.id);
-      if (simples) return c.map((l) => (l.uid === simples.uid ? { ...l, qtd: l.qtd + 1 } : l));
-      return [...c, { uid: novoUid(), descricao: i.nome, preco: i.preco, qtd: 1, payload: { kind: "item", itemId: i.id, qtd: 1 } }];
+      if (simples) return c.map((l) => (l === simples ? { ...l, qtd: l.qtd + 1 } : l));
+      return [...c, { uid: novoUuid(), descricao: i.nome, preco: i.preco, qtd: 1, payload: { kind: "item", itemId: i.id, qtd: 1 } }];
     });
-  };
-  // "−" no card do produto: tira 1 da última linha daquele produto.
-  const tiraUm = (id: string) => {
-    setCart((c) => {
-      const idx = [...c].reverse().findIndex((l) => "itemId" in l.payload && l.payload.itemId === id);
-      if (idx < 0) return c;
-      const real = c.length - 1 - idx;
-      const l = c[real];
-      if (l.qtd <= 1) return c.filter((_, j) => j !== real);
-      return c.map((x, j) => (j === real ? { ...x, qtd: x.qtd - 1 } : x));
-    });
-  };
+  }
+  const doItem = (id: string) => (l: CartLine) => "itemId" in l.payload && l.payload.itemId === id;
+  const doTamanho = (id: string) => (l: CartLine) => l.payload.kind === "pizza" && l.payload.tamanhoId === id;
+  const quantos = (serve: (l: CartLine) => boolean) => contarItens(cart.filter(serve));
 
-  const totalMesa = comandas.reduce((s, c) => s + c.total, 0);
+  // O pedido pode ter ficado guardado: o item esgotou ou saiu do cardápio no meio.
+  const foraDoCardapio = (l: CartLine) => "itemId" in l.payload && !itens.some(({ id }) => "itemId" in l.payload && id === l.payload.itemId);
 
-  function transferir() {
-    if (!trocaComanda || !trocaMesa) return;
+  async function descartar() {
+    if (!(await confirmar("Descartar este pedido?", { detalhe: `${qtd} ${qtd === 1 ? "item" : "itens"} da ${mesa}. Nada disso foi lançado.`, perigo: true, okTexto: "Descartar" }))) return;
+    mudarRascunho(mesa, () => null);
+    setVerPedido(false);
+  }
+
+  // ---------- cardápio ----------
+  // Só o tamanho que tem algum sabor com preço.
+  const tamanhos = useMemo(() => {
+    const menor = new Map<string, number>();
+    for (const p of pizza.saborPrecos) if (p.preco > 0) menor.set(p.tamanho_id, Math.min(menor.get(p.tamanho_id) ?? Infinity, p.preco));
+    return pizza.tamanhos.filter((t) => menor.has(t.id)).map((t) => ({ ...t, aPartir: menor.get(t.id)! }));
+  }, [pizza]);
+  const abas = [MAIS_PEDIDOS, ...(tamanhos.length && !categorias.includes(PIZZAS) ? [PIZZAS] : []), ...categorias];
+  const lista = useMemo(() => {
+    const nada = { sabores: [] as PizzaData["sabores"], tamanhoId: null as string | null };
+    if (busca.trim()) return { produtos: itens.filter((i) => bate(i.nome, busca)), ...buscarPizzas(busca, tamanhos, pizza.sabores) };
+    if (aba === MAIS_PEDIDOS) {
+      const porId = new Map(itens.map((i) => [i.id, i]));
+      return { produtos: maisPedidos.flatMap((id) => porId.get(id) ?? []), tamanhos: [], ...nada };
+    }
+    return { produtos: itens.filter((i) => i.categoria === aba), tamanhos: aba === PIZZAS ? tamanhos : [], ...nada };
+  }, [aba, busca, itens, maisPedidos, pizza.sabores, tamanhos]);
+  const menorDoSabor = (id: string) => Math.min(...pizza.saborPrecos.filter((p) => p.sabor_id === id && p.preco > 0 && (!lista.tamanhoId || p.tamanho_id === lista.tamanhoId)).map((p) => p.preco));
+  const sabores = lista.sabores.filter((s) => Number.isFinite(menorDoSabor(s.id)));
+
+  // ---------- lançar ----------
+  function terminar(texto: string) {
+    mudarRascunho(mesa, () => null);
+    setPronto(texto);
+    setTimeout(() => router.push("/garcom"), 900);
+  }
+
+  async function lancar() {
+    if (!rascunho || proc) return;
+    if (!destino) { setQualComanda(true); return; }
+    const fora = cart.filter(foraDoCardapio);
+    if (fora.length && !(await confirmar("Lançar mesmo assim?", { detalhe: `Esgotado ou fora do cardápio: ${fora.map((l) => l.descricao.split("\n")[0]).join(", ")}.`, okTexto: "Lançar" }))) return;
+    let r: Rascunho = rascunho;
+    let comandaId = destino.id ?? undefined;
     start(async () => {
       try {
-        const r = await transferirComanda(trocaComanda, trocaMesa);
-        if (r.ok) {
-          setTrocaOpen(false);
-          setToast(`Comanda movida para ${trocaMesa}!`);
-          setTimeout(() => router.push(`/garcom/mesa/${encodeURIComponent(trocaMesa)}`), 900);
-        } else {
-          setToast(r.mensagem || "Não foi possível transferir.");
-          setTimeout(() => setToast(null), 3000);
+        // A última tentativa ficou sem resposta e o pedido mudou desde então: antes
+        // de mandar, pergunta se ela tinha chegado. Se chegou, vai só o que falta.
+        if (r.envio && mudouDepois(r.cart, r.obs, r.envio)) {
+          const ja = await pedidoJaGravado(r.envio.lancId);
+          if (!ja.ok) { void avisar(ja.mensagem, "O pedido continua guardado neste celular."); return; }
+          if (ja.gravado) {
+            const a = acertar(r.cart, r.obs, r.envio);
+            comandaId ??= ja.comandaId;
+            r = { ...r, cart: a.novas, obs: a.obs, destino: comandaId, envio: null };
+            mudarRascunho(mesa, () => (r.cart.length ? r : null));
+            if (a.tiradas.length || a.obsPerdida) {
+              setVerPedido(false);
+              await avisar("Uma parte do pedido já tinha ido para a cozinha", [
+                a.tiradas.length ? `Foi antes de você tirar: ${a.tiradas.join(", ")}. Peça ao caixa para cancelar.` : "",
+                a.obsPerdida ? `A observação “${a.obs}” não foi: avise a cozinha.` : "",
+              ].filter(Boolean).join(" "));
+            }
+            if (!r.cart.length) { terminar("Esse pedido já tinha sido lançado"); return; }
+          }
         }
+        // Guarda o que vai ANTES de mandar: se a internet cair no meio, tentar de
+        // novo vai com a mesma chave e o servidor não lança duas vezes.
+        const envio = { lancId: r.envio?.lancId ?? novoUuid(), cart: r.cart, obs: r.obs };
+        mudarRascunho(mesa, () => ({ ...r, envio }));
+        const res = await lancarPedidoGarcomLinhas(mesa, envio.cart.map((l) => ({ ...l.payload, qtd: l.qtd })), envio.obs, comandaId, envio.lancId);
+        if (res.ok) terminar("jaLancado" in res && res.jaLancado ? "Esse pedido já tinha sido lançado" : "Pedido lançado");
+        else void avisar(res.mensagem || "Não foi possível lançar.", "O pedido continua guardado neste celular.");
       } catch (e) {
-        if (pareceVersaoVelha(e)) { guardarERecarregar(); return; }
-        setToast("Sem conexão. Tente de novo.");
-        setTimeout(() => setToast(null), 3000);
+        // O sistema foi publicado com o app aberto (01/10/2026, almoço): o servidor
+        // não reconhece mais o "Lançar" desta versão. Recarrega; o pedido continua
+        // guardado, com a mesma chave.
+        if (pareceVersaoVelha(e)) recarregarUmaVez();
+        void avisar("Sem conexão", "O pedido continua guardado neste celular. Toque em Lançar de novo: não vai duplicar.");
       }
     });
   }
 
-  function novoId() {
-    try { return crypto.randomUUID(); } catch { return ""; }
-  }
-
-  function lancar() {
-    if (cart.length === 0 || proc) return;
-    if (!lancIdRef.current) lancIdRef.current = novoId();
-    start(async () => {
-      try {
-        const r = await lancarPedidoGarcomLinhas(
-          mesa,
-          cart.map((l) => ({ ...l.payload, qtd: l.qtd })),
-          obs,
-          comandaSel === "nova" ? undefined : comandaSel,
-          lancIdRef.current || undefined,
-        );
-        if (r.ok) {
-          lancIdRef.current = "";
-          setToast("jaLancado" in r && r.jaLancado ? "Esse pedido já tinha sido lançado ✓" : "Pedido realizado com sucesso!");
-          setTimeout(() => router.push("/garcom"), 900);
-        } else {
-          setToast(r.mensagem || "Não foi possível lançar.");
-          setTimeout(() => setToast(null), 3500);
-        }
-      } catch (e) {
-        if (pareceVersaoVelha(e)) { setToast("O app foi atualizado, recarregando…"); guardarERecarregar(); return; }
-        // Rede caiu no meio: o carrinho fica como está; ao tentar de novo vai
-        // com a mesma chave, então não duplica se o servidor já tiver gravado.
-        setToast("Sem conexão. Toque em Lançar de novo — não vai duplicar.");
-        setTimeout(() => setToast(null), 4000);
-      }
-    });
-  }
+  const obsDaMesa = comandas.flatMap((c) => c.obsMesa ?? []);
+  const atencaoDaMesa = comandas.flatMap((c) => c.atencaoMesa ?? []);
+  // Só diz "avisada" quando todas as comandas da mesa foram; no meio, quantas.
+  const avisadas = comandas.flatMap((c) => c.contaPedida ?? []);
+  const naoLancado = rascunho && rascunho.em < abriuEm;
 
   return (
     <div className="area-segura fixed inset-0 z-40 flex flex-col bg-painel-fundo text-texto">
-      {/* Topo */}
-      <div className="flex items-center justify-between border-b border-borda px-3 py-3">
-        <div className="flex items-center gap-2">
-          <Link href="/garcom" className="btn-icone">←</Link>
-          <span className="text-lg font-bold">{mesa}</span>
-        </div>
-        <div className="flex items-center gap-4 text-sm font-medium text-info-texto">
-          <button onClick={() => setContaOpen(true)} className="btn-mini"><Icone nome="cupom" tamanho={14} /> Conta</button>
-          <button onClick={() => { setTrocaComanda(comandas[0]?.id ?? ""); setTrocaMesa(""); setTrocaOpen(true); }} className="btn-mini">⇄ Trocar mesa</button>
-        </div>
-      </div>
-
-      {/* Observação e atenção da mesa: aparecem no mapa da TV da saída do rodízio */}
-      {comandas.length > 0 && (
-        <div className="flex gap-2 border-b border-borda px-3 py-2">
-          <button
-            onClick={() => abrirObs("obs")}
-            className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-controle px-3 text-left text-sm ${obsDaMesa.length ? "bg-destaque font-semibold text-texto" : "border border-borda-forte text-texto-suave"}`}
-          >
-            <Icone nome="editar" tamanho={14} />
-            <span className="min-w-0 flex-1 truncate">{obsDaMesa.length ? `Obs: ${obsDaMesa.join(" · ")}` : "Obs da mesa"}</span>
+      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3 p-4">
+        <div className="flex items-center gap-2.5">
+          <Link href="/garcom" aria-label="Voltar para as mesas" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-controle bg-superficie-suave text-2xl">‹</Link>
+          <button type="button" onClick={() => setQualComanda(true)} aria-label={`${mesa}, ${destino?.texto ?? "escolha a comanda"}. Trocar a comanda`} className="min-h-12 min-w-0 flex-1 text-left">
+            <span className="block truncate font-numero text-[22px] font-bold leading-tight">{mesa}</span>
+            <span className={`flex items-center gap-1 text-sm ${destino ? (comandas.length > 1 || marcada === "nova" ? "font-semibold text-texto-marca" : "text-texto-suave") : "font-semibold text-urgente-texto"}`}>
+              <span className="truncate">{destino?.texto ?? "Escolha a comanda"}</span>
+              {comandas.length > 0 && <Icone nome="seguir" tamanho={15} className="shrink-0 rotate-90" />}
+            </span>
           </button>
-          <button
-            onClick={() => abrirObs("atencao")}
-            className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-controle px-3 text-left text-sm ${atencaoDaMesa.length ? "pilula-urgente-solido font-semibold" : "border border-borda-forte text-texto-suave"}`}
-          >
-            <span aria-hidden>⚠</span>
-            <span className="min-w-0 flex-1 truncate">{atencaoDaMesa.length ? atencaoDaMesa.join(" · ") : "Atenção"}</span>
-          </button>
+          {comandas.length > 0 && (
+            <button type="button" onClick={() => setJanela("conta")} className="flex min-h-12 shrink-0 flex-col items-center justify-center rounded-controle bg-painel-foco-fundo px-[18px] text-[15px] font-bold leading-tight text-painel-foco-texto">
+              Conta
+              {avisadas.length > 0 && <span className="flex items-center gap-1 text-xs font-semibold"><Icone nome="certo" tamanho={12} /> {avisadas.length < comandas.length ? `avisada ${avisadas.length} de ${comandas.length}` : `avisada ${avisadas[0].hora}`}</span>}
+            </button>
+          )}
         </div>
-      )}
 
-      {/* Busca (quando ativa) */}
-      {buscaOn && (
-        <div className="border-b border-borda p-2">
-          <input aria-label="Buscar produto"
-            autoFocus
+        {comandas.length > 0 && (
+          <div className="grid grid-cols-3 gap-2">
+            <button type="button" onClick={() => setJanela("obs")} className={`min-h-[46px] rounded-controle px-1 text-sm font-semibold ${obsDaMesa.length ? "bg-destaque" : "bg-superficie-suave"}`}>Observação</button>
+            <button type="button" onClick={() => setJanela("atencao")} className={`min-h-[46px] rounded-controle px-1 text-sm font-semibold ${atencaoDaMesa.length ? "bg-urgente-solido text-marca-sobre-primaria" : "bg-urgente-fundo text-urgente-texto"}`}>Atenção</button>
+            <button type="button" onClick={() => setJanela("trocar")} className="min-h-[46px] rounded-controle bg-superficie-suave px-1 text-sm font-semibold">Trocar mesa</button>
+          </div>
+        )}
+        {(obsDaMesa.length > 0 || atencaoDaMesa.length > 0) && (
+          <div className="-mt-1 px-1 text-sm leading-snug">
+            {atencaoDaMesa.length > 0 && <p className="font-semibold text-urgente-texto">Atenção: {atencaoDaMesa.join(" · ")}</p>}
+            {obsDaMesa.length > 0 && <p className="text-texto-suave">Obs.: {obsDaMesa.join(" · ")}</p>}
+          </div>
+        )}
+
+        <div className="relative">
+          <input
+            aria-label="Buscar produto ou sabor"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar produto..."
-            className="w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm "
+            placeholder="Buscar produto ou sabor"
+            autoComplete="off"
+            className="campo !h-[50px] w-full pr-12 !text-base"
           />
-        </div>
-      )}
-
-      {/* Conteúdo: produtos (esq) + categorias (dir) */}
-      <div className="flex flex-1 overflow-hidden">
-        <div className="flex-1 overflow-y-auto p-2">
-          {aba === PIZZAS && !busca.trim() ? (
-            <div className="space-y-2">
-              {pizza.tamanhos.map((t) => {
-                const ps = pizza.saborPrecos.filter((p) => p.tamanho_id === t.id).map((p) => Number(p.preco));
-                return (
-                  <button key={t.id} type="button" onClick={() => setPzTam(t.id)} className="flex w-full flex-col rounded-controle border border-borda bg-painel-cartao p-3 text-left">
-                    <span className="font-medium">{t.nome}</span>
-                    <span className="text-sm text-ok-texto">{ps.length ? `A partir de ${brl(Math.min(...ps))}` : ""} <span className="text-texto-fraco">· {t.max_sabores} sabor{t.max_sabores > 1 ? "es" : ""}</span></span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : visiveis.length === 0 ? (
-            <p className="py-10 text-center text-sm text-texto-fraco">Nenhum produto com esse nome nesta categoria. Tente outra palavra ou outra categoria.</p>
-          ) : (
-            <div className="space-y-2">
-              {visiveis.map((i) => {
-                const q = qtdDoItem(i.id);
-                const temCompl = comComplSet.has(i.id) && gruposDe(i.id).length > 0;
-                return (
-                  <div
-                    key={i.id}
-                    onClick={() => (q === 0 || temCompl) && add(i)}
-                    className={`flex items-center justify-between rounded-controle border p-3 ${q > 0 ? "border-info-texto/40 bg-info-fundo" : "border-borda bg-painel-cartao"}`}
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate font-medium">{i.nome}{temCompl && <Icone nome="ajustes" tamanho={12} className="ml-1 text-texto-suave" />}</div>
-                      <div className="text-sm text-ok-texto">{i.preco > 0 ? brl(i.preco) : "Preço variável"}</div>
-                    </div>
-                    {q > 0 && (
-                      <div className="flex items-center gap-3 rounded-controle border border-info-texto/40 px-2 py-1">
-                        <button onClick={(e) => { e.stopPropagation(); tiraUm(i.id); }} className="btn-icone">{q === 1 ? <Icone nome="lixeira" tamanho={16} titulo="Tirar" /> : "−"}</button>
-                        <span className="w-5 text-center font-bold">{q}</span>
-                        <button aria-label="Mais um" onClick={(e) => { e.stopPropagation(); add(i); }} className="btn-icone">+</button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          {busca && <button type="button" onClick={() => setBusca("")} aria-label="Limpar busca" className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-texto-suave">✕</button>}
         </div>
 
-        {/* Rail de categorias */}
-        <div className="w-28 shrink-0 overflow-y-auto border-l border-borda bg-painel-cartao/50 p-1.5">
-          {pizza.tamanhos.length > 0 && (
-            <button
-              onClick={() => setAba(PIZZAS)}
-              aria-pressed={aba === PIZZAS}
-              className={`mb-1.5 min-h-11 w-full rounded-controle px-2 py-3 text-xs font-bold ${aba === PIZZAS ? "bg-destaque text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-orange-500 text-marca-sobre-primaria"}`}
-            >
-              <Icone nome="pizza" tamanho={16} className="mr-1.5" /> Pizzas
-            </button>
-          )}
-          {abas.map((c) => (
-            <button
-              key={c}
-              onClick={() => setAba(c)}
-              aria-pressed={aba === c}
-              className={`mb-1.5 min-h-11 w-full rounded-controle px-2 py-3 text-xs font-medium ${aba === c ? "bg-destaque font-semibold text-texto-marca-pilula shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : "bg-superficie-suave text-texto-suave"}`}
-            >
-              {c}
-            </button>
+        <div role="group" aria-label="Categorias" className="-mx-4 flex shrink-0 gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {abas.map((a) => (
+            <button key={a} type="button" aria-pressed={!busca.trim() && aba === a} onClick={(e) => { setBusca(""); setAba(a); e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }} className="filtro !min-h-[46px] shrink-0 !text-sm !font-semibold">{a}</button>
           ))}
         </div>
-      </div>
 
-      {/* Rodapé */}
-      <div className="flex items-center gap-3 border-t border-borda p-3">
-        <button onClick={() => { setBuscaOn((v) => !v); if (buscaOn) setBusca(""); }} className="flex h-11 w-11 items-center justify-center rounded-full border border-borda-forte"><Icone nome="buscar" tamanho={19} titulo="Buscar" /></button>
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1" key={busca.trim() ? "busca" : aba}>
+          {naoLancado && (
+            <div role="status" className="mb-2 flex items-center gap-3 rounded-controle bg-destaque py-1.5 pl-4 pr-1.5 text-sm">
+              <span className="min-w-0 flex-1">Pedido das {hora(rascunho.em)}, <strong>ainda não lançado</strong>.</span>
+              <button type="button" onClick={() => void descartar()} className="btn-mini btn-perigo shrink-0">Descartar</button>
+            </div>
+          )}
+          {lista.produtos.length + lista.tamanhos.length + sabores.length === 0 && (
+            <p className="py-10 text-center text-[15px] text-texto-suave">{busca.trim() ? `Nada com “${busca.trim()}”. Confira a escrita ou escolha uma categoria.` : "Nada para lançar aqui."}</p>
+          )}
+          <ul className="space-y-2">
+            {lista.produtos.map((i) => (
+              <Linha key={i.id} nome={i.nome} monta={temEtapas.has(i.id)} qtd={quantos(doItem(i.id))} preco={i.preco > 0 ? `${brl(i.preco)}${i.porKg ? " o kg" : ""}` : "Preço conforme a escolha"} aoPor={() => void por(i)} aoTirar={() => mudarCart((c) => tirarUm(c, doItem(i.id)))} />
+            ))}
+            {lista.tamanhos.map((t) => (
+              <Linha key={t.id} nome={t.nome} monta qtd={quantos(doTamanho(t.id))} preco={`a partir de ${brl(t.aPartir)} · ${t.max_sabores} ${t.max_sabores > 1 ? "sabores" : "sabor"}`} aoPor={() => setMontar({ tamanho: t.id })} aoTirar={() => mudarCart((c) => tirarUm(c, doTamanho(t.id)))} />
+            ))}
+            {sabores.map((s) => (
+              <Linha key={s.id} nome={`Pizza de ${s.nome}`} monta qtd={0} preco={`a partir de ${brl(menorDoSabor(s.id))}`} aoPor={() => setMontar({ sabor: s.id, tamanho: lista.tamanhoId ?? undefined })} />
+            ))}
+          </ul>
+        </div>
+
         <button
-          onClick={() => setCartOpen(true)}
-          disabled={cartCount === 0}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-cartao py-3 text-base font-bold ${cartCount > 0 ? "bg-primaria text-marca-sobre-primaria" : "bg-superficie-suave text-texto-fraco"}`}
+          type="button"
+          onClick={() => setVerPedido(true)}
+          disabled={qtd === 0}
+          className="flex min-h-[62px] shrink-0 items-center justify-between gap-3 rounded-[16px] bg-primaria px-5 text-[17px] font-bold text-marca-sobre-primaria shadow-brilho disabled:bg-superficie-suave disabled:font-semibold disabled:text-texto-fraco disabled:shadow-none"
         >
-          <Icone nome="compras" tamanho={16} className="mr-1.5" /> Carrinho{cartCount > 0 ? ` (${cartCount})` : ""}
+          {qtd === 0 ? <span>Pedido vazio</span> : <><span>Ver pedido · {qtd} {qtd === 1 ? "item" : "itens"}</span><span className="font-numero">{brl(totalDe(cart))}</span></>}
         </button>
       </div>
 
-      {/* Carrinho */}
-      {cartOpen && (
-        <TelaCheia rotulo="Carrinho" onFechar={() => setCartOpen(false)} className="area-segura z-50 flex flex-col bg-painel-fundo">
-          <div className="flex items-center justify-between border-b border-borda p-3">
-            <span className="text-lg font-bold">Carrinho · {mesa}</span>
-            <button aria-label="Fechar" onClick={() => setCartOpen(false)} className="btn-icone">✕</button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-3">
-            {cart.length === 0 ? (
-              <p className="py-10 text-center text-sm text-texto-fraco">Carrinho vazio.</p>
-            ) : (
-              <div className="space-y-2">
-                {cart.map((l) => (
-                  <div key={l.uid} className="flex items-start justify-between rounded-controle border border-borda bg-painel-cartao p-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="whitespace-pre-line text-sm font-medium leading-tight">{l.descricao}</div>
-                      <div className="mt-0.5 text-sm text-ok-texto">{brl(l.preco * l.qtd)}</div>
-                    </div>
-                    {l.porKg ? (
-                      <button onClick={() => setQtdLinha(l.uid, 0)} className="ml-2 flex min-h-11 items-center rounded-controle border border-borda-forte px-3" aria-label="Tirar"><Icone nome="lixeira" tamanho={16} titulo="Tirar" /></button>
-                    ) : (
-                    <div className="ml-2 flex items-center gap-3 rounded-controle border border-borda-forte px-2 py-1">
-                      <button onClick={() => setQtdLinha(l.uid, l.qtd - 1)} className="btn-icone">{l.qtd === 1 ? <Icone nome="lixeira" tamanho={16} titulo="Tirar" /> : "−"}</button>
-                      <span className="w-5 text-center font-bold">{l.qtd}</span>
-                      <button aria-label="Mais um" onClick={() => setQtdLinha(l.uid, l.qtd + 1)} className="btn-icone">+</button>
-                    </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="max-h-[60vh] shrink-0 overflow-y-auto border-t border-borda p-3">
-            {/* Escolher a comanda (lista rola quando a mesa tem muitas) */}
-            <p className="mb-1 text-xs text-texto-suave">Lançar na comanda:{comandas.length > 6 ? " (" + comandas.length + " abertas — role a lista)" : ""}</p>
-            <div className="mb-2 flex max-h-24 flex-wrap gap-2 overflow-y-auto rounded-controle">
-              {comandas.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => setComandaSel(c.id)}
-                  aria-pressed={comandaSel === c.id} className="filtro"
-                >
-                  Comanda {c.numero}
-                </button>
-              ))}
-              <button
-                onClick={() => setComandaSel("nova")}
-                aria-pressed={comandaSel === "nova"} className="filtro"
-              >
-                + Nova comanda
-              </button>
-            </div>
-            <textarea aria-label="Observações do pedido (opcional)"
-              value={obs}
-              onChange={(e) => setObs(e.target.value)}
-              placeholder="Observações do pedido (opcional)"
-              rows={2}
-              className="mb-2 w-full rounded-controle border border-borda-forte bg-painel-cartao px-3 py-2 text-sm "
-            />
-            <div className="mb-2 flex justify-between text-sm">
-              <span className="text-texto-suave">Total</span>
-              <span className="font-bold">{brl(cartTotal)}</span>
-            </div>
-            <button
-              onClick={lancar}
-              disabled={proc || cart.length === 0}
-              className="btn-principal w-full text-base"
-            >
-              {proc ? "Lançando..." : "✓ Lançar pedido"}
-            </button>
-          </div>
-        </TelaCheia>
+      {verPedido && qtd > 0 && (
+        <VerPedido
+          mesa={mesa}
+          cart={cart}
+          obs={obs}
+          destino={destino}
+          temOutra={comandas.length > 0}
+          foraDoCardapio={foraDoCardapio}
+          lancando={proc}
+          fechar={() => setVerPedido(false)}
+          trocarDestino={() => setQualComanda(true)}
+          mudarQtd={(uid, q) => mudarCart((c) => c.map((l) => (l.uid === uid ? { ...l, qtd: q } : l)).filter((l) => l.qtd > 0))}
+          mudarObs={(t) => mudarRascunho(mesa, (r) => r && { ...r, obs: t })}
+          descartar={descartar}
+          lancar={() => void lancar()}
+        />
+      )}
+      {janela === "conta" && <Conta mesa={mesa} comandas={comandas} fechar={() => setJanela(null)} />}
+      {janela === "trocar" && <TrocarMesa comandas={comandas} mesas={mesas} inicial={destino?.id ?? comandas[0]?.id ?? ""} fechar={() => setJanela(null)} aoMover={(id, nova) => {
+        // O pedido que estava indo para esta comanda vai junto com ela.
+        if (rascunho && destino?.id === id) { mudarRascunho(mesa, () => null); mudarRascunho(nova, (r) => r ?? { ...rascunho, destino: id }); }
+        setJanela(null);
+        setPronto(`Comanda movida para ${nova}`);
+        setTimeout(() => router.push(`/garcom/mesa/${encodeURIComponent(nova)}?comanda=${id}`), 900);
+      }} />}
+      {(janela === "obs" || janela === "atencao") && <ObservacaoDaMesa tipo={janela} mesa={mesa} comandas={comandas} preferida={destino?.id ?? null} fechar={() => setJanela(null)} />}
+      {qualComanda && <QualComanda comandas={comandas} marcada={destino ? marcada : ""} aoEscolher={escolherDestino} fechar={() => setQualComanda(false)} />}
+
+      {montar && (
+        <PizzaModal
+          pizza={{ ...pizza, tamanhos: montar.sabor ? tamanhos.filter((t) => pizza.saborPrecos.some((p) => p.sabor_id === montar.sabor && p.tamanho_id === t.id)) : tamanhos }}
+          tamanhoInicial={montar.tamanho}
+          saborInicial={montar.sabor}
+          comObs
+          onClose={() => setMontar(null)}
+          onAdd={(l) => { porLinha(l); setMontar(null); setBusca(""); }}
+        />
+      )}
+      {comboItem && (
+        <ComboModal
+          item={comboItem}
+          grupos={complementos.grupos.filter((g) => g.item_id === comboItem.id)}
+          opcoesDe={(g) => complementos.opcoes.filter((o) => o.grupo_id === g)}
+          comObs
+          onClose={() => setComboItem(null)}
+          onAdd={(l) => { porLinha(l); setComboItem(null); }}
+        />
       )}
 
-      {/* Conta / histórico do que foi lançado */}
-      {contaOpen && (
-        <TelaCheia rotulo="Conta da mesa" onFechar={() => setContaOpen(false)} className="area-segura z-[65] flex flex-col bg-painel-fundo">
-          <div className="flex items-center justify-between border-b border-borda p-3">
-            <span className="text-lg font-bold">Conta · {mesa}</span>
-            <button aria-label="Fechar" onClick={() => setContaOpen(false)} className="btn-icone">✕</button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-3">
-            {comandas.length === 0 ? (
-              <p className="py-10 text-center text-sm text-texto-fraco">Esta mesa não tem comanda aberta.</p>
-            ) : (
-              <div className="space-y-4">
-                {comandas.map((c) => (
-                  <div key={c.id} className="rounded-controle border border-borda bg-painel-cartao">
-                    <div className="flex items-center justify-between border-b border-borda px-3 py-2">
-                      <span className="font-bold">Comanda {c.numero}</span>
-                      <span className="font-bold text-ok-texto">{brl(c.total)}</span>
-                    </div>
-                    {/* Avisa o caixa que a mesa chamou pra fechar: pinta a mesa
-                        no mapa da tela inicial. O caixa também pode marcar. */}
-                    {c.contaPedida ? (
-                      <div className="flex min-h-11 items-center justify-between gap-2 border-b border-borda px-3 py-1.5">
-                        <span role="status" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ok-texto">
-                          <Icone nome="certo" tamanho={15} /> Caixa avisado às {c.contaPedida.hora}{c.contaPedida.por ? ` por ${c.contaPedida.por}` : ""}
-                        </span>
-                        <button onClick={() => avisarConta(c.id, false)} disabled={avisando === c.id} className="btn-mini shrink-0">Desmarcar</button>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => avisarConta(c.id, true)}
-                        disabled={avisando === c.id}
-                        className="flex min-h-11 w-full items-center justify-center gap-2 border-b border-borda text-sm font-semibold text-aviso-texto disabled:opacity-60"
-                      >
-                        <Icone nome="cupom" tamanho={15} />
-                        Avisar o caixa que pediu a conta
-                      </button>
-                    )}
-                    <div className="divide-y divide-borda/60">
-                      {c.buffet > 0 && (
-                        <div className="flex justify-between px-3 py-1.5 text-sm">
-                          <span className="text-texto-suave">Buffet (balança)</span>
-                          <span>{brl(c.buffet)}</span>
-                        </div>
-                      )}
-                      {c.itens.length === 0 && c.buffet === 0 ? (
-                        <p className="px-3 py-2 text-sm text-texto-fraco">Nada lançado ainda.</p>
-                      ) : (
-                        porPedido(c.itens).map((g, gi) => (
-                          <div key={g.lanc ?? `solto-${gi}`}>
-                            {/* Cada pedido que foi pra cozinha, com o botão de mandar de novo. */}
-                            <div className="flex items-center justify-between gap-2 bg-superficie-suave px-3 py-1">
-                              <span className="text-xs font-semibold text-texto-suave">{g.lanc ? `Pedido das ${g.hora}` : "Lançado no caixa"}</span>
-                              <BotaoAcao
-                                aoClicar={async () => {
-                                  const r = await reimprimirPedidoGarcom(c.id, g.lanc);
-                                  void avisar(r.ok ? `Mandado de novo pra cozinha (${r.vias} via${r.vias === 1 ? "" : "s"}).` : r.mensagem);
-                                }}
-                                className="inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-xs font-semibold text-texto-marca"
-                              >
-                                <Icone nome="imprimir" tamanho={13} /> Reimprimir na cozinha
-                              </BotaoAcao>
-                            </div>
-                            {g.itens.map((it, idx) => (
-                              <div key={idx} className="flex justify-between px-3 py-1.5 text-sm">
-                                <span className="min-w-0 flex-1 truncate whitespace-pre-line text-texto">
-                                  {Number.isInteger(Number(it.qtd)) ? `${it.qtd}× ` : ""}{it.descricao}
-                                </span>
-                                {it.pago && <span className="pilula pilula-ok ml-2 shrink-0">{it.pago}</span>}
-                                <span className="ml-2 shrink-0">{it.preco > 0 ? brl(it.qtd * it.preco) : "—"}</span>
-                              </div>
-                            ))}
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="flex items-center justify-between border-t border-borda p-3 text-lg">
-            <span className="font-medium text-texto-suave">Total da mesa</span>
-            <span className="font-bold text-ok-texto">{brl(totalMesa)}</span>
-          </div>
-        </TelaCheia>
-      )}
-
-      {/* Trocar mesa: mover a comanda para outra mesa */}
-      {trocaOpen && (
-        <TelaCheia rotulo="Trocar mesa" onFechar={() => setTrocaOpen(false)} className="area-segura z-[65] flex flex-col bg-painel-fundo">
-          <div className="flex items-center justify-between border-b border-borda p-3">
-            <span className="text-lg font-bold">Trocar mesa</span>
-            <button aria-label="Fechar" onClick={() => setTrocaOpen(false)} className="btn-icone">✕</button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-3">
-            {comandas.length === 0 ? (
-              <p className="py-10 text-center text-sm text-texto-fraco">Esta mesa não tem comanda para mover.</p>
-            ) : (
-              <>
-                {comandas.length > 1 && (
-                  <>
-                    <p className="mb-1 text-xs text-texto-suave">Qual comanda mover?</p>
-                    <div className="mb-4 flex flex-wrap gap-2">
-                      {comandas.map((c) => (
-                        <button
-                          key={c.id}
-                          onClick={() => setTrocaComanda(c.id)}
-                          aria-pressed={trocaComanda === c.id} className="filtro"
-                        >
-                          Comanda {c.numero}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-                <p className="mb-1 text-xs text-texto-suave">Mover para qual mesa?</p>
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                  {mesas.map((m) => (
-                    <button
-                      key={m}
-                      onClick={() => setTrocaMesa(m)}
-                      className={`rounded-controle px-2 py-2.5 text-sm font-medium ${trocaMesa === m ? "border border-transparent bg-texto text-fundo" : "border border-borda-forte text-texto-suave"}`}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-          {comandas.length > 0 && (
-            <div className="border-t border-borda p-3">
-              <button
-                onClick={transferir}
-                disabled={proc || !trocaComanda || !trocaMesa}
-                className="btn-principal w-full text-base"
-              >
-                {proc ? "Movendo..." : trocaMesa ? `⇄ Mover para ${trocaMesa}` : "Escolha a mesa"}
-              </button>
-            </div>
-          )}
-        </TelaCheia>
-      )}
-
-      {/* Observação / atenção da mesa */}
-      {obsOpen && (
-        <TelaCheia rotulo={obsTipo === "atencao" ? "Atenção na mesa" : "Observação da mesa"} onFechar={() => setObsOpen(false)} className="area-segura z-[65] flex flex-col bg-painel-fundo">
-          <div className="flex items-center justify-between border-b border-borda p-3">
-            <span className="text-lg font-bold">{obsTipo === "atencao" ? "Atenção na mesa" : "Observação da mesa"}</span>
-            <button aria-label="Fechar" onClick={() => setObsOpen(false)} className="btn-icone">✕</button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-3">
-            <p className="mb-3 text-sm text-texto-suave">
-              {obsTipo === "atencao"
-                ? `Para quando o cliente reclamou de alguma coisa. A ${mesa} fica em vermelho na TV da saída do rodízio até alguém tirar.`
-                : `Aparece no mapa da TV da saída do rodízio, em cima da ${mesa}. Some sozinha quando a comanda é paga.`}
-            </p>
-            {comandas.length > 1 && (
-              <>
-                <p className="mb-1 text-xs text-texto-suave">Em qual comanda?</p>
-                <div className="mb-4 flex flex-wrap gap-2">
-                  {comandas.map((c) => (
-                    <button
-                      key={c.id}
-                      onClick={() => { setObsComanda(c.id); setObsTexto(textoDe(c, obsTipo)); }}
-                      aria-pressed={obsComanda === c.id} className="filtro"
-                    >
-                      Comanda {c.numero}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            <label className="block">
-              <span className="rotulo mb-1 block">{obsTipo === "atencao" ? "O que o cliente falou" : "O que avisar"}</span>
-              <input
-                value={obsTexto}
-                onChange={(e) => setObsTexto(e.target.value)}
-                maxLength={obsTipo === "atencao" ? 90 : 60}
-                placeholder={obsTipo === "atencao" ? "Ex.: reclamou de pouca pizza" : "Ex.: vegetariana"}
-                className="campo w-full"
-              />
-            </label>
-            <p className="mb-1 mt-4 text-xs text-texto-suave">Toque para preencher:</p>
-            <div className="flex flex-wrap gap-2">
-              {(obsTipo === "atencao"
-                ? ["Reclamou de pouca pizza", "Não veio a pizza que pediu: ", "Está demorando", "Pizza chegou fria", "Faltou grelhados", "Quer falar com o gerente"]
-                : ["Vegetariana", "Sem glúten", "Sem lactose", "Alergia a camarão", "Aniversário", "Criança pequena", "Só doces"]
-              ).map((s) => (
-                <button key={s} onClick={() => setObsTexto(s)} className="btn-mini">{s.replace(/: $/, "…")}</button>
-              ))}
-            </div>
-          </div>
-          <div className="flex gap-2 border-t border-borda p-3">
-            {textoDe(comandas.find((c) => c.id === obsComanda), obsTipo) && (
-              <button onClick={() => gravarObs("")} disabled={proc} className="btn-secundario min-h-11 px-4 text-sm">{obsTipo === "atencao" ? "Resolvido, tirar" : "Tirar"}</button>
-            )}
-            <button onClick={() => gravarObs(obsTexto)} disabled={proc || !obsComanda || !obsTexto.trim()} className="btn-principal flex-1 text-base">
-              {proc ? "Salvando..." : obsTipo === "atencao" ? "Marcar atenção" : "Salvar observação"}
-            </button>
-          </div>
-        </TelaCheia>
-      )}
-
-      {/* Montador de pizza / combos (compartilhados com o delivery) */}
-      {pzTam && <PizzaModal pizza={pizza} tamanhoInicial={pzTam} comObs onClose={() => setPzTam(null)} onAdd={(l) => { addLinha(l); setPzTam(null); }} />}
-      {comboItem && <ComboModal item={comboItem} grupos={gruposDe(comboItem.id)} opcoesDe={opcoesDe} comObs onClose={() => setComboItem(null)} onAdd={(l) => { addLinha(l); setComboItem(null); }} />}
-
-      {/* Toast */}
-      {toast && (
-        <div className="area-segura fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
+      {pronto && (
+        <div role="status" className="area-segura fixed inset-0 z-[80] flex items-center justify-center bg-black/60">
           <div className="rounded-cartao bg-superficie-suave px-8 py-6 text-center">
-            <div className="mb-2 flex justify-center"><Icone nome="certo" tamanho={42} className="text-ok-texto" /></div>
-            <p className="font-semibold">{toast}</p>
+            <Icone nome="certo" tamanho={42} className="mx-auto mb-2 text-ok-texto" />
+            <p className="font-semibold">{pronto}</p>
           </div>
         </div>
       )}
