@@ -137,6 +137,10 @@ async function main() {
       if to_regclass('public.colaboradores_pessoal') is not null then
         revoke insert, update, delete, truncate, references, trigger on public.colaboradores_pessoal from authenticated;
       end if;
+      -- Contagens do caixa (0374): só entra linha, ninguém altera nem apaga.
+      if to_regclass('public.pdv_caixa_contagens') is not null then
+        revoke update, delete, truncate, references, trigger on public.pdv_caixa_contagens from authenticated;
+      end if;
     end $x$;
   `);
   console.log(`✓ Colunas secretas fora da sessão (token/PIN/código${r0295.length ? " e dados pessoais da equipe" : ""})`);
