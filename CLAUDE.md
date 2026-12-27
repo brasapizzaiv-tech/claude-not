@@ -70,6 +70,24 @@ paleta inteira gira pro tom dela; com o laranja do Brasa sai exatamente:
   formulário) em `components/chave.tsx`; `<QuadroJanela>` (título e botões
   parados, meio rola) em `components/janela.tsx`. Botão que chama o servidor
   continua `<Enviar>`/`<BotaoAcao>`. Exemplo de uso: Formas de pagamento.
+- **Editar um item de uma lista** (dez/2026): `<PainelAoLado>` (`painel-ao-lado.tsx`),
+  392px à direita no computador e gaveta em tela menor, que continua aberto depois
+  de salvar. Junto, `useSairSemSalvar()`. Exemplos: Produtos e Movimentações.
+  Janela no centro fica para pergunta curta ou escolha.
+- **Ação em vários itens marcados**: `.barra-de-baixo`, que só aparece com algo
+  marcado. Barra que acompanha a rolagem precisa dela: o overflow do `<main>`
+  prende o `sticky` comum.
+- **Pagamento** é uma lógica só (`usar-pagamento.ts`, `usar-forma.ts` em
+  `components/caixa`). Caixa e PDV mostram com `<ColunaPagamento>`; Delivery e
+  caixa antigo ainda com `<TelaPagamento>`. Mudou a regra, confira as quatro.
+- **Tela de uso rápido** (caixa, balcão, comanda, garçom, cozinha): o que se repete
+  num toque e à vista; o raro em "Mais opções"; toque que não tem volta ganha
+  "Desfazer" em vez de pergunta antes.
+- **App da equipe** (`/eu`): "Para fazer agora", "Trabalho" e "Meu espaço", com as
+  peças de `eu/[token]/pecas.tsx`. Grupo vazio some, e acesso negado diz o motivo.
+- **Falha não vira lista vazia**: leitura que deu erro avisa e oferece "Tentar de
+  novo"; só diz "salvo" depois que o servidor confirmou; e repetir o toque depois
+  de uma queda de internet não grava duas vezes.
 - **Número grande** `.numero-grande` / `font-numero`: Space Grotesk 700, −0.03em.
 - **Etiqueta** `.pilula` (pêssego) · `pilula-urgente` · `pilula-ok` · `pilula-info`
   · `pilula-neutra` · `pilula-grafite` · `pilula-urgente-solido`.
