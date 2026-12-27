@@ -3,6 +3,7 @@ import { Icone } from "@/components/icone";
 import { confirmar } from "@/components/dialogo";
 
 import { useMemo, useState, useTransition, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   GRUPOS, DIAS, MESES, TURNO, DIAS_ANTECEDENCIA,
@@ -20,7 +21,7 @@ type Eu = {
 };
 
 export function FolgaApp({
-  token, empresaNome, eu, counts, limitesRows, ajustesRows, bloqueiosRows, meus, hojeIso,
+  token, empresaNome, eu, counts, limitesRows, ajustesRows, bloqueiosRows, meus, hojeIso, voltarPara,
 }: {
   token: string;
   eu: Eu;
@@ -31,6 +32,8 @@ export function FolgaApp({
   meus: Pedido[];
   hojeIso: string;
   empresaNome: string;
+  /** O app da equipe, pra quem tem (o link da folga também é aberto sozinho). */
+  voltarPara: string | null;
 }) {
   const router = useRouter();
   const [proc, start] = useTransition();
@@ -146,6 +149,7 @@ export function FolgaApp({
 
   return (
     <div className="mx-auto min-h-screen max-w-md bg-painel-fundo p-3">
+      {voltarPara && <Link href={voltarPara} className="btn-mini">← Voltar</Link>}
       <div className="mb-3 flex items-center gap-3 px-1 pt-2">
         <Icone nome="folga" tamanho={22} />
         <div>

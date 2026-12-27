@@ -45,7 +45,7 @@ export default async function FolgaTokenPage({ params }: { params: Promise<{ tok
   // Tudo preso à empresa do funcionário: a chave administrativa não filtra sozinha.
   const emp = eu.empresa_id as string;
   const empresaNome = await nomeCurtoDaEmpresa(emp);
-  const [{ data: funcs }, { data: futuros }, { data: li }, { data: aj }, { data: bl }, { data: meus }] =
+  const [{ data: funcs }, { data: futuros }, { data: li }, { data: aj }, { data: bl }, { data: meus }, { data: noApp }] =
     await Promise.all([
       admin.from("folgas_funcionarios").select("id, grupo, grupo2").eq("empresa_id", emp),
       admin.from("folgas_pedidos").select("funcionario_id, data, status, grupo_alvo").eq("empresa_id", emp).gte("data", hojeIso),
@@ -53,6 +53,8 @@ export default async function FolgaTokenPage({ params }: { params: Promise<{ tok
       admin.from("folgas_ajustes").select("*").eq("empresa_id", emp),
       admin.from("folgas_bloqueios").select("*").eq("empresa_id", emp),
       admin.from("folgas_pedidos").select("*").eq("funcionario_id", eu.id).order("data"),
+      // Quem tem o app da equipe (mesmo token) ganha o botão de voltar pra ele.
+      admin.from("colaboradores").select("id").eq("token", token).eq("ativo", true).maybeSingle(),
     ]);
 
   // Vagas ocupadas por data|grupo (sem revelar quem) — contagem no servidor.
@@ -83,6 +85,7 @@ export default async function FolgaTokenPage({ params }: { params: Promise<{ tok
       bloqueiosRows={(bl as { data: string; motivo: string }[]) ?? []}
       meus={(meus as Pedido[]) ?? []}
       hojeIso={hojeIso}
+      voltarPara={noApp ? `/eu/${token}` : null}
     />
   );
 }
