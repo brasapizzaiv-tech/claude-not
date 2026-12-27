@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { lerDinheiro } from "@/lib/dinheiro";
 import { Enviar } from "@/components/enviar";
+import { FormSalvar } from "@/components/form-salvar";
 import { ContagemNotas } from "@/components/contagem-notas";
 import { valorDe, type Quantidades } from "@/lib/cofre";
 import { abrirCaixa } from "../actions";
@@ -21,7 +22,7 @@ export function AbrirCaixaForm() {
 
   return (
     // Cartão de foco (VIS-04): a peça pronta, com o anel do teclado na cor do cartão.
-    <form action={abrirCaixa} className="cartao-foco space-y-4 p-5" style={{ "--foco": "var(--painel-foco-texto)" } as React.CSSProperties}>
+    <FormSalvar acao={abrirCaixa} className="cartao-foco space-y-4 p-5" style={{ "--foco": "var(--painel-foco-texto)" } as React.CSSProperties}>
       <div>
         <label htmlFor="caixa-nome" className="mb-1 block text-xs text-painel-foco-rotulo">Nome / turno</label>
         <input
@@ -81,6 +82,6 @@ export function AbrirCaixaForm() {
       >
         Abrir caixa
       </Enviar>
-    </form>
+    </FormSalvar>
   );
 }

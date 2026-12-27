@@ -33,11 +33,14 @@ export const r2 = (n: number) => Math.round(n * 100) / 100;
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
 // O que falta do PREÇO de cada linha não paga de uma comanda (buffet + itens).
-export async function faltasDaComanda(supabase: Db, comandaId: string) {
-  const [{ data: com }, { data: itens }] = await Promise.all([
+/** `estrito`: falha de leitura vira erro, em vez de parecer "não falta nada"
+ *  (o fechamento do caixa depende desta resposta). */
+export async function faltasDaComanda(supabase: Db, comandaId: string, estrito = false) {
+  const [{ data: com, error: e1 }, { data: itens, error: e2 }] = await Promise.all([
     supabase.from("pdv_comandas").select("numero, valor_buffet, buffet_pago, buffet_base_pago, buffet_valor_pago").eq("id", comandaId).single(),
     supabase.from("pdv_comanda_itens").select("id, qtd, preco_unit, pago, base_pago, valor_pago, descricao, item_id").eq("comanda_id", comandaId).eq("pago", false).order("criado_em"),
   ]);
+  if (estrito && (e1 || e2)) throw e1 ?? e2;
   // numero/descricao/item_id/qtd/preco_unit: o que a nota por recebimento precisa.
   type L = { tipo: "buffet" | "item"; id: string; preco: number; base: number; dinheiro: number; falta: number; numero?: number | null; descricao?: string; item_id?: string | null; qtd?: number; preco_unit?: number };
   const out: L[] = [];

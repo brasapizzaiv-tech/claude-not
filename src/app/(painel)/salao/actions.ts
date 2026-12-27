@@ -2080,8 +2080,11 @@ async function caixaAberto(supabase: Awaited<ReturnType<typeof createClient>>) {
 export async function abrirCaixa(formData: FormData) {
   const supabase = await createClient();
   await exigirAcesso("/salao");
-  const jaAberto = await caixaAberto(supabase);
-  if (jaAberto) redirect("/salao/caixa");
+  const NAO_ABRIU = "Não consegui abrir o caixa. Nada foi gravado; confira a internet e tente de novo.";
+  // Sem conseguir ler, não abre: podia nascer um segundo caixa ao lado do que já está aberto.
+  const { data: aberto, error: erroAberto } = await supabase.from("pdv_caixas").select("id").eq("status", "aberto").limit(1);
+  if (erroAberto) return { ok: false as const, mensagem: NAO_ABRIU };
+  if (aberto?.length) { revalidatePath("/salao/caixa"); return { ok: true as const, aviso: "O caixa já estava aberto. Nenhum outro foi criado." }; }
   const nome = ((formData.get("nome") as string) || "Caixa").trim();
   // Troco contado nota por nota (pedido do Rafael, 10/11/2026): o total sai
   // das notas e a contagem vai pronta pro Cofre. Sem notas, vale o total.
@@ -2092,12 +2095,17 @@ export async function abrirCaixa(formData: FormData) {
   } catch { notasAbertura = null; }
   const temNotas = !!notasAbertura && Object.keys(notasAbertura).length > 0;
   const saldo_inicial = temNotas ? valorDe(notasAbertura as Quantidades) : valorNum(formData.get("saldo_inicial"));
-  await supabase.from("pdv_caixas").insert({ nome, saldo_inicial, abertura_notas: temNotas ? notasAbertura : null });
+  const { error } = await supabase.from("pdv_caixas").insert({ nome, saldo_inicial, abertura_notas: temNotas ? notasAbertura : null });
+  if (error) {
+    await registrarErro("caixa:abrir", error);
+    return { ok: false as const, mensagem: NAO_ABRIU };
+  }
   // Numeração do salão/balcão reinicia do 1 a cada caixa (a balança reinicia
   // sozinha pelo agente, a partir do número inicial configurado).
-  await supabase.rpc("pdv_reiniciar_numeracao");
+  const { error: erroNumero } = await supabase.rpc("pdv_reiniciar_numeracao");
+  if (erroNumero) await registrarErro("caixa:numeracao", erroNumero);
   revalidatePath("/salao/caixa");
-  redirect("/salao/caixa");
+  return { ok: true as const, aviso: erroNumero ? "O caixa abriu, mas a numeração das comandas não recomeçou. Ela continua de onde parou." : undefined };
 }
 
 // CX-11: sangria e suprimento só no caixa ABERTO. O id vem do formulário: uma
@@ -2191,13 +2199,14 @@ async function deliveryEmAberto(supabase: Awaited<ReturnType<typeof createClient
   const dia = new Date(abertoEm).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const inicio = new Date(`${dia}T00:00:00-03:00`).getTime();
   const desde = new Date(inicio - DIAS_PRA_TRAS * 86400000).toISOString();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("delivery_pedidos")
     .select("nome, status, pago, agendado_para, numero_turno, pdv_comandas(numero), entregadores(nome)")
     .neq("status", "cancelado")
     .or(`criado_em.gte.${new Date(inicio).toISOString()},agendado_para.gte.${desde}`)
     .or("status.neq.entregue,pago.is.false")
     .limit(200);
+  if (error) throw error;
   type Row = { nome: string; status: string; pago: boolean; agendado_para: string | null; numero_turno: number | null; pdv_comandas: { numero: number } | { numero: number }[] | null; entregadores: { nome: string } | { nome: string }[] | null };
   const agora = Date.now();
   const pedidos = ((data as Row[]) ?? []).map((p) => ({ p, situacao: situacaoNoFechamento(p, abertoEm, agora) }));
@@ -2219,21 +2228,24 @@ async function deliveryEmAberto(supabase: Awaited<ReturnType<typeof createClient
 // almoço fechou assim mesmo). Vale qualquer dia, não só o do caixa. Comanda
 // vazia (nada a pagar) não trava. As do delivery ficam de fora: quem cuida
 // delas é o deliveryEmAberto, com a mensagem certa.
+// Falha de leitura vira erro: "não consegui ler" não pode passar por "não falta nada".
 async function comandasEmAberto(supabase: Awaited<ReturnType<typeof createClient>>) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("pdv_comandas")
     .select("id, numero, mesa, aberta_em")
     .eq("status", "aberta")
     .order("aberta_em")
     .limit(300);
+  if (error) throw error;
   const abertas = (data as { id: string; numero: number; mesa: string | null; aberta_em: string }[]) ?? [];
   if (abertas.length === 0) return [];
-  const { data: dels } = await supabase.from("delivery_pedidos").select("comanda_id").in("comanda_id", abertas.map((c) => c.id));
+  const { data: dels, error: erroDels } = await supabase.from("delivery_pedidos").select("comanda_id").in("comanda_id", abertas.map((c) => c.id));
+  if (erroDels) throw erroDels;
   const doDelivery = new Set(((dels as { comanda_id: string | null }[]) ?? []).map((d) => d.comanda_id));
   const comFalta = await Promise.all(
     abertas
       .filter((c) => !doDelivery.has(c.id))
-      .map(async (c) => ({ c, falta: (await faltasDaComanda(supabase, c.id)).reduce((a, l) => a + l.falta, 0) })),
+      .map(async (c) => ({ c, falta: (await faltasDaComanda(supabase, c.id, true)).reduce((a, l) => a + l.falta, 0) })),
   );
   return comFalta
     .filter((x) => x.falta > 0.004)
@@ -2261,18 +2273,27 @@ export async function fecharCaixaZ(caixaId: string, dinheiroContado: number, obs
   // Contou nota por nota: o total sai das notas, e o Cofre usa a mesma contagem.
   const notasContadas = notas ? contagemValida(notas) : null;
   if (notas && !notasContadas) return { ok: false as const, mensagem: "A contagem das notas está com um número inválido. Confira e tente de novo." };
-  const { data: caixa } = await supabase
+  const NAO_LI = "Não consegui conferir o caixa agora. Ele continua aberto; confira a internet e tente de novo.";
+  const { data: caixa, error: erroCaixa } = await supabase
     .from("pdv_caixas")
-    .select("saldo_inicial, aberto_em")
+    .select("saldo_inicial, aberto_em, status")
     .eq("id", caixaId)
-    .single();
-  if (!caixa) return { ok: false as const };
+    .maybeSingle();
+  if (erroCaixa) return { ok: false as const, mensagem: NAO_LI };
+  if (!caixa || caixa.status !== "aberto") return { ok: false as const, mensagem: "Este caixa já foi fechado em outra tela. Atualize a página." };
 
   // Trava (14/10/2026): não fecha com delivery do dia em aberto — nem pedido
   // ainda não entregue, nem entregue sem receber (o Kern ficava assim e o
   // valor nunca entrava no caixa). Agendado pra outro dia ou pra noite (fechando
   // o almoço) não conta.
-  const { trava: pendentes } = await deliveryEmAberto(supabase, String(caixa.aberto_em));
+  let pendentes: Awaited<ReturnType<typeof deliveryEmAberto>>["trava"];
+  let abertas: Awaited<ReturnType<typeof comandasEmAberto>>;
+  try {
+    [{ trava: pendentes }, abertas] = await Promise.all([deliveryEmAberto(supabase, String(caixa.aberto_em)), comandasEmAberto(supabase)]);
+  } catch (e) {
+    await registrarErro("caixa:fechar-pendencias", e);
+    return { ok: false as const, mensagem: NAO_LI };
+  }
   if (pendentes.length > 0) {
     const lista = pendentes.slice(0, 6).map((p) => `#${p.numero ?? "?"} ${p.nome} (${p.motivo})`).join("; ");
     return {
@@ -2280,7 +2301,6 @@ export async function fecharCaixaZ(caixaId: string, dinheiroContado: number, obs
       mensagem: `Não dá pra fechar o caixa: ${pendentes.length} pedido(s) de delivery em aberto — ${lista}${pendentes.length > 6 ? "…" : ""}. Entregue e receba (ou cancele) no Delivery — o que está com motoboy fecha em Delivery → Entregadores → Caixa dos motoboys — e tente de novo.`,
     };
   }
-  const abertas = await comandasEmAberto(supabase);
   if (abertas.length > 0) {
     const lista = abertas.slice(0, 8).map((c) => `#${c.numero}${c.mesa ? ` (${c.mesa})` : ""}`).join(", ");
     return {
@@ -2289,10 +2309,12 @@ export async function fecharCaixaZ(caixaId: string, dinheiroContado: number, obs
     };
   }
 
-  const { data: movs } = await supabase
+  const { data: movs, error: erroMovs } = await supabase
     .from("pdv_caixa_mov")
     .select("tipo, forma_pagamento, valor, recebe_fiado")
     .eq("caixa_id", caixaId);
+  // Sem os movimentos o esperado sairia só com o troco: fecharia com uma sobra falsa.
+  if (erroMovs) return { ok: false as const, mensagem: NAO_LI };
 
   const saldoInicial = Number(caixa.saldo_inicial);
   const { vendasPorForma, suprimentos, sangrias, recebidoFiado, totalVendas, esperado } = somarMovimento(movs ?? [], saldoInicial);
@@ -2318,7 +2340,8 @@ export async function fecharCaixaZ(caixaId: string, dinheiroContado: number, obs
     ...(notasDoResumo ? { notas: notasDoResumo } : {}),
   };
 
-  await supabase
+  // Só diz "fechado" se o banco gravou: .select() volta a linha que mudou.
+  const { data: fechou, error: erroFechar } = await supabase
     .from("pdv_caixas")
     .update({
       status: "fechado",
@@ -2329,7 +2352,14 @@ export async function fecharCaixaZ(caixaId: string, dinheiroContado: number, obs
       resumo,
       obs: obs || null,
     })
-    .eq("id", caixaId);
+    .eq("id", caixaId)
+    .eq("status", "aberto")
+    .select("id");
+  if (erroFechar) {
+    await registrarErro("caixa:fechar", erroFechar);
+    return { ok: false as const, mensagem: "Não consegui gravar o fechamento. O caixa continua aberto; confira a internet e tente de novo." };
+  }
+  if (!fechou?.length) return { ok: false as const, mensagem: "O caixa não mudou: ele pode já ter sido fechado em outra tela. Atualize a página e confira." };
 
   // Caixa fechado: comanda aberta sem nada dentro há mais de meia hora (cartão
   // aberto por engano, cupom que ficou vazio) não passa pro turno seguinte.

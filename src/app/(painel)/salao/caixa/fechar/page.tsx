@@ -19,7 +19,7 @@ export default async function FecharCaixaPage() {
   if (!caixa) return <FecharCaixa caixa={null} pendencias={null} anteriores={[]} />;
   const id = String(caixa.id);
   const [pendencias, { data: antes }] = await Promise.all([
-    pendenciasDoFechamento(id),
+    pendenciasDoFechamento(id).catch(() => null), // sem leitura, a tela pede para conferir de novo
     db.from("pdv_caixa_contagens").select("criado_em, contado_nome").eq("caixa_id", id).order("criado_em").limit(50),
   ]);
   const abertoEm = String(caixa.aberto_em);

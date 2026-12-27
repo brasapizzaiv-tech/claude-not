@@ -50,7 +50,8 @@ export async function contarGaveta(caixaId: string, d: { total: number; notas: Q
   if (!cx) return { ok: false, mensagem: "Não consegui ler o caixa agora. Tente de novo." };
   if (!cx.aberto) return { ok: false, mensagem: "Este caixa já foi fechado em outra tela." };
   // Conta sem receber ainda muda o dinheiro da gaveta: contar agora não vale.
-  const pend = await pendenciasDoFechamento(caixaId);
+  const pend = await pendenciasDoFechamento(caixaId).catch(() => null);
+  if (!pend) return { ok: false, mensagem: "Não consegui conferir as contas agora. Tente de novo." };
   if (pend.comandas.length + pend.delivery.length > 0) return { ok: false, pendente: true, mensagem: "Apareceu conta sem receber. Receba antes de contar." };
 
   const { esperado } = cx.mov;
