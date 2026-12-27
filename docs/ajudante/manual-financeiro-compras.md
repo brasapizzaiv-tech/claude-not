@@ -288,15 +288,22 @@ Mostra o CMV real da semana: quanto de mercadoria foi consumido, em reais e em %
 Ver e dar baixa nos boletos e contas, e baixar o relatório para a contabilidade. Quem tem só a permissão "Contas a pagar" vê apenas esta tela do financeiro.
 
 ### Como fazer
-- Situação: "Em aberto", "Pagas", "Todas". Nas abertas, as "Vencidas" vêm em bloco e o resto por dia.
-- Filtros (competência, vencimento, lançamento, pagamento, banco, tipo, categoria) + "Aplicar"; "Limpar" tira tudo. A busca acha também pelo valor.
-- **Pagar uma conta**: ajuste a data do pagamento (padrão hoje) e clique em "Pagar". Conta paga tem "Reabrir".
-- **Pagar várias**: marque as caixinhas, escolha a data e clique em "✓ Dar baixa em N". O sistema confirma a quantidade e o total.
-- **Boleto com valor diferente da nota** (juros, custas, desconto): clique no valor e digite o valor cobrado. Em conta de nota, a diferença vira um lançamento à parte em despesas bancárias e o valor da mercadoria (CMV) não muda.
-- **Um boleto que paga mais de uma nota** (pediu na segunda, complementou na terça e veio tudo junto): marque as contas das notas, todas do mesmo fornecedor, e clique em "Juntar num boleto só"; confira o valor do boleto inteiro e confirme. Elas viram uma linha só, com a etiqueta "Boleto de 2 notas", e as custas entram uma vez só. "Separar as notas" desfaz. Se uma das notas já está paga, junte pela tela da nota (Notas → abrir a nota): o boleto inteiro fica como pago.
-- Clique nos títulos "Conta" ou "Valor" para ordenar.
-- **Conta "Compra conferida" que já foi paga em dinheiro** (pedido sem nota, pago na hora com dinheiro do cofre ou do caixa): na linha dela, clique em "Já foi pago em dinheiro". Abre a lista dos pagamentos em dinheiro de valor parecido perto da data do pedido; clique em "Ligar" no certo e confirme. A conta some das abertas e o pagamento já lançado passa a ser a despesa do pedido. Não use "Pagar" nesse caso: daria a despesa duas vezes. Para desfazer, abra o pedido na Conferência e clique em "Desfazer ligação".
-- "Baixar relatório (Excel)" gera a planilha com os filtros aplicados.
+- No alto, três números de tudo que está em aberto: "Vencidas", "Vencem hoje" e "Esta semana, com hoje" (até domingo). Tocar num deles mostra só aquelas contas; tocar de novo volta.
+- Situação: "Em aberto", "Pagas", "Todas". Nas abertas, as vencidas vêm juntas em cima e o resto dia por dia; as sem vencimento ficam no fim. Em Pagas e Todas vêm as mais novas primeiro, em partes: "Mostrar mais" traz o resto. O total e a busca são sempre de todas, não só das que estão na tela.
+- **Busca**: fornecedor, categoria, forma de pagamento, banco ou valor. Não achou nas abertas? "Procurar em todas, abertas e pagas".
+- **Filtros**: o botão "Filtros" abre vencimento, pagamento, lançamento, competência, categoria, banco, tipo de pagamento e a ordem dentro do dia (nome ou valor). O número no botão diz quantos estão ligados. "Limpar filtros" tira tudo.
+- **Pagar uma conta**: clique em "Pagar". A data ao lado já vem em hoje; toque nela para trocar. Aparece um aviso com "Desfazer". Conta paga: "⋯" e "Reabrir".
+- **Pagar várias**: marque as caixinhas. Na barra de baixo, confira a quantidade e o total, a data, e clique em "Dar baixa com pagamento hoje". "Marcar as N da lista" marca todas as que estão na lista. Também tem "Desfazer".
+- **O "⋯" da linha** mostra as datas da conta (vencimento, competência, emissão, lançamento) e o que mais dá para fazer com ela.
+- **Boleto com valor diferente da nota** (juros, custas, desconto): "⋯", "Ajustar valor" e digite o valor cobrado. Em conta de nota, a diferença vira um lançamento à parte em despesas bancárias e o valor da mercadoria (CMV) não muda. Precisa da permissão Financeiro.
+- **Um boleto que paga mais de uma nota** (pediu na segunda, complementou na terça e veio tudo junto): marque as contas das notas, todas do mesmo fornecedor, e clique em "Juntar num boleto só"; confira o valor do boleto inteiro e confirme. Elas viram uma linha só, com "boleto de 2 notas", e as custas entram uma vez só. Para desfazer: "⋯" e "Separar as notas". Se uma das notas já está paga, junte pela tela da nota (Notas → abrir a nota): o boleto inteiro fica como pago.
+- **Conta "Compra conferida" que já foi paga em dinheiro** (pedido sem nota, pago na hora com dinheiro do cofre ou do caixa): na linha dela, "⋯" e "Já foi pago em dinheiro". Abre a lista dos pagamentos em dinheiro de valor parecido perto da data do pedido; clique em "Ligar" no certo e confirme. A conta some das abertas e o pagamento já lançado passa a ser a despesa do pedido. Não use "Pagar" nesse caso: daria a despesa duas vezes. Para desfazer, abra o pedido na Conferência e clique em "Desfazer ligação".
+- **Nova conta**: o botão do alto abre o mesmo painel de Movimentações, já em "Vou pagar". Só aparece para quem tem a permissão Financeiro.
+- "Baixar Excel" gera a planilha com os filtros aplicados.
+
+### Regras e avisos
+- "Desfazer" só vale para o que aquele toque pagou. Se a conta já foi ligada ao extrato do banco, ao caixa ou ao cofre, desfaça por lá.
+- "Já estava paga": outra pessoa deu baixa antes; nada foi pago de novo.
 
 ---
 
