@@ -771,8 +771,8 @@ th:has(> .sr-only) { position: relative; }
 .barra-de-baixo { position: sticky; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 20; }
 body:has(.barra-de-baixo) .botao-ajudante { bottom: 104px; }
 @media (max-width: 767px) { body:has(.barra-de-baixo) .botao-ajudante { bottom: 200px; } }
-/* Em Contas a pagar o canto direito é do "⋯" de cada linha. */
-@media (min-width: 768px) { body:has(.contas-a-pagar) .botao-ajudante { right: auto; left: 94px; } }
+/* Em Contas a pagar e Produtos o canto direito é do botão de cada linha. */
+@media (min-width: 768px) { body:has(:is(.contas-a-pagar, .produtos-tela)) .botao-ajudante { right: auto; left: 94px; } }
 /* Tela baixa (notebook 1280×720): as peças do caixa encolhem para caber. */
 @custom-variant baixa (@media (max-height: 800px) and (min-width: 1024px));
 

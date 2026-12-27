@@ -10,33 +10,37 @@
 6. **Contas a pagar**: ao lançar a nota no financeiro ("Lançar no financeiro", na tela da nota) ela vira conta a pagar. Se o pedido foi conferido sem nota ligada, a própria conferência lança a compra no financeiro. Com nota ligada, a conta a pagar é a da nota (não lança duas vezes).
 7. **CMV**: a contagem da semana seguinte fecha a conta: Estoque inicial + Compras − Estoque final = o que foi consumido.
 
-Ao confirmar a conferência, o preço recebido atualiza o "Preço ref." do produto, que é usado nas próximas cotações e no CMV.
+Ao confirmar a conferência, o preço recebido atualiza o "Último preço" do produto, que é usado nas próximas cotações e no CMV.
 
 ---
 
 ## Produtos (/produtos)
 
 ### Para que serve
-Lista de tudo que o restaurante compra e conta no estoque: unidade, estoque ideal, fardo, fornecedores e preço de referência.
+Lista de tudo que o restaurante compra e conta no estoque: unidade, estoque ideal, fardo, fornecedores e último preço.
 
 ### Como fazer
-- **Cadastrar**: clique em "+ Adicionar", preencha Nome, Categoria, Unidade, "Estoque ideal" e "Fardo (und por fardo)" e clique em "Salvar".
-- **Mudar ideal ou fardo rápido**: digite direto nas colunas "Ideal" e "Fardo" da lista. Salva ao apertar Enter ou Tab (aparece um ✓).
-- **Ligar fornecedores**: clique no botão da coluna "Fornecedores" ("sem fornecedor" ou "2 fornecedores", por exemplo), marque os fornecedores e salve. Marque "Fornecedor exclusivo" se o produto só vem de um (aí ele vai direto pro pedido desse fornecedor, sem cotação). Mesmo sem a caixinha, produto que tem um fornecedor só é tratado igual: pedido direto e fora da cotação dos outros. Para abrir o produto pra mais fornecedores, marque os outros aqui. Editar o produto (nome, estoque, validade) não muda os fornecedores; só trocar a categoria liga os fornecedores da categoria nova, e nunca no produto exclusivo ou de um fornecedor só.
-- **Vários de uma vez**: marque as caixinhas dos produtos. Aparece uma barra para "Vincular ao fornecedor", "Contagem: só “precisa comprar?”", "Contagem: quantidade" e, com exatamente 2 marcados, "Mesclar os 2".
-- **Mesclar**: para o mesmo produto cadastrado duas vezes. Você escolhe qual fica; todo o histórico do outro passa pra ele.
-- "Remover" tira o produto da lista (o histórico fica guardado).
+- **Achar**: digite o nome ou a marca na busca (não precisa de acento) ou escolha a categoria. Os filtros são "Ativos", "Sem fornecedor" e "Desativados".
+- **Cadastrar**: clique em "+ Novo produto", preencha e clique em "Salvar". O cadastro abre ao lado da lista (no celular, por cima) e tem três partes: "Básico", "Contagem" e "Fiscal". "Salvar" grava as três de uma vez.
+- **Mudar um produto**: botão "Editar" na linha. Se você mudou algo e tentar trocar de produto, fechar ou sair da tela, o sistema pergunta antes.
+- **Mudar o ideal rápido**: digite direto na coluna "Ideal". Salva ao apertar Enter ou sair do campo (aparece um ✓). Com o cadastro fechado e a tela larga, a coluna "Fardo" funciona igual e aparece a chave "Exclusivo".
+- **Ligar fornecedores**: clique no botão "3 fornecedores", "sem fornecedor" ou "só desativado" da linha (ou em "Fornecedores", no cadastro), marque e salve. Ligue "Fornecedor exclusivo" se o produto só vem de um (aí ele vai direto pro pedido desse fornecedor, sem cotação). Mesmo sem o exclusivo, produto que tem um fornecedor só é tratado igual: pedido direto e fora da cotação dos outros. Para abrir o produto pra mais fornecedores, marque os outros aqui. Editar o produto (nome, estoque, validade) não muda os fornecedores; só trocar a categoria liga os fornecedores da categoria nova, e nunca no produto exclusivo ou de um fornecedor só.
+- **Vários de uma vez**: marque as caixinhas. Aparece uma barra embaixo com "Ligar a um fornecedor", "Tornar exclusivos", "Como contar" (pedir a quantidade ou só perguntar se precisa comprar) e, com exatamente 2 marcados, "Mesclar os 2".
+- **Mesclar**: para o mesmo produto cadastrado duas vezes. Você escolhe qual fica; todo o histórico do outro passa pra ele. Não dá para desfazer.
+- **Desativar**: no cadastro, botão "Desativar". O produto sai da contagem, das cotações e da lista; o histórico fica. Para voltar: filtro "Desativados" → "Ativar de novo".
+- **Hortifrúti / Feira**: no filtro "Sem fornecedor", o botão "Ligar à Feira" liga de uma vez os produtos que não têm fornecedor nenhum.
 
 ### Campos do cadastro
-- **Estoque ideal**: quanto você quer ter sempre. A sugestão da cotação é ideal − contado.
-- **Fardo**: unidades por fardo. Se preenchido, a sugestão arredonda para fardos inteiros.
-- **Tamanhos da embalagem**: para produto que vem em vários tamanhos (ex.: 1; 1,04; 1,7 kg). Na contagem cada caixa diz o tamanho e o sistema mostra o total real.
-- **"Na contagem, só perguntar se precisa comprar"**: para item difícil de contar. A pessoa responde "precisa" ou "tem". Se precisa, a cotação sugere o estoque ideal (ou um fardo). Esses itens não entram no valor do estoque do CMV.
-- **Validade após manipulação**: dias usados nas etiquetas. **ICMS-ST** e **Dados fiscais**: informados pelo contador.
+- **Estoque ideal** (Básico): quanto você quer ter sempre. A sugestão da cotação é ideal − contado.
+- **Unidades por fardo** (Contagem): se preenchido, a sugestão arredonda para fardos inteiros.
+- **Tamanhos da embalagem** (Contagem): para produto que vem em vários tamanhos (ex.: 1; 1,04; 1,7 kg). Na contagem cada caixa diz o tamanho e o sistema mostra o total real.
+- **"Só perguntar se precisa comprar"** (Contagem): para item difícil de contar. A pessoa responde "precisa" ou "tem". Se precisa, a cotação sugere o estoque ideal (ou um fardo). Esses itens não entram no valor do estoque do CMV.
+- **Validade depois de aberto** (Contagem): dias usados nas etiquetas. **ICMS-ST** e os outros campos de "Fiscal": informados pelo contador.
+- **Números**: use vírgula para quebrado (1,5). "1.250" em unidade, caixa ou pacote é mil duzentos e cinquenta; em kg e L o sistema pede para escrever 1250 ou 1,25.
 
 ### Regras e avisos
-- Produto sem nenhum fornecedor não aparece pra ninguém na cotação.
-- Ao marcar "Excl." num produto que tem 2 ou mais fornecedores, o sistema abre a janela para escolher qual fica.
+- Produto sem nenhum fornecedor ativo não aparece pra ninguém na cotação. "Só desativado" quer dizer que todos os fornecedores dele foram desativados: escolha outro.
+- Ao ligar "Exclusivo" num produto que tem 2 ou mais fornecedores, o sistema abre a janela para escolher qual fica. "Tornar exclusivos", em vários de uma vez, pula esses produtos e avisa quantos.
 - Se os dois produtos mesclados têm unidades diferentes, aparece um aviso: as quantidades antigas passam como se fossem na unidade do que fica. Confira antes.
 
 ---
