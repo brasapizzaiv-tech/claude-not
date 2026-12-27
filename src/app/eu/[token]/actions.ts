@@ -41,11 +41,12 @@ export async function definirPin(token: string, pinRaw: string) {
   const pin = soDigitos(pinRaw);
   if (pin.length !== 4) return { ok: false, erro: "O PIN precisa ter 4 números." };
   const supabase = await createClient();
-  const { data } = await supabase.rpc("colaborador_definir_pin", {
+  const { data, error } = await supabase.rpc("colaborador_definir_pin", {
     p_token: token,
     p_pin: pin,
   });
-  if (!data?.ok) return { ok: false, erro: "Não foi possível definir o PIN." };
+  if (error) return { ok: false, erro: "Não deu para salvar agora. Confira a internet e tente de novo." };
+  if (!data?.ok) return { ok: false, erro: "Você já tem um PIN. Feche o app, abra de novo e entre com ele." };
   await gravarCookie(token, pin);
   return { ok: true };
 }
@@ -135,14 +136,16 @@ export async function entrarPin(token: string, pinRaw: string) {
   const pin = soDigitos(pinRaw);
   if (pin.length !== 4) return { ok: false, erro: "Digite os 4 números." };
   const supabase = await createClient();
-  const { data } = await supabase.rpc("colaborador_home", {
+  const { data, error } = await supabase.rpc("colaborador_home", {
     p_token: token,
     p_pin: pin,
   });
+  // Banco ou internet fora não é PIN errado: a tela guarda o que foi digitado.
+  if (error) return { ok: false, rede: true, erro: "Não deu para conferir agora. Confira a internet e tente de novo." };
   if (!data || data.erro) {
     // 5 erros seguidos travam por 15 min (migration 0278, auditoria SEC-05).
     if (await pinTravado(token)) return { ok: false, erro: "Muitas tentativas erradas. Espere 15 minutos e tente de novo." };
-    return { ok: false, erro: "PIN incorreto." };
+    return { ok: false, erro: "PIN incorreto. Digite de novo." };
   }
   await gravarCookie(token, pin);
   return { ok: true };

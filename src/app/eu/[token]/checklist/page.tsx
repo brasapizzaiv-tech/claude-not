@@ -1,11 +1,20 @@
 import Link from "next/link";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { adminDaEmpresa } from "@/lib/supabase/admin-empresa";
 import * as core from "@/lib/checklists-core";
 import { colabChecklist } from "./actions";
-import { ChecklistApp, type ListaApp } from "./checklist-app";
+import { ChecklistApp } from "./checklist-app";
+import { TentarDeNovo } from "../tentar-de-novo";
 
 export const metadata = { title: "Checklists" };
 export const dynamic = "force-dynamic";
+
+async function lerListas(empresa: string, setores: string[], dia: string) {
+  let falhou = false;
+  const db = adminDaEmpresa(empresa, createAdminClient(() => { falhou = true; }));
+  const listas = await core.listasDoDia(db, setores, dia);
+  return { listas, falhou };
+}
 
 // Checklists do dia pelo app da equipe. Só abre pra quem tem setor atribuído e
 // entrou com o PIN — conferido no servidor, aqui e em cada ação.
@@ -13,10 +22,10 @@ export default async function ChecklistColabPage({
   params, searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ dia?: string }>;
+  searchParams: Promise<{ dia?: string; lista?: string }>;
 }) {
   const { token } = await params;
-  const { dia: diaParam = "" } = await searchParams;
+  const { dia: diaParam = "", lista = "" } = await searchParams;
   const colab = await colabChecklist(token);
 
   if (!colab) {
@@ -29,33 +38,7 @@ export default async function ChecklistColabPage({
   }
 
   const dia = core.diaValido(diaParam) ? diaParam : core.hojeSP();
-  const db = adminDaEmpresa(colab.empresa);
-  const [setores, modelos] = await Promise.all([core.listarSetores(db), core.listarModelos(db)]);
-
-  // Só os setores da pessoa, só o que vale no dia.
-  const meus = modelos.filter((m) => colab.setores.includes(m.setor_id) && core.valeNoDia(m, dia));
-  const itens = await core.listarItens(db, meus.map((m) => m.id));
-  const execs = await core.execucoesDoDia(db, dia);
-  const respostas = await core.respostasDe(db, execs.map((e) => e.id));
-
-  const nomeSetor = new Map(setores.map((s) => [s.id, s.nome]));
-  const corSetor = new Map(setores.map((s) => [s.id, s.cor]));
-  const listas: ListaApp[] = meus
-    .map((m) => {
-      const exec = execs.find((e) => e.modelo_id === m.id) ?? null;
-      const meusItens = itens.filter((i) => i.modelo_id === m.id);
-      const minhasResp = exec ? respostas.filter((r) => r.execucao_id === exec.id) : [];
-      return {
-        modelo: m,
-        setor: nomeSetor.get(m.setor_id) ?? "—",
-        cor: corSetor.get(m.setor_id) ?? null,
-        itens: meusItens,
-        execucao: exec,
-        respostas: minhasResp,
-        situacao: core.situacao(meusItens, minhasResp, exec),
-      };
-    })
-    .sort((a, b) => core.MOMENTOS.indexOf(a.modelo.momento) - core.MOMENTOS.indexOf(b.modelo.momento) || a.setor.localeCompare(b.setor));
+  const { listas, falhou } = await lerListas(colab.empresa, colab.setores, dia);
 
   return (
     <div className="mx-auto min-h-screen max-w-md bg-superficie-suave p-4 pb-24">
@@ -63,7 +46,11 @@ export default async function ChecklistColabPage({
         <Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>
         <span className="text-xs text-texto-fraco">{colab.nome.split(" ")[0]}</span>
       </div>
-      <ChecklistApp token={token} dia={dia} listas={listas} momentoAgora={core.momentoAgora()} />
+      {/* Sem isto, a internet caindo aparecia como "Nenhuma lista pra hoje". */}
+      {falhou && <TentarDeNovo className="mt-3">Não consegui ler tudo agora. Pode faltar lista ou marcação aqui.</TentarDeNovo>}
+      {(!falhou || listas.length > 0) && (
+        <ChecklistApp token={token} dia={dia} listas={listas} momentoAgora={core.momentoAgora()} abrir={listas.some((l) => l.modelo.id === lista) ? lista : null} />
+      )}
     </div>
   );
 }

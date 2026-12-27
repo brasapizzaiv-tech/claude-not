@@ -28,7 +28,7 @@ export default function EuLayout({ children }: { children: React.ReactNode }) {
       <Dialogos />
       <SemZoom />
       {/* Sem isto o topo da tela ficava por baixo do relógio e da bateria no app do iPhone. */}
-      <div style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+      <div className="min-h-dvh bg-painel-fundo" style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
         {children}
       </div>
     </>

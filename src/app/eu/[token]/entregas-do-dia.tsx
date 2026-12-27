@@ -4,10 +4,10 @@ import { TelaCheia } from "@/components/janela";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
-import { Icone } from "@/components/icone";
 import { dataBR } from "@/lib/format";
 import { adiarEntregasColab, responderEntregaColab } from "./actions";
 import { PedidoCard, type PedidoColab } from "./pedidos";
+import { BLOCO, TextoBloco } from "./pecas";
 
 // ENTREGAS ESPERADAS — UMA TELA SÓ (migration 0336, 01/12/2026)
 //
@@ -29,6 +29,7 @@ export function EntregasDoDia({
   hoje,
   cobrarIds,
   obrigar,
+  forma,
 }: {
   token: string;
   pedidos: PedidoColab[];
@@ -36,6 +37,9 @@ export function EntregasDoDia({
   hoje: string;
   cobrarIds: string[];
   obrigar: boolean;
+  /** "tarefa" = cartão em "Para fazer agora" (tem entrega pra hoje);
+   *  "bloco" = quadradinho em "Trabalho" (só tem coisa a caminho). */
+  forma: "tarefa" | "bloco";
 }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
@@ -65,28 +69,27 @@ export function EntregasDoDia({
     router.refresh();
   }
 
-  // Cartão na tela inicial (fora da hora de cobrar, ou nada pra cobrar).
+  // Na tela inicial (fora da hora de cobrar, ou nada pra cobrar).
   if (!obrigatoria && !aberto) {
+    const naoVieram = avisados.length > 0 ? ` · ${avisados.length} não ${avisados.length === 1 ? "veio" : "vieram"}` : "";
+    if (forma === "bloco") {
+      return (
+        <button type="button" onClick={() => setAberto(true)} className={BLOCO}>
+          <TextoBloco titulo="Entregas" texto={`${aCaminho.length} a caminho${naoVieram}`} />
+        </button>
+      );
+    }
     return (
-      <button
-        type="button"
-        onClick={() => setAberto(true)}
-        className="cartao mb-3 flex min-h-[64px] w-full items-center justify-between gap-3 p-4 text-left font-semibold text-texto transition hover:bg-superficie-suave"
-      >
-        <span className="inline-flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-controle bg-destaque text-texto-marca-pilula">
-            <Icone nome="caminhao" tamanho={18} />
-          </span>
-          Entregas esperadas
-        </span>
-        {paraHoje.length > 0 ? (
-          <span className={`pilula ${atrasados > 0 ? "pilula-urgente" : ""}`}>
-            {paraHoje.length} pra hoje{atrasados > 0 ? ` · ${atrasados} atrasada${atrasados > 1 ? "s" : ""}` : ""}
-          </span>
-        ) : (
-          <span className="text-xs font-normal text-texto-suave">{pend.length} a caminho →</span>
-        )}
-      </button>
+      <div className="cartao flex items-center gap-3 p-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-bold leading-snug text-texto">{paraHoje.length === 1 ? "Entrega para conferir" : "Entregas para conferir"}</p>
+          <p className={`mt-0.5 text-sm ${atrasados > 0 ? "font-semibold text-urgente-texto" : "text-texto-suave"}`}>
+            {paraHoje.length - atrasados > 0 ? `${paraHoje.length - atrasados} para hoje` : ""}
+            {atrasados > 0 ? `${paraHoje.length > atrasados ? " · " : ""}${atrasados} ${atrasados === 1 ? "atrasada" : "atrasadas"}` : ""}
+          </p>
+        </div>
+        <button type="button" onClick={() => setAberto(true)} className="btn-principal shrink-0">Conferir</button>
+      </div>
     );
   }
 

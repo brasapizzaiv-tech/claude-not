@@ -9,6 +9,7 @@ import {
   removerItemColab,
 } from "./actions";
 import { dataBR } from "@/lib/format";
+import { separarPedidos } from "@/lib/app-equipe-tela";
 import { Combobox } from "@/components/combobox";
 
 export type ItemPed = {
@@ -51,32 +52,19 @@ export function PedidosColab({
   produtos: { id: string; nome: string }[];
 }) {
   const [aba, setAba] = useState<"pendentes" | "antigos" | "conferidos">("pendentes");
-  if (pedidos.length === 0) return null;
-
-  // Idade em dias contando da entrega prevista (ou da data do pedido). Mais de
-  // 7 dias sem conferir vai pra aba "Antigos" (o banco já corta os com +10 dias).
-  const hojeMs = new Date().getTime();
-  const idade = (p: PedidoColab) => {
-    const [y, m, d] = (p.entrega ?? p.prazo_entrega ?? p.data).split("-").map(Number);
-    return Math.floor((hojeMs - Date.UTC(y, m - 1, d)) / 86400000);
-  };
-  const pendentes = pedidos.filter((p) => !p.conf_em && idade(p) <= 7);
-  const antigos = pedidos.filter((p) => !p.conf_em && idade(p) > 7);
-  const conferidos = pedidos.filter((p) => p.conf_em);
+  // Mais de 7 dias sem conferir vai pra aba "Antigos" (o banco já corta os com +10 dias).
+  const { pendentes, antigos, conferidos } = separarPedidos(pedidos, new Date().getTime());
   const lista = aba === "pendentes" ? pendentes : aba === "antigos" ? antigos : conferidos;
 
   const tab = (ativo: boolean) =>
-    `flex-1 rounded-controle px-3 py-2 text-sm font-medium transition ${
+    `min-h-11 flex-1 rounded-controle px-3 py-2 text-sm font-medium transition ${
       ativo
         ? "bg-orange-500 text-marca-sobre-primaria"
         : "bg-superficie-suave text-texto-suave hover:bg-superficie-suave  "
     }`;
 
   return (
-    <div className="mt-5">
-      <div className="mb-3 flex items-center justify-center gap-2 text-sm font-semibold text-texto-suave">
-        <Icone nome="pacote" tamanho={16} className="mr-1.5" /> Pedidos
-      </div>
+    <div>
       <div className="mb-3 flex gap-2">
         <button onClick={() => setAba("pendentes")} className={tab(aba === "pendentes")}>
           A conferir{pendentes.length > 0 ? ` (${pendentes.length})` : ""}

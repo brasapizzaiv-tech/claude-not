@@ -89,7 +89,7 @@ export function AvisosCelular({ token }: { token: string }) {
 
   if (estado === "pedir" || estado === "erro") {
     return (
-      <div className="mb-3 cartao bg-superficie-suave p-3">
+      <div className="cartao p-4">
         <p className="flex items-center gap-1.5 text-sm font-semibold text-texto"><Icone nome="campainha" tamanho={15} /> Avisos no celular</p>
         <p className="mt-1 text-xs text-texto-suave">Receba lembretes, resposta de folga, pedidos pra conferir e o pagamento da semana, mesmo com o app fechado.</p>
         <button type="button" onClick={ativar} disabled={proc} className="btn-principal mt-2 w-full">
@@ -100,7 +100,7 @@ export function AvisosCelular({ token }: { token: string }) {
     );
   }
   if (estado === "negado") {
-    return <p className="mb-3 text-center text-xs text-texto-fraco">Avisos desligados. Pra ligar: Configurações do celular → Apps → Motelli Equipe → Notificações.</p>;
+    return <p className="text-center text-xs text-texto-fraco">Avisos desligados. Pra ligar: Configurações do celular → Apps → Motelli Equipe → Notificações.</p>;
   }
   return null;
 }

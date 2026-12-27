@@ -15,8 +15,7 @@ function diasAtras(dia: string, n: number): string {
 
 export type LembreteDoApp = { lembrete: Lembrete; dia: string; confirmado: boolean; atrasado: boolean; confirmadoEm: string | null };
 
-export async function lembretesDoColaborador(colaboradorId: string): Promise<LembreteDoApp[]> {
-  const admin = createAdminClient();
+export async function lembretesDoColaborador(colaboradorId: string, admin = createAdminClient()): Promise<LembreteDoApp[]> {
   const { data: colab } = await admin.from("colaboradores").select("id, empresa_id, checklist_setores, ativo").eq("id", colaboradorId).maybeSingle();
   if (!colab || !colab.ativo) return [];
   const hoje = hojeSP();

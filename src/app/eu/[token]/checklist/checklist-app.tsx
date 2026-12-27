@@ -1,21 +1,18 @@
 "use client";
 import { Icone } from "@/components/icone";
 import { numeroBR } from "@/lib/format";
+import { fraseDoQueFalta } from "@/lib/app-equipe-tela";
 
 // Checklists no celular, na correria: letra grande, alvo de toque generoso,
 // salva a cada marcação e guarda o que não subiu quando a internet cai.
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ROTULO_MOMENTO, itemRespondido, porSecao, type Execucao, type Modelo, type ModeloItem,
-  type Momento, type Resposta, type Situacao,
+  ROTULO_MOMENTO, itemRespondido, porSecao, type ListaDoDia, type Momento, type Resposta,
 } from "@/lib/checklists-core";
 import { abrirListaApp, concluirListaApp, enviarFotoApp, salvarRespostaApp } from "./actions";
 
-export type ListaApp = {
-  modelo: Modelo; setor: string; cor: string | null;
-  itens: ModeloItem[]; execucao: Execucao | null; respostas: Resposta[]; situacao: Situacao;
-};
+type ListaApp = ListaDoDia;
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 
@@ -52,12 +49,14 @@ async function comprimir(file: File): Promise<File> {
 }
 
 export function ChecklistApp({
-  token, dia, listas, momentoAgora,
+  token, dia, listas, momentoAgora, abrir,
 }: {
   token: string; dia: string; listas: ListaApp[]; momentoAgora: Momento;
+  /** Lista que já entra aberta (o "Continuar" da tela inicial). */
+  abrir: string | null;
 }) {
   const router = useRouter();
-  const [aberta, setAberta] = useState<string | null>(null);
+  const [aberta, setAberta] = useState<string | null>(abrir);
   const [msg, setMsg] = useState<string | null>(null);
   const [pendentes, setPendentes] = useState(0);
   const [online, setOnline] = useState(true);
@@ -148,6 +147,9 @@ export function ChecklistApp({
                   <span className="min-w-0">
                     <span className="block text-base font-bold text-texto">{l.modelo.nome}</span>
                     <span className="block text-xs" style={{ color: l.cor ?? undefined }}>{l.setor}</span>
+                    {l.situacao.feitos > 0 && !l.situacao.concluida && (
+                      <span className="mt-0.5 block text-xs text-texto-suave">{fraseDoQueFalta(l.faltam, 2)}</span>
+                    )}
                     {l.execucao && !l.situacao.concluida && (
                       <span className="mt-0.5 block text-xs text-aviso-texto">
                         {l.execucao.iniciado_nome ?? "alguém"} começou às {hora(l.execucao.iniciado_em)}
@@ -202,6 +204,9 @@ function ExecutarLista({
   });
   const [subindo, setSubindo] = useState<string | null>(null);
   const [concluida, setConcluida] = useState(lista.situacao.concluida);
+  // Os itens que faltavam quando a pessoa tocou em "Ver só o que falta". A lista
+  // fica parada: o item marcado agora não some debaixo do dedo.
+  const [soFaltam, setSoFaltam] = useState<Set<string> | null>(null);
   const abrindo = useRef(false);
 
   // Abre a execução do dia ao entrar (ou reaproveita a de quem já começou).
@@ -256,7 +261,9 @@ function ExecutarLista({
   const itensOk = lista.itens.filter((i) =>
     itemRespondido(i, { item_id: i.id, feito: !!resp[i.id]?.feito, valor: resp[i.id]?.valor ?? null, texto: resp[i.id]?.texto ?? null, foto_url: resp[i.id]?.foto_url ?? null } as Resposta),
   );
-  const faltamObrig = lista.itens.filter((i) => i.obrigatorio && !itensOk.includes(i));
+  const faltam = lista.itens.filter((i) => !itensOk.includes(i));
+  const faltamObrig = faltam.filter((i) => i.obrigatorio);
+  const mostrados = soFaltam ? lista.itens.filter((i) => soFaltam.has(i.id)) : lista.itens;
 
   function concluir() {
     if (!execucaoId) return;
@@ -282,8 +289,22 @@ function ExecutarLista({
       {msg && <Aviso tipo="msg">{msg}</Aviso>}
       {concluida && <Aviso tipo="msg">Lista concluída. As marcações ficam travadas.</Aviso>}
 
+      {!concluida && (itensOk.length > 0 || soFaltam) && (
+        <div className="cartao mb-3 flex items-center gap-3 p-3">
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-bold text-texto">{itensOk.length} de {lista.itens.length} feitos</p>
+            <p className="text-texto-suave">{fraseDoQueFalta(faltam)}</p>
+          </div>
+          {(faltam.length > 0 || soFaltam) && (
+            <button type="button" onClick={() => setSoFaltam(soFaltam ? null : new Set(faltam.map((i) => i.id)))} className="btn-mini shrink-0">
+              {soFaltam ? "Ver tudo" : "Só o que falta"}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="space-y-2">
-        {porSecao(lista.itens).map((grupo, gi) => (
+        {porSecao(mostrados).map((grupo, gi) => (
           <div key={gi} className="space-y-2">
             {grupo.secao && (
               <p className="mt-3 text-xs font-bold text-orange-600">{grupo.secao}</p>

@@ -174,6 +174,35 @@ export function itemRespondido(i: ModeloItem, r: Resposta | undefined): boolean 
   return r.feito;
 }
 
+// As listas de um dia pros setores de uma pessoa, já com a situação de cada uma.
+// A tela inicial do app da equipe e a tela dos checklists montam por aqui.
+export type ListaDoDia = {
+  modelo: Modelo; setor: string; cor: string | null;
+  itens: ModeloItem[]; execucao: Execucao | null; respostas: Resposta[]; situacao: Situacao;
+  /** O que ainda não foi respondido, na ordem da lista. */
+  faltam: ModeloItem[];
+};
+export async function listasDoDia(db: Db, setoresDaPessoa: string[], dia: string): Promise<ListaDoDia[]> {
+  const [setores, modelos, execs] = await Promise.all([listarSetores(db), listarModelos(db), execucoesDoDia(db, dia)]);
+  // Só os setores da pessoa, só o que vale no dia.
+  const meus = modelos.filter((m) => setoresDaPessoa.includes(m.setor_id) && valeNoDia(m, dia));
+  const minhasExecs = execs.filter((e) => meus.some((m) => m.id === e.modelo_id));
+  const [itens, respostas] = await Promise.all([listarItens(db, meus.map((m) => m.id)), respostasDe(db, minhasExecs.map((e) => e.id))]);
+  const porSetor = new Map(setores.map((s) => [s.id, s]));
+  return meus
+    .map((m) => {
+      const execucao = minhasExecs.find((e) => e.modelo_id === m.id) ?? null;
+      const meusItens = itens.filter((i) => i.modelo_id === m.id);
+      const minhasResp = execucao ? respostas.filter((r) => r.execucao_id === execucao.id) : [];
+      return {
+        modelo: m, setor: porSetor.get(m.setor_id)?.nome ?? "—", cor: porSetor.get(m.setor_id)?.cor ?? null,
+        itens: meusItens, execucao, respostas: minhasResp, situacao: situacao(meusItens, minhasResp, execucao),
+        faltam: meusItens.filter((i) => !itemRespondido(i, minhasResp.find((r) => r.item_id === i.id))),
+      };
+    })
+    .sort((a, b) => MOMENTOS.indexOf(a.modelo.momento) - MOMENTOS.indexOf(b.modelo.momento) || a.setor.localeCompare(b.setor));
+}
+
 // ---------- execução ----------
 // Abre (ou devolve) a execução do modelo no dia. A chave única modelo+dia é o
 // que impede duas pessoas criarem listas paralelas.
