@@ -337,7 +337,7 @@ export function ColaboradoresClient({ rows, setoresChecklist = [], horarios = []
 
   return (
     <div className="pagina">
-      <div className="mb-6 flex items-center justify-between gap-3">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="titulo-pagina">Colaboradores</h1>
           <p className="mt-1 text-texto-suave">
@@ -349,7 +349,7 @@ export function ColaboradoresClient({ rows, setoresChecklist = [], horarios = []
             )}.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input aria-label="Buscar"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}

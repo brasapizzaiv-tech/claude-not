@@ -615,9 +615,9 @@ function BlocoItens({
           {escolhidos.map((nome, i) => (
             <li
               key={nome}
-              className="flex items-center gap-2 rounded-controle bg-superficie-suave px-2.5 py-1.5 text-sm text-texto"
+              className="flex flex-wrap items-center gap-2 rounded-controle bg-superficie-suave px-2.5 py-1.5 text-sm text-texto sm:flex-nowrap"
             >
-              <span className={`flex-1 ${tvSite?.fora.includes(nome) ? "text-texto-fraco" : ""}`}>{nome}</span>
+              <span className={`min-w-0 flex-1 basis-full sm:basis-0 ${tvSite?.fora.includes(nome) ? "text-texto-fraco" : ""}`}>{nome}</span>
               {tvSite && (() => {
                 const on = !tvSite.fora.includes(nome);
                 return (

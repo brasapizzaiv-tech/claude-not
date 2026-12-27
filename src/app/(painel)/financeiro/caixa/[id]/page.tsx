@@ -101,7 +101,7 @@ export default async function FechamentoRelatorio({
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,340px)_1fr]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,340px)_1fr] [&>*]:min-w-0">
         {/* Detalhes do caixa */}
         <div className="cartao p-4">
           <h2 className="mb-1 font-semibold text-texto">

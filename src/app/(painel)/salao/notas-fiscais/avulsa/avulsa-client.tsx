@@ -198,7 +198,7 @@ export function AvulsaClient({ itens, perfis, producao, podeTeste, formasCaixa }
   }
 
   return (
-    <div className="mt-5 grid items-start gap-4 xl:grid-cols-2">
+    <div className="mt-5 grid items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
       {/* No computador: 1 e 3 à esquerda, 2 e 4 à direita (sem buraco embaixo do tipo de nota); no celular segue 1-2-3-4. */}
       {/* 1. tipo */}
       <section className="cartao p-5 xl:col-start-1 xl:row-start-1">

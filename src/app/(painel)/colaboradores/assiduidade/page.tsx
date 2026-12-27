@@ -72,7 +72,7 @@ export default async function AssiduidadePage({ searchParams }: { searchParams: 
       {!cfg.ativo && <p className="mb-4 rounded-controle bg-aviso-fundo px-3 py-2 text-sm text-aviso-texto">O prêmio está desligado nas regras abaixo.</p>}
 
       {/* Mês e trimestre lado a lado em tela larga: tudo à vista sem rolar. */}
-      <div className="mb-6 grid items-start gap-6 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="mb-6 grid items-start gap-6 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] [&>*]:min-w-0">
       <section className="overflow-x-auto rounded-cartao bg-painel-cartao">
         <table className="w-full min-w-[640px] text-sm">
           <thead className="rotulo text-left">

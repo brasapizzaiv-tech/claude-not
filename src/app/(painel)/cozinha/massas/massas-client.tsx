@@ -103,7 +103,7 @@ export function MassasClient({ linhas }: { linhas: LinhaMassa[] }) {
   }
 
   return (
-    <div className="mt-5 grid gap-5 lg:grid-cols-2">
+    <div className="mt-5 grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
       <Grupo grupo="massa" linhas={linhas.filter((l) => l.grupo === "massa")} rodar={rodar} />
       <Grupo grupo="molho" linhas={linhas.filter((l) => l.grupo === "molho")} rodar={rodar} />
     </div>

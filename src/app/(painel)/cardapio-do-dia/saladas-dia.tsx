@@ -73,7 +73,7 @@ export function SaladasDoDia({ dia, dow, base, marcadas, padrao }: { dia: string
   }
 
   const chip = (on: boolean) =>
-    `filtro ${on ? "filtro-ativo" : ""}`;
+    `filtro max-w-full whitespace-normal ${on ? "filtro-ativo" : ""}`;
 
   return (
     <div>

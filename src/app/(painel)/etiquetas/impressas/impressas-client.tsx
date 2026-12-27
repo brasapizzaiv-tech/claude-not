@@ -19,8 +19,7 @@ export type EtImp = {
   unidade: string | null;
 };
 
-const input =
-  "campo";
+const input = "campo min-w-0 max-w-full";
 
 const horaSP = (iso: string) => Number(new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }).slice(0, 2));
 const fmt = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -81,12 +80,12 @@ export function ImpressasClient({ rows, periodo, ini, fim }: { rows: EtImp[]; pe
           <span className="ml-auto text-lg font-bold text-orange-600">{lista.length} etiquetas</span>
         </div>
         {/* Gráfico por hora */}
-        <div className="flex h-36 items-end gap-1">
+        <div className="flex h-36 items-end gap-px sm:gap-1">
           {porHora.map((n, h) => (
-            <div key={h} className="flex flex-1 flex-col items-center justify-end gap-1" title={`${h}h: ${n}`}>
+            <div key={h} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${h}h: ${n}`}>
               {n > 0 && <span className="text-mini text-texto-suave">{n}</span>}
               <div className="w-full rounded-t bg-primaria" style={{ height: `${(n / max) * 100}%`, minHeight: n > 0 ? 3 : 0 }} />
-              <span className="text-mini text-texto-fraco">{h}</span>
+              <span className={`text-mini text-texto-fraco ${h % 3 ? "invisible sm:visible" : ""}`}>{h}</span>
             </div>
           ))}
         </div>
@@ -96,7 +95,7 @@ export function ImpressasClient({ rows, periodo, ini, fim }: { rows: EtImp[]; pe
               <button
                 key={nome}
                 onClick={() => setUsuario(usuario === nome ? "" : nome)}
-                aria-pressed={usuario === nome} className="filtro"
+                aria-pressed={usuario === nome} className="filtro max-w-full whitespace-normal"
               >
                 {nome} <span className="filtro-contador">{n}</span>
               </button>

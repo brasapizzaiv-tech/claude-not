@@ -531,7 +531,7 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
           <span className="sr-only">Buscar pedido, cliente ou telefone</span>
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pedido, cliente, telefone…" className="h-full min-w-0 flex-1 bg-transparent text-[14.5px] text-texto placeholder:text-texto-fraco" />
         </label>
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5 md:shrink-0">
           <button
             type="button"
             onClick={alternarSom}

@@ -390,13 +390,14 @@ export function NovoPedido({
   return (
     // Altura da tela menos a fileira de abas do Delivery (~70px, Etapa 3 dos
     // menus): o "Criar pedido" continua à vista sem rolar a página.
-    <div className="flex h-[calc(100dvh-5rem)] gap-3 p-3 pt-2">
+    // No celular não cabe lado a lado: o cardápio fica em cima e o pedido embaixo.
+    <div className="flex flex-col gap-3 p-3 pt-2 md:h-[calc(100dvh-5rem)] md:flex-row">
       {/* Cardápio */}
-      <div className="flex flex-1 flex-col overflow-hidden rounded-cartao bg-painel-cartao">
-        <div className="flex items-center gap-2 border-b border-borda p-3">
+      <div className="flex min-w-0 flex-col overflow-hidden rounded-cartao bg-painel-cartao md:flex-1">
+        <div className="flex flex-wrap items-center gap-2 border-b border-borda p-3">
           <Link href={editar ? `/delivery/${editar.id}` : "/delivery"} className="btn-mini">← Voltar</Link>
           <h1 className="text-lg font-bold">{editar ? `Editar pedido nº ${editar.numero ?? "—"}` : "Novo pedido"}</h1>
-          <input aria-label="Buscar produto" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar produto..." className="campo ml-auto w-64" />
+          <input aria-label="Buscar produto" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar produto..." className="campo w-full md:ml-auto md:w-64" />
         </div>
         {!busca && (
           <div className="flex flex-wrap gap-1.5 border-b border-borda p-2">
@@ -408,7 +409,7 @@ export function NovoPedido({
             ))}
           </div>
         )}
-        <div className="grid flex-1 grid-cols-2 content-start gap-2 overflow-y-auto p-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid max-h-[50dvh] grid-cols-2 content-start gap-2 overflow-y-auto p-3 sm:grid-cols-3 md:max-h-none md:flex-1 lg:grid-cols-4">
           {visiveis.map((i) => (
             <button key={i.id} onClick={() => clicarItem(i)} className="flex min-h-[72px] flex-col justify-between cartao p-2.5 text-left hover:bg-superficie-suave">
               <span className="text-sm font-medium leading-tight">{i.nome}{comComplSet.has(i.id) && <Icone nome="ajustes" tamanho={12} className="ml-1 text-texto-fraco" />}</span>
@@ -420,7 +421,7 @@ export function NovoPedido({
       </div>
 
       {/* Pedido / cliente / pagamento */}
-      <div className="flex w-96 shrink-0 flex-col overflow-hidden rounded-cartao bg-painel-cartao">
+      <div className="flex w-full flex-col overflow-hidden md:w-96 md:shrink-0 rounded-cartao bg-painel-cartao">
         <div className="flex-1 space-y-3 overflow-y-auto p-3">
           {/* Cliente */}
           <div className="relative">

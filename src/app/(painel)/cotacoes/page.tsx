@@ -37,11 +37,11 @@ export default async function CotacoesPage() {
             Escolha o que comprar e peça preço aos fornecedores.
           </p>
         </div>
-        <form action={criarCotacao} className="flex flex-wrap items-center gap-2">
+        <form action={criarCotacao} className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <select
             name="contagem_id"
             defaultValue=""
-            className="campo"
+            className="campo min-w-0 max-w-full"
           >
             <option value="">Sem contagem (usar só o ideal)</option>
             {contagens.map((c) => (
