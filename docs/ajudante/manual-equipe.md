@@ -405,7 +405,9 @@ Enquanto não decidir, a data fica "Ainda não decidido" e as telas mostram "a d
 ### Como a pessoa entra
 - Cada pessoa tem um **link pessoal**, único. Sem link, aparece "Gerar link" em Colaboradores.
 - Ela instala o app da equipe (Android ou iPhone) e entra com o **código de 6 números** ou lendo o **QR** ("Ler QR code"). O código vale **uma vez e por 7 dias**. Sem instalar, usa o link no navegador.
-- Na primeira entrada ela cria um **PIN de 4 números** só dela ("Criar meu PIN"); depois entra com "Digite seu PIN".
+- Na primeira entrada ela cria um **PIN de 4 números** só dela e repete o mesmo PIN embaixo. Depois, entra com ele. O PIN fica escondido (o botão "Mostrar" deixa ver) e entra sozinho no quarto número, sem apertar botão.
+- "PIN incorreto. Digite de novo.": o número não confere. Depois de 5 erros seguidos o app trava por 15 minutos.
+- "Não deu para conferir agora. Confira a internet e tente de novo.": é a internet, não o PIN. O que ela digitou continua lá: toque em "Tentar de novo".
 
 ### O que o escritório faz (em Colaboradores)
 - **"Enviar app"**: mostra um cartão por pessoa com "Copiar link", "WhatsApp" e o código/QR.
@@ -414,16 +416,31 @@ Enquanto não decidir, a data fica "Ainda não decidido" e as telas mostram "a d
 - **"zerar PIN"**: quando a pessoa esqueceu o PIN. Ela sai de todos os celulares e cria um PIN novo na próxima vez. A linha mostra "PIN definido" ou "sem PIN".
 - Desligar a pessoa corta o acesso ao app na hora.
 
+### Como é a tela inicial do app
+Em cima ficam o dia e "Oi, (nome)". Embaixo, até três partes, e cada uma só aparece para quem tem algo nela:
+- **"Para fazer agora"**: o que está esperando a pessoa. Checklist (com "20 de 24 feitos", o nome do que falta e "Continuar", que abre direto na lista), contagem ("Contar"), entrega prevista para hoje ou atrasada ("Conferir"), lembrete ("Feito" ou "Visto"), ponto e documento para assinar ("Assinar"). Sem nada pendente aparece "Tudo em dia". Lembretes já confirmados no dia ficam recolhidos numa linha embaixo.
+- **"Trabalho"**: os atalhos das caixinhas marcadas no cadastro.
+- **"Meu espaço"**: as coisas da própria pessoa (ponto, folgas, pagamentos, documentos, compras). Quem não tem caixinha nenhuma vê só esta parte.
+- "Não consegui ler tudo agora. Pode faltar coisa nesta tela.": a internet falhou no meio. Toque em "Tentar de novo".
+
+### "Modo garçom" não abre
+O app diz o motivo:
+- **"O modo garçom não está liberado para você"**: marque a caixinha "Garçom" da pessoa em Colaboradores.
+- **Pede o PIN**: neste celular ela ainda não entrou, ou saiu. É só digitar o PIN, que o garçom abre em seguida.
+- **"Seu acesso de garçom terminou"**: era um acesso só daquela noite. O caixa gera um link novo.
+- **"O modo garçom não está ligado nesta empresa"**: a empresa não tem o módulo.
+- **"Este celular está no sistema com o usuário (nome), que não tem o app do garçom liberado"**: o celular está logado no sistema com outro usuário. Abra pelo app da equipe ou libere o garçom nesse usuário.
+
 ### O que aparece no app (pelas caixinhas do cadastro)
-- **Faz contagem de estoque**: contagens e a lista de entregas esperadas no app (Chegou / Não veio).
-- **Cobrar as entregas no app** (logo abaixo): desmarcado, a lista não abre sozinha pra pessoa (ela ainda vê e confere pelo cartão "Entregas esperadas") e ela não recebe o aviso "Chega hoje" no celular.
-- **Faz etiquetas**: etiquetas e "Vencimentos das etiquetas".
+- **Faz contagem de estoque**: contagens, a lista de entregas esperadas (Chegou / Não veio) e "Pedidos" (a conferir, antigos e conferidos).
+- **Cobrar as entregas no app** (logo abaixo): desmarcado, a lista não abre sozinha pra pessoa (ela ainda vê e confere pelo cartão "Entregas para conferir" ou, se ainda não é o dia, pelo quadro "Entregas") e ela não recebe o aviso "Chega hoje" no celular.
+- **Faz etiquetas**: "Nova etiqueta", "Dar baixa" e "Vencimentos".
 - **Contas a pagar** (gerencial): ver boletos e dar baixa.
 - **Garçom**: "Modo garçom" (mesas, pedidos e conta; o passo a passo está em "App do garçom", no manual do salão) e "Rodízio" (pedir pizza pra mesa; com massas cadastradas, também "Massa": uma massa + um molho, ou "Sem molho").
 - **Editar cardápio do dia**: "Cardápio do dia" (buffet, saladas, marmitas).
 - **Cofre**: ver saldo, guardar dinheiro e pagar contas.
-- **Recepção**: "Reservas de hoje" (marcar quem chegou e a mesa).
-- **Setores de checklist marcados**: "Checklists".
-- **Entra na escala de folgas**: "Minhas folgas".
+- **Recepção**: "Reservas" (as de hoje: marcar quem chegou e a mesa).
+- **Setores de checklist marcados**: "Checklists". Na lista aberta, "Só o que falta" esconde o que já foi feito, e "Ver tudo" volta.
+- **Entra na escala de folgas**: "Folgas" (tem "← Voltar" para o app).
 - **Bate ponto no relógio**: "Meu ponto" (batidas, horas e assinatura do mês fechado).
-- Para todos: "Meus pagamentos", "Minhas compras", "Compra ou manutenção", "Meus documentos" e os lembretes do dia.
+- Para todos: "Pagamentos" e "Compra ou manutenção", e os lembretes do dia. "Minhas compras" (com o valor em aberto) e "Documentos" aparecem para quem tem.
