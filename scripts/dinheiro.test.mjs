@@ -41,6 +41,7 @@ test("nenhuma tela apaga os pontos por conta própria", () => {
   const podem = new Set([
     "lib/dinheiro.ts", "lib/format.ts", "lib/cofre.ts", "lib/comprovante-pix-sicoob.ts", "lib/fatura.ts",
     "lib/nfce-consulta-parse.ts", "lib/pedido-pagamento-core.ts",
+    "lib/produtos-tela.ts", // quantidade: em kg e L pergunta em vez de adivinhar (produtos-tela.test.mjs)
   ]);
   const achados = [];
   const raiz = new URL("../src/", import.meta.url);

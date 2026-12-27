@@ -26,6 +26,21 @@ export async function buscarTodas<T>(
   return todas;
 }
 
+/** Igual à de cima, mas falha em vez de devolver só um pedaço. Para quando a falta
+ *  de uma página vira número errado na tela, ou gravação errada no banco. */
+export async function buscarTodasOuErro<T>(
+  pagina: (de: number, ate: number) => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<T[]> {
+  const todas: T[] = [];
+  for (let de = 0; ; de += PAGINA) {
+    const { data, error } = await pagina(de, de + PAGINA - 1);
+    if (error) throw error;
+    const lote = (data as T[] | null) ?? [];
+    todas.push(...lote);
+    if (lote.length < PAGINA) return todas;
+  }
+}
+
 // .in("id", lista) com lista grande: a lista vai inteira no endereço da
 // consulta (que tem tamanho máximo) e a resposta também corta em 1000.
 // Busca em lotes pequenos e junta tudo.

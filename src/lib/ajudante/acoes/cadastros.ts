@@ -1,4 +1,5 @@
 import { semCuringa } from "@/lib/format";
+import { campoQuantidade } from "@/lib/produtos-tela";
 import { createClient } from "@/lib/supabase/server";
 import { salvarProduto, definirFornecedoresDoProduto, vincularProdutosAoFornecedor } from "@/app/(painel)/produtos/actions";
 import { salvarItem, toggleDisponivelItem } from "@/app/(painel)/salao/actions";
@@ -8,8 +9,8 @@ import { formData, texto, type Acao } from "./tipos";
 // Ações do Ajudante: CADASTROS (produto de estoque, fornecedor do produto,
 // preço/disponível de item do cardápio). `preparar` só lê com o cliente da
 // sessão; `executar` chama a MESMA server action da tela:
-//  - /produtos: salvarProduto ("+ Adicionar"), vincularProdutosAoFornecedor
-//    ("Ligar em lote") e definirFornecedoresDoProduto (coluna Fornecedores).
+//  - /produtos: salvarProduto ("+ Novo produto"), vincularProdutosAoFornecedor
+//    ("Ligar a um fornecedor") e definirFornecedoresDoProduto (botão de fornecedores).
 //  - /salao/cardapio: salvarItem (Editar → preço) e toggleDisponivelItem.
 // Essas actions não devolvem erro (gravam e pronto); por isso, depois de
 // chamar, o `executar` relê pela sessão e confere se ficou gravado.
@@ -106,7 +107,7 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const cadastrarProduto: Acao = {
   nome: "acao_cadastrar_produto",
   descricao:
-    "Cadastra um produto NOVO de estoque (o '+ Adicionar' de /produtos): nome, categoria do estoque, unidade em que é contado, " +
+    "Cadastra um produto NOVO de estoque (o '+ Novo produto' de /produtos): nome, categoria do estoque, unidade em que é contado, " +
     "estoque ideal (quanto quer ter sempre; a cotação sugere ideal − contado) e fardo (unidades por fardo; 0 = compra por unidade). " +
     "Os fornecedores que atendem a categoria já entram sozinhos; em `fornecedores` dá pra ligar outros pelo nome. " +
     "Antes de criar, procura produto com nome parecido e recusa se achar (pra não duplicar) — aí mostre os parecidos pra pessoa. " +
@@ -162,7 +163,7 @@ const cadastrarProduto: Acao = {
     if (nomes.length) {
       throw new Error(
         `Já existe produto parecido: ${nomes.slice(0, 5).map((n) => `"${n}"`).join(", ")}${nomes.length > 5 ? " e outros" : ""}. ` +
-          "Não cadastrei pra não duplicar. Se for mesmo outro produto, cadastre pela tela Produtos (+ Adicionar).",
+          "Não cadastrei pra não duplicar. Se for mesmo outro produto, cadastre pela tela Produtos (+ Novo produto).",
       );
     }
 
@@ -192,7 +193,7 @@ const cadastrarProduto: Acao = {
     ];
     if (forns.length) detalhes.push(`Ligar aos fornecedores: ${forns.map((f) => f.nome).join(", ")}`);
     if (autos.length) detalhes.push(`Entram sozinhos (atendem ${cat.nome}): ${autos.map((f) => f.nome).join(", ")}`);
-    if (!forns.length && !autos.length) detalhes.push("Fica sem fornecedor (dá pra ligar depois na coluna Fornecedores).");
+    if (!forns.length && !autos.length) detalhes.push("Fica sem fornecedor (dá pra ligar depois no botão “sem fornecedor” de Produtos).");
 
     return {
       resumo: `Cadastrar o produto "${nome}" em ${cat.nome}, contado em ${unidade}.`,
@@ -233,8 +234,9 @@ const cadastrarProduto: Acao = {
             nome,
             categoria_id: str(dados.categoria_id),
             unidade: str(dados.unidade) || "un",
-            estoque_ideal: Number(dados.estoque_ideal) || 0,
-            fardo: Number(dados.fardo) || 0,
+            // Com vírgula: "1.125" com ponto seria lido como milhar.
+            estoque_ideal: campoQuantidade(Number(dados.estoque_ideal) || 0),
+            fardo: campoQuantidade(Number(dados.fardo) || 0),
             estoque_minimo: 0,
             origem: "0",
           }),
@@ -260,7 +262,7 @@ const cadastrarProduto: Acao = {
     return (
       `Produto "${nome}" cadastrado em ${str(dados.categoria_nome) || "estoque"}.` +
       (ligados.length ? ` Ligado a: ${ligados.join(", ")}.` : "") +
-      (faltou > 0 ? ` ${faltou} fornecedor(es) não ligaram — ligue na coluna Fornecedores de Produtos.` : "")
+      (faltou > 0 ? ` ${faltou} fornecedor(es) não ligaram — ligue no botão de fornecedores do produto, em Produtos.` : "")
     );
   },
 };
@@ -280,7 +282,7 @@ function novaLista(atuais: string[], fornecedorId: string, ligar: boolean, exclu
 const ligarFornecedor: Acao = {
   nome: "acao_ligar_fornecedor",
   descricao:
-    "Liga ou desliga um produto do estoque a um fornecedor (a coluna 'Fornecedores' de /produtos). Produto ligado entra na cotação " +
+    "Liga ou desliga um produto do estoque a um fornecedor (o botão de fornecedores da linha em /produtos). Produto ligado entra na cotação " +
     "daquele fornecedor. `exclusivo: true` = o produto passa a ir SÓ pra esse fornecedor (os outros saem); `exclusivo: false` = deixa de " +
     "ser exclusivo; sem `exclusivo` = mantém como está. Produto exclusivo de outro fornecedor não ganha um segundo: peça exclusivo do novo " +
     "(troca) ou tire o exclusivo antes.",
