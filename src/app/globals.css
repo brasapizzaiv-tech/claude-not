@@ -765,6 +765,14 @@ th:has(> .sr-only) { position: relative; }
   #conteudo:has(.painel-ao-lado) { overflow: visible; overflow-x: clip; min-width: 0; }
   body:has(.painel-ao-lado) .botao-ajudante { right: auto; left: 94px; }
 }
+/* Barra que fica no pé da janela enquanto a lista rola (Contas a pagar): o mesmo
+   overflow do <main> a prenderia no fim da página. A Ajuda sobe para não cobrir. */
+#conteudo:has(.barra-de-baixo) { overflow: visible; overflow-x: clip; min-width: 0; }
+.barra-de-baixo { position: sticky; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 20; }
+body:has(.barra-de-baixo) .botao-ajudante { bottom: 104px; }
+@media (max-width: 767px) { body:has(.barra-de-baixo) .botao-ajudante { bottom: 200px; } }
+/* Em Contas a pagar o canto direito é do "⋯" de cada linha. */
+@media (min-width: 768px) { body:has(.contas-a-pagar) .botao-ajudante { right: auto; left: 94px; } }
 /* Tela baixa (notebook 1280×720): as peças do caixa encolhem para caber. */
 @custom-variant baixa (@media (max-height: 800px) and (min-width: 1024px));
 
