@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { ajustarTotalBoleto, lerValorBR } from "@/lib/boleto";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import { exigirAcesso } from "@/lib/permissoes-server";
+import { perfilDaSessao } from "@/lib/sessao";
+import { adminDaEmpresa } from "@/lib/supabase/admin-empresa";
 import { explicarErro } from "@/lib/erro-amigavel";
 import { repeticoes, type Repeticao } from "@/lib/lancamento";
 
@@ -247,7 +249,30 @@ export async function pagarVarias(ids: string[], dataPago: string) {
   if (error) return { ok: false as const, mensagem: explicarErro(error) };
   revalidatePath("/financeiro/contas");
   revalidatePath("/financeiro");
-  return { ok: true as const, quantidade: upd?.length ?? 0 };
+  return { ok: true as const, quantidade: upd?.length ?? 0, ids: (upd ?? []).map((x) => x.id as string) };
+}
+
+/** "Desfazer" logo depois da baixa: só o que aquele toque pagou (os ids que ele
+ *  devolveu) e que ninguém mexeu depois. Já ligado ao extrato, ao caixa ou ao cofre
+ *  se desfaz por lá. */
+export async function desfazerBaixa(ids: string[], dataPago: string) {
+  await exigirAcesso("/financeiro/contas");
+  const supabase = await createClient();
+  const lista = (ids ?? []).map((s) => String(s).trim()).filter(Boolean);
+  if (lista.length === 0 || !/^\d{4}-\d{2}-\d{2}$/.test(dataPago)) return { ok: false as const, mensagem: "Não achei essa baixa. Recarregue a tela e confira." };
+  // Quem só dá baixa não enxerga o extrato nem o cofre: sem a chave da empresa, a
+  // resposta viria vazia, como se a conta estivesse solta.
+  const db = adminDaEmpresa((await perfilDaSessao())?.empresa_id ?? "");
+  const ligadas = await Promise.all((["transacoes_banco", "pdv_caixa_mov", "cofre_movimentos"] as const).map((t) => db.from(t).select("id").in("lancamento_id", lista).limit(1)));
+  if (ligadas.some((r) => r.error)) return { ok: false as const, mensagem: "Não consegui conferir essa baixa agora. Nada mudou; tente de novo." };
+  if (ligadas.some((r) => r.data?.length)) return { ok: false as const, mensagem: "Essa conta já foi ligada ao extrato do banco, ao caixa ou ao cofre. Desfaça por lá." };
+  const { data: mudou, error } = await supabase.from("lancamentos").update({ pago: false, pago_em: null })
+    .in("id", lista).eq("pago", true).eq("pago_em", dataPago).select("id");
+  if (error) return { ok: false as const, mensagem: explicarErro(error) };
+  revalidatePath("/financeiro/contas");
+  revalidatePath("/financeiro");
+  if (!mudou?.length) return { ok: false as const, mensagem: "Essa conta já mudou depois da baixa. Nada foi desfeito." };
+  return { ok: true as const, quantidade: mudou.length };
 }
 
 // Ajusta o valor cobrado numa conta (o boleto veio com custas, juros ou

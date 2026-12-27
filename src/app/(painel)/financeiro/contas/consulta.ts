@@ -27,11 +27,12 @@ export async function consultarContas(f: FiltroContas): Promise<LinhaConta[]> {
   const supabase = await createClient();
   // Monta a consulta com os filtros. Função (e não uma variável só) porque
   // cada página precisa de uma consulta nova.
-  const montar = () => {
+  const montar = (contar?: { count: "exact" }) => {
     let q = supabase
       .from("lancamentos")
       .select(
         "id, nota_id, grupo_id, pedido_id, data, emissao, lancamento_em, descricao, valor, vencimento, pago, pago_em, banco, forma_pagamento, origem, ajuste, categoria_id, dre_categorias(nome, tipo), fornecedores(nome)",
+        contar,
       );
 
     if (f.status === "pagas") q = q.eq("pago", true);
@@ -58,17 +59,14 @@ export async function consultarContas(f: FiltroContas): Promise<LinhaConta[]> {
   // O banco devolve no máximo 1000 linhas por consulta. Antes pedia 2000 de
   // uma vez e vinham só 1000: com "Todas" ou "Pagas" (3 mil+ contas em out/2026)
   // a lista cortava em silêncio, e as sem vencimento (que vêm por último)
-  // sumiam até da busca. Agora busca em páginas de 1000 até acabar.
+  // sumiam até da busca. Agora a primeira página diz quantas são e as outras vêm
+  // juntas. Uma que falhe derruba tudo: número pela metade não aparece como certo.
   const PAGINA = 1000;
-  const MAXIMO = 20000;
-  const todas: LinhaConta[] = [];
-  for (let de = 0; de < MAXIMO; de += PAGINA) {
-    const { data, error } = await montar().range(de, de + PAGINA - 1);
-    if (error) break;
-    const lote = (data as unknown as LinhaConta[]) ?? [];
-    todas.push(...lote);
-    if (lote.length < PAGINA) break;
-  }
+  const primeira = await montar({ count: "exact" }).range(0, PAGINA - 1);
+  const quantas = Math.ceil((primeira.count ?? 0) / PAGINA);
+  const paginas = [primeira, ...(await Promise.all(Array.from({ length: Math.max(0, quantas - 1) }, (_, i) => montar().range((i + 1) * PAGINA, (i + 2) * PAGINA - 1))))];
+  if (paginas.some((p) => p.error)) throw new Error("Não consegui ler as contas agora.");
+  const todas = paginas.flatMap((p) => (p.data as unknown as LinhaConta[]) ?? []);
 
   // Só despesas (não receitas) entram em contas a pagar.
   return todas.filter((l) => l.dre_categorias?.tipo !== "receita");

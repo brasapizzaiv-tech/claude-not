@@ -35,7 +35,9 @@ export async function GET(req: NextRequest) {
     cat: sp.get("cat") || undefined,
   };
 
-  const linhas = await consultarContas(f);
+  const linhas = await consultarContas(f).catch(() => null);
+  // Antes, uma falha no meio gerava a planilha pela metade, sem avisar.
+  if (!linhas) return new Response("Não consegui montar o relatório agora. Volte e tente de novo.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const total = linhas.reduce((s, l) => s + Number(l.valor), 0);
 
   const cabecalho = [
