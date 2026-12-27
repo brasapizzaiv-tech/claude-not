@@ -4,11 +4,11 @@
 // e "Nova conta" em Contas a pagar. No computador fica ao lado da lista; em tela
 // menor vira uma gaveta por cima. À vista só o que se usa todo dia; o resto em
 // "Mais opções".
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { criarLancamento, editarLancamento, excluirLancamento } from "@/app/(painel)/financeiro/actions";
 import { Combobox } from "@/components/combobox";
 import { avisar, confirmar } from "@/components/dialogo";
-import { TelaCheia } from "@/components/janela";
+import { PainelAoLado, painelCabeAoLado } from "@/components/painel-ao-lado";
 import { campoDinheiro, lerDinheiro } from "@/lib/dinheiro";
 import { BANCOS, TIPOS_PAGAMENTO } from "@/lib/financeiro";
 import { dataBR, moedaBR } from "@/lib/format";
@@ -20,8 +20,6 @@ export type LancamentoEditavel = {
   vencimento: string | null; pago: boolean; pago_em: string | null; banco: string | null; forma_pagamento: string | null; emissao: string | null;
 };
 
-const LARGA = "(min-width: 1200px)";
-const assinarLargura = (f: () => void) => { const m = window.matchMedia(LARGA); m.addEventListener("change", f); return () => m.removeEventListener("change", f); };
 const SEM_INTERNET = "Confira a internet e toque de novo. Não vai lançar duas vezes.";
 
 const Rotulo = ({ para, children }: { para?: string; children: React.ReactNode }) => {
@@ -59,7 +57,6 @@ export function PainelLancamento({ titulo, mes, hoje, categorias, editar, comeca
   /** Tem coisa digitada e não gravada? (para a tela perguntar antes de trocar) */
   aoSujar?: (sujo: boolean) => void;
 }) {
-  const larga = useSyncExternalStore(assinarLargura, () => window.matchMedia(LARGA).matches, () => true);
   const [codigo, setCodigo] = useState(() => crypto.randomUUID());
   const [entrada, setEntrada] = useState(editar?.tipo === "receita");
   const [valor, setValor] = useState(editar ? campoDinheiro(Number(editar.valor).toFixed(2)) : "");
@@ -84,7 +81,6 @@ export function PainelLancamento({ titulo, mes, hoje, categorias, editar, comeca
   const [gravando, setGravando] = useState(false);
   const comecar = (faz: () => Promise<void>) => { setGravando(true); void faz().finally(() => setGravando(false)); };
   const campoValor = useRef<HTMLInputElement>(null);
-  const lateral = useRef<HTMLElement>(null);
 
   // Repetido entra sempre em aberto: cada parcela tem a sua baixa.
   const repete = !editar && repeticao !== "nenhuma";
@@ -98,21 +94,7 @@ export function PainelLancamento({ titulo, mes, hoje, categorias, editar, comeca
     : !!(valor.trim() || descricao.trim() || categoria);
   useEffect(() => { aoSujar?.(sujo); }, [sujo, aoSujar]);
   useEffect(() => () => aoSujar?.(false), [aoSujar]);
-  useEffect(() => { if (window.matchMedia(LARGA).matches) campoValor.current?.focus({ preventScroll: true }); }, []);
-
-  // Ao lado da lista: o painel vai de onde está até o pé da janela, para o botão de
-  // gravar estar sempre à vista (no alto da página sobra menos altura).
-  useEffect(() => {
-    if (!larga) return;
-    const mede = () => {
-      const e = lateral.current;
-      if (e) e.style.maxHeight = `${Math.max(320, window.innerHeight - Math.max(16, e.parentElement!.getBoundingClientRect().top) - 16)}px`;
-    };
-    mede();
-    window.addEventListener("scroll", mede, { passive: true });
-    window.addEventListener("resize", mede);
-    return () => { window.removeEventListener("scroll", mede); window.removeEventListener("resize", mede); };
-  }, [larga]);
+  useEffect(() => { if (painelCabeAoLado()) campoValor.current?.focus({ preventScroll: true }); }, []);
 
   // Categoria desativada depois do lançamento: continua na lista para não sumir ao editar.
   const minha = editar?.categoria_id && !categorias.some((c) => c.id === editar.categoria_id)
@@ -175,7 +157,7 @@ export function PainelLancamento({ titulo, mes, hoje, categorias, editar, comeca
       if (!jaPago) setVencimento("");
       setRecado(texto);
       aoGravar(texto, competencia, false);
-      if (window.matchMedia(LARGA).matches) campoValor.current?.focus({ preventScroll: true });
+      if (painelCabeAoLado()) campoValor.current?.focus({ preventScroll: true });
     });
   }
 
@@ -191,7 +173,8 @@ export function PainelLancamento({ titulo, mes, hoje, categorias, editar, comeca
     });
   }
 
-  const conteudo = (
+  return (
+    <PainelAoLado rotuladoPor="titulo-lancamento" aoFechar={fechar}>
     <form noValidate onSubmit={(e) => { e.preventDefault(); if (!gravando) gravar(); }} className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-5">
         <h2 id="titulo-lancamento" className="font-numero text-xl font-bold tracking-apertada text-texto">{titulo ?? (editar ? "Editar lançamento" : "Novo lançamento")}</h2>
@@ -325,17 +308,6 @@ export function PainelLancamento({ titulo, mes, hoje, categorias, editar, comeca
         </div>
       </div>
     </form>
-  );
-
-  if (larga)
-    return (
-      <aside ref={lateral} aria-labelledby="titulo-lancamento" className="painel-ao-lado cartao sticky top-4 flex w-[392px] shrink-0 flex-col self-start overflow-hidden">
-        {conteudo}
-      </aside>
-    );
-  return (
-    <TelaCheia onFechar={fechar} rotuladaPor="titulo-lancamento" className="z-50 flex justify-end bg-black/50">
-      <div className="area-segura flex h-full w-full flex-col bg-painel-cartao sm:max-w-[440px]">{conteudo}</div>
-    </TelaCheia>
+    </PainelAoLado>
   );
 }
