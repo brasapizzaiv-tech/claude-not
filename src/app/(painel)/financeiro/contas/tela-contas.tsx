@@ -256,6 +256,7 @@ export function TelaContas({ situacao, filtros, verInicial, ordem, buscaInicial,
     setAviso({ texto: "Baixa desfeita. A conta voltou para Em aberto." });
   }
   async function reabrir(c: LinhaConta) {
+    if (!(await confirmar(`Voltar ${nomeDaConta(c)} para em aberto?`, { detalhe: `São ${moedaBR(Number(c.valor))}. A data do pagamento é apagada e a conta volta para a lista do que falta pagar.`, okTexto: "Reabrir" }))) return;
     const fd = new FormData();
     fd.set("ids", idsDe(c).join(","));
     fd.set("pago", "false");

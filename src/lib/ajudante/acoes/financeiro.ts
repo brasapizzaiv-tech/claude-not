@@ -223,8 +223,9 @@ const marcarPaga: Acao = {
     }
     const db = (await createClient()) as unknown as Db;
     for (const codigo of d.codigos as string[]) await podeReabrir(db, ctx, await lerConta(db, ctx, codigo));
-    await alternarPago(formData({ ids: ids.join(","), pago: "false" }));
-    // A função da tela não diz se gravou: confere antes de dizer que deu certo.
+    const r = await alternarPago(formData({ ids: ids.join(","), pago: "false" }));
+    if (!r.ok) throw new Error(r.mensagem);
+    // Confere se foram todas antes de dizer que deu certo.
     const { count, error } = await db.from("lancamentos").select("id", { count: "exact", head: true }).eq("empresa_id", ctx.empresaId).in("id", ids).eq("pago", false);
     if (error || count !== ids.length) throw new Error("Não consegui confirmar a mudança. Confira em Contas a pagar.");
     return `Voltou para em aberto: ${String(d.total)}.`;

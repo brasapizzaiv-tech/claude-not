@@ -202,6 +202,18 @@ export async function salvarOrcamento(
   return { ok: true as const };
 }
 
+/** Conta ligada ao extrato, ao caixa ou ao cofre não volta para em aberto por aqui:
+ *  o dinheiro que saiu ficaria sem conta. Devolve o recado, ou null se está solta. */
+async function motivoDeNaoReabrir(ids: string[]): Promise<string | null> {
+  // Quem só dá baixa não enxerga o extrato nem o cofre: sem a chave da empresa, a
+  // resposta viria vazia, como se a conta estivesse solta.
+  const db = adminDaEmpresa((await perfilDaSessao())?.empresa_id ?? "");
+  const ligadas = await Promise.all((["transacoes_banco", "pdv_caixa_mov", "cofre_movimentos"] as const).map((t) => db.from(t).select("id").in("lancamento_id", ids).limit(1)));
+  if (ligadas.some((r) => r.error)) return "Não consegui conferir essa baixa agora. Nada mudou; tente de novo.";
+  if (ligadas.some((r) => r.data?.length)) return "Essa conta já foi ligada ao extrato do banco, ao caixa ou ao cofre. Desfaça por lá.";
+  return null;
+}
+
 // Marca uma conta como paga (ou volta para não paga). A data do pagamento pode
 // vir do formulário (campo editável); se não vier, usa a data de hoje no fuso
 // de Brasília (UTC−3, sem horário de verão) — evita "pular" para o dia seguinte
@@ -217,6 +229,7 @@ export async function alternarPago(formData: FormData) {
   const dataInformada = (formData.get("data_pago") as string) || "";
   const hojeBR = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
   if (ids.length === 0) return { ok: false as const, mensagem: "Não achei essa conta. Recarregue a tela e tente de novo." };
+  if (!pago) { const presa = await motivoDeNaoReabrir(ids); if (presa) return { ok: false as const, mensagem: presa }; }
   const { data: mudou, error } = await supabase
     .from("lancamentos")
     .update({
@@ -260,12 +273,8 @@ export async function desfazerBaixa(ids: string[], dataPago: string) {
   const supabase = await createClient();
   const lista = (ids ?? []).map((s) => String(s).trim()).filter(Boolean);
   if (lista.length === 0 || !/^\d{4}-\d{2}-\d{2}$/.test(dataPago)) return { ok: false as const, mensagem: "Não achei essa baixa. Recarregue a tela e confira." };
-  // Quem só dá baixa não enxerga o extrato nem o cofre: sem a chave da empresa, a
-  // resposta viria vazia, como se a conta estivesse solta.
-  const db = adminDaEmpresa((await perfilDaSessao())?.empresa_id ?? "");
-  const ligadas = await Promise.all((["transacoes_banco", "pdv_caixa_mov", "cofre_movimentos"] as const).map((t) => db.from(t).select("id").in("lancamento_id", lista).limit(1)));
-  if (ligadas.some((r) => r.error)) return { ok: false as const, mensagem: "Não consegui conferir essa baixa agora. Nada mudou; tente de novo." };
-  if (ligadas.some((r) => r.data?.length)) return { ok: false as const, mensagem: "Essa conta já foi ligada ao extrato do banco, ao caixa ou ao cofre. Desfaça por lá." };
+  const presa = await motivoDeNaoReabrir(lista);
+  if (presa) return { ok: false as const, mensagem: presa };
   const { data: mudou, error } = await supabase.from("lancamentos").update({ pago: false, pago_em: null })
     .in("id", lista).eq("pago", true).eq("pago_em", dataPago).select("id");
   if (error) return { ok: false as const, mensagem: explicarErro(error) };
