@@ -2,7 +2,8 @@
 import { Icone } from "@/components/icone";
 import { numeroBR } from "@/lib/format";
 import { dinheiroOuZero } from "@/lib/dinheiro";
-import { confirmar, perguntar } from "@/components/dialogo";
+import { avisar, confirmar, perguntar } from "@/components/dialogo";
+import { precoIlegivel, recadoDoPreco } from "@/lib/precos-tamanho";
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -80,7 +81,7 @@ export function RetiradasClient({
 
       {aviso && <div role="status" className="mb-3 rounded-controle border border-urgente-texto/40 bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">{aviso}</div>}
 
-      <div className="mb-4 flex gap-2">
+      <div className="mb-4 flex flex-wrap gap-2">
         {([["resumo", "Resumo"], ["lancamentos", "Lançamentos"], ["acertos", "Acertos"], ["produtos", "Produtos e preços"]] as const).map(([k, label]) => (
           <button
             key={k}
@@ -302,7 +303,7 @@ function NovaCompra({
             <button onClick={onClose} className="rounded-controle px-4 py-2 text-sm text-texto-suave">Cancelar</button>
             <button
               disabled={proc || !colaboradorId || !item.trim()}
-              onClick={() => onSalvar({
+              onClick={() => precoIlegivel(valor) ? void avisar(recadoDoPreco(valor)) : onSalvar({
                 colaboradorId, produtoId: produtoId ? Number(produtoId) : null,
                 item, valor: dinheiroOuZero(valor),
                 peso: peso ? numeroBR(peso) : null, data, observacao: obs,
@@ -386,7 +387,7 @@ function ResumoTab({ retiradas, proc, run }: {
                             const txt = await perguntar(`Quanto ${p.nome} está pagando agora? Em aberto: ${brl(p.aberto)}.`, "", { detalhe: "Pode ser parte do valor. O que sobrar continua em aberto." });
                             if (txt === null) return;
                             const v = dinheiroOuZero(txt);
-                            if (!(v > 0)) return;
+                            if (!(v > 0)) { void avisar("Não entendi o valor. Escreva como 45,90. Nada foi lançado."); return; }
                             run(() => receberParcial(p.colaboradorId!, Math.min(v, p.aberto)));
                           }}
                           className="btn-mini"
@@ -513,7 +514,7 @@ function ProdutoModal({ alvo, proc, run, onClose }: {
             <button onClick={onClose} className="rounded-controle px-4 py-2 text-sm text-texto-suave">Cancelar</button>
             <button
               disabled={proc || !nome.trim()}
-              onClick={() => { run(() => salvarProduto({ id: novo ? null : (p as Produto).id, nome, categoria, preco: dinheiroOuZero(preco), ativo })); onClose(); }}
+              onClick={() => { if (precoIlegivel(preco)) { void avisar(recadoDoPreco(preco)); return; } run(() => salvarProduto({ id: novo ? null : (p as Produto).id, nome, categoria, preco: dinheiroOuZero(preco), ativo })); onClose(); }}
               className="btn-principal min-h-11 px-4 text-sm"
             >
               Salvar

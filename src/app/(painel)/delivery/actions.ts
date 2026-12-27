@@ -3,6 +3,7 @@
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { esperandoPix } from "@/lib/delivery-pix-prazo";
 import { dinheiroOuZero, lerDinheiro } from "@/lib/dinheiro";
+import { precosPorTamanho } from "@/lib/precos-tamanho";
 import { agendadoLiberado, imprimirAgendadoSeLiberado, lerLibera } from "@/lib/delivery-agendados";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -1524,43 +1525,47 @@ export async function salvarDetalheCardapio(formData: FormData) {
   const supabase = await createClient();
   const tipo = formData.get("tipo") as string;
   const id = formData.get("id") as string;
-  if (!["item", "sabor"].includes(tipo) || !id) return;
+  if (!["item", "sabor"].includes(tipo) || !id) return NAO_ACHEI;
   const descricao = String(formData.get("descricao") ?? "").trim().slice(0, 300) || null;
   if (tipo === "item") {
     const delivery = formData.get("delivery") === "on";
-    await supabase.from("pdv_itens").update({ descricao, delivery }).eq("id", id);
+    const { error } = await supabase.from("pdv_itens").update({ descricao, delivery }).eq("id", id);
+    if (error) return NAO_SALVOU;
   } else {
+    const precos = precosPorTamanho(formData.entries());
+    if (!precos.ok) return precos;
     // Sabor: além da descrição, se é salgada ou doce e se entra no rodízio
     // (o quadro da cozinha separa salgadas e doces em duas colunas).
     const tipoSabor = formData.get("tipo_sabor") === "doce" ? "doce" : "salgada";
     const rodizio = formData.get("rodizio") === "on";
-    await supabase.from("pdv_pizza_sabores").update({ descricao, tipo: tipoSabor, rodizio }).eq("id", id);
-    await salvarPrecosDoSabor(supabase, id, formData);
+    const { error } = await supabase.from("pdv_pizza_sabores").update({ descricao, tipo: tipoSabor, rodizio }).eq("id", id);
+    if (error) return NAO_SALVOU;
+    const r = await salvarPrecosDoSabor(supabase, id, precos);
+    revalidatePath("/salao/cardapio");
+    return r;
   }
   revalidatePath("/salao/cardapio");
+  return { ok: true as const };
 }
 
-// Preço digitado do jeito brasileiro ("12,50") ou com ponto ("12.50").
-function precoDigitado(v: FormDataEntryValue | null): number {
-  return Math.max(0, Math.round(dinheiroOuZero(v) * 100) / 100);
-}
+const NAO_ACHEI = { ok: false as const, mensagem: "Não achei esse cadastro. Atualize a tela e tente de novo." };
+const NAO_SALVOU = { ok: false as const, mensagem: "Não consegui salvar. Confira a internet e tente de novo." };
+const PRECO_NAO_GRAVOU = { ok: false as const, mensagem: "O cadastro foi salvo, mas o preço não. Confira os preços e salve de novo." };
+type Precos = Extract<ReturnType<typeof precosPorTamanho>, { ok: true }>;
 
 // Campos "preco_<id do tamanho>" do formulário → uma linha por tamanho.
 // Sabor sem preço num tamanho NÃO é vendido naquele tamanho (o montador de
 // pizza só oferece o sabor onde acha preço), então vazio/zero apaga a linha.
-async function salvarPrecosDoSabor(supabase: Awaited<ReturnType<typeof createClient>>, saborId: string, formData: FormData) {
-  const com: { sabor_id: string; tamanho_id: string; preco: number }[] = [];
-  const sem: string[] = [];
-  for (const [chave, valor] of formData.entries()) {
-    if (!chave.startsWith("preco_")) continue;
-    const tamanhoId = chave.slice("preco_".length);
-    if (!tamanhoId) continue;
-    const preco = precoDigitado(valor);
-    if (preco > 0) com.push({ sabor_id: saborId, tamanho_id: tamanhoId, preco });
-    else sem.push(tamanhoId);
+async function salvarPrecosDoSabor(supabase: Awaited<ReturnType<typeof createClient>>, saborId: string, p: Precos) {
+  if (p.com.length > 0) {
+    const { error } = await supabase.from("pdv_pizza_sabor_precos").upsert(p.com.map((x) => ({ sabor_id: saborId, ...x })), { onConflict: "sabor_id,tamanho_id" });
+    if (error) return PRECO_NAO_GRAVOU;
   }
-  if (com.length > 0) await supabase.from("pdv_pizza_sabor_precos").upsert(com, { onConflict: "sabor_id,tamanho_id" });
-  if (sem.length > 0) await supabase.from("pdv_pizza_sabor_precos").delete().eq("sabor_id", saborId).in("tamanho_id", sem);
+  if (p.sem.length > 0) {
+    const { error } = await supabase.from("pdv_pizza_sabor_precos").delete().eq("sabor_id", saborId).in("tamanho_id", p.sem);
+    if (error) return PRECO_NAO_GRAVOU;
+  }
+  return { ok: true as const };
 }
 
 // Sabor novo de pizza, pela tela Cardápio. Até 25/09/2026 os sabores só
@@ -1569,20 +1574,25 @@ export async function adicionarSabor(formData: FormData) {
   await exigirAcesso("/salao");
   const supabase = await createClient();
   const nome = String(formData.get("nome") ?? "").trim().slice(0, 80);
-  if (!nome) return;
+  if (!nome) return { ok: false as const, mensagem: "Escreva o nome do sabor." };
+  const precos = precosPorTamanho(formData.entries());
+  if (!precos.ok) return precos;
   const descricao = String(formData.get("descricao") ?? "").trim().slice(0, 300) || null;
   const tipo = formData.get("tipo_sabor") === "doce" ? "doce" : "salgada";
   const rodizio = formData.get("rodizio") === "on";
   const { data: ultimo } = await supabase.from("pdv_pizza_sabores").select("ordem").order("ordem", { ascending: false }).limit(1).maybeSingle();
   const ordem = (Number((ultimo as { ordem?: number } | null)?.ordem) || 0) + 1;
-  const { data: novo } = await supabase
+  const { data: novo, error } = await supabase
     .from("pdv_pizza_sabores")
     .insert({ nome, ordem, ativo: true, descricao, tipo, rodizio })
     .select("id")
     .single();
   const id = (novo as { id?: string } | null)?.id;
-  if (id) await salvarPrecosDoSabor(supabase, id, formData);
+  if (error || !id) return NAO_SALVOU;
+  const r = await salvarPrecosDoSabor(supabase, id, precos);
   revalidatePath("/salao/cardapio");
+  // O sabor já existe: repetir o "Criar" faria outro igual. O preço se acerta na lista.
+  return r.ok ? r : { ok: true as const, aviso: "O sabor foi criado, mas sem os preços. Ache ele na lista e salve os preços de novo." };
 }
 
 // Tira o sabor do cardápio sem apagar: as pizzas já vendidas apontam pra ele.
@@ -1608,19 +1618,16 @@ export async function desativarSabor(id: string) {
 // ---------- bordas (05/12/2026) ----------
 // Mesmo formulário do sabor: um campo "preco_<id do tamanho>" por tamanho.
 // Vazio ou zero apaga a linha: a borda não é vendida naquele tamanho.
-async function salvarPrecosDaBorda(supabase: Awaited<ReturnType<typeof createClient>>, bordaId: string, formData: FormData) {
-  const com: { borda_id: string; tamanho_id: string; preco: number }[] = [];
-  const sem: string[] = [];
-  for (const [chave, valor] of formData.entries()) {
-    if (!chave.startsWith("preco_")) continue;
-    const tamanhoId = chave.slice("preco_".length);
-    if (!tamanhoId) continue;
-    const preco = precoDigitado(valor);
-    if (preco > 0) com.push({ borda_id: bordaId, tamanho_id: tamanhoId, preco });
-    else sem.push(tamanhoId);
+async function salvarPrecosDaBorda(supabase: Awaited<ReturnType<typeof createClient>>, bordaId: string, p: Precos) {
+  if (p.com.length > 0) {
+    const { error } = await supabase.from("pdv_pizza_borda_precos").upsert(p.com.map((x) => ({ borda_id: bordaId, ...x })), { onConflict: "borda_id,tamanho_id" });
+    if (error) return PRECO_NAO_GRAVOU;
   }
-  if (com.length > 0) await supabase.from("pdv_pizza_borda_precos").upsert(com, { onConflict: "borda_id,tamanho_id" });
-  if (sem.length > 0) await supabase.from("pdv_pizza_borda_precos").delete().eq("borda_id", bordaId).in("tamanho_id", sem);
+  if (p.sem.length > 0) {
+    const { error } = await supabase.from("pdv_pizza_borda_precos").delete().eq("borda_id", bordaId).in("tamanho_id", p.sem);
+    if (error) return PRECO_NAO_GRAVOU;
+  }
+  return { ok: true as const };
 }
 function revalidarBordas() {
   revalidatePath("/salao/cardapio");
@@ -1632,23 +1639,31 @@ export async function salvarBorda(formData: FormData) {
   const supabase = await createClient();
   const id = String(formData.get("id") ?? "");
   const nome = String(formData.get("nome") ?? "").trim().slice(0, 80);
-  if (!id || !nome) return;
-  await supabase.from("pdv_pizza_bordas").update({ nome }).eq("id", id);
-  await salvarPrecosDaBorda(supabase, id, formData);
+  if (!id || !nome) return { ok: false as const, mensagem: "Escreva o nome da borda." };
+  const precos = precosPorTamanho(formData.entries());
+  if (!precos.ok) return precos;
+  const { error } = await supabase.from("pdv_pizza_bordas").update({ nome }).eq("id", id);
+  if (error) return NAO_SALVOU;
+  const r = await salvarPrecosDaBorda(supabase, id, precos);
   revalidarBordas();
+  return r;
 }
 
 export async function adicionarBorda(formData: FormData) {
   await exigirAcesso("/salao");
   const supabase = await createClient();
   const nome = String(formData.get("nome") ?? "").trim().slice(0, 80);
-  if (!nome) return;
+  if (!nome) return { ok: false as const, mensagem: "Escreva o nome da borda." };
+  const precos = precosPorTamanho(formData.entries());
+  if (!precos.ok) return precos;
   const { data: ultimo } = await supabase.from("pdv_pizza_bordas").select("ordem").order("ordem", { ascending: false }).limit(1).maybeSingle();
   const ordem = (Number((ultimo as { ordem?: number } | null)?.ordem) || 0) + 1;
-  const { data: novo } = await supabase.from("pdv_pizza_bordas").insert({ nome, ordem, ativo: true }).select("id").single();
+  const { data: novo, error } = await supabase.from("pdv_pizza_bordas").insert({ nome, ordem, ativo: true }).select("id").single();
   const id = (novo as { id?: string } | null)?.id;
-  if (id) await salvarPrecosDaBorda(supabase, id, formData);
+  if (error || !id) return NAO_SALVOU;
+  const r = await salvarPrecosDaBorda(supabase, id, precos);
   revalidarBordas();
+  return r.ok ? r : { ok: true as const, aviso: "A borda foi criada, mas sem os preços. Ache ela na lista e salve os preços de novo." };
 }
 
 /** Liga/desliga a borda em todos os tamanhos (as pizzas já vendidas ficam). */
@@ -1675,10 +1690,13 @@ export async function salvarFatias(formData: FormData) {
   await exigirAcesso(["/delivery", "/salao"]);
   const supabase = await createClient();
   const id = formData.get("id") as string;
-  const fatias = Math.round(Number(formData.get("fatias"))) || null;
-  if (!id) return;
-  await supabase.from("pdv_pizza_tamanhos").update({ fatias }).eq("id", id);
+  const texto = String(formData.get("fatias") ?? "").trim();
+  if (!id) return NAO_ACHEI;
+  if (texto && !/^\d{1,2}$/.test(texto)) return { ok: false as const, mensagem: `Não entendi "${texto.slice(0, 20)}". Escreva só o número de fatias, por exemplo 8.` };
+  const { error } = await supabase.from("pdv_pizza_tamanhos").update({ fatias: Number(texto) || null }).eq("id", id);
+  if (error) return NAO_SALVOU;
   revalidatePath("/salao/cardapio");
+  return { ok: true as const };
 }
 
 type ClienteAchado = {

@@ -2,6 +2,7 @@
 
 import { Icone } from "@/components/icone";
 import { campoDinheiro, dinheiroOuZero } from "@/lib/dinheiro";
+import { precoIlegivel, recadoDoPreco } from "@/lib/precos-tamanho";
 import { confirmar } from "@/components/dialogo";
 
 // Editor de áreas de entrega (Leaflet + OpenStreetMap, sem chave): clica no
@@ -105,6 +106,8 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
   }
   function salvar() {
     setMsg(null);
+    const ruim = [rasc.valor, rasc.taxaMotoboy].find(precoIlegivel);
+    if (ruim) { setMsg(recadoDoPreco(ruim)); return; }
     start(async () => {
       const r = await salvarArea({ id: rasc.id, nome: rasc.nome, cor: rasc.cor, valor: dinheiroOuZero(rasc.valor), taxaMotoboy: rasc.taxaMotoboy ? dinheiroOuZero(rasc.taxaMotoboy) : null, tempoMin: rasc.tempoMin ? Number(rasc.tempoMin) : null, poligono: rasc.pontos });
       if (!r.ok) { setMsg(r.mensagem); return; }
@@ -128,6 +131,8 @@ export function AreasClient({ areasIniciais, promosIniciais, origem }: { areasIn
     setPDias(new Set(p.dias ?? [])); setPIni(p.hora_ini ?? ""); setPFim(p.hora_fim ?? ""); setPVal(p.validade ?? "");
   }
   function salvarPromo() {
+    const ruim = [pTipo === "gratis" ? "" : pValor, pMin].find(precoIlegivel);
+    if (ruim) { setMsg(recadoDoPreco(ruim)); return; }
     rodar(async () => {
       const r = await salvarPromoTele({ id: pId, nome: pNome, tipo: pTipo, valor: dinheiroOuZero(pValor), areaIds: pAreas.size ? [...pAreas] : null, pedidoMinimo: pMin ? dinheiroOuZero(pMin) : null, dias: pDias.size ? [...pDias] : null, horaIni: pIni || null, horaFim: pFim || null, validade: pVal || null });
       if (r.ok) limparPromo();

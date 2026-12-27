@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { dinheiroOuZero } from "@/lib/dinheiro";
+import { precoIlegivel, recadoDoPreco } from "@/lib/precos-tamanho";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
 import { Icone } from "@/components/icone";
@@ -59,6 +60,8 @@ export function EditorEtapas({ itemId, inicial, tamanhos, sabores, precos }: {
 
   async function salvar() {
     setMsg(null);
+    const ruim = etapas.flatMap((e) => e.opcoes).find((o) => precoIlegivel(o.preco));
+    if (ruim) { setMsg({ ok: false, t: recadoDoPreco(ruim.preco) }); return; }
     const r = await salvarEtapasCombo(itemId, paraSalvar());
     if (!r.ok) { setMsg({ ok: false, t: r.mensagem }); return; }
     setMsg({ ok: true, t: "Etapas salvas. Já valem no app e no delivery." });

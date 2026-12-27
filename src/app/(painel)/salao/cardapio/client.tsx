@@ -807,7 +807,7 @@ function BordasPainel({ tamanhos, bordas, precos }: { tamanhos: Tam[]; bordas: B
       </div>
       <div className="space-y-2">
         {bordas.map((b) => (
-          <form key={`${b.id}|${tamanhos.map((t) => precoDe.get(`${b.id}|${t.id}`) ?? 0).join("|")}`} action={salvarBorda} className={`rounded-cartao bg-superficie-suave p-3 ${b.ativo ? "" : "opacity-60"}`}>
+          <FormSalvar key={`${b.id}|${tamanhos.map((t) => precoDe.get(`${b.id}|${t.id}`) ?? 0).join("|")}`} acao={salvarBorda} className={`rounded-cartao bg-superficie-suave p-3 ${b.ativo ? "" : "opacity-60"}`}>
             <input type="hidden" name="id" value={b.id} />
             <div className="flex flex-wrap items-center gap-2">
               <input aria-label="Nome da borda" name="nome" required maxLength={80} defaultValue={b.nome} className={`${inputCls} min-w-48 flex-1`} />
@@ -815,16 +815,16 @@ function BordasPainel({ tamanhos, bordas, precos }: { tamanhos: Tam[]; bordas: B
               <Enviar className="btn-principal min-h-11 px-4 text-sm">Salvar</Enviar>
             </div>
             <div className="mt-2"><PrecosPorTamanho tamanhos={tamanhos} oQue="borda" valorDe={(tid) => precoDe.get(`${b.id}|${tid}`)} /></div>
-          </form>
+          </FormSalvar>
         ))}
         {bordas.length === 0 && <p className="text-sm text-texto-fraco">Nenhuma borda cadastrada. Crie a primeira aqui embaixo.</p>}
       </div>
-      <form action={adicionarBorda} className="mt-2 rounded-cartao border border-dashed border-borda-forte p-3">
+      <FormSalvar acao={adicionarBorda} className="mt-2 rounded-cartao border border-dashed border-borda-forte p-3">
         <div className="mb-2 text-sm font-semibold text-texto">Nova borda</div>
         <input aria-label="Nome da borda nova" name="nome" required maxLength={80} placeholder="Nome da borda" className={`${inputCls} w-64`} />
         <div className="mt-2"><PrecosPorTamanho tamanhos={tamanhos} oQue="borda" /></div>
         <Enviar className="btn-principal mt-2 min-h-11 px-4 text-sm">+ Criar borda</Enviar>
-      </form>
+      </FormSalvar>
     </div>
   );
 }
@@ -855,7 +855,7 @@ function PizzasPainel({ config, tamanhos, sabores, precos, bordas, bordaPrecos }
         <p className="rotulo mb-2">Tamanhos (fatias)</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {tamanhos.map((t) => (
-            <form key={t.id} action={salvarFatias} className="rounded-cartao bg-superficie-suave p-3">
+            <FormSalvar key={t.id} acao={salvarFatias} className="rounded-cartao bg-superficie-suave p-3">
               <input type="hidden" name="id" value={t.id} />
               <div className="text-sm font-semibold text-texto">{t.nome}</div>
               <div className="mb-2 text-xs text-texto-suave">{t.max_sabores} sabor{t.max_sabores > 1 ? "es" : ""}</div>
@@ -863,14 +863,14 @@ function PizzasPainel({ config, tamanhos, sabores, precos, bordas, bordaPrecos }
                 <input aria-label={`Fatias da ${t.nome}`} name="fatias" defaultValue={t.fatias ?? ""} inputMode="numeric" placeholder="Fatias" className={`${inputCls} w-20`} />
                 <Enviar className="btn-secundario min-h-11 px-3 text-xs">Salvar</Enviar>
               </div>
-            </form>
+            </FormSalvar>
           ))}
         </div>
       </div>
       <BordasPainel tamanhos={tamanhos} bordas={bordas} precos={bordaPrecos} />
       <p className="rotulo">Sabores</p>
       {/* Sabor novo: nome, salgada ou doce, rodízio e o preço em cada tamanho. */}
-      <form action={adicionarSabor} className="rounded-cartao border border-dashed border-borda-forte p-3">
+      <FormSalvar acao={adicionarSabor} className="rounded-cartao border border-dashed border-borda-forte p-3">
         <div className="mb-2 text-sm font-semibold text-texto">Novo sabor</div>
         <div className="flex flex-wrap items-center gap-2">
           <input aria-label="Nome do sabor" name="nome" required maxLength={80} placeholder="Nome do sabor" className={`${inputCls} w-64`} />
@@ -885,13 +885,13 @@ function PizzasPainel({ config, tamanhos, sabores, precos, bordas, bordaPrecos }
         <div className="mt-2"><PrecosPorTamanho tamanhos={tamanhos} /></div>
         <input aria-label="Descrição (ingredientes) — aparece no app do cliente" name="descricao" maxLength={300} placeholder="Descrição (ingredientes) — aparece no app do cliente" className={`${inputCls} mt-2 w-full`} />
         <Enviar className="btn-principal mt-2 min-h-11 px-4 text-sm">+ Criar sabor</Enviar>
-      </form>
+      </FormSalvar>
       <div>
         <input aria-label="Buscar sabor" type="search" value={buscaSabor} onChange={(e) => setBuscaSabor(e.target.value)} placeholder="Buscar sabor" className={`${inputCls} mb-2 w-full sm:w-72`} />
         <div className="space-y-2">
           {filtrados.map((s) => (
             <div key={s.id} className="rounded-cartao bg-superficie-suave p-3">
-              <form action={salvarDetalheCardapio}>
+              <FormSalvar acao={salvarDetalheCardapio}>
                 <input type="hidden" name="tipo" value="sabor" />
                 <input type="hidden" name="id" value={s.id} />
                 <div className="flex flex-wrap items-center gap-3">
@@ -912,7 +912,7 @@ function PizzasPainel({ config, tamanhos, sabores, precos, bordas, bordaPrecos }
                 </div>
                 <input aria-label="Descrição (ingredientes) — aparece no app do cliente" name="descricao" defaultValue={s.descricao ?? ""} maxLength={300} placeholder="Descrição (ingredientes) — aparece no app do cliente" className={`${inputCls} mt-2 w-full`} />
                 <div className="mt-2"><PrecosPorTamanho tamanhos={tamanhos} valorDe={(tid) => precoDe.get(`${s.id}|${tid}`)} /></div>
-              </form>
+              </FormSalvar>
               {/* Fora do form de cima: é um clique, não um envio. */}
               <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
                 <BotaoAcao

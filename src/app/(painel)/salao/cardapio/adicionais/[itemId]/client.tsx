@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Chave } from "@/components/chave";
 import { dinheiroOuZero } from "@/lib/dinheiro";
+import { precoIlegivel, recadoDoPreco } from "@/lib/precos-tamanho";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
 import { Icone } from "@/components/icone";
@@ -80,6 +81,8 @@ export function EditorAdicionais({ itemId, inicial, origens }: { itemId: string;
 
   async function salvar() {
     setMsg(null);
+    const ruim = grupos.filter((g) => !g.doCardapio).flatMap((g) => g.opcoes).find((o) => precoIlegivel(o.preco));
+    if (ruim) { setMsg({ ok: false, t: recadoDoPreco(ruim.preco) }); return; }
     const r = await salvarAdicionais(itemId, paraSalvar());
     if (!r.ok) {
       setMsg({ ok: false, t: r.mensagem });
