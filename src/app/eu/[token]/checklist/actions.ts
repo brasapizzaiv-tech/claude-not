@@ -67,7 +67,7 @@ export async function salvarRespostaApp(
   const db = adminDaEmpresa(colab.empresa);
   const exec = await execucaoPermitida(db, execucaoId, colab);
   if (!exec) return SEM_PERMISSAO;
-  if (exec.concluido_em) return { ok: false as const, mensagem: "Esta lista já foi concluída." };
+  if (exec.concluido_em) return { ok: false as const, concluida: true as const, mensagem: "Esta lista já foi concluída." };
   const r = await core.salvarResposta(db, execucaoId, itemId, dados, { nome: colab.nome, colabId: colab.id });
   revalidatePath(`/eu/${token}/checklist`);
   return r;

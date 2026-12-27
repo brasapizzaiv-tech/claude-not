@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import {
   ROTULO_MOMENTO, itemRespondido, porSecao, type ListaDoDia, type Momento, type Resposta,
 } from "@/lib/checklists-core";
+import { porNaFila, respostasNaFila, tirarDaFila, type Pendente } from "@/lib/checklist-fila";
 import { abrirListaApp, concluirListaApp, enviarFotoApp, salvarRespostaApp } from "./actions";
 
 type ListaApp = ListaDoDia;
@@ -20,7 +21,6 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZo
 // Marcação, número e texto ficam guardados no aparelho quando a internet cai e
 // sobem sozinhos quando volta. Foto não entra na fila (imagem enche a memória
 // do navegador): sem sinal, a pessoa marca o item e tira a foto depois.
-type Pendente = { execucaoId: string; itemId: string; dados: { feito?: boolean; valor?: number | null; texto?: string | null } };
 const CHAVE_FILA = "checklist_fila";
 const lerFila = (): Pendente[] => {
   try { return JSON.parse(localStorage.getItem(CHAVE_FILA) || "[]") as Pendente[]; } catch { return []; }
@@ -62,28 +62,55 @@ export function ChecklistApp({
   const [online, setOnline] = useState(true);
 
   // Reenvia o que ficou na fila quando a internet volta (e ao abrir a tela).
-  const escoar = useCallback(async () => {
-    const fila = lerFila();
-    if (fila.length === 0) { setPendentes(0); return; }
-    const restantes: Pendente[] = [];
-    for (const p of fila) {
-      try {
-        const r = await salvarRespostaApp(token, p.execucaoId, p.itemId, p.dados);
-        if (!r.ok) restantes.push(p);
-      } catch {
-        restantes.push(p);
+  // Devolve quantas ainda esperam. Uma subida por vez: quem chega no meio espera a
+  // que está rodando e depois confere o que entrou na fila durante ela.
+  const subindoFila = useRef<Promise<number> | null>(null);
+  const escoar = useCallback(async (): Promise<number> => {
+    if (subindoFila.current) await subindoFila.current;
+    const rodada = (async () => {
+      const fila = lerFila();
+      if (fila.length === 0) { setPendentes(0); return 0; }
+      const sairam: Pendente[] = [];
+      let tarde = 0;
+      const abertas = new Map<string, string>();
+      for (const p of fila) {
+        try {
+          let execucaoId = p.execucaoId;
+          if (!execucaoId) {
+            // Marcada numa lista aberta sem sinal: abre a lista daquele dia agora.
+            if (!p.modeloId || !p.dia) continue;
+            const chave = `${p.modeloId}|${p.dia}`;
+            execucaoId = abertas.get(chave) ?? null;
+            if (!execucaoId) {
+              const a = await abrirListaApp(token, p.modeloId, p.dia);
+              if (!a.ok) continue;
+              execucaoId = a.execucao.id;
+              abertas.set(chave, execucaoId);
+            }
+          }
+          const r = await salvarRespostaApp(token, execucaoId, p.itemId, p.dados);
+          if (r.ok) sairam.push(p);
+          else if ("concluida" in r) { sairam.push(p); tarde++; }
+        } catch {
+          break; // sem conexão: o resto fica para a próxima
+        }
       }
-    }
-    gravarFila(restantes);
-    setPendentes(restantes.length);
-    if (restantes.length < fila.length) router.refresh();
+      const restantes = tirarDaFila(lerFila(), sairam);
+      gravarFila(restantes);
+      setPendentes(restantes.length);
+      if (tarde > 0) setMsg(`${tarde === 1 ? "1 marcação não entrou" : `${tarde} marcações não entraram`}: a lista já tinha sido concluída.`);
+      if (sairam.length > 0) router.refresh();
+      return restantes.length;
+    })();
+    subindoFila.current = rodada;
+    try { return await rodada; } finally { if (subindoFila.current === rodada) subindoFila.current = null; }
   }, [token, router]);
 
   useEffect(() => {
     // setTimeout(0): o lint proíbe mexer no estado direto dentro do effect, e
     // navigator/localStorage só existem depois que a página monta.
     const inicio = setTimeout(() => { setOnline(navigator.onLine); setPendentes(lerFila().length); }, 0);
-    const voltou = () => { setOnline(true); escoar(); };
+    const voltou = () => { setOnline(true); void escoar(); };
     const caiu = () => setOnline(false);
     window.addEventListener("online", voltou);
     window.addEventListener("offline", caiu);
@@ -91,9 +118,15 @@ export function ChecklistApp({
     return () => { window.removeEventListener("online", voltou); window.removeEventListener("offline", caiu); clearTimeout(t); clearTimeout(inicio); };
   }, [escoar]);
 
+  // Sinal fraco não avisa que voltou: com marca parada, tenta de novo sozinho.
+  useEffect(() => {
+    if (!online || pendentes === 0) return;
+    const t = setInterval(() => void escoar(), 10_000);
+    return () => clearInterval(t);
+  }, [online, pendentes, escoar]);
+
   function enfileirar(p: Pendente) {
-    const fila = lerFila().filter((x) => !(x.execucaoId === p.execucaoId && x.itemId === p.itemId && Object.keys(x.dados)[0] === Object.keys(p.dados)[0]));
-    fila.push(p);
+    const fila = porNaFila(lerFila(), p);
     gravarFila(fila);
     setPendentes(fila.length);
   }
@@ -107,7 +140,9 @@ export function ChecklistApp({
         token={token} dia={dia} lista={aberto}
         onVoltar={() => setAberta(null)}
         onFila={enfileirar}
+        escoar={escoar}
         online={online}
+        pendentes={pendentes}
         setMsg={setMsg}
         msg={msg}
       />
@@ -188,10 +223,10 @@ function Aviso({ tipo, children }: { tipo: "off" | "fila" | "msg"; children: Rea
 
 // ---------- execução de uma lista ----------
 function ExecutarLista({
-  token, dia, lista, onVoltar, onFila, online, msg, setMsg,
+  token, dia, lista, onVoltar, onFila, escoar, online, pendentes, msg, setMsg,
 }: {
   token: string; dia: string; lista: ListaApp; onVoltar: () => void;
-  onFila: (p: Pendente) => void; online: boolean;
+  onFila: (p: Pendente) => void; escoar: () => Promise<number>; online: boolean; pendentes: number;
   msg: string | null; setMsg: (s: string | null) => void;
 }) {
   const router = useRouter();
@@ -208,40 +243,72 @@ function ExecutarLista({
   // fica parada: o item marcado agora não some debaixo do dedo.
   const [soFaltam, setSoFaltam] = useState<Set<string> | null>(null);
   const abrindo = useRef(false);
+  const [tentativa, setTentativa] = useState(0);
+  const [restaurado, setRestaurado] = useState(0); // refaz os campos de escrever com o valor guardado
+  const execucaoDaLista = lista.execucao?.id ?? null;
 
-  // Abre a execução do dia ao entrar (ou reaproveita a de quem já começou).
+  // O que ficou guardado no aparelho volta para a tela ao reabrir a lista.
+  // (setTimeout: o localStorage só existe depois que a página monta.)
   useEffect(() => {
-    if (execucaoId || abrindo.current) return;
+    const t = setTimeout(() => {
+      const guardadas = respostasNaFila(lerFila(), { execucaoId: execucaoDaLista, modeloId: lista.modelo.id, dia });
+      if (Object.keys(guardadas).length === 0) return;
+      setResp((s) => {
+        const n = { ...s };
+        for (const id in guardadas) n[id] = { ...n[id], ...guardadas[id] };
+        return n;
+      });
+      setRestaurado(1);
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao entrar na lista
+  }, []);
+
+  // Abre a execução do dia ao entrar (ou reaproveita a de quem já começou). Sem
+  // sinal, espera ele voltar; o que for marcado até lá fica na fila.
+  useEffect(() => {
+    if (execucaoId || abrindo.current || !online) return;
     abrindo.current = true;
+    let denovo: ReturnType<typeof setTimeout> | undefined;
     (async () => {
-      const r = await abrirListaApp(token, lista.modelo.id, dia);
-      if (r.ok && "execucao" in r) {
-        setExecucaoId(r.execucao.id);
-        if (r.jaExistia && r.execucao.iniciado_nome) setMsg(`${r.execucao.iniciado_nome} já começou esta lista — vocês estão na mesma.`);
-      } else if (!r.ok) {
-        setMsg(r.mensagem);
+      try {
+        const r = await abrirListaApp(token, lista.modelo.id, dia);
+        if (r.ok) {
+          setExecucaoId(r.execucao.id);
+          if (r.jaExistia && r.execucao.iniciado_nome) setMsg(`${r.execucao.iniciado_nome} já começou esta lista — vocês estão na mesma.`);
+          void escoar();
+        } else {
+          setMsg(r.mensagem);
+        }
+      } catch {
+        denovo = setTimeout(() => setTentativa((n) => n + 1), 5000);
+      } finally {
+        abrindo.current = false;
       }
-      abrindo.current = false;
     })();
-  }, [execucaoId, token, lista.modelo.id, dia, setMsg]);
+    return () => clearTimeout(denovo);
+  }, [execucaoId, token, lista.modelo.id, dia, setMsg, online, tentativa, escoar]);
 
   function gravar(itemId: string, dados: { feito?: boolean; valor?: number | null; texto?: string | null }) {
     setResp((s) => ({ ...s, [itemId]: { ...s[itemId], ...dados } }));
-    if (!execucaoId) return;
-    if (!online) { onFila({ execucaoId, itemId, dados }); return; }
+    const p: Pendente = { execucaoId, modeloId: lista.modelo.id, dia, itemId, dados };
+    if (!online || !execucaoId) { onFila(p); return; }
+    // Esta vai direto: a antiga do mesmo item sai da fila, senão subiria por cima.
+    gravarFila(porNaFila(lerFila(), p).slice(0, -1));
     (async () => {
       try {
         const r = await salvarRespostaApp(token, execucaoId, itemId, dados);
-        if (!r.ok) onFila({ execucaoId, itemId, dados });
+        if (r.ok) return;
+        if ("concluida" in r) { setConcluida(true); setMsg(r.mensagem); return; }
+        onFila(p);
       } catch {
-        onFila({ execucaoId, itemId, dados });
+        onFila(p);
       }
     })();
   }
 
   async function mandarFoto(itemId: string, file: File) {
-    if (!execucaoId) return;
-    if (!online) { setMsg("Sem internet: a foto precisa de conexão. Marque o item e tire a foto quando voltar."); return; }
+    if (!online || !execucaoId) { setMsg("Sem internet: a foto precisa de conexão. Marque o item e tire a foto quando voltar."); return; }
     setSubindo(itemId);
     setMsg(null);
     try {
@@ -269,7 +336,15 @@ function ExecutarLista({
     if (!execucaoId) return;
     setMsg(null);
     start(async () => {
-      const r = await concluirListaApp(token, execucaoId);
+      let r;
+      try {
+        // Primeiro sobe o que ficou guardado: sem isso a lista concluiria faltando marca.
+        if (await escoar() > 0) { setMsg("Ainda tem marcação esperando a internet. Espere subir e conclua de novo."); return; }
+        r = await concluirListaApp(token, execucaoId);
+      } catch {
+        setMsg("Sem conexão. As marcações estão guardadas; conclua quando a internet voltar.");
+        return;
+      }
       if (!r.ok) { setMsg(r.mensagem); return; }
       setConcluida(true);
       setMsg("✓ Lista concluída!");
@@ -286,6 +361,7 @@ function ExecutarLista({
       </p>
 
       {!online && <Aviso tipo="off">Sem internet. As marcações ficam guardadas e sobem sozinhas.</Aviso>}
+      {online && pendentes > 0 && <Aviso tipo="fila">{pendentes} marcação(ões) esperando pra subir…</Aviso>}
       {msg && <Aviso tipo="msg">{msg}</Aviso>}
       {concluida && <Aviso tipo="msg">Lista concluída. As marcações ficam travadas.</Aviso>}
 
@@ -339,6 +415,7 @@ function ExecutarLista({
 
                   {(i.tipo === "numero" || i.tipo === "contagem") && (
                     <input
+                      key={restaurado}
                       inputMode="decimal"
                       disabled={travado}
                       defaultValue={r.valor != null ? String(r.valor).replace(".", ",") : ""}
@@ -351,7 +428,7 @@ function ExecutarLista({
                     />
                   )}
                   {i.tipo === "texto" && (
-                    <textarea aria-label="Escreva aqui"
+                    <textarea aria-label="Escreva aqui" key={restaurado}
                       rows={2}
                       disabled={travado}
                       defaultValue={r.texto ?? ""}
