@@ -30,14 +30,15 @@ export async function colabRecepcao(token: string): Promise<{ id: string; nome: 
 export async function reservasDoDiaApp(token: string, dia: string): Promise<ResMobile[] | null> {
   const colab = await colabRecepcao(token);
   if (!colab || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) return null;
-  const { data } = await createAdminClient()
+  const { data, error } = await createAdminClient()
     .from("reservas")
-    .select("id, nome, telefone, turno, pessoas, adultos, criancas, mesa, ocasiao, observacao, status, chegou_em")
+    .select("id, nome, telefone, turno, chegada, pessoas, adultos, criancas, mesa, ocasiao, observacao, status, chegou_em")
     .eq("empresa_id", colab.empresaId)
     .eq("data", dia)
     .neq("status", "cancelada")
     .order("turno")
     .order("criado_em");
+  if (error) throw new Error(error.message);
   return (data as ResMobile[]) ?? [];
 }
 
@@ -66,7 +67,7 @@ export async function atribuirMesaApp(token: string, id: string, mesa: string) {
   if (!colab) return SEM_PERMISSAO;
   const { data, error } = await createAdminClient()
     .from("reservas")
-    .update({ mesa: String(mesa ?? "").trim().slice(0, 20) || null })
+    .update({ mesa: String(mesa ?? "").trim().slice(0, 80) || null })
     .eq("id", id)
     .eq("empresa_id", colab.empresaId)
     .select("id");

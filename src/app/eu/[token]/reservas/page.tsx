@@ -37,9 +37,9 @@ export default async function ReservasAppPage({
 
   return (
     <div className="min-h-screen bg-painel-fundo">
-      <div className="mx-auto flex w-full max-w-xl items-center justify-between px-4 pt-3">
+      <div className="flex w-full items-center justify-between px-4 pt-3 sm:px-6 lg:px-[30px]">
         <Link href={`/eu/${token}`} className="btn-mini">← Voltar</Link>
-        <span className="text-xs text-texto-fraco">{colab.nome.split(" ")[0]}</span>
+        <span className="text-[13.5px] text-texto-suave">{colab.nome.split(" ")[0]}</span>
       </div>
       <ReservasHoje
         dia={dia}
