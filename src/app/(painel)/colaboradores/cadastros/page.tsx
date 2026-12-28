@@ -31,13 +31,13 @@ export default async function CadastrosPage() {
 
   return (
     <div className="pagina">
-      <h1 className="titulo-pagina">Cadastros</h1>
-      <p className="mt-1 max-w-2xl text-sm text-texto-suave">As listas que aparecem na ficha de cada pessoa. Excluir um item que alguém usa só tira ele das listas; o histórico continua.</p>
-      <div className="mt-5 grid gap-4 lg:grid-cols-3">
-        <ListaCadastro tabela="departamentos" titulo="Departamentos" contagem="pessoas ativas" itens={montar(deps, contar("departamento_id", true))} />
-        <ListaCadastro tabela="cargos" titulo="Cargos" contagem="pessoas ativas" itens={montar(cargos, contar("cargo_id", true))} />
-        <ListaCadastro tabela="motivos_demissao" titulo="Motivos de demissão" contagem="desligamentos" itens={montar(motivos, contar("motivo_demissao_id", false))} />
+      <h1 className="titulo-pagina mb-4">Cadastros</h1>
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <ListaCadastro tabela="departamentos" titulo="Departamentos" itens={montar(deps, contar("departamento_id", true))} />
+        <ListaCadastro tabela="cargos" titulo="Cargos" itens={montar(cargos, contar("cargo_id", true))} />
+        <ListaCadastro tabela="motivos_demissao" titulo="Motivos de demissão" itens={montar(motivos, contar("motivo_demissao_id", false))} />
       </div>
+      <p className="mt-3 px-1 text-[13.5px] text-texto-suave">Estas listas aparecem na ficha de cada pessoa. Excluir tira da lista; o histórico continua.</p>
     </div>
   );
 }

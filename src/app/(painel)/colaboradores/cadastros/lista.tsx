@@ -1,54 +1,57 @@
 "use client";
 
-// Uma lista de cadastro (nome + quantas pessoas), com adicionar, renomear e apagar.
+// Uma lista de cadastro: nome, quantas pessoas usam, renomear e excluir.
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { confirmar, perguntar } from "@/components/dialogo";
 import { BotaoAcao } from "@/components/enviar";
-import { avisar, confirmar, perguntar } from "@/components/dialogo";
+import { gravar } from "@/components/gravar";
+import { Icone } from "@/components/icone";
 import { apagarItemCadastro, salvarItemCadastro, type TabelaCadastro } from "../[id]/actions";
 
 export type ItemCadastro = { id: string; nome: string; pessoas: number };
 
-export function ListaCadastro({ tabela, titulo, contagem, itens }: { tabela: TabelaCadastro; titulo: string; contagem: string; itens: ItemCadastro[] }) {
-  const router = useRouter();
+const quantos = (n: number, desligamento: boolean) =>
+  n === 0 ? (desligamento ? "Nenhum desligamento" : "Ninguém") : `${n} ${desligamento ? (n === 1 ? "desligamento" : "desligamentos") : n === 1 ? "pessoa" : "pessoas"}`;
+
+export function ListaCadastro({ tabela, titulo, itens }: { tabela: TabelaCadastro; titulo: string; itens: ItemCadastro[] }) {
   const [novo, setNovo] = useState("");
-  async function adicionar() {
-    const r = await salvarItemCadastro(tabela, novo);
-    if (!r.ok) { void avisar(r.erro); return; }
-    setNovo("");
-    router.refresh();
-  }
+  const desligamento = tabela === "motivos_demissao";
+
   async function renomear(i: ItemCadastro) {
-    const n = await perguntar(`Novo nome pra “${i.nome}”`, i.nome, { obrigatorio: true });
-    if (n == null || n.trim() === i.nome) return;
-    const r = await salvarItemCadastro(tabela, n, i.id);
-    if (!r.ok) { void avisar(r.erro); return; }
-    router.refresh();
+    // Não gravou (nome repetido, internet): volta com o que já estava escrito.
+    for (let nome: string | null = i.nome; ;) {
+      nome = await perguntar(`Novo nome para “${i.nome}”`, nome, { obrigatorio: true, okTexto: "Renomear" });
+      if (nome === null || nome.trim() === i.nome || (await gravar(() => salvarItemCadastro(tabela, nome!, i.id)))) return;
+    }
   }
-  async function apagar(i: ItemCadastro) {
+  async function excluir(i: ItemCadastro) {
     if (!(await confirmar(`Excluir “${i.nome}”?`, { detalhe: i.pessoas ? "Tem gente usando: ele sai das listas, mas o histórico continua." : undefined, perigo: true, okTexto: "Excluir" }))) return;
-    const r = await apagarItemCadastro(tabela, i.id);
-    if (!r.ok) { void avisar(r.erro); return; }
-    router.refresh();
+    await gravar(() => apagarItemCadastro(tabela, i.id));
   }
+
   return (
-    <section className="cartao flex flex-col p-4">
-      <div className="mb-2 flex items-baseline justify-between"><p className="rotulo">{titulo}</p><p className="rotulo">{contagem}</p></div>
-      <ul className="divide-y divide-borda text-sm">
+    <section aria-label={titulo} className="cartao">
+      <div className="px-[18px] pb-3 pt-4">
+        <h2 className="mb-3 font-numero text-lg font-bold text-texto">{titulo}</h2>
+        {/* Formulário para o Enter do teclado adicionar também. */}
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); (e.currentTarget.querySelector("button") as HTMLButtonElement | null)?.click(); }}>
+          <input value={novo} onChange={(e) => setNovo(e.target.value)} maxLength={80} placeholder="Novo nome" aria-label={`Novo nome em ${titulo}`} className="campo min-w-0 flex-1" />
+          <BotaoAcao aoClicar={async () => { if (await gravar(() => salvarItemCadastro(tabela, novo))) setNovo(""); }} disabled={!novo.trim()} className="btn-grafite shrink-0">Adicionar</BotaoAcao>
+        </form>
+      </div>
+      <ul>
         {itens.map((i) => (
-          <li key={i.id} className="flex items-center justify-between gap-2 py-1.5">
-            <button type="button" onClick={() => renomear(i)} className="min-h-11 flex-1 text-left font-semibold text-texto hover:underline" title="Renomear">{i.nome}</button>
-            <span className="w-8 text-right font-numero text-texto-suave">{i.pessoas}</span>
-            <BotaoAcao aoClicar={() => apagar(i)} className="btn-mini btn-perigo">Excluir</BotaoAcao>
+          <li key={i.id} className="flex min-h-[60px] items-center gap-1.5 border-t border-borda py-1.5 pl-[18px] pr-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[15.5px] font-semibold leading-snug text-texto [overflow-wrap:anywhere]">{i.nome}</p>
+              <p className="text-[13.5px] text-texto-suave">{quantos(i.pessoas, desligamento)}</p>
+            </div>
+            <BotaoAcao aria-label={`Renomear ${i.nome}`} title="Renomear" aoClicar={() => renomear(i)} className="btn-icone"><Icone nome="editar" tamanho={18} /></BotaoAcao>
+            <BotaoAcao aria-label={`Excluir ${i.nome}`} title="Excluir" aoClicar={() => excluir(i)} className="btn-icone btn-perigo"><Icone nome="lixeira" tamanho={18} /></BotaoAcao>
           </li>
         ))}
-        {itens.length === 0 && <li className="py-3 text-texto-suave">Nada ainda.</li>}
+        {!itens.length && <li className="border-t border-borda px-[18px] py-4 text-[15px] text-texto-suave">Nada ainda. Escreva um nome e toque em Adicionar.</li>}
       </ul>
-      <div className="mt-auto flex gap-2 pt-3">
-        <input value={novo} onChange={(e) => setNovo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && novo.trim()) void adicionar(); }}
-          placeholder="Novo…" aria-label={`Novo item em ${titulo}`} className="min-h-11 min-w-0 flex-1 rounded-controle border border-borda-forte bg-painel-cartao px-3 text-sm text-texto" />
-        <BotaoAcao aoClicar={adicionar} disabled={!novo.trim()} className="btn-principal !min-h-11 shrink-0 text-sm">Adicionar</BotaoAcao>
-      </div>
     </section>
   );
 }
