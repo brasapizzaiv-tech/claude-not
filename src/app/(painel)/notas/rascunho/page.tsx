@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { fornecedoresDoRascunho } from "../actions";
 import { LerRascunho } from "./ler-rascunho";
 
@@ -9,15 +10,15 @@ export default async function RascunhoPage() {
   const { ia, fornecedores } = await fornecedoresDoRascunho();
   return (
     <div className="pagina">
+      <Link href="/notas" className="btn-mini mb-3">← Notas</Link>
       <h1 className="titulo-pagina">Rascunho à mão</h1>
-      <p className="mt-1 max-w-3xl text-texto-suave">
-        Pra compra que vem sem nota, só com a folha escrita à mão (ex.: fruteira paga em dinheiro). Tire a foto de cada
-        folha, confira o que o sistema leu e salve: a compra entra em Notas como nota pendente, igual às outras.
+      <p className="mb-4 max-w-[75ch] text-[15px] text-texto-suave">
+        Para compra sem nota, só com a folha escrita à mão. Tire a foto de cada folha, confira o que o sistema leu e salve: a compra entra em Notas, para lançar como as outras.
       </p>
       {ia ? (
         <LerRascunho fornecedores={fornecedores} />
       ) : (
-        <p className="cartao mt-6 p-5 text-sm text-texto-suave">A leitura por IA ainda não está ligada neste sistema.</p>
+        <p className="cartao p-5 text-[15px] text-texto-suave">A leitura por IA ainda não está ligada neste sistema.</p>
       )}
     </div>
   );

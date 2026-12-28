@@ -1,53 +1,33 @@
-import { Icone } from "@/components/icone";
-import { dataBR } from "@/lib/format";
 import { empresaAtualId } from "@/lib/empresa";
+import { hojeSP } from "@/lib/etiqueta-vencimentos";
+import { situacaoDaSefaz } from "@/lib/notas-tela";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { lerConfigSefaz } from "@/lib/sefaz/busca";
 import { SefazPainel } from "./sefaz-painel";
 
 export const metadata = { title: "SEFAZ automático" };
 
+const agora = () => Date.now();
+
 export default async function SefazPage() {
   // Só o dono (SO_DONO). Nunca traz cert_pfx/cert_senha para o cliente: a tela
   // recebe só "tem certificado: sim/não".
   await exigirAcesso("/notas/sefaz");
-  const data = await lerConfigSefaz(await empresaAtualId());
-
-  const status = {
-    temCert: !!data?.cert_pfx,
-    cnpj: (data?.cnpj as string) ?? "",
-    cuf: (data?.cuf as number) ?? 43,
-    ambiente: (data?.ambiente as number) ?? 1,
-    cert_nome: (data?.cert_nome as string) ?? null,
-    ult_nsu: (data?.ult_nsu as string) ?? "000000000000000",
-    atualizado_em: (data?.atualizado_em as string) ?? null,
-    bloqueado_ate: (data?.bloqueado_ate as string) ?? null,
-    cert_validade: ((data as { cert_validade?: string | null } | null)?.cert_validade) ?? null,
-    ultimo_cstat: ((data as { ultimo_cstat?: string | null } | null)?.ultimo_cstat) ?? null,
-    ultimo_motivo: ((data as { ultimo_motivo?: string | null } | null)?.ultimo_motivo) ?? null,
-    ultima_busca_em: ((data as { ultima_busca_em?: string | null } | null)?.ultima_busca_em) ?? null,
-    ultima_busca_ok_em: ((data as { ultima_busca_ok_em?: string | null } | null)?.ultima_busca_ok_em) ?? null,
-  };
+  const c = (await lerConfigSefaz(await empresaAtualId())) as Record<string, unknown> | null;
+  const t = (nome: string) => (c?.[nome] as string | null | undefined) ?? null;
+  const temCert = !!c?.cert_pfx;
 
   return (
-    <div className="pagina">
-      <h1 className="titulo-pagina">
-        SEFAZ automático
-      </h1>
-      <p className="mt-1 mb-6 text-texto-suave">
-        Baixa as notas fiscais direto da SEFAZ com seu certificado A1.
-        {status.atualizado_em
-          ? ` Atualizado em ${dataBR(status.atualizado_em)}.`
-          : ""}
-      </p>
-
-      <div className="mb-6 rounded-controle bg-aviso-fundo px-4 py-3 text-sm text-aviso-texto">
-        <Icone nome="cadeado" tamanho={14} className="mr-1.5" /> Seu certificado e a senha ficam guardados no servidor só para
-        conectar na SEFAZ. Ninguém além do sistema acessa. Use apenas em um
-        equipamento de sua confiança.
-      </div>
-
-      <SefazPainel status={status} />
-    </div>
+    <SefazPainel
+      temCert={temCert}
+      certNome={t("cert_nome")}
+      cnpjInicial={t("cnpj") ?? ""}
+      ufInicial={Number(c?.cuf ?? 43)}
+      validadeInicial={t("cert_validade") ?? ""}
+      posicao={Number(t("ult_nsu") ?? 0) > 0 ? t("ult_nsu") : null}
+      bloqueadoInicial={t("bloqueado_ate")}
+      resposta={t("ultima_busca_em") ? [t("ultimo_cstat") ? `código ${t("ultimo_cstat")}` : "sem código", t("ultimo_motivo")].filter(Boolean).join(", ") : null}
+      situacao={situacaoDaSefaz({ temCertificado: temCert, ultimaBusca: t("ultima_busca_em"), ultimaBoa: t("ultima_busca_ok_em"), bloqueadoAte: t("bloqueado_ate"), validade: t("cert_validade") }, agora(), hojeSP())}
+    />
   );
 }

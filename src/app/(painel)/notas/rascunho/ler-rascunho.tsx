@@ -8,6 +8,7 @@ import { Combobox, type ComboOpt } from "@/components/combobox";
 import { BotaoAcao } from "@/components/enviar";
 import { Icone } from "@/components/icone";
 import { avisar, confirmar } from "@/components/dialogo";
+import { Campo, Etiqueta } from "@/components/pecas";
 import { moedaBR } from "@/lib/format";
 import { linhaFecha, UNIDADES_RASCUNHO, type LinhaRascunho } from "@/lib/rascunho";
 import { lerRascunhoFoto, salvarRascunho } from "../actions";
@@ -150,7 +151,7 @@ export function LerRascunho({ fornecedores }: { fornecedores: { id: string; nome
 
   async function salvar() {
     if (!fornecedor) return avisar("Escolha o fornecedor.");
-    if (problemas > 0) return avisar(`${problemas} linha(s) com a conta que não fecha.`, "Corrija a quantidade, o preço ou o total (o que estiver errado na foto) antes de salvar.");
+    if (problemas > 0) return avisar(problemas === 1 ? "Uma linha está com a conta que não fecha." : `${problemas} linhas estão com a conta que não fecha.`, "Corrija a quantidade, o preço ou o total (o que estiver errado na foto) antes de salvar.");
     if (difTotal != null && Math.abs(difTotal) > 0.05) {
       const seguir = await confirmar(
         `A soma das linhas dá ${moedaBR(soma)}, mas a folha diz ${moedaBR(totalEscrito!)}.`,
@@ -177,154 +178,92 @@ export function LerRascunho({ fornecedores }: { fornecedores: { id: string; nome
   }
 
   return (
-    <div className="mt-6 space-y-5">
+    <div className="grid gap-4">
       <div className="cartao grid gap-4 p-5 md:grid-cols-2">
         <div>
-          <span className="rotulo block">Fornecedor</span>
-          <Combobox options={opcoes} value={fornecedor} onChange={setFornecedor} placeholder="Buscar fornecedor…" className="mt-1" />
+          <p className="mb-1 text-xs font-medium text-texto-suave"><label htmlFor="fornecedor-rascunho">Fornecedor</label></p>
+          <Combobox id="fornecedor-rascunho" options={opcoes} value={fornecedor} onChange={setFornecedor} placeholder="Escolher o fornecedor" className="campo w-full" />
         </div>
-        <label className="block">
-          <span className="rotulo block">Semana do rascunho</span>
-          <select value={semana} onChange={(e) => setSemana(e.target.value)} className="campo mt-1 w-full">
-            {semanas.map((s, i) => (
-              <option key={s} value={s}>
-                {ddmm(s)} a {ddmm(somarDias(s, 6))}{i === 0 ? " (esta semana)" : i === 1 ? " (semana passada)" : ""}
-              </option>
-            ))}
+        <Campo rotulo="Semana da compra" dica="Entra no CMV dessa semana, de segunda a domingo.">
+          <select value={semana} onChange={(e) => setSemana(e.target.value)} className="campo w-full">
+            {semanas.map((s, i) => <option key={s} value={s}>{ddmm(s)} a {ddmm(somarDias(s, 6))}{i === 0 ? " (esta semana)" : i === 1 ? " (semana passada)" : ""}</option>)}
           </select>
-          <span className="mt-1 block text-xs text-texto-fraco">A compra entra no CMV dessa semana (segunda a domingo).</span>
-        </label>
+        </Campo>
 
-        <div className="md:col-span-2">
-          <span className="rotulo block">Folhas do rascunho</span>
-          <div className="mt-2 flex flex-wrap items-start gap-3">
+        <section aria-labelledby="titulo-folhas" className="md:col-span-2">
+          <h2 id="titulo-folhas" className="text-[15.5px] font-semibold text-texto">Folhas</h2>
+          <p className="mb-3 mt-0.5 text-[13.5px] text-texto-suave">Uma foto por folha, de cima, com luz e a folha inteira. Todas são lidas juntas, até {MAX_FOLHAS}.</p>
+          <div className="flex flex-wrap items-start gap-3">
             {folhas.map((f, i) => (
               <figure key={f.id} className="relative w-28">
                 {/* eslint-disable-next-line @next/next/no-img-element -- prévia local da foto escolhida */}
                 <img src={f.url} alt={`Folha ${i + 1}`} className="h-36 w-28 rounded-controle object-cover" />
-                <figcaption className="mt-1 text-center text-xs text-texto-suave">Folha {i + 1}</figcaption>
-                <button
-                  type="button"
-                  aria-label={`Tirar a folha ${i + 1}`}
-                  onClick={() => tirarFolha(f.id)}
-                  disabled={lendo}
-                  className="btn-secundario absolute right-1 top-1 min-h-11 px-3 text-sm"
-                >
-                  <Icone nome="fechar" tamanho={14} />
-                </button>
+                <figcaption className="mt-1 text-center text-[13.5px] text-texto-suave">Folha {i + 1}</figcaption>
+                <button type="button" aria-label={`Tirar a folha ${i + 1}`} onClick={() => tirarFolha(f.id)} disabled={lendo} className="btn-icone absolute right-1 top-1"><Icone nome="fechar" tamanho={17} /></button>
               </figure>
             ))}
             {folhas.length < MAX_FOLHAS && (
-              <label className={`btn-secundario flex h-36 w-28 cursor-pointer flex-col items-center justify-center gap-2 text-center text-sm has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${lendo ? "pointer-events-none opacity-60" : ""}`}>
+              <label className={`flex h-36 w-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-controle border border-dashed border-borda-forte px-2 text-center text-sm font-semibold text-texto hover:bg-superficie-suave has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${lendo ? "pointer-events-none opacity-60" : ""}`}>
                 <Icone nome="camera" tamanho={22} />
-                {folhas.length ? "Mais uma folha" : "Tirar / escolher foto"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="sr-only"
-                  disabled={lendo}
-                  onChange={(e) => { juntarFolhas(e.target.files); e.target.value = ""; }}
-                />
+                {folhas.length ? "Mais uma folha" : "Tirar ou escolher a foto"}
+                <input type="file" accept="image/*" multiple className="sr-only" disabled={lendo} onChange={(e) => { juntarFolhas(e.target.files); e.target.value = ""; }} />
               </label>
             )}
           </div>
-          <p className="mt-2 text-xs text-texto-fraco">
-            Coloque todas as folhas da semana (uma foto por folha, de cima, com luz, a folha inteira). Elas são lidas juntas, como um rascunho só.
-          </p>
           {folhas.length > 0 && (
-            <button type="button" onClick={() => void lerFolhas()} disabled={lendo} className="btn-principal mt-3 inline-flex items-center gap-2 text-sm">
-              <Icone nome={lendo ? "esperando" : "ver"} tamanho={16} className={lendo ? "animate-spin" : ""} />
-              {lendo ? "Lendo… (até 1 minuto)" : folhas.length > 1 ? `Ler as ${folhas.length} folhas` : "Ler a folha"}
+            <button type="button" onClick={() => void lerFolhas()} disabled={lendo} aria-busy={lendo || undefined} className={`${linhas.length > 0 ? "btn-secundario" : "btn-principal"} mt-4`}>
+              {lendo && <Icone nome="esperando" tamanho={17} className="animate-spin" />}
+              {lendo ? "Lendo, até 1 minuto…" : linhas.length > 0 ? "Ler de novo" : folhas.length > 1 ? `Ler as ${folhas.length} folhas` : "Ler a folha"}
             </button>
           )}
-        </div>
+        </section>
       </div>
 
-      {erro && <p role="alert" className="pilula pilula-urgente">{erro}</p>}
-      {observacao && <p className="pilula pilula-info">{observacao}</p>}
+      {erro && <p role="alert" className="rounded-controle bg-urgente-fundo px-4 py-3 text-[15px] text-urgente-texto">{erro}</p>}
+      {observacao && <p className="rounded-controle bg-info-fundo px-4 py-3 text-[15px] text-info-texto">{observacao}</p>}
 
       {linhas.length > 0 && (
-        <div className="cartao overflow-x-auto p-0">
-          <table className="w-full min-w-[860px] text-sm">
-            <thead>
-              <tr className="text-left">
-                <th className="rotulo px-4 py-3">Produto</th>
-                <th className="rotulo px-2 py-3 text-right">Quantidade</th>
-                <th className="rotulo px-2 py-3">Un.</th>
-                <th className="rotulo px-2 py-3 text-right">Preço (R$)</th>
-                <th className="rotulo px-2 py-3 text-right">Total (R$)</th>
-                <th className="px-4 py-3"><span className="sr-only">Tirar</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {linhas.map((l, i) => {
-                const c = contas[i];
-                return (
-                  <tr key={l.id} className={`border-t border-borda align-top ${c.ok ? "" : "bg-destaque"}`}>
-                    <td className="px-4 py-2">
-                      <input aria-label={`Produto da linha ${i + 1}`} value={l.descricao} onChange={(e) => mudar(l.id, "descricao", e.target.value)} className="campo w-full" />
-                      <p className="mt-1 text-xs text-texto-fraco">
-                        Na folha: “{l.escrito}”
-                        {l.produto && <> · <span className="text-texto-suave">cadastro: {l.produto}</span></>}
-                      </p>
-                      {l.duvida && <p className="mt-1 text-xs text-texto-suave"><Icone nome="duvida" tamanho={12} /> {l.duvida}</p>}
-                    </td>
-                    <td className="px-2 py-2"><input aria-label={`Quantidade da linha ${i + 1}`} inputMode="decimal" value={l.qtd} onChange={(e) => mudar(l.id, "qtd", e.target.value)} className="campo w-24 text-right font-numero" /></td>
-                    <td className="px-2 py-2">
-                      <select aria-label={`Unidade da linha ${i + 1}`} value={l.unidade} onChange={(e) => mudar(l.id, "unidade", e.target.value)} className="campo w-20">
-                        {UNIDADES_RASCUNHO.map((u) => <option key={u} value={u}>{u}</option>)}
-                      </select>
-                    </td>
-                    <td className="px-2 py-2"><input aria-label={`Preço da linha ${i + 1}`} inputMode="decimal" value={l.valor_unit} onChange={(e) => mudar(l.id, "valor_unit", e.target.value)} className="campo w-24 text-right font-numero" /></td>
-                    <td className="px-2 py-2 text-right">
-                      <input aria-label={`Total da linha ${i + 1}`} inputMode="decimal" value={l.valor_total} onChange={(e) => mudar(l.id, "valor_total", e.target.value)} className="campo w-28 text-right font-numero" />
-                      {!c.ok && Number.isFinite(c.conta) && c.conta > 0 && (
-                        <button type="button" className="btn-mini mt-1 ml-auto flex" onClick={() => mudar(l.id, "valor_total", paraTexto(c.conta, 2))}>
-                          conta dá {moedaBR(c.conta)}: usar
-                        </button>
-                      )}
-                    </td>
-                    <td className="px-4 py-2 text-right">
-                      <button type="button" aria-label={`Tirar a linha ${i + 1}`} onClick={() => setLinhas((v) => v.filter((x) => x.id !== l.id))} className="btn-secundario min-h-11 px-3 text-sm">
-                        <Icone nome="fechar" tamanho={14} />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borda px-4 py-3">
-            <button
-              type="button"
-              className="btn-secundario text-sm"
-              onClick={() => setLinhas((v) => [...v, { id: proximoId++, escrito: "(digitado)", descricao: "", produto: null, qtd: "", unidade: "KG", valor_unit: "", valor_total: "", duvida: null }])}
-            >
-              <Icone nome="novo" tamanho={15} /> Adicionar linha
-            </button>
-            <div className="flex flex-wrap items-center gap-3 text-sm">
-              {problemas > 0 && <span className="pilula pilula-urgente">{problemas} linha(s) não fecham</span>}
-              {totalEscrito != null && (
-                Math.abs(difTotal ?? 0) <= 0.05
-                  ? <span className="pilula pilula-ok">bate com o total da folha</span>
-                  : <span className="pilula pilula-urgente">folha diz {moedaBR(totalEscrito)} ({difTotal! > 0 ? "+" : ""}{moedaBR(difTotal!)})</span>
-              )}
-              <span className="rotulo">{linhas.length} itens</span>
+        <section aria-labelledby="titulo-lido" className="@container cartao">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-4">
+            <h2 id="titulo-lido" className="font-numero text-lg font-bold text-texto">O que o sistema leu</h2>
+            {problemas > 0 && <Etiqueta tom="urgente">{problemas === 1 ? "Uma linha não fecha" : `${problemas} linhas não fecham`}</Etiqueta>}
+          </div>
+          <ul>
+            {linhas.map((l, i) => {
+              const c = contas[i];
+              return (
+                <li key={l.id} className={`grid grid-cols-[repeat(3,minmax(0,1fr))_44px] items-start gap-x-2.5 gap-y-2 border-t border-borda px-5 py-3 @[860px]:grid-cols-[minmax(0,1fr)_100px_88px_110px_120px_44px] ${c.ok ? "" : "bg-destaque"}`}>
+                  <Campo rotulo="Produto" className="col-span-3 @[860px]:col-span-1"><input value={l.descricao} aria-label={`Produto da linha ${i + 1}`} onChange={(e) => mudar(l.id, "descricao", e.target.value)} className="campo w-full" /></Campo>
+                  <button type="button" aria-label={`Tirar a linha ${i + 1}`} onClick={() => setLinhas((v) => v.filter((x) => x.id !== l.id))} className="btn-icone mt-5 @[860px]:order-last"><Icone nome="fechar" tamanho={17} /></button>
+                  <Campo rotulo="Quantidade"><input inputMode="decimal" value={l.qtd} aria-label={`Quantidade da linha ${i + 1}`} onChange={(e) => mudar(l.id, "qtd", e.target.value)} className="campo w-full text-right font-numero" /></Campo>
+                  <Campo rotulo="Unidade"><select value={l.unidade} aria-label={`Unidade da linha ${i + 1}`} onChange={(e) => mudar(l.id, "unidade", e.target.value)} className="campo w-full">{UNIDADES_RASCUNHO.map((u) => <option key={u} value={u}>{u}</option>)}</select></Campo>
+                  <Campo rotulo="Preço"><input inputMode="decimal" value={l.valor_unit} aria-label={`Preço da linha ${i + 1}`} onChange={(e) => mudar(l.id, "valor_unit", e.target.value)} className="campo w-full text-right font-numero" /></Campo>
+                  <Campo rotulo="Total" className="col-span-3 @[860px]:col-span-1"><input inputMode="decimal" value={l.valor_total} aria-label={`Total da linha ${i + 1}`} onChange={(e) => mudar(l.id, "valor_total", e.target.value)} className="campo w-full text-right font-numero" /></Campo>
+                  <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13.5px] text-texto-suave">
+                    <span>Na folha: “{l.escrito}”</span>
+                    {l.produto && <span>No cadastro: {l.produto}</span>}
+                    {l.duvida && <span className="text-texto"><Icone nome="duvida" tamanho={14} className="mr-1" />{l.duvida}</span>}
+                    {!c.ok && Number.isFinite(c.conta) && c.conta > 0 && <button type="button" className="btn-mini" onClick={() => mudar(l.id, "valor_total", paraTexto(c.conta, 2))}>A conta dá {moedaBR(c.conta)}: usar</button>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borda px-5 py-4">
+            <button type="button" className="btn-mini" onClick={() => setLinhas((v) => [...v, { id: proximoId++, escrito: "(digitado)", descricao: "", produto: null, qtd: "", unidade: "KG", valor_unit: "", valor_total: "", duvida: null }])}>Mais uma linha</button>
+            <div className="flex flex-wrap items-center gap-3 text-[15px]">
+              {totalEscrito != null && (Math.abs(difTotal ?? 0) <= 0.05 ? <Etiqueta tom="ok">Bate com a folha</Etiqueta> : <Etiqueta tom="urgente">A folha diz {moedaBR(totalEscrito)}</Etiqueta>)}
+              <span className="text-texto-suave">{linhas.length} {linhas.length === 1 ? "item" : "itens"}</span>
               <span className="numero-grande text-2xl">{moedaBR(soma)}</span>
             </div>
           </div>
-        </div>
+        </section>
       )}
 
       {linhas.length > 0 && (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <button type="button" className="btn-secundario text-sm" onClick={async () => { if (await confirmar("Tirar todas as linhas lidas?")) { setLinhas([]); setTotalEscrito(null); setObservacao(null); } }}>
-            Começar de novo
-          </button>
-          <BotaoAcao className="btn-principal text-sm" aoClicar={salvar}>
-            <Icone nome="certo" tamanho={16} /> Salvar como nota pendente
-          </BotaoAcao>
+        <div className="flex flex-wrap justify-end gap-2.5">
+          <button type="button" className="btn-secundario" onClick={async () => { if (await confirmar("Tirar todas as linhas lidas?", { okTexto: "Começar de novo" })) { setLinhas([]); setTotalEscrito(null); setObservacao(null); } }}>Começar de novo</button>
+          <BotaoAcao className="btn-principal" aoClicar={salvar}>Salvar em Notas</BotaoAcao>
         </div>
       )}
     </div>

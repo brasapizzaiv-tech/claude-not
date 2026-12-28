@@ -1,86 +1,40 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { confirmar } from "@/components/dialogo";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  salvarConfigSefaz,
-  buscarNotasSefaz,
-  reprocessarSefaz,
-} from "../sefaz-actions";
+import { avisar, confirmar } from "@/components/dialogo";
+import { BotaoAcao } from "@/components/enviar";
+import { gravar } from "@/components/gravar";
+import { Icone } from "@/components/icone";
+import { Campo, Etiqueta } from "@/components/pecas";
+import { horaCurta, type SituacaoSefaz } from "@/lib/notas-tela";
+import { buscarNotasSefaz, reprocessarSefaz, salvarConfigSefaz } from "../sefaz-actions";
 
-function horaBR(iso: string) {
-  return new Date(iso).toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Sao_Paulo",
-  });
-}
+const UFS: [string, number][] = [["RS", 43], ["SC", 42], ["PR", 41], ["SP", 35], ["RJ", 33], ["MG", 31], ["ES", 32], ["BA", 29], ["GO", 52], ["DF", 53]];
+const TITULO = "font-numero text-lg font-bold text-texto";
+const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-function quandoBR(iso: string) {
-  return new Date(iso).toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Sao_Paulo",
-  });
-}
-
-// Dias até a data (AAAA-MM-DD), contando pelo dia de Brasília.
-function diasAte(dia: string) {
-  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  return Math.round((Date.parse(dia + "T00:00:00Z") - Date.parse(hoje + "T00:00:00Z")) / 86400000);
-}
-
-const UFS: { sigla: string; cuf: number }[] = [
-  { sigla: "RS", cuf: 43 },
-  { sigla: "SC", cuf: 42 },
-  { sigla: "PR", cuf: 41 },
-  { sigla: "SP", cuf: 35 },
-  { sigla: "RJ", cuf: 33 },
-  { sigla: "MG", cuf: 31 },
-  { sigla: "ES", cuf: 32 },
-  { sigla: "BA", cuf: 29 },
-  { sigla: "GO", cuf: 52 },
-  { sigla: "DF", cuf: 53 },
-];
-
-const input =
-  "campo w-full";
-
-export function SefazPainel({
-  status,
-}: {
-  status: {
-    temCert: boolean;
-    cnpj: string;
-    cuf: number;
-    ambiente: number;
-    cert_nome: string | null;
-    ult_nsu: string;
-    atualizado_em: string | null;
-    bloqueado_ate: string | null;
-    cert_validade: string | null;
-    ultimo_cstat: string | null;
-    ultimo_motivo: string | null;
-    ultima_busca_em: string | null;
-    ultima_busca_ok_em: string | null;
-  };
+export function SefazPainel({ temCert, certNome, cnpjInicial, ufInicial, validadeInicial, posicao, bloqueadoInicial, resposta, situacao }: {
+  temCert: boolean;
+  certNome: string | null;
+  cnpjInicial: string;
+  ufInicial: number;
+  validadeInicial: string;
+  /** Última posição lida na SEFAZ (NSU). */
+  posicao: string | null;
+  bloqueadoInicial: string | null;
+  resposta: string | null;
+  situacao: SituacaoSefaz;
 }) {
   const router = useRouter();
-  const [salvando, startSalvar] = useTransition();
-  const [buscando, startBuscar] = useTransition();
-  const [cnpj, setCnpj] = useState(status.cnpj);
-  const [cuf, setCuf] = useState(status.cuf || 43);
+  const [cnpj, setCnpj] = useState(cnpjInicial);
+  const [cuf, setCuf] = useState(ufInicial);
   const [senha, setSenha] = useState("");
   const [arquivo, setArquivo] = useState<File | null>(null);
-  const [validade, setValidade] = useState(status.cert_validade ?? "");
-  const [msg, setMsg] = useState<string | null>(null);
-  const [resultado, setResultado] = useState<string | null>(null);
-  const [bloqueadoAte, setBloqueadoAte] = useState<string | null>(
-    status.bloqueado_ate,
-  );
+  const [vezArquivo, setVezArquivo] = useState(0);
+  const [validade, setValidade] = useState(validadeInicial);
+  const [bloqueadoAte, setBloqueadoAte] = useState(bloqueadoInicial);
   const [agora, setAgora] = useState(() => Date.now());
 
   // Atualiza o relógio a cada 15s para liberar o botão na hora certa.
@@ -88,271 +42,84 @@ export function SefazPainel({
     const t = setInterval(() => setAgora(Date.now()), 15000);
     return () => clearInterval(t);
   }, []);
-
   const travado = !!bloqueadoAte && new Date(bloqueadoAte).getTime() > agora;
 
   async function salvar() {
-    startSalvar(async () => {
-      let cert_pfx: string | undefined;
-      let cert_nome: string | undefined;
-      if (arquivo) {
-        // Lê os bytes e converte para base64 de forma robusta (sem data URL).
-        const bytes = new Uint8Array(await arquivo.arrayBuffer());
-        let bin = "";
-        for (let i = 0; i < bytes.length; i++)
-          bin += String.fromCharCode(bytes[i]);
-        cert_pfx = btoa(bin);
-        cert_nome = arquivo.name;
-      }
-      await salvarConfigSefaz({
-        cnpj,
-        cuf,
-        ambiente: 1,
-        cert_pfx,
-        cert_nome,
-        cert_senha: senha || undefined,
-        cert_validade: validade || null,
-      });
-      setSenha("");
-      setArquivo(null);
-      setMsg("Configuração salva.");
-      setTimeout(() => setMsg(null), 4000);
-      router.refresh();
-    });
+    let cert_pfx: string | undefined;
+    if (arquivo) {
+      const bytes = new Uint8Array(await arquivo.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      cert_pfx = btoa(bin);
+    }
+    if (!(await gravar(() => salvarConfigSefaz({ cnpj, cuf, ambiente: 1, cert_pfx, cert_nome: arquivo?.name, cert_senha: senha || undefined, cert_validade: validade || null })))) return;
+    setSenha("");
+    setArquivo(null);
+    setVezArquivo((v) => v + 1);
+    router.refresh();
+    await avisar("Configuração salva.");
   }
 
-  function buscar() {
-    startBuscar(async () => {
-      setResultado(null);
-      const r = await buscarNotasSefaz();
-      if (r?.bloqueado_ate) setBloqueadoAte(r.bloqueado_ate);
-      if (r?.erro) {
-        setResultado(r.erro);
-      } else {
-        const partes = [
-          `${r?.importadas ?? 0} nota(s) completa(s)`,
-          `${r?.resumos ?? 0} resumo(s)`,
-        ];
-        if (r?.falhas) partes.push(`${r.falhas} falha(s)`);
-        setResultado(
-          `✓ ${partes.join(" · ")}. SEFAZ: ${r?.cStat} ${r?.xMotivo ?? ""}`,
-        );
-      }
-      router.refresh();
-    });
+  type Resposta = Awaited<ReturnType<typeof buscarNotasSefaz>>;
+  async function contarResposta(chamar: () => Promise<Resposta>) {
+    const r = await chamar().catch(() => null);
+    router.refresh();
+    if (!r) return avisar("A resposta não chegou.", "Confira a internet. A busca pode ter ido: olhe em Notas daqui a pouco.");
+    const ate = (r as { bloqueado_ate?: string | null }).bloqueado_ate;
+    if (ate) setBloqueadoAte(ate);
+    if (r.erro) return avisar("A SEFAZ não respondeu com notas.", r.erro);
+    return avisar(`${contar(r.importadas ?? 0, "nota completa", "notas completas")} e ${contar(r.resumos ?? 0, "só com o valor", "só com o valor")}.`, [r.falhas ? contar(r.falhas, "não entrou.", "não entraram.") : "", r.cStat ? `SEFAZ: ${r.cStat} ${r.xMotivo ?? ""}` : ""].filter(Boolean).join(" ") || undefined);
   }
-
   async function reprocessar(dias?: number) {
-    const msg = dias
-      ? `Reprocessar os últimos ${dias} dias (mais rápido) para recuperar notas que faltaram. Continuar?`
-      : "Reprocessar volta ao início e puxa novamente as notas dos últimos ~90 dias, recuperando as que faltaram. Pode levar vários minutos e consome a cota da SEFAZ. Continuar?";
-    if (!await confirmar(msg)) return;
-    startBuscar(async () => {
-      setResultado("Reprocessando...");
-      const r = await reprocessarSefaz(dias);
-      if (r?.bloqueado_ate) setBloqueadoAte(r.bloqueado_ate);
-      if (r?.erro) setResultado(r.erro);
-      else
-        setResultado(
-          `✓ Reprocessado${dias ? ` (${dias} dias)` : ""}: ${r?.importadas ?? 0} nota(s) · ${r?.resumos ?? 0} resumo(s)${r?.falhas ? ` · ${r.falhas} falha(s)` : ""}.`,
-        );
-      router.refresh();
+    const ok = await confirmar(dias ? `Buscar de novo os últimos ${dias} dias?` : "Buscar de novo desde o início?", {
+      detalhe: dias ? "Recupera notas que faltaram. É o jeito mais rápido." : "Puxa outra vez as notas dos últimos 90 dias, mais ou menos. Pode levar vários minutos e gasta a cota da SEFAZ.",
+      okTexto: "Buscar de novo",
     });
+    if (ok) await contarResposta(() => reprocessarSefaz(dias) as Promise<Resposta>);
   }
+  const linhas: [string, string, boolean?][] = [["Última busca", situacao.ultima], ...(resposta ? [["Resposta", resposta] as [string, string]] : []), ["Próxima liberada", travado ? horaCurta(bloqueadoAte!) : "agora"], ...(situacao.certificado ? [["Certificado", situacao.certificado, situacao.certificadoUrgente] as [string, string, boolean]] : []), ...(posicao ? [["Posição", posicao] as [string, string]] : [])];
 
   return (
-    <div className="space-y-6">
-      {/* Certificado */}
-      <div className="cartao p-5">
-        <h2 className="mb-1 font-semibold text-texto">
-          Certificado A1
-        </h2>
-        <p className="mb-4 text-sm text-texto-suave">
-          {status.temCert
-            ? `Certificado carregado: ${status.cert_nome ?? "sim"}. Para trocar, escolha outro arquivo.`
-            : "Suba o arquivo .pfx do seu certificado e digite a senha. Fica guardado só no servidor."}
-        </p>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs text-texto-suave">
-              Arquivo do certificado (.pfx)
-            </label>
-            <input
-              type="file"
-              accept=".pfx,.p12"
-              onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
-              className={input}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-texto-suave">
-              Senha do certificado
-            </label>
-            <input
-              type="password"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              placeholder={status.temCert ? "•••••• (guardada)" : ""}
-              className={input}
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-texto-suave">
-              CNPJ da empresa
-            </label>
-            <input
-              value={cnpj}
-              onChange={(e) => setCnpj(e.target.value)}
-              placeholder="00.000.000/0000-00"
-              className={input}
-            />
-          </div>
-          <div>
-            <label htmlFor="cert-validade" className="mb-1 block text-xs text-texto-suave">
-              Certificado vence em
-            </label>
-            <input
-              id="cert-validade"
-              type="date"
-              value={validade}
-              onChange={(e) => setValidade(e.target.value)}
-              className={input}
-            />
-            <p className="mt-1 text-xs text-texto-fraco">
-              Está no próprio certificado ou no e-mail da certificadora. O sistema avisa 30 dias antes:
-              o mesmo certificado serve à SEFAZ, à nota fiscal e ao Pix.
-            </p>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-texto-suave">Estado (UF)</label>
-            <select
-              value={cuf}
-              onChange={(e) => setCuf(Number(e.target.value))}
-              className={input}
-            >
-              {UFS.map((u) => (
-                <option key={u.cuf} value={u.cuf}>
-                  {u.sigla}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="mt-4 flex items-center gap-3">
-          <button
-            onClick={salvar}
-            disabled={salvando}
-            className="btn-principal"
-          >
-            {salvando ? "Salvando..." : "Salvar configuração"}
-          </button>
-          {msg && <span role="status" className="text-sm text-ok-texto">{msg}</span>}
-        </div>
+    <div className="pagina">
+      <Link href="/notas" className="btn-mini mb-3">← Notas</Link>
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="mr-auto"><h1 className="titulo-pagina">SEFAZ automático</h1><p className="text-[15px] text-texto-suave">Traz sozinho as notas emitidas para o CNPJ da empresa, uma vez por hora.</p></div>
+        <BotaoAcao aoClicar={() => contarResposta(buscarNotasSefaz)} disabled={!temCert || travado} className="btn-principal">{travado ? `Liberado às ${horaCurta(bloqueadoAte!)}` : "Buscar agora"}</BotaoAcao>
       </div>
 
-      {/* Última resposta (NFE-03) */}
-      {(status.ultima_busca_em || status.cert_validade) && (
-        <div className="cartao p-5">
-          <h2 className="mb-3 font-semibold text-texto">Como está a ligação com a SEFAZ</h2>
-          <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            {status.ultima_busca_em && (
-              <div>
-                <dt className="rotulo">Última resposta</dt>
-                <dd className="mt-1 text-texto">
-                  {quandoBR(status.ultima_busca_em)} · {status.ultimo_cstat ? `código ${status.ultimo_cstat}` : "sem código"}
-                  {status.ultimo_motivo && <span className="block text-texto-suave">{status.ultimo_motivo}</span>}
-                </dd>
-              </div>
-            )}
-            <div>
-              <dt className="rotulo">Última busca que deu certo</dt>
-              <dd className="mt-1 text-texto">
-                {status.ultima_busca_ok_em ? quandoBR(status.ultima_busca_ok_em) : "nenhuma registrada ainda"}
-              </dd>
+      <div className="grid items-start gap-4 min-[1100px]:grid-cols-2">
+        <div className="grid min-w-0 gap-4">
+          <section aria-labelledby="titulo-ligacao" className="cartao">
+            <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4"><h2 id="titulo-ligacao" className={TITULO}>Como está a ligação</h2><Etiqueta tom={situacao.tom}>{situacao.nome}</Etiqueta></div>
+            <dl className="border-t border-borda px-5 py-3 text-[15px]">
+              {linhas.map(([a, b, ruim]) => <div key={a} className="flex justify-between gap-4 py-1"><dt className="shrink-0 text-texto-suave">{a}</dt><dd className={`min-w-0 text-right font-semibold [overflow-wrap:anywhere] ${ruim ? "text-urgente-texto" : "text-texto"}`}>{b}</dd></div>)}
+            </dl>
+            <p className="border-t border-borda px-5 py-3 text-[13.5px] text-texto-suave">A SEFAZ deixa buscar mais ou menos uma vez por hora. O botão trava sozinho depois de cada busca e continua de onde parou.</p>
+          </section>
+          <section aria-labelledby="titulo-faltam" className="cartao px-5 py-4">
+            <h2 id="titulo-faltam" className={TITULO}>Faltam notas?</h2>
+            <p className="mt-1 text-[15px] text-texto-suave">Busque de novo um período que já passou. Comece pelos 15 dias, que é mais rápido.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <BotaoAcao aoClicar={() => reprocessar(15)} disabled={!temCert || travado} className="btn-grafite">Últimos 15 dias</BotaoAcao>
+              <BotaoAcao aoClicar={() => reprocessar()} disabled={!temCert || travado} className="btn-mini">Desde o início (90 dias)</BotaoAcao>
             </div>
-            {status.cert_validade && (
-              <div>
-                <dt className="rotulo">Certificado</dt>
-                <dd className="mt-1">
-                  {(() => {
-                    const d = diasAte(status.cert_validade);
-                    const data = status.cert_validade.split("-").reverse().join("/");
-                    if (d < 0) return <span className="pilula pilula-urgente">venceu em {data}</span>;
-                    if (d <= 30) return <span className="pilula pilula-urgente">vence em {d} dia(s), {data}</span>;
-                    return <span className="text-texto">vale até {data}</span>;
-                  })()}
-                </dd>
-              </div>
-            )}
-          </dl>
+          </section>
         </div>
-      )}
 
-      {/* Buscar */}
-      <div className="cartao p-5">
-        <h2 className="mb-1 font-semibold text-texto">
-          Buscar notas na SEFAZ
-        </h2>
-        <p className="mb-4 text-sm text-texto-suave">
-          Puxa as notas emitidas contra o seu CNPJ desde a última busca.
-          {status.ult_nsu && status.ult_nsu !== "000000000000000"
-            ? ` (última posição: ${status.ult_nsu})`
-            : ""}
-        </p>
-        <button
-          onClick={buscar}
-          disabled={buscando || !status.temCert || travado}
-          className="btn-principal min-h-11 px-4 text-sm"
-        >
-          {buscando
-            ? "Buscando na SEFAZ..."
-            : travado
-              ? `Liberado às ${horaBR(bloqueadoAte!)}`
-              : "Buscar notas agora"}
-        </button>
-        {travado && (
-          <p className="mt-3 rounded-controle bg-aviso-fundo px-3 py-2 text-sm text-aviso-texto">
-            A SEFAZ permite ~1 busca por hora. A próxima fica liberada às{" "}
-            <b>{horaBR(bloqueadoAte!)}</b>. Guardamos onde parou — ao liberar, a
-            busca continua de onde estava.
-          </p>
-        )}
-        {resultado && (
-          <p role="status" className="mt-3 text-sm text-texto-suave">
-            {resultado}
-          </p>
-        )}
-        <p className="mt-3 text-xs text-texto-fraco">
-          Dica: a SEFAZ limita consultas (cerca de 1 por hora). O botão trava
-          sozinho após cada busca para evitar o “consumo indevido”. A busca
-          também roda sozinha, uma vez por hora.
-        </p>
-
-        <div className="mt-4 border-t border-borda pt-4">
-          <p className="mb-1 text-xs font-medium text-texto-suave">Faltam notas? Reprocessar:</p>
-          <div className="flex flex-wrap gap-3">
-            <button
-              onClick={() => reprocessar(15)}
-              disabled={buscando || !status.temCert || travado}
-              className="btn-mini"
-            >
-              Últimos 15 dias (rápido)
-            </button>
-            <button
-              onClick={() => reprocessar()}
-              disabled={buscando || !status.temCert || travado}
-              className="btn-mini"
-            >
-              Desde o início (~90 dias)
-            </button>
+        <section aria-labelledby="titulo-certificado" className="cartao px-5 py-4">
+          <h2 id="titulo-certificado" className={TITULO}>Certificado A1</h2>
+          <p className="mb-4 mt-1 text-[15px] text-texto-suave">{temCert ? `Carregado: ${certNome ?? "sim"}. Para trocar, escolha outro arquivo e escreva a senha dele.` : "Escolha o arquivo .pfx do certificado e escreva a senha."}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Campo rotulo="Arquivo do certificado (.pfx)" className="sm:col-span-2"><input key={vezArquivo} type="file" accept=".pfx,.p12" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} className="campo w-full" /></Campo>
+            <Campo rotulo="Senha do certificado"><input type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder={temCert ? "Guardada" : ""} className="campo w-full" /></Campo>
+            <Campo rotulo="Vence em"><input type="date" value={validade} onChange={(e) => setValidade(e.target.value)} className="campo w-full" /></Campo>
+            <Campo rotulo="CNPJ da empresa"><input inputMode="numeric" value={cnpj} onChange={(e) => setCnpj(e.target.value)} className="campo w-full" /></Campo>
+            <Campo rotulo="Estado"><select value={cuf} onChange={(e) => setCuf(Number(e.target.value))} className="campo w-full">{UFS.map(([sigla, n]) => <option key={n} value={n}>{sigla}</option>)}</select></Campo>
           </div>
-          <p className="mt-1 text-xs text-texto-fraco">
-            O de 15 dias começa do NSU de ~15 dias atrás (mais rápido). Na
-            primeira vez pode cair para o completo, até o sistema guardar os NSU.
-          </p>
-        </div>
+          <p className="mt-3 text-[13.5px] text-texto-suave">O vencimento está no próprio certificado ou no e-mail da certificadora. O sistema avisa 30 dias antes: o mesmo certificado serve à SEFAZ, à nota fiscal e ao Pix.</p>
+          <BotaoAcao aoClicar={salvar} className="btn-grafite mt-4">Salvar</BotaoAcao>
+          <p className="mt-4 border-t border-borda pt-3 text-[13.5px] text-texto-suave"><Icone nome="cadeado" tamanho={15} className="mr-1.5" />O certificado e a senha ficam guardados no servidor, só para falar com a SEFAZ.</p>
+        </section>
       </div>
     </div>
   );

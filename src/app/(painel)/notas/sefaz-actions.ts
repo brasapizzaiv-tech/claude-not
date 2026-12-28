@@ -32,7 +32,7 @@ export async function salvarConfigSefaz(dados: {
 }) {
   await exigirAcesso("/notas/sefaz");
   const empresaId = await empresaAtualId();
-  if (!empresaId) return { ok: false };
+  if (!empresaId) return { ok: false as const, mensagem: "Não achei a empresa. Entre de novo no sistema." };
   const admin = createAdminClient();
   const cfg = await lerConfigSefaz(empresaId);
   const patch: Record<string, unknown> = {
@@ -49,11 +49,12 @@ export async function salvarConfigSefaz(dados: {
   if (dados.cert_validade !== undefined)
     patch.cert_validade = dados.cert_validade && /^\d{4}-\d{2}-\d{2}$/.test(dados.cert_validade) ? dados.cert_validade : null;
 
-  if (cfg) await admin.from("config_sefaz").update(patch).eq("id", cfg.id).eq("empresa_id", empresaId);
-  else await admin.from("config_sefaz").insert({ ...patch, empresa_id: empresaId });
+  const { error } = cfg
+    ? await admin.from("config_sefaz").update(patch).eq("id", cfg.id).eq("empresa_id", empresaId)
+    : await admin.from("config_sefaz").insert({ ...patch, empresa_id: empresaId });
 
   revalidatePath("/notas/sefaz");
-  return { ok: true };
+  return error ? { ok: false as const, mensagem: "Não deu para salvar. Confira a internet e tente de novo." } : { ok: true as const };
 }
 
 // Manifesta "Ciência da Operação" de uma nota (libera o XML completo na SEFAZ).
