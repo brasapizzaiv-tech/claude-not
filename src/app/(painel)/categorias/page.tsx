@@ -1,6 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
+import { conferir } from "@/lib/supabase/todas";
 import type { DreCategoria } from "@/lib/types";
 import { CategoriasClient, type CategoriaComContagem } from "./client";
+
+export const metadata = { title: "Categorias" };
 
 export default async function CategoriasPage() {
   const supabase = await createClient();
@@ -8,7 +11,8 @@ export default async function CategoriasPage() {
     supabase
       .from("categorias")
       .select("id, nome, dre_categoria_id, produtos(count)")
-      .order("nome"),
+      .order("nome")
+      .then(conferir),
     supabase
       .from("dre_categorias")
       .select("*")
@@ -16,7 +20,8 @@ export default async function CategoriasPage() {
       // Categoria desativada não aparece pra escolher. Era a única lista que
       // ainda mostrava as inativas — desativar ali não surtia efeito.
       .eq("ativo", true)
-      .order("ordem"),
+      .order("ordem")
+      .then(conferir),
   ]);
 
   const categorias: CategoriaComContagem[] = (data ?? []).map((c) => ({
