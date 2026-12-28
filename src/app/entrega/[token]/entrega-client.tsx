@@ -84,7 +84,9 @@ export function EntregaClient({ token, boy, inicial, empresa }: { token: string;
   function rodar(fn: () => Promise<{ ok: boolean; mensagem?: string }>, okMsg?: string) {
     setMsg(null);
     start(async () => {
-      const r = await fn();
+      let r: { ok: boolean; mensagem?: string };
+      try { r = await fn(); }
+      catch { setMsg("Sem resposta. Confira a internet e veja na lista se ficou marcado antes de tentar de novo."); return; }
       if (!r.ok) setMsg(r.mensagem ?? "Não deu certo. Confira a internet e tente de novo.");
       else if (okMsg) setMsg(okMsg);
       await recarregar();

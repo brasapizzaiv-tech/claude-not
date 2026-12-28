@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { pinConfere } from "@/lib/pin-colaborador";
 import { SEM_MOLHO, MESAS_MAX, mesaExiste, type PedidoRodizio, type FracaoRodizio } from "@/lib/rodizio";
 import { explicarErro } from "@/lib/erro-amigavel";
+import { registrarErro } from "@/lib/saude";
 
 // Garçom pelo app pessoal: colaborador ativo, com "faz garçom" e PIN batendo.
 // (Mesma regra do modo garçom — o rodízio faz parte dele.)
@@ -44,7 +45,7 @@ export async function saboresRodizio(): Promise<SaborRodizio[]> {
 // Pedidos abertos de uma mesa (pro garçom responder ao cliente).
 export async function pedidosDaMesa(mesa: number): Promise<PedidoRodizio[]> {
   const admin = createAdminClient();
-  const { data } = await admin
+  const { data, error } = await admin
     .from("pedidos_rodizio")
     .select("id, mesa, sabor, tipo, molho, fracao, quantidade, observacao, status, criado_em, forno_em, pronto_em, garcom")
     .eq("mesa", mesa)
@@ -52,6 +53,8 @@ export async function pedidosDaMesa(mesa: number): Promise<PedidoRodizio[]> {
     .gte("criado_em", new Date(Date.now() - 6 * 3600 * 1000).toISOString())
     .order("criado_em", { ascending: false })
     .limit(30);
+  // Falhou: a tela mantém a lista que já mostrava (vazia pareceria "mesa sem pedido").
+  if (error) throw new Error("Não consegui ler os pedidos da mesa.");
   return (data as PedidoRodizio[]) ?? [];
 }
 
@@ -114,10 +117,14 @@ export async function massasRodizio(token: string): Promise<{ massas: OpcaoMassa
 async function imprimirMassa(admin: ReturnType<typeof createAdminClient>, pedidoId: string, empresaId: string | null) {
   try {
     if (!empresaId) return;
-    const { data } = await admin.from("impressoras").select("id").eq("empresa_id", empresaId).eq("ativo", true).eq("recebe_massas", true);
+    const { data, error } = await admin.from("impressoras").select("id").eq("empresa_id", empresaId).eq("ativo", true).eq("recebe_massas", true);
+    if (error) throw error;
     const jobs = ((data as { id: string }[] | null) ?? []).map((im) => ({ tipo: "rodizio", ref_id: pedidoId, impressora_id: im.id, empresa_id: empresaId }));
-    if (jobs.length) await admin.from("impressao_fila").insert(jobs);
-  } catch { /* sem papel, mas com o pedido no quadro */ }
+    if (jobs.length) {
+      const { error: naoFoi } = await admin.from("impressao_fila").insert(jobs);
+      if (naoFoi) throw naoFoi;
+    }
+  } catch (e) { await registrarErro("rodizio:papel-massa", e, { pedidoId }, empresaId); /* sem papel, mas com o pedido no quadro */ }
 }
 
 export async function lancarMassaRodizio(

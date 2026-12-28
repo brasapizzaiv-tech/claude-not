@@ -12,6 +12,8 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { MESAS_MAX, mesaExiste, FRACAO_ROTULO, STATUS_COR, ehMassa, nomeDoPedido, SEM_MOLHO, normalizar, rotuloMolho, rotuloStatus, tempoEspera, type FracaoRodizio, type PedidoRodizio } from "@/lib/rodizio";
 import { cancelarPedidoRodizio, lancarMassaRodizio, lancarPedidoRodizio, pedidosDaMesa, type OpcaoMassa, type SaborRodizio } from "./rodizio-actions";
 
+const SEM_RESPOSTA = "Não consegui enviar. Confira a internet e tente de novo.";
+
 export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { token: string; sabores: SaborRodizio[]; massas?: OpcaoMassa[]; molhos?: OpcaoMassa[] }) {
   const temMassas = massas.length > 0;
   const [modo, setModo] = useState<"pizza" | "massa">("pizza");
@@ -66,7 +68,7 @@ export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { toke
       try {
         const r = await lancarMassaRodizio(token, { mesa: mesaNum, massaId: massa.id, molhoId: molho?.id ?? null, quantidade: qtd, observacao: obs });
         if (!r.ok) { setMsg(r.mensagem); return; }
-      } catch { setMsg("Não consegui enviar. Confira a internet e tente de novo."); return; }
+      } catch { setMsg(SEM_RESPOSTA); return; }
       setMsg(`✓ Mesa ${mesaNum}: ${massa.nome}${molho ? ` (${rotuloMolho(molho.nome)})` : ""} enviada pra cozinha.`);
       setMassa(null); setMolho(null); setQtd(1); setObs("");
       try { setCarregada({ mesa: mesaNum, itens: await pedidosDaMesa(mesaNum) }); } catch { /* ok */ }
@@ -79,8 +81,10 @@ export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { toke
     if (!mesaOk) { setMsg(`Essa mesa não existe. Mesa de 1 a ${MESAS_MAX}.`); return; }
     if (!sabor) { setMsg("Escolha o sabor na lista."); return; }
     start(async () => {
-      const r = await lancarPedidoRodizio(token, { mesa: mesaNum, saborId: sabor.id, fracao, quantidade: qtd, observacao: obs });
-      if (!r.ok) { setMsg(r.mensagem); return; }
+      try {
+        const r = await lancarPedidoRodizio(token, { mesa: mesaNum, saborId: sabor.id, fracao, quantidade: qtd, observacao: obs });
+        if (!r.ok) { setMsg(r.mensagem); return; }
+      } catch { setMsg(SEM_RESPOSTA); return; }
       setMsg(`✓ Mesa ${mesaNum}: ${sabor.nome} (${FRACAO_ROTULO[fracao]}) enviada pra cozinha.`);
       setSabor(null); setBusca(""); setFracao("inteira"); setQtd(1); setObs("");
       try { setCarregada({ mesa: mesaNum, itens: await pedidosDaMesa(mesaNum) }); } catch { /* ok */ }
@@ -90,8 +94,10 @@ export function RodizioForm({ token, sabores, massas = [], molhos = [] }: { toke
   async function cancelar(id: string) {
     if (!await confirmar("Cancelar este pedido?", { perigo: true, okTexto: "Cancelar o pedido" })) return;
     start(async () => {
-      const r = await cancelarPedidoRodizio(token, id);
-      if (!r.ok) setMsg(r.mensagem);
+      try {
+        const r = await cancelarPedidoRodizio(token, id);
+        setMsg(r.ok ? null : r.mensagem);
+      } catch { setMsg("Não consegui cancelar. Confira a internet e tente de novo."); return; }
       try { setCarregada({ mesa: mesaNum, itens: await pedidosDaMesa(mesaNum) }); } catch { /* ok */ }
     });
   }

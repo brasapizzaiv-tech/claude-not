@@ -12,6 +12,8 @@ import { dataBR } from "@/lib/format";
 import { separarPedidos } from "@/lib/app-equipe-tela";
 import { Combobox } from "@/components/combobox";
 
+const SEM_REDE = "Sem resposta. Confira a internet e tente de novo.";
+
 export type ItemPed = {
   id: string;
   nome: string;
@@ -148,9 +150,9 @@ export function PedidoCard({
     setErro(null);
     if (invalido()) return;
     start(async () => {
-      const r = await salvarAtual(true);
-      if (r.ok) { setFeito(true); onConfirmado?.(); }
-      else setErro("Não foi possível salvar. Confira as quantidades e tente de novo.");
+      const r = await salvarAtual(true).catch(() => null);
+      if (r?.ok) { setFeito(true); onConfirmado?.(); }
+      else setErro(r ? "Não foi possível salvar. Confira as quantidades e tente de novo." : SEM_REDE);
     });
   }
   const addQtdNum = Number(paraEnvio(addQtd));
@@ -159,18 +161,20 @@ export function PedidoCard({
     setErro(null);
     if (invalido()) return;
     start(async () => {
-      await salvarAtual(false);
-      const r = await adicionarItemColab(token, pedido.id, addProd, addQtdNum);
-      if (!r.ok) { setErro("Não foi possível adicionar o item."); return; }
+      // Guarda antes o que já foi digitado: se não guardar, a lista nova apagaria.
+      const r = await salvarAtual(false).then((s) => (s.ok ? adicionarItemColab(token, pedido.id, addProd, addQtdNum) : s)).catch(() => null);
+      if (!r?.ok) { setErro(r ? "O item não foi adicionado. Tente de novo; se continuar, avise o escritório." : SEM_REDE); return; }
       setAddProd("");
       setAddQtd("");
       router.refresh();
     });
   }
   function remover(itemId: string) {
+    setErro(null);
+    if (invalido()) return;
     start(async () => {
-      await salvarAtual(false);
-      await removerItemColab(token, itemId);
+      const r = await salvarAtual(false).then((s) => (s.ok ? removerItemColab(token, itemId) : s)).catch(() => null);
+      if (!r?.ok) { setErro(r ? "O item não foi tirado. Tente de novo; se continuar, avise o escritório." : SEM_REDE); return; }
       router.refresh();
     });
   }

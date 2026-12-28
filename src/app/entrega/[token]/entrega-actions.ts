@@ -219,7 +219,8 @@ export async function pegarEntrega(token: string, ref: string) {
     const { data: outro } = await admin.from("entregadores").select("nome").eq("id", ped.entregador_id).maybeSingle();
     return { ok: false as const, mensagem: `Esse pedido já está com ${(outro as { nome: string } | null)?.nome ?? "outro entregador"}.` };
   }
-  await admin.from("delivery_pedidos").update({ entregador_id: b.id }).eq("id", ped.id);
+  const { error } = await admin.from("delivery_pedidos").update({ entregador_id: b.id }).eq("id", ped.id);
+  if (error) return { ok: false as const, mensagem: "Não consegui pegar esse pedido. Confira a internet e tente de novo." };
   return { ok: true as const, id: ped.id };
 }
 
@@ -231,9 +232,11 @@ export async function sairComEntregas(token: string, ids: string[]) {
   const admin = adminDaEmpresa(b.empresa_id);
   const lista = (ids ?? []).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
   if (!lista.length) return { ok: false as const, mensagem: "Marque pelo menos uma entrega." };
-  const { data: peds } = await admin.from("delivery_pedidos").select("id, status, entregador_id, area_id, taxa_motoboy, ifood").in("id", lista);
+  const { data: peds, error: erroLer } = await admin.from("delivery_pedidos").select("id, status, entregador_id, area_id, taxa_motoboy, ifood").in("id", lista);
+  if (erroLer) return { ok: false as const, mensagem: "Não consegui marcar a saída. Confira a internet e tente de novo." };
   const agora = new Date().toISOString();
   let n = 0;
+  let falhou = 0;
   for (const p of (peds as { id: string; status: string; entregador_id: string | null; area_id: string | null; taxa_motoboy: number | null; ifood: unknown }[]) ?? []) {
     if (p.entregador_id && p.entregador_id !== b.id) continue;
     if (!["aceito", "em_preparo", "pronto"].includes(p.status)) continue;
@@ -245,11 +248,13 @@ export async function sairComEntregas(token: string, ids: string[]) {
       if (t != null) taxaBoy = Number(t);
     }
     if (taxaBoy == null) taxaBoy = b.valor_tele ?? 0;
-    await admin.from("delivery_pedidos").update({ entregador_id: b.id, status: "saiu", saiu_em: agora, taxa_motoboy: taxaBoy }).eq("id", p.id);
+    const { error } = await admin.from("delivery_pedidos").update({ entregador_id: b.id, status: "saiu", saiu_em: agora, taxa_motoboy: taxaBoy }).eq("id", p.id);
+    if (error) { falhou++; continue; } // não avisa o cliente de uma saída que não ficou gravada
     await avisarPedido(p.id, "saiu");
     await avisarIfoodDepois(p.id); // pedido do iFood com entrega da casa: "saiu pra entrega"
     n++;
   }
+  if (falhou) return { ok: false as const, mensagem: `${falhou} entrega${falhou > 1 ? "s não ficaram marcadas" : " não ficou marcada"} como saiu. Marque de novo.` };
   return { ok: true as const, n };
 }
 
@@ -301,7 +306,7 @@ export async function marcarEntregue(token: string, id: string, recebido: { form
     }
   }
   const agora = new Date().toISOString();
-  const { data: entregou } = await admin.from("delivery_pedidos").update({
+  const { data: entregou, error: erroEntrega } = await admin.from("delivery_pedidos").update({
     status: "entregue", entregue_em: agora, saiu_em: ped.status === "saiu" ? undefined : agora,
     recebido_forma: forma, recebido_valor: valor,
     // Pagamento combinado em partes ou com cupom de código: a forma do pedido
@@ -309,6 +314,7 @@ export async function marcarEntregue(token: string, id: string, recebido: { form
     // aqui desencontrava as partes na hora de receber no caixa.
     ...(forma !== "Já pago" && !ped.pago && !lerPartes(ped.pagamentos) && !ped.pagamento_codigo ? { forma_pagamento: forma } : {}),
   }).eq("id", ped.id).neq("status", "cancelado").select("id"); // cancelado no meio-tempo não vira entregue
+  if (erroEntrega) return { ok: false as const, mensagem: "A entrega não ficou marcada. Confira a internet e tente de novo." };
   if (!entregou || entregou.length === 0) return { ok: false as const, mensagem: "Este pedido foi cancelado pelo restaurante. Não entregue: ligue pra loja." };
   if (ped.comanda_id) await admin.from("pdv_comandas").update({ status: "fechada", fechada_em: agora }).eq("id", ped.comanda_id);
   await avisarPedido(ped.id, "entregue");
