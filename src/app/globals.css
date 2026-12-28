@@ -427,6 +427,12 @@ body {
   .overflow-auto {
     overflow: visible !important;
   }
+
+  /* As abas da área e o botão de ajuda são da tela, não do papel. */
+  .abas-area,
+  .botao-ajudante {
+    display: none !important;
+  }
 }
 
 /* Quem pediu menos animação no aparelho (Windows, Android e iPhone têm esse
@@ -763,7 +769,7 @@ th:has(> .sr-only) { position: relative; }
    para os lados. O canto de baixo é do botão do painel: a Ajuda vai pra esquerda. */
 @media (min-width: 1200px) {
   #conteudo:has(.painel-ao-lado) { overflow: visible; overflow-x: clip; min-width: 0; }
-  body:has(.painel-ao-lado) .botao-ajudante { right: auto; left: 94px; }
+  body:has(.painel-ao-lado):not(:has(.painel-a-esquerda)) .botao-ajudante { right: auto; left: 94px; }
 }
 /* Barra que fica no pé da janela enquanto a lista rola (Contas a pagar): o mesmo
    overflow do <main> a prenderia no fim da página. A Ajuda sobe para não cobrir. */

@@ -13,12 +13,14 @@ const assinar = (f: () => void) => { const m = window.matchMedia(LARGA); m.addEv
 /** Agora o painel está ao lado (e não por cima)? Para o que roda fora do desenho da tela. */
 export const painelCabeAoLado = () => window.matchMedia(LARGA).matches;
 
-export function PainelAoLado({ rotuladoPor, aoFechar, solto = false, children }: {
+export function PainelAoLado({ rotuladoPor, aoFechar, solto = false, esquerda = false, children }: {
   /** id do título visível. */
   rotuladoPor: string;
   aoFechar: () => void;
   /** Numa coluna com outras coisas embaixo: altura do conteúdo, e quem acompanha a rolagem é a coluna. */
   solto?: boolean;
+  /** O painel vem antes da lista (Folgas): o botão de Ajuda fica onde sempre esteve. */
+  esquerda?: boolean;
   children: React.ReactNode;
 }) {
   const larga = useSyncExternalStore(assinar, painelCabeAoLado, () => true);
@@ -40,7 +42,7 @@ export function PainelAoLado({ rotuladoPor, aoFechar, solto = false, children }:
 
   if (larga)
     return (
-      <aside ref={lateral} aria-labelledby={rotuladoPor} className={`painel-ao-lado cartao flex shrink-0 flex-col overflow-hidden ${solto ? "w-full" : "sticky top-4 w-[392px] self-start"}`}>
+      <aside ref={lateral} aria-labelledby={rotuladoPor} className={`painel-ao-lado ${esquerda ? "painel-a-esquerda" : ""} cartao flex shrink-0 flex-col overflow-hidden ${solto ? "w-full" : "sticky top-4 w-[392px] self-start"}`}>
         {children}
       </aside>
     );
