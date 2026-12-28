@@ -85,15 +85,17 @@ Listas usadas na ficha: **Departamentos**, **Cargos** e **Motivos de demissão**
 ## Semana e 10% (/colaboradores/semana)
 
 ### Para que serve
-Marca quem trabalhou (dia ou noite), divide o 10% de cada noite e faz o acerto semanal, lançando no Contas a pagar. "← anterior" / "próxima →" trocam a semana (segunda a domingo).
+Marca quem trabalhou (dia ou noite), divide o 10% de cada noite e faz o acerto semanal, lançando no Contas a pagar. As setas ao lado das datas trocam a semana (segunda a domingo).
+
+A tela tem quatro números no alto (Falta pagar, Já lançado, Total da semana e 10% nesta semana) e três partes: **Presença**, **10% da noite** e **Pagar**. No alto ficam os botões "Adiantamento" e "Free esporádico"; em **"Mais"** ficam "Já foi pago", "Arquivo Pix", "Relatório dos pagamentos" e "Planilha (CSV)".
 
 ### Como funciona o 10%
-- O 10% de cada noite vem sozinho do caixa (soma do serviço das comandas da noite) depois que a noite acaba (passou das 6h do dia seguinte). Também dá para digitar à mão: o que foi digitado o caixa não troca mais. Se o caixa tiver um valor diferente, aparece "caixa R$ X" com o botão "usar".
-- Do arrecadado sai a parte da casa para custos de nota e cartão, no campo "Custos de nota e cartão (fica com a casa): __ % do 10%" (entre 0 e 50). Mudar esse número vale para as noites ainda não pagas.
-- O que sobra ("divide R$ ...") é dividido entre quem **trabalhou naquela noite** (marcado na grade) e tem "Recebe o 10% da noite", conforme o peso de cada um. Os centavos são distribuídos para a soma bater exatamente.
-- Cada noite tem um "Paga em": a semana em que ela entra no acerto. O padrão é a semana seguinte. Quem trabalhou na noite recebe no acerto dessa semana, mesmo que não trabalhe nela.
+- O 10% de cada noite vem sozinho do caixa (soma do serviço das comandas da noite) depois que a noite acaba (passou das 6h do dia seguinte). Também dá para digitar à mão: o que foi digitado o caixa não troca mais. Se o caixa tiver um valor diferente, o cartão da noite mostra quanto o caixa cobrou, com o botão "Usar o do caixa".
+- Do arrecadado sai a parte da casa para custos de nota e cartão, na parte "10% da noite", campo "Fica com a casa, para nota e cartão" (entre 0 e 50% do 10%). Mudar esse número vale para as noites ainda não pagas.
+- O que sobra ("Para dividir") é dividido entre quem **trabalhou naquela noite** (marcado na Presença) e tem "Recebe o 10% da noite", conforme o peso de cada um. Os centavos são distribuídos para a soma bater exatamente.
+- Cada noite tem um "Paga na semana": a semana em que ela entra no acerto. O padrão é a semana seguinte. Quem trabalhou na noite recebe no acerto dessa semana, mesmo que não trabalhe nela.
 - A divisão congela no primeiro acerto lançado da semana: mudar "recebe 10%" ou o peso depois não muda mais aquela noite (a presença ainda muda). Quem foi desligado depois continua na divisão da noite em que trabalhou; quem foi cadastrado depois entra.
-- "ninguém marcado nessa noite" = tem 10% mas ninguém marcou presença naquela noite.
+- "sem ninguém marcado" = tem 10% mas ninguém marcou presença naquela noite.
 
 ### Como se calcula o valor de cada pessoa
 - Freelance: "Valor do dia" por dia marcado + "Valor da noite" por noite marcada.
@@ -103,36 +105,37 @@ Marca quem trabalhou (dia ou noite), divide o 10% de cada noite e faz o acerto s
 
 ### Como fazer
 **Marcar a semana**
-1. Na visão "Grade", marque dia e noite de cada pessoa. Ou clique em "Preencher com a escala fixa": ele só acrescenta, não apaga o que já foi marcado, pula quem foi desmarcado à mão naquele dia e quem tem folga aprovada (folga de um turno tira só aquele turno).
-2. Free esporádico: clique em "+ Free esporádico" ("Trazer alguém pra esta semana"), busque em "Buscar quem já está cadastrado…" ou use "Ou cadastrar um free novo".
+1. Em "Presença", toque no sol (dia) ou na lua (noite) de cada pessoa. Cada um mostra só os turnos em que trabalha; para marcar alguém em outro turno, ligue "Marcar fora do turno". Ou clique em "Preencher com a escala fixa": ele só acrescenta, não apaga o que já foi marcado, pula quem foi desmarcado à mão naquele dia e quem tem folga aprovada (folga de um turno tira só aquele turno).
+2. Free esporádico: clique em "Free esporádico", busque quem já está cadastrado ou preencha o nome e os valores e use "Cadastrar e trazer".
 3. Quem bate ponto tem a presença marcada pelas batidas do relógio.
-4. Cada marcação grava na hora. Enquanto grava, a caixinha pisca e aparece "Salvando N marcações… não saia da tela"; espere sumir antes de fechar ou atualizar a página (se tentar sair antes, o navegador pergunta).
+4. Cada marcação grava na hora. Enquanto grava, o quadrinho pisca e aparece "Salvando N marcações… não saia da tela"; espere sumir antes de fechar ou atualizar a página (se tentar sair antes, o navegador pergunta).
 5. A tela confere sozinha com o que está gravado sempre que abre ou quando você volta pra ela (outra aba, outro aparelho, botão voltar). Se uma marcação "sumiu", ela não tinha sido gravada: marque de novo. Se aparecer o aviso de que o sistema foi atualizado enquanto você marcava, confira as últimas marcações.
 
-**Lançar o 10% de uma noite**: no quadro "10% da noite", escolha a data, "+ Adicionar noite", digite o "10% arrecadado" e confira o "Paga em". "Entra nesta semana" mostra o total a dividir.
+**Lançar o 10% de uma noite**: na parte "10% da noite", escolha a data em "Outra noite", "Adicionar noite", digite o "10% arrecadado" no cartão da noite e confira o "Paga na semana". A etiqueta "Entra nesta semana" diz quais noites contam neste acerto. "Excluir" tira a noite da divisão.
 
 **Fazer o acerto (pagar a semana)**
-1. Clique em "Resumo pra pagar". Dá para filtrar por turno (Todos, Dia, Noite) e ordenar por "Nome (A–Z)" ou "Maior valor".
-2. Confira Diárias, 10%, Extras, Desconto, Total, "Adiant. / fiado" e "Em mãos". Desmarque quem não vai receber agora ("Marcar todos" / "Desmarcar todos").
-3. Fiado (compras internas): marque a caixinha para descontar e, se quiser, digite só uma parte. Ou use "descontar fiado de todos (N)".
-4. Escolha a "Data", a forma (Dinheiro, Pix, Transferência ou sem forma) e, se já pagou, marque "já paguei (entra como pago)".
-5. Clique em "Lançar N pagamentos · R$ ... no Contas a pagar" e confirme.
-6. Para imprimir com coluna de assinatura: "Relatório dos pagamentos". Para planilha: "Planilha (CSV)".
+1. Vá em "Pagar". Dá para ordenar por "Nome (A–Z)" ou "Maior valor". Filtrar por "Só o dia" ou "Só a noite" mostra quanto custou o turno, só para conferir: para pagar, volte para "Todos os turnos".
+2. Confira a lista. Toque no nome da pessoa para abrir a conta dela: diárias, 10%, Extra, Desconto, adiantamento, fiado, "Em mãos", dinheiro do cofre e "Copiar Pix". Extra e desconto gravam ao sair do campo. Desmarque quem não vai receber agora (a caixinha do alto marca ou desmarca todos).
+   - Extra para quem não está na lista (carteira assinada que fez algo a mais, por exemplo): escolha a pessoa em "Extra para quem não está na lista", embaixo.
+3. Fiado (compras internas): na conta da pessoa, marque "Descontar fiado" e, se quiser, digite só uma parte. Ou use "Descontar o fiado de todos (N)" no quadro de lançar.
+4. No quadro de lançar, escolha a data, a forma (Dinheiro, Pix, Transferência ou sem forma) e, se já pagou, marque "Já paguei (entra como pago)".
+5. Clique em "Lançar N pagamentos" e confirme.
+6. Para imprimir com coluna de assinatura: "Mais" → "Relatório dos pagamentos". Para planilha: "Mais" → "Planilha (CSV)".
 
-**Esqueceu algo depois de lançar** (um extra, uma noite): na linha da pessoa aparece "+ Lançar diferença R$ ...", que lança só a diferença na mesma semana.
+**Esqueceu algo depois de lançar** (um extra, uma noite): a pessoa aparece com "Falta R$ ..." na lista de "Pagar". Abra a conta dela e use "Lançar diferença", que lança só o que falta na mesma semana.
 
-**Lançou errado** (valor, desconto ou pessoa): em "Resumo pra pagar", na linha da pessoa, use "Desfazer" e confirme. A conta sai do Contas a pagar, a semana volta a ficar a pagar, o adiantamento e o fiado descontados voltam a ficar em aberto e o que saiu do cofre volta para o saldo dele (guarde as notas lá). Depois é só acertar e lançar de novo.
+**Lançou errado** (valor, desconto ou pessoa): em "Pagar", abra a pessoa, use "Desfazer o acerto" e confirme. A conta sai do Contas a pagar, a semana volta a ficar a pagar, o adiantamento e o fiado descontados voltam a ficar em aberto e o que saiu do cofre volta para o saldo dele (guarde as notas lá). Depois é só acertar e lançar de novo.
 - Com mais de um lançamento na semana, o botão é "Desfazer o último (R$ ...)": desfaça do mais novo para o mais antigo.
 - Uma compra do fiado que tinha sido dividida volta em duas partes, com a mesma soma.
-- Não desfaz, e diz por quê: conta já conciliada com o extrato (desfaça a conciliação no Banco antes), Pix que o banco já confirmou (para pagar mais, use "+ Lançar diferença") e fiado que alguém mexeu depois.
+- Não desfaz, e diz por quê: conta já conciliada com o extrato (desfaça a conciliação no Banco antes), Pix que o banco já confirmou (para pagar mais, use "Lançar diferença") e fiado que alguém mexeu depois.
 - A divisão do 10% continua congelada como estava.
 
 **A pessoa já recebeu pelo caixa ou pelo cofre** (alguém pagou a semana por uma saída do caixa ou pelo "Pagar uma conta" do cofre, em vez de lançar aqui): a despesa já está no financeiro, mas a semana continua a pagar. Não lance de novo (contaria duas vezes); ligue a semana ao pagamento que já existe:
-1. Em "Resumo pra pagar", se o que foi escrito no pagamento cita o nome da pessoa, a linha dela mostra o botão "Pago pelo cofre em dd/mm (R$ ...)? Ligar" (ou "pelo caixa"). Se não aparecer, use o botão "Já foi pago" no alto e escolha a pessoa em "Quem recebeu".
+1. Em "Pagar", se o que foi escrito no pagamento cita o nome da pessoa, a situação dela mostra "Já recebeu?". Abra a pessoa e use "Conferir e ligar". Se não aparecer, use "Mais" → "Já foi pago" e escolha a pessoa em "Quem recebeu".
 2. Na janela, ache o pagamento na lista (data, Caixa ou Cofre, o que foi escrito, categoria e valor; dá para procurar pelo texto) e clique em "Ligar". Aparecem os pagamentos do caixa e do cofre feitos a partir da segunda da semana (até 4 semanas) que ainda não estão ligados a nenhum acerto.
-3. Se o valor for diferente do que falta, o sistema avisa antes. Pagou menos: depois aparece "+ Lançar diferença". Serve também para quem já tem acerto lançado e recebeu o restante pelo caixa.
-4. A semana fica como lançada e paga, com "ligado ao pagamento feito pelo cofre em dd/mm". No Contas a pagar a conta passa a dizer a semana e o nome da pessoa. Nada é lançado de novo e o dinheiro do cofre ou do caixa não muda.
-5. Ligou errado: "Desfazer ligação" na linha da pessoa. A conta do caixa ou do cofre continua como estava; só a semana volta a ficar a pagar.
+3. Se o valor for diferente do que falta, o sistema avisa antes. Pagou menos: depois aparece "Lançar diferença" ao abrir a pessoa. Serve também para quem já tem acerto lançado e recebeu o restante pelo caixa.
+4. A semana fica como lançada e paga, com "Ligado ao pagamento feito pelo cofre em dd/mm" na conta da pessoa. No Contas a pagar a conta passa a dizer a semana e o nome da pessoa. Nada é lançado de novo e o dinheiro do cofre ou do caixa não muda.
+5. Ligou errado: abra a pessoa e use "Desfazer ligação". A conta do caixa ou do cofre continua como estava; só a semana volta a ficar a pagar.
 - Adiantamento e fiado em aberto não são descontados numa ligação: ficam para o próximo acerto.
 - Ao clicar em "Lançar N pagamentos", se alguém da lista parece já ter recebido pelo caixa ou pelo cofre, a confirmação avisa.
 

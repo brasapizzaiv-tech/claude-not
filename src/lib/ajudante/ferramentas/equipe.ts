@@ -254,7 +254,7 @@ async function calcularSemana(db: Db, ctx: ContextoFerramenta, segunda: string) 
 const semanaPresenca10: Ferramenta = {
   nome: "semana_presenca_e_10",
   descricao:
-    "Semana e 10%: quem trabalhou em cada dia da semana (turno do dia e da noite, como marcado na grade da tela Semana e 10%) e o 10% de cada noite: quanto o caixa arrecadou, a parte da casa (custo de nota e cartão), quanto foi dividido, entre quantas pessoas e o valor por pessoa. " +
+    "Semana e 10%: quem trabalhou em cada dia da semana (turno do dia e da noite, como marcado na Presença da tela Semana e 10%) e o 10% de cada noite: quanto o caixa arrecadou, a parte da casa (custo de nota e cartão), quanto foi dividido, entre quantas pessoas e o valor por pessoa. " +
     "Use para 'quem trabalhou sábado à noite?', 'quantos vieram na terça?', 'quanto deu o 10% de sexta?', 'quanto cada um ganhou de 10% no sábado?'. " +
     "Recebe um dia qualquer da semana (segunda a domingo); sem data, a semana de hoje. As noites listadas são as da semana e as da semana anterior que são pagas neste acerto. Valores em reais.",
   telas: ["/colaboradores/semana"],
