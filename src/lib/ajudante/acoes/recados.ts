@@ -1,7 +1,7 @@
 // Ações do Ajudante (etapa 3) de RECADOS E LEMBRETES:
 //  - lembrete pra equipe (tela /lembretes → salvarLembrete);
 //  - recado na TV da cozinha (tela /cozinha/recados → salvarRecadoTv);
-//  - feriado ou evento marcado (tela /feriados → criarFeriado / decidirFeriado
+//  - feriado ou evento marcado (tela /feriados → salvarFeriado / decidirFeriado
 //    e salvarEvento).
 //
 // `preparar` só LÊ (cliente da sessão): acha setores e pessoas pelo nome no
@@ -11,7 +11,7 @@
 
 import { salvarLembrete } from "@/app/(painel)/lembretes/actions";
 import { salvarRecadoTv } from "@/app/(painel)/cozinha/recados/actions";
-import { criarFeriado, decidirFeriado } from "@/app/(painel)/feriados/actions";
+import { decidirFeriado, salvarFeriado } from "@/app/(painel)/feriados/actions";
 import { salvarEvento } from "@/app/(painel)/feriados/eventos-actions";
 import { createClient } from "@/lib/supabase/server";
 import { NOME_DIA, valeNoDia, type Repeticao } from "@/lib/lembretes-core";
@@ -333,7 +333,7 @@ const acaoRecadoTv: Acao = {
 // ======================= 3. FERIADO OU EVENTO MARCADO =======================
 
 const SITUACOES: SituacaoFeriado[] = ["indefinido", "abre", "fecha", "especial"];
-/** As mesmas opções do campo "Onde" da aba Eventos (feriados/eventos-client.tsx). */
+/** As mesmas opções do campo "Onde" da aba Eventos (feriados/janelas.tsx). */
 const LUGARES = ["Salão", "Deck", "Área kids", "Casa toda"];
 
 /** "20:00" → "20h", "19:30" → "19h30" (o jeito que a tela de eventos escreve). */
@@ -462,7 +462,7 @@ const acaoFeriadoOuEvento: Acao = {
   async executar(d, ctx) {
     if (d.tipo === "feriado") {
       const situacao = String(d.situacao ?? "indefinido");
-      const r = await criarFeriado(formData({
+      const r = await salvarFeriado(formData({
         data: String(d.data ?? ""),
         data_fim: (d.data_fim as string | null) ?? null,
         nome: String(d.nome ?? ""),
@@ -470,8 +470,7 @@ const acaoFeriadoOuEvento: Acao = {
       }));
       if (!r.ok) throw new Error(r.erro);
       const quando = d.data_fim ? `de ${dataCurta(String(d.data))} a ${dataCurta(String(d.data_fim))}` : dataCurta(String(d.data));
-      // O detalhe (turno) não vai no cadastro: na tela ele é escrito depois,
-      // na própria linha do feriado (decidirFeriado). Aqui é igual.
+      // O detalhe (turno) entra num segundo passo (decidirFeriado).
       const detalhe = typeof d.detalhe === "string" ? d.detalhe : "";
       if (detalhe) {
         const supabase = await createClient();

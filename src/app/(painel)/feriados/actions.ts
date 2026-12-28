@@ -6,6 +6,7 @@ import { exigirAcesso } from "@/lib/permissoes-server";
 import { calendarioOficial, type SituacaoFeriado } from "@/lib/feriados";
 import { explicarErro } from "@/lib/erro-amigavel";
 
+const SUMIU = "Esta data não existe mais. Atualize a tela.";
 const SITUACOES: SituacaoFeriado[] = ["indefinido", "abre", "fecha", "especial"];
 
 function hojeSp() {
@@ -18,20 +19,23 @@ export async function decidirFeriado(id: string, situacao: string, detalhe: stri
   await exigirAcesso("/feriados");
   if (!SITUACOES.includes(situacao as SituacaoFeriado)) return { ok: false as const, erro: "Situação inválida." };
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("feriados")
     .update({ situacao, detalhe: detalhe.trim() || null })
-    .eq("id", id);
+    .eq("id", id).select("id");
   if (error) return { ok: false as const, erro: explicarErro(error) };
+  if (!data?.length) return { ok: false as const, erro: SUMIU };
   revalidatePath("/feriados");
   revalidatePath("/mural");
   return { ok: true as const };
 }
 
 /** Data que não está no calendário oficial: aniversário da cidade, emenda,
- *  o dia da confraternização da equipe. */
-export async function criarFeriado(fd: FormData) {
+ *  o dia da confraternização da equipe. Com `id`, muda a que já existe. */
+export async function salvarFeriado(fd: FormData) {
   await exigirAcesso("/feriados");
+  const id = String(fd.get("id") ?? "").trim();
+  const detalhe = String(fd.get("detalhe") ?? "").trim() || null;
   const data = String(fd.get("data") ?? "").trim();
   const fim = String(fd.get("data_fim") ?? "").trim();
   const nome = String(fd.get("nome") ?? "").trim();
@@ -45,9 +49,10 @@ export async function criarFeriado(fd: FormData) {
   if (!SITUACOES.includes(situacao as SituacaoFeriado)) return { ok: false as const, erro: "Situação inválida." };
 
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("feriados")
-    .insert({ data, data_fim: fim && fim > data ? fim : null, nome, situacao });
+  const linha = { data, data_fim: fim && fim > data ? fim : null, nome, situacao, detalhe };
+  const { data: gravou, error } = id
+    ? await supabase.from("feriados").update(linha).eq("id", id).select("id")
+    : await supabase.from("feriados").insert(linha).select("id");
   // A data é única por empresa: repetir é erro de digitação, não um feriado novo.
   if (error) {
     return {
@@ -55,6 +60,7 @@ export async function criarFeriado(fd: FormData) {
       erro: error.code === "23505" ? "Já existe uma data cadastrada nesse dia." : explicarErro(error),
     };
   }
+  if (!gravou?.length) return { ok: false as const, erro: SUMIU };
   revalidatePath("/feriados");
   revalidatePath("/mural");
   return { ok: true as const };
@@ -78,7 +84,8 @@ export async function trazerCalendario() {
   const supabase = await createClient();
   const hoje = hojeSp();
 
-  const { data: jaTem } = await supabase.from("feriados").select("data").gte("data", hoje);
+  const { data: jaTem, error: naoLeu } = await supabase.from("feriados").select("data").gte("data", hoje);
+  if (naoLeu) return { ok: false as const, erro: explicarErro(naoLeu) };
   const conhecidas = new Set(((jaTem as { data: string }[]) ?? []).map((f) => String(f.data).slice(0, 10)));
 
   const novas = calendarioOficial(hoje).filter((f) => !conhecidas.has(f.data));

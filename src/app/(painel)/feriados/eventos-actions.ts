@@ -6,6 +6,7 @@ import { exigirAcesso } from "@/lib/permissoes-server";
 import type { StatusEvento } from "@/lib/eventos";
 import { explicarErro } from "@/lib/erro-amigavel";
 
+const SUMIU = "Este evento não existe mais. Atualize a tela.";
 const STATUS: StatusEvento[] = ["marcado", "confirmado", "cancelado"];
 
 function limpo(fd: FormData, campo: string) {
@@ -24,6 +25,8 @@ export async function salvarEvento(fd: FormData) {
   // Quantas pessoas é o número que decide tudo o resto (cozinha, mesas,
   // escala), mas ninguém sabe o número exato na hora de marcar: zero é
   // resposta válida e quer dizer "ainda a combinar".
+  const status = String(fd.get("status") ?? "");
+  if (status && !STATUS.includes(status as StatusEvento)) return { ok: false as const, erro: "Situação inválida." };
   const pessoas = Math.max(0, Math.min(2000, Number(fd.get("pessoas")) || 0));
 
   const linha = {
@@ -36,13 +39,15 @@ export async function salvarEvento(fd: FormData) {
     telefone: limpo(fd, "telefone"),
     cardapio: limpo(fd, "cardapio"),
     observacao: limpo(fd, "observacao"),
+    ...(status ? { status } : {}),
   };
 
   const supabase = await createClient();
-  const { error } = id
-    ? await supabase.from("eventos").update(linha).eq("id", id)
-    : await supabase.from("eventos").insert(linha);
+  const { data: gravou, error } = id
+    ? await supabase.from("eventos").update(linha).eq("id", id).select("id")
+    : await supabase.from("eventos").insert(linha).select("id");
   if (error) return { ok: false as const, erro: explicarErro(error) };
+  if (!gravou?.length) return { ok: false as const, erro: SUMIU };
 
   revalidatePath("/feriados");
   revalidatePath("/mural");
@@ -55,8 +60,9 @@ export async function statusDoEvento(id: string, status: string) {
   await exigirAcesso("/feriados");
   if (!STATUS.includes(status as StatusEvento)) return { ok: false as const, erro: "Status inválido." };
   const supabase = await createClient();
-  const { error } = await supabase.from("eventos").update({ status }).eq("id", id);
+  const { data, error } = await supabase.from("eventos").update({ status }).eq("id", id).select("id");
   if (error) return { ok: false as const, erro: explicarErro(error) };
+  if (!data?.length) return { ok: false as const, erro: SUMIU };
   revalidatePath("/feriados");
   revalidatePath("/mural");
   return { ok: true as const };
