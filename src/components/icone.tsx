@@ -2,7 +2,7 @@ import {
   AlarmClock, ArrowDown, ArrowRight, ArrowUp, Ban, Banknote, Bell, BellOff, BellRing, Bike, BookOpen, Building2, Cake, Calculator, CalendarClock, CalendarDays,
   Camera, ChartColumn, ChartLine, Check, ChefHat, ChevronRight, CircleAlert, CircleCheck,
   CircleDollarSign, CircleHelp, CircleX, ClipboardCheck, ClipboardList, Clock, Coins, CookingPot,
-  ChevronLeft, Copy, LoaderCircle, CreditCard, Flashlight, Keyboard, Pin, Turtle, SwitchCamera, Crown, CupSoda, DoorOpen, Download, Eye, EyeOff, FileText, Flame, Gift, Globe,
+  ChevronLeft, Copy, LoaderCircle, CreditCard, Flashlight, Keyboard, Pin, Turtle, SwitchCamera, Crown, CupSoda, DoorOpen, Download, Eye, Ellipsis, EyeOff, FileText, Flame, Gift, Globe,
   Columns3, Hourglass, House, IdCard, Inbox, LayoutGrid, KeyRound, Landmark, Laptop, ListChecks, Lock, LogOut, Map,
   MapPin, Megaphone, MessageSquare, Mic, Monitor, Moon, Package, PartyPopper, Pencil, Percent, Phone,
   PiggyBank, Pizza, Plus, Printer, Receipt, RefreshCw, RotateCcw, Salad, Scale, Scissors, Search,
@@ -108,6 +108,7 @@ const MAPA = {
   // Ações
   buscar: Search,
   novo: Plus,
+  mais: Ellipsis,
   editar: Pencil,
   lixeira: Trash2,
   imprimir: Printer,

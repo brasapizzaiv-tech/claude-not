@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { diasDaSemana, segundaDe, somarDias } from "@/lib/equipe";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
-import { SemanaClient, type Pessoa } from "./semana";
+import type { Pessoa } from "./linha";
+import { SemanaClient } from "./semana";
 import { descontoDezPadrao, sincronizarDezDoCaixa } from "@/lib/dez-caixa";
 import { cofreIniciado, saldoAtual } from "@/lib/cofre-core";
 import { empresaAtualId } from "@/lib/empresa";
@@ -9,8 +10,8 @@ import { buscarPorLotesOuErro, buscarTodasOuErro } from "@/lib/supabase/todas";
 
 export const dynamic = "force-dynamic";
 
-export default async function SemanaPage({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
-  const { s } = await searchParams;
+export default async function SemanaPage({ searchParams }: { searchParams: Promise<{ s?: string; aba?: string }> }) {
+  const { s, aba } = await searchParams;
   const segunda = segundaDe(/^\d{4}-\d{2}-\d{2}$/.test(s ?? "") ? (s as string) : hojeSP());
   const dias = diasDaSemana(segunda);
   const fim = somarDias(segunda, 6);
@@ -199,6 +200,7 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
       pagosFora={pagosFora}
       segunda={segunda}
       dias={dias}
+      abaInicial={aba === "dez" || aba === "pagar" ? aba : "presenca"}
       pessoas={pessoasDaSemana}
       presencasIniciais={[...(presSemana ?? []), ...(presExtras ?? [])] as { colaborador_id: string; data: string; turno: "dia" | "noite" }[]}
       dezIniciais={(dez ?? []) as { data: string; valor: number; pagar_em: string; origem?: string; desconto_pct?: number; divisao?: Record<string, number> | null }[]}

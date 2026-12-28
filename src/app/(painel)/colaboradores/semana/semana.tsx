@@ -1,48 +1,30 @@
 "use client";
 
-import { Icone } from "@/components/icone";
-import { dinheiroOuZero, lerDinheiro } from "@/lib/dinheiro";
-import { CopiarPix } from "@/components/copiar-pix";
+import { Icone, type NomeIcone } from "@/components/icone";
+import { Filtro, Filtros } from "@/components/pecas";
+import { dinheiroOuZero } from "@/lib/dinheiro";
 import { avisar, confirmar } from "@/components/dialogo";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { brl, rotuloDia, rotuloSemana, somarDias, deYmd, segundaDe, vinculoDoTurno } from "@/lib/equipe";
+import { AbaDez } from "./aba-dez";
+import { ContaDaSemana, ListaPagar, ListaTurno, QuadroLancar, type Pagamento } from "./aba-pagar";
+import { AbaPresenca } from "./aba-presenca";
 import { EnvelopeCofre } from "./envelope-cofre";
 import { ArquivoPix, type CandidatoPix } from "./arquivo-pix";
 import { LigarPagamento, deOnde, sugestaoPara, type PagoFora, type QuemFalta } from "./ligar-pagamento";
 import { desfazerAcerto, desfazerLigacaoPagamento, ligarPagamentoFeito } from "./actions";
-import { BotaoAcao } from "@/components/enviar";
+import { JanelaAdiantamento, JanelaFree, type Adiantamento } from "./janelas-semana";
+import { diaMes, plural, type Desfazivel, type ExtraSem, type FiltroTurno, type Ligado, type LinhaPagar, type Pessoa } from "./linha";
+import { PainelPessoa } from "./painel-pessoa";
 import type { PagoConfirmado } from "./pix-lote-actions";
 import { useGuardado } from "@/lib/use-guardado";
 import { descreverQuantidades, envelopeAceito, montarEnvelope, montarEnvelopes, tetoDoEnvelope, valorDe, valorDoEnvelope, type Quantidades } from "@/lib/cofre";
-import { criarEsporadico, excluirAdiantamento, excluirDezPorCento, lancarComplementoSemana, lancarPagamentosSemana, marcarPresenca, preencherEscalaFixa, presencasDaSemana, registrarAdiantamento, salvarDescontoDez, tirarDoCofrePagos, salvarDezPorCento, salvarExtra, type Turno } from "./actions";
+import { criarEsporadico, excluirAdiantamento, excluirDezPorCento, lancarComplementoSemana, lancarPagamentosSemana, marcarPresenca, preencherEscalaFixa, presencasDaSemana, registrarAdiantamento, tirarDoCofrePagos, salvarDezPorCento, salvarExtra, type Turno } from "./actions";
 import { repartirDez } from "@/lib/dez-repartir";
 import { pareceVersaoVelha, recarregarUmaVez } from "@/components/vigia-versao";
-
-export type Pessoa = {
-  id: string;
-  nome: string;
-  turno: "dia" | "noite" | "ambos" | "proprietario";
-  vinculo: "clt" | "freelance";
-  vinculo_noite: "clt" | "freelance" | null;
-  bate_ponto?: boolean;
-  funcao: string | null;
-  valor_dia: number | null;
-  valor_noite: number | null;
-  valor_free?: number | null;    // CLT trabalhando fora da escala (free)
-  dias_dia?: number[] | null;    // escala (0=dom): pra CLT, dia fora daqui = free
-  dias_noite?: number[] | null;
-  salario_base: number | null;
-  recebe_10: boolean;
-  peso_10: number;
-  esporadico: boolean;
-  ativo: boolean;
-  pix_tipo?: string | null;     // chave Pix pra pagar (0323)
-  pix_chave?: string | null;
-  tem_cpf?: boolean;            // o arquivo Pix exige o CPF de quem recebe
-};
 
 type Presenca = { colaborador_id: string; data: string; turno: Turno };
 // divisao: quem entrava na divisão daquela noite e com que peso, congelado no
@@ -63,22 +45,14 @@ function foraDaEscala(p: Pessoa, turno: Turno, dow: number) {
   return escala.length > 0 && !escala.includes(dow);
 }
 
-const inputCls =
-  "campo";
-
 const numBRtxt = dinheiroOuZero;
 const fmtNum = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 type Pago = { id?: string; colaborador_id: string; valor: number; lancamento_id: string | null; desconto: number };
-/** Acerto ligado a um pagamento que já tinha saído do caixa ou do cofre. */
-type Ligado = { pagamentoId: string; colaborador_id: string; origem: "caixa" | "cofre"; data: string };
-/** O último lançamento da pessoa na semana, feito por esta tela. */
-type Desfazivel = { pagamentoId: string; colaborador_id: string; valor: number; temDesconto: boolean; conta: "aberta" | "paga" | "cofre" | "sumiu" };
-// Adiantamento em aberto: dinheiro dado antes do acerto, descontado na próxima semana lançada.
-type Adiantamento = { id: string; colaborador_id: string; nome: string; valor: number; data: string; motivo: string | null };
+type Aba = "presenca" | "dez" | "pagar";
 
 export function SemanaClient({
-  segunda, dias, pessoas, presencasIniciais, dezIniciais, servicoCaixa = {}, descontoDezPadrao = 0, pagos, fiadoPor, extrasIniciais, adiantamentos, inativos10 = [], novos10 = [], batidasPonto = [], pontoSemPessoa = [], cofreSaldo = null, pagosParaCofre = [], ligados = [], desfaziveis = [], pagosFora = [],
+  segunda, dias, abaInicial = "presenca", pessoas, presencasIniciais, dezIniciais, servicoCaixa = {}, descontoDezPadrao = 0, pagos, fiadoPor, extrasIniciais, adiantamentos, inativos10 = [], novos10 = [], batidasPonto = [], pontoSemPessoa = [], cofreSaldo = null, pagosParaCofre = [], ligados = [], desfaziveis = [], pagosFora = [],
 }: {
   /** O que dá pra desfazer: o último lançamento de cada pessoa. */
   desfaziveis?: Desfazivel[];
@@ -100,6 +74,7 @@ export function SemanaClient({
   novos10?: string[];
   segunda: string;
   dias: string[];
+  abaInicial?: Aba;
   pessoas: Pessoa[];
   presencasIniciais: Presenca[];
   dezIniciais: Dez[];
@@ -126,6 +101,10 @@ export function SemanaClient({
     return o;
   }, [adiantamentos]);
   const [descontarAdiant, setDescontarAdiant] = useState<Set<string>>(() => new Set(adiantamentos.map((a) => a.colaborador_id)));
+  // Recado no pé da tela: o que deu certo ou o que falhou, um por vez.
+  const [recado, setRecado] = useState<{ texto: string; erro?: boolean; contas?: boolean } | null>(null);
+  const setErro = (texto: string | null) => setRecado(texto ? { texto, erro: true } : null);
+  const setMsg = (texto: string, contas = false) => setRecado({ texto, contas });
   const [adiantAberto, setAdiantAberto] = useState(false);
   const [semCofre, setSemCofre] = useState<Set<string>>(new Set());
   const [envFixo, setEnvFixo] = useState<Record<string, Quantidades>>({});
@@ -157,12 +136,11 @@ export function SemanaClient({
       if (r.erro) { setErro(r.erro); return; }
       setDescontarAdiant((s) => new Set(s).add(p.id));
       setAdiantValor(""); setAdiantMotivo(""); setAdiantEnvFixo(null);
-      setMsg(`✓ Adiantamento de ${brl(v)} registrado pra ${p.nome}${doCofre ? " (saiu do cofre)" : ""}. Sai no próximo acerto.`);
+      setMsg(`Adiantamento de ${brl(v)} registrado para ${p.nome}${doCofre ? " (saiu do cofre)" : ""}. Sai no próximo acerto.`);
       router.refresh();
     });
   }
   // Extra e desconto por pessoa na semana (valor + motivo; extra tem turno).
-  type ExtraSem = { valor: string; motivo: string; turno: Turno; desconto: string; descMotivo: string };
   const [extrasSem, setExtrasSem] = useState<Record<string, ExtraSem>>(() => {
     const o: Record<string, ExtraSem> = {};
     for (const e of extrasIniciais)
@@ -178,15 +156,37 @@ export function SemanaClient({
   // Turno padrão do extra: quem é só de dia → dia; os demais → noite.
   const turnoPadraoExtra = (p: Pessoa): Turno => (p.turno === "dia" ? "dia" : "noite");
   const extraDe = (p: Pessoa): ExtraSem => extrasSem[p.id] ?? { valor: "", motivo: "", turno: turnoPadraoExtra(p), desconto: "", descMotivo: "" };
+  // O extra grava à parte do resto da tela: com o campo aberto, o clique em
+  // "Lançar" também tira o foco do campo, e travar o botão nessa hora perdia o
+  // clique. Quem lança espera esta gravação terminar.
+  const extraGravado = useRef<Record<string, string>>({});
+  const extraIndo = useRef<Promise<boolean>>(Promise.resolve(true));
+  const [extrasIndo, setExtrasIndo] = useState(0);
   function salvarExtraDe(p: Pessoa, patch?: Partial<ExtraSem>) {
     const e = { ...extraDe(p), ...patch };
     const v = numBRtxt(e.valor);
     const d = numBRtxt(e.desconto);
     setExtrasSem((o) => ({ ...o, [p.id]: { ...e, valor: v ? fmtNum(v) : "", desconto: d ? fmtNum(d) : "" } }));
-    start(async () => {
-      const r = await salvarExtra(segunda, p.id, v, e.motivo, e.turno, d, e.descMotivo);
-      if (r.erro) setErro(r.erro);
-    });
+    const marca = (valor: number, motivo: string, turno: string, desconto: number, dm: string) => JSON.stringify([valor, motivo.trim(), turno, desconto, dm.trim()]);
+    const era = extrasIniciais.find((x) => x.colaborador_id === p.id);
+    const gravado = extraGravado.current[p.id] ?? marca(Number(era?.valor) || 0, era?.motivo ?? "", era ? (era.turno === "dia" ? "dia" : "noite") : turnoPadraoExtra(p), Number(era?.desconto) || 0, era?.desconto_motivo ?? "");
+    const agora = marca(v || 0, e.motivo, e.turno, d || 0, e.descMotivo);
+    if (agora === gravado) return;
+    extraGravado.current[p.id] = agora;
+    setExtrasIndo((n) => n + 1);
+    const antes = extraIndo.current;
+    extraIndo.current = (async () => {
+      await antes;
+      let erro: string | undefined;
+      try {
+        erro = (await salvarExtra(segunda, p.id, v, e.motivo, e.turno, d, e.descMotivo)).erro ?? undefined;
+      } catch {
+        erro = `Não salvei o extra de ${p.nome}. Confira a internet e tente de novo.`;
+      }
+      setExtrasIndo((n) => n - 1);
+      if (erro) { extraGravado.current[p.id] = ""; setErro(erro); }
+      return !erro;
+    })();
   }
   // Soma por pessoa (pode ter o lançamento da semana + complementos).
   const pagoDe = useMemo(() => {
@@ -205,9 +205,11 @@ export function SemanaClient({
     const ex = extrasSem[p.id];
     const detalhe = ex?.motivo ? `extra ${ex.motivo}` : "valor esquecido";
     if (!await confirmar(`Lançar mais ${brl(diferenca)} pra ${p.nome} (semana ${rotuloSemana(segunda)}) no Contas a pagar${jaPago ? ", já marcado como pago" : ""}?`)) return;
+    if (!(await extraIndo.current)) return;
     start(async () => {
       const r = await lancarComplementoSemana(segunda, p.id, p.nome, diferenca, detalhe, { jaPago, data: dataPag, forma: formaPag || null });
-      setMsg("erro" in r && r.erro ? r.erro : `✓ Diferença de ${brl(diferenca)} lançada pra ${p.nome}.`);
+      if ("erro" in r && r.erro) setErro(r.erro);
+      else setMsg(`Diferença de ${brl(diferenca)} lançada para ${p.nome}.`, true);
       router.refresh();
     });
   }
@@ -239,13 +241,11 @@ export function SemanaClient({
       else localStorage.removeItem(chaveFiado);
     } catch { /* sem armazenamento */ }
   }, [chaveFiado, descontar, descontarValor]);
-  const [jaPago, setJaPago] = useState(false);
-  const [dataPag, setDataPag] = useState(() => {
+  const [pagamento, setPagamento] = useState<Pagamento>(() => {
     const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return { data: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, forma: "Dinheiro", jaPago: false };
   });
-  const [formaPag, setFormaPag] = useState("Dinheiro");
-  const [msg, setMsg] = useState<string | null>(null);
+  const { data: dataPag, forma: formaPag, jaPago } = pagamento;
   const [pixAberto, setPixAberto] = useState(false);
   // Janela "Já foi pago" (pessoaId = quem já vem escolhido; null = escolher lá).
   const [ligando, setLigando] = useState<{ pessoaId: string | null } | null>(null);
@@ -283,28 +283,30 @@ export function SemanaClient({
     for (const [k, v] of salvandoMarca) { if (v) n.add(k); else n.delete(k); }
     return n;
   }, [servidor, salvandoMarca]);
+  // A parte da casa vem sempre do banco: mudou o percentual, a conta muda na hora.
+  const pctGravado = useMemo(() => new Map(dezIniciais.map((d) => [d.data, Number(d.desconto_pct) || 0])), [dezIniciais]);
   const [dez, setDez] = useState<DezLinha[]>(() =>
     dezIniciais.map((d) => ({ data: d.data, valor: Number(d.valor) ? fmtNum(Number(d.valor)) : "", pagar_em: d.pagar_em, origem: d.origem, desconto_pct: Number(d.desconto_pct) || 0, divisao: d.divisao ?? null })),
   );
-  const [novaNoite, setNovaNoite] = useState("");
   const [extras, setExtras] = useState<Set<string>>(new Set()); // esporádicos trazidos pra semana
-  const [erro, setErro] = useState<string | null>(null);
   const [addAberto, setAddAberto] = useState(false);
-  const [novoNome, setNovoNome] = useState("");
-  const [novoDia, setNovoDia] = useState("");
-  const [novoNoite, setNovoNoite] = useState("");
-  const [buscaExtra, setBuscaExtra] = useState("");
-  const [modo, setModo] = useState<"grade" | "resumo">("grade");
-  const [turnoFiltro, setTurnoFiltro] = useState<"todos" | "dia" | "noite">("todos");
-  // Ordem da tabela do Resumo: por nome (igual ao relatório impresso) ou pelo
+  // A aba fica no endereço: trocar de semana ou voltar pelo navegador não perde.
+  const [aba, setAba] = useState<Aba>(abaInicial);
+  function trocarAba(a: Aba) {
+    setAba(a);
+    window.history.replaceState(null, "", `/colaboradores/semana?s=${segunda}&aba=${a}`);
+  }
+  const [turnoFiltro, setTurnoFiltro] = useState<FiltroTurno>("todos");
+  // Quem está aberto no painel da aba Pagar.
+  const [abertaId, setAbertaId] = useState<string | null>(null);
+  // Ordem da lista de Pagar: por nome (igual ao relatório impresso) ou pelo
   // maior valor. Fica lembrada neste computador.
   // (entra logo depois da primeira montagem, que sai igual à do servidor: ver use-guardado)
   const [ordemGuardada, guardarOrdem] = useGuardado("semana_ordem_resumo");
   const ordemResumo: "nome" | "valor" = ordemGuardada === "valor" ? "valor" : "nome";
   const setOrdemResumo = (o: "nome" | "valor") => guardarOrdem(o);
-  // Pessoas puxadas pro Resumo só pra receber um extra (ex.: CLT que fez algo a mais, sem contar como dia).
+  // Pessoas puxadas pra Pagar só pra receber um extra (ex.: CLT que fez algo a mais, sem contar como dia).
   const [soExtra, setSoExtra] = useState<Set<string>>(new Set());
-  const [escolhendoExtra, setEscolhendoExtra] = useState("");
   const cabeNoFiltro = (p: Pessoa) =>
     turnoFiltro === "todos" || p.turno === "ambos" || p.turno === turnoFiltro;
 
@@ -333,7 +335,8 @@ export function SemanaClient({
     const porNoite = dez.map((e) => {
       // Do arrecadado sai a parte da casa pros custos de nota e cartão (migration 0256); o resto é dividido.
       const arrecadado = numBRtxt(e.valor);
-      const custo = Math.round(arrecadado * (Number(e.desconto_pct) || 0)) / 100;
+      const pct = pctGravado.get(e.data) ?? e.desconto_pct;
+      const custo = Math.round(arrecadado * pct) / 100;
       const pool = Math.round((arrecadado - custo) * 100) / 100;
       // Noite de semana já paga: a divisão é a congelada no pagamento (EQP-02).
       // Mudar "recebe 10%" ou o peso depois não mexe mais nela; a presença sim.
@@ -359,7 +362,7 @@ export function SemanaClient({
       const pesoDe = new Map(presentes.map((p) => [p.id, p.peso]));
       // EQP-04: a parte de cada um em centavos, somando exatamente o pool.
       const parteDe = repartirDez(pool, presentes);
-      return { data: e.data, pagar_em: e.pagar_em, arrecadado, custo, pct: Number(e.desconto_pct) || 0, pool, presentes: presentes.length, pesoTotal, unit, pesoDe, parteDe, nestaSemana: e.pagar_em === segunda };
+      return { data: e.data, pagar_em: e.pagar_em, arrecadado, custo, pct, pool, presentes: presentes.length, pesoTotal, unit, pesoDe, parteDe, nestaSemana: e.pagar_em === segunda };
     });
     const noitesPagas = porNoite.filter((n) => n.nestaSemana);
     const porPessoa = naGrade.map((p) => {
@@ -416,7 +419,7 @@ export function SemanaClient({
       extras: porPessoa.reduce((s, x) => s + x.extraNoite, 0),
     };
     return { porNoite, noitesPagas, porPessoa, totalPool, totalArrecadado, totalCusto, totalDiarias, totalDez, totalExtras, totalDescontosSem, turnoDia, turnoNoite };
-  }, [dias, dez, naGrade, pessoas, marcadas, segunda, extrasSem, inativos10, novos10]);
+  }, [pctGravado, dias, dez, naGrade, pessoas, marcadas, segunda, extrasSem, inativos10, novos10]);
 
   // Busca no banco o que está marcado e troca a lista da tela. O que ainda
   // está salvando continua por cima, então nada pisca.
@@ -487,7 +490,7 @@ export function SemanaClient({
         if (pareceVersaoVelha(e)) {
           // O sistema foi publicado com a tela aberta: esta marcação não entrou.
           // Recarrega (como o resto do painel) e deixa o recado pra depois.
-          try { sessionStorage.setItem(AVISO_MARCAS, "O sistema foi atualizado enquanto você marcava e a tela recarregou. As últimas marcações (as que ainda estavam salvando) podem não ter entrado: confira a grade."); } catch { /* sem armazenamento */ }
+          try { sessionStorage.setItem(AVISO_MARCAS, "O sistema foi atualizado enquanto você marcava e a tela recarregou. As últimas marcações (as que ainda estavam salvando) podem não ter entrado: confira a Presença."); } catch { /* sem armazenamento */ }
           recarregandoPorVersao = true;
           recarregarUmaVez();
         }
@@ -513,17 +516,17 @@ export function SemanaClient({
       if (r.erro) setErro(r.erro);
     });
   }
-  function addNoite() {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(novaNoite)) return;
-    if (dez.some((e) => e.data === novaNoite)) { setErro("Essa noite já está na lista."); return; }
+  function addNoite(novaNoite: string): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(novaNoite)) return false;
+    if (dez.some((e) => e.data === novaNoite)) { setErro("Essa noite já está na lista."); return false; }
     const pagarEm = somarDias(segundaDe(novaNoite), 7);
     setDez((l) => [...l, { data: novaNoite, valor: "", pagar_em: pagarEm, desconto_pct: descontoDezPadrao }].sort((a, b) => (a.data < b.data ? -1 : 1)));
-    setNovaNoite("");
     start(async () => {
       const r = await salvarDezPorCento(novaNoite, 0, pagarEm);
       if (r.erro) setErro(r.erro);
       else router.refresh(); // carrega as presenças daquela noite se for de outra semana
     });
+    return true;
   }
   async function removerNoite(data: string) {
     if (!await confirmar(`Excluir o 10% da noite ${rotuloDia(data)}?`)) return;
@@ -559,9 +562,6 @@ export function SemanaClient({
     a.download = `semana-${segunda}.csv`;
     a.click();
   }
-
-  const hoje = new Date();
-  const ehHoje = (d: string) => deYmd(d).toDateString() === hoje.toDateString();
 
   // Quem entra no lançamento: tem valor, ainda não foi lançado e não foi desmarcado.
   const aLancar = calc.porPessoa.filter((x) => x.total > 0.005 && !pagoDe.has(x.p.id) && !desmarcados.has(x.p.id));
@@ -655,7 +655,7 @@ export function SemanaClient({
     start(async () => {
       const r = await tirarDoCofrePagos(segunda, retroIds.map((id) => ({ colaboradorId: id, nome: nome(id), cofre: envelopesRetro[id]! })));
       if (r.erro) { setErro(r.erro); return; }
-      setMsg(`✓ ${r.n} pagamento(s) saíram do cofre (${brl(totalRetro)}).`);
+      setMsg(`${r.n} pagamento(s) saíram do cofre (${brl(totalRetro)}).`);
       setEnvFixo({});
       router.refresh();
     });
@@ -812,7 +812,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
           descontarFiado: false,
           fiadoValor: 0,
         };
-        fora.push(`${x.p.nome}: lançado o que foi pago (${brl(p.valor)}); falta ${brl(total - p.valor)}, use "Lançar diferença" na tabela`);
+        fora.push(`${x.p.nome}: lançado o que foi pago (${brl(p.valor)}); falta ${brl(total - p.valor)}, abra a pessoa em Pagar e use "Lançar diferença"`);
       }
       if (!item) {
         fora.push(`${x.p.nome} (pago ${brl(p.valor)}, total da semana agora ${brl(total)}): lance à mão`);
@@ -842,11 +842,11 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
     const talvezPagos = aLancar.filter((x) => sugestoes.get(x.p.id)).map((x) => x.p.nome);
     const ok = await confirmar(
       `Lançar ${aLancar.length} pagamento(s) somando ${brl(totalALancar)} no Contas a pagar (CMO Eventual / Diaristas)${jaPago ? ", já marcados como pagos" : ""}?` +
-        (talvezPagos.length ? `\n\nAtenção: ${talvezPagos.join(", ")} ${talvezPagos.length > 1 ? "parecem" : "parece"} já ter recebido pelo caixa ou pelo cofre. Se já recebeu, volte e use o botão "Ligar" na linha da pessoa, senão o pagamento conta duas vezes.` : "") +
+        (talvezPagos.length ? `\n\nAtenção: ${talvezPagos.join(", ")} ${talvezPagos.length > 1 ? "parecem" : "parece"} já ter recebido pelo caixa ou pelo cofre. Se já recebeu, volte, abra a pessoa e use "Conferir e ligar", senão o pagamento conta duas vezes.` : "") +
         (totalDesconto > 0 ? `\n\nFiado descontado: ${brl(totalDesconto)} (sai em mãos ${brl(totalALancar - totalDesconto)}). As compras internas dessas pessoas serão marcadas como pagas.` : ""),
       nCofre ? { detalhe: `Sai do cofre: ${brl(totalCofre)} em ${nCofre} envelope(s), cada um arredondado pra cima até a moeda que fecha. Essas contas já entram pagas, em Dinheiro.`, okTexto: "Lançar e tirar do cofre" } : undefined,
     );
-    if (!ok) return;
+    if (!ok || !(await extraIndo.current)) return;
     start(async () => {
       const r = await lancarPagamentosSemana(
         segunda,
@@ -855,7 +855,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
       );
       if (r.erro) setErro(r.erro);
       else {
-        setMsg(`${r.n} lançamento(s) criado(s) no Contas a pagar${r.totalDesc ? `, descontado em mãos ${brl(r.totalDesc)} (adiantamento/fiado)` : ""}${nCofre ? `; ${brl(totalCofre)} saiu do cofre` : ""}.`);
+        setMsg(`${r.n} lançamento(s) criado(s) no Contas a pagar${r.totalDesc ? `, descontado em mãos ${brl(r.totalDesc)} (adiantamento/fiado)` : ""}${nCofre ? `; ${brl(totalCofre)} saiu do cofre` : ""}.`, true);
         setEnvFixo({});
         setDescontar(new Set());
         setDescontarValor({});
@@ -900,8 +900,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
     catch { return "Não consegui ligar agora. Confira a internet e tente de novo."; }
     if ("erro" in r && r.erro) return r.erro;
     setLigando(null);
-    setErro(null);
-    setMsg(`✓ Semana de ${x.p.nome} ligada ao pagamento de ${brl(l.valor)} feito ${deOnde(l.origem)}. Nada foi lançado de novo.`);
+    setMsg(`Semana de ${x.p.nome} ligada ao pagamento de ${brl(l.valor)} feito ${deOnde(l.origem)}. Nada foi lançado de novo.`);
     router.refresh();
     return null;
   }
@@ -922,8 +921,7 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
     catch { void avisar("Não sei se desfiz o acerto.", "Confira a internet, atualize a tela e veja se a semana voltou a ficar a pagar."); return; }
     router.refresh();
     if ("erro" in r) { void avisar("Não desfiz o acerto.", r.erro); return; }
-    setErro(null);
-    setMsg(`✓ Acerto de ${nome} desfeito: ${brl(d.valor)} voltou a ficar a pagar.`);
+    setMsg(`Acerto de ${nome} desfeito: ${brl(d.valor)} voltou a ficar a pagar.`);
   }
   async function desfazerLigacao(g: Ligado, nome: string) {
     const ok = await confirmar(`Desfazer a ligação da semana de ${nome} com o pagamento feito ${deOnde(g.origem)}?`, {
@@ -935,17 +933,114 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
     try { r = await desfazerLigacaoPagamento(g.pagamentoId); }
     catch { setErro("Não consegui desfazer agora. Confira a internet e tente de novo."); return; }
     if ("erro" in r && r.erro) { setErro(r.erro); return; }
-    setErro(null);
-    setMsg(`✓ Ligação desfeita: a semana de ${nome} voltou a ficar a pagar.`);
+    setMsg(`Ligação desfeita: a semana de ${nome} voltou a ficar a pagar.`);
     router.refresh();
   }
 
   const ajusteInicial = ajustando ? (ajustando.id === "__adiant" ? adiantEnv : envelopes[ajustando.id] ?? envelopesRetro[ajustando.id] ?? null) : null;
 
+  async function excluirAdiant(a: Adiantamento) {
+    if (!(await confirmar(`Excluir o adiantamento de ${brl(Number(a.valor))} de ${a.nome}?`, { perigo: true, okTexto: "Excluir" }))) return;
+    const r = await excluirAdiantamento(a.id);
+    if (r.erro) setErro(r.erro);
+    else { setRecado(null); router.refresh(); }
+  }
+  async function cadastrarFree(nome: string, dia: string, noite: string) {
+    const r = await criarEsporadico(nome, numBRtxt(dia) || null, numBRtxt(noite) || null);
+    if (r.erro) { setErro(r.erro); return; }
+    if (r.id) setExtras((s) => new Set(s).add(r.id!));
+    setAddAberto(false);
+    setMsg(`${nome.trim()} foi cadastrado e está na semana. Marque a presença.`);
+    router.refresh();
+  }
+  async function preencher() {
+    const r = await preencherEscalaFixa(segunda);
+    if (r.erro) setErro(r.erro);
+    else router.refresh();
+  }
+
+  // ---------- O que cada aba recebe pronto ----------
+  const linhas: LinhaPagar[] = calc.porPessoa.filter((x) => cabeNoFiltro(x.p)).map((x) => {
+    const id = x.p.id, pago = pagoDe.get(id) ?? null, ad = adiantPor[id], fi = fiadoPor[id];
+    const marcada = !pago && x.total > 0.005 && !desmarcados.has(id);
+    const adiantado = adiantDe(id, x.total), fiado = fiadoDe(id, x.total, adiantado);
+    const retro = !!pago && !!cofreSaldo && pagosParaCofre.includes(id) && pagosMaos(id) > 0.005;
+    const emMaos = pago ? pagosMaos(id) : emMaosDe(id, x.total);
+    const notas = retro ? envelopesRetro[id] : envelopes[id];
+    return {
+      ...x, pago, marcada, emMaos,
+      falta: Math.max(0, Math.round((x.total - (pago?.valor ?? 0)) * 100) / 100),
+      adiant: !pago && (ad?.valor ?? 0) > 0.005 ? { aberto: ad.valor, n: ad.n, tira: descontarAdiant.has(id), valor: adiantado } : null,
+      fiado: !pago && (fi?.valor ?? 0) > 0.005 ? { aberto: fi.valor, n: fi.n, tira: descontar.has(id), valor: fiado, texto: descontarValor[id] ?? fmtNum(fiado) } : null,
+      cofre: retro || (marcada && cofreSaldo) ? {
+        retro, tira: !semCofre.has(id), emMaos,
+        envelope: retro ? envelopeRetroDe(id) : envelopeDe(id, x.total),
+        notas: notas ? descreverQuantidades(notas) : null,
+        alvo: valorDoEnvelope(emMaos), ate: tetoDoEnvelope(emMaos),
+      } : null,
+      sugestao: sugestoes.get(id) ?? null,
+      ligados: ligadosDe(id),
+      desfazivel: desfazivelDe.get(id) ?? null,
+    };
+  });
+  const parteDoTurno = (x: LinhaPagar) => (turnoFiltro === "dia" ? x.diariasDia + x.extraDia : turnoFiltro === "noite" ? x.diariasNoite + x.extraNoite + x.dez10 : x.total);
+  const paraPagar = linhas
+    .filter((x) => (turnoFiltro === "dia" ? x.nDias > 0 : turnoFiltro === "noite" ? x.nNoites > 0 : x.nDias + x.nNoites > 0) || parteDoTurno(x) > 0.005
+      || (turnoFiltro === "todos" && (!!x.pago || soExtra.has(x.p.id) || x.extra > 0.005 || !!extrasSem[x.p.id]?.motivo || x.descontoSem > 0)))
+    .sort((a, b) => (ordemResumo === "nome" ? a.p.nome.localeCompare(b.p.nome, "pt-BR") : parteDoTurno(b) - parteDoTurno(a)));
+  const aberta = turnoFiltro === "todos" ? paraPagar.find((x) => x.p.id === abertaId) ?? null : null;
+  /** Fecha o painel gravando o campo que ficou em edição (Esc e ✕ não tiram o foco sozinhos). */
+  function fecharPessoa() {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    setAbertaId(null);
+  }
+  const alternar = (s: Set<string>, id: string, liga: boolean) => { const n = new Set(s); if (liga) n.add(id); else n.delete(id); return n; };
+
+  const faltaPagar = quemFalta.reduce((s, q) => s + q.falta, 0);
+  const lancado = [...pagoDe.values()].reduce((s, p) => s + p.valor, 0);
+  const semNinguem = Math.round((calc.totalPool - calc.totalDez) * 100) / 100;
+  const noitesTxt = calc.noitesPagas.map((n) => diaMes(n.data));
+  // Quem não está na lista e pode ganhar um extra (ex.: carteira assinada que fez algo a mais).
+  const podemExtra = pessoas
+    .filter((p) => p.turno !== "proprietario" && !soExtra.has(p.id))
+    .filter((p) => { const x = calc.porPessoa.find((y) => y.p.id === p.id); return !x || (x.nDias + x.nNoites === 0 && x.dez10 < 0.005 && x.extra < 0.005 && !pagoDe.has(p.id)); });
+
+  const seletorTurno = (
+    <select aria-label="Turno" value={turnoFiltro} onChange={(e) => setTurnoFiltro(e.target.value as FiltroTurno)} className="campo font-semibold">
+      <option value="todos">Todos os turnos</option>
+      <option value="dia">Só o dia</option>
+      <option value="noite">Só a noite</option>
+    </select>
+  );
+  const enderecoSemana = (d: string) => `/colaboradores/semana?s=${d}&aba=${aba}`;
+
   return (
     <div className="pagina">
       {pixAberto && <ArquivoPix segunda={segunda} candidatos={candidatosPix} onPagos={lancarPagosPix} onFechar={() => setPixAberto(false)} />}
       {ligando && <LigarPagamento segunda={segunda} pessoas={quemFalta} inicial={ligando.pessoaId} pagos={pagosFora} aoLigar={ligarPago} aoFechar={() => setLigando(null)} />}
+      {adiantAberto && (
+        <JanelaAdiantamento
+          pessoas={pessoas.filter((p) => p.turno !== "proprietario")} abertos={adiantamentos}
+          campos={{ pessoa: adiantPessoa, valor: adiantValor, data: adiantData, motivo: adiantMotivo, doCofre: adiantCofre }}
+          aoMudar={(c) => {
+            setRecado(null);
+            if (c.pessoa !== undefined) setAdiantPessoa(c.pessoa);
+            if (c.valor !== undefined) setAdiantValor(c.valor);
+            if (c.data !== undefined) setAdiantData(c.data);
+            if (c.motivo !== undefined) setAdiantMotivo(c.motivo);
+            if (c.doCofre !== undefined) setAdiantCofre(c.doCofre);
+          }}
+          temCofre={!!cofreSaldo} valor={adiantV} notas={adiantEnv} ocupado={pending}
+          erro={recado?.erro ? recado.texto : null} recado={recado && !recado.erro ? recado.texto : null}
+          aoAjustar={() => setAjustando({ id: "__adiant", nome: "adiantamento", alvo: adiantV })}
+          aoRegistrar={registrarAdiant} aoExcluir={excluirAdiant} aoFechar={() => setAdiantAberto(false)}
+        />
+      )}
+      {addAberto && (
+        <JanelaFree pessoas={foraDaGrade} erro={recado?.erro ? recado.texto : null}
+          aoTrazer={(id) => { setExtras((s) => new Set(s).add(id)); setAddAberto(false); trocarAba("presenca"); }}
+          aoCadastrar={cadastrarFree} aoFechar={() => setAddAberto(false)} />
+      )}
       {ajustando && cofreSaldo && (
         <EnvelopeCofre
           titulo={ajustando.id === "__adiant" ? "Adiantamento" : ajustando.nome}
@@ -961,852 +1056,178 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
           }}
         />
       )}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="titulo-pagina">Semana e 10%</h1>
-          <p className="mt-1 text-sm text-texto-suave">
-            Marque quem trabalhou em cada dia (dia ou noite). O 10% de cada noite é dividido por quem trabalhou naquela noite e entra no acerto da semana seguinte.
-            {" "}<Link href="/colaboradores" className="link">Cadastro da equipe</Link>
-          </p>
+
+      <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-3">
+        <h1 className="titulo-pagina mr-auto max-sm:-order-2">Semana e 10%</h1>
+        <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-between">
+          <Link href={enderecoSemana(somarDias(segunda, -7))} aria-label="Semana anterior" className="btn-icone"><Icone nome="voltar" tamanho={20} /></Link>
+          <span className="px-2 font-numero text-lg font-bold whitespace-nowrap text-texto">{rotuloSemana(segunda)}</span>
+          <Link href={enderecoSemana(somarDias(segunda, 7))} aria-label="Próxima semana" className="btn-icone"><Icone nome="seguir" tamanho={20} /></Link>
         </div>
-        <div className="flex items-center gap-2">
-          <Link href={`/colaboradores/semana?s=${somarDias(segunda, -7)}`} className="btn-mini">← anterior</Link>
-          <span className="flex min-h-11 items-center rounded-controle bg-destaque px-3 text-sm font-semibold text-texto-marca-pilula">{rotuloSemana(segunda)}</span>
-          <Link href={`/colaboradores/semana?s=${somarDias(segunda, 7)}`} className="btn-mini">próxima →</Link>
-        </div>
+        <button type="button" onClick={() => { setRecado(null); setAdiantAberto(true); }} className="btn-secundario max-sm:flex-1 max-sm:px-3">Adiantamento{adiantamentos.length > 0 && <span className="filtro-contador">{adiantamentos.length}</span>}</button>
+        <button type="button" onClick={() => { setRecado(null); setAddAberto(true); }} className="btn-secundario max-sm:flex-1 max-sm:px-3">Free esporádico</button>
+        <Mais className="max-sm:-order-1" itens={[
+          { nome: "Já foi pago", icone: "certo", dica: "Recebeu pelo caixa ou pelo cofre: liga a semana sem lançar de novo", fazer: () => setLigando({ pessoaId: null }) },
+          { nome: "Arquivo Pix", icone: "banco", dica: "Paga todo mundo de uma vez no Internet Banking", fazer: () => setPixAberto(true) },
+          { nome: "Relatório dos pagamentos", icone: "imprimir", dica: "Para imprimir, com lugar para assinar", fazer: abrirRelatorio },
+          { nome: "Planilha (CSV)", icone: "baixar", dica: "Para abrir no Excel", fazer: baixarCsv },
+        ]} />
       </div>
 
       {pontoSemPessoa.length > 0 && (
-        <div className="mb-4 rounded-cartao border border-aviso-texto/40 bg-aviso-fundo px-4 py-2 text-sm text-aviso-texto">
+        <div className="mb-4 rounded-controle bg-aviso-fundo px-4 py-3 text-[15px] text-aviso-texto">
           <b>Batidas no relógio sem colaborador ligado:</b>{" "}
-          {pontoSemPessoa.map((x) => `${x.nome || "sem nome"} (CPF final ${x.cpf.slice(-4)}, ${x.n} batida${x.n === 1 ? "" : "s"})`).join(" · ")}.
+          {pontoSemPessoa.map((x) => `${x.nome || "sem nome"} (CPF final ${x.cpf.slice(-4)}, ${plural(x.n, "batida")})`).join(" · ")}.
           {" "}Cadastre o CPF da pessoa em <Link href="/colaboradores" className="link">Colaboradores</Link>; as próximas batidas entram sozinhas.
         </div>
       )}
-
-      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => setModo("grade")} aria-pressed={modo === "grade"} className="filtro"><span className="inline-flex items-center gap-1.5"><Icone nome="horario" tamanho={14} /> Grade</span></button>
-          <button onClick={() => setModo("resumo")} aria-pressed={modo === "resumo"} className="filtro"><span className="inline-flex items-center gap-1.5"><Icone nome="dinheiro" tamanho={14} /> Resumo pra pagar</span></button>
-        </div>
-        <button disabled={pending}
-          onClick={() => start(async () => { const r = await preencherEscalaFixa(segunda); if (r.erro) setErro(r.erro); else router.refresh(); })}
-          className="btn-mini"
-          title="Marca os dias fixos de cada pessoa (não apaga o que já foi marcado)"
-        >
-          <Icone nome="brilho" tamanho={15} className="mr-1.5" /> Preencher com a escala fixa
-        </button>
-        <button onClick={() => setAddAberto((v) => !v)} className="btn-mini text-texto-marca">
-          + Free esporádico
-        </button>
-        <button
-          onClick={() => setAdiantAberto((v) => !v)}
-          className="btn-mini text-texto-marca"
-          title="Dinheiro dado antes do acerto; sai do valor em mãos na próxima semana lançada"
-        >
-          <Icone nome="dinheiro" tamanho={15} className="mr-1.5" /> Adiantamento{adiantamentos.length > 0 ? ` (${adiantamentos.length})` : ""}
-        </button>
-        <button
-          onClick={() => setLigando({ pessoaId: null })}
-          className="btn-mini"
-          title="A pessoa já recebeu por uma saída do caixa ou pelo cofre: liga a semana a esse pagamento, sem lançar de novo"
-        >
-          <Icone nome="dinheiro" tamanho={15} className="mr-1.5" /> Já foi pago
-        </button>
-        <button
-          onClick={() => setPixAberto(true)}
-          className="btn-mini"
-          title="Monta o arquivo pra pagar todo mundo por Pix de uma vez no Internet Banking"
-        >
-          <Icone nome="dinheiro" tamanho={15} className="mr-1.5" /> Arquivo Pix
-        </button>
-        <button onClick={baixarCsv} className="btn-mini">
-          <Icone nome="baixar" tamanho={15} className="mr-1.5" /> Planilha (CSV)
-        </button>
-        <button
-          onClick={abrirRelatorio}
-          className="btn-mini"
-          title="Abre numa aba nova, pronto pra imprimir ou salvar em PDF, com coluna de assinatura"
-        >
-          <Icone nome="imprimir" tamanho={15} className="mr-1.5" /> Relatório dos pagamentos
-        </button>
-        <div className="flex flex-wrap gap-2" title="Filtrar por turno">
-          {([["todos", "Todos"], ["dia", "Dia"], ["noite", "Noite"]] as const).map(([k, rot]) => (
-            <button key={k} onClick={() => setTurnoFiltro(k)} aria-pressed={turnoFiltro === k} className="filtro">
-              {rot}
-            </button>
-          ))}
-        </div>
-        {modo !== "grade" && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-texto-suave">Ordem:</span>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Ordem da lista">
-              {([["nome", "Nome (A–Z)"], ["valor", "Maior valor"]] as const).map(([k, rot]) => (
-                <button key={k} type="button" aria-pressed={ordemResumo === k} onClick={() => setOrdemResumo(k)} className="filtro">
-                  {rot}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {/* O aviso de "salvando" flutua no pé da tela: dentro da barra ele quebrava
-            linha a cada clique e a tabela inteira pulava pra baixo e voltava. */}
-        {(temMarcaSalvando || pending) && (
-          <span role="status" className="pilula pilula-info pointer-events-none fixed bottom-4 left-1/2 z-40 -translate-x-1/2 shadow-lg">
-            {temMarcaSalvando
-              ? `Salvando ${salvandoMarca.size} ${salvandoMarca.size === 1 ? "marcação" : "marcações"}… não saia da tela`
-              : "Salvando…"}
-          </span>
-        )}
-        {erro && <span role="alert" className="text-xs text-urgente-texto">{erro}</span>}
-      </div>
       {avisoMarcas && (
-        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-cartao bg-destaque px-4 py-3 text-sm text-texto">
-          <span>{avisoMarcas}</span>
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-controle bg-destaque px-4 py-3 text-[15px] text-texto">
+          <span className="min-w-0 flex-1">{avisoMarcas}</span>
           <button type="button" onClick={() => setAvisoMarcas(null)} className="btn-mini">Fechar</button>
         </div>
       )}
 
-      {adiantAberto && (
-        <div className="mb-4 rounded-cartao border border-primaria/50 bg-destaque p-4">
-          <p className="mb-1 text-sm font-medium">Adiantamento</p>
-          <p className="mb-3 text-xs text-texto-suave">
-            Dinheiro que você deu antes do acerto. Fica em aberto e sai do valor em mãos no próximo acerto lançado, separado do fiado das compras internas.
-            A conta no Contas a pagar continua com o valor cheio. Se o dinheiro saiu do caixa, faça também a sangria lá.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <select value={adiantPessoa} onChange={(e) => setAdiantPessoa(e.target.value)} className={`${inputCls} w-56`}>
-              <option value="">Pessoa…</option>
-              {pessoas.filter((p) => p.turno !== "proprietario").map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Numero rotulo="Falta pagar" valor={faltaPagar} info={quemFalta.length ? plural(quemFalta.length, "pessoa") : "ninguém"} destaque />
+        <Numero rotulo="Já lançado" valor={lancado} info={pagoDe.size ? plural(pagoDe.size, "pessoa") : "ninguém"} />
+        <Numero rotulo="Total da semana" valor={calc.totalDiarias + calc.totalDez + calc.totalExtras - calc.totalDescontosSem} info="diárias, 10% e extras" />
+        <Numero rotulo="10% nesta semana" valor={calc.totalPool}
+          info={noitesTxt.length === 0 ? "nenhuma noite" : noitesTxt.length === 1 ? `noite de ${noitesTxt[0]}` : `noites de ${noitesTxt.slice(0, -1).join(", ")} e ${noitesTxt.at(-1)}`}
+          alerta={semNinguem > 0.01 ? `${brl(semNinguem)} sem ninguém marcado` : undefined} />
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Filtros rotulo="Partes da tela" className="mr-auto">
+          <Filtro ativo={aba === "presenca"} aoClicar={() => trocarAba("presenca")}>Presença</Filtro>
+          <Filtro ativo={aba === "dez"} contador={calc.noitesPagas.length} aoClicar={() => trocarAba("dez")}>10% da noite</Filtro>
+          <Filtro ativo={aba === "pagar"} contador={quemFalta.length} aoClicar={() => trocarAba("pagar")}>Pagar</Filtro>
+        </Filtros>
+        {aba === "pagar" && (
+          <>
+            {seletorTurno}
+            <select aria-label="Ordem da lista" value={ordemResumo} onChange={(e) => setOrdemResumo(e.target.value as "nome" | "valor")} className="campo font-semibold">
+              <option value="nome">Nome (A–Z)</option>
+              <option value="valor">Maior valor</option>
             </select>
-            {(() => { const p = pessoas.find((x) => x.id === adiantPessoa); return p ? <CopiarPix tipo={p.pix_tipo} chave={p.pix_chave} /> : null; })()}
-            <input aria-label="R$ valor" value={adiantValor} onChange={(e) => setAdiantValor(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") registrarAdiant(); }} placeholder="R$ valor" inputMode="decimal" className={`${inputCls} w-28`} />
-            <input type="date" value={adiantData} onChange={(e) => setAdiantData(e.target.value)} className={inputCls} />
-            <input aria-label="motivo (opcional)" value={adiantMotivo} onChange={(e) => setAdiantMotivo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") registrarAdiant(); }} placeholder="motivo (opcional)" className={`${inputCls} w-48`} />
-            <button onClick={registrarAdiant} disabled={pending} className="btn-principal min-h-11 px-3 text-sm">
-              Registrar adiantamento
-            </button>
-          </div>
-          {cofreSaldo && (
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-              <label className="flex cursor-pointer items-center gap-1 text-texto-suave">
-                <input type="checkbox" checked={adiantCofre} onChange={(e) => setAdiantCofre(e.target.checked)} /> dinheiro do cofre
-              </label>
-              {adiantCofre && adiantV > 0 && (adiantEnv ? (
-                <span className="text-texto-fraco">sai: {descreverQuantidades(adiantEnv)}</span>
-              ) : (
-                <span className="text-urgente-texto">o cofre não tem notas pra esse valor</span>
-              ))}
-              {adiantCofre && adiantV > 0 && (
-                <button type="button" onClick={() => setAjustando({ id: "__adiant", nome: "adiantamento", alvo: adiantV })} className="btn-mini">
-                  Ajustar notas
-                </button>
-              )}
-            </div>
-          )}
-          {adiantamentos.length > 0 && (
-            <div className="mt-3">
-              <p className="mb-1 text-xs font-bold text-texto-fraco">Em aberto (saem no próximo acerto de cada pessoa)</p>
-              <ul className="space-y-1 text-sm">
-                {adiantamentos.map((a) => (
-                  <li key={a.id} className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{a.nome}</span>
-                    <span className="text-texto-suave">{rotuloDia(a.data)}</span>
-                    <span className="font-semibold">{brl(Number(a.valor))}</span>
-                    {a.motivo && <span className="text-xs text-texto-suave">{a.motivo}</span>}
-                    <button disabled={pending}
-                      onClick={async () => {
-                        if (!await confirmar(`Excluir o adiantamento de ${brl(Number(a.valor))} de ${a.nome}?`)) return;
-                        start(async () => { const r = await excluirAdiantamento(a.id); if (r.erro) setErro(r.erro); else router.refresh(); });
-                      }}
-                      className="btn-mini btn-perigo"
-                    >
-                      Excluir
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
-
-      {addAberto && (
-        <div className="mb-4 rounded-cartao border border-primaria/50 bg-destaque p-4">
-          <p className="mb-2 text-sm font-medium">Trazer alguém pra esta semana</p>
-          {foraDaGrade.length > 0 && (
-            <div className="mb-3">
-              <input aria-label="Buscar quem já está cadastrado"
-                value={buscaExtra}
-                onChange={(e) => setBuscaExtra(e.target.value)}
-                placeholder="Buscar quem já está cadastrado…"
-                className={`${inputCls} mb-2 w-full sm:w-72`}
-              />
-              <div className="flex flex-wrap gap-1.5">
-                {foraDaGrade
-                  .filter((p) => !buscaExtra || p.nome.toLowerCase().includes(buscaExtra.toLowerCase()))
-                  .slice(0, 30)
-                  .map((p) => (
-                    <button
-                      key={p.id}
-                      onClick={() => { setExtras((s) => new Set(s).add(p.id)); setAddAberto(false); }}
-                      className="rounded-full border border-borda-forte bg-painel-cartao px-3 py-1 text-sm hover:border-orange-500"
-                    >
-                      {p.nome}{p.esporadico ? " · free" : ""}
-                    </button>
-                  ))}
-              </div>
-            </div>
-          )}
-          <p className="mb-1 text-xs font-bold text-texto-fraco">Ou cadastrar um free novo</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <input aria-label="Nome" value={novoNome} onChange={(e) => setNovoNome(e.target.value)} placeholder="Nome" className={`${inputCls} w-48`} />
-            <input aria-label="R$ dia" value={novoDia} onChange={(e) => setNovoDia(e.target.value)} placeholder="R$ dia" inputMode="decimal" className={`${inputCls} w-24`} />
-            <input aria-label="R$ noite" value={novoNoite} onChange={(e) => setNovoNoite(e.target.value)} placeholder="R$ noite" inputMode="decimal" className={`${inputCls} w-24`} />
-            <button disabled={pending}
-              onClick={() =>
-                start(async () => {
-                  const r = await criarEsporadico(novoNome, numBRtxt(novoDia) || null, numBRtxt(novoNoite) || null);
-                  if (r.erro) { setErro(r.erro); return; }
-                  if (r.id) setExtras((s) => new Set(s).add(r.id!));
-                  setNovoNome(""); setNovoDia(""); setNovoNoite(""); setAddAberto(false);
-                  router.refresh();
-                })
-              }
-              className="btn-principal min-h-11 px-3 text-sm"
-            >
-              Cadastrar e trazer
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 10% da noite: painel separado. Cada noite tem a data em que foi gerada e a
-          semana em que é paga (padrão: a seguinte). A divisão usa quem trabalhou NAQUELA noite. */}
-      <div className="mb-4 rounded-cartao border border-borda bg-info-fundo p-4">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="flex items-center gap-1.5 font-semibold"><Icone nome="noite" tamanho={15} /> 10% da noite</p>
-            <p className="text-xs text-texto-suave">
-              Digite o arrecadado de cada noite. Entra no acerto desta semana ({rotuloSemana(segunda)}) o que está marcado como <b>paga nesta semana</b> — normalmente as noites da semana passada.
-            </p>
-            <DescontoDez pct={descontoDezPadrao} segunda={segunda} />
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <input type="date" value={novaNoite} onChange={(e) => setNovaNoite(e.target.value)} className={inputCls} />
-            <button onClick={addNoite} disabled={!novaNoite} className="btn-secundario">
-              + Adicionar noite
-            </button>
-          </div>
-        </div>
-        {dez.length === 0 ? (
-          <p className="text-sm text-texto-suave">Nenhuma noite lançada. Adicione a data da noite e digite o valor.</p>
-        ) : (
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-            <table className="min-w-[720px] w-full text-sm">
-              <thead className="rotulo text-left">
-                <tr>
-                  <th className="px-2 py-1">Noite</th>
-                  <th className="px-2 py-1 text-right">10% arrecadado</th>
-                  <th className="px-2 py-1">Paga em</th>
-                  <th className="px-2 py-1 text-center">Trabalharam</th>
-                  <th className="px-2 py-1 text-right">Cada um</th>
-                  <th className="px-2 py-1"><span className="sr-only">Ações</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {calc.porNoite.map((n, i) => {
-                  const e = dez[i];
-                  const opcoesPagar = Array.from(new Set([somarDias(segundaDe(n.data), 7), segunda, somarDias(segunda, 7), n.pagar_em])).sort();
-                  return (
-                    <tr key={n.data} className={n.nestaSemana ? "bg-painel-cartao " : "opacity-70"}>
-                      <td className="px-2 py-1 font-medium whitespace-nowrap">
-                        {rotuloDia(n.data)}
-                        {(n.data < dias[0] || n.data > dias[6]) && <span className="ml-1 text-mini text-texto-fraco">(outra semana)</span>}
-                      </td>
-                      <td className="px-2 py-1 text-right">
-                        <input aria-label="0,00"
-                          value={e.valor}
-                          onChange={(ev) => setDez((l) => l.map((x) => (x.data === n.data ? { ...x, valor: ev.target.value } : x)))}
-                          onBlur={(ev) => salvarDez(n.data, ev.target.value, e.pagar_em)}
-                          onKeyDown={(ev) => { if (ev.key === "Enter") (ev.target as HTMLInputElement).blur(); }}
-                          inputMode="decimal"
-                          placeholder="0,00"
-                          className={`${inputCls} w-28 text-right font-semibold`}
-                        />
-                        {n.pct > 0 && n.arrecadado > 0 && (
-                          <div className="mt-0.5 text-mini text-texto-suave">− {brl(n.custo)} custos ({n.pct}%) · divide {brl(n.pool)}</div>
-                        )}
-                        {servicoCaixa[n.data] != null && (() => {
-                          const cx = servicoCaixa[n.data];
-                          const igual = Math.abs(cx - numBRtxt(e.valor)) < 0.01;
-                          return (
-                            <div className={`mt-0.5 text-mini ${igual ? "text-texto-fraco" : "text-aviso-texto"}`}>
-                              caixa {brl(cx)}
-                              {!igual && (
-                                <button type="button" onClick={() => salvarDez(n.data, fmtNum(cx), e.pagar_em)} className="btn-mini ml-1">Usar</button>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </td>
-                      <td className="px-2 py-1">
-                        <select
-                          value={e.pagar_em}
-                          onChange={(ev) => salvarDez(n.data, e.valor, ev.target.value)}
-                          className={`${inputCls}  ${n.nestaSemana ? "border-info-texto font-medium" : ""}`}
-                        >
-                          {opcoesPagar.map((s) => (
-                            <option key={s} value={s}>
-                              semana {rotuloSemana(s)}{s === segunda ? " (esta)" : ""}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="px-2 py-1 text-center">
-                        {n.presentes > 0 ? <span className="inline-flex items-center gap-1">{n.presentes} <Icone nome="noite" tamanho={13} /></span> : n.pool > 0 ? <span className="text-urgente-texto">ninguém marcado nessa noite</span> : "—"}
-                      </td>
-                      <td className="px-2 py-1 text-right font-semibold">{n.presentes > 0 ? brl(n.unit) : "—"}</td>
-                      <td className="px-2 py-1 text-right">
-                        <button onClick={() => removerNoite(n.data)} className="btn-icone btn-perigo"><Icone nome="lixeira" tamanho={15} titulo="Excluir" /></button>
-                      </td>
-                    </tr>
-                  );
-                })}
-                <tr className="border-t border-borda font-semibold">
-                  <td className="px-2 py-1" colSpan={1}>Entra nesta semana</td>
-                  <td className="px-2 py-1 text-right">
-                    {brl(calc.totalPool)}
-                    {calc.totalCusto > 0 && <div className="text-mini font-normal text-texto-suave">arrecadado {brl(calc.totalArrecadado)} − custos {brl(calc.totalCusto)}</div>}
-                  </td>
-                  <td className="px-2 py-1 text-xs font-normal text-texto-suave" colSpan={4}>
-                    {calc.noitesPagas.length} noite{calc.noitesPagas.length === 1 ? "" : "s"} · quem trabalhou nelas recebe no acerto desta semana, mesmo sem trabalhar agora
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          </>
         )}
       </div>
 
-      {modo === "grade" ? (
-        <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-          <table className="w-full text-sm">
-            <thead className="rotulo">
-              <tr>
-                <th className="sticky left-0 z-10 bg-superficie-suave px-3 py-2 text-left">Pessoa</th>
-                {dias.map((d) => (
-                  <th key={d} className={`px-1 py-2 text-center ${ehHoje(d) ? "text-orange-600" : ""}`}>{rotuloDia(d)}</th>
-                ))}
-                <th className="px-3 py-2 text-right">Semana</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-borda">
-              {calc.porPessoa.filter((x) => cabeNoFiltro(x.p)).map(({ p, nDias, nNoites, total, clt, cltDia, cltNoite }) => (
-                <tr key={p.id} className="">
-                  <td className="sticky left-0 z-10 bg-painel-cartao px-3 py-1.5">
-                    <div className="font-medium text-texto">
-                      {p.nome}
-                      {p.esporadico && <span className="ml-1 rounded bg-aviso-fundo px-1 text-mini text-aviso-texto">free</span>}
-                    </div>
-                    <div className="text-mini text-texto-fraco">
-                      {clt
-                        ? "CLT"
-                        : [
-                            p.turno !== "noite" ? (cltDia ? "dia CLT" : p.valor_dia ? `dia ${fmtNum(Number(p.valor_dia))}` : "") : "",
-                            p.turno !== "dia" ? (cltNoite ? "noite CLT" : p.valor_noite ? `noite ${fmtNum(Number(p.valor_noite))}` : "") : "",
-                          ].filter(Boolean).join(" · ")}
-                      {p.recebe_10 ? " · 10%" : ""}
-                    </div>
-                  </td>
-                  {dias.map((d) => {
-                    const kd = marcadas.has(chave(p.id, d, "dia"));
-                    const kn = marcadas.has(chave(p.id, d, "noite"));
-                    const sd = salvandoMarca.has(chave(p.id, d, "dia"));
-                    const sn = salvandoMarca.has(chave(p.id, d, "noite"));
-                    const mostraDia = p.turno !== "noite" && turnoFiltro !== "noite";
-                    const mostraNoite = p.turno !== "dia" && turnoFiltro !== "dia";
-                    return (
-                      <td key={d} className={`px-1 py-1 text-center ${ehHoje(d) ? "bg-destaque" : ""}`}>
-                        <div className="flex justify-center gap-0.5">
-                          <button
-                            onClick={() => toggle(p, d, "dia")}
-                            title="Trabalhou de dia"
-                            className={`h-8 w-8 rounded-controle border text-base ${kd ? "border-aviso-texto/40 bg-aviso-texto text-texto" : "border-borda text-texto-fraco hover:border-aviso-texto/40 "}  ${mostraDia ? "" : "opacity-30"} ${sd ? "animate-pulse" : ""}`}
-                          >
-                            <Icone nome="dia" tamanho={17} titulo="Trabalhou de dia" />
-                          </button>
-                          <button
-                            onClick={() => toggle(p, d, "noite")}
-                            title="Trabalhou de noite"
-                            className={`h-8 w-8 rounded-controle border text-base ${kn ? "border-info-texto bg-info-texto text-painel-cartao" : "border-borda text-texto-fraco hover:border-info-texto "}  ${mostraNoite ? "" : "opacity-30"} ${sn ? "animate-pulse" : ""}`}
-                          >
-                            <Icone nome="noite" tamanho={17} titulo="Trabalhou de noite" />
-                          </button>
-                        </div>
-                        {(() => {
-                          // CLT trabalhando fora da escala = free (pago pelo "valor do free").
-                          const dow = deYmd(d).getDay();
-                          const fDia = kd && vinculoDoTurno(p, "dia") === "clt" && foraDaEscala(p, "dia", dow);
-                          const fNoite = kn && vinculoDoTurno(p, "noite") === "clt" && foraDaEscala(p, "noite", dow);
-                          if (!fDia && !fNoite) return null;
-                          return <div className="mt-0.5 text-xs font-semibold text-ok-texto" title={p.valor_free ? `Free: ${brl(Number(p.valor_free))}` : "Free sem valor: preencha o valor do free no cadastro"}>free{p.valor_free ? "" : " ?"}</div>;
-                        })()}
-                        {(() => {
-                          // Horários do relógio de ponto (migration 0221), primeiro e último de cada turno.
-                          const faixa = (t: Turno) => {
-                            const hs = horasPonto.get(`${p.id}|${d}|${t}`);
-                            if (!hs?.length) return null;
-                            return hs.length === 1 ? hs[0] : `${hs[0]}–${hs[hs.length - 1]}`;
-                          };
-                          const fd = faixa("dia"), fn = faixa("noite");
-                          if (!fd && !fn) return null;
-                          return (
-                            <div className="mt-0.5 text-xs leading-tight text-texto-fraco" title="Batidas no relógio de ponto">
-                              {fd && <div>{fd}</div>}
-                              {fn && <div>{fn}</div>}
-                            </div>
-                          );
-                        })()}
-                      </td>
-                    );
-                  })}
-                  <td className="px-3 py-1.5 text-right">
-                    <div className="flex items-center justify-end gap-2 text-xs text-texto-suave">
-                      <span className="inline-flex items-center gap-1">{nDias} <Icone nome="dia" tamanho={12} /></span>
-                      <span className="inline-flex items-center gap-1">{nNoites} <Icone nome="noite" tamanho={12} /></span>
-                    </div>
-                    <div className="font-semibold text-texto">{brl(total)}</div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-cartao bg-painel-cartao">
-          {/* Gasto por turno da semana */}
-          <div className="grid gap-3 border-b border-borda bg-superficie-suave p-3 sm:grid-cols-3">
-            <div className={`rounded-cartao border bg-painel-cartao p-3 ${turnoFiltro === "dia" ? "border-aviso-texto/40" : "border-borda"}`}>
-              <div className="flex items-center gap-1.5 text-xs font-bold text-texto-suave"><Icone nome="dia" tamanho={13} /> Dia</div>
-              <div className="text-lg font-semibold">{brl(calc.turnoDia.diarias + calc.turnoDia.extras)}</div>
-              <div className="text-xs text-texto-suave">{calc.turnoDia.presencas} presença{calc.turnoDia.presencas === 1 ? "" : "s"} · diárias {brl(calc.turnoDia.diarias)}{calc.turnoDia.extras > 0 ? ` + extras ${brl(calc.turnoDia.extras)}` : ""} (CLT não entra)</div>
-            </div>
-            <div className={`rounded-cartao border bg-painel-cartao p-3 ${turnoFiltro === "noite" ? "border-info-texto" : "border-borda"}`}>
-              <div className="flex items-center gap-1.5 text-xs font-bold text-texto-suave"><Icone nome="noite" tamanho={13} /> Noite</div>
-              <div className="text-lg font-semibold">{brl(calc.turnoNoite.diarias + calc.turnoNoite.dez + calc.turnoNoite.extras)}</div>
-              <div className="text-xs text-texto-suave">{calc.turnoNoite.presencas} presença{calc.turnoNoite.presencas === 1 ? "" : "s"} · diárias {brl(calc.turnoNoite.diarias)} + 10% {brl(calc.turnoNoite.dez)}{calc.turnoNoite.extras > 0 ? ` + extras ${brl(calc.turnoNoite.extras)}` : ""}</div>
-            </div>
-            <div className="cartao p-3">
-              <div className="text-xs font-bold text-texto-suave">Semana</div>
-              <div className="text-lg font-semibold">{brl(calc.totalDiarias + calc.totalDez + calc.totalExtras)}</div>
-              <div className="text-xs text-texto-suave">diárias {brl(calc.totalDiarias)} + 10% {brl(calc.totalDez)}{calc.totalExtras > 0 ? ` + extras ${brl(calc.totalExtras)}` : ""}</div>
-            </div>
-          </div>
-          {turnoFiltro === "todos" && (
-            <div className="flex flex-wrap items-center gap-2 border-b border-borda px-4 py-2 text-sm">
-              <span className="text-texto-suave">Dar um extra pra alguém que não está na lista (ex.: carteira assinada que fez algo a mais — não conta como dia):</span>
-              <select
-                value={escolhendoExtra}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  if (id) {
-                    const pes = pessoas.find((x) => x.id === id);
-                    setSoExtra((s) => new Set(s).add(id));
-                    setExtrasSem((o) => ({ ...o, [id]: o[id] ?? { valor: "", motivo: "", turno: pes ? turnoPadraoExtra(pes) : "noite" } }));
-                  }
-                  setEscolhendoExtra("");
-                }}
-                className={inputCls}
-              >
-                <option value="">+ escolher pessoa…</option>
-                {pessoas
-                  .filter((p) => p.turno !== "proprietario" && !soExtra.has(p.id))
-                  .filter((p) => { const x = calc.porPessoa.find((y) => y.p.id === p.id); return !x || (x.nDias + x.nNoites === 0 && x.dez10 < 0.005 && x.extra < 0.005 && !pagoDe.has(p.id)); })
-                  .map((p) => <option key={p.id} value={p.id}>{p.nome}{vinculoDoTurno(p, "dia") === "clt" || vinculoDoTurno(p, "noite") === "clt" ? " (CLT)" : ""}</option>)}
-              </select>
-            </div>
-          )}
-          {turnoFiltro !== "todos" && (
-            <div className="border-b border-aviso-texto/40 bg-aviso-fundo px-4 py-2 text-xs text-aviso-texto">
-              Mostrando só o turno {turnoFiltro === "dia" ? "DIA" : "NOITE"}: os valores abaixo são só desse turno. Pra lançar o pagamento, volte em <b>Todos</b>.
-            </div>
-          )}
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-          <table className="w-full min-w-[1080px] text-sm">
-            <thead className="rotulo text-left">
-              <tr>
-                {turnoFiltro === "todos" && (() => {
-                  // Marcar/desmarcar todo mundo que pode ser lançado (tem valor e ainda não foi pago).
-                  const selecionaveis = calc.porPessoa.filter((x) => x.total > 0.005 && !pagoDe.has(x.p.id)).map((x) => x.p.id);
-                  const todos = selecionaveis.length > 0 && selecionaveis.every((id) => !desmarcados.has(id));
-                  const nenhum = selecionaveis.every((id) => desmarcados.has(id));
-                  return (
-                    <th className="px-2 py-3 text-center" title={todos ? "Desmarcar todos" : "Marcar todos"}>
-                      <input
-                        type="checkbox"
-                        checked={todos}
-                        ref={(el) => { if (el) el.indeterminate = !todos && !nenhum; }}
-                        onChange={(e) => setDesmarcados(e.target.checked ? new Set() : new Set(selecionaveis))}
-                      />
-                    </th>
-                  );
-                })()}
-                <th className="px-3 py-3">Pessoa</th>
-                <th className="px-2 py-3 text-center" title="Presenças: dias e noites">Pres.</th>
-                <th className="px-3 py-3 text-right">Diárias</th>
-                {turnoFiltro !== "dia" && <th className="px-3 py-3 text-right">10%</th>}
-                <th className="px-3 py-3 text-right" title="Algo que fez a mais nesta semana (conta no turno escolhido)">Extra</th>
-                {turnoFiltro === "todos" && <th className="px-3 py-3 text-right" title="Atraso, falta… abate do total">Desconto</th>}
-                <th className="px-4 py-3 text-right">Total a pagar</th>
-                {turnoFiltro === "todos" && <th className="px-3 py-3 text-right" title="Adiantamento (sai por padrão) e compras internas em aberto (opcional descontar)">Adiant. / fiado</th>}
-                {turnoFiltro === "todos" && <th className="px-4 py-3 text-right">Em mãos</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-borda">
-              {calc.porPessoa
-                .filter((x) => cabeNoFiltro(x.p))
-                .map((x) => ({
-                  ...x,
-                  // No filtro por turno, mostra só a parte daquele turno.
-                  diariasM: turnoFiltro === "dia" ? x.diariasDia : turnoFiltro === "noite" ? x.diariasNoite : x.diarias,
-                  dezM: turnoFiltro === "dia" ? 0 : x.dez10,
-                  extraM: turnoFiltro === "dia" ? x.extraDia : turnoFiltro === "noite" ? x.extraNoite : x.extra,
-                  presM: turnoFiltro === "dia" ? x.nDias : turnoFiltro === "noite" ? x.nNoites : x.nDias + x.nNoites,
-                }))
-                .map((x) => ({ ...x, totalM: turnoFiltro === "todos" ? x.total : x.diariasM + x.dezM + x.extraM }))
-                .filter((x) => x.presM > 0 || x.dezM > 0.005 || x.extraM > 0.005 || (turnoFiltro === "todos" && (pagoDe.has(x.p.id) || soExtra.has(x.p.id) || !!extrasSem[x.p.id]?.motivo || x.descontoSem > 0)))
-                .sort((a, b) => (ordemResumo === "nome" ? a.p.nome.localeCompare(b.p.nome, "pt-BR") : b.totalM - a.totalM))
-                .map(({ p, nDias, nNoites, diariasM, dezM, extraM, totalM, total, rotuloVinculo }) => (
-                  <tr key={p.id} className={`bg-painel-cartao ${pagoDe.has(p.id) ? "opacity-70" : ""}`}>
-                    {turnoFiltro === "todos" && <td className="px-3 py-2 text-center">
-                      {pagoDe.has(p.id) ? (
-                        <span className="text-xs text-ok-texto" title={`Lançado: ${brl(Number(pagoDe.get(p.id)!.valor))}`}>✓</span>
-                      ) : total > 0.005 ? (
-                        <input
-                          type="checkbox"
-                          checked={!desmarcados.has(p.id)}
-                          onChange={(e) => setDesmarcados((s) => { const n = new Set(s); if (e.target.checked) n.delete(p.id); else n.add(p.id); return n; })}
-                        />
-                      ) : null}
-                    </td>}
-                    <td className="px-4 py-2">
-                      <div className="font-medium text-texto">{p.nome}</div>
-                      <div className="text-mini text-texto-fraco">
-                        {rotuloVinculo}{p.funcao ? ` · ${p.funcao}` : ""}
-                        {pagoDe.has(p.id) && <span className="ml-1 text-ok-texto">· lançado no contas a pagar ({brl(Number(pagoDe.get(p.id)!.valor))}{pagoDe.get(p.id)!.n > 1 ? `, ${pagoDe.get(p.id)!.n} lançamentos` : ""})</span>}
-                      </div>
-                      <CopiarPix tipo={p.pix_tipo} chave={p.pix_chave} className="-ml-2" />
-                      {pagoDe.has(p.id) && total - pagoDe.get(p.id)!.valor > 0.005 && (
-                        <button
-                          type="button"
-                          onClick={() => lancarDiferenca(p, Math.round((total - pagoDe.get(p.id)!.valor) * 100) / 100)}
-                          disabled={pending}
-                          className="btn-mini text-aviso-texto mr-2 mt-1"
-                          title="Esqueceu algo? Lança só a diferença entre o total de agora e o que já foi lançado."
-                        >
-                          + Lançar diferença {brl(total - pagoDe.get(p.id)!.valor)}
-                        </button>
-                      )}
-                      {desfazivelDe.has(p.id) && (
-                        <BotaoAcao aoClicar={() => desfazer(desfazivelDe.get(p.id)!, p.nome)} aria-label={`Desfazer o acerto de ${p.nome}`} className="btn-mini mt-1">
-                          {pagoDe.get(p.id)!.n > 1 ? `Desfazer o último (${brl(desfazivelDe.get(p.id)!.valor)})` : "Desfazer"}
-                        </BotaoAcao>
-                      )}
-                      {ligadosDe(p.id).map((g) => (
-                        <div key={g.pagamentoId} className="mt-1 flex flex-wrap items-center gap-2 text-mini text-texto-suave">
-                          <span>ligado ao pagamento feito {deOnde(g.origem)} em {g.data.slice(8, 10)}/{g.data.slice(5, 7)}</span>
-                          <BotaoAcao aoClicar={() => desfazerLigacao(g, p.nome)} className="btn-mini">Desfazer ligação</BotaoAcao>
-                        </div>
-                      ))}
-                      {sugestoes.get(p.id) && (
-                        <div className="mt-1">
-                          <button
-                            type="button"
-                            onClick={() => setLigando({ pessoaId: p.id })}
-                            className="btn-mini text-left"
-                            title="Achei um pagamento do caixa ou do cofre que cita esta pessoa e ainda não está ligado a nenhum acerto"
-                          >
-                            Pago {deOnde(sugestoes.get(p.id)!.origem)} em {sugestoes.get(p.id)!.data.slice(8, 10)}/{sugestoes.get(p.id)!.data.slice(5, 7)} ({brl(sugestoes.get(p.id)!.valor)})? Ligar
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-2 py-2 text-center whitespace-nowrap text-texto-suave">
-                      <span className="inline-flex items-center justify-center gap-2">
-                          {turnoFiltro !== "noite" && <span className="inline-flex items-center gap-1">{nDias} <Icone nome="dia" tamanho={12} /></span>}
-                          {turnoFiltro !== "dia" && <span className="inline-flex items-center gap-1">{nNoites} <Icone nome="noite" tamanho={12} /></span>}
-                        </span>
-                    </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">{brl(diariasM)}</td>
-                    {turnoFiltro !== "dia" && <td className="px-3 py-2 text-right">{brl(dezM)}</td>}
-                    <td className="px-3 py-2 text-right">
-                      {turnoFiltro !== "todos" ? (
-                        <span className={extraM > 0 ? "" : "text-texto-fraco"}>{extraM > 0 ? brl(extraM) : "—"}</span>
-                      ) : (
-                        <div className="flex flex-col items-end gap-0.5">
-                          <div className="flex items-center gap-1">
-                            {(extraDe(p).valor || extraDe(p).motivo) && (
-                              <select
-                                value={extraDe(p).turno}
-                                onChange={(e) => salvarExtraDe(p, { turno: e.target.value as Turno })}
-                                title="Em que turno esse extra conta"
-                                className={`${inputCls} px-1 py-1 text-xs`}
-                              >
-                                <option value="dia">dia</option>
-                                <option value="noite">noite</option>
-                              </select>
-                            )}
-                            <input aria-label="0,00"
-                              value={extraDe(p).valor}
-                              onChange={(e) => setExtrasSem((o) => ({ ...o, [p.id]: { ...extraDe(p), valor: e.target.value } }))}
-                              onBlur={() => salvarExtraDe(p)}
-                              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-                              inputMode="decimal"
-                              placeholder="0,00"
-                              className={`${inputCls} w-20 text-right`}
-                            />
-                          </div>
-                          {(extraDe(p).valor || extraDe(p).motivo) && (
-                            <input aria-label="motivo (ex.: hora extra)"
-                              value={extraDe(p).motivo}
-                              onChange={(e) => setExtrasSem((o) => ({ ...o, [p.id]: { ...extraDe(p), motivo: e.target.value } }))}
-                              onBlur={() => salvarExtraDe(p)}
-                              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-                              placeholder="motivo (ex.: hora extra)"
-                              className={`${inputCls} w-28 px-1 py-0.5 text-mini`}
-                            />
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    {turnoFiltro === "todos" && <td className="px-3 py-2 text-right">
-                      {(
-                        <div className="flex flex-col items-end gap-0.5">
-                          <input aria-label="0,00"
-                            value={extraDe(p).desconto}
-                            onChange={(e) => setExtrasSem((o) => ({ ...o, [p.id]: { ...extraDe(p), desconto: e.target.value } }))}
-                            onBlur={() => salvarExtraDe(p)}
-                            onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-                            inputMode="decimal"
-                            placeholder="0,00"
-                            className={`${inputCls} w-20 text-right ${extraDe(p).desconto ? "border-urgente-texto/40 text-urgente-texto" : ""}`}
-                          />
-                          {(extraDe(p).desconto || extraDe(p).descMotivo) && (
-                            <input aria-label="motivo (ex.: atraso)"
-                              value={extraDe(p).descMotivo}
-                              onChange={(e) => setExtrasSem((o) => ({ ...o, [p.id]: { ...extraDe(p), descMotivo: e.target.value } }))}
-                              onBlur={() => salvarExtraDe(p)}
-                              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-                              placeholder="motivo (ex.: atraso)"
-                              className={`${inputCls} w-28 px-1 py-0.5 text-mini`}
-                            />
-                          )}
-                        </div>
-                      )}
-                    </td>}
-                    <td className="px-4 py-2 text-right font-semibold text-texto">{brl(totalM)}</td>
-                    {turnoFiltro === "todos" && <td className="px-3 py-2 text-right whitespace-nowrap">
-                      {pagoDe.has(p.id) ? (
-                        Number(pagoDe.get(p.id)!.desconto) > 0 ? <span className="text-xs text-texto-suave">− {brl(Number(pagoDe.get(p.id)!.desconto))}</span> : <span className="text-texto-fraco">—</span>
-                      ) : (adiantPor[p.id]?.valor ?? 0) > 0.005 || (fiadoPor[p.id]?.valor ?? 0) > 0.005 ? (
-                        <div className="flex flex-col items-end gap-0.5">
-                          {(adiantPor[p.id]?.valor ?? 0) > 0.005 && (
-                            <label className="flex cursor-pointer items-center justify-end gap-1 text-xs text-aviso-texto" title={`${adiantPor[p.id].n} adiantamento(s) em aberto — desmarque só se for descontar em outra semana`}>
-                              <input
-                                type="checkbox"
-                                checked={descontarAdiant.has(p.id)}
-                                onChange={(e) => setDescontarAdiant((s) => { const n = new Set(s); if (e.target.checked) n.add(p.id); else n.delete(p.id); return n; })}
-                              />
-                              adiant. {brl(adiantPor[p.id].valor)}
-                            </label>
-                          )}
-                          {(fiadoPor[p.id]?.valor ?? 0) > 0.005 && (
-                            <div className="flex items-center justify-end gap-1.5 text-xs text-urgente-texto">
-                              <label className="flex cursor-pointer items-center gap-1" title={`${fiadoPor[p.id].n} compra(s) em aberto — marque pra descontar no acerto`}>
-                                <input
-                                  type="checkbox"
-                                  checked={descontar.has(p.id)}
-                                  onChange={(e) => setDescontar((s) => { const n = new Set(s); if (e.target.checked) n.add(p.id); else n.delete(p.id); return n; })}
-                                />
-                                deve {brl(fiadoPor[p.id].valor)}
-                              </label>
-                              {/* Quanto descontar agora: vem cheio (o que couber) e pode ser diminuído — parte do fiado fica pra depois. */}
-                              {descontar.has(p.id) && (
-                                <input
-                                  value={descontarValor[p.id] ?? fmtNum(fiadoDe(p.id, total, adiantDe(p.id, total)))}
-                                  onChange={(e) => setDescontarValor((o) => ({ ...o, [p.id]: e.target.value }))}
-                                  inputMode="decimal"
-                                  title="Quanto do fiado descontar neste acerto (pode ser só uma parte)"
-                                  className={`${inputCls} w-20 text-right text-urgente-texto`}
-                                />
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-texto-fraco">—</span>
-                      )}
-                    </td>}
-                    {turnoFiltro === "todos" && <td className="px-4 py-2 text-right font-semibold text-ok-texto">
-                      {pagoDe.has(p.id)
-                        ? brl(Number(pagoDe.get(p.id)!.valor) - Number(pagoDe.get(p.id)!.desconto || 0))
-                        : brl(total - descontoDe(p.id, total))}
-                      {pagoDe.has(p.id) && cofreSaldo && pagosParaCofre.includes(p.id) && pagosMaos(p.id) > 0.005 && (
-                        <div className="mt-1 flex flex-col items-end gap-0.5 text-xs font-normal">
-                          <label className="flex cursor-pointer items-center gap-1 text-texto-suave" title="Pago em dinheiro antes da caixinha do cofre existir">
-                            <input
-                              type="checkbox"
-                              checked={!semCofre.has(p.id)}
-                              onChange={(e) => setSemCofre((s) => { const n = new Set(s); if (e.target.checked) n.delete(p.id); else n.add(p.id); return n; })}
-                            />
-                            tirar do cofre
-                          </label>
-                          {!semCofre.has(p.id) && envelopeRetroDe(p.id) - pagosMaos(p.id) > 0.005 && (
-                            <span className="text-texto-suave">no envelope {brl(envelopeRetroDe(p.id))}</span>
-                          )}
-                          {!semCofre.has(p.id) && (envelopesRetro[p.id] ? (
-                            <span className="max-w-[220px] text-right text-texto-fraco">{descreverQuantidades(envelopesRetro[p.id]!)}</span>
-                          ) : (
-                            <span className="text-urgente-texto">faltam notas no cofre</span>
-                          ))}
-                          {!semCofre.has(p.id) && (
-                            <button type="button" onClick={() => setAjustando({ id: p.id, nome: p.nome, alvo: valorDoEnvelope(pagosMaos(p.id)), ate: tetoDoEnvelope(pagosMaos(p.id)) })} className="btn-mini">
-                              Ajustar notas
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      {!pagoDe.has(p.id) && cofreSaldo && total > 0.005 && !desmarcados.has(p.id) && (
-                        <div className="mt-1 flex flex-col items-end gap-0.5 text-xs font-normal">
-                          <label className="flex cursor-pointer items-center gap-1 text-texto-suave">
-                            <input
-                              type="checkbox"
-                              checked={doCofre(p.id)}
-                              onChange={(e) => setSemCofre((s) => { const n = new Set(s); if (e.target.checked) n.delete(p.id); else n.add(p.id); return n; })}
-                            />
-                            do cofre
-                          </label>
-                          {doCofre(p.id) && envelopeDe(p.id, total) - emMaosDe(p.id, total) > 0.005 && (
-                            <span className="text-texto-suave">no envelope {brl(envelopeDe(p.id, total))} (+{brl(envelopeDe(p.id, total) - emMaosDe(p.id, total))})</span>
-                          )}
-                          {doCofre(p.id) && (envelopes[p.id] ? (
-                            <span className="max-w-[220px] text-right text-texto-fraco">{descreverQuantidades(envelopes[p.id]!) || "nada em mãos"}</span>
-                          ) : (
-                            <span className="text-urgente-texto">faltam notas no cofre</span>
-                          ))}
-                          {doCofre(p.id) && emMaosDe(p.id, total) > 0.005 && (
-                            <button type="button" onClick={() => setAjustando({ id: p.id, nome: p.nome, alvo: envelopeMin(p.id, total), ate: tetoDoEnvelope(emMaosDe(p.id, total)) })} className="btn-mini">
-                              Ajustar notas
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </td>}
-                  </tr>
-                ))}
-              {turnoFiltro === "todos" ? (
-                <tr className="bg-superficie-suave font-semibold">
-                  <td className="px-4 py-3" colSpan={3}>Total da semana</td>
-                  <td className="px-3 py-3 text-right">{brl(calc.totalDiarias)}</td>
-                  <td className="px-3 py-3 text-right">{brl(calc.totalDez)}</td>
-                  <td className="px-3 py-3 text-right">{brl(calc.totalExtras)}</td>
-                  <td className="px-3 py-3 text-right text-urgente-texto">{calc.totalDescontosSem > 0 ? `− ${brl(calc.totalDescontosSem)}` : ""}</td>
-                  <td className="px-4 py-3 text-right">{brl(calc.totalDiarias + calc.totalDez + calc.totalExtras - calc.totalDescontosSem)}</td>
-                  <td className="px-3 py-3 text-right text-urgente-texto">{totalDesconto > 0 ? `− ${brl(totalDesconto)}` : ""}</td>
-                  <td className="px-4 py-3 text-right text-ok-texto">{brl(calc.totalDiarias + calc.totalDez + calc.totalExtras - calc.totalDescontosSem - totalDesconto)}</td>
-                </tr>
-              ) : turnoFiltro === "dia" ? (
-                <tr className="bg-superficie-suave font-semibold">
-                  <td className="px-4 py-3" colSpan={2}><span className="inline-flex items-center gap-1.5">Total do turno <Icone nome="dia" tamanho={13} /> Dia</span></td>
-                  <td className="px-3 py-3 text-right">{brl(calc.turnoDia.diarias)}</td>
-                  <td className="px-3 py-3 text-right">{brl(calc.turnoDia.extras)}</td>
-                  <td className="px-4 py-3 text-right">{brl(calc.turnoDia.diarias + calc.turnoDia.extras)}</td>
-                </tr>
-              ) : (
-                <tr className="bg-superficie-suave font-semibold">
-                  <td className="px-4 py-3" colSpan={2}><span className="inline-flex items-center gap-1.5">Total do turno <Icone nome="noite" tamanho={13} /> Noite</span></td>
-                  <td className="px-3 py-3 text-right">{brl(calc.turnoNoite.diarias)}</td>
-                  <td className="px-3 py-3 text-right">{brl(calc.turnoNoite.dez)}</td>
-                  <td className="px-3 py-3 text-right">{brl(calc.turnoNoite.extras)}</td>
-                  <td className="px-4 py-3 text-right">{brl(calc.turnoNoite.diarias + calc.turnoNoite.dez + calc.turnoNoite.extras)}</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-          </div>
-          <div className="border-t border-borda p-3 text-xs text-texto-suave">
-            10% que entra neste acerto: <b>{brl(calc.totalPool)}</b> ({calc.noitesPagas.map((n) => rotuloDia(n.data)).join(", ") || "nenhuma noite"})
-            {Math.abs(calc.totalPool - calc.totalDez) > 0.01 && (
-              <span className="ml-2 text-aviso-texto">— {brl(calc.totalPool - calc.totalDez)} sem ninguém marcado pra receber.</span>
+      {aba === "presenca" && (
+        <AbaPresenca dias={dias} linhas={linhas} turno={turnoFiltro} seletorTurno={seletorTurno}
+          marcada={(id, d, t) => marcadas.has(chave(id, d, t))} salvando={(id, d, t) => salvandoMarca.has(chave(id, d, t))}
+          horas={(id, d, t) => horasPonto.get(`${id}|${d}|${t}`) ?? []} fora={foraDaEscala} aoMarcar={toggle} aoPreencher={preencher} />
+      )}
+
+      {aba === "dez" && (
+        <AbaDez segunda={segunda} pct={descontoDezPadrao}
+          noites={calc.porNoite.map((n, i) => ({ ...n, valor: dez[i].valor, caixa: servicoCaixa[n.data] ?? null }))}
+          total={calc.totalPool} arrecadado={calc.totalArrecadado} custo={calc.totalCusto} semNinguem={semNinguem}
+          aoDigitar={(data, valor) => setDez((l) => l.map((x) => (x.data === data ? { ...x, valor } : x)))}
+          aoSalvar={salvarDez} aoAdicionar={addNoite} aoExcluir={removerNoite} />
+      )}
+
+      {aba === "pagar" && (turnoFiltro !== "todos" ? <ListaTurno linhas={paraPagar} turno={turnoFiltro} /> : (
+        <div className="grid gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_392px] min-[1200px]:grid-rows-[auto_1fr]">
+          <ListaPagar linhas={paraPagar} escolhida={aberta?.p.id ?? null}
+            aoAbrir={(id) => (aberta?.p.id === id ? fecharPessoa() : setAbertaId(id))}
+            aoMarcar={(id, v) => setDesmarcados((s) => alternar(s, id, !v))}
+            aoMarcarTodos={(v) => setDesmarcados(v ? new Set() : new Set(paraPagar.filter((x) => !x.pago && x.total > 0.005).map((x) => x.p.id)))} />
+
+          <div className="flex min-w-0 flex-col gap-4 min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:col-start-2 min-[1200px]:row-span-2 min-[1200px]:row-start-1 min-[1200px]:self-start">
+            {aberta && (
+              <PainelPessoa key={aberta.p.id} x={aberta} campos={extraDe(aberta.p)} ocupado={pending} aoFechar={fecharPessoa}
+                aoDigitar={(c) => setExtrasSem((o) => ({ ...o, [aberta.p.id]: { ...extraDe(aberta.p), ...c } }))}
+                aoSalvar={(c) => salvarExtraDe(aberta.p, c)}
+                aoAdiant={(v) => setDescontarAdiant((s) => alternar(s, aberta.p.id, v))}
+                aoFiado={(v) => setDescontar((s) => alternar(s, aberta.p.id, v))}
+                aoFiadoValor={(t) => setDescontarValor((o) => ({ ...o, [aberta.p.id]: t }))}
+                aoCofre={(v) => setSemCofre((s) => alternar(s, aberta.p.id, !v))}
+                aoAjustarNotas={() => aberta.cofre && setAjustando({ id: aberta.p.id, nome: aberta.p.nome, alvo: aberta.cofre.alvo, ate: aberta.cofre.ate })}
+                aoLigar={() => setLigando({ pessoaId: aberta.p.id })}
+                aoLancarDiferenca={() => lancarDiferenca(aberta.p, aberta.falta)}
+                aoDesfazer={() => desfazer(aberta.desfazivel!, aberta.p.nome)}
+                aoDesfazerLigacao={(id) => desfazerLigacao(aberta.ligados.find((g) => g.pagamentoId === id)!, aberta.p.nome)} />
             )}
+            <QuadroLancar marcados={aLancar.length} total={totalALancar} emMaos={totalALancar - totalDesconto}
+              cofre={totalCofre > 0.005 ? { valor: totalCofre, n: aLancar.filter((x) => doCofre(x.p.id)).length } : null}
+              pagamento={pagamento} aoMudar={setPagamento} ocupado={pending} aoLancar={lancar}
+              fiado={comFiado.length ? { n: comFiado.length, todos: comFiado.every((x) => descontar.has(x.p.id)), aoMudar: () => setDescontar(comFiado.every((x) => descontar.has(x.p.id)) ? new Set() : new Set(comFiado.map((x) => x.p.id))) } : null}
+              retro={retroIds.length ? { n: retroIds.length, valor: totalRetro, aoTirar: tirarRetro } : null} />
           </div>
 
-          {/* Pagar → Contas a pagar (CMO Eventual / Diaristas) */}
-          {turnoFiltro === "todos" && <div className="flex flex-wrap items-center gap-3 border-t border-borda bg-destaque p-3 text-sm">
-            <label className="flex items-center gap-1">
-              Data
-              <input type="date" value={dataPag} onChange={(e) => setDataPag(e.target.value)} className={inputCls} />
-            </label>
-            <select value={formaPag} onChange={(e) => setFormaPag(e.target.value)} className={inputCls}>
-              <option value="Dinheiro">Dinheiro</option>
-              <option value="Pix">Pix</option>
-              <option value="Transferência">Transferência</option>
-              <option value="">(sem forma)</option>
-            </select>
-            <label className="flex items-center gap-1">
-              <input type="checkbox" checked={jaPago} onChange={(e) => setJaPago(e.target.checked)} /> já paguei (entra como pago)
-            </label>
-            <button
-              onClick={lancar}
-              disabled={pending || aLancar.length === 0}
-              className="btn-principal min-h-11 px-4 text-sm"
-            >
-              <Icone nome="dinheiro" tamanho={16} className="mr-1.5" /> Lançar {aLancar.length} pagamento{aLancar.length === 1 ? "" : "s"} · {brl(totalALancar)} no Contas a pagar
-            </button>
-            <span className="text-xs text-texto-suave">categoria: CMO Eventual / Diaristas · a conta entra com o valor cheio; o fiado só abate o que sai em mãos</span>
-            {comFiado.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setDescontar((s) => (s.size >= comFiado.length ? new Set() : new Set(comFiado.map((x) => x.p.id))))}
-                className="btn-mini btn-perigo"
-              >
-                {descontar.size >= comFiado.length ? "não descontar fiado de ninguém" : `descontar fiado de todos (${comFiado.length})`}
-              </button>
+          <div className="@container flex min-w-0 flex-col gap-4">
+            {podemExtra.length > 0 && (
+              <label className="cartao flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-[15px] text-texto">
+                <span className="min-w-0 flex-1 basis-60">Extra para quem não está na lista<span className="block text-[13.5px] text-texto-suave">Carteira assinada que fez algo a mais, por exemplo. Não conta como dia.</span></span>
+                <select value="" onChange={(e) => { const id = e.target.value; if (id) { setSoExtra((s) => new Set(s).add(id)); setAbertaId(id); } }} className="campo max-sm:w-full">
+                  <option value="">Escolha a pessoa…</option>
+                  {podemExtra.map((p) => <option key={p.id} value={p.id}>{p.nome}{vinculoDoTurno(p, "dia") === "clt" || vinculoDoTurno(p, "noite") === "clt" ? " (CLT)" : ""}</option>)}
+                </select>
+              </label>
             )}
-            {retroIds.length > 0 && (
-              <button type="button" onClick={tirarRetro} disabled={pending} className="btn-secundario text-sm">
-                Tirar do cofre {retroIds.length} pago{retroIds.length === 1 ? "" : "s"} em dinheiro · {brl(totalRetro)}
-              </button>
-            )}
-            {msg && <span role="status" className="text-xs text-ok-texto">{msg} <Link href="/financeiro/contas" className="link">Ver em Contas a pagar</Link></span>}
-          </div>}
+            <ContaDaSemana linhas={paraPagar} dia={calc.turnoDia} noite={calc.turnoNoite} />
+          </div>
         </div>
+      ))}
+
+      {recado && !adiantAberto && !addAberto && (
+        <div className="barra-de-baixo mt-4">
+          <div role={recado.erro ? "alert" : "status"} className="flex items-center gap-3 rounded-controle bg-painel-cartao px-4 py-2 text-[15px] font-semibold text-texto shadow-foco-cartao">
+            <Icone nome={recado.erro ? "alerta" : "certo"} tamanho={20} className={`shrink-0 ${recado.erro ? "text-urgente-texto" : "text-ok-texto"}`} />
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{recado.texto}{recado.contas && <> <Link href="/financeiro/contas" className="link">Ver em Contas a pagar</Link></>}</span>
+            <button type="button" aria-label="Fechar o aviso" onClick={() => setRecado(null)} className="btn-icone">✕</button>
+          </div>
+        </div>
+      )}
+      {/* Flutua: dentro da página, a tabela pularia a cada clique. */}
+      {(temMarcaSalvando || pending || extrasIndo > 0) && (
+        <span role="status" className={`pilula pilula-info pointer-events-none fixed left-1/2 z-40 -translate-x-1/2 shadow-lg ${recado ? "bottom-24" : "bottom-4"}`}>
+          {temMarcaSalvando ? `Salvando ${plural(salvandoMarca.size, "marcação", "marcações")}… não saia da tela` : "Salvando…"}
+        </span>
       )}
     </div>
   );
 }
 
-/** % do 10% que fica com a casa pros custos de nota e cartão (migration 0256). Muda as noites ainda não pagas. */
-function DescontoDez({ pct, segunda }: { pct: number; segunda: string }) {
-  const router = useRouter();
-  const [valor, setValor] = useState(String(pct));
-  const [salvando, start] = useTransition();
-  function salvar() {
-    const n = lerDinheiro(valor);
-    if (n === null || n < 0 || n > 50 || n === pct) { setValor(String(pct)); return; }
-    start(async () => {
-      const r = await salvarDescontoDez(n, segunda);
-      if (r.erro) { void avisar(r.erro); setValor(String(pct)); return; }
-      router.refresh();
-    });
-  }
+function Numero({ rotulo, valor, info, destaque = false, alerta }: { rotulo: string; valor: number; info: string; destaque?: boolean; alerta?: string }) {
   return (
-    <label className="mt-1 inline-flex items-center gap-1.5 text-xs text-texto-suave">
-      Custos de nota e cartão (fica com a casa):
-      <input value={valor} onChange={(e) => setValor(e.target.value)} onBlur={salvar} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-        inputMode="decimal" aria-label="Percentual dos custos de nota e cartão" disabled={salvando} className="min-h-11 w-14 rounded-controle border border-borda-forte bg-painel-cartao px-2 text-right text-sm text-texto" />
-      % do 10%
-    </label>
+    <div className={`min-w-0 rounded-cartao px-4 py-3.5 sm:px-5 ${destaque ? "bg-destaque" : "bg-painel-cartao shadow-cartao"}`}>
+      <p className="text-[13.5px] font-semibold text-texto-suave">{rotulo}</p>
+      <p className="numero-grande mt-1 text-[clamp(19px,5.4vw,28px)] whitespace-nowrap text-texto">{brl(valor)}</p>
+      <p className="mt-0.5 text-[13.5px] text-texto-suave">{info}</p>
+      {alerta && <p className="mt-0.5 text-[13.5px] font-semibold text-urgente-texto">{alerta}</p>}
+    </div>
+  );
+}
+
+/** "Mais": o que se usa de vez em quando. Fecha com Esc, tocando fora ou ao escolher. */
+function Mais({ className = "", itens }: { className?: string; itens: { nome: string; icone: NomeIcone; dica: string; fazer: () => void }[] }) {
+  const [aberto, setAberto] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: PointerEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setAberto(false); botao.current?.focus(); } };
+    document.addEventListener("pointerdown", fora);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", fora); document.removeEventListener("keydown", esc); };
+  }, [aberto]);
+  return (
+    <div ref={caixa} className={`relative ${className}`}>
+      <button ref={botao} type="button" aria-expanded={aberto} onClick={() => setAberto((v) => !v)} className="btn-secundario max-sm:px-3">Mais <Icone nome="mais" tamanho={18} /></button>
+      {aberto && (
+        <div className="absolute right-0 top-full z-30 mt-2 w-[min(320px,calc(100vw-32px))] rounded-cartao bg-painel-cartao p-1.5 shadow-foco-cartao">
+          {itens.map((i) => (
+            <button key={i.nome} type="button" onClick={() => { botao.current?.focus(); setAberto(false); i.fazer(); }} className="flex min-h-11 w-full items-center gap-3 rounded-controle px-3 py-2 text-left hover:bg-superficie-suave">
+              <Icone nome={i.icone} tamanho={20} className="shrink-0 text-texto-suave" />
+              <span className="min-w-0"><span className="block text-[15px] font-semibold text-texto">{i.nome}</span><span className="block text-[13.5px] text-texto-suave">{i.dica}</span></span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

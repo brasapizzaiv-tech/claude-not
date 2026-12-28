@@ -35,7 +35,7 @@ export function motivoDeNaoDesfazer(p: {
   if (p.daPessoa.at(-1)?.id !== p.acerto.id) return "Essa pessoa tem outro lançamento mais novo nesta semana. Desfaça primeiro o último.";
   if (p.noExtrato) return "A conta já está conciliada com o extrato do banco. Desfaça a conciliação no Banco antes.";
   const dosOutros = p.daPessoa.filter((l) => l.id !== p.acerto.id).reduce((s, l) => s + emMaos(l), 0);
-  if (p.pixConfirmado > r2(dosOutros) + 0.005) return "O banco já confirmou o Pix deste acerto. Para pagar mais, use “+ Lançar diferença”.";
+  if (p.pixConfirmado > r2(dosOutros) + 0.005) return "O banco já confirmou o Pix deste acerto. Para pagar mais, use “Lançar diferença”.";
   const soma = (l: { valor: number }[]) => r2(l.reduce((s, x) => s + Number(x.valor), 0));
   const fiado = r2(Number(p.acerto.desconto || 0) - soma(p.adiantamentos));
   // Zero = as compras já estão em aberto: não há o que devolver.

@@ -70,7 +70,7 @@ export function LigarPagamento({
     if (Math.abs(dif) > 0.005) {
       const ok = await confirmar(
         `Esse pagamento é de ${brl(l.valor)} e ${pessoa.nome} tem ${brl(pessoa.falta)} a acertar nesta semana. Ligar mesmo assim?`,
-        { detalhe: dif < 0 ? `Vão ficar faltando ${brl(-dif)}: depois aparece "Lançar diferença" na linha da pessoa.` : `O pagamento passa ${brl(dif)} do valor da semana. Fica marcado o que foi pago.`, okTexto: "Ligar" },
+        { detalhe: dif < 0 ? `Vão ficar faltando ${brl(-dif)}: depois aparece "Lançar diferença" ao abrir a pessoa.` : `O pagamento passa ${brl(dif)} do valor da semana. Fica marcado o que foi pago.`, okTexto: "Ligar" },
       );
       if (!ok) return;
     }
@@ -108,7 +108,7 @@ export function LigarPagamento({
           {lista.length === 0 ? (
             <p className="p-4 text-sm text-texto-suave">
               {pagos.length === 0
-                ? `Nenhum pagamento do caixa ou do cofre sem ligação desde ${diaMes(segunda)}. Se a pessoa ainda não recebeu, feche e use "Lançar" no fim do resumo.`
+                ? `Nenhum pagamento do caixa ou do cofre sem ligação desde ${diaMes(segunda)}. Se a pessoa ainda não recebeu, feche e lance na aba Pagar.`
                 : "Nenhum pagamento com esse texto."}
             </p>
           ) : (

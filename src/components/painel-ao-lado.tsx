@@ -13,10 +13,12 @@ const assinar = (f: () => void) => { const m = window.matchMedia(LARGA); m.addEv
 /** Agora o painel está ao lado (e não por cima)? Para o que roda fora do desenho da tela. */
 export const painelCabeAoLado = () => window.matchMedia(LARGA).matches;
 
-export function PainelAoLado({ rotuladoPor, aoFechar, children }: {
+export function PainelAoLado({ rotuladoPor, aoFechar, solto = false, children }: {
   /** id do título visível. */
   rotuladoPor: string;
   aoFechar: () => void;
+  /** Numa coluna com outras coisas embaixo: altura do conteúdo, e quem acompanha a rolagem é a coluna. */
+  solto?: boolean;
   children: React.ReactNode;
 }) {
   const larga = useSyncExternalStore(assinar, painelCabeAoLado, () => true);
@@ -25,7 +27,7 @@ export function PainelAoLado({ rotuladoPor, aoFechar, children }: {
   // Ao lado da lista: vai de onde está até o pé da janela, para o botão de gravar
   // estar sempre à vista (no alto da página sobra menos altura).
   useEffect(() => {
-    if (!larga) return;
+    if (!larga || solto) return;
     const mede = () => {
       const e = lateral.current;
       if (e) e.style.maxHeight = `${Math.max(320, window.innerHeight - Math.max(16, e.parentElement!.getBoundingClientRect().top) - 16)}px`;
@@ -34,11 +36,11 @@ export function PainelAoLado({ rotuladoPor, aoFechar, children }: {
     window.addEventListener("scroll", mede, { passive: true });
     window.addEventListener("resize", mede);
     return () => { window.removeEventListener("scroll", mede); window.removeEventListener("resize", mede); };
-  }, [larga]);
+  }, [larga, solto]);
 
   if (larga)
     return (
-      <aside ref={lateral} aria-labelledby={rotuladoPor} className="painel-ao-lado cartao sticky top-4 flex w-[392px] shrink-0 flex-col self-start overflow-hidden">
+      <aside ref={lateral} aria-labelledby={rotuladoPor} className={`painel-ao-lado cartao flex shrink-0 flex-col overflow-hidden ${solto ? "w-full" : "sticky top-4 w-[392px] self-start"}`}>
         {children}
       </aside>
     );
