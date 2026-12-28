@@ -1,17 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { BotaoAcao, Enviar } from "@/components/enviar";
-import { avisar, confirmar } from "@/components/dialogo";
+// Clientes (dez/2026): a lista de um lado, o cliente escolhido do outro. São
+// milhares: a lista mostra 50 por vez, mas a busca procura em todos.
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { salvarCliente, excluirCliente } from "./actions";
-import { Janela } from "@/components/janela";
+import { avisar, confirmar } from "@/components/dialogo";
+import { Filtro, Filtros } from "@/components/pecas";
+import { compraDeFora, filtrarClientes, type FiltroClientes, type HistoricoDeFora } from "@/lib/clientes-tela";
+import { excluirCliente } from "./actions";
 import { CashbackJanela } from "./cashback-janela";
-import { EnderecosCliente } from "./enderecos";
-
-const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const soDigitos = (s: string | null | undefined) => String(s ?? "").replace(/\D/g, "");
+import { JanelaCliente } from "./janela-cliente";
+import { brl, PainelCliente } from "./painel-cliente";
 
 export type Cliente = {
   id: string;
@@ -36,245 +35,140 @@ export type Cliente = {
   sem_beneficios_motivo?: string | null;
 };
 
-/** Compras de antes do sistema (Suitable): pedidos, total e a última data. */
-export type HistoricoDeFora = { pedidos: number; total: number; ultima: string | null };
-
-const campo =
-  "campo w-full";
-
-function F({
-  nome,
-  label,
-  def,
-  ph,
-}: {
-  nome: string;
-  label: string;
-  def?: string | null;
-  ph?: string;
-}) {
-  return (
-    <div>
-      <label className="mb-1 block text-xs text-texto-suave">{label}</label>
-      <input name={nome} defaultValue={def ?? ""} placeholder={ph} className={campo} />
-    </div>
-  );
-}
+const POR_VEZ = 50;
+const mil = (n: number) => n.toLocaleString("pt-BR");
 
 export function ClientesClient({ clientes, buscaInicial = "", saldos = {}, historico = {}, souDono = false }: { clientes: Cliente[]; buscaInicial?: string; saldos?: Record<string, number>; historico?: Record<string, HistoricoDeFora>; souDono?: boolean }) {
-  const [busca, setBusca] = useState(buscaInicial);
-  const [filtro, setFiltro] = useState<"todos" | "cashback" | "sem">("todos");
-  const [cashbackDe, setCashbackDe] = useState<Cliente | null>(null);
-  const [saldoLocal, setSaldoLocal] = useState<Record<string, number>>({});
-  const saldoDe = (id: string) => saldoLocal[id] ?? saldos[id] ?? 0;
-  const [semBenef, setSemBenef] = useState(false);
-  const [editando, setEditando] = useState<Cliente | null>(null);
-  const [aberto, setAberto] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  const [salvando, start] = useTransition();
   const router = useRouter();
-  // Fecha a janela só depois de salvar de verdade (antes ela ficava aberta e
-  // parecia que não tinha salvado — e o cliente era cadastrado em dobro).
-  function enviar(fd: FormData) {
-    setErro(null);
-    start(async () => {
-      const r = await salvarCliente(fd);
-      if (!r || !r.ok) { setErro(r?.mensagem ?? "Não consegui salvar."); return; }
-      setAberto(false); setEditando(null);
-      router.refresh();
-    });
-  }
+  const [busca, setBusca] = useState(buscaInicial);
+  const [filtro, setFiltro] = useState<FiltroClientes>("todos");
+  const [quantos, setQuantos] = useState(POR_VEZ);
+  const [aberto, setAberto] = useState<string | null>(null);
+  const [janela, setJanela] = useState<"novo" | "editar" | "cashback" | null>(null);
+  // O saldo que o ajuste devolveu, até a página chegar atualizada.
+  const [saldoLocal, setSaldoLocal] = useState<Record<string, number>>({});
+  // Salvou ou mexeu nos endereços: o painel busca tudo de novo.
+  const [versao, setVersao] = useState(0);
 
-  const q = busca.trim().toLowerCase();
-  const qDig = soDigitos(q);
-  const nCashback = clientes.filter((c) => saldoDe(c.id) > 0).length;
-  const nSem = clientes.filter((c) => c.sem_beneficios).length;
-  const filtrados = clientes
-    .filter((c) => filtro === "todos" || (filtro === "cashback" ? saldoDe(c.id) > 0 : !!c.sem_beneficios))
-    .filter((c) => !q || c.nome.toLowerCase().includes(q) || (c.cpf_cnpj ?? "").includes(q) || (qDig.length >= 4 && soDigitos(c.telefone).includes(qDig)));
-  const abrir = (c: Cliente | null) => { setEditando(c); setSemBenef(!!c?.sem_beneficios); setAberto(true); };
+  const saldoDe = (id: string) => saldoLocal[id] ?? saldos[id] ?? 0;
+  const lista = filtrarClientes(clientes, { busca, filtro, saldoDe });
+  const naTela = lista.slice(0, quantos);
+  const cliente = clientes.find((c) => c.id === aberto) ?? null;
+  const temHistorico = Object.keys(historico).length > 0;
+  const FILTROS: [FiltroClientes, string, number][] = [
+    ["todos", "Todos", clientes.length],
+    ["cashback", "Com cashback", clientes.filter((c) => saldoDe(c.id) > 0).length],
+    ["sem", "Sem benefícios", clientes.filter((c) => c.sem_beneficios).length],
+  ];
+  const grade = `grid items-center gap-3.5 grid-cols-[minmax(0,1fr)_auto] ${temHistorico ? "@[640px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_132px]" : "@[640px]:grid-cols-[minmax(0,1fr)_132px]"}`;
+
+  async function excluir(c: Cliente) {
+    const ok = await confirmar(`Excluir os dados de ${c.nome}?`, {
+      detalhe: "Nome, telefone, endereço e CPF/CNPJ saem de todo o sistema, inclusive dos pedidos, reservas, vales e mensagens. Valores, fiado e notas fiscais ficam (a lei manda guardar). Não dá para desfazer.",
+      perigo: true,
+      okTexto: "Excluir os dados",
+    });
+    if (!ok) return;
+    const r = await excluirCliente(c.id).catch(() => ({ ok: false as const, mensagem: "Não excluiu. Confira a internet e tente de novo." }));
+    if (!r.ok) { await avisar(r.mensagem); return; }
+    setAberto(null);
+    router.refresh();
+  }
 
   return (
     <div className="pagina">
-      <Link href="/dashboard" className="btn-mini">← Início</Link>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="titulo-pagina">Clientes</h1>
-          <p className="mt-1 text-sm text-texto-suave">Cadastro, cashback de cada um e quem fica sem benefícios (convênio).</p>
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <h1 className="titulo-pagina mr-auto">Clientes</h1>
+        <button type="button" onClick={() => setJanela("novo")} className="btn-principal">Novo cliente</button>
+      </div>
+
+      <div className="flex gap-4">
+        <div className="@container min-w-0 flex-1">
+          <div className="mb-3.5 flex flex-wrap items-center gap-2">
+            <input type="search" aria-label="Buscar por nome, telefone, CNPJ ou CPF" placeholder="Nome, telefone, CNPJ ou CPF" value={busca}
+              onChange={(e) => { setBusca(e.target.value); setQuantos(POR_VEZ); }} className="campo min-w-0 max-sm:w-full sm:flex-1 sm:basis-64" />
+            <Filtros rotulo="Quem mostrar" rola className="max-w-full">
+              {FILTROS.map(([v, nome, n]) => <Filtro key={v} ativo={filtro === v} contador={n} aoClicar={() => { setFiltro(v); setQuantos(POR_VEZ); }}>{nome}</Filtro>)}
+            </Filtros>
+          </div>
+
+          {lista.length === 0 ? (
+            <div className="cartao p-10 text-center text-texto-suave">
+              {busca.trim()
+                ? <><p>Nenhum cliente com essa busca. Confira o nome ou o telefone.</p><button type="button" onClick={() => setBusca("")} className="btn-mini mt-3">Limpar</button></>
+                : <p>{filtro === "cashback" ? "Ninguém tem cashback agora." : filtro === "sem" ? "Nenhum cliente sem benefícios." : "Nenhum cliente ainda. Toque em Novo cliente para começar."}</p>}
+            </div>
+          ) : (
+            <div className="cartao p-2">
+              <div aria-hidden className={`${grade} rotulo hidden px-3 pb-2 pt-2 @[640px]:grid`}>
+                <span>Cliente</span>
+                {temHistorico && <span>Compras no Suitable</span>}
+                <span className="text-right">Cashback</span>
+              </div>
+              <ul>
+                {naTela.map((c) => {
+                  const saldo = saldoDe(c.id);
+                  const compra = compraDeFora(historico[c.id]);
+                  const este = aberto === c.id;
+                  return (
+                    <li key={c.id} className="border-t border-borda first:border-t-0">
+                      <button type="button" aria-expanded={este} onClick={() => setAberto(este ? null : c.id)}
+                        className={`${grade} min-h-[60px] w-full rounded-controle px-3 py-2 text-left ${este ? "bg-destaque shadow-[inset_0_0_0_1.5px_var(--marca-primaria)]" : "hover:bg-superficie-suave"}`}>
+                        <span className="min-w-0">
+                          <span className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{c.nome}</span>
+                          <span className="block text-[13.5px] text-texto-suave [overflow-wrap:anywhere]">{[c.telefone, c.municipio, c.cpf_cnpj].filter(Boolean).join(" · ")}</span>
+                        </span>
+                        {temHistorico && <span className="hidden text-sm text-texto-suave @[640px]:block">{compra || "–"}</span>}
+                        <span className="text-right">
+                          {c.sem_beneficios ? <span className="pilula pilula-neutra">Sem benefícios</span>
+                            : saldo > 0 ? <span className="font-numero text-base font-bold text-texto">{brl(saldo)}</span>
+                            : <span className="hidden text-texto-suave @[640px]:inline">–</span>}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {lista.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-3 px-1 text-sm text-texto-suave">
+              <span aria-live="polite">{naTela.length < lista.length ? `Mostrando ${mil(naTela.length)} de ${mil(lista.length)}` : `${mil(lista.length)} ${lista.length === 1 ? "cliente" : "clientes"}`}</span>
+              {naTela.length < lista.length && <button type="button" onClick={() => setQuantos((n) => n + POR_VEZ)} className="btn-mini">Mostrar mais</button>}
+            </div>
+          )}
         </div>
-        <button
-          onClick={() => abrir(null)}
-          className="btn-principal min-h-11 px-4 text-sm"
-        >
-          + Novo cliente
-        </button>
+
+        {cliente && (
+          <PainelCliente key={`${cliente.id}-${versao}`} c={cliente} saldo={saldoDe(cliente.id)} historico={historico[cliente.id]}
+            aoFechar={() => setAberto(null)} aoEditar={() => setJanela("editar")} aoVerCashback={() => setJanela("cashback")} aoExcluir={() => excluir(cliente)} />
+        )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <input aria-label="Buscar por nome, telefone ou CNPJ/CPF"
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          placeholder="Buscar por nome, telefone ou CNPJ/CPF..."
-          className={`${campo} max-w-md flex-1`}
-        />
-        {([["todos", "Todos", clientes.length], ["cashback", "Com cashback", nCashback], ["sem", "Sem benefícios", nSem]] as const).map(([k, rot, n]) => (
-          <button key={k} type="button" onClick={() => setFiltro(k)} aria-pressed={filtro === k}
-            className="filtro">
-            {rot}
-            <span className="filtro-contador">{n}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-4 overflow-hidden rounded-cartao bg-painel-cartao">
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-          <table className="w-full text-sm">
-            <tbody className="divide-y divide-borda">
-              {filtrados.map((c) => (
-                <tr key={c.id} className="">
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-texto">{c.nome}</span>
-                      {saldoDe(c.id) > 0 && <span className="pilula">Cashback {brl(saldoDe(c.id))}</span>}
-                      {c.sem_beneficios && <span className="pilula pilula-neutra" title={c.sem_beneficios_motivo ?? undefined}>Sem benefícios</span>}
-                    </div>
-                    <div className="text-xs text-texto-fraco">
-                      {[c.telefone, c.cpf_cnpj, c.municipio, c.uf].filter(Boolean).join(" · ")}
-                    </div>
-                    {historico[c.id] && historico[c.id].pedidos > 0 && (
-                      <div className="text-xs text-texto-fraco">
-                        No Suitable: {historico[c.id].pedidos} {historico[c.id].pedidos === 1 ? "pedido" : "pedidos"} · {brl(historico[c.id].total)}
-                        {historico[c.id].ultima ? ` · último em ${historico[c.id].ultima!.split("-").reverse().join("/")}` : ""}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap">
-                    <button onClick={() => setCashbackDe(c)} className="btn-mini mr-1">Cashback</button>
-                    <button onClick={() => abrir(c)} className="btn-mini mr-1">Editar</button>
-                    <BotaoAcao
-                      className="btn-mini btn-perigo"
-                      aoClicar={async () => {
-                        const ok = await confirmar(`Excluir os dados de ${c.nome}?`, {
-                          detalhe: "Nome, telefone, endereço e CPF/CNPJ saem de todo o sistema, inclusive dos pedidos, reservas, vales e mensagens. Valores, fiado e notas fiscais ficam (a lei manda guardar). Não dá para desfazer.",
-                          perigo: true,
-                          okTexto: "Excluir os dados",
-                        });
-                        if (!ok) return;
-                        const r = await excluirCliente(c.id);
-                        if (!r.ok) await avisar(r.mensagem);
-                        else router.refresh();
-                      }}
-                    >
-                      Excluir
-                    </BotaoAcao>
-                  </td>
-                </tr>
-              ))}
-              {filtrados.length === 0 && (
-                <tr>
-                  <td colSpan={99} className="px-4 py-8 text-center text-texto-fraco">{q ? "Nenhum cliente com essa busca. Confira o nome ou o telefone." : "Nenhum cliente ainda. Use + Novo cliente, acima."}</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {cashbackDe && (
+      {janela === "cashback" && cliente && (
         <CashbackJanela
-          cliente={{ id: cashbackDe.id, nome: cashbackDe.nome }}
+          cliente={{ id: cliente.id, nome: cliente.nome }}
           souDono={souDono}
-          semBeneficios={!!cashbackDe.sem_beneficios}
-          onFechar={() => setCashbackDe(null)}
-          onMudou={(s) => setSaldoLocal((m) => ({ ...m, [cashbackDe.id]: s }))}
+          semBeneficios={!!cliente.sem_beneficios}
+          onFechar={() => setJanela(null)}
+          onMudou={(s) => setSaldoLocal((m) => ({ ...m, [cliente.id]: s }))}
         />
       )}
-
-      {aberto && (
-        <Janela>
-          <form
-            action={enviar}
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-cartao bg-painel-cartao p-5"
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-texto">
-                {editando ? "Editar cliente" : "Novo cliente"}
-              </h2>
-              <button aria-label="Fechar" type="button" onClick={() => setAberto(false)} className="btn-icone">✕</button>
-            </div>
-            {editando && <input type="hidden" name="id" value={editando.id} />}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs text-texto-suave">Nome / razão social *</label>
-                <input name="nome" defaultValue={editando?.nome ?? ""} required className={campo} />
-              </div>
-              <F nome="cpf_cnpj" label="CNPJ / CPF" def={editando?.cpf_cnpj} />
-              <label className="block">
-                <span className="mb-1 block text-xs text-texto-suave">Limite de crédito (fiado)</span>
-                <input
-                  name="limite_credito"
-                  defaultValue={editando?.limite_credito != null ? String(editando.limite_credito).replace(".", ",") : ""}
-                  placeholder="vazio = sem limite"
-                  inputMode="decimal"
-                  className={campo}
-                />
-              </label>
-              <F nome="ie" label="Inscrição Estadual" def={editando?.ie} />
-              <F nome="email" label="E-mail" def={editando?.email} />
-              <F nome="telefone" label="Telefone" def={editando?.telefone} />
-              <label className="block">
-                <span className="mb-1 block text-xs text-texto-suave">Promoções pelo WhatsApp</span>
-                <select name="aceita_promocoes" defaultValue={editando?.aceita_promocoes === true ? "sim" : editando?.aceita_promocoes === false ? "nao" : ""} className={campo}>
-                  <option value="">Não perguntado (recebe campanhas)</option>
-                  <option value="sim">Aceita receber</option>
-                  <option value="nao">Não quer receber</option>
-                </select>
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs text-texto-suave">Aniversário</span>
-                <input type="date" name="nascimento" defaultValue={editando?.nascimento ?? ""} className={campo} />
-              </label>
-              <label className="flex items-center gap-2 self-end pb-3 text-sm">
-                <input type="checkbox" name="aceita_aniversario" defaultChecked={!!editando?.aceita_aniversario} className="h-4 w-4" /> Quer promoção de aniversário
-              </label>
-            </div>
-            <div className={`mt-3 rounded-cartao p-3 ${semBenef ? "bg-destaque" : "bg-superficie-suave"}`}>
-              <label className="flex min-h-11 cursor-pointer items-center gap-3">
-                <input type="checkbox" name="sem_beneficios" checked={semBenef} onChange={(e) => setSemBenef(e.target.checked)} className="h-5 w-5" style={{ accentColor: "var(--marca-primaria)" }} />
-                <span>
-                  <span className="block font-semibold text-texto">Sem benefícios {semBenef ? "(ligado)" : "(desligado)"}</span>
-                  <span className="block text-xs text-texto-suave">Para cliente de convênio: não recebe promoção pelo WhatsApp, não ganha nem usa cashback e não usa cupom no app.{editando && saldoDe(editando.id) > 0 && !editando.sem_beneficios ? ` Ao salvar, o saldo de ${brl(saldoDe(editando.id))} é zerado.` : ""}</span>
-                </span>
-              </label>
-              {semBenef && (
-                <input name="sem_beneficios_motivo" defaultValue={editando?.sem_beneficios_motivo ?? ""} maxLength={120} placeholder="Motivo (ex.: convênio Kern)" className={`${campo} mt-2`} />
-              )}
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <F nome="cep" label="CEP" def={editando?.cep} />
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs text-texto-suave">Logradouro</label>
-                <input name="logradouro" defaultValue={editando?.logradouro ?? ""} className={campo} />
-              </div>
-              <F nome="numero" label="Número" def={editando?.numero} />
-              <F nome="complemento" label="Complemento" def={editando?.complemento} />
-              <F nome="bairro" label="Bairro" def={editando?.bairro} />
-              <F nome="municipio" label="Município" def={editando?.municipio} />
-              <F nome="uf" label="UF" def={editando?.uf} ph="RS" />
-              <F nome="cod_municipio" label="Cód. IBGE" def={editando?.cod_municipio} />
-            </div>
-            {editando && <EnderecosCliente clienteId={editando.id} />}
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setAberto(false)} className="btn-mini">
-                Cancelar
-              </button>
-              <Enviar disabled={salvando} className="btn-principal min-h-11 px-5 text-sm">
-                {salvando ? "Salvando..." : "Salvar"}
-              </Enviar>
-            </div>
-            {erro && <p role="alert" className="mt-2 text-sm text-urgente-texto">{erro}</p>}
-          </form>
-        </Janela>
+      {(janela === "novo" || (janela === "editar" && cliente)) && (
+        <JanelaCliente
+          cliente={janela === "editar" ? cliente : null}
+          saldo={cliente ? saldoDe(cliente.id) : 0}
+          onFechar={() => { setJanela(null); setVersao((v) => v + 1); }}
+          aoSalvar={(id) => {
+            // "Sem benefícios" zera o saldo no banco: vale o que a página trouxer.
+            if (id) setSaldoLocal((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)));
+            if (janela === "novo" && id) { setFiltro("todos"); setBusca(""); setAberto(id); }
+            setJanela(null);
+            setVersao((v) => v + 1);
+            router.refresh();
+          }}
+        />
       )}
     </div>
   );

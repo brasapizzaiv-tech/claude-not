@@ -52,12 +52,12 @@ export async function salvarCliente(formData: FormData) {
       return n !== null && n >= 0 ? n : null;
     })(),
   };
-  const { error } = id
+  const { data, error } = id
     ? await supabase.from("clientes").update(payload).eq("id", id)
-    : await supabase.from("clientes").insert(payload);
+    : await supabase.from("clientes").insert(payload).select("id").single();
   revalidatePath("/clientes");
   if (error) return { ok: false as const, mensagem: explicarErro(error) };
-  return { ok: true as const };
+  return { ok: true as const, id: id ?? (data as { id: string } | null)?.id ?? null };
 }
 
 // ------------------------------------------------------------------ cashback

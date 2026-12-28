@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { ClientesClient, type Cliente, type HistoricoDeFora } from "./client";
+import { ClientesClient, type Cliente } from "./client";
+import type { HistoricoDeFora } from "@/lib/clientes-tela";
 import { perfilDaSessao } from "@/lib/sessao";
 
 export default async function ClientesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
