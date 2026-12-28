@@ -51,12 +51,12 @@ Lista de tudo que o restaurante compra e conta no estoque: unidade, estoque idea
 As seções dos produtos (Bebidas, Limpeza etc.). Elas organizam a contagem, a cotação e dizem em qual conta do DRE a compra cai. Fica na aba "Categorias" da área Produtos (Compras → Produtos). Quem tem a permissão de Produtos pode usar.
 
 ### Como fazer
-- "+ Adicionar" cria uma categoria; "Editar" muda o nome.
-- Na coluna "Conta no DRE (compras)" escolha onde a compra desses produtos entra no financeiro. "— não lançar —" deixa sem conta.
-- Clicar em "N produtos" abre a lista de Produtos já filtrada.
+- "Nova categoria" cria; o lápis muda o nome; a lixeira exclui.
+- Em "Linha no DRE" escolha onde a compra desses produtos entra no financeiro. "Não lançar" deixa sem conta. Salva na hora.
+- "Ver N" abre a lista de Produtos já filtrada.
 
 ### Regras e avisos
-- "Remover" numa categoria com produtos pergunta antes: os produtos ficam sem categoria.
+- Excluir uma categoria com produtos pergunta antes: os produtos ficam sem categoria.
 
 ---
 
@@ -66,11 +66,13 @@ As seções dos produtos (Bebidas, Limpeza etc.). Elas organizam a contagem, a c
 Cadastro de quem vende para o restaurante, usado nas cotações, pedidos, notas e cobranças.
 
 ### Como fazer
-- "+ Adicionar" abre o cadastro (nome, contato, telefone, WhatsApp etc.).
-- **"O que este fornecedor vende"**: marque as categorias de produto; ele fica ligado a todos os produtos delas, inclusive os novos. Não entra em produto exclusivo nem em produto que hoje tem um fornecedor só (esses se ligam um a um, em Produtos), e desmarcar a categoria não tira o fornecedor do produto exclusivo.
-- **"Sempre convidar pras cotações"**: entra sozinho em toda cotação nova que tenha item dele (na lista: "Sempre convidar" / "Não convidar sempre").
-- **Padrão das notas**: "Categoria da despesa (DRE)" e "Tipo de nota", que já vêm preenchidos nas notas dele.
-- "Inativar" tira das cotações; na aba "Inativos" há "Reativar".
+- Filtros "Ativos", "Sempre convidados", "Sem WhatsApp" e "Inativos", e a busca por nome, CNPJ ou contato.
+- Clicar no nome abre o quadro do fornecedor ao lado: WhatsApp, "Editar", a chave "Sempre convidar", o que foi comprado nos últimos 90 dias, "Ver as notas", "Ver os pedidos" e "Desativar".
+- "Novo fornecedor" abre o cadastro (nome, contato, telefone, WhatsApp etc.).
+- **O que este fornecedor vende**: marque as categorias de produto; ele fica ligado a todos os produtos delas, inclusive os novos. Não entra em produto exclusivo nem em produto que hoje tem um fornecedor só (esses se ligam um a um, em Produtos), e desmarcar a categoria não tira o fornecedor do produto exclusivo.
+- **"Sempre convidar"**: entra sozinho em toda cotação nova que tenha item dele.
+- **Notas dele**: a despesa (DRE) e o tipo que já vêm preenchidos nas notas desse fornecedor.
+- "Desativar" tira das cotações; no filtro "Inativos" há "Reativar".
 - Sem WhatsApp cadastrado, não dá para abrir a conversa de cotação ou pedido.
 
 ---
@@ -149,7 +151,7 @@ Enquanto o pedido não chegou nem foi conferido, dá para mexer nele ali mesmo:
 ### Regras e avisos
 - Cotação com base em contagem só cota os produtos daquela contagem (mais os que você adicionou).
 - Depois de "Gerar pedidos" a cotação fica **travada**: não dá para gerar de novo por cima, para não perder pedidos e conferências. Para pedir o que faltou, use "Nova cotação com os itens que faltam".
-- "Os pedidos desta cotação já foram gerados. Para refazer, apague os pedidos e reabra a cotação." Os pedidos se apagam na tela Conferência (ícone da lixeira).
+- "Os pedidos desta cotação já foram gerados. Para refazer, apague os pedidos e reabra a cotação." Os pedidos se apagam na Conferência: abra o pedido, "Mais" e "Excluir o pedido".
 - Pedido que já chegou ou foi conferido não muda mais pela comparação ("já chegou ou foi conferido").
 - "A cotação já foi fechada — não dá mais para adiantar."
 - "Remover" uma cotação apaga também as respostas dos fornecedores.
@@ -162,17 +164,18 @@ Enquanto o pedido não chegou nem foi conferido, dá para mexer nele ali mesmo:
 Conferir a mercadoria que chegou contra o pedido, ligar a nota e registrar o que veio diferente.
 
 ### Como fazer
-- Na lista, a coluna Conferência mostra "✓ nome" (a equipe conferiu no app), "✓ painel" ou "aguardando", e se tem "nota ligada" ou está "sem nota".
-- **Conferir**: clique no fornecedor. Cada item mostra Pedido, Equipe (o que contaram no app), Recebido, preços e o que está Na nota. Ajuste Recebido e preço; o que difere do pedido fica amarelo.
-- "Adicionar item que veio a mais (não estava no pedido)": escolha o produto, a "Qtd recebida" e adicione.
-- "Salvar" guarda; **"Confirmar conferência"** fecha (depois vira "Atualizar conferência").
-- **Nota**: se a nota do fornecedor já entrou, aparecem botões "Ligar nota …". Com nota ligada há "Abrir nota" e "Desligar".
-- **Entrega**: se a equipe avisou que não veio ou passou do dia, aparece "Remarcar entrega" (escolha em "Vai chegar em") ou "Encerrar aviso (não vem / resolvido)".
-- **"Cobrar o fornecedor"**: abre a lista do que faltou ou veio diferente para mandar no WhatsApp do vendedor.
-- **"+ Pedido manual"**: para compra feita direto, sem cotação. Escolha o fornecedor, a data, adicione os produtos com quantidade e preço e clique em "Criar pedido e conferir →". Dá também para mandar o pedido no WhatsApp.
-- **Excluir pedido**: ícone da lixeira na lista. Remove o pedido e o lançamento dele no financeiro, e não dá para desfazer.
+- A lista abre em "Para conferir". Os outros filtros são "Com diferença", "Sem nota" e "Todos". Mostra os últimos 60 dias; "Mostrar os mais antigos" traz o resto. Ao lado ficam o que foi cobrado a mais no mês e as "Entregas esperadas".
+- **Conferir**: clique em "Conferir". Cada produto mostra o Pedido, quanto Chegou (já vem com o que a equipe contou no app), o Preço cotado e o Preço da nota (ou o Preço pago, quando não tem nota ligada). O que difere aparece em vermelho embaixo do produto, na hora em que você digita.
+- Nos três pontos do produto: o que a equipe contou, preço pago, observação e "Tirar do pedido".
+- "Veio algo que não estava no pedido": escolha o produto e escreva quanto chegou.
+- **"Confirmar conferência"** fecha (depois vira "Atualizar conferência"). Para parar no meio: "Mais" e "Salvar sem confirmar".
+- **Nota do fornecedor**: se a nota já entrou, ela aparece com o botão "Ligar". Com nota ligada há "Abrir a nota" e "Desligar".
+- **Entrega**: se a equipe avisou que não veio ou passou do dia, use "Remarcar" (na lista ou no pedido) ou "Encerrar o aviso" (não vem mais, ou já foi resolvido).
+- **"Cobrar no WhatsApp"**: abre a lista do que faltou ou veio diferente para mandar ao vendedor. A mensagem dá para mudar antes.
+- **"Pedido manual"**: para compra feita direto, sem cotação. Escolha o fornecedor, o dia, os produtos com quantidade e preço e clique em "Criar e conferir". Dá também para "Mandar no WhatsApp".
+- **Excluir o pedido**: dentro do pedido, em "Mais". Remove o pedido e o lançamento dele no financeiro, e não dá para desfazer.
 - **Pedido sem nota que já foi pago em dinheiro** (saiu do cofre ou do caixa): pedido conferido e sem nota ligada mostra, no alto da tela dele, o cartão "Já foi pago em dinheiro?" com os pagamentos em dinheiro de valor parecido perto da data do pedido ("Pago pelo cofre: …", "Pago no caixa: …"), o de mesmo valor primeiro. Clique em "Ligar" no pagamento certo e confirme. Se o pagamento não aparece, use a busca do cartão (pela descrição ou pelo valor que saiu). Ao clicar em "Confirmar conferência", se existe um pagamento parecido, a tela não volta para a lista: fica no pedido com esse cartão no alto.
-- Depois de ligado, o cartão mostra "já pago", o valor, de onde saiu e o dia, com o botão "Desfazer ligação".
+- Depois de ligado, o cartão mostra "Já pago", o valor, de onde saiu e o dia, com o botão "Desfazer ligação".
 
 ### Regras e avisos
 - "Este pedido está ligado à nota … Tire a nota do pedido antes de excluir."
@@ -187,7 +190,7 @@ Conferir a mercadoria que chegou contra o pedido, ligar a nota e registrar o que
 
 ## Divergências (/conferencia/divergencias)
 
-Relatório do que veio diferente do pedido (não veio, quantidade diferente, preço acima do cotado, cobrado sem receber, item fora do pedido), por período ("De", "Até", "Filtrar") e por fornecedor. Clicando no nome de um fornecedor aparece a cobrança dele no WhatsApp. Preço da nota 1,5 vez ou mais o cotado vira aviso de "unidade diferente" (nota em caixa/fardo): ajuste o fator na nota.
+Relatório do que veio diferente do pedido (não veio, quantidade diferente, preço acima do cotado, cobrado sem receber, item fora do pedido), por mês ou em "Outro período" ("De", "Até", "Ver"). A lista é por fornecedor, do que mais cobrou a mais para o que menos; "Cobrar" abre a mensagem para o WhatsApp dele, e clicar no nome mostra ao lado pedido por pedido. Preço da nota 1,5 vez ou mais o cotado vira aviso de "unidade diferente" (nota em caixa/fardo): diga na nota quanto vem em cada uma.
 
 ---
 

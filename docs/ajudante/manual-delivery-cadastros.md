@@ -455,42 +455,46 @@ Só o dono.
 
 Menu Compras. Precisa da permissão "Notas Fiscais".
 
-**Para que serve:** trazer notas de compra (XML, SEFAZ ou QR do cupom de mercado), revisar e lançar como conta a pagar. O arquivo XML de cada nota fica guardado para baixar depois.
+**Para que serve:** trazer notas de compra (SEFAZ, XML ou QR do cupom de mercado), revisar e lançar como conta a pagar. O arquivo XML de cada nota fica guardado para baixar depois.
 
 **Como fazer:**
-1. "+ Importar XML" com os arquivos .xml; ou "Buscar notas" na SEFAZ; ou leia/cole o QR do cupom e "Importar".
-2. Notas só em resumo: "Selecionar notas" e "Manifestar N selecionada(s)"; os itens chegam em minutos, ou "Buscar itens agora".
-3. Na lista: "Revisar e lançar", "Cancelar" (pendente) ou "Estornar" (lançada).
+1. "Buscar na SEFAZ"; ou "Importar XML" com os arquivos .xml; ou "Ler cupom" (QR code do cupom de mercado). No celular, os dois últimos ficam em "Mais".
+2. Filtros "Para lançar", "Lançadas", "Canceladas" e "Todas", e a busca por fornecedor ou número. A tela mostra os últimos 60 dias; as notas antigas ficam em "Ver as antigas sem lançar" (ou "Ver as antigas"), e "Procurar em todas" leva a busca para elas.
+3. "Lançar" abre a nota para revisar e lançar.
+4. Nota que a SEFAZ mandou só com o valor fica com a etiqueta "Sem itens": "Pedir itens" na linha, ou no cartão "Notas sem os itens" ("Pedir os itens das N", "Escolher quais", "Buscar itens agora"). Depois de pedida ela mostra "Itens a caminho" e os itens chegam sozinhos em alguns minutos.
+5. Estornar e marcar como cancelada ficam dentro da nota, no botão "Mais".
 
 **Regras e avisos:**
-- A SEFAZ libera 1 busca por hora (a tela mostra quando libera); a busca também roda sozinha.
-- "Esta nota já foi importada." / "Arquivo não parece uma NF-e válida." "aguardando itens" = manifestada.
+- A SEFAZ libera cerca de 1 busca por hora (o cartão "SEFAZ" mostra a última e a próxima); a busca também roda sozinha.
+- "Esta nota já foi importada." / "Arquivo não parece uma NF-e válida."
 - Enviar de novo o XML de uma nota antiga não duplica nada: só guarda o arquivo dela ("O arquivo XML dela ficou guardado agora.").
-- Estornar tira as contas do Contas a pagar e volta a nota para pendente; não deixa se houver parcela paga ("Desfaça o pagamento no Contas a pagar antes."). Cancelar tira as contas do financeiro.
 
 ## Revisar e lançar uma nota (/notas/[nota])
 
 **Como fazer:**
-1. Tipo "Mercadoria" ou "Serviço" (serviço pede a categoria; "Usar sempre esta categoria" fixa para o fornecedor).
-2. Confira fornecedor, vencimento e "Competência (mês)". Boleto com custas/desconto: "Valor do boleto" e "Salvar valor do boleto". Um boleto que paga duas ou mais notas do mesmo fornecedor: escreva o valor do boleto inteiro; se ele fecha com a soma, a tela avisa "Este boleto parece juntar…" e é só clicar em "Juntar num boleto só" (ou abra "Este boleto paga mais de uma nota?" e marque as notas). Vira uma conta só no Contas a pagar; "Separar as notas" desfaz. Parcelado: "Dividir em" e "Salvar parcelamento".
-3. Itens: vincule ao produto, preencha "Por un." quando vem em caixa/fardo (ou o total que veio) e para quem é (casa, sócios ou funcionário). Ajuste a data de entrada se entregaram em outro dia.
-4. "Lançar no financeiro". "Cruzar com pedido" → "Vincular". Nota sem itens: "Manifestar e baixar completa".
-5. Arquivo da nota (no alto da tela): "Copiar chave" copia a chave de acesso (44 números); "Baixar XML" baixa o arquivo para mandar à contabilidade; "Ver e imprimir a nota" abre a nota inteira (emitente, itens, impostos, parcelas, transporte) e "Imprimir ou salvar em PDF".
+1. Em "Itens da nota", escolha o produto de cada linha. Nos três pontos da linha: quanto vem em cada caixa (ou o total que veio), em que tamanho é contado, para quem é (casa, sócios ou funcionário) e "Cadastrar produto novo".
+2. Em "Lançar a conta": fornecedor ("Trocar", ou "Cadastrar novo" com o CNPJ da nota), "Mês da despesa", "Tipo" (Mercadoria ou Serviço; serviço pede a despesa, e "Usar sempre para este fornecedor" fixa) e "Vence em".
+3. Parcelado: "Dividir em parcelas" (escolha quantas e "Dividir", ou escreva cada uma). A chave "Em N vezes" liga e desliga o lançamento por parcela.
+4. Boleto com custas ou desconto: "Boleto com outro valor". Na mesma janela dá para juntar um boleto que paga duas ou mais notas do mesmo fornecedor ("Juntar num boleto só") e depois "Separar as notas". Se o valor do boleto fecha com a soma, a tela avisa "Este boleto parece juntar…".
+5. "Lançar no financeiro".
+6. No cartão "Pedido", "Ligar" junta a nota ao pedido de compra.
+7. No alto: "Ver a nota" (inteira, com "Imprimir ou salvar em PDF") e "Mais": "Baixar o XML", "Copiar a chave de acesso" (44 números), "Dia em que a mercadoria entrou", "Marcar como cancelada" (nota ainda não lançada) e "Estornar" (nota lançada).
 
 **Regras e avisos:**
-- Sem fornecedor não lança ("Vincule o fornecedor primeiro"); serviço sem categoria também não. Fornecedor fora do cadastro: cadastre com o CNPJ da nota.
+- Sem fornecedor não lança; serviço sem despesa também não.
+- Estornar tira as contas do Contas a pagar e volta a nota para lançar; não deixa se houver parcela paga ("Desfaça o pagamento no Contas a pagar antes."). Cancelar tira as contas do financeiro. Nota cancelada por engano pode ser lançada de novo.
 - Item para funcionário vai para Compras internas; para os sócios sai do estoque e do CMV. Em nota já lançada, estorne e lance de novo (vale também para mudar parcelas).
 - "Marcada como lançada, mas não tem conta a pagar": lance de novo só se o pagamento não foi lançado por fora.
-- "Baixar XML" e "Ver e imprimir a nota" só aparecem quando o arquivo está guardado (o sistema guarda desde dezembro de 2026). Nota mais antiga: envie o XML dela em "+ Importar XML"; se tem menos de 90 dias, o dono pode usar "Desde o início (~90 dias)" no SEFAZ automático. Cupom lido pelo QR e rascunho à mão não têm arquivo.
-- A folha de "Ver e imprimir a nota" é um espelho para conferência; o documento com validade fiscal é o arquivo XML.
+- "Ver a nota" e "Baixar o XML" só aparecem quando o arquivo está guardado (o sistema guarda desde dezembro de 2026). Nota mais antiga: envie o XML dela em "Importar XML"; se tem menos de 90 dias, o dono pode usar "Desde o início (90 dias)" no SEFAZ automático. Cupom lido pelo QR e rascunho à mão não têm arquivo.
+- A folha de "Ver a nota" é um espelho para conferência; o documento com validade fiscal é o arquivo XML.
 
 ## SEFAZ automático (/notas/sefaz)
 
-Só o dono (botão em Notas de entrada).
+Só o dono (aba em Notas de entrada).
 
 **Para que serve:** guardar o certificado A1 e o CNPJ para buscar notas na SEFAZ.
 
-**Como fazer:** arquivo .pfx, senha, CNPJ, vencimento e estado; "Salvar configuração". "Buscar notas agora". Faltam notas: "Últimos 15 dias (rápido)" ou "Desde o início (~90 dias)". "Desde o início" também guarda o arquivo XML das notas desse período que ainda não tinham.
+**Como fazer:** no cartão "Certificado A1", escolha o arquivo .pfx, escreva a senha, o CNPJ, o vencimento e o estado e toque em "Salvar". "Buscar agora" busca na hora. Faltam notas: "Últimos 15 dias" ou "Desde o início (90 dias)". "Desde o início" também guarda o arquivo XML das notas desse período que ainda não tinham.
 
 **Regras e avisos:** certificado só no servidor; avisa 30 dias antes de vencer (serve também à nota fiscal e ao Pix). Cerca de 1 busca por hora; continua de onde parou. Sem configurar: "Configure o certificado e o CNPJ primeiro."
 
