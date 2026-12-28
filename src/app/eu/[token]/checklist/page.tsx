@@ -49,7 +49,7 @@ export default async function ChecklistColabPage({
       {/* Sem isto, a internet caindo aparecia como "Nenhuma lista pra hoje". */}
       {falhou && <TentarDeNovo className="mt-3">Não consegui ler tudo agora. Pode faltar lista ou marcação aqui.</TentarDeNovo>}
       {(!falhou || listas.length > 0) && (
-        <ChecklistApp token={token} dia={dia} listas={listas} momentoAgora={core.momentoAgora()} abrir={listas.some((l) => l.modelo.id === lista) ? lista : null} />
+        <ChecklistApp key={colab.id} token={token} dono={{ id: colab.id, nome: colab.nome.split(" ")[0] }} dia={dia} listas={listas} momentoAgora={core.momentoAgora()} abrir={listas.some((l) => l.modelo.id === lista) ? lista : null} />
       )}
     </div>
   );

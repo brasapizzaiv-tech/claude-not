@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { porNaFila, respostasNaFila, tirarDaFila } from "../src/lib/checklist-fila.ts";
+import { FILA_SEM_DONO, chaveDaFila, filasDosOutros, lerTextoDaFila, porNaFila, respostasNaFila, textoDaFila, tirarDaFila } from "../src/lib/checklist-fila.ts";
 
 const semSinal = (itemId, dados, dia = "2026-12-27") => ({ execucaoId: null, modeloId: "m1", dia, itemId, dados });
 
@@ -36,4 +36,18 @@ test("o que mudou enquanto subia não some", () => {
   const durante = porNaFila(porNaFila([p], nova), outra);
   assert.deepEqual(tirarDaFila(durante, [p]), [nova, outra]);
   assert.deepEqual(tirarDaFila([p, outra], [p]), [outra]);
+});
+
+test("cada pessoa tem a sua fila, e a dos outros só é contada", () => {
+  const de = (nome, n) => textoDaFila(nome, Array.from({ length: n }, (_, i) => semSinal(`i${i}`, { feito: true })));
+  const guardado = [[chaveDaFila("p1"), de("Pedro", 2)], [chaveDaFila("p2"), de("João", 1)], [chaveDaFila("p3"), de("Ana", 0)], ["outra_coisa", "x"], [FILA_SEM_DONO, "[]"]];
+  assert.deepEqual(filasDosOutros(guardado, "p2"), [{ nome: "Pedro", quantas: 2 }]);
+  assert.deepEqual(filasDosOutros(guardado, "p1"), [{ nome: "João", quantas: 1 }]);
+  assert.equal(lerTextoDaFila(guardado[0][1]).fila.length, 2);
+});
+
+test("lê a fila antiga (só a lista) e não quebra com texto estragado", () => {
+  const p = semSinal("a", { feito: true });
+  assert.deepEqual(lerTextoDaFila(JSON.stringify([p])), { nome: "", fila: [p] });
+  for (const ruim of [null, "", "{", "null", '{"fila":3}', "7"]) assert.deepEqual(lerTextoDaFila(ruim), { nome: "", fila: [] });
 });

@@ -5,12 +5,12 @@ import { fraseDoQueFalta } from "@/lib/app-equipe-tela";
 
 // Checklists no celular, na correria: letra grande, alvo de toque generoso,
 // salva a cada marcação e guarda o que não subiu quando a internet cai.
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   ROTULO_MOMENTO, itemRespondido, porSecao, type ListaDoDia, type Momento, type Resposta,
 } from "@/lib/checklists-core";
-import { porNaFila, respostasNaFila, tirarDaFila, type Pendente } from "@/lib/checklist-fila";
+import { FILA_SEM_DONO, chaveDaFila, filasDosOutros, lerTextoDaFila, porNaFila, respostasNaFila, textoDaFila, tirarDaFila, type Pendente } from "@/lib/checklist-fila";
 import { abrirListaApp, concluirListaApp, enviarFotoApp, salvarRespostaApp } from "./actions";
 
 type ListaApp = ListaDoDia;
@@ -21,11 +21,29 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZo
 // Marcação, número e texto ficam guardados no aparelho quando a internet cai e
 // sobem sozinhos quando volta. Foto não entra na fila (imagem enche a memória
 // do navegador): sem sinal, a pessoa marca o item e tira a foto depois.
-const CHAVE_FILA = "checklist_fila";
-const lerFila = (): Pendente[] => {
-  try { return JSON.parse(localStorage.getItem(CHAVE_FILA) || "[]") as Pendente[]; } catch { return []; }
-};
-const gravarFila = (f: Pendente[]) => { try { localStorage.setItem(CHAVE_FILA, JSON.stringify(f.slice(-200))); } catch { /* cheio */ } };
+// Cada pessoa tem a sua: quem entra no mesmo celular não vê nem sobe a do outro.
+export type Dono = { id: string; nome: string };
+type Fila = { ler: () => Pendente[]; gravar: (f: Pendente[]) => void };
+function filaDe({ id, nome }: Dono): Fila {
+  const chave = chaveDaFila(id);
+  const gravar = (f: Pendente[]) => { try { if (f.length) localStorage.setItem(chave, textoDaFila(nome, f)); else localStorage.removeItem(chave); } catch { /* cheio */ } };
+  const ler = () => {
+    try {
+      const minha = lerTextoDaFila(localStorage.getItem(chave)).fila;
+      // Guardado antes de a fila ter dono: fica com quem abrir primeiro, para não se perder.
+      const semDono = lerTextoDaFila(localStorage.getItem(FILA_SEM_DONO)).fila;
+      if (!semDono.length) return minha;
+      const juntas = minha.reduce((f, p) => porNaFila(f, p), semDono);
+      gravar(juntas);
+      localStorage.removeItem(FILA_SEM_DONO);
+      return juntas;
+    } catch { return []; }
+  };
+  return { ler, gravar };
+}
+function esperandoDosOutros(id: string) {
+  try { return filasDosOutros(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)]), id); } catch { return []; }
+}
 
 // Comprime a foto antes de subir (celular ruim, internet fraca): lado maior
 // 1280 px, JPEG 70%. Se algo der errado, manda o arquivo original.
@@ -49,9 +67,9 @@ async function comprimir(file: File): Promise<File> {
 }
 
 export function ChecklistApp({
-  token, dia, listas, momentoAgora, abrir,
+  token, dono, dia, listas, momentoAgora, abrir,
 }: {
-  token: string; dia: string; listas: ListaApp[]; momentoAgora: Momento;
+  token: string; dono: Dono; dia: string; listas: ListaApp[]; momentoAgora: Momento;
   /** Lista que já entra aberta (o "Continuar" da tela inicial). */
   abrir: string | null;
 }) {
@@ -60,6 +78,9 @@ export function ChecklistApp({
   const [msg, setMsg] = useState<string | null>(null);
   const [pendentes, setPendentes] = useState(0);
   const [online, setOnline] = useState(true);
+  const [dosOutros, setDosOutros] = useState<{ nome: string; quantas: number }[]>([]);
+  const { id: donoId, nome: donoNome } = dono;
+  const guardada = useMemo(() => filaDe({ id: donoId, nome: donoNome }), [donoId, donoNome]);
 
   // Reenvia o que ficou na fila quando a internet volta (e ao abrir a tela).
   // Devolve quantas ainda esperam. Uma subida por vez: quem chega no meio espera a
@@ -68,7 +89,7 @@ export function ChecklistApp({
   const escoar = useCallback(async (): Promise<number> => {
     if (subindoFila.current) await subindoFila.current;
     const rodada = (async () => {
-      const fila = lerFila();
+      const fila = guardada.ler();
       if (fila.length === 0) { setPendentes(0); return 0; }
       const sairam: Pendente[] = [];
       let tarde = 0;
@@ -95,8 +116,8 @@ export function ChecklistApp({
           break; // sem conexão: o resto fica para a próxima
         }
       }
-      const restantes = tirarDaFila(lerFila(), sairam);
-      gravarFila(restantes);
+      const restantes = tirarDaFila(guardada.ler(), sairam);
+      guardada.gravar(restantes);
       setPendentes(restantes.length);
       if (tarde > 0) setMsg(`${tarde === 1 ? "1 marcação não entrou" : `${tarde} marcações não entraram`}: a lista já tinha sido concluída.`);
       if (sairam.length > 0) router.refresh();
@@ -104,19 +125,23 @@ export function ChecklistApp({
     })();
     subindoFila.current = rodada;
     try { return await rodada; } finally { if (subindoFila.current === rodada) subindoFila.current = null; }
-  }, [token, router]);
+  }, [token, router, guardada]);
 
   useEffect(() => {
     // setTimeout(0): o lint proíbe mexer no estado direto dentro do effect, e
     // navigator/localStorage só existem depois que a página monta.
-    const inicio = setTimeout(() => { setOnline(navigator.onLine); setPendentes(lerFila().length); }, 0);
+    const inicio = setTimeout(() => {
+      setOnline(navigator.onLine);
+      setPendentes(guardada.ler().length);
+      setDosOutros(esperandoDosOutros(donoId));
+    }, 0);
     const voltou = () => { setOnline(true); void escoar(); };
     const caiu = () => setOnline(false);
     window.addEventListener("online", voltou);
     window.addEventListener("offline", caiu);
     const t = setTimeout(escoar, 400);
     return () => { window.removeEventListener("online", voltou); window.removeEventListener("offline", caiu); clearTimeout(t); clearTimeout(inicio); };
-  }, [escoar]);
+  }, [escoar, guardada, donoId]);
 
   // Sinal fraco não avisa que voltou: com marca parada, tenta de novo sozinho.
   useEffect(() => {
@@ -126,20 +151,28 @@ export function ChecklistApp({
   }, [online, pendentes, escoar]);
 
   function enfileirar(p: Pendente) {
-    const fila = porNaFila(lerFila(), p);
-    gravarFila(fila);
+    const fila = porNaFila(guardada.ler(), p);
+    guardada.gravar(fila);
     setPendentes(fila.length);
   }
 
   const porMomento = (m: Momento) => listas.filter((l) => l.modelo.momento === m);
   const aberto = listas.find((l) => l.modelo.id === aberta) ?? null;
 
+  const avisoDosOutros = dosOutros.length > 0 && (
+    <Aviso tipo="off">
+      Este celular ainda guarda {dosOutros.map((o) => `${o.quantas} ${o.quantas === 1 ? "marcação" : "marcações"} de ${o.nome}`).join(" e ")}. Só sobe quando {dosOutros.length === 1 ? "essa pessoa entrar" : "cada pessoa entrar"} aqui e abrir os checklists. Antes disso, a lista pode mostrar coisa feita como se faltasse.
+    </Aviso>
+  );
+
   if (aberto) {
     return (
       <ExecutarLista
+        avisoDosOutros={avisoDosOutros}
         token={token} dia={dia} lista={aberto}
         onVoltar={() => setAberta(null)}
         onFila={enfileirar}
+        guardada={guardada}
         escoar={escoar}
         online={online}
         pendentes={pendentes}
@@ -155,7 +188,8 @@ export function ChecklistApp({
       <p className="mb-3 text-sm text-texto-suave">{dia === new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) ? "Hoje" : dia.split("-").reverse().join("/")}</p>
 
       {!online && <Aviso tipo="off">Sem internet. O que você marcar fica guardado e sobe sozinho quando voltar.</Aviso>}
-      {online && pendentes > 0 && <Aviso tipo="fila">{pendentes} marcação(ões) esperando pra subir…</Aviso>}
+      {online && pendentes > 0 && <Aviso tipo="fila">{esperando(pendentes)}</Aviso>}
+      {avisoDosOutros}
       {msg && <Aviso tipo="msg">{msg}</Aviso>}
 
       {listas.length === 0 && (
@@ -212,6 +246,8 @@ export function ChecklistApp({
   );
 }
 
+const esperando = (n: number) => `${n} ${n === 1 ? "marcação esperando" : "marcações esperando"} para subir.`;
+
 function Aviso({ tipo, children }: { tipo: "off" | "fila" | "msg"; children: React.ReactNode }) {
   const cls = tipo === "off"
     ? "bg-aviso-fundo text-aviso-texto"
@@ -223,8 +259,9 @@ function Aviso({ tipo, children }: { tipo: "off" | "fila" | "msg"; children: Rea
 
 // ---------- execução de uma lista ----------
 function ExecutarLista({
-  token, dia, lista, onVoltar, onFila, escoar, online, pendentes, msg, setMsg,
+  token, dia, lista, onVoltar, onFila, guardada, avisoDosOutros, escoar, online, pendentes, msg, setMsg,
 }: {
+  guardada: Fila; avisoDosOutros: React.ReactNode;
   token: string; dia: string; lista: ListaApp; onVoltar: () => void;
   onFila: (p: Pendente) => void; escoar: () => Promise<number>; online: boolean; pendentes: number;
   msg: string | null; setMsg: (s: string | null) => void;
@@ -251,7 +288,7 @@ function ExecutarLista({
   // (setTimeout: o localStorage só existe depois que a página monta.)
   useEffect(() => {
     const t = setTimeout(() => {
-      const guardadas = respostasNaFila(lerFila(), { execucaoId: execucaoDaLista, modeloId: lista.modelo.id, dia });
+      const guardadas = respostasNaFila(guardada.ler(), { execucaoId: execucaoDaLista, modeloId: lista.modelo.id, dia });
       if (Object.keys(guardadas).length === 0) return;
       setResp((s) => {
         const n = { ...s };
@@ -294,7 +331,7 @@ function ExecutarLista({
     const p: Pendente = { execucaoId, modeloId: lista.modelo.id, dia, itemId, dados };
     if (!online || !execucaoId) { onFila(p); return; }
     // Esta vai direto: a antiga do mesmo item sai da fila, senão subiria por cima.
-    gravarFila(porNaFila(lerFila(), p).slice(0, -1));
+    guardada.gravar(porNaFila(guardada.ler(), p).slice(0, -1));
     (async () => {
       try {
         const r = await salvarRespostaApp(token, execucaoId, itemId, dados);
@@ -361,17 +398,20 @@ function ExecutarLista({
       </p>
 
       {!online && <Aviso tipo="off">Sem internet. As marcações ficam guardadas e sobem sozinhas.</Aviso>}
-      {online && pendentes > 0 && <Aviso tipo="fila">{pendentes} marcação(ões) esperando pra subir…</Aviso>}
+      {concluida && online && pendentes > 0 && <Aviso tipo="fila">{esperando(pendentes)}</Aviso>}
+      {avisoDosOutros}
       {msg && <Aviso tipo="msg">{msg}</Aviso>}
       {concluida && <Aviso tipo="msg">Lista concluída. As marcações ficam travadas.</Aviso>}
 
-      {!concluida && (itensOk.length > 0 || soFaltam) && (
+      {/* Sempre na tela e sempre da mesma altura: sair do campo de número grava, e se
+          aqui em cima crescesse nessa hora, o toque no item seguinte caía fora dele. */}
+      {!concluida && (
         <div className="cartao mb-3 flex items-center gap-3 p-3">
           <div className="min-w-0 flex-1 text-sm">
-            <p className="font-bold text-texto">{itensOk.length} de {lista.itens.length} feitos</p>
-            <p className="text-texto-suave">{fraseDoQueFalta(faltam)}</p>
+            <p className="truncate font-bold text-texto">{itensOk.length} de {lista.itens.length} feitos</p>
+            <p className={`line-clamp-2 h-10 ${online && pendentes > 0 ? "text-info-texto" : "text-texto-suave"}`}>{online && pendentes > 0 ? esperando(pendentes) : fraseDoQueFalta(faltam)}</p>
           </div>
-          {(faltam.length > 0 || soFaltam) && (
+          {((itensOk.length > 0 && faltam.length > 0) || soFaltam) && (
             <button type="button" onClick={() => setSoFaltam(soFaltam ? null : new Set(faltam.map((i) => i.id)))} className="btn-mini shrink-0">
               {soFaltam ? "Ver tudo" : "Só o que falta"}
             </button>
@@ -420,8 +460,8 @@ function ExecutarLista({
                       disabled={travado}
                       defaultValue={r.valor != null ? String(r.valor).replace(".", ",") : ""}
                       onBlur={(e) => {
-                        const v = e.target.value.trim();
-                        gravar(i.id, { valor: v === "" ? null : numeroBR(v) });
+                        const v = e.target.value.trim(), valor = v === "" ? null : numeroBR(v);
+                        if (valor !== (r.valor ?? null)) gravar(i.id, { valor });
                       }}
                       placeholder={i.tipo === "contagem" ? "quantidade" : "valor"}
                       className="mt-2 h-12 w-full rounded-cartao border border-borda-forte bg-painel-cartao px-3 text-lg text-texto focus:border-orange-500"
@@ -432,7 +472,10 @@ function ExecutarLista({
                       rows={2}
                       disabled={travado}
                       defaultValue={r.texto ?? ""}
-                      onBlur={(e) => gravar(i.id, { texto: e.target.value.trim() || null })}
+                      onBlur={(e) => {
+                        const texto = e.target.value.trim() || null;
+                        if (texto !== (r.texto ?? null)) gravar(i.id, { texto });
+                      }}
                       placeholder="Escreva aqui"
                       className="mt-2 w-full rounded-cartao border border-borda-forte bg-painel-cartao px-3 py-2 text-base text-texto focus:border-orange-500"
                     />
