@@ -1,25 +1,33 @@
 "use client";
+
+// Folgas (dez/2026): tudo numa tela. De um lado, o que espera resposta (ou o dia
+// escolhido); do outro, o calendário com quem está de folga.
+import { useMemo, useState } from "react";
+import { confirmar, perguntar } from "@/components/dialogo";
+import { BotaoAcao } from "@/components/enviar";
+import { gravar } from "@/components/gravar";
 import { Icone } from "@/components/icone";
-import { confirmar } from "@/components/dialogo";
-
-import { useMemo, useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { QuadroJanela } from "@/components/janela";
+import { PainelAoLado } from "@/components/painel-ao-lado";
+import { Etiqueta } from "@/components/pecas";
 import {
-  GRUPOS, GRUPO_KEYS, DIAS, MESES, TURNO, DIAS_ANTECEDENCIA,
-  type GrupoKey, type Funcionario, type Pedido, type Limites, type Ajustes, type Bloqueios,
-  iso, dow, fmtData, difDias, haQuantoTempo, gruposDe, alvosDe, limiteDe, contar, semGerente,
+  contar, DIAS, dow, fmtData, GRUPOS, GRUPO_KEYS, iso, limiteDe, MESES,
+  type Ajustes, type Bloqueios, type Funcionario, type GrupoKey, type Limites, type Pedido,
 } from "@/lib/folgas";
-import {
-  decidirPedido, reabrirPedido, lancarFolga, excluirPedido,
-  salvarLimites, definirAjuste, limparAjuste,
-  travarData, destravarData,
-} from "./actions";
+import { avaliarPedido, ondeFolga, quandoPediu, ROTULO, situacaoDoDia, type Base } from "@/lib/folgas-tela";
+import { decidirPedido, definirAjuste, destravarData, excluirPedido, limparAjuste, reabrirPedido, travarData } from "./actions";
+import { JanelaLancar, JanelaLimites } from "./janelas";
 
-type Aba = "pedidos" | "calendario" | "limites";
+const DIAS_INTEIROS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const dm = (d: string) => fmtData(d).slice(0, 5);
+const grupoDoPedido = (p: Pedido, f: Funcionario) => (p.grupo_alvo as GrupoKey) || f.grupo;
 
-export function GestaoFolgas({
-  equipe, pedidos, limitesRows, ajustesRows, bloqueiosRows, hojeIso,
-}: {
+/** A bolinha do grupo (a cor é fixa, a mesma do app da equipe). */
+export function Bolinha({ grupo }: { grupo: GrupoKey }) {
+  return <i aria-hidden className="inline-block size-2 shrink-0 rounded-full" style={{ background: GRUPOS[grupo]?.cor }} />;
+}
+
+export function GestaoFolgas({ equipe, pedidos, limitesRows, ajustesRows, bloqueiosRows, hojeIso }: {
   equipe: Funcionario[];
   pedidos: Pedido[];
   limitesRows: { grupo: string; dia_semana: number; limite: number | null }[];
@@ -27,567 +35,258 @@ export function GestaoFolgas({
   bloqueiosRows: { data: string; motivo: string }[];
   hojeIso: string;
 }) {
-  const router = useRouter();
-  const [proc, start] = useTransition();
-  const [aba, setAba] = useState<Aba>("pedidos");
-  const [aviso, setAviso] = useState<{ ok: boolean; txt: string } | null>(null);
+  const [dia, setDia] = useState<string | null>(null);
+  const [janela, setJanela] = useState<"limites" | "lancar" | "negados" | null>(null);
 
-  const byId = useMemo(() => new Map(equipe.map((f) => [f.id, f])), [equipe]);
-  const limites: Limites = useMemo(() => {
-    const o: Limites = {};
-    for (const r of limitesRows) (o[r.grupo] ||= {})[r.dia_semana] = r.limite;
-    return o;
-  }, [limitesRows]);
-  const ajustes: Ajustes = useMemo(() => {
-    const o: Ajustes = {};
-    for (const r of ajustesRows) (o[r.data] ||= {})[r.grupo] = r.limite;
-    return o;
-  }, [ajustesRows]);
-  const bloqueios: Bloqueios = useMemo(() => {
-    const o: Bloqueios = {};
-    for (const r of bloqueiosRows) o[r.data] = r.motivo;
-    return o;
-  }, [bloqueiosRows]);
-
-  function run(fn: () => Promise<{ ok: boolean; mensagem?: string }>, sucesso?: string) {
-    start(async () => {
-      const r = await fn();
-      if (r.ok) {
-        if (sucesso) setAviso({ ok: true, txt: sucesso });
-        else setAviso(null);
-        router.refresh();
-      } else {
-        setAviso({ ok: false, txt: r.mensagem || "Não foi possível." });
-      }
-    });
-  }
-
-  const pendentes = pedidos.filter((p) => p.status === "Pendente");
-  const abas: [Aba, string][] = [
-    ["pedidos", `Pedidos (${pendentes.length})`],
-    ["calendario", "Calendário"],
-    ["limites", "Limites padrão"],
-  ];
-
-  const ctx = { equipe, pedidos, byId, limites, ajustes, bloqueios, hojeIso, proc, run, setAviso };
+  const b: Base = useMemo(() => {
+    const limites: Limites = {}, ajustes: Ajustes = {}, bloqueios: Bloqueios = {};
+    for (const r of limitesRows) (limites[r.grupo] ||= {})[r.dia_semana] = r.limite;
+    for (const r of ajustesRows) (ajustes[r.data] ||= {})[r.grupo] = r.limite;
+    for (const r of bloqueiosRows) bloqueios[r.data] = r.motivo;
+    return { equipe, pedidos, byId: new Map(equipe.map((f) => [f.id, f])), limites, ajustes, bloqueios, hojeIso };
+  }, [equipe, pedidos, limitesRows, ajustesRows, bloqueiosRows, hojeIso]);
+  const negados = pedidos.filter((p) => p.status === "Negado" && b.byId.has(p.funcionario_id)).slice(-15).reverse();
 
   return (
     <div className="pagina">
-      <div className="mb-4">
-        <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="folga" tamanho={19} /> Folgas</h1>
-        <p className="text-xs text-texto-suave">Cadastro da equipe e escala agora em <b>Cadastros → Colaboradores</b>.</p>
-      </div>
-
-      {aviso && (
-        <div role="status" className={`mb-3 rounded-controle border px-3 py-2 text-sm ${aviso.ok ? "border-ok-texto/40 bg-ok-fundo text-ok-texto" : "border-urgente-texto/40 bg-urgente-fundo text-urgente-texto"}`}>
-          {aviso.txt}
+      <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-3">
+        <h1 className="titulo-pagina mr-auto">Folgas</h1>
+        <div className="flex gap-2 max-sm:w-full">
+          <button type="button" onClick={() => setJanela("limites")} className="btn-secundario max-sm:flex-1">Limites</button>
+          <button type="button" onClick={() => setJanela("lancar")} className="btn-principal max-sm:flex-1">Lançar folga</button>
         </div>
-      )}
-
-      <div className="mb-4 flex flex-wrap gap-2">
-        {abas.map(([k, r]) => (
-          <button
-            key={k}
-            onClick={() => { setAba(k); setAviso(null); }}
-            aria-pressed={aba === k} className="filtro"
-          >
-            {r}
-          </button>
-        ))}
       </div>
 
-      {aba === "pedidos" && <AbaPedidos {...ctx} />}
-      {aba === "calendario" && <AbaCalendario {...ctx} />}
-      {aba === "limites" && <AbaLimites limites={limites} proc={proc} run={run} />}
+      <div className="grid items-start gap-4 min-[1200px]:grid-cols-[392px_minmax(0,1fr)]">
+        <div className={dia ? "min-[1200px]:hidden" : ""}>
+          <Esperando b={b} negados={negados.length} aoVerNegados={() => setJanela("negados")} />
+        </div>
+        {dia && <PainelDoDia key={dia} b={b} data={dia} aoFechar={() => setDia(null)} />}
+        <Calendario b={b} dia={dia} aoEscolher={(d) => setDia(d === dia ? null : d)} />
+      </div>
+
+      {janela === "limites" && <JanelaLimites limites={b.limites} onFechar={() => setJanela(null)} />}
+      {janela === "lancar" && <JanelaLancar b={b} dataInicial={dia ?? ""} onFechar={() => setJanela(null)} />}
+      {janela === "negados" && (
+        <QuadroJanela titulo="Negados recentes" onFechar={() => setJanela(null)} fundoFecha>
+          <ul className="divide-y divide-borda">
+            {negados.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-semibold text-texto">{b.byId.get(p.funcionario_id)!.nome}, {fmtData(p.data)}</p>
+                  <p className="text-[13.5px] text-texto-suave [overflow-wrap:anywhere]">
+                    {p.motivo_negativa || "Sem motivo escrito"}{p.criado_em ? `. Pedida em ${fmtData(p.criado_em.slice(0, 10))}` : ""}
+                  </p>
+                </div>
+                <BotaoAcao aoClicar={() => gravar(() => reabrirPedido(p.id))} className="btn-mini shrink-0">Reabrir</BotaoAcao>
+              </li>
+            ))}
+            {!negados.length && <li className="py-4 text-[15px] text-texto-suave">Nenhum pedido negado.</li>}
+          </ul>
+        </QuadroJanela>
+      )}
     </div>
   );
 }
 
-type Ctx = {
-  equipe: Funcionario[];
-  pedidos: Pedido[];
-  byId: Map<number, Funcionario>;
-  limites: Limites;
-  ajustes: Ajustes;
-  bloqueios: Bloqueios;
-  hojeIso: string;
-  proc: boolean;
-  run: (fn: () => Promise<{ ok: boolean; mensagem?: string }>, sucesso?: string) => void;
-  setAviso: (a: { ok: boolean; txt: string } | null) => void;
-};
+// ---------- Esperando resposta ----------
+function Esperando({ b, negados, aoVerNegados }: { b: Base; negados: number; aoVerNegados: () => void }) {
+  const lista = b.pedidos.filter((p) => p.status === "Pendente" && b.byId.has(p.funcionario_id));
+  return (
+    <section aria-labelledby="titulo-esperando" className="cartao">
+      <div className="flex items-center gap-2 px-[18px] pb-3 pt-4">
+        <h2 id="titulo-esperando" className="font-numero text-lg font-bold text-texto">Esperando resposta</h2>
+        {lista.length > 0 && <Etiqueta>{lista.length}</Etiqueta>}
+      </div>
+      {!lista.length && <p className="border-t border-borda px-[18px] py-4 text-[15px] text-texto-suave">Nada esperando decisão.</p>}
+      {lista.map((p) => <PedidoEsperando key={p.id} b={b} p={p} f={b.byId.get(p.funcionario_id)!} />)}
+      {negados > 0 && <div className="border-t border-borda px-[18px] py-3"><button type="button" onClick={aoVerNegados} className="btn-mini">Negados recentes ({negados})</button></div>}
+    </section>
+  );
+}
 
-const card = "cartao p-4 ";
+function PedidoEsperando({ b, p, f }: { b: Base; p: Pedido; f: Funcionario }) {
+  const { passa, avisos } = avaliarPedido(b, p);
+  const motivo = p.motivo?.trim();
 
-// ======================= ABA PEDIDOS =======================
-function AbaPedidos({ equipe, pedidos, byId, limites, ajustes, bloqueios, hojeIso, proc, run }: Ctx) {
-  const [negando, setNegando] = useState<number | null>(null);
-  const [motivoNeg, setMotivoNeg] = useState("");
-  const [lancar, setLancar] = useState(false);
-
-  const pend = pedidos.filter((p) => p.status === "Pendente");
-  const negados = pedidos.filter((p) => p.status === "Negado").slice(-15).reverse();
+  async function negar() {
+    // Recusou ou a internet caiu: volta com o que já estava escrito.
+    for (let texto: string | null = ""; ;) {
+      texto = await perguntar(`Negar a folga de ${f.nome} em ${dm(p.data)}?`, texto, { detalhe: "Escreva o motivo. A pessoa lê no app.", okTexto: "Negar" });
+      if (texto === null || (await gravar(() => decidirPedido(p.id, false, texto!)))) return;
+    }
+  }
 
   return (
-    <div className="space-y-3">
-      <button
-        onClick={() => setLancar((v) => !v)}
-        className="btn-principal"
-      >
-        {lancar ? "Fechar" : "+ Lançar folga direto"}
-      </button>
+    <article aria-label={`Pedido de ${f.nome}`} className="border-t border-borda px-[18px] py-3.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="min-w-0 text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{f.nome}</h3>
+        <span className="shrink-0 font-numero text-[15.5px] font-semibold text-texto">{DIAS[dow(p.data)]}, {dm(p.data)}</span>
+      </div>
+      <p className="mt-0.5 flex items-center gap-1.5 text-[13.5px] text-texto-suave">
+        <Bolinha grupo={grupoDoPedido(p, f)} />{[ondeFolga(p, f), f.funcao, f.vinculo].filter(Boolean).join(" · ")}
+      </p>
+      <p className="mt-1.5 text-[15px] text-texto [overflow-wrap:anywhere]">
+        {motivo ? `${motivo}${/[.!?]$/.test(motivo) ? "" : "."} ` : ""}
+        <span title={p.criado_em ? `Pedida em ${fmtData(p.criado_em.slice(0, 10))}` : undefined}>{quandoPediu(p, b.hojeIso)}</span>
+      </p>
+      <div className="mb-2.5 mt-2 flex flex-wrap gap-2">{avisos.map((a) => <Etiqueta key={a.texto} tom={a.tom}>{a.texto}</Etiqueta>)}</div>
+      <div className="flex gap-2">
+        <BotaoAcao aoClicar={() => gravar(() => decidirPedido(p.id, true))} className={`${passa ? "btn-grafite" : "btn-principal"} !min-h-11 flex-[1.7] whitespace-nowrap !text-[15px]`}>{passa ? "Aprovar mesmo assim" : "Aprovar"}</BotaoAcao>
+        <BotaoAcao aoClicar={negar} className="btn-mini flex-1 !text-[15px]">Negar</BotaoAcao>
+      </div>
+    </article>
+  );
+}
 
-      {lancar && <FormLancar equipe={equipe} pedidos={pedidos} byId={byId} limites={limites} ajustes={ajustes} proc={proc} run={run} onDone={() => setLancar(false)} />}
+// ---------- O dia escolhido ----------
+const BLOCO = "border-t border-borda px-[18px] py-3";
+const TITULO = "mb-1 text-[13.5px] font-semibold text-texto-suave";
 
-      {!pend.length && <div className={card}><p className="text-sm text-texto-suave">Nada esperando decisão.</p></div>}
+function PainelDoDia({ b, data, aoFechar }: { b: Base; data: string; aoFechar: () => void }) {
+  const [motivo, setMotivo] = useState("");
+  const doDia = b.pedidos.filter((p) => p.data === data && p.status !== "Negado" && b.byId.has(p.funcionario_id));
+  const esperando = doDia.filter((p) => p.status === "Pendente").length;
+  const deFolga = doDia.length - esperando;
+  const resumo = [deFolga ? `${deFolga} de folga` : "Ninguém de folga", esperando ? `${esperando} ${esperando === 1 ? "pedido" : "pedidos"} esperando` : ""].filter(Boolean).join(", ");
 
-      {pend.map((p) => {
-        const f = byId.get(p.funcionario_id);
-        if (!f) return null;
-        // grupo mais apertado
-        let lim: number | null = null, aprov = 0, gApertado: GrupoKey = alvosDe(p, byId)[0] || f.grupo;
-        for (const g of alvosDe(p, byId)) {
-          const l = limiteDe(p.data, g, limites, ajustes);
-          if (l === null || l === undefined) continue;
-          const a = contar(pedidos, p.data, g, false, byId);
-          if (lim === null || l - a < lim - aprov) { lim = l; aprov = a; gApertado = g; }
-        }
-        const estoura = lim !== null && aprov >= lim;
-        const conc = pedidos.filter((x) => x.data === p.data && x.status === "Pendente" && alvosDe(x, byId).includes(gApertado)).length;
-        const atras = difDias(hojeIso, p.data) < DIAS_ANTECEDENCIA;
-        const doisTurnos = gruposDe(f).length > 1;
-        return (
-          <div key={p.id} className={`${card}  ${estoura ? "border-urgente-texto/40" : ""}`}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="font-bold">{f.nome} <span className="font-normal text-texto-fraco">· {f.vinculo}</span></div>
-                <div className="text-xs" style={{ color: GRUPOS[f.grupo].cor }}>
-                  {gruposDe(f).map((g) => GRUPOS[g].nome).join(" + ")}{f.funcao ? ` · ${f.funcao}` : ""}
-                </div>
-                <div className="mt-1 font-semibold">
-                  {DIAS[dow(p.data)]}, {fmtData(p.data)}
-                  {p.grupo_alvo && doisTurnos ? ` · turno ${TURNO[p.grupo_alvo] || ""}` : ""}
-                  {!p.grupo_alvo && doisTurnos ? <span className="text-aviso-texto"> · dia inteiro</span> : ""}
-                </div>
-                {p.motivo && <p className="mt-1 text-sm text-texto-suave">{p.motivo}</p>}
-                {/* Quando a pessoa pediu. Num pedido esperando resposta, o
-                    "há quanto tempo" vale mais que a data: é o que mostra que
-                    alguém está há uma semana sem saber se pode faltar. */}
-                {p.criado_em && (
-                  <p className="mt-1 text-xs text-texto-fraco">
-                    pedida em {fmtData(p.criado_em.slice(0, 10))}
-                    {(() => {
-                      const t = haQuantoTempo(p.criado_em, hojeIso);
-                      return t ? ` · ${t}` : "";
-                    })()}
-                    {p.origem === "gestao" ? " · lançada pela gestão" : ""}
-                  </p>
-                )}
-                <p className={`mt-1 text-xs ${estoura ? "text-urgente-texto" : "text-texto-suave"}`}>
-                  {lim === null ? "Grupo sem operação nesse dia" : `${aprov} de ${lim} já aprovada(s) em ${GRUPOS[gApertado].nome.toLowerCase()}`}
-                  {estoura ? " · aprovar aqui passa do limite" : ""}
-                </p>
-                {conc > 1 && <p className="mt-1 text-xs font-bold text-aviso-texto">{conc} pessoas do mesmo grupo pediram esse dia</p>}
-                {f.gerente && semGerente(p.data, equipe, pedidos) && <p className="mt-1 text-xs font-bold text-urgente-texto">A casa fica sem nenhum gerente nesse dia</p>}
-                {atras && <p className="mt-1 text-xs text-aviso-texto">Fora do prazo de {DIAS_ANTECEDENCIA} dias</p>}
-              </div>
-              <div className="flex flex-col items-end gap-2">
-                <div className="flex gap-2">
-                  <button
-                    disabled={proc}
-                    onClick={() => run(() => decidirPedido(p.id, true))}
-                    className={estoura ? "btn-principal btn-perigo" : "btn-grafite"}
-                  >
-                    {estoura ? "Aprovar mesmo assim" : "Aprovar"}
-                  </button>
-                  <button
-                    onClick={() => { setNegando(negando === p.id ? null : p.id); setMotivoNeg(""); }}
-                    className="btn-mini"
-                  >
-                    Negar
-                  </button>
-                </div>
-              </div>
-            </div>
-            {negando === p.id && (
-              <div className="mt-3 flex flex-wrap gap-2 border-t border-borda pt-3">
-                <input aria-label="Motivo da negativa — a pessoa vai ler isso"
-                  autoFocus
-                  value={motivoNeg}
-                  onChange={(e) => setMotivoNeg(e.target.value)}
-                  placeholder="Motivo da negativa — a pessoa vai ler isso"
-                  className="campo min-w-[200px] flex-1"
-                />
-                <button
-                  disabled={proc}
-                  onClick={() => run(() => decidirPedido(p.id, false, motivoNeg), undefined)}
-                  className="btn-principal btn-perigo"
-                >
-                  Confirmar negativa
-                </button>
-              </div>
-            )}
-          </div>
-        );
-      })}
+  async function excluir(p: Pedido) {
+    const nome = b.byId.get(p.funcionario_id)!.nome;
+    if (!(await confirmar(`Excluir a folga de ${nome} em ${dm(p.data)}?`, { detalhe: p.status === "Pendente" ? "O pedido some sem resposta. Para responder, use Negar." : undefined, perigo: true, okTexto: "Excluir" }))) return;
+    await gravar(() => excluirPedido(p.id));
+  }
 
-      <CalendarioAprovadas pedidos={pedidos} byId={byId} bloqueios={bloqueios} hojeIso={hojeIso} proc={proc} run={run} />
-
-      {negados.length > 0 && (
-        <div className={card}>
-          <h2 className="mb-2 font-bold">Negados recentes</h2>
-          <ul className="space-y-1 text-sm">
-            {negados.map((p) => {
-              const f = byId.get(p.funcionario_id);
-              if (!f) return null;
+  return (
+    <PainelAoLado rotuladoPor="titulo-dia" aoFechar={aoFechar} esquerda>
+      <div className="flex items-start gap-3 px-[18px] pb-3 pt-4">
+        <div className="min-w-0 flex-1">
+          <h2 id="titulo-dia" className="font-numero text-lg font-bold text-texto">{DIAS_INTEIROS[dow(data)]}, {dm(data)}</h2>
+          <p className="text-[13.5px] text-texto-suave">{resumo}</p>
+        </div>
+        <button type="button" aria-label="Fechar" onClick={aoFechar} className="btn-icone"><Icone nome="fechar" tamanho={18} /></button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <section aria-label="Vagas de folga" className={BLOCO}>
+          <h3 className={TITULO}>Vagas de folga neste dia{esperando ? ", contando os pedidos" : ""}</h3>
+          <ul>
+            {GRUPO_KEYS.map((g) => {
+              const limite = limiteDe(data, g, b.limites, b.ajustes);
+              const fecha = limite === null || limite === undefined;
+              const usadas = contar(b.pedidos, data, g, true, b.byId);
               return (
-                <li key={p.id} className="flex items-center justify-between gap-2">
-                  <span className="min-w-0">
-                    {f.nome} · {fmtData(p.data)}{" "}
-                    <span className="text-texto-fraco">{p.motivo_negativa || "sem motivo registrado"}</span>
-                    {p.criado_em && (
-                      <span className="text-texto-fraco"> · pedida em {fmtData(p.criado_em.slice(0, 10))}</span>
-                    )}
-                  </span>
-                  <button disabled={proc} onClick={() => run(() => reabrirPedido(p.id))} className="btn-mini shrink-0">Reabrir</button>
+                <li key={g} className="flex min-h-[52px] items-center gap-2 text-[15px]">
+                  <Bolinha grupo={g} />
+                  <span className={`min-w-0 flex-1 ${fecha ? "text-texto-suave" : "text-texto"}`}>{ROTULO[g]}</span>
+                  {fecha ? <span className="text-[13.5px] text-texto-suave">Não trabalha</span> : (
+                    <>
+                      <BotaoAcao aria-label={`Uma vaga a menos em ${ROTULO[g]}`} disabled={limite <= 0} aoClicar={() => gravar(() => definirAjuste(data, g, limite - 1))} className="btn-icone"><Icone nome="menos" tamanho={18} /></BotaoAcao>
+                      <b className={`w-[58px] text-center font-numero font-semibold ${usadas >= limite ? "text-urgente-texto" : "text-texto"}`}>{usadas} de {limite}</b>
+                      <BotaoAcao aria-label={`Uma vaga a mais em ${ROTULO[g]}`} aoClicar={() => gravar(() => definirAjuste(data, g, limite + 1))} className="btn-icone"><Icone nome="novo" tamanho={18} /></BotaoAcao>
+                    </>
+                  )}
                 </li>
               );
             })}
           </ul>
-        </div>
-      )}
-    </div>
-  );
-}
+          {b.ajustes[data] && <BotaoAcao aoClicar={() => gravar(() => limparAjuste(data))} className="btn-mini mt-1">Voltar ao limite padrão</BotaoAcao>}
+        </section>
 
-// Calendário do mês com os nomes de quem está de folga (aprovado) em cada dia.
-function CalendarioAprovadas({ pedidos, byId, bloqueios, hojeIso, proc, run }: {
-  pedidos: Pedido[]; byId: Map<number, Funcionario>; bloqueios: Bloqueios;
-  hojeIso: string; proc: boolean; run: Ctx["run"];
-}) {
-  const [ano, setAno] = useState(Number(hojeIso.slice(0, 4)));
-  const [mes, setMes] = useState(Number(hojeIso.slice(5, 7)) - 1);
+        {doDia.length > 0 && (
+          <section aria-label="De folga" className={BLOCO}>
+            <h3 className={TITULO}>De folga</h3>
+            <ul>
+              {doDia.map((p) => {
+                const f = b.byId.get(p.funcionario_id)!;
+                return (
+                  <li key={p.id} className="flex min-h-[52px] items-center gap-2.5 text-[15px] text-texto">
+                    <span className="min-w-0 flex-1">
+                      <span className="block [overflow-wrap:anywhere]">{f.nome}</span>
+                      <span className="flex items-center gap-1.5 text-[13.5px] text-texto-suave"><Bolinha grupo={grupoDoPedido(p, f)} />{ondeFolga(p, f)}{p.status === "Pendente" ? ", esperando resposta" : ""}</span>
+                    </span>
+                    <BotaoAcao aria-label={`Excluir a folga de ${f.nome}`} aoClicar={() => excluir(p)} className="btn-icone btn-perigo"><Icone nome="lixeira" tamanho={18} /></BotaoAcao>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
-  const primeiro = new Date(ano, mes, 1).getDay();
-  const total = new Date(ano, mes + 1, 0).getDate();
-
-  function navega(delta: number) {
-    let m = mes + delta, a = ano;
-    if (m < 0) { m = 11; a--; } else if (m > 11) { m = 0; a++; }
-    setMes(m); setAno(a);
-  }
-
-  const aprovadas = pedidos.filter((p) => p.status === "Aprovado");
-
-  const celulas: ReactNode[] = [];
-  for (let i = 0; i < primeiro; i++) celulas.push(<div key={`v${i}`} />);
-  for (let d = 1; d <= total; d++) {
-    const data = iso(ano, mes, d);
-    const doDia = aprovadas.filter((p) => p.data === data);
-    const trav = bloqueios[data];
-    celulas.push(
-      <div key={data} className="min-h-[64px] rounded-controle border border-borda p-1">
-        <div className="flex items-center justify-between text-xs font-semibold text-texto-suave">
-          {d}{trav && <span className="h-2 w-2 rounded-full bg-urgente-solido" title={trav} />}
-        </div>
-        <div className="mt-0.5 flex flex-col gap-0.5">
-          {doDia.map((p) => {
-            const f = byId.get(p.funcionario_id);
-            if (!f) return null;
-            const g = (p.grupo_alvo as GrupoKey) || f.grupo;
-            return (
-              <button
-                key={p.id}
-                onClick={async () => { if (await confirmar(`Excluir a folga de ${f.nome} em ${fmtData(p.data)}?`)) run(() => excluirPedido(p.id)); }}
-                disabled={proc}
-                className="truncate rounded px-1 py-0.5 text-left text-mini leading-tight"
-                style={{ color: GRUPOS[g]?.cor, background: `${GRUPOS[g]?.cor}1f` }}
-                title={`${f.nome} — ${GRUPOS[g]?.nome ?? ""} (clique para excluir)`}
-              >
-                {f.nome.split(" ")[0]}
-              </button>
-            );
-          })}
-        </div>
-      </div>,
-    );
-  }
-
-  return (
-    <div className={card}>
-      <h2 className="font-bold">Folgas aprovadas</h2>
-      <p className="text-sm text-texto-suave">Quem está de folga em cada dia. Toque num nome para excluir.</p>
-      <div className="mt-3 flex items-center justify-between">
-        <button onClick={() => navega(-1)} className="btn-mini">‹ Anterior</button>
-        <h3 className="font-bold">{MESES[mes]} {ano}</h3>
-        <button onClick={() => navega(1)} className="btn-mini">Próximo ›</button>
-      </div>
-      <div className="mt-2 grid grid-cols-7 gap-1 text-center text-xs font-semibold text-texto-fraco">
-        {DIAS.map((d) => <div key={d}>{d}</div>)}
-      </div>
-      <div className="mt-1 grid grid-cols-7 gap-1">{celulas}</div>
-      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-mini text-texto-suave">
-        {GRUPO_KEYS.map((g) => (
-          <span key={g} className="flex items-center gap-1">
-            <i className="h-2 w-2 rounded-full" style={{ background: GRUPOS[g].cor }} />{GRUPOS[g].nome}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function FormLancar({ equipe, pedidos, byId, limites, ajustes, proc, run, onDone }: {
-  equipe: Funcionario[]; pedidos: Pedido[]; byId: Map<number, Funcionario>;
-  limites: Limites; ajustes: Ajustes; proc: boolean;
-  run: Ctx["run"]; onDone: () => void;
-}) {
-  const [pid, setPid] = useState("");
-  const [data, setData] = useState("");
-  const [motivo, setMotivo] = useState("");
-  const [turno, setTurno] = useState<string | "">("");
-
-  const f = pid ? byId.get(Number(pid)) : undefined;
-  const grupos = f ? gruposDe(f) : [];
-  const info = f && data
-    ? grupos.map((g) => {
-        const l = limiteDe(data, g, limites, ajustes);
-        const a = contar(pedidos, data, g, true, byId);
-        return `${GRUPOS[g].nome}: ${l === null || l === undefined ? "não opera" : `${a}/${l}`}`;
-      }).join(" · ")
-    : "";
-
-  function salvar() {
-    run(() => lancarFolga(Number(pid), data, motivo, turno || undefined), "Folga lançada.");
-    onDone();
-  }
-
-  return (
-    <div className={`${card} border-aviso-texto/40`}>
-      <h2 className="font-bold">Lançar folga direto</h2>
-      <p className="text-sm text-texto-suave">Para quando a pessoa pede pessoalmente ou no WhatsApp. Entra já aprovada.</p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <select value={pid} onChange={(e) => { setPid(e.target.value); setTurno(""); }} className="campo">
-          <option value="">Escolha a pessoa</option>
-          {GRUPO_KEYS.map((g) => (
-            <optgroup key={g} label={GRUPOS[g].nome}>
-              {equipe.filter((e) => e.grupo === g && e.ativo).map((e) => (
-                <option key={e.id} value={e.id}>{e.nome}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="campo" />
-      </div>
-      {grupos.length > 1 && (
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button onClick={() => setTurno("")} aria-pressed={turno === ""} className="filtro">Dia inteiro</button>
-          {grupos.map((g) => (
-            <button key={g} onClick={() => setTurno(g)} aria-pressed={turno === g} className="filtro">
-              {GRUPOS[g].nome} ({TURNO[g]})
-            </button>
-          ))}
-        </div>
-      )}
-      <input aria-label="Motivo ou observação" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo ou observação" className="campo mt-2 w-full" />
-      {info && <p className="mt-2 text-xs text-texto-suave">{info}</p>}
-      <div className="mt-3 flex gap-2">
-        <button disabled={proc || !pid || !data} onClick={salvar} className="btn-principal">Lançar folga aprovada</button>
-        <button onClick={onDone} className="btn-mini">Cancelar</button>
-      </div>
-    </div>
-  );
-}
-
-// ======================= ABA CALENDÁRIO =======================
-function AbaCalendario({ pedidos, byId, limites, ajustes, bloqueios, hojeIso, proc, run }: Ctx) {
-  const [ano, setAno] = useState(Number(hojeIso.slice(0, 4)));
-  const [mes, setMes] = useState(Number(hojeIso.slice(5, 7)) - 1);
-  const [sel, setSel] = useState<string | null>(null);
-  const [motivoTrava, setMotivoTrava] = useState("");
-
-  const primeiro = new Date(ano, mes, 1).getDay();
-  const total = new Date(ano, mes + 1, 0).getDate();
-
-  function navega(delta: number) {
-    let m = mes + delta, a = ano;
-    if (m < 0) { m = 11; a--; } else if (m > 11) { m = 0; a++; }
-    setMes(m); setAno(a); setSel(null);
-  }
-
-  const celulas: ReactNode[] = [];
-  for (let i = 0; i < primeiro; i++) celulas.push(<div key={`v${i}`} />);
-  for (let d = 1; d <= total; d++) {
-    const data = iso(ano, mes, d);
-    let cor = "bg-ok-texto", rot: string[] = [], abertos = 0, pior = "livre";
-    if (bloqueios[data]) { cor = "bg-texto-fraco"; rot = ["Travado"]; }
-    else {
-      for (const g of GRUPO_KEYS) {
-        const lim = limiteDe(data, g, limites, ajustes);
-        if (lim === null || lim === undefined) continue;
-        abertos++;
-        const sobra = lim - contar(pedidos, data, g, true, byId);
-        if (sobra <= 1) rot.push(`${GRUPOS[g].curto} ${sobra}`);
-        if (sobra <= 0) pior = "cheio"; else if (sobra === 1 && pior !== "cheio") pior = "apertado";
-      }
-      if (!abertos) { cor = "bg-texto-fraco"; rot = ["Fechado"]; }
-      else { cor = pior === "cheio" ? "bg-urgente-solido" : pior === "apertado" ? "bg-aviso-texto" : "bg-ok-texto"; if (!rot.length) rot = ["Livre"]; }
-    }
-    celulas.push(
-      <button
-        key={data}
-        onClick={() => setSel(data)}
-        className={`flex min-h-[58px] flex-col rounded-controle border p-1 text-left ${sel === data ? "border-info-texto/40 ring-1 ring-info-texto/40" : "border-borda"}`}
-      >
-        <span className="flex items-center justify-between text-sm font-semibold">
-          {d}<span className={`h-2.5 w-2.5 rounded-full ${cor}`} />
-        </span>
-        <span className="mt-0.5 text-mini leading-tight text-texto-suave">{rot.join(" · ")}</span>
-      </button>,
-    );
-  }
-
-  const doDia = sel ? pedidos.filter((p) => p.data === sel && p.status !== "Negado") : [];
-
-  return (
-    <div className="space-y-3">
-      <div className={card}>
-        <div className="mb-2 flex items-center justify-between">
-          <button onClick={() => navega(-1)} className="btn-mini">‹ Anterior</button>
-          <h3 className="font-bold">{MESES[mes]} {ano}</h3>
-          <button onClick={() => navega(1)} className="btn-mini">Próximo ›</button>
-        </div>
-        <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-texto-fraco">
-          {DIAS.map((d) => <div key={d}>{d}</div>)}
-        </div>
-        <div className="mt-1 grid grid-cols-7 gap-1">{celulas}</div>
-        <p className="mt-2 text-xs text-texto-suave">Só aparecem os grupos com 1 vaga ou menos. Toque no dia para ver o detalhe.</p>
-      </div>
-
-      {sel && (
-        <div className={`${card} border-info-texto/40`}>
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold">{DIAS[dow(sel)]}, {fmtData(sel)}</h2>
-            <button onClick={() => setSel(null)} className="btn-mini">Fechar</button>
-          </div>
-          <div className="mt-2 space-y-1.5">
-            {GRUPO_KEYS.map((g) => {
-              const lim = limiteDe(sel, g, limites, ajustes);
-              if (lim === null || lim === undefined)
-                return <div key={g} className="flex justify-between text-sm text-texto-fraco"><span>{GRUPOS[g].nome}</span><span>Sem operação</span></div>;
-              const usadas = contar(pedidos, sel, g, true, byId);
-              return (
-                <div key={g} className="flex items-center justify-between text-sm">
-                  <span style={{ color: GRUPOS[g].cor }} className="font-semibold">{GRUPOS[g].nome}</span>
-                  <span className="flex items-center gap-2">
-                    <button aria-label="Menos um" disabled={proc || lim <= 0} onClick={() => run(() => definirAjuste(sel, g, lim - 1))} className="h-7 w-7 rounded border border-borda-forte">−</button>
-                    <b className="min-w-[52px] text-center">{usadas}/{lim}</b>
-                    <button aria-label="Mais um" disabled={proc} onClick={() => run(() => definirAjuste(sel, g, lim + 1))} className="h-7 w-7 rounded border border-borda-forte">+</button>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          {ajustes[sel] && (
-            <button disabled={proc} onClick={() => run(() => limparAjuste(sel))} className="btn-mini mt-2">Voltar ao limite padrão do dia da semana</button>
-          )}
-
-          {doDia.length > 0 && (
-            <div className="mt-3 border-t border-borda pt-2">
-              <p className="mb-1 text-xs font-semibold text-texto-fraco">De folga nesse dia:</p>
-              <div className="flex flex-wrap gap-1">
-                {doDia.map((p) => {
-                  const f = byId.get(p.funcionario_id);
-                  if (!f) return null;
-                  const g = (p.grupo_alvo as GrupoKey) || f.grupo;
-                  return (
-                    <button disabled={proc}
-                      key={p.id}
-                      onClick={async () => { if (await confirmar(`Excluir a folga de ${f.nome} em ${fmtData(p.data)}?`)) run(() => excluirPedido(p.id)); }}
-                      className="rounded px-2 py-0.5 text-xs"
-                      style={{ color: GRUPOS[g]?.cor, background: `${GRUPOS[g]?.cor}22` }}
-                      title="Excluir esta folga"
-                    >
-                      {f.nome.split(" ")[0]}{p.status === "Pendente" ? " (pend.)" : ""} ✕
-                    </button>
-                  );
-                })}
-              </div>
+        <section aria-label="Travar a data" className={BLOCO}>
+          {b.bloqueios[data] ? (
+            <div className="flex items-center gap-3">
+              <p className="min-w-0 flex-1 text-[15px] text-texto [overflow-wrap:anywhere]"><Icone nome="cadeado" tamanho={15} className="mr-1.5 inline-block align-[-2px]" />Travado: {b.bloqueios[data]}</p>
+              <BotaoAcao aoClicar={() => gravar(() => destravarData(data))} className="btn-mini shrink-0">Destravar</BotaoAcao>
             </div>
+          ) : (
+            <>
+              <h3 className={TITULO}>Travar a data</h3>
+              <div className="flex gap-2">
+                <input aria-label="Motivo da trava" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo (ex.: evento)" className="campo min-w-0 flex-1" />
+                <BotaoAcao disabled={!motivo.trim()} aoClicar={() => gravar(() => travarData(data, motivo))} className="btn-mini shrink-0">Travar</BotaoAcao>
+              </div>
+            </>
           )}
-
-          <div className="mt-3 border-t border-borda pt-3">
-            {bloqueios[sel] ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm text-urgente-texto">Data travada: {bloqueios[sel]}</span>
-                <button disabled={proc} onClick={() => run(() => destravarData(sel))} className="btn-mini">Destravar</button>
-              </div>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                <input aria-label="Motivo da trava (ex.: Kerb, evento)" value={motivoTrava} onChange={(e) => setMotivoTrava(e.target.value)} placeholder="Motivo da trava (ex.: Kerb, evento)" className="campo min-w-[200px] flex-1" />
-                <button disabled={proc} onClick={() => run(() => travarData(sel, motivoTrava))} className="btn-principal">Travar data</button>
-              </div>
-            )}
-            <p className="mt-2 text-xs text-texto-suave">Travar só impede o pedido pelo app — você continua podendo lançar folga direto.</p>
-          </div>
-        </div>
-      )}
-    </div>
+          <p className="mt-2 text-[13.5px] text-texto-suave">{b.bloqueios[data] ? "Ninguém pede esta data pelo app. Você ainda pode lançar." : "Travada, ninguém pede a data pelo app. Você ainda pode lançar."}</p>
+        </section>
+      </div>
+    </PainelAoLado>
   );
 }
 
-// ======================= ABA LIMITES =======================
-function AbaLimites({ limites, proc, run }: { limites: Limites; proc: boolean; run: Ctx["run"] }) {
-  const [vals, setVals] = useState<Record<string, string>>(() => {
-    const o: Record<string, string> = {};
-    for (const g of GRUPO_KEYS) for (let d = 0; d <= 6; d++) {
-      const v = limites[g]?.[d];
-      o[`${g}|${d}`] = v === null || v === undefined ? "" : String(v);
-    }
-    return o;
-  });
-
-  function salvar() {
-    const rows: { grupo: string; dia_semana: number; limite: number | null }[] = [];
-    for (const g of GRUPO_KEYS) for (let d = 0; d <= 6; d++) {
-      const s = vals[`${g}|${d}`];
-      rows.push({ grupo: g, dia_semana: d, limite: s === "" ? null : Math.max(0, Number(s) || 0) });
-    }
-    run(() => salvarLimites(rows), "Limites salvos.");
-  }
+// ---------- Calendário ----------
+function Calendario({ b, dia, aoEscolher }: { b: Base; dia: string | null; aoEscolher: (data: string) => void }) {
+  const [{ ano, mes }, setMes] = useState({ ano: Number(b.hojeIso.slice(0, 4)), mes: Number(b.hojeIso.slice(5, 7)) - 1 });
+  const navega = (n: number) => setMes((x) => { const d = new Date(x.ano, x.mes + n, 1); return { ano: d.getFullYear(), mes: d.getMonth() }; });
+  const total = new Date(ano, mes + 1, 0).getDate();
+  const vazios = new Date(ano, mes, 1).getDay();
 
   return (
-    <div className={card}>
-      <h2 className="font-bold">Limite padrão de folgas</h2>
-      <p className="text-sm text-texto-suave">Quantas pessoas de cada grupo podem folgar em cada dia da semana. Vale de hoje em diante. Ajustes de um dia específico ficam na aba Calendário.</p>
-      <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-        <table className="w-full min-w-[560px] border-collapse text-sm">
-          <tbody>
-            <tr>
-              <th><span className="sr-only">Ações</span></th>
-              {DIAS.map((d) => <th key={d} className="p-1.5 text-xs font-semibold text-texto-fraco">{d}</th>)}
-            </tr>
-            {GRUPO_KEYS.map((g) => (
-              <tr key={g}>
-                <td className="whitespace-nowrap py-2 pr-2 font-semibold" style={{ color: GRUPOS[g].cor }}>{GRUPOS[g].nome}</td>
-                {[0, 1, 2, 3, 4, 5, 6].map((d) => (
-                  <td key={d} className="p-0.5">
-                    <input
-                      type="number" min={0} max={30}
-                      value={vals[`${g}|${d}`]}
-                      onChange={(e) => setVals((o) => ({ ...o, [`${g}|${d}`]: e.target.value }))}
-                      placeholder="—"
-                      className="w-full min-w-[52px] rounded border border-borda-forte bg-transparent px-1 py-2 text-center"
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <section aria-labelledby="titulo-calendario" className="cartao min-w-0 px-2.5 py-4 sm:px-[18px]">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="titulo-calendario" className="font-numero text-lg font-bold text-texto max-sm:px-1.5">Quem está de folga</h2>
+        <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
+          <button type="button" aria-label="Mês anterior" onClick={() => navega(-1)} className="btn-icone"><Icone nome="voltar" tamanho={18} /></button>
+          <span aria-live="polite" className="min-w-[136px] text-center font-numero text-[17px] font-semibold text-texto">{MESES[mes]} {ano}</span>
+          <button type="button" aria-label="Próximo mês" onClick={() => navega(1)} className="btn-icone"><Icone nome="seguir" tamanho={18} /></button>
+        </div>
       </div>
-      <button disabled={proc} onClick={salvar} className="btn-principal mt-3">Salvar limites padrão</button>
-      <p className="mt-2 text-xs text-texto-suave"><b>Em branco</b> = o grupo não trabalha nesse dia (nem aparece pra quem é do grupo). <b>Zero</b> = trabalha, mas sem vaga de folga (a pessoa vê &quot;Sem vaga&quot; e ainda pode pedir).</p>
-    </div>
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+        {DIAS.map((d) => <span key={d} aria-hidden className="pb-1 text-center text-[13.5px] font-semibold text-texto-suave">{d}</span>)}
+        {Array.from({ length: vazios }, (_, i) => <span key={`v${i}`} />)}
+        {Array.from({ length: total }, (_, i) => <Dia key={i} b={b} data={iso(ano, mes, i + 1)} aberto={dia === iso(ano, mes, i + 1)} aoEscolher={aoEscolher} />)}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] text-texto-suave max-sm:px-1.5">
+        {GRUPO_KEYS.map((g) => <span key={g} className="inline-flex items-center gap-1.5"><Bolinha grupo={g} />{ROTULO[g]}</span>)}
+        <span className="max-sm:hidden">? = esperando resposta</span>
+      </div>
+    </section>
   );
 }
 
+function Dia({ b, data, aberto, aoEscolher }: { b: Base; data: string; aberto: boolean; aoEscolher: (data: string) => void }) {
+  const s = situacaoDoDia(b, data);
+  const gente = b.pedidos.filter((p) => p.data === data && p.status !== "Negado").flatMap((p) => { const f = b.byId.get(p.funcionario_id); return f ? [{ p, f, g: grupoDoPedido(p, f) }] : []; });
+  const n = Number(data.slice(8, 10));
+  const nomes = (st: Pedido["status"]) => gente.filter((x) => x.p.status === st).map((x) => x.f.nome).join(", ");
+  const falado = [`${DIAS_INTEIROS[dow(data)]}, ${n}`, data === b.hojeIso && "hoje", nomes("Aprovado") && `de folga: ${nomes("Aprovado")}`, nomes("Pendente") && `esperando resposta: ${nomes("Pendente")}`, s.texto].filter(Boolean).join(". ");
+  return (
+    <button type="button" aria-label={falado} aria-pressed={aberto} onClick={() => aoEscolher(data)}
+      className={`flex min-h-[58px] min-w-0 flex-col gap-[3px] rounded-controle p-1.5 text-left text-[13.5px] max-sm:items-center sm:min-h-[92px] sm:px-2 ${aberto ? "bg-destaque shadow-[inset_0_0_0_2px_var(--marca-primaria)]" : s.tipo === "fechado" ? "shadow-[inset_0_0_0_1px_var(--borda)] hover:bg-superficie-suave" : "bg-superficie-suave hover:shadow-[inset_0_0_0_1px_var(--borda-forte)]"}`}>
+      <span className={`font-numero text-[15px] font-semibold ${data === b.hojeIso ? "rounded-full bg-texto px-2 text-painel-cartao sm:self-start" : "text-texto"}`}>{n}</span>
+      {/* No celular não cabe o nome: uma bolinha por pessoa. */}
+      <span className="flex flex-wrap justify-center gap-[3px] sm:hidden">{gente.map((x) => <Bolinha key={x.p.id} grupo={x.g} />)}</span>
+      {gente.map(({ p, f, g }) => (
+        <span key={p.id} title={f.nome} className={`hidden w-full items-center gap-[5px] sm:flex ${p.status === "Pendente" ? "text-texto-suave" : "font-semibold text-texto"}`}>
+          <Bolinha grupo={g} /><span className="truncate">{f.nome.split(" ")[0]}{p.status === "Pendente" ? " ?" : ""}</span>
+        </span>
+      ))}
+      {s.tipo === "cheio" && <span className="text-[12.5px] font-semibold text-urgente-texto sm:hidden">cheio</span>}
+      {s.tipo === "travado" && <Icone nome="cadeado" tamanho={14} className="text-texto sm:hidden" />}
+      {s.texto && (
+        <span className={`mt-auto hidden items-start gap-1 text-[12.5px] leading-snug sm:flex ${s.tipo === "fechado" ? "text-texto-suave" : s.tipo === "cheio" ? "font-semibold text-urgente-texto" : "font-semibold text-texto"}`}>
+          {s.tipo === "travado" && <Icone nome="cadeado" tamanho={13} className="mt-0.5 shrink-0" />}<span className="min-w-0 [overflow-wrap:anywhere]">{s.texto}</span>
+        </span>
+      )}
+    </button>
+  );
+}

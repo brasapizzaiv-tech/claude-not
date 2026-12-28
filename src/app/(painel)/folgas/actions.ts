@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { explicarErro } from "@/lib/erro-amigavel";
 import { empresaAtualId } from "@/lib/empresa";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
@@ -28,7 +29,7 @@ export async function decidirPedido(id: number, aprovar: boolean, motivoNeg?: st
     })
     .eq("id", id);
   if (!error) after(() => avisarFolgaDecidida(id));
-  return error ? erro(error.message) : ok();
+  return error ? erro(explicarErro(error)) : ok();
 }
 
 export async function reabrirPedido(id: number) {
@@ -38,7 +39,7 @@ export async function reabrirPedido(id: number) {
     .from("folgas_pedidos")
     .update({ status: "Pendente", motivo_negativa: null, decidido_em: null })
     .eq("id", id);
-  return error ? erro(error.message) : ok();
+  return error ? erro(explicarErro(error)) : ok();
 }
 
 export async function lancarFolga(funcionarioId: number, data: string, motivo: string, grupoAlvo?: string) {
@@ -59,7 +60,7 @@ export async function lancarFolga(funcionarioId: number, data: string, motivo: s
   });
   if (error) {
     if (error.code === "23505") return erro("Essa pessoa já tem folga nesse dia/turno.");
-    return erro(error.message);
+    return erro(explicarErro(error));
   }
   return ok();
 }
@@ -71,14 +72,14 @@ export async function editarPedido(id: number, data: string, motivo: string) {
     .from("folgas_pedidos")
     .update({ data, motivo: motivo?.trim() || null })
     .eq("id", id);
-  return error ? erro(error.message) : ok();
+  return error ? erro(explicarErro(error)) : ok();
 }
 
 export async function excluirPedido(id: number) {
   await exigirAcesso("/folgas");
   const supabase = await createClient();
   const { error } = await supabase.from("folgas_pedidos").delete().eq("id", id);
-  return error ? erro(error.message) : ok();
+  return error ? erro(explicarErro(error)) : ok();
 }
 
 // ---- equipe ----
@@ -111,12 +112,12 @@ export async function salvarFuncionario(p: FuncPayload) {
   };
   if (p.id) {
     const { error } = await supabase.from("folgas_funcionarios").update(row).eq("id", p.id);
-    if (error) return erro(error.message);
+    if (error) return erro(explicarErro(error));
   } else {
     const { error } = await supabase.from("folgas_funcionarios").insert({ ...row, ativo: true });
     if (error) {
       if (error.code === "23505") return erro("Já existe alguém com esse nome.");
-      return erro(error.message);
+      return erro(explicarErro(error));
     }
   }
   return ok();
@@ -126,7 +127,7 @@ export async function definirAtivo(id: number, ativo: boolean) {
   await exigirAcesso("/folgas");
   const supabase = await createClient();
   const { error } = await supabase.from("folgas_funcionarios").update({ ativo }).eq("id", id);
-  return error ? erro(error.message) : ok();
+  return error ? erro(explicarErro(error)) : ok();
 }
 
 // Gera (ou regenera) o link pessoal do funcionário.
@@ -135,7 +136,7 @@ export async function gerarLink(id: number) {
   const supabase = await createClient();
   const token = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
   const { error } = await supabase.from("folgas_funcionarios").update({ token }).eq("id", id);
-  if (error) return erro(error.message);
+  if (error) return erro(explicarErro(error));
   revalidatePath("/folgas");
   return { ok: true as const, token };
 }
@@ -151,7 +152,7 @@ export async function salvarLimites(rows: { grupo: string; dia_semana: number; l
       rows.map((r) => ({ ...r, empresa_id: empresaId })),
       { onConflict: "empresa_id,grupo,dia_semana" },
     );
-  return error ? erro(error.message) : ok();
+  return error ? erro(explicarErro(error)) : ok();
 }
 
 // ---- ajuste de um dia específico (calendário) ----
@@ -166,14 +167,14 @@ export async function definirAjuste(data: string, grupo: string, limite: number)
       { empresa_id: empresaId, data, grupo, limite },
       { onConflict: "empresa_id,data,grupo" },
     );
-  return error ? erro(error.message) : ok();
+  return error ? erro(explicarErro(error)) : ok();
 }
 
 export async function limparAjuste(data: string) {
   await exigirAcesso("/folgas");
   const supabase = await createClient();
   const { error } = await supabase.from("folgas_ajustes").delete().eq("data", data);
-  return error ? erro(error.message) : ok();
+  return error ? erro(explicarErro(error)) : ok();
 }
 
 // ---- travar / destravar data ----
@@ -189,12 +190,12 @@ export async function travarData(data: string, motivo: string) {
       { empresa_id: empresaId, data, motivo: m },
       { onConflict: "empresa_id,data" },
     );
-  return error ? erro(error.message) : ok();
+  return error ? erro(explicarErro(error)) : ok();
 }
 
 export async function destravarData(data: string) {
   await exigirAcesso("/folgas");
   const supabase = await createClient();
   const { error } = await supabase.from("folgas_bloqueios").delete().eq("data", data);
-  return error ? erro(error.message) : ok();
+  return error ? erro(explicarErro(error)) : ok();
 }
