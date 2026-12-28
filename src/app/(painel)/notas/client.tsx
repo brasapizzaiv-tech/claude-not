@@ -146,7 +146,7 @@ export function NotasClient({ notas, hoje, antigas, velhasSemLancar, buscaInicia
               <p className="pt-1.5 text-[13.5px] text-texto-suave">O sistema também busca sozinho.</p>
             </dl>
           </section>
-          {semItens.length > 0 && <ItensQueFaltam notas={semItens} hoje={hoje} aoPedir={pedirItens} />}
+          {semItens.some((n) => n.itensPedidos || (n.modelo ?? "55") === "55") && <ItensQueFaltam notas={semItens} hoje={hoje} aoPedir={pedirItens} />}
         </div>
       </div>
 
@@ -171,21 +171,21 @@ function Linha({ n, hoje, aoPedir }: { n: NotaLinha; hoje: string; aoPedir: () =
   const v = vencimentoDaNota(n, hoje), nome = n.fornecedor ?? "Sem fornecedor", espera = n.situacao === "pendente";
   const pede = espera && n.semItens && !n.itensPedidos && (n.modelo ?? "55") === "55";
   return (
-    <li className={`${GRADE} relative min-h-[60px] rounded-controle border-t border-borda px-3 py-2.5 first:border-t-0 hover:bg-superficie-suave`}>
-      <span className="min-w-0">
+    <li className={`${GRADE} relative min-h-[60px] border-t border-borda px-3 py-2.5 first:border-t-0 hover:bg-superficie-suave`}>
+      <span className="col-start-1 row-start-1 min-w-0 @[760px]:col-start-auto @[760px]:row-start-auto">
         {/* O nome vale pela linha toda; o botão da direita fica por cima. */}
         <Link href={`/notas/${n.id}`} className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-controle after:content-['']">{nome}</Link>
         <span className="block text-[13.5px] text-texto-suave">{nomeDaNota(n, hoje)}</span>
       </span>
-      <span className="col-start-1 text-[14.5px] @[760px]:col-start-auto">
+      <span className="col-start-1 row-start-2 text-[14.5px] @[760px]:col-start-auto @[760px]:row-start-auto">
         <span className={v.urgente ? "font-semibold text-urgente-texto" : "text-texto"}>{v.texto}</span>
         {n.lancadaEm && <span className="block text-[13.5px] text-texto-suave">Lançada em {diaCurto(n.lancadaEm, hoje)}</span>}
       </span>
-      <span className="text-sm text-texto-suave">
+      <span className="col-start-1 row-start-3 text-sm text-texto-suave @[760px]:col-start-auto @[760px]:row-start-auto">
         {n.situacao === "cancelada" ? <Etiqueta tom="neutra">Cancelada</Etiqueta> : n.itensPedidos ? <Etiqueta tom="info">Itens a caminho</Etiqueta> : n.semItens ? <Etiqueta>Sem itens</Etiqueta> : n.ligada ? <Etiqueta tom="ok">Ligado</Etiqueta> : n.servico ? "Serviço" : "Sem pedido"}
       </span>
-      <span className="row-start-1 text-right font-numero text-base font-semibold text-texto @[760px]:row-start-auto">{moedaBR(n.valor)}</span>
-      <span className="relative">
+      <span className="col-start-2 row-start-1 text-right font-numero text-base font-semibold text-texto @[760px]:col-start-auto @[760px]:row-start-auto">{moedaBR(n.valor)}</span>
+      <span className="relative col-start-2 row-span-2 row-start-2 @[760px]:col-start-auto @[760px]:row-span-1 @[760px]:row-start-auto">
         {pede ? <BotaoAcao aoClicar={aoPedir} aria-label={`Pedir os itens da nota de ${nome}`} className="btn-mini w-full">Pedir itens</BotaoAcao>
           : <Link href={`/notas/${n.id}`} aria-label={`${espera ? "Lançar" : "Abrir"} a nota ${n.numero ?? ""} de ${nome}`} className={`${espera ? "btn-grafite" : "btn-mini"} w-full`}>{espera ? "Lançar" : "Abrir"}</Link>}
       </span>

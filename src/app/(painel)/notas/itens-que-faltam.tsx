@@ -23,7 +23,7 @@ export function ItensQueFaltam({ notas, hoje, aoPedir }: { notas: NotaLinha[]; h
   const [aberta, setAberta] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const pedir = notas.filter((n) => !n.itensPedidos && (n.modelo ?? "55") === "55");
-  const caminho = notas.length - pedir.length;
+  const caminho = notas.filter((n) => n.itensPedidos).length;
 
   async function buscarAgora() {
     const r = await completarItensAgora().catch(() => null);

@@ -100,7 +100,7 @@ export function LancamentoNota({ notaId, numero, situacao, semConta, lancadaEm, 
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3">
           <Campo rotulo="Mês da despesa"><input type="month" value={comp} disabled={lancada} onChange={(e) => setComp(e.target.value)} className="campo w-full" /></Campo>
           <Campo rotulo="Tipo">
             <select value={tipo} disabled={lancada} onChange={async (e) => { const t = e.target.value; if (await gravar(() => definirTipoNota(notaId, t))) router.refresh(); }} className="campo w-full"><option value="mercadoria">Mercadoria</option><option value="servico">Serviço</option></select>

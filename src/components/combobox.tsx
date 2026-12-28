@@ -116,7 +116,7 @@ export function Combobox({
                   escolher(o);
                 }}
                 onMouseEnter={() => setHi(i)}
-                className={`block w-full px-3 py-2 text-left ${
+                className={`block min-h-11 w-full px-3 py-2 text-left ${
                   i === hi
                     ? "bg-destaque text-texto-marca-pilula"
                     : "text-texto"

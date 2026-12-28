@@ -1,4 +1,5 @@
 // Quanto cada item da nota vira no estoque (dez/2026). Sem banco: dá para testar.
+import { lerDinheiro } from "./dinheiro";
 
 export type ItemNota = {
   id: string;
@@ -15,10 +16,8 @@ export type ProdutoNota = { id: string; nome: string; unidade: string; tamanhos:
 
 /** Quantidade como se escreve aqui: "1.200,5" → 1200.5; "0,5" e "0.5" → 0.5 ("0.125" não é milhar). Vazio ou inválido → null. */
 export function lerQuantidade(txt: string): number | null {
-  const t = txt.trim();
-  if (!t) return null;
-  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : /^0\./.test(t) ? t : t.replace(/\.(?=\d{3}(\.|$))/g, ""));
-  return Number.isFinite(n) && n > 0 ? n : null;
+  const n = lerDinheiro(txt); // a mesma regra do ponto e da vírgula
+  return n !== null && n > 0 ? n : null;
 }
 
 export const qtdBR = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });

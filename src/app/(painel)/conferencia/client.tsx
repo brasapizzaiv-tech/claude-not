@@ -90,7 +90,7 @@ export function ConferenciaClient({ pedidos, hoje, antigas, buscaInicial, fornec
 function Linha({ p, hoje, aoRemarcar }: { p: PedidoLinha; hoje: string; aoRemarcar: () => void }) {
   const selo = seloDoPedido(p), falta = paraConferir(p);
   return (
-    <li className={`${GRADE} relative min-h-[60px] rounded-controle border-t border-borda px-3 py-2.5 first:border-t-0 hover:bg-superficie-suave`}>
+    <li className={`${GRADE} relative min-h-[60px] border-t border-borda px-3 py-2.5 first:border-t-0 hover:bg-superficie-suave`}>
       <span className="min-w-0">
         {/* O nome vale pela linha toda; o botão da direita fica por cima. */}
         <Link href={`/conferencia/${p.id}`} className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-controle after:content-['']">{p.fornecedor}</Link>

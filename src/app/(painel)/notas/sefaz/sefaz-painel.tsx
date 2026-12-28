@@ -110,7 +110,7 @@ export function SefazPainel({ temCert, certNome, cnpjInicial, ufInicial, validad
           <h2 id="titulo-certificado" className={TITULO}>Certificado A1</h2>
           <p className="mb-4 mt-1 text-[15px] text-texto-suave">{temCert ? `Carregado: ${certNome ?? "sim"}. Para trocar, escolha outro arquivo e escreva a senha dele.` : "Escolha o arquivo .pfx do certificado e escreva a senha."}</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Campo rotulo="Arquivo do certificado (.pfx)" className="sm:col-span-2"><input key={vezArquivo} type="file" accept=".pfx,.p12" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} className="campo w-full" /></Campo>
+            <Campo rotulo="Arquivo do certificado (.pfx)" className="sm:col-span-2"><input key={vezArquivo} type="file" accept=".pfx,.p12" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} className="campo w-full !py-2.5" /></Campo>
             <Campo rotulo="Senha do certificado"><input type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder={temCert ? "Guardada" : ""} className="campo w-full" /></Campo>
             <Campo rotulo="Vence em"><input type="date" value={validade} onChange={(e) => setValidade(e.target.value)} className="campo w-full" /></Campo>
             <Campo rotulo="CNPJ da empresa"><input inputMode="numeric" value={cnpj} onChange={(e) => setCnpj(e.target.value)} className="campo w-full" /></Campo>
