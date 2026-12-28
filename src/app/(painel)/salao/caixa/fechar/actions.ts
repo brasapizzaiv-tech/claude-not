@@ -5,6 +5,7 @@
 // não recebe valor nenhum antes disso; quem devolve é a contarGaveta.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resultadoDaContagem, somarMovimento, type MovDoCaixa } from "@/lib/caixa-fechamento";
+import { ehFormaDinheiro } from "@/lib/formas-pagamento-server";
 import { contagemValida, valorDe, type Quantidades } from "@/lib/cofre";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { registrarErro } from "@/lib/saude";
@@ -25,7 +26,7 @@ async function lerCaixa(db: SupabaseClient, caixaId: string) {
     db.from("pdv_caixa_mov").select("tipo, forma_pagamento, valor, recebe_fiado").eq("caixa_id", caixaId),
   ]);
   if (e1 || e2 || !caixa) return null;
-  return { aberto: caixa.status === "aberto", saldoInicial: Number(caixa.saldo_inicial), mov: somarMovimento((movs as MovDoCaixa[]) ?? [], Number(caixa.saldo_inicial)) };
+  return { aberto: caixa.status === "aberto", saldoInicial: Number(caixa.saldo_inicial), mov: somarMovimento((movs as MovDoCaixa[]) ?? [], Number(caixa.saldo_inicial), await ehFormaDinheiro()) };
 }
 
 async function lerContagens(db: SupabaseClient, caixaId: string): Promise<ContagemFeita[] | null> {

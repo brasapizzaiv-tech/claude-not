@@ -1,10 +1,14 @@
 // Contas do fechamento do caixa, num lugar só: o Fechamento Z (servidor), a
 // contagem às cegas e o "Mostrar as vendas" usam as mesmas somas.
+import { tipoPeloNome } from "./formas-pagamento";
+
 export type MovDoCaixa = { tipo: string; forma_pagamento: string | null; valor: number | string; recebe_fiado?: boolean | null };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export function somarMovimento(movs: MovDoCaixa[], saldoInicial: number) {
+/** `ehDinheiro`: a forma vai pra gaveta? Quem tem o cadastro passa pelo TIPO
+ *  (a forma pode ter sido renomeada); sem ele, vale o nome. */
+export function somarMovimento(movs: MovDoCaixa[], saldoInicial: number, ehDinheiro: (forma: string) => boolean = (f) => tipoPeloNome(f) === "dinheiro") {
   const vendasPorForma: Record<string, number> = {};
   // Cortesia e vale-presente fecham conta sem dinheiro: aparecem à parte e não somam.
   const semDinheiro: Record<string, number> = {};
@@ -25,7 +29,7 @@ export function somarMovimento(movs: MovDoCaixa[], saldoInicial: number) {
       semDinheiro[f] = (semDinheiro[f] || 0) + v;
     }
   }
-  const vendasDinheiro = vendasPorForma["Dinheiro"] || 0;
+  const vendasDinheiro = Object.entries(vendasPorForma).reduce((s, [f, v]) => s + (ehDinheiro(f) ? v : 0), 0);
   return {
     vendasPorForma,
     semDinheiro,

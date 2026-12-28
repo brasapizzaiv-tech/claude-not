@@ -12,7 +12,7 @@ import { lerNotaDinheiro } from "@/lib/caixa-novo";
 import { aplicarParte, DIVIDIR_MAX, faltasDaComanda, r2, servicoCobrado } from "@/lib/comanda-parte";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { conferirFormasEspeciais, lancarFormasEspeciais } from "@/lib/pagamento-especial";
-import { formasParaTipo } from "@/lib/formas-pagamento-server";
+import { ehFormaDinheiro, formasParaTipo } from "@/lib/formas-pagamento-server";
 import { sessaoGarcom } from "@/lib/garcom-auth";
 import { dbGarcomOuUsuario } from "@/lib/garcom-auth";
 import { fecharTefNoBanco, PREFIXO_SEM_CONTA, transacaoSemConta } from "@/lib/tef-venda-server";
@@ -1170,7 +1170,8 @@ export async function buscarClientesCaixa(termo: string) {
   const achados = (data as { id: string; nome: string; cpf_cnpj: string | null; limite_credito: number | null }[]) ?? [];
   if (achados.length === 0) return [];
   // Saldo em aberto só dos que apareceram (pra avisar do limite no pagamento).
-  const saldo = await saldosFiado(supabase, achados.map((c) => c.id));
+  // Não leu o saldo: o cliente aparece do mesmo jeito (o limite é conferido de novo ao receber).
+  const saldo = await saldosFiado(supabase, achados.map((c) => c.id)).catch(() => new Map<string, number>());
   return achados.map((c) => ({
     id: c.id,
     nome: c.nome,
@@ -2317,7 +2318,7 @@ export async function fecharCaixaZ(caixaId: string, dinheiroContado: number, obs
   if (erroMovs) return { ok: false as const, mensagem: NAO_LI };
 
   const saldoInicial = Number(caixa.saldo_inicial);
-  const { vendasPorForma, suprimentos, sangrias, recebidoFiado, totalVendas, esperado } = somarMovimento(movs ?? [], saldoInicial);
+  const { vendasPorForma, suprimentos, sangrias, recebidoFiado, totalVendas, esperado } = somarMovimento(movs ?? [], saldoInicial, await ehFormaDinheiro());
   const notasDoResumo = notasContadas && Object.keys(notasContadas).length > 0 ? notasContadas : null;
   const contado = Math.round((notasDoResumo ? valorDe(notasDoResumo) : dinheiroContado) * 100) / 100;
   const quebra = Math.round((contado - esperado) * 100) / 100;

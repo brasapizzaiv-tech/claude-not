@@ -16,7 +16,7 @@ import { lerNotaDinheiro } from "@/lib/caixa-novo";
 import { lerConvenios } from "@/lib/convenios";
 import { NotasPendentes, type Pendente } from "./notas-pendentes";
 import { pixConfigurado } from "@/lib/pix";
-import { listarFormas } from "@/lib/formas-pagamento-server";
+import { ehFormaDinheiro, listarFormas } from "@/lib/formas-pagamento-server";
 import { FORMAS_FIXAS_VENDA } from "@/lib/formas-pagamento";
 import { NfceAutoToggle } from "@/components/nfce-auto-toggle";
 import { lerNfceAuto } from "../fiscal-actions";
@@ -266,7 +266,8 @@ export default async function CaixaPage({
     }
   }
   const totalVendas = [...vendasPorForma.values()].reduce((s, v) => s + v, 0);
-  const vendasDinheiro = vendasPorForma.get("Dinheiro") || 0;
+  const ehDinheiro = await ehFormaDinheiro();
+  const vendasDinheiro = [...vendasPorForma].reduce((s, [f, v]) => s + (ehDinheiro(f) ? v : 0), 0);
   const dinheiroEmCaixa = saldoInicial + vendasDinheiro + suprimentos - sangrias;
 
   const abertoHora = new Date(caixa.aberto_em).toLocaleTimeString("pt-BR", {

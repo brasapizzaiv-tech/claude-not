@@ -4,7 +4,7 @@
 import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { empresaAtualId } from "@/lib/empresa";
-import { FORMAS_PADRAO, type FormaOpcao, type FormaPagamento } from "./formas-pagamento";
+import { FORMAS_PADRAO, tipoDe, type FormaOpcao, type FormaPagamento } from "./formas-pagamento";
 
 export type CanalForma = keyof typeof FORMAS_PADRAO;
 
@@ -43,6 +43,12 @@ export async function listarFormas(canal: CanalForma): Promise<FormaOpcao[]> {
       ...(canal === "app" && f.nome_app ? { label: f.nome_app } : {}),
       ...(f.pede_codigo?.trim() ? { pedeCodigo: f.pede_codigo.trim() } : {}),
     }));
+}
+
+/** Diz se uma forma é dinheiro (vai pra gaveta), pelo tipo do cadastro. */
+export async function ehFormaDinheiro(): Promise<(forma: string) => boolean> {
+  const formas = await formasParaTipo();
+  return (forma) => tipoDe(forma, formas) === "dinheiro";
 }
 
 /** Nome + tipo de tudo que está cadastrado (pra achar o tipo de um pagamento

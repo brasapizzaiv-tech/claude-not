@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resultadoDaContagem, somarMovimento, turnoDoCaixa } from "../src/lib/caixa-fechamento.ts";
+import { registerHooks } from "node:module";
+
+// Os arquivos do sistema importam sem ".ts"; o node direto precisa da extensão.
+registerHooks({ resolve: (s, c, n) => n(/^\.\/[\w-]+$/.test(s) ? `${s}.ts` : s, c) });
+const { resultadoDaContagem, somarMovimento, turnoDoCaixa } = await import("../src/lib/caixa-fechamento.ts");
 
 const mov = (tipo, forma_pagamento, valor, recebe_fiado = false) => ({ tipo, forma_pagamento, valor, recebe_fiado });
 
@@ -13,6 +17,15 @@ test("esperado = troco inicial + vendas em dinheiro + entradas − sangrias", ()
   assert.equal(r.totalVendas, 235.3);
   assert.deepEqual(r.semDinheiro, { Cortesia: 60, "Vale-presente": 20 });
   assert.equal(r.vendasPorForma.Outros, 5);
+});
+
+test("forma de dinheiro renomeada continua contando na gaveta", () => {
+  const movs = [mov("venda", "Espécie", 100), mov("venda", "Dinheiro", 20), mov("venda", "Pix", 7)];
+  assert.equal(somarMovimento(movs, 50).esperado, 70); // sem o cadastro, só o nome
+  const r = somarMovimento(movs, 50, (f) => f === "Espécie" || f === "Dinheiro");
+  assert.equal(r.esperado, 170);
+  assert.equal(r.vendasDinheiro, 120);
+  assert.equal(r.vendasPorForma["Espécie"], 100);
 });
 
 test("acerto de fiado entra na conferência e aparece à parte", () => {
