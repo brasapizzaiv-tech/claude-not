@@ -1,5 +1,3 @@
-import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { turnoDoCaixa } from "@/lib/caixa-fechamento";
@@ -13,7 +11,6 @@ export const dynamic = "force-dynamic";
 // esperado e as vendas só vêm pelas ações, depois de contar.
 export default async function FecharCaixaPage() {
   await exigirAcesso("/salao");
-  if ((await cookies()).get("caixa_antigo")?.value === "1") redirect("/salao/caixa");
   const db = await createClient();
   const { data: caixa } = await db.from("pdv_caixas").select("id, nome, aberto_em").eq("status", "aberto").order("aberto_em", { ascending: false }).limit(1).maybeSingle();
   if (!caixa) return <FecharCaixa caixa={null} pendencias={null} anteriores={[]} />;

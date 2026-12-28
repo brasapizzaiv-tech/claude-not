@@ -4,17 +4,13 @@ import { createClient } from "@/lib/supabase/server";
 import { servicoAgora } from "../util";
 import { CaixaAcoes } from "./acoes";
 import { categoriasDeSangria, finDaSangria } from "@/lib/sangria-financeiro";
-import { FechamentoZ } from "./fechamento-z";
 import { AbrirCaixaForm } from "./abrir-caixa";
-import { ReceberComandas } from "./receber";
 import { CaixaNovo } from "./novo/caixa-novo";
-import { TrocarCaixa } from "./trocar-caixa";
-import { cookies } from "next/headers";
 import { perfilDaSessao } from "@/lib/sessao";
 import { veTotaisDoCaixa } from "@/lib/caixa-permissao";
 import { lerNotaDinheiro } from "@/lib/caixa-novo";
 import { lerConvenios } from "@/lib/convenios";
-import { NotasPendentes, type Pendente } from "./notas-pendentes";
+import type { Pendente } from "./notas-pendentes";
 import { pixConfigurado } from "@/lib/pix";
 import { ehFormaDinheiro, listarFormas } from "@/lib/formas-pagamento-server";
 import { FORMAS_FIXAS_VENDA } from "@/lib/formas-pagamento";
@@ -49,8 +45,6 @@ export default async function CaixaPage({
   searchParams: Promise<{ abrir?: string }>;
 }) {
   const { abrir } = await searchParams;
-  // Caixa novo é o padrão; o antigo fica por um botão, neste computador (Etapa 3).
-  const antigo = (await cookies()).get("caixa_antigo")?.value === "1";
   const veTotais = veTotaisDoCaixa(await perfilDaSessao());
   const supabase = await createClient();
   const categoriasSangria = await categoriasDeSangria(supabase, undefined, await finDaSangria());
@@ -78,9 +72,8 @@ export default async function CaixaPage({
   }
 
   // ---- Caixa aberto: movimentos + resumo ----
-  // No caixa novo o movimento só sai do servidor pra quem pode ver (contagem às
-  // cegas). O antigo ainda precisa dele no Fechamento Z.
-  const { data: movRows } = antigo || veTotais
+  // O movimento só sai do servidor pra quem pode ver (contagem às cegas).
+  const { data: movRows } = veTotais
     ? await supabase
         .from("pdv_caixa_mov")
         .select("id, tipo, descricao, forma_pagamento, valor, criado_em, recebe_fiado")
@@ -331,102 +324,36 @@ export default async function CaixaPage({
       )}
     </div>
   );
-  const avisoSaude = <AvisoSaude empresaId={await empresaAtualId()} className={antigo ? "mb-4" : ""} sem={["whatsapp", "certificado", "rotina:avisos-manha", "rotina:kern-avisos", "rotina:entrega-limpar", "rotina:whatsapp-disparos", "rotina:delivery-pix", "rotina:delivery-agendados"]} />;
-
-  if (!antigo) {
-    return (
-      <CaixaNovo
-        comandas={comandasReceber}
-        formas={formasPgto}
-        servPercent={servPercent}
-        autoAbrir={abrir}
-        menu={menu}
-        pixAtivo={pixConfigurado()}
-        nfceAuto={nfce.ligado && nfce.producao}
-        notaDinheiro={lerNotaDinheiro(cfg)}
-        colaboradores={colaboradores}
-        convenios={lerConvenios(cfg)}
-        pendentes={pendentes}
-        agoraInicial={agoraMs()}
-        resumo={veTotais ? resumo : undefined}
-        aviso={avisoSaude}
-        titulo={
-          <h1 className="flex flex-wrap items-center gap-3 titulo-pagina">
-            Caixa <span className="pilula pilula-ok">aberto às {abertoHora.replace(":", "h")}</span>
-          </h1>
-        }
-        botoes={
-          <>
-            <TrocarCaixa antigo={false} />
-            <NfceAutoToggle ligado={nfce.ligado} producao={nfce.producao} rotulo="Nota automática" />
-            <CaixaAcoes caixaId={caixa.id} categorias={categoriasSangria} rotulo="Entrada ou saída" />
-            <Link href="/salao/caixa/fechar" className="btn-grafite !min-h-[46px]"><Icone nome="cadeado" tamanho={15} /> Fechar caixa</Link>
-          </>
-        }
-      />
-    );
-  }
+  const avisoSaude = <AvisoSaude empresaId={await empresaAtualId()} sem={["whatsapp", "certificado", "rotina:avisos-manha", "rotina:kern-avisos", "rotina:entrega-limpar", "rotina:whatsapp-disparos", "rotina:delivery-pix", "rotina:delivery-agendados"]} />;
 
   return (
-    <div className="pagina">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="rotulo"><Link href="/salao" className="link">Salão</Link> · caixa {caixa.nome}</p>
-          <h1 className="mt-1 flex flex-wrap items-center gap-3 titulo-pagina">
-            Frente de caixa <span className="pilula pilula-ok">aberto às {abertoHora.replace(":", "h")}</span>
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-start gap-2">
-          <TrocarCaixa antigo />
-          <NfceAutoToggle ligado={nfce.ligado} producao={nfce.producao} />
-          {/* Pix, Fiado, Vales, Movimentações, Fechamentos e Cartões saíram
-              daqui: estão nas abas do Caixa, no topo (29/11/2026). */}
-          <CaixaAcoes caixaId={caixa.id} categorias={categoriasSangria} />
-          <FechamentoZ
-            caixaId={caixa.id}
-            nome={caixa.nome}
-            abertoHora={abertoHora}
-            saldoInicial={saldoInicial}
-            vendasPorForma={[...vendasPorForma.entries()]}
-            suprimentos={suprimentos}
-            sangrias={sangrias}
-            totalVendas={totalVendas}
-            semDinheiro={[...semDinheiro.entries()]}
-            esperado={dinheiroEmCaixa}
-          />
-        </div>
-      </div>
-
-      {avisoSaude}
-
-      <NotasPendentes lista={pendentes} agoraInicial={agoraMs()} />
-
-      {/* Frente: receber comandas (buscar, somar várias, pagar) */}
-      <div className="mb-4">
-        <ReceberComandas
-          comandas={comandasReceber}
-          formas={formasPgto}
-          servPercent={servPercent}
-          autoAbrir={abrir}
-          menu={menu}
-          pixAtivo={pixConfigurado()}
-          nfceAuto={nfce.ligado && nfce.producao}
-          colaboradores={colaboradores}
-          convenios={lerConvenios(cfg)}
-        />
-      </div>
-
-      {/* Resumo: fica fechado pra tela do caixa respirar. Só dono e Financeiro. */}
-      {veTotais && <details className="mt-2 rounded-cartao bg-painel-cartao">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 p-4">
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-texto"><Icone nome="grafico" tamanho={15} /> Resumo do caixa</span>
-          {/* Sem valores à mostra: a tela do caixa é virada pro cliente na hora
-              do Pix, e o movimento do dia não é da conta de quem está pagando. */}
-          <span className="text-xs text-texto-fraco">toque para ver os valores</span>
-        </summary>
-        <div className="border-t border-borda p-4">{resumo}</div>
-      </details>}
-
-    </div>
+    <CaixaNovo
+      comandas={comandasReceber}
+      formas={formasPgto}
+      servPercent={servPercent}
+      autoAbrir={abrir}
+      menu={menu}
+      pixAtivo={pixConfigurado()}
+      nfceAuto={nfce.ligado && nfce.producao}
+      notaDinheiro={lerNotaDinheiro(cfg)}
+      colaboradores={colaboradores}
+      convenios={lerConvenios(cfg)}
+      pendentes={pendentes}
+      agoraInicial={agoraMs()}
+      resumo={veTotais ? resumo : undefined}
+      aviso={avisoSaude}
+      titulo={
+        <h1 className="flex flex-wrap items-center gap-3 titulo-pagina">
+          Caixa <span className="pilula pilula-ok">aberto às {abertoHora.replace(":", "h")}</span>
+        </h1>
+      }
+      botoes={
+        <>
+          <NfceAutoToggle ligado={nfce.ligado} producao={nfce.producao} rotulo="Nota automática" />
+          <CaixaAcoes caixaId={caixa.id} categorias={categoriasSangria} rotulo="Entrada ou saída" />
+          <Link href="/salao/caixa/fechar" className="btn-grafite !min-h-[46px]"><Icone nome="cadeado" tamanho={15} /> Fechar caixa</Link>
+        </>
+      }
+    />
   );
 }

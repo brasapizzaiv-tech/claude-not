@@ -78,8 +78,8 @@ paleta inteira gira pro tom dela; com o laranja do Brasa sai exatamente:
   marcado. Barra que acompanha a rolagem precisa dela: o overflow do `<main>`
   prende o `sticky` comum.
 - **Pagamento** é uma lógica só (`usar-pagamento.ts`, `usar-forma.ts` em
-  `components/caixa`). Caixa e PDV mostram com `<ColunaPagamento>`; Delivery e
-  caixa antigo ainda com `<TelaPagamento>`. Mudou a regra, confira as quatro.
+  `components/caixa`). Caixa e PDV mostram com `<ColunaPagamento>`; o
+  Delivery ainda com `<TelaPagamento>`. Mudou a regra, confira as três.
 - **Tela de uso rápido** (caixa, balcão, comanda, garçom, cozinha): o que se repete
   num toque e à vista; o raro em "Mais opções"; toque que não tem volta ganha
   "Desfazer" em vez de pergunta antes.

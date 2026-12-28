@@ -71,7 +71,9 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
       </div>
     );
   }
-  // Caixa ainda aberto: o total só pro dono e pro Financeiro (a gaveta é contada às cegas).
+  // Caixa ainda aberto: os totais e o valor de cada venda só pro dono e pro
+  // Financeiro (a gaveta é contada às cegas). Entrada e saída continuam com o
+  // valor: quem lançou precisa conferir, e sem as vendas não dá pra somar.
   const veTotais = !!caixa.fechado_em || veTotaisDoCaixa(await perfilDaSessao());
   const anteriores = caixas.filter((c) => c.id !== caixa.id);
   const diaBR = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
@@ -106,7 +108,7 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
             {caixa.fechado_em ? <> e <b>fechado</b> às {hora(caixa.fechado_em)}</> : null} · {movs.length} lançamento(s)
           </p>
         </div>
-        {!veTotais && <p className="text-sm text-texto-suave">Os totais aparecem depois que o caixa fechar.</p>}
+        {!veTotais && <p className="max-w-md text-sm text-texto-suave">Os totais e o valor das vendas aparecem depois que o caixa fechar. Para conferir uma venda, toque em Ver pagamento.</p>}
         {veTotais && <div className="flex flex-wrap gap-4 text-sm">
           <span className="text-texto-suave">Vendas <b className="text-ok-texto">{brl(vendas)}</b></span>
           <span className="text-texto-suave">Suprimentos <b className="text-info-texto">{brl(suprimentos)}</b></span>
@@ -148,9 +150,11 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
                 </td>
                 <td className="px-4 py-2 text-texto-suave">{m.forma_pagamento || "—"}</td>
                 <td className="px-4 py-2 text-texto-fraco">{hora(m.criado_em)}</td>
-                <td className={`px-4 py-2 text-right font-medium ${cor(m.tipo)}`}>
-                  {sinal(m.tipo, Number(m.valor))} {brl(Math.abs(Number(m.valor)))}
-                </td>
+                {m.tipo === "venda" && !veTotais
+                  ? <td className="px-4 py-2 text-right text-texto-suave">depois de fechar</td>
+                  : <td className={`px-4 py-2 text-right font-medium ${cor(m.tipo)}`}>
+                      {sinal(m.tipo, Number(m.valor))} {brl(Math.abs(Number(m.valor)))}
+                    </td>}
               </tr>
             ))}
             {veTotais && <tr className="">

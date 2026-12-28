@@ -2,26 +2,22 @@
 
 // A CONTA do caixa do salão: comandas escolhidas, linhas de consumo, produtos
 // avulsos, parte da conta, serviço, cliente, cortesia, dividir e excluir item, e
-// a gravação do recebimento. Sem visual (Etapa 3 da atualização, 25/12/2026):
-// saiu de receber.tsx sem mudar regra. Usam: o caixa antigo (receber.tsx) e o
-// caixa novo (pasta novo/). Mexer na conta é aqui, uma vez só.
+// a gravação do recebimento. Sem visual: quem desenha é a pasta novo/. O caixa
+// antigo (receber.tsx) saiu em 27/12/2026.
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { dinheiroOuZero } from "@/lib/dinheiro";
 import { DIVIDIR_MAX } from "@/lib/comanda-parte";
 import { avisar, confirmar as perguntarSeOk, perguntar } from "@/components/dialogo";
 import { pagarSelecao, virarLivreComanda, removerItemCaixa, dividirItemCaixa, separarItemCaixa, buscarClientesCaixa } from "../actions";
-import { emiteNotaAuto, tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
+import type { FormaOpcao } from "@/lib/formas-pagamento";
 import type { DadosPagamento, RespostaReceber } from "@/components/caixa/usar-pagamento";
 import type { ParteEscolhida } from "./pagar-parte";
 import { emitirNotaPendenteAgora } from "./pendentes-actions";
 import { emitirNfceComandas, imprimirNfce } from "../fiscal-actions";
 import { ehEmDobro } from "@/lib/item-em-dobro";
-import { juntarIguais } from "@/lib/itens-iguais";
 
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const num = dinheiroOuZero;
 
 export type ItemComanda = {
   id: string;
@@ -93,15 +89,12 @@ export async function emitirNotaDoRecebimento(u: RecebimentoFeito, documento: st
   return { ok: true, mensagem: `✓ Nota ${r.numero ?? ""} emitida${como}.` };
 }
 
-export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu = [], nfceAuto = false, tudoEntra = false }: {
+export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu = [] }: {
   comandas: Comanda[];
   formas: FormaOpcao[];
   servPercent: number;
   autoAbrir?: string;
   menu?: ItemMenu[];
-  nfceAuto?: boolean;
-  /** Caixa novo: escolheu a comanda, tudo o que falta já está no pagamento. */
-  tudoEntra?: boolean;
 }) {
   const router = useRouter();
   const fator = 1 + servPercent / 100;
@@ -129,9 +122,9 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
     return true;
   }
   const [carrinho, setCarrinho] = useState<Set<string>>(new Set());
-  // Caixa novo: tudo o que falta já entra no pagamento, e a pessoa só escolhe
-  // item por item quando quer. No caixa antigo é sempre item por item.
-  const [soEscolhidos, setSoEscolhidos] = useState(!tudoEntra);
+  // Tudo o que falta já entra no pagamento; a pessoa só escolhe item por item
+  // quando quer.
+  const [soEscolhidos, setSoEscolhidos] = useState(false);
   // Excluir um item da comanda direto do caixa (pede o motivo, como na
   // exclusão de comanda). Some da lista na hora; o servidor confirma no refresh.
   const [excluidos, setExcluidos] = useState<Set<string>>(new Set());
@@ -225,28 +218,13 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
       router.refresh();
     });
   }
-  // Os pagamentos lançados moram na tela de pagamento (a mesma do delivery e do
-  // PDV); aqui só interessa quantos são e se tem pinpad no meio.
+  // Os pagamentos lançados moram em usar-cobranca; aqui só interessa quantos são
+  // e se tem pinpad no meio.
   const [infoPagos, setInfoPagos] = useState({ qtd: 0, pinpad: false });
   const [extras, setExtras] = useState<Extra[]>([]);
-  const [novoProd, setNovoProd] = useState("");
-  const [novoQtd, setNovoQtd] = useState("1");
   const [clienteSel, setClienteSel] = useState<ClienteMini | null>(null);
   const [buscaCli, setBuscaCli] = useState("");
-  const [abrirCli, setAbrirCli] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [pagas, setPagas] = useState<{ id: string; numero: number }[]>([]);
-  const [autoIds, setAutoIds] = useState<string[]>([]);
-  const [autoNaFila, setAutoNaFila] = useState(false);
-  // A tela do caixa tem três momentos: montar a conta, receber (tela cheia) e
-  // perguntar da nota. Separar assim tira o excesso de informação de uma tela só.
-  const [etapa, setEtapa] = useState<"conta" | "pagamento" | "nota">("conta");
-  const [pendenteId, setPendenteId] = useState<string | null>(null);
-  // Recebimento que acabou de entrar: a nota dele é só do que ele pagou.
-  const [recebimentoId, setRecebimentoId] = useState<string | null>(null);
-  const [docNota, setDocNota] = useState("");
-  const [notaMsg, setNotaMsg] = useState<string | null>(null);
-  const [notaProc, setNotaProc] = useState(false);
   const [recibo, setRecibo] = useState<{
     itens: { numero: number; total: number }[];
     subtotal: number;
@@ -263,34 +241,10 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
   const [cobrarServico, setCobrarServico] = useState(true);
   // "Pagar parte": um valor (por pessoas ou digitado) no lugar dos itens.
   const [parte, setParte] = useState<ParteEscolhida | null>(null);
-  const [parteAberta, setParteAberta] = useState(false);
 
   // Comandas escolhidas no topo.
   const selComandas = comandas.filter((c) => sel.has(c.id));
   const contaTexto = selComandas.length > 0 ? `Comanda${selComandas.length > 1 ? "s" : ""} ${selComandas.map((c) => `#${c.numero}`).join(", ")}` : "";
-
-  // Sugestões para adicionar comandas (as abertas ainda não escolhidas).
-  // O número EXATO vem primeiro: digitando "1" com trezentas comandas da
-  // balança abertas, a #1 ficava atrás de 321, 320, 319... e nunca aparecia
-  // nas 8 sugestões (07/10/2026, comandas 1 e 2 "sumidas" do caixa).
-  const sugestoes = useMemo(() => {
-    const q = busca.trim().toLowerCase();
-    const peso = (c: Comanda) => {
-      if (!q) return 0;
-      const n = String(c.numero);
-      if (n === q) return 0;
-      if (n.startsWith(q)) return 1;
-      if (c.mesa.toLowerCase().includes(q)) return 2;
-      return 3;
-    };
-    return comandas
-      .filter((c) => !sel.has(c.id))
-      .filter((c) => !q || String(c.numero).includes(q) || c.mesa.toLowerCase().includes(q))
-      .map((c) => ({ c, p: peso(c) }))
-      .sort((a, b) => a.p - b.p)
-      .map((x) => x.c)
-      .slice(0, 8);
-  }, [comandas, sel, busca]);
 
   // Linhas de consumo (o que falta pagar) das comandas escolhidas.
   const linhas: Linha[] = useMemo(() => {
@@ -338,9 +292,6 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
   }, [selComandas, fator, excluidos]);
 
   const linhasCarrinho = parte ? [] : soEscolhidos ? linhas.filter((l) => carrinho.has(l.key)) : linhas;
-  // No resumo, item igual soma numa linha só (17 cervejas de várias comandas =
-  // "17× Cerveja"). Só na tela: o pagamento segue por linha de cada comanda.
-  const gruposCarrinho = juntarIguais(linhasCarrinho);
   // Item "em dobro" (chopp, 27/11/2026): o garçom lança 1 copo por vez pela
   // metade do preço do par. Número ímpar = o copo sozinho paga inteiro: o caixa
   // lança mais 1 e a conta fecha certa.
@@ -373,7 +324,6 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
   const subtotalBruto = parte ? parte.valor : cobrarServico ? comServCarrinho : baseCarrinho;
   // Consumo (o que falta nas comandas escolhidas), separado do serviço.
   const faltaSem = Math.round(linhas.reduce((s, l) => s + l.valorSem, 0) * 100) / 100;
-  const faltaCom = Math.round(linhas.reduce((s, l) => s + l.valor, 0) * 100) / 100;
   const temAlgo = linhasCarrinho.length > 0 || extras.length > 0 || !!parte;
   // Pra janela "Pagar parte": preço de tudo, dinheiro que já entrou e o que falta.
   const totalBaseSel = Math.round(selComandas.reduce((a, c) => a + c.buffet + c.itens.reduce((b, i) => b + i.qtd * i.preco, 0), 0) * 100) / 100;
@@ -411,14 +361,6 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
         ...linhasCarrinho.map((l) => ({ key: l.key, nome: `${l.nome.split("\n")[0].trim()} · #${l.numero}`, preco: l.preco })),
         ...extras.map((e) => ({ key: `extra|${e.uid}`, nome: e.nome, preco: e.preco })),
       ].filter((i) => i.preco > 0);
-  const linhasResumo = parte
-    ? servPercent > 0
-      ? [{ rotulo: parte.comServico ? `Parte da conta · serviço (${servPercent}%) incluso` : "Parte da conta · sem o serviço", valor: parte.comServico ? servicoParte : null }]
-      : []
-    : servPercent > 0 && servicoCarrinho > 0.005
-      ? [{ rotulo: cobrarServico ? `Serviço (${servPercent}%) incluso` : `Sem o serviço (${servPercent}%)`, valor: servicoCarrinho, riscado: !cobrarServico }]
-      : [];
-
   // Busca no servidor enquanto digita (espera 300 ms pra não chamar a cada
   // tecla). A lista inteira não vem mais junto com a página.
   const [cliFiltrados, setCliFiltrados] = useState<ClienteMini[]>([]);
@@ -455,13 +397,6 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
     ]);
     setMsg(null);
   }
-  function addExtra() {
-    const p = menu.find((m) => m.id === novoProd);
-    if (!p) return;
-    lancarAvulso(p, num(novoQtd));
-    setNovoProd("");
-    setNovoQtd("1");
-  }
   function tirarExtra(uid: string) {
     setExtras((s) => s.filter((e) => e.uid !== uid));
   }
@@ -495,23 +430,6 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
       for (const k of n) if (k.startsWith(id + "|")) n.delete(k);
       return n;
     });
-  }
-  function mover(key: string) {
-    setParte(null);
-    setCarrinho((c) => new Set(c).add(key));
-    setMsg(null);
-  }
-  function tirar(keys: string[]) {
-    setCarrinho((c) => {
-      const n = new Set(c);
-      for (const k of keys) n.delete(k);
-      return n;
-    });
-  }
-  function pagarTudo() {
-    setParte(null);
-    setCarrinho(new Set(linhas.map((l) => l.key)));
-    setMsg(null);
   }
   function limparCarrinho() {
     setCarrinho(new Set());
@@ -577,7 +495,7 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
     return { ok: true, tefRegistros: r.tefRegistros };
   }
 
-  // Venda gravada: recibo, pergunta da nota e limpa a conta.
+  // Venda gravada: recibo e limpa a conta.
   function contaRecebida(dados: DadosPagamento): RecebimentoFeito | null {
     const u = ultimoRef.current;
     if (!u) return null;
@@ -595,61 +513,20 @@ export function useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu =
     });
     setCobrarServico(true);
     setParte(null);
-    setPagas([...u.porComanda.entries()].map(([id, t]) => ({ id, numero: t.numero })));
-    // Pix/cartão/vale com o interruptor ligado entram na FILA da nota
-    // automática (aparece no topo do caixa com o tempo pra digitar o CPF),
-    // então aqui não pedimos nada. A caixinha manual continua pro dinheiro.
-    setAutoNaFila(nfceAuto && dados.pagamentos.some((p) => emiteNotaAuto(tipoDe(p.forma, formas))));
-    setAutoIds([]);
     setCarrinho(new Set());
     setExtras([]);
     setClienteSel(null);
-    setPendenteId(u.pendenteId);
-    setRecebimentoId(u.recebimentoId);
-    setDocNota("");
-    setNotaMsg(null);
     setMsg(null);
-    setEtapa("nota");
     router.refresh();
     return { pendenteId: u.pendenteId, recebimentoId: u.recebimentoId, comandas: [...u.porComanda.entries()].map(([id, t]) => ({ id, numero: t.numero })) };
   }
 
-  // ---------- etapa da nota (logo depois de receber) ----------
-  function emitirNota(documento: string, imprimir = true) {
-    if (notaProc) return;
-    setNotaProc(true);
-    setNotaMsg("Emitindo…");
-    start(async () => {
-      try {
-        const r = await emitirNotaDoRecebimento({ pendenteId, recebimentoId, comandas: pagas }, documento, imprimir);
-        setNotaMsg(r.mensagem);
-        if (r.ok) setTimeout(fecharNota, 1800);
-      } catch {
-        setNotaMsg("Sem conexão. Confira em Notas fiscais.");
-      } finally {
-        setNotaProc(false);
-      }
-    });
-  }
-  function fecharNota() {
-    setEtapa("conta");
-    setPendenteId(null);
-    setDocNota("");
-    setNotaMsg(null);
-    setNotaProc(false);
-    router.refresh();
-  }
-
   return {
-    router, fator, proc, sel, setSel, busca, setBusca, tratarLeitura, carrinho, setCarrinho, soEscolhidos, setSoEscolhidos, excluidos, setExcluidos,
-    dividirItem, cortesiaItem, excluirItem, infoPagos, setInfoPagos, extras, setExtras, novoProd, setNovoProd, novoQtd, setNovoQtd, clienteSel,
-    setClienteSel, buscaCli, setBuscaCli, abrirCli, setAbrirCli, msg, setMsg, pagas, setPagas, autoIds, setAutoIds, autoNaFila, setAutoNaFila, etapa,
-    setEtapa, pendenteId, setPendenteId, recebimentoId, setRecebimentoId, docNota, setDocNota, notaMsg, setNotaMsg, notaProc, setNotaProc, recibo,
-    setRecibo, cobrarServico, setCobrarServico, parte, setParte, parteAberta, setParteAberta, selComandas, contaTexto, sugestoes, linhas,
-    linhasCarrinho, gruposCarrinho, dobroImpar, completarDobro, baseCarrinho, comServCarrinho, servicoCarrinho, servicoParte, subtotalBruto, faltaSem,
-    faltaCom, temAlgo, totalBaseSel, pagoDinheiroSel, servFrac, consumoBase, pixDescricao, fiadoCli, itensFuncionario, linhasResumo, cliFiltrados,
-    setCliFiltrados, buscandoCli, setBuscandoCli, addExtra, lancarAvulso, tirarExtra, addComanda, virarLivre, removeComanda, mover, tirar, pagarTudo,
-    limparCarrinho, receberConta, contaRecebida, emitirNota, fecharNota,
+    router, proc, sel, setSel, busca, setBusca, tratarLeitura, carrinho, setCarrinho, soEscolhidos, setSoEscolhidos, dividirItem, cortesiaItem,
+    excluirItem, setInfoPagos, extras, setExtras, clienteSel, setClienteSel, buscaCli, setBuscaCli, msg, setMsg, recibo, cobrarServico,
+    setCobrarServico, parte, setParte, selComandas, contaTexto, linhas, linhasCarrinho, dobroImpar, completarDobro, baseCarrinho, servicoCarrinho,
+    servicoParte, subtotalBruto, faltaSem, temAlgo, totalBaseSel, pagoDinheiroSel, servFrac, consumoBase, pixDescricao, fiadoCli, itensFuncionario,
+    cliFiltrados, buscandoCli, lancarAvulso, tirarExtra, addComanda, virarLivre, removeComanda, limparCarrinho, receberConta, contaRecebida,
   };
 }
 export type ContaDoCaixa = ReturnType<typeof useContaCaixa>;

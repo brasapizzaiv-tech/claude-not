@@ -3,7 +3,7 @@
 // Lançar UMA forma de pagamento: valor, troco, bandeira, pinpad, vale-presente,
 // funcionário, observação e as conferências de cada uma. Sem visual (Etapa 3 da
 // atualização, 25/12/2026): saiu de pagamentos.tsx sem mudar regra. Quem desenha
-// é o PainelPagamentos (PDV, Delivery e caixa antigo) e o caixa novo do salão.
+// é o PainelPagamentos (Delivery) e a ColunaPagamento (caixa do salão e PDV).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dinheiroOuZero } from "@/lib/dinheiro";
 import { motivoRecusa, tefConfirmar, tefDisponivel, tefPix, tefVenda, type ModalidadeDebito, type TefDados, type TefStatus } from "@/lib/tef-client";

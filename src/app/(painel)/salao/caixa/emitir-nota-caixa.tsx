@@ -12,12 +12,15 @@ export function EmitirNotaCaixa({
   autoIds = [],
   juntas = false,
   recebimentoId = null,
+  aoEmitir,
 }: {
   comandas: { id: string; numero: number }[];
   autoIds?: string[];
   juntas?: boolean;
   /** Nota só do que este recebimento pagou (caixa do salão, migration 0297). */
   recebimentoId?: string | null;
+  /** A nota foi autorizada. */
+  aoEmitir?: (mensagem: string) => void;
 }) {
   const [proc, start] = useTransition();
   const [cpf, setCpf] = useState<Record<string, string>>({});
@@ -52,6 +55,7 @@ export function EmitirNotaCaixa({
           ...s,
           [g.key]: { ok: r.ok, msg: r.ok ? `✓ NFC-e ${r.numero ?? ""} autorizada` : r.mensagem || "não autorizou", url: r.urlDanfe, nfceId: "id" in r ? (r.id as string | undefined) : undefined },
         }));
+        if (r.ok) aoEmitir?.(`Nota ${r.numero ?? ""} emitida.`);
       } catch {
         setRes((s) => ({ ...s, [g.key]: { ok: false, msg: "Sem conexão. Confira em Notas fiscais antes de tentar de novo." } }));
       }

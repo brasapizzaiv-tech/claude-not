@@ -2181,17 +2181,6 @@ export async function sangria(formData: FormData) {
   return { ok: true as const, aviso };
 }
 
-export async function fecharCaixa(formData: FormData) {
-  const supabase = await createClient();
-  await exigirAcesso("/salao");
-  const caixaId = formData.get("caixa_id") as string;
-  await supabase
-    .from("pdv_caixas")
-    .update({ status: "fechado", fechado_em: new Date().toISOString() })
-    .eq("id", caixaId);
-  revalidatePath("/salao/caixa");
-}
-
 // Pedidos de delivery do dia do caixa que impedem o fechamento: não
 // cancelados e (não entregues OU entregues sem receber). Encomenda marcada pro
 // turno seguinte não impede: sai em "depois" e é do caixa da noite (17/12/2026).

@@ -20,6 +20,7 @@ import { procurarComandas, type NotaEscolha } from "@/lib/caixa-novo";
 import type { Convenio } from "@/lib/convenios";
 import type { FormaOpcao } from "@/lib/formas-pagamento";
 import { CupomRecibo } from "../cupom-recibo";
+import { EmitirNotaCaixa } from "../emitir-nota-caixa";
 import { NotasPendentes, type Pendente } from "../notas-pendentes";
 import { PagarParte } from "../pagar-parte";
 import { emitirNotaDoRecebimento, useContaCaixa, type Comanda, type ItemMenu, type RecebimentoFeito } from "../usar-conta";
@@ -32,7 +33,7 @@ const temJanela = () => !!document.querySelector('[role="dialog"], [role="alertd
 const telaLarga = () => window.matchMedia("(min-width: 1024px)").matches;
 
 type Passo = "comanda" | "consumo" | "pagamento";
-type Ultimo = { id: number; total: number; troco: number; contas: string; nota: "auto" | "sem" | "emitindo" | "ok"; notaTexto: string; ficouResto: boolean };
+type Ultimo = { id: number; total: number; troco: number; contas: string; nota: "auto" | "sem" | "emitindo" | "ok"; notaTexto: string; ficouResto: boolean; semNota: RecebimentoFeito | null };
 type NotaComProblema = { id: number; contas: string; erro: string; feito: RecebimentoFeito; doc: string; papel: boolean };
 
 export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, menu, pixAtivo, nfceAuto, notaDinheiro, colaboradores, convenios, pendentes, agoraInicial, titulo, botoes, resumo, aviso }: {
@@ -60,7 +61,7 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
   // sozinha, e um item novo no meio mudaria o valor já aprovado no pinpad.
   const [congelada, setCongelada] = useState<Comanda[] | null>(null);
   const comandas = congelada ?? vindas;
-  const conta = useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu, nfceAuto, tudoEntra: true });
+  const conta = useContaCaixa({ comandas, formas, servPercent, autoAbrir, menu });
   const { selComandas, sel, setSel, router } = conta;
 
   const [passo, setPasso] = useState<Passo>(autoAbrir ? "consumo" : "comanda");
@@ -68,6 +69,8 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
   const [juntando, setJuntando] = useState(false);
   const [janela, setJanela] = useState<JanelaDoCaixa | "notas" | "resumo">(null);
   const [ultimo, setUltimo] = useState<Ultimo | null>(null);
+  // Recebeu "Sem nota" e o cliente mudou de ideia: a nota desse recebimento.
+  const [notaDepois, setNotaDepois] = useState<{ id: number; contas: string; feito: RecebimentoFeito } | null>(null);
   const [problemas, setProblemas] = useState<NotaComProblema[]>([]);
   // Acabou de receber: some da lista (ou espera, se ficou resto) até o servidor
   // devolver a comanda atualizada. O valor guardado é o que faltava antes.
@@ -145,7 +148,7 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
     const id = ++contador.current;
     const vaiEmitir = !!feito && (nota === "semcpf" || nota === "cpf");
     const sobrou = Object.entries(marcas).filter(([, m]) => !m.inteira).map(([k]) => k);
-    setUltimo({ id, ficouResto: sobrou.length > 0, total: dados.total, troco: dados.troco, contas, nota: vaiEmitir ? "emitindo" : nota === "auto" ? "auto" : "sem", notaTexto: vaiEmitir ? "Emitindo a nota…" : nota === "auto" ? "A nota sai sozinha em alguns minutos." : "Sem nota." });
+    setUltimo({ id, semNota: nota === "sem" && feito && !feito.pendenteId ? feito : null, ficouResto: sobrou.length > 0, total: dados.total, troco: dados.troco, contas, nota: vaiEmitir ? "emitindo" : nota === "auto" ? "auto" : "sem", notaTexto: vaiEmitir ? "Emitindo a nota…" : nota === "auto" ? "A nota sai sozinha em alguns minutos." : "Sem nota." });
     if (feito && vaiEmitir) void emitir(feito, id, contas, doc, papel);
     setRecebidas((r) => ({ ...r, ...marcas }));
     // Se a lista demorar a voltar do servidor, solta de novo (o servidor recusa receber duas vezes).
@@ -285,11 +288,14 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
   const notasComErro = pendentes.filter((x) => x.status === "erro").length;
   const coluna = (qual: Passo) => `${passo === qual ? "flex" : "hidden"} min-h-0 flex-col lg:flex`;
   const imprimirRecibo = () => { try { window.print(); } catch { /* sem impressora no navegador */ } };
+  const botaoNota = ultimo?.semNota && (
+    <button type="button" onClick={() => setNotaDepois({ id: ultimo.id, contas: ultimo.contas, feito: ultimo.semNota! })} className="btn-foco !min-h-11 !px-3 text-sm"><Icone nome="cupom" tamanho={15} /> Emitir nota</button>
+  );
   const reciboPronto = ultimo && (
     <div role="status" className="w-full rounded-controle bg-painel-foco-texto/10 p-4">
       <p className="flex items-center justify-between gap-3 text-sm"><span>Recebido · {ultimo.contas}</span><span className="font-numero text-lg font-bold">{brl(ultimo.total)}</span></p>
       {ultimo.troco > 0.005 && <p className="mt-2 flex items-baseline justify-between"><span className="text-sm">Troco</span><span className="numero-grande text-[40px] text-[color:var(--painel-foco-ok)]">{brl(ultimo.troco)}</span></p>}
-      <p className="mt-2 text-sm text-painel-foco-suave">{ultimo.notaTexto}</p>
+      <p className="mt-2 flex min-h-11 items-center justify-between gap-2 text-sm text-painel-foco-suave"><span>{ultimo.notaTexto}</span>{botaoNota}</p>
       <button type="button" onClick={imprimirRecibo} className="btn-foco mt-3 w-full text-sm"><Icone nome="cupom" tamanho={15} /> Imprimir recibo (sem valor fiscal)</button>
     </div>
   );
@@ -357,7 +363,7 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
                 <div role="status" className="mb-3 shrink-0 rounded-controle bg-painel-foco-texto/10 px-3 py-2">
                   <p className="flex items-center justify-between gap-3 text-sm"><span>Recebido · {ultimo.contas}</span><span className="font-numero font-bold">{brl(ultimo.total)}</span></p>
                   {ultimo.troco > 0.005 && <p className="flex items-baseline justify-between"><span className="text-sm">Troco</span><span className="numero-grande text-[28px] text-[color:var(--painel-foco-ok)]">{brl(ultimo.troco)}</span></p>}
-                  <p className="flex items-center justify-between gap-2 text-xs text-painel-foco-suave"><span>{ultimo.notaTexto}</span><button type="button" onClick={imprimirRecibo} className="btn-foco !min-h-11 !px-3 text-xs"><Icone nome="cupom" tamanho={14} /> Recibo</button></p>
+                  <p className="flex items-center justify-between gap-2 text-xs text-painel-foco-suave"><span className="min-w-0 flex-1">{ultimo.notaTexto}</span>{botaoNota}<button type="button" onClick={imprimirRecibo} className="btn-foco !min-h-11 !px-3 text-xs"><Icone nome="cupom" tamanho={14} /> Recibo</button></p>
                 </div>
               )}
               <ColunaPagamento
@@ -386,6 +392,12 @@ export function CaixaNovo({ comandas: vindas, formas, servPercent, autoAbrir, me
       {janela === "produto" && <JanelaProduto menu={menu} aoInserir={conta.lancarAvulso} aoFechar={() => setJanela(null)} />}
       {janela === "notas" && pendentes.length > 0 && (
         <QuadroJanela titulo="Notas saindo" largura="g" onFechar={() => setJanela(null)}><NotasPendentes lista={pendentes} agoraInicial={agora} /></QuadroJanela>
+      )}
+      {notaDepois && (
+        <QuadroJanela titulo="Emitir nota" sobre={notaDepois.contas} onFechar={() => setNotaDepois(null)}>
+          <EmitirNotaCaixa comandas={notaDepois.feito.comandas} juntas recebimentoId={notaDepois.feito.recebimentoId}
+            aoEmitir={(texto) => setUltimo((u) => (u?.id === notaDepois.id ? { ...u, nota: "ok", notaTexto: texto, semNota: null } : u))} />
+        </QuadroJanela>
       )}
       {janela === "resumo" && resumo && <QuadroJanela titulo="Resumo do caixa" onFechar={() => setJanela(null)}>{resumo}</QuadroJanela>}
 

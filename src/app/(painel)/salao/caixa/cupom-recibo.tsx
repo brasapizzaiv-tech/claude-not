@@ -1,5 +1,5 @@
 // Recibo do recebimento, sem valor fiscal: só aparece na impressão (térmica).
-// Usado pelo caixa antigo e pelo novo.
+// Usado pelo caixa do salão.
 import type { ContaDoCaixa } from "./usar-conta";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

@@ -1,7 +1,7 @@
 "use client";
 
 // Os pedaços visuais de cada forma de pagamento que aparecem em mais de uma
-// tela: PainelPagamentos (PDV, Delivery e caixa antigo) e o caixa novo do salão.
+// tela: PainelPagamentos (Delivery) e ColunaPagamento (caixa do salão e PDV).
 // Saíram de pagamentos.tsx em 25/12/2026, sem mudar o desenho.
 import { agenteAceitaModalidade, type ModalidadeDebito } from "@/lib/tef-client";
 import { BotaoAcao } from "@/components/enviar";

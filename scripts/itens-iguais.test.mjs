@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { juntarIguais, linhaParaTirar, nomeSemObs } from "../src/lib/itens-iguais.ts";
+import { juntarIguais, nomeSemObs } from "../src/lib/itens-iguais.ts";
 
 let n = 0;
 const l = (numero, nome, qtd, unit, extra = {}) => ({ key: `k${++n}`, numero, tipo: "item", nome, qtd, valorSem: Math.round(qtd * unit * 100) / 100, parcial: false, ...extra });
@@ -48,9 +48,4 @@ test("a soma dos grupos é a soma das linhas", () => {
   const linhas = [l(1, "A", 0.333, 9.99), l(2, "A", 0.334, 9.99), l(2, "A", 1, 9.99), l(3, "B", 3, 7.9)];
   const s = (a) => Math.round(a.reduce((t, x) => t + x.valorSem, 0) * 100) / 100;
   assert.equal(s(juntarIguais(linhas)), s(linhas));
-});
-
-test("tirar um tira a linha de menor quantidade", () => {
-  const g = juntarIguais([l(1, "Chopp", 3, 12), l(2, "Chopp", 1, 12), l(3, "Chopp", 2, 12)]);
-  assert.equal(linhaParaTirar(g[0]).numero, 2);
 });

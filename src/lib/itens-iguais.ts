@@ -53,8 +53,3 @@ export function juntarIguais<L extends LinhaIgualavel>(linhas: L[]): GrupoIgual<
   }
   return [...grupos.values()];
 }
-
-/** Qual linha sai quando a pessoa tira "um" do grupo: a de menor quantidade (a última delas). */
-export function linhaParaTirar<L extends LinhaIgualavel>(g: GrupoIgual<L>): L {
-  return g.linhas.reduce((m, l) => (l.qtd <= m.qtd ? l : m));
-}

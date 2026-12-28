@@ -88,9 +88,7 @@ A tela tem três colunas: comandas abertas, consumo e pagamento. No celular é u
    - **Vale-presente:** digite o código e "Conferir". Vale antigo de papel: "Vale antigo, sem código" e escreva o número no motivo. Vale de item (aparece "vale: 1 rodízio…" no lugar do saldo): digite quanto esse item custa nesta conta. Ele vale uma vez só.
    - **Cortesia:** fecha sem entrar dinheiro; motivo obrigatório.
 4. Em "Nota fiscal", escolha "Sem nota", "Sem CPF" ou "Com CPF" (abre o campo do documento). Com a nota automática ligada, no Pix e no cartão já vem "Automática": sai sozinha em alguns minutos, sem papel. No dinheiro a pessoa precisa escolher; o que vem marcado muda em Cardápio → Configurações, "Nota fiscal no dinheiro".
-5. O botão laranja muda conforme a forma ("Receber R$ …", "Passar no crédito", "Gerar QR do Pix"). Enter faz o mesmo. Depois aparece "Recebido", com o troco e "Imprimir recibo (sem valor fiscal)".
-
-**Caixa antigo:** o botão "Caixa antigo", no alto, volta para a tela de antes só naquele computador. Lá, "Usar o caixa novo" volta para a nova. Nela o caminho é: escolher a comanda, "Pagar tudo" (ou "+" em cada item), "Receber", escolher a forma, "Salvar" e "Finalizar". A tela "Pagamento" com "Finalizar" continua a mesma no PDV balcão e no pedido do delivery.
+5. O botão laranja muda conforme a forma ("Receber R$ …", "Passar no crédito", "Gerar QR do Pix"). Enter faz o mesmo. Depois aparece "Recebido", com o troco e "Imprimir recibo (sem valor fiscal)". Se foi "Sem nota" e o cliente mudou de ideia, toque ali em "Emitir nota".
 
 ### Outras tarefas do caixa
 - *Juntar comandas da mesma pessoa:* com as comandas na mesma conta, "Juntar em uma só" junta tudo na de menor número e pergunta como cobrar o buffet (livre de hoje, somar os pesos ou o valor de uma delas).
@@ -124,7 +122,7 @@ A tela tem três colunas: comandas abertas, consumo e pagamento. No celular é u
 - "Nenhuma impressora marcada pra NFC-e na Central de Impressões": marque uma na Central de impressões.
 
 ### Movimentações (/salao/caixa/movimentos)
-Lista tudo o que entrou e saiu do caixa aberto (ou do último caixa, se nenhum estiver aberto), com totais de vendas, suprimentos e sangrias (com o caixa aberto, só para o dono e o Financeiro), e a lista "Caixas anteriores". Em cada venda, "ver pagamento" abre o "Recebimento": como foi pago (com dados do cartão quando passou no pinpad) e o que tinha em cada comanda, com o link "abrir a comanda →".
+Lista tudo o que entrou e saiu do caixa aberto (ou do último caixa, se nenhum estiver aberto), com totais de vendas, suprimentos e sangrias. Com o caixa aberto, os totais e o valor de cada venda aparecem só para o dono e o Financeiro; para os outros, aparecem depois que o caixa fechar, e a lista "Caixas anteriores". Em cada venda, "ver pagamento" abre o "Recebimento": como foi pago (com dados do cartão quando passou no pinpad) e o que tinha em cada comanda, com o link "abrir a comanda →".
 
 ### Fechamentos (/salao/caixa/fechamentos)
 Caixas fechados por período, cada dia em duas linhas (almoço e noite, pelo horário em que o caixa abriu): vendas, dinheiro, cartões, Pix, outros, comandas e ticket, sangrias e "Esperado × contado". Escolha as datas e clique em "Ver". Tem os cartões "Almoço no período", "Noite no período" e "Quebra de caixa (dinheiro)". Se a gaveta foi contada mais de uma vez, aparece "contado 2 vezes" com cada contagem. O caixa ainda aberto só aparece para o dono e o Financeiro. Em cada linha: "detalhe" (movimentações daquele caixa) e "reimprimir Z".

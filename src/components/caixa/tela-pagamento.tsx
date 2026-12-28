@@ -1,7 +1,7 @@
 "use client";
 
-// A tela de PAGAMENTO, uma só pra todo lugar que recebe: caixa do salão, pedido
-// do delivery e PDV de balcão (pedido do Rafael, 08/12/2026: "o caixa tem que
+// A tela cheia de PAGAMENTO, hoje usada pelo pedido do delivery. O caixa do salão
+// e o PDV mostram a mesma lógica na ColunaPagamento (pedido do Rafael, 08/12/2026: "o caixa tem que
 // ser igual para todos, com todas as funções"). Antes cada tela tinha a sua, e
 // só a do salão dava desconto, convênio, vários pagamentos e pinpad por parte;
 // só a do PDV tinha desconto de funcionário; a do delivery só escolhia a forma.

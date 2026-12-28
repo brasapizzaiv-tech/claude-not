@@ -1,15 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
-import { Icone } from "@/components/icone";
-import { avisar } from "@/components/dialogo";
-import { BotaoAcao } from "@/components/enviar";
-import { Janela } from "@/components/janela";
-import { reimprimirFechamento } from "../actions";
-
-// Confirmação do fechamento do caixa. Ficava dentro da tela do caixa aberto e
-// sumia assim que o caixa fechava, junto com "Imprimir de novo" (24/12/2026).
-// Aqui em cima ela fica até a pessoa fechar.
+// O cupom do fechamento (Z) na impressão do navegador, para quando não há
+// impressora da nota. A confirmação na tela mora em fechar/fechar-caixa.tsx.
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -32,66 +24,7 @@ export type Fechamento = {
   impressoras: number;
 };
 
-const Contexto = createContext<(f: Fechamento) => void>(() => {});
-export const useFechamentoFeito = () => useContext(Contexto);
-
 export const imprimirNoNavegador = () => { try { window.print(); } catch {} };
-
-export function FechamentoFeito({ children }: { children: React.ReactNode }) {
-  const [feito, setFeito] = useState<Fechamento | null>(null);
-
-  // O cupom vai pra fila da Central de Impressões (mesma impressora da NFC-e).
-  // Só cai na janela do navegador se não houver impressora.
-  useEffect(() => {
-    if (!feito || feito.impressoras > 0) return;
-    const t = setTimeout(imprimirNoNavegador, 400);
-    return () => clearTimeout(t);
-  }, [feito]);
-
-  return (
-    <Contexto.Provider value={setFeito}>
-      {children}
-      {feito && (
-        <Janela rotulo="Caixa fechado" onFechar={() => setFeito(null)}>
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-cartao bg-painel-cartao p-5">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-bold text-texto">Caixa fechado</h2>
-              <button aria-label="Fechar" onClick={() => setFeito(null)} className="btn-icone">✕</button>
-            </div>
-            <p role="status" className="text-sm text-texto-suave">
-              {feito.impressoras > 0
-                ? `O cupom saiu na impressora da nota${feito.impressoras > 1 ? ` (${feito.impressoras} impressoras)` : ""}.`
-                : "Nenhuma impressora está marcada pra NFC-e na Central de Impressões. Abri a janela de impressão do navegador."}
-            </p>
-            <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
-              {[["Esperado", feito.esperado], ["Contado", feito.contado], [feito.quebra < 0 ? "Falta" : feito.quebra > 0 ? "Sobra" : "Diferença", Math.abs(feito.quebra)]].map(([r, v], i) => (
-                <div key={r} className={`rounded-controle p-3 ${i === 2 && feito.quebra !== 0 ? "bg-destaque" : "bg-painel-fundo"}`}>
-                  <dt className="rotulo">{r}</dt>
-                  <dd className="mt-1 font-numero text-lg font-bold text-texto">{brl(Number(v))}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <BotaoAcao
-                aoClicar={async () => {
-                  const r = await reimprimirFechamento(feito.caixaId);
-                  void avisar(r.ok ? "Enviado de novo para a impressora." : r.mensagem);
-                }}
-                className="btn-secundario text-sm"
-              >
-                <Icone nome="imprimir" tamanho={15} /> Imprimir de novo
-              </BotaoAcao>
-              <button type="button" onClick={imprimirNoNavegador} className="btn-secundario text-sm">Imprimir pelo navegador</button>
-              <button type="button" onClick={() => setFeito(null)} className="btn-principal ml-auto text-sm">Concluir</button>
-            </div>
-          </div>
-        </Janela>
-      )}
-
-      {feito && <CupomZ feito={feito} />}
-    </Contexto.Provider>
-  );
-}
 
 /** O cupom do fechamento, só na impressão do navegador (térmica). */
 export function CupomZ({ feito }: { feito: Fechamento }) {
