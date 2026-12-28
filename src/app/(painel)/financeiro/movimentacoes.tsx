@@ -4,10 +4,11 @@
 // "+ Lançar" ao lado. O faturamento entra como linha automática (mesma fonte do DRE).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { confirmar } from "@/components/dialogo";
 import { Icone } from "@/components/icone";
 import { PainelLancamento, type CategoriaDoPainel, type LancamentoEditavel } from "@/components/painel-lancamento";
+import { useSairSemSalvar } from "@/components/usar-sair-sem-salvar";
 import { lerDinheiro } from "@/lib/dinheiro";
 import { dataBR, moedaBR } from "@/lib/format";
 import { rotuloMes } from "@/lib/lancamento";
@@ -48,8 +49,8 @@ export function Movimentacoes({ mes, nomeDoMes, anterior, proximo, hoje, soma, s
   const [lado, setLado] = useState<Lado>("tudo");
   const [painel, setPainel] = useState<null | "novo" | LancamentoEditavel>(null);
   const [recado, setRecado] = useState<{ texto: string; mes: string } | null>(null);
-  const sujo = useRef(false);
-  const aoSujar = useCallback((s: boolean) => { sujo.current = s; }, []);
+  const [sujo, setSujo] = useState(false);
+  useSairSemSalvar(sujo, painel && painel !== "novo" ? painel.descricao || painel.categoria_nome || "um lançamento" : "lançamento novo", { trocaZera: true });
 
   const contagem = { tudo: linhas.length, entradas: linhas.filter((l) => l.entrada).length, saidas: linhas.filter((l) => !l.entrada).length };
   const filtradas = useMemo(() => {
@@ -64,7 +65,7 @@ export function Movimentacoes({ mes, nomeDoMes, anterior, proximo, hoje, soma, s
   const totalFiltrado = filtradas.reduce((s, l) => s + (l.entrada ? l.valor : -l.valor), 0);
 
   async function abrir(qual: "novo" | LancamentoEditavel) {
-    if (painel && sujo.current && !(await confirmar("Trocar de lançamento?", { detalhe: "O que você digitou no painel se perde.", okTexto: "Trocar" }))) return;
+    if (painel && sujo && !(await confirmar("Trocar de lançamento?", { detalhe: "O que você digitou no painel se perde.", okTexto: "Trocar" }))) return;
     setRecado(null);
     setPainel(qual);
   }
@@ -160,7 +161,7 @@ export function Movimentacoes({ mes, nomeDoMes, anterior, proximo, hoje, soma, s
             hoje={hoje}
             categorias={categorias}
             editar={painel === "novo" ? undefined : painel}
-            aoSujar={aoSujar}
+            aoSujar={setSujo}
             aoFechar={() => setPainel(null)}
             aoGravar={(texto, mesDele, fechar) => { setRecado({ texto, mes: mesDele }); if (fechar) setPainel(null); router.refresh(); }}
           />

@@ -13,6 +13,7 @@ import { FormSalvar } from "@/components/form-salvar";
 import { Icone } from "@/components/icone";
 import { PagoEmDinheiro } from "@/components/pago-em-dinheiro";
 import { PainelLancamento, type CategoriaDoPainel } from "@/components/painel-lancamento";
+import { useSairSemSalvar } from "@/components/usar-sair-sem-salvar";
 import { valorSugeridoDoBoleto } from "@/lib/boleto-junto";
 import type { LinhaConta } from "@/lib/contas-agrupar";
 import { FILTROS, buscarContas, dataDoBotao, enderecoContas, gruposAbertas, noRecorte, nomeDaConta, quandoVenceu, quantosFiltros, somaContas, type GrupoContas, type Ordem, type Recorte } from "@/lib/contas-tela";
@@ -189,6 +190,8 @@ export function TelaContas({ situacao, filtros, verInicial, ordem, buscaInicial,
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [aberta, setAberta] = useState<string | null>(null);
   const [novaConta, setNovaConta] = useState(false);
+  const [sujo, setSujo] = useState(false);
+  useSairSemSalvar(sujo, "conta nova", { trocaZera: true });
   const pausa = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Paga some da lista na hora; quando a lista nova chega, vale ela.
@@ -218,15 +221,23 @@ export function TelaContas({ situacao, filtros, verInicial, ordem, buscaInicial,
     clearTimeout(pausa.current);
     pausa.current = setTimeout(() => carregar(() => router.replace(ir({ q: texto }), { scroll: false })), 350);
   }
-  function tocarNumero(r: Recorte) {
+  /** Trocar a lista recomeça a tela: com uma conta nova pela metade, pergunta antes. */
+  async function largarNova() {
+    if (sujo && !(await confirmar("Trocar a lista sem lançar a conta nova?", { detalhe: "O que você digitou nela se perde.", okTexto: "Trocar" }))) return false;
+    if (sujo) setNovaConta(false);
+    return true;
+  }
+  async function tocarNumero(r: Recorte) {
     // O número é de todas as abertas: a lista dele também não leva outro filtro.
-    if (!emAberto || ligados > (ordem ? 1 : 0)) { carregar(() => router.push(enderecoContas({ situacao: "aberto", ver: r, ordem }))); return; }
+    if (!emAberto || ligados > (ordem ? 1 : 0)) { if (await largarNova()) carregar(() => router.push(enderecoContas({ situacao: "aberto", ver: r, ordem }))); return; }
     setVer(ver === r ? null : r);
   }
-  function limparTudo() {
+  async function limparTudo() {
+    const troca = ligados || !emAberto || buscaInicial || verInicial;
+    if (troca && !(await largarNova())) return;
     clearTimeout(pausa.current);
     setBusca(""); setVer(null);
-    if (ligados || !emAberto || buscaInicial || verInicial) carregar(() => router.push(enderecoContas({ situacao })));
+    if (troca) carregar(() => router.push(enderecoContas({ situacao })));
   }
 
   async function pagar(contas: LinhaConta[], data: string) {
@@ -289,7 +300,7 @@ export function TelaContas({ situacao, filtros, verInicial, ordem, buscaInicial,
     <div className="pagina contas-a-pagar">
       <div className="mb-[18px] flex flex-wrap items-center gap-3">
         <h1 className="titulo-pagina mr-auto max-sm:w-full">Contas a pagar</h1>
-        <a href={`/financeiro/contas/export?${excel}`} className="btn-secundario max-sm:flex-1"><Icone nome="baixar" tamanho={18} />Baixar Excel</a>
+        <a href={`/financeiro/contas/export?${excel}`} download className="btn-secundario max-sm:flex-1"><Icone nome="baixar" tamanho={18} />Baixar Excel</a>
         {podeLancar && <button type="button" aria-expanded={novaConta} onClick={() => setNovaConta(true)} className="btn-principal max-sm:flex-1">Nova conta</button>}
       </div>
 
@@ -315,9 +326,10 @@ export function TelaContas({ situacao, filtros, verInicial, ordem, buscaInicial,
 
           {filtrosAbertos && (
             <form aria-label="Filtros" className="cartao grid grid-cols-[repeat(auto-fit,minmax(min(100%,330px),1fr))] gap-4 p-4 sm:p-5"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
+                if (!(await largarNova())) return;
                 const novos = Object.fromEntries(FILTROS.flatMap((k) => { const v = String(fd.get(k) ?? ""); return v ? [[k, v]] : []; }));
                 setFiltrosAbertos(false);
                 // Dia de pagamento só existe em conta paga.
@@ -406,7 +418,7 @@ export function TelaContas({ situacao, filtros, verInicial, ordem, buscaInicial,
         </div>
 
         {novaConta && podeLancar && (
-          <PainelLancamento titulo="Nova conta" mes={hoje.slice(0, 7)} hoje={hoje} categorias={categorias} comecaEmAberto
+          <PainelLancamento titulo="Nova conta" mes={hoje.slice(0, 7)} hoje={hoje} categorias={categorias} comecaEmAberto aoSujar={setSujo}
             aoFechar={() => setNovaConta(false)}
             aoGravar={(texto, _mes, fechar) => { setAviso({ texto }); if (fechar) setNovaConta(false); router.refresh(); }} />
         )}
