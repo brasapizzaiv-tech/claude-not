@@ -243,6 +243,7 @@ As setas trocam o mês. "Tudo", "Entradas" e "Saídas" filtram a lista, e a busc
 - "Sobrou" pode ficar um pouco maior que o DRE: o DRE ainda desconta a taxa das maquininhas, calculada pela conferência, enquanto ela não for lançada. Nesse caso o número avisa "sem a taxa dos cartões".
 - "fora do resultado": sócios, empréstimos e investimentos aparecem na lista mas não entram em "Saiu" nem em "Sobrou", como no DRE.
 - Se a internet cair na hora de lançar, clique em "Lançar" de novo: não entra duas vezes.
+- Com um lançamento pela metade, trocar de mês, de tela ou fechar a aba pergunta antes de perder o que foi digitado.
 
 ## Categorias do DRE (/financeiro/categorias)
 
@@ -302,7 +303,7 @@ Ver e dar baixa nos boletos e contas, e baixar o relatório para a contabilidade
 - **Boleto com valor diferente da nota** (juros, custas, desconto): "⋯", "Ajustar valor" e digite o valor cobrado. Em conta de nota, a diferença vira um lançamento à parte em despesas bancárias e o valor da mercadoria (CMV) não muda. Precisa da permissão Financeiro.
 - **Um boleto que paga mais de uma nota** (pediu na segunda, complementou na terça e veio tudo junto): marque as contas das notas, todas do mesmo fornecedor, e clique em "Juntar num boleto só"; confira o valor do boleto inteiro e confirme. Elas viram uma linha só, com "boleto de 2 notas", e as custas entram uma vez só. Para desfazer: "⋯" e "Separar as notas". Se uma das notas já está paga, junte pela tela da nota (Notas → abrir a nota): o boleto inteiro fica como pago.
 - **Conta "Compra conferida" que já foi paga em dinheiro** (pedido sem nota, pago na hora com dinheiro do cofre ou do caixa): na linha dela, "⋯" e "Já foi pago em dinheiro". Abre a lista dos pagamentos em dinheiro de valor parecido perto da data do pedido; clique em "Ligar" no certo e confirme. A conta some das abertas e o pagamento já lançado passa a ser a despesa do pedido. Não use "Pagar" nesse caso: daria a despesa duas vezes. Para desfazer, abra o pedido na Conferência e clique em "Desfazer ligação".
-- **Nova conta**: o botão do alto abre o mesmo painel de Movimentações, já em "Vou pagar". Só aparece para quem tem a permissão Financeiro.
+- **Nova conta**: o botão do alto abre o mesmo painel de Movimentações, já em "Vou pagar". Só aparece para quem tem a permissão Financeiro. Com uma conta pela metade, trocar a lista (Pagas, Todas, os números do alto, os filtros) ou sair da tela pergunta antes.
 - "Baixar Excel" gera a planilha com os filtros aplicados.
 
 ### Regras e avisos

@@ -121,6 +121,12 @@ Marca quem trabalhou (dia ou noite), divide o 10% de cada noite e faz o acerto s
 
 **Esqueceu algo depois de lançar** (um extra, uma noite): na linha da pessoa aparece "+ Lançar diferença R$ ...", que lança só a diferença na mesma semana.
 
+**Lançou errado** (valor, desconto ou pessoa): em "Resumo pra pagar", na linha da pessoa, use "Desfazer" e confirme. A conta sai do Contas a pagar, a semana volta a ficar a pagar, o adiantamento e o fiado descontados voltam a ficar em aberto e o que saiu do cofre volta para o saldo dele (guarde as notas lá). Depois é só acertar e lançar de novo.
+- Com mais de um lançamento na semana, o botão é "Desfazer o último (R$ ...)": desfaça do mais novo para o mais antigo.
+- Uma compra do fiado que tinha sido dividida volta em duas partes, com a mesma soma.
+- Não desfaz, e diz por quê: conta já conciliada com o extrato (desfaça a conciliação no Banco antes), Pix que o banco já confirmou (para pagar mais, use "+ Lançar diferença") e fiado que alguém mexeu depois.
+- A divisão do 10% continua congelada como estava.
+
 **A pessoa já recebeu pelo caixa ou pelo cofre** (alguém pagou a semana por uma saída do caixa ou pelo "Pagar uma conta" do cofre, em vez de lançar aqui): a despesa já está no financeiro, mas a semana continua a pagar. Não lance de novo (contaria duas vezes); ligue a semana ao pagamento que já existe:
 1. Em "Resumo pra pagar", se o que foi escrito no pagamento cita o nome da pessoa, a linha dela mostra o botão "Pago pelo cofre em dd/mm (R$ ...)? Ligar" (ou "pelo caixa"). Se não aparecer, use o botão "Já foi pago" no alto e escolha a pessoa em "Quem recebeu".
 2. Na janela, ache o pagamento na lista (data, Caixa ou Cofre, o que foi escrito, categoria e valor; dá para procurar pelo texto) e clique em "Ligar". Aparecem os pagamentos do caixa e do cofre feitos a partir da segunda da semana (até 4 semanas) que ainda não estão ligados a nenhum acerto.
@@ -440,7 +446,7 @@ O app diz o motivo:
 - **Editar cardápio do dia**: "Cardápio do dia" (buffet, saladas, marmitas).
 - **Cofre**: ver saldo, guardar dinheiro e pagar contas.
 - **Recepção**: "Reservas" (as de hoje: marcar quem chegou e a mesa).
-- **Setores de checklist marcados**: "Checklists". Na lista aberta, "Só o que falta" esconde o que já foi feito, e "Ver tudo" volta.
+- **Setores de checklist marcados**: "Checklists". Na lista aberta, "Só o que falta" esconde o que já foi feito, e "Ver tudo" volta. Sem internet, o que for marcado fica guardado no celular e sobe sozinho depois, no nome de quem marcou. Num celular dividido, se ficou marcação de outra pessoa esperando, a tela avisa de quem é: ela só sobe quando essa pessoa entrar de novo e abrir os checklists.
 - **Entra na escala de folgas**: "Folgas" (tem "← Voltar" para o app).
 - **Bate ponto no relógio**: "Meu ponto" (batidas, horas e assinatura do mês fechado).
 - Para todos: "Pagamentos" e "Compra ou manutenção", e os lembretes do dia. "Minhas compras" (com o valor em aberto) e "Documentos" aparecem para quem tem.
