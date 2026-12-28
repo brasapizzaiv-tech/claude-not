@@ -150,4 +150,4 @@ export async function diaFechado(db: Db, colaboradorId: string, dias: string[]) 
     .eq("colaborador_id", colaboradorId).is("reaberto_em", null).lte("de", max).gte("ate", min);
   return (count ?? 0) > 0;
 }
-export const AVISO_FECHADO = "Esse mês já foi fechado. Reabra o mês (Relatórios de ponto → Fechamento) pra mexer.";
+export const AVISO_FECHADO = "Esse mês já foi fechado. Para mexer, reabra o mês: Equipe, Ponto, clique na pessoa e em Reabrir o mês.";

@@ -27,6 +27,8 @@ export type BasePonto = {
   horarioDe: (pessoaId: string) => ((dia: string, dow: number) => DiaHorario | null) | undefined;
   /** O mesmo, sem contar a folga da escala (pra tela que marca a folga). */
   horarioNormalDe: (pessoaId: string) => ((dia: string, dow: number) => DiaHorario | null) | undefined;
+  /** Nome do horário em que a pessoa está no dia (null = sem horário). */
+  horarioNomeDe: (pessoaId: string, dia: string) => string | null;
   /** colaborador → dias de folga marcados na Escala de folgas (exceção sem horário). Não tira o prêmio. */
   folgasEscala: Map<string, Set<string>>;
   horarios: Map<string, HorarioPonto>;
@@ -183,5 +185,6 @@ export async function carregarBasePonto(db: Db, de: string, ate: string, opts: {
       return h ? diaDoHorario(h, dow) : null;
     };
   };
-  return { pessoas, batidas, batidasDia, folgas, atestados, abonos, fechados, horarioDe: horarioCom(true), horarioNormalDe: horarioCom(false), folgasEscala, horarios, justificativas, ajustes };
+  const horarioNomeDe = (pessoaId: string, dia: string) => horarios.get(horarioIdNoDia(dia, vinculos.get(pessoaId) ?? []) ?? "")?.nome ?? null;
+  return { pessoas, batidas, batidasDia, folgas, atestados, abonos, fechados, horarioDe: horarioCom(true), horarioNormalDe: horarioCom(false), horarioNomeDe, folgasEscala, horarios, justificativas, ajustes };
 }

@@ -4,7 +4,7 @@ import { lerConfig } from "@/lib/assiduidade-server";
 import type { TipoJustificativa } from "@/lib/ponto-dados";
 import { RegrasInconsistencia, TiposJustificativa } from "./regras";
 
-export const metadata = { title: "Justificativas e inconsistências · Ponto" };
+export const metadata = { title: "Justificativas e problemas · Ponto" };
 export const dynamic = "force-dynamic";
 
 // TIPOS DE JUSTIFICATIVA e TIPOS DE INCONSISTÊNCIA (migration 0258), como os
@@ -19,8 +19,8 @@ export default async function RegrasPontoPage() {
   ]);
   return (
     <div className="pagina">
-      <h1 className="titulo-pagina">Justificativas e inconsistências</h1>
-      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+      <h1 className="titulo-pagina">Justificativas e problemas</h1>
+      <div className="mt-5 grid items-start gap-4 lg:grid-cols-2">
         <TiposJustificativa tipos={(tipos ?? []) as TipoJustificativa[]} />
         <RegrasInconsistencia regras={cfg.inconsistencias} />
       </div>

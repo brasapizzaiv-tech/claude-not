@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
-import { Icone } from "@/components/icone";
+import { Filtro, Filtros } from "@/components/pecas";
 import { hojeSP } from "@/lib/assiduidade-server";
 import { duracao } from "@/lib/ponto-relatorio-core";
 import { resumoHorario, totalSemana, type HorarioPonto } from "@/lib/ponto-horarios-core";
@@ -33,31 +33,31 @@ export default async function HorariosPage({ searchParams }: { searchParams: Pro
     <div className="pagina">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="relogio" tamanho={22} /> Horários</h1>
-          <p className="mt-1 max-w-2xl text-sm text-texto-suave">
+          <h1 className="titulo-pagina">Horários</h1>
+          <p className="mt-1 max-w-3xl text-[15px] text-texto-suave">
             O horário de cada um decide o que é falta, atraso e extra no espelho. Cada pessoa fica num horário a partir de uma data; trocar não muda os meses que já passaram.
           </p>
         </div>
-        <Link href="/colaboradores/ponto/horarios/novo" className="btn-principal">+ Novo horário</Link>
+        <Link href="/colaboradores/ponto/horarios/novo" className="btn-principal">Novo horário</Link>
       </div>
 
-      <div className="mt-4 flex gap-2 text-sm">
-        <Link href="/colaboradores/ponto/horarios" aria-current={todos !== "1" ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-full px-4 font-semibold ${todos !== "1" ? "pilula-grafite" : "bg-painel-cartao text-texto shadow-[var(--sombra-controle)]"}`}>Ativos</Link>
-        <Link href="/colaboradores/ponto/horarios?todos=1" aria-current={todos === "1" ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-full px-4 font-semibold ${todos === "1" ? "pilula-grafite" : "bg-painel-cartao text-texto shadow-[var(--sombra-controle)]"}`}>Todos</Link>
-      </div>
+      <Filtros rotulo="Mostrar" className="mt-4">
+        <Filtro href="/colaboradores/ponto/horarios" ativo={todos !== "1"} contador={((hs ?? []) as HorarioPonto[]).filter((h) => h.ativo).length}>Ativos</Filtro>
+        <Filtro href="/colaboradores/ponto/horarios?todos=1" ativo={todos === "1"} contador={(hs ?? []).length}>Todos</Filtro>
+      </Filtros>
 
       <div className="cartao mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-        <table className="w-full min-w-[720px] text-sm">
+        <table className="w-full min-w-[720px] text-[15px]">
           <thead className="rotulo text-left">
-            <tr><th className="px-4 py-3">Nome</th><th className="px-2 py-3">Horário</th><th className="px-2 py-3 text-right">Semana</th><th className="px-4 py-3">Quem está hoje</th></tr>
+            <tr><th className="px-4 py-1.5">Nome</th><th className="px-2 py-3">Horário</th><th className="px-2 py-3 text-right">Semana</th><th className="px-4 py-1.5">Quem está hoje</th></tr>
           </thead>
           <tbody className="divide-y divide-borda">
             {horarios.map((h) => {
               const quem = pessoasHoje.get(h.id) ?? [];
               return (
                 <tr key={h.id} className="hover:bg-superficie-suave">
-                  <td className="px-4 py-3">
-                    <Link href={`/colaboradores/ponto/horarios/${h.id}`} className="font-semibold text-texto hover:underline">{h.nome}</Link>
+                  <td className="px-4 py-1.5">
+                    <Link href={`/colaboradores/ponto/horarios/${h.id}`} className="inline-flex min-h-11 items-center font-semibold text-texto hover:underline">{h.nome}</Link>
                     {!h.ativo && <span className="pilula pilula-neutra ml-2">inativo</span>}
                   </td>
                   <td className="px-2 py-3 text-texto-suave">{resumoHorario(h)}</td>

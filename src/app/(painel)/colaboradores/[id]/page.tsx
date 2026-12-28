@@ -62,7 +62,7 @@ export default async function FichaPage({ params, searchParams }: { params: Prom
             {[cargoNome, depNome, col.matricula ? `matrícula ${col.matricula}` : null, col.admissao ? `admissão ${dmy(col.admissao)}` : null].filter(Boolean).join(" · ")}
           </p>
         </div>
-        {col.bate_ponto && <Link href={`/colaboradores/ponto?aba=espelho&p=${col.id}`} className="btn-secundario">Espelho de ponto</Link>}
+        {col.bate_ponto && <Link href={`/colaboradores/ponto?p=${col.id}`} className="btn-secundario">Espelho de ponto</Link>}
       </div>
 
       <nav className="mt-4 flex gap-1 overflow-x-auto border-b border-borda text-sm [scrollbar-width:none]" aria-label="Abas da ficha">

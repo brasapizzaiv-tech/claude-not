@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { hojeSP } from "@/lib/assiduidade-server";
@@ -49,16 +50,16 @@ export default async function EscalaFolgasPage({ searchParams }: { searchParams:
   return (
     <div className="pagina">
       <h1 className="titulo-pagina">Escala de folgas</h1>
-      <p className="mt-1 max-w-3xl text-sm text-texto-suave">Toque no dia para marcar a folga da pessoa; toque de novo para tirar. A folga da escala não conta como falta e não tira o prêmio assiduidade.</p>
+      <p className="mt-1 max-w-3xl text-[15px] text-texto-suave">Toque no dia para marcar a folga da pessoa; toque de novo para tirar. A folga da escala não conta como falta e não tira o prêmio assiduidade.</p>
 
       <div className="mt-4 flex flex-wrap items-end gap-2 text-sm">
-        <Link href={link(somar(de, -SEMANAS * 7))} aria-label="Quatro semanas antes" className="btn-secundario !min-h-11 !px-4">‹</Link>
+        <Link href={link(somar(de, -SEMANAS * 7))} aria-label="Quatro semanas antes" className="btn-icone"><Icone nome="voltar" tamanho={18} /></Link>
         <form className="flex items-end gap-2">
           <input type="date" name="de" defaultValue={de} key={de} aria-label="Semana do dia" className="campo px-2" />
-          <button className="btn-secundario !min-h-11">Ver</button>
+          <button className="btn-mini">Ver</button>
         </form>
-        <Link href={link(somar(de, SEMANAS * 7))} aria-label="Quatro semanas depois" className="btn-secundario !min-h-11 !px-4">›</Link>
-        <Link href="/colaboradores/ponto/escala" className="btn-secundario !min-h-11">Esta semana</Link>
+        <Link href={link(somar(de, SEMANAS * 7))} aria-label="Quatro semanas depois" className="btn-icone"><Icone nome="seguir" tamanho={18} /></Link>
+        <Link href="/colaboradores/ponto/escala" className="btn-mini">Esta semana</Link>
       </div>
 
       {base.pessoas.length === 0 ? (
@@ -71,7 +72,7 @@ export default async function EscalaFolgasPage({ searchParams }: { searchParams:
           {semanas.map((s) => <SemanaEscala key={s.dias[0].dia} dias={s.dias} linhas={s.linhas} hoje={hoje} />)}
         </div>
       )}
-      <p className="mt-3 text-xs text-texto-suave">Só aparece quem bate ponto. Quem está sem horário recebe o dele em <Link href="/colaboradores/ponto/horarios" className="link">Horários</Link>.</p>
+      <p className="mt-3 text-[13.5px] text-texto-suave">Só aparece quem bate ponto. Quem está sem horário recebe o dele em <Link href="/colaboradores/ponto/horarios" className="link">Horários</Link>.</p>
     </div>
   );
 }

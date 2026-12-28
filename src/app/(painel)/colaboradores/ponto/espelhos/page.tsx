@@ -37,11 +37,12 @@ export default async function EspelhosPage({ searchParams }: { searchParams: Pro
   return (
     <div className="pagina print:max-w-none print:p-0">
       <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
-        <Link href={`/colaboradores/ponto/relatorios?de=${de}&ate=${ate}`} className="btn-mini">← Relatórios do ponto</Link>
-        <span className="text-sm text-texto-suave">{espelhos.length} espelhos · {dma(de)} a {dma(ate)} · um por folha</span>
-        <span className="ml-auto"><ImprimirRelatorio /></span>
+        <h1 className="titulo-pagina mr-auto">Espelhos</h1>
+        <Link href={`/colaboradores/ponto?de=${de}&ate=${ate}`} className="btn-secundario">Ver no Ponto</Link>
+        <Link href={`/colaboradores/ponto/relatorios?de=${de}&ate=${ate}`} className="btn-secundario">Relatórios</Link>
+        <ImprimirRelatorio principal />
       </div>
-      <p className="mb-4 text-xs text-texto-suave print:hidden">Na janela de impressão, escolha “Salvar como PDF” pra mandar por e-mail ao contador.</p>
+      <p className="mb-4 text-[15px] text-texto-suave print:hidden">{espelhos.length} {espelhos.length === 1 ? "espelho" : "espelhos"} de {dma(de)} a {dma(ate)}, um por folha. Na janela de impressão, escolha “Salvar como PDF” para mandar por e-mail ao contador.</p>
 
       {espelhos.map(({ pessoa, linhas, totais }) => {
         const f = fichaDe.get(pessoa.id);

@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
 import { avisar, confirmar } from "@/components/dialogo";
+import { ChaveForm } from "@/components/chave";
+import { gravar } from "@/components/gravar";
 import { duracao } from "@/lib/ponto-relatorio-core";
 import { minutosDoDia, ORDEM_DIAS, type HorarioPonto } from "@/lib/ponto-horarios-core";
 import { apagarHorario, definirHorarioPessoa, salvarHorario } from "../actions";
@@ -40,40 +42,37 @@ export function EditorHorario({ inicial }: { inicial: HorarioPonto }) {
 
   async function salvar() {
     const dias = Object.fromEntries(ORDEM_DIAS.map((d) => [String(d), { p: periodos(linhas[d]), almoco_livre: linhas[d].almoco_livre, compensado: linhas[d].compensado, neutro: linhas[d].neutro }]));
-    const r = await salvarHorario({ id: inicial.id || undefined, nome, ativo, dias, ...tol, ...noturno });
-    if (!r.ok) { void avisar(r.erro); return; }
+    const r = await gravar(() => salvarHorario({ id: inicial.id || undefined, nome, ativo, dias, ...tol, ...noturno }));
+    if (!r) return;
     if (!inicial.id) router.replace(`/colaboradores/ponto/horarios/${r.id}`);
     else { void avisar("Horário salvo.", "O espelho de quem está nele já usa o horário novo."); router.refresh(); }
   }
   async function apagar() {
     if (!(await confirmar(`Excluir o horário “${inicial.nome}”?`, { detalhe: "Se alguém já usou esse horário, ele só fica inativo (o histórico continua).", perigo: true, okTexto: "Excluir" }))) return;
-    const r = await apagarHorario(inicial.id);
-    if (!r.ok) { void avisar(r.erro); return; }
+    if (!(await gravar(() => apagarHorario(inicial.id)))) return;
     router.replace("/colaboradores/ponto/horarios");
   }
 
   const num = (k: keyof typeof tol, rotulo: string, ajuda: string) => (
-    <label className="block text-sm">
+    <label className="block text-[15px]">
       <span className="mb-1 block font-semibold text-texto">{rotulo}</span>
       <input type="number" min={0} max={120} inputMode="numeric" value={tol[k]} onChange={(e) => setTol((t) => ({ ...t, [k]: Number(e.target.value) }))} className={`${CAMPO} max-w-28`} />
-      <span className="mt-1 block text-xs text-texto-suave">{ajuda}</span>
+      <span className="mt-1 block text-[13.5px] text-texto-suave">{ajuda}</span>
     </label>
   );
 
   return (
     <div className="mt-4 grid gap-4">
       <section className="cartao grid gap-3 p-4 sm:grid-cols-[1fr_auto]">
-        <label className="block text-sm">
+        <label className="block text-[15px]">
           <span className="mb-1 block font-semibold text-texto">Nome</span>
           <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Horário Restaurante" className={CAMPO} />
         </label>
-        <label className="flex min-h-11 items-center gap-2 self-end text-sm text-texto">
-          <input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} className="h-5 w-5" /> Ativo
-        </label>
+        <div className="self-end [&>label]:min-h-11 [&>label]:border-t-0"><ChaveForm rotulo="Ativo" ligado={ativo} aoMudar={setAtivo} /></div>
       </section>
 
       <section className="cartao overflow-x-auto">
-        <table className="w-full min-w-[860px] text-sm">
+        <table className="w-full min-w-[860px] text-[15px]">
           <thead className="rotulo text-left">
             <tr>
               <th className="px-4 py-3">Dia</th><th className="px-1 py-3">Entrada 1</th><th className="px-1 py-3">Saída 1</th><th className="px-1 py-3">Entrada 2</th><th className="px-1 py-3">Saída 2</th>
@@ -107,7 +106,7 @@ export function EditorHorario({ inicial }: { inicial: HorarioPonto }) {
             <tr className="border-t-2 border-borda-forte"><td className="px-4 py-2 font-semibold text-texto" colSpan={5}>Total da semana</td><td className="px-2 py-2 text-right font-numero font-bold text-texto">{duracao(totalSemana)}</td><td colSpan={3}></td></tr>
           </tfoot>
         </table>
-        <p className="px-4 pb-3 text-xs text-texto-suave">Dia sem horário = folga. Saída menor que a entrada passa da meia-noite (ex.: 18:00 às 00:30).</p>
+        <p className="px-4 pb-3 text-[13.5px] text-texto-suave">Dia sem horário = folga. Saída menor que a entrada passa da meia-noite (ex.: 18:00 às 00:30).</p>
       </section>
 
       <section className="cartao grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -120,18 +119,18 @@ export function EditorHorario({ inicial }: { inicial: HorarioPonto }) {
 
       <section className="cartao grid gap-4 p-4 sm:grid-cols-3">
         <p className="rotulo sm:col-span-3">Horário noturno</p>
-        <label className="block text-sm"><span className="mb-1 block font-semibold text-texto">Começa</span>
+        <label className="block text-[15px]"><span className="mb-1 block font-semibold text-texto">Começa</span>
           <input type="time" value={noturno.noturno_inicio} onChange={(e) => setNoturno((n) => ({ ...n, noturno_inicio: e.target.value }))} className={`${CAMPO} max-w-36`} /></label>
-        <label className="block text-sm"><span className="mb-1 block font-semibold text-texto">Termina</span>
+        <label className="block text-[15px]"><span className="mb-1 block font-semibold text-texto">Termina</span>
           <input type="time" value={noturno.noturno_fim} onChange={(e) => setNoturno((n) => ({ ...n, noturno_fim: e.target.value }))} className={`${CAMPO} max-w-36`} /></label>
-        <p className="self-end text-xs text-texto-suave">A hora noturna vale 52:30 (CLT). O espelho mostra as horas trabalhadas nesse horário.</p>
+        <p className="self-end text-[13.5px] text-texto-suave">A hora noturna vale 52:30 (CLT). O espelho mostra as horas trabalhadas nesse horário.</p>
       </section>
 
       <div className="flex flex-wrap gap-2">
         <BotaoAcao aoClicar={salvar} className="btn-principal">Salvar</BotaoAcao>
         <Link href="/colaboradores/ponto/horarios" className="btn-secundario">Voltar</Link>
         {inicial.id && <Link href={`/colaboradores/ponto/horarios/novo?copiar=${inicial.id}`} className="btn-secundario">Copiar horário</Link>}
-        {inicial.id && <BotaoAcao aoClicar={apagar} className="btn-secundario ml-auto text-urgente-texto">Excluir</BotaoAcao>}
+        {inicial.id && <BotaoAcao aoClicar={apagar} className="btn-secundario btn-perigo ml-auto">Excluir</BotaoAcao>}
       </div>
     </div>
   );
@@ -148,15 +147,14 @@ export function PessoasDoHorario({ horarioId, vinculos, pessoas, hoje }: { horar
     if (!pessoa) { void avisar("Escolha a pessoa."); return; }
     const nome = pessoas.find((p) => p.id === pessoa)?.nome ?? "";
     if (!(await confirmar(`Colocar ${nome} neste horário a partir de ${dm(de)}?`, { detalhe: "O horário de antes vale até o dia anterior. Os dias antes dessa data não mudam.", okTexto: "Colocar" }))) return;
-    const r = await definirHorarioPessoa(pessoa, horarioId, de);
-    if (!r.ok) { void avisar(r.erro); return; }
+    if (!(await gravar(() => definirHorarioPessoa(pessoa, horarioId, de)))) return;
     setPessoa("");
     router.refresh();
   }
   return (
     <section className="cartao mt-4 p-4">
       <p className="rotulo mb-2">Funcionários neste horário</p>
-      <ul className="divide-y divide-borda text-sm">
+      <ul className="divide-y divide-borda text-[15px]">
         {vinculos.map((v) => {
           const atual = !v.ate || v.ate >= hoje;
           return (
@@ -169,17 +167,17 @@ export function PessoasDoHorario({ horarioId, vinculos, pessoas, hoje }: { horar
         {vinculos.length === 0 && <li className="py-2 text-texto-suave">Ninguém ainda.</li>}
       </ul>
       <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-borda pt-3">
-        <label className="block text-sm"><span className="mb-1 block font-semibold text-texto">Colocar neste horário</span>
+        <label className="block text-[15px]"><span className="mb-1 block font-semibold text-texto">Colocar neste horário</span>
           <select value={pessoa} onChange={(e) => setPessoa(e.target.value)} className={`${CAMPO} min-w-[220px]`}>
             <option value="">Escolha a pessoa…</option>
             {pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
           </select>
         </label>
-        <label className="block text-sm"><span className="mb-1 block font-semibold text-texto">A partir de</span>
+        <label className="block text-[15px]"><span className="mb-1 block font-semibold text-texto">A partir de</span>
           <input type="date" value={de} onChange={(e) => setDe(e.target.value)} className={`${CAMPO} max-w-44`} /></label>
-        <BotaoAcao aoClicar={colocar} className="btn-principal">Colocar</BotaoAcao>
+        <BotaoAcao aoClicar={colocar} className="btn-grafite">Colocar</BotaoAcao>
       </div>
-      <p className="mt-2 text-xs text-texto-suave">Só aparece quem está marcado “Bate ponto no relógio” em Colaboradores.</p>
+      <p className="mt-2 text-[13.5px] text-texto-suave">Só aparece quem está marcado “Bate ponto no relógio” em Colaboradores.</p>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { avisar } from "@/components/dialogo";
 import { BotaoAcao } from "@/components/enviar";
+import { gravar } from "@/components/gravar";
 import { diasTrabalhados, faltaFolga, type CelulaEscala } from "@/lib/escala-folgas-core";
 import { marcarFolgaEscala } from "./actions";
 
@@ -13,13 +13,12 @@ const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 /** Uma semana da escala: o toque no dia troca entre trabalha e folga. */
 export function SemanaEscala({ dias, linhas, hoje }: { dias: { dia: string; dow: number }[]; linhas: LinhaEscala[]; hoje: string }) {
   async function trocar(l: LinhaEscala, c: CelulaEscala) {
-    const r = await marcarFolgaEscala(l.id, c.dia, c.tipo !== "folga");
-    if (!r.ok) await avisar("Não deu pra mudar a folga", r.erro);
+    await gravar(() => marcarFolgaEscala(l.id, c.dia, c.tipo !== "folga"));
   }
   const nome = `Semana de ${dm(dias[0].dia)} a ${dm(dias[6].dia)}`;
   return (
     <section className="cartao min-w-0 p-4">
-      <h2 className="font-semibold text-texto">{nome}</h2>
+      <h2 className="font-numero text-lg font-bold text-texto">{nome}</h2>
       <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={`${nome} (role para os lados se precisar)`}>
         <table className="w-full min-w-[640px] table-fixed text-sm">
           <thead>
@@ -30,13 +29,13 @@ export function SemanaEscala({ dias, linhas, hoje }: { dias: { dia: string; dow:
                   {DOW[d.dow]}<span className="block font-numero">{dm(d.dia)}</span>
                 </th>
               ))}
-              <th className="rotulo w-20 py-2 text-right">Semana</th>
+              <th className="rotulo w-24 py-2 text-right">Semana</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-borda">
             {linhas.map((l) => (
               <tr key={l.id}>
-                <td className="sticky left-0 z-10 bg-painel-cartao py-1 pr-2 font-medium text-texto">{l.nome}{l.semHorario && <span className="block text-xs font-normal text-aviso-texto">sem horário</span>}</td>
+                <td className="sticky left-0 z-10 bg-painel-cartao py-1 pr-2 text-[15px] font-semibold text-texto">{l.nome}{l.semHorario && <span className="block text-xs font-normal text-aviso-texto">sem horário</span>}</td>
                 {l.celulas.map((c) => (
                   <td key={c.dia} className="px-0.5 py-1 text-center">
                     {c.tipo === "trabalha" || c.tipo === "folga" || c.tipo === "feriado" ? (

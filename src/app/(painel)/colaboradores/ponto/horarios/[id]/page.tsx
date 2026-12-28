@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { hojeSP } from "@/lib/assiduidade-server";
@@ -49,12 +50,10 @@ export default async function EditarHorarioPage({ params, searchParams }: { para
 
   return (
     <div className="pagina">
-      <p className="rotulo">
-        <Link href="/colaboradores/ponto/horarios" className="link">Horários</Link>
-      </p>
-      <h1 className="mt-1 titulo-pagina">
-        {horario?.id ? horario.nome : "Novo horário"}
-      </h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/colaboradores/ponto/horarios" className="btn-mini"><Icone nome="voltar" tamanho={16} /> Horários</Link>
+        <h1 className="titulo-pagina">{horario?.id ? horario.nome : "Novo horário"}</h1>
+      </div>
       <EditorHorario inicial={horario ?? { ...NOVO, id: "" }} />
       {horario?.id && <PessoasDoHorario horarioId={horario.id} vinculos={vinculos} pessoas={pessoas} hoje={hojeSP()} />}
     </div>

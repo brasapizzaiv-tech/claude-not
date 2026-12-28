@@ -13,6 +13,6 @@ export function BaixarCsv({ nome, cabecalho, linhas }: { nome: string; cabecalho
   return <button type="button" onClick={baixar} className="btn-secundario">Baixar planilha</button>;
 }
 
-export function ImprimirRelatorio() {
-  return <button type="button" onClick={() => window.print()} className="btn-secundario">Imprimir</button>;
+export function ImprimirRelatorio({ principal = false }: { principal?: boolean }) {
+  return <button type="button" onClick={() => window.print()} className={principal ? "btn-principal" : "btn-secundario"}>Imprimir</button>;
 }

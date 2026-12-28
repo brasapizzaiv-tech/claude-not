@@ -1,22 +1,19 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { hojeSP, lerConfig } from "@/lib/assiduidade-server";
 import { carregarBasePonto } from "@/lib/ponto-dados";
-import { duracao, espelho, hhmm, inconsistenciasDia } from "@/lib/ponto-relatorio-core";
+import { espelho } from "@/lib/ponto-relatorio-core";
 import { cicloDoDia, fechamentosDoCiclo } from "@/lib/ponto-espelho";
-import { AjustarDia, BatidaMenu, type TipoJustOpcao } from "../client";
+import type { TipoJustOpcao } from "../dia";
+import { DiaDoPonto, type PessoaDoDia } from "./dia-do-ponto";
 
-export const metadata = { title: "Ponto diário" };
+export const metadata = { title: "Ponto do dia" };
 export const dynamic = "force-dynamic";
 
-const DOW = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
-const somar = (d: string, n: number) => { const [a, m, dd] = d.split("-").map(Number); return new Date(Date.UTC(a, m - 1, dd + n)).toISOString().slice(0, 10); };
-const SIT: Record<string, string> = { falta: "Falta", incompleto: "Batida faltando", folga: "Folga", atestado: "Atestado", abono: "Abonado", feriado: "Feriado", hoje: "Hoje", compensado: "Compensado", neutro: "Neutro" };
 
-// PONTO DIÁRIO (como o do RHiD): todo mundo que bate ponto num dia só, com as
-// batidas, horas, faltas, extras e as inconsistências; ajusta direto daqui.
+// PONTO DO DIA (como o diário do RHiD): todo mundo que bate ponto num dia só, com
+// as batidas, horas, faltas, extras e os problemas; ajusta direto daqui.
 export default async function PontoDiarioPage({ searchParams }: { searchParams: Promise<{ data?: string; dep?: string; inc?: string }> }) {
   await exigirAcesso("/colaboradores");
   const sp = await searchParams;
@@ -35,103 +32,21 @@ export default async function PontoDiarioPage({ searchParams }: { searchParams: 
     fechamentosDoCiclo(supabase, cicloDoDia(dia).de, ids),
   ]);
   const depDe = new Map(((depRows ?? []) as { id: string; departamento_id: string | null }[]).map((c) => [c.id, c.departamento_id]));
-  const tipos = (tiposRows ?? []) as TipoJustOpcao[];
 
-  const linhas = base.pessoas
-    .filter((p) => !sp.dep || depDe.get(p.id) === sp.dep)
-    .map((p) => {
-      const { linhas: ls } = espelho({
-        dias: [dia], hoje, horarioDoDia: base.horarioDe(p.id), escala: p.escala, entradas: cfg.entradas, saidas: cfg.saidas,
-        batidas: base.batidas.get(p.id) ?? new Map(), folgas: base.folgas.get(p.id) ?? new Set(),
-        atestados: base.atestados.get(p.id) ?? new Set(), abonos: base.abonos.get(p.id) ?? new Set(), fechados: base.fechados,
-        tolerancia: cfg.tolerancia_batida_min, limite: cfg.limite_diario_min, admissao: p.admissao, desligamento: p.desligamento,
-        justificativas: base.justificativas.get(p.id), ajustes: base.ajustes.get(p.id),
-      });
-      const l = ls[0];
-      return { p, l, inc: inconsistenciasDia(l, cfg.inconsistencias) };
-    })
-    .filter((x) => x.l.situacao !== "fora" || x.l.batidas.length > 0)
-    .filter((x) => sp.inc !== "1" || x.inc.length > 0);
-  const tot = linhas.reduce((t, { l }) => ({ normais: t.normais + Math.max(0, Math.min(l.trabalhadoMin, l.previstoMin)), falta: t.falta + l.faltaMin, extra: t.extra + l.extraMin, noturno: t.noturno + l.noturnoMin }), { normais: 0, falta: 0, extra: 0, noturno: 0 });
-  const maxBat = Math.max(4, ...linhas.map(({ l }) => l.colunas.length + (l.colunas.length % 2)));
-  const q = (o: Record<string, string | undefined>) => {
-    const u = new URLSearchParams({ data: dia, ...(sp.dep ? { dep: sp.dep } : {}), ...(sp.inc === "1" ? { inc: "1" } : {}) });
-    for (const [k, v] of Object.entries(o)) { if (v == null) u.delete(k); else u.set(k, v); }
-    return `/colaboradores/ponto/diario?${u.toString()}`;
-  };
-  const CAB = "rotulo px-2 py-2 text-left";
-  const [a, m, d] = dia.split("-").map(Number);
-  const dow = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+  const linhas: PessoaDoDia[] = base.pessoas.map((p) => {
+    const { linhas: ls } = espelho({
+      dias: [dia], hoje, horarioDoDia: base.horarioDe(p.id), escala: p.escala, entradas: cfg.entradas, saidas: cfg.saidas,
+      batidas: base.batidas.get(p.id) ?? new Map(), folgas: base.folgas.get(p.id) ?? new Set(),
+      atestados: base.atestados.get(p.id) ?? new Set(), abonos: base.abonos.get(p.id) ?? new Set(), fechados: base.fechados,
+      tolerancia: cfg.tolerancia_batida_min, limite: cfg.limite_diario_min, admissao: p.admissao, desligamento: p.desligamento,
+      justificativas: base.justificativas.get(p.id), ajustes: base.ajustes.get(p.id),
+    });
+    return { id: p.id, nome: p.nome, departamento: depDe.get(p.id) ?? null, fechado: fechamentos.has(p.id), l: ls[0] };
+  }).filter((x) => x.l.situacao !== "fora" || x.l.batidas.length > 0);
 
   return (
-    <div className="pagina">
-      <h1 className="titulo-pagina">Ponto diário</h1>
-
-      <div className="mt-4 flex flex-wrap items-end gap-2 text-sm">
-        <Link href={q({ data: somar(dia, -1) })} aria-label="Dia anterior" className="btn-secundario !min-h-11 !px-4">‹</Link>
-        <form className="flex items-end gap-2">
-          {sp.dep && <input type="hidden" name="dep" value={sp.dep} />}
-          {sp.inc === "1" && <input type="hidden" name="inc" value="1" />}
-          <input type="date" name="data" defaultValue={dia} aria-label="Dia" className="campo px-2" />
-          <button className="btn-secundario !min-h-11">Ver</button>
-        </form>
-        <Link href={q({ data: somar(dia, 1) })} aria-label="Próximo dia" className="btn-secundario !min-h-11 !px-4">›</Link>
-        <span className="ml-1 font-semibold text-texto">{DOW[dow]}{base.fechados.has(dia) ? " · feriado" : ""}</span>
-        <span className="ml-auto flex flex-wrap gap-2">
-          <Link href={q({ dep: undefined })} className={`inline-flex min-h-11 items-center rounded-full px-4 font-semibold ${!sp.dep ? "pilula-grafite" : "bg-painel-cartao text-texto shadow-[var(--sombra-controle)]"}`}>Todos</Link>
-          {((deps ?? []) as { id: string; nome: string }[]).map((x) => (
-            <Link key={x.id} href={q({ dep: x.id })} className={`inline-flex min-h-11 items-center rounded-full px-4 font-semibold ${sp.dep === x.id ? "pilula-grafite" : "bg-painel-cartao text-texto shadow-[var(--sombra-controle)]"}`}>{x.nome}</Link>
-          ))}
-          <Link href={q({ inc: sp.inc === "1" ? undefined : "1" })} className={`inline-flex min-h-11 items-center rounded-full px-4 font-semibold ${sp.inc === "1" ? "pilula-grafite" : "bg-painel-cartao text-texto shadow-[var(--sombra-controle)]"}`}>Só inconsistências</Link>
-        </span>
-      </div>
-
-      <div className="cartao mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-        <table className="w-full min-w-[860px] text-sm tabular-nums">
-          <thead><tr>
-            <th className={CAB}>Funcionário</th>
-            {Array.from({ length: maxBat }, (_, i) => <th key={i} className={CAB}>{i % 2 === 0 ? `Ent. ${i / 2 + 1}` : `Saí. ${(i + 1) / 2}`}</th>)}
-            <th className={`${CAB} text-right`}>Normais</th><th className={`${CAB} text-right`}>Falta e atraso</th><th className={`${CAB} text-right`}>Extra</th><th className={`${CAB} text-right`}>Noturno</th><th className={CAB}></th><th className={CAB}></th>
-          </tr></thead>
-          <tbody className="divide-y divide-borda">
-            {linhas.map(({ p, l, inc }) => {
-              const fechado = fechamentos.has(p.id);
-              return (
-                <tr key={p.id} className={inc.length ? "bg-destaque/40" : ""}>
-                  <td className="px-2 py-1.5">
-                    <Link href={`/colaboradores/ponto?aba=espelho&p=${p.id}`} className="font-semibold text-texto hover:underline">{p.nome}</Link>
-                    <span className="block text-xs text-texto-fraco">{l.horario || "sem horário"}</span>
-                  </td>
-                  {Array.from({ length: maxBat }, (_, i) => {
-                    const b = l.colunas[i];
-                    return <td key={i} className="px-1 py-1.5">{b ? <BatidaMenu id={b.id} hora={hhmm(b.min)} manual={b.origem === "manual"} destaque={i === 0 && l.atrasoMin > 0} /> : ""}</td>;
-                  })}
-                  <td className="px-2 py-1.5 text-right">{l.previstoMin ? duracao(Math.min(l.trabalhadoMin, l.previstoMin)) : ""}</td>
-                  <td className={`px-2 py-1.5 text-right ${l.faltaMin ? "text-urgente-texto" : ""}`}>{l.faltaMin ? duracao(l.faltaMin) : ""}</td>
-                  <td className={`px-2 py-1.5 text-right ${l.extraMin ? "text-ok-texto" : ""}`}>{l.extraMin ? duracao(l.extraMin) : ""}</td>
-                  <td className="px-2 py-1.5 text-right">{l.noturnoMin ? duracao(l.noturnoMin) : ""}</td>
-                  <td className="px-2 py-1.5 text-xs">
-                    <span className={l.justificativa ? "text-info-texto" : "text-texto-suave"}>{l.justificativa ?? SIT[l.situacao] ?? ""}</span>
-                    {inc.map((r) => <span key={r.nome} className="pilula pilula-urgente ml-1">{r.nome}</span>)}
-                  </td>
-                  <td className="px-2 py-1.5">{fechado ? <span className="text-xs text-texto-fraco">mês fechado</span> : <AjustarDia colaboradorId={p.id} nome={p.nome} dia={dia} tipos={tipos} />}</td>
-                </tr>
-              );
-            })}
-            {linhas.length === 0 && <tr><td colSpan={maxBat + 7} className="px-4 py-8 text-center text-texto-suave">{sp.inc === "1" ? "Nenhuma inconsistência nesse dia." : "Ninguém com horário ou batida nesse dia."}</td></tr>}
-          </tbody>
-          {linhas.length > 0 && (
-            <tfoot><tr className="border-t-2 border-borda-forte font-semibold">
-              <td className="px-2 py-2" colSpan={1 + maxBat}>Total</td>
-              <td className="px-2 py-2 text-right">{duracao(tot.normais)}</td>
-              <td className="px-2 py-2 text-right text-urgente-texto">{duracao(tot.falta)}</td>
-              <td className="px-2 py-2 text-right text-ok-texto">{duracao(tot.extra)}</td>
-              <td className="px-2 py-2 text-right">{tot.noturno ? duracao(tot.noturno) : ""}</td>
-              <td colSpan={2}></td>
-            </tr></tfoot>
-          )}
-        </table>
-      </div>
-    </div>
+    <DiaDoPonto dia={dia} feriado={base.fechados.has(dia)} linhas={linhas} regras={cfg.inconsistencias}
+      tipos={(tiposRows ?? []) as TipoJustOpcao[]} departamentos={(deps ?? []) as { id: string; nome: string }[]}
+      inicial={{ dep: sp.dep ?? "", so: sp.inc === "1" }} />
   );
 }

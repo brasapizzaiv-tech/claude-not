@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
 import { Icone } from "@/components/icone";
+import { Campo, Filtro, Filtros } from "@/components/pecas";
 import { diasEntre } from "@/lib/assiduidade-core";
 import { hojeSP } from "@/lib/assiduidade-server";
 import { duracao } from "@/lib/ponto-relatorio-core";
@@ -51,25 +52,22 @@ export default async function RelatoriosPontoPage({ searchParams }: { searchPara
 
   return (
     <div className="pagina">
-      <h1 className="flex items-center gap-2 titulo-pagina print:text-xl">
-        <Icone nome="documento" tamanho={22} /> <span className="print:hidden">Relatórios do ponto</span><span className="hidden print:inline">{titulo}</span>
+      <h1 className="titulo-pagina print:text-xl">
+        <span className="print:hidden">Relatórios do ponto</span><span className="hidden print:inline">{titulo}</span>
       </h1>
-      <p className="mb-4 mt-1 text-sm text-texto-suave">De {dma(de)} a {dma(ate)} · quem bate ponto no relógio.</p>
+      <p className="mb-4 mt-1 text-[15px] print:text-sm text-texto-suave">De {dma(de)} a {dma(ate)} · quem bate ponto no relógio.</p>
 
-      <nav className="mb-3 flex flex-wrap gap-2 print:hidden" aria-label="Relatório">
+      <Filtros rotulo="Relatório" className="mb-4 print:hidden">
         {RELS.map((r) => (
-          <Link key={r.k} href={q({ rel: r.k })} aria-current={r.k === rel ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold ${r.k === rel ? "bg-texto text-painel-cartao" : "cartao text-texto"}`}>
-            {r.r}
-          </Link>
+          <Filtro key={r.k} href={q({ rel: r.k })} ativo={r.k === rel}>{r.r}</Filtro>
         ))}
-      </nav>
+      </Filtros>
 
-      <form className="mb-4 flex flex-wrap items-end gap-2 text-sm print:hidden">
+      <form className="mb-4 flex flex-wrap items-end gap-2 text-[15px] print:text-sm print:hidden">
         <input type="hidden" name="rel" value={rel} />
-        <label className="flex flex-col text-xs text-texto-fraco">Início<input type="date" name="de" defaultValue={de} className="campo" /></label>
-        <label className="flex flex-col text-xs text-texto-fraco">Fim<input type="date" name="ate" defaultValue={ate} className="campo" /></label>
-        <button className="btn-principal">Buscar</button>
+        <Campo rotulo="De"><input key={de} type="date" name="de" defaultValue={de} className="campo" /></Campo>
+        <Campo rotulo="Até"><input key={ate} type="date" name="ate" defaultValue={ate} className="campo" /></Campo>
+        <button className="btn-secundario !min-h-11">Ver</button>
         {ciclos.slice(1).map((c) => (
           <Link key={c.de} href={q({ de: c.de, ate: c.ate })} className="btn-mini">{dm(c.de)} a {dm(c.ate)}</Link>
         ))}
@@ -126,12 +124,12 @@ async function Contador({ de, ate, hoje, nomeArquivo, supabase }: P & { hoje: st
       </div>
       {ate >= hoje && <p className="pilula pilula-urgente mb-3 print:hidden">O período ainda não acabou: os números vão mudar.</p>}
       {abertos.length > 0 && ate < hoje && (
-        <p className="mb-3 text-sm text-urgente-texto print:hidden">
+        <p className="mb-3 text-[15px] print:text-sm text-urgente-texto print:hidden">
           Mês ainda não fechado de {abertos.map((e) => e.pessoa.nome.split(" ")[0]).join(", ")}. <Link href={`/colaboradores/ponto?de=${de}&ate=${ate}`} className="btn-mini">Conferir e fechar</Link> antes de mandar pro contador.
         </p>
       )}
       <div className="overflow-x-auto rounded-cartao bg-painel-cartao print:overflow-visible" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-        <table className="w-full min-w-[980px] text-sm tabular-nums print:min-w-0 print:text-xs">
+        <table className="w-full min-w-[980px] text-[15px] tabular-nums print:min-w-0 print:text-xs">
           <thead><tr>
             <th className={CAB}>Pessoa</th><th className={CABN}>Dias</th><th className={CABN}>Normais</th><th className={CABN}>Faltas</th><th className={CABN}>Falta e atraso</th>
             <th className={CABN}>Extra dia útil</th><th className={CABN}>Extra sábado</th><th className={CABN}>Extra dom.</th><th className={CABN}>Extra feriado</th><th className={CABN}>Noturno</th><th className={CABN}>DSR perdido</th>
@@ -140,8 +138,8 @@ async function Contador({ de, ate, hoje, nomeArquivo, supabase }: P & { hoje: st
             {linhas.map(({ e, r, f }) => (
               <tr key={e.pessoa.id}>
                 <td className="px-2 py-1.5">
-                  <Link href={`/colaboradores/ponto?aba=espelho&de=${de}&ate=${ate}&p=${e.pessoa.id}`} className="font-semibold text-texto hover:underline print:no-underline">{e.pessoa.nome}</Link>
-                  <span className="block text-xs text-texto-suave">
+                  <Link href={`/colaboradores/ponto?de=${de}&ate=${ate}&p=${e.pessoa.id}`} className="inline-flex min-h-11 items-center text-[15px] font-semibold text-texto hover:underline print:min-h-0 print:text-xs print:no-underline">{e.pessoa.nome}</Link>
+                  <span className="block text-[13.5px] print:text-xs text-texto-suave">
                     {[f?.matricula ? `mat. ${f.matricula}` : null, f?.funcao, Object.keys(r.justificados).length ? justTxt(r.justificados) : null, r.folgas ? `${r.folgas} folga${r.folgas > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ")}
                   </span>
                 </td>
@@ -161,7 +159,7 @@ async function Contador({ de, ate, hoje, nomeArquivo, supabase }: P & { hoje: st
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-texto-suave">
+      <p className="mt-2 text-[13.5px] print:text-xs text-texto-suave">
         Horas em horas:minutos. Normais = horas do horário menos o que faltou. Extra separada pelo tipo do dia, pra pagar com o percentual de cada um.
         Noturno = horas trabalhadas das 22h às 5h (de relógio). DSR perdido = semanas com falta sem justificativa.
       </p>
@@ -217,7 +215,7 @@ async function Alteracoes({ de, ate, nomeArquivo, supabase }: P) {
     <section>
       <Acoes csv={csv} />
       <div className="overflow-x-auto rounded-cartao bg-painel-cartao print:overflow-visible" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-        <table className="w-full min-w-[760px] text-sm print:min-w-0 print:text-xs">
+        <table className="w-full min-w-[760px] text-[15px] print:min-w-0 print:text-xs">
           <thead><tr><th className={CAB}>Dia</th><th className={CAB}>Pessoa</th><th className={CAB}>O quê</th><th className={CAB}>Detalhe</th><th className={CAB}>Feito por</th></tr></thead>
           <tbody className="divide-y divide-borda">
             {lista.map((l, i) => (
@@ -226,14 +224,14 @@ async function Alteracoes({ de, ate, nomeArquivo, supabase }: P) {
                 <td className="px-2 py-1.5">{l.pessoa}</td>
                 <td className="px-2 py-1.5 font-semibold text-texto">{l.oque}</td>
                 <td className="px-2 py-1.5 text-texto-suave">{l.det}</td>
-                <td className="px-2 py-1.5 text-texto-suave">{quemTxt(l.quem)}<span className="block text-xs">{l.quando ? quando(l.quando) : ""}</span></td>
+                <td className="px-2 py-1.5 text-texto-suave">{quemTxt(l.quem)}<span className="block text-[13.5px] print:text-xs">{l.quando ? quando(l.quando) : ""}</span></td>
               </tr>
             ))}
             {!lista.length && <tr><td colSpan={5} className="px-2 py-8 text-center text-texto-fraco">Nenhuma alteração no período.</td></tr>}
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-texto-suave">Tudo que foi mexido à mão no ponto: batidas incluídas, desconsideradas ou mudadas de lugar, justificativas e fechamentos do mês.</p>
+      <p className="mt-2 text-[13.5px] print:text-xs text-texto-suave">Tudo que foi mexido à mão no ponto: batidas incluídas, desconsideradas ou mudadas de lugar, justificativas e fechamentos do mês.</p>
     </section>
   );
 }
@@ -253,13 +251,13 @@ async function AbsenteismoRel({ de, ate, nomeArquivo, supabase }: P) {
     <section>
       <Acoes csv={csv} />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="rounded-cartao bg-destaque p-4"><p className="rotulo">Absenteísmo da equipe</p><p className="numero-grande mt-1 text-[26px] text-texto">{pct(tot.previsto ? totAus / tot.previsto : 0)}</p><p className="text-xs text-texto-suave">{duracao(totAus)} de {duracao(tot.previsto)}</p></div>
+        <div className="rounded-cartao bg-destaque p-4"><p className="rotulo">Absenteísmo da equipe</p><p className="numero-grande mt-1 text-[26px] text-texto">{pct(tot.previsto ? totAus / tot.previsto : 0)}</p><p className="text-[13.5px] print:text-xs text-texto-suave">{duracao(totAus)} de {duracao(tot.previsto)}</p></div>
         <div className="rounded-cartao bg-superficie-suave p-4"><p className="rotulo">Faltas</p><p className="numero-grande mt-1 text-[26px] text-texto">{duracao(tot.faltas)}</p></div>
         <div className="rounded-cartao bg-superficie-suave p-4"><p className="rotulo">Atrasos e saídas</p><p className="numero-grande mt-1 text-[26px] text-texto">{duracao(tot.atrasos)}</p></div>
         <div className="rounded-cartao bg-superficie-suave p-4"><p className="rotulo">Atestados e afastamentos</p><p className="numero-grande mt-1 text-[26px] text-texto">{duracao(tot.just)}</p></div>
       </div>
       <div className="overflow-x-auto rounded-cartao bg-painel-cartao print:overflow-visible" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-        <table className="w-full min-w-[720px] text-sm tabular-nums print:min-w-0 print:text-xs">
+        <table className="w-full min-w-[720px] text-[15px] tabular-nums print:min-w-0 print:text-xs">
           <thead><tr><th className={CAB}>Pessoa</th><th className={CABN}>Previstas</th><th className={CABN}>Faltas</th><th className={CABN}>Atrasos e saídas</th><th className={CABN}>Atestados</th><th className={CABN}>Total ausente</th><th className={CABN}>Absenteísmo</th></tr></thead>
           <tbody className="divide-y divide-borda">
             {linhas.map(({ e, a }) => (
@@ -276,7 +274,7 @@ async function AbsenteismoRel({ de, ate, nomeArquivo, supabase }: P) {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-texto-suave">Absenteísmo = tempo em que a pessoa deveria estar e não estava (falta, atraso, saída antes e atestado) sobre as horas do horário dela. Folga combinada não conta. Acima de 5% aparece em vermelho.</p>
+      <p className="mt-2 text-[13.5px] print:text-xs text-texto-suave">Absenteísmo = tempo em que a pessoa deveria estar e não estava (falta, atraso, saída antes e atestado) sobre as horas do horário dela. Folga combinada não conta. Acima de 5% aparece em vermelho.</p>
     </section>
   );
 }
@@ -309,7 +307,7 @@ async function Afastamentos({ de, ate, nomeArquivo, supabase }: P) {
         </div>
       )}
       <div className="overflow-x-auto rounded-cartao bg-painel-cartao print:overflow-visible" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-        <table className="w-full min-w-[720px] text-sm print:min-w-0 print:text-xs">
+        <table className="w-full min-w-[720px] text-[15px] print:min-w-0 print:text-xs">
           <thead><tr><th className={CAB}>Pessoa</th><th className={CAB}>Tipo</th><th className={CAB}>Período</th><th className={CABN}>Dias</th><th className={CAB}>Motivo</th></tr></thead>
           <tbody className="divide-y divide-borda">
             {lista.map((a) => (
@@ -317,7 +315,7 @@ async function Afastamentos({ de, ate, nomeArquivo, supabase }: P) {
                 <td className="px-2 py-1.5 font-semibold text-texto">{a.pessoa}</td>
                 <td className="px-2 py-1.5">{a.tipo}{a.arquivo && <span className="pilula pilula-neutra ml-2">com arquivo</span>}</td>
                 <td className="px-2 py-1.5 whitespace-nowrap">{a.ini === a.fim ? dma(a.ini) : `${dma(a.ini)} a ${dma(a.fim)}`}</td>
-                <td className={CEL}>{a.dias}{a.noPeriodo !== a.dias && <span className="block text-xs text-texto-suave">{a.noPeriodo} no período</span>}</td>
+                <td className={CEL}>{a.dias}{a.noPeriodo !== a.dias && <span className="block text-[13.5px] print:text-xs text-texto-suave">{a.noPeriodo} no período</span>}</td>
                 <td className="px-2 py-1.5 text-texto-suave">{a.motivo}</td>
               </tr>
             ))}
@@ -325,7 +323,7 @@ async function Afastamentos({ de, ate, nomeArquivo, supabase }: P) {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-texto-suave">Justificativas de dia inteiro (atestado, férias, licenças). As de horas aparecem em Alterações de ponto.</p>
+      <p className="mt-2 text-[13.5px] print:text-xs text-texto-suave">Justificativas de dia inteiro (atestado, férias, licenças). As de horas aparecem em Alterações de ponto.</p>
     </section>
   );
 }
@@ -354,37 +352,37 @@ async function TurnoverRel({ de, ate, nomeArquivo, supabase }: P) {
     <section className="cartao p-4">
       <p className="rotulo mb-2">{titulo} ({itens.length})</p>
       {itens.length ? (
-        <ul className="divide-y divide-borda text-sm">
+        <ul className="divide-y divide-borda text-[15px] print:text-sm">
           {itens.map((p) => {
             const c = extra.get(p.id);
             return (
               <li key={p.id} className="flex items-baseline justify-between gap-3 py-2">
                 <span>
                   <Link href={`/colaboradores/${p.id}`} className="font-semibold text-texto hover:underline">{p.nome}</Link>
-                  <span className="block text-xs text-texto-suave">{[c?.funcao, motivo ? um(c?.motivos_demissao)?.nome ?? c?.desligado_motivo : null].filter(Boolean).join(" · ")}</span>
+                  <span className="block text-[13.5px] print:text-xs text-texto-suave">{[c?.funcao, motivo ? um(c?.motivos_demissao)?.nome ?? c?.desligado_motivo : null].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="font-numero">{dma(data(p))}</span>
               </li>
             );
           })}
         </ul>
-      ) : <p className="text-sm text-texto-fraco">Ninguém no período.</p>}
+      ) : <p className="text-[15px] print:text-sm text-texto-fraco">Ninguém no período.</p>}
     </section>
   );
   return (
     <section>
       <Acoes csv={csv} />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="rounded-cartao bg-destaque p-4"><p className="rotulo">Turnover</p><p className="numero-grande mt-1 text-[26px] text-texto">{pct(t.indice)}</p><p className="text-xs text-texto-suave">no período</p></div>
-        <div className="rounded-cartao bg-superficie-suave p-4"><p className="rotulo">Equipe no início</p><p className="numero-grande mt-1 text-[26px] text-texto">{t.inicio}</p><p className="text-xs text-texto-suave">em {dma(de)}</p></div>
-        <div className="rounded-cartao bg-superficie-suave p-4"><p className="rotulo">Equipe no fim</p><p className="numero-grande mt-1 text-[26px] text-texto">{t.fim}</p><p className="text-xs text-texto-suave">em {dma(ate)}</p></div>
+        <div className="rounded-cartao bg-destaque p-4"><p className="rotulo">Turnover</p><p className="numero-grande mt-1 text-[26px] text-texto">{pct(t.indice)}</p><p className="text-[13.5px] print:text-xs text-texto-suave">no período</p></div>
+        <div className="rounded-cartao bg-superficie-suave p-4"><p className="rotulo">Equipe no início</p><p className="numero-grande mt-1 text-[26px] text-texto">{t.inicio}</p><p className="text-[13.5px] print:text-xs text-texto-suave">em {dma(de)}</p></div>
+        <div className="rounded-cartao bg-superficie-suave p-4"><p className="rotulo">Equipe no fim</p><p className="numero-grande mt-1 text-[26px] text-texto">{t.fim}</p><p className="text-[13.5px] print:text-xs text-texto-suave">em {dma(ate)}</p></div>
         <div className="rounded-cartao bg-superficie-suave p-4"><p className="rotulo">Entraram / saíram</p><p className="numero-grande mt-1 text-[26px] text-texto">{t.admitidos.length} / {t.desligados.length}</p></div>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {lista("Admissões", t.admitidos, (p) => p.admissao!)}
         {lista("Desligamentos", t.desligados, (p) => p.desligamento!, true)}
       </div>
-      <p className="mt-3 text-xs text-texto-suave">
+      <p className="mt-3 text-[13.5px] print:text-xs text-texto-suave">
         Conta a equipe registrada (carteira assinada ou quem bate ponto). Turnover = média de entradas e saídas sobre a média da equipe no período.
         {semAdmissao.length > 0 && <> Sem data de admissão na ficha (contam como antigos): {semAdmissao.map((c) => c.nome.split(" ")[0]).join(", ")}.</>}
       </p>
