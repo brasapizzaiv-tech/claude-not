@@ -389,9 +389,15 @@ Menu Ajustes. Abre para quem tem Salão, PDV, Delivery ou Financeiro.
 
 **Para que serve:** cadastro de clientes (NF-e, fiado, delivery, campanhas).
 
-**Como fazer:** busque por nome ou CNPJ/CPF. "+ Novo cliente" ou "Editar": nome (obrigatório), CNPJ/CPF, "Limite de crédito (fiado)" (vazio = sem limite), inscrição estadual, e-mail, telefone, "Promoções pelo WhatsApp", aniversário e endereço. "Salvar". No "Editar" tem também o bloco "Endereços de entrega": a lista dos endereços em que o cliente recebe (entra sozinha a cada pedido de entrega). "+ Adicionar endereço" cadastra outro, com um nome opcional ("Casa", "Trabalho"); "Alterar" corrige; "Excluir" tira da lista (os pedidos já feitos não mudam, e o endereço volta se o cliente pedir pra lá de novo). Esse bloco salva na hora, no "Salvar endereço", sem precisar do "Salvar" do cliente.
+**Como fazer:** busque por nome, telefone, CNPJ ou CPF, ou use os filtros "Todos", "Com cashback" e "Sem benefícios". A lista mostra 50 por vez: "Mostrar mais" traz os próximos. Clique na linha para abrir o painel do cliente ao lado (no celular, por cima): cashback, endereços de entrega, cadastro e compras antigas.
 
-**Regras e avisos:** "Remover" apaga nome, telefone, endereço e CPF/CNPJ de todo o sistema (pedidos, reservas, vales, mensagens); valores, fiado e notas ficam. Não dá para desfazer. Quem deve fiado não pode ser removido.
+"Novo cliente" ou, no painel, "Editar cadastro": nome ou razão social (obrigatório), telefone, CNPJ ou CPF, inscrição estadual, e-mail, "Limite do fiado" (vazio = sem limite), "Promoções pelo WhatsApp", aniversário, "Sem benefícios" e o endereço do cadastro, que sai na nota. "Salvar". Se fechar com mudanças sem salvar, o sistema pergunta antes.
+
+**Cashback:** no painel, "Ver e ajustar" mostra o que entrou e saiu e deixa acertar o saldo.
+
+**Endereços de entrega:** no "Editar cadastro" tem também o bloco "Endereços de entrega": a lista dos endereços em que o cliente recebe (entra sozinha a cada pedido de entrega). "+ Adicionar endereço" cadastra outro, com um nome opcional ("Casa", "Trabalho"); "Alterar" corrige; "Excluir" tira da lista (os pedidos já feitos não mudam, e o endereço volta se o cliente pedir pra lá de novo). Esse bloco salva na hora, no "Salvar endereço", sem precisar do "Salvar" do cliente.
+
+**Regras e avisos:** "Excluir", no fim do painel, apaga nome, telefone, endereço e CPF/CNPJ de todo o sistema (pedidos, reservas, vales, mensagens); valores, fiado e notas ficam. Não dá para desfazer. Quem deve fiado não pode ser excluído.
 
 ## Formas de pagamento (/formas-pagamento)
 

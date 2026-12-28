@@ -14,33 +14,39 @@ Todas estas telas ficam no grupo **Equipe** do menu. Cada uma só aparece pra qu
 ### Para que serve
 O cadastro da equipe (turno, pagamento, escala, folgas, ponto e o que cada um faz no app). As outras telas da Equipe usam este cadastro.
 
-Botões: "Buscar…", "Garçom avulso", "Enviar app" e "+ Adicionar"; atalhos para "Semana e 10%" e "Cadastros"; faixa "Aniversariantes do mês".
+Cada pessoa é uma linha: função, turno e pagamento; a escala de folgas; o que faz no app; e como está o app ("Pronto", "Sem PIN" ou "Sem link"). Quem faz aniversário no mês tem a data ao lado do nome, e a lista do mês aparece embaixo.
+
+**Achar alguém:** busque por nome ou função, ou use os filtros "Ativos", "Sem link", "Sem PIN" e "Desligados". Ao lado, a escolha do turno ("Trabalha de dia" e "Trabalha de noite" incluem quem faz dia e noite). "Limpar" volta para todos.
+
+**Clique na linha** para abrir o painel da pessoa ao lado, com "Editar", "Abrir a ficha", o app, o que ela faz no app, o trabalho e "Desligar". No celular o painel abre por cima.
+
+Botões no topo: "Garçom avulso", "Enviar app" e "Adicionar". No celular, "Enviar app" e o turno ficam em "Mais".
 
 ### Como fazer
 **Cadastrar uma pessoa**
-1. Clique em "+ Adicionar". Abre a janela "Nova pessoa".
-2. Preencha "Nome *", "Aniversário" (dd/mm), "Admissão" e "WhatsApp".
+1. Clique em "Adicionar". Abre a janela "Nova pessoa".
+2. Preencha "Nome" (obrigatório), "WhatsApp", "Função", "Aniversário" (dia/mês) e "Admissão".
 3. Em "Turno e pagamento": escolha o "Turno" (Dia, Noite, Dia e noite, Proprietário) e o "Vínculo": "Freelance (por dia)" ou "Carteira assinada (salário)". Quem faz dia e noite tem um vínculo para cada turno.
 4. Preencha os valores: "Salário (R$)" para carteira assinada; "Valor do dia (R$)" e "Valor da noite (R$)" para freelance; "Valor do free (R$)" é o que se paga quando alguém de carteira assinada trabalha fora da escala (ex.: um sábado). Vazio = não paga.
 5. Marque "Recebe o 10% da noite" e, se precisar, o "peso" (1 = parte igual, 0,5 = meia parte, 2 = parte dupla).
 6. "Free esporádico" = só aparece na Semana quando for chamado.
-7. Marque os "Dias fixos de DIA" e as "Noites fixas" (usados na Semana).
+7. Marque os "Dias fixos de dia" e as "Noites fixas" (usados na Semana).
 8. Em "Ponto": marque "Bate ponto no relógio" se a pessoa bate ponto, informe o CPF e escolha o "Horário de trabalho" com a data "Vale a partir de".
-9. Em "App pessoal": marque o que ela faz no app (veja a seção "App da equipe").
-10. Em "Checklists — setores que esta pessoa executa": marque os setores. Sem nenhum marcado, a pessoa não vê checklists no app.
+9. Em "O que faz no app": marque o que ela faz no app (veja a seção "App da equipe").
+10. Em "Checklists dos setores": marque os setores. Sem nenhum marcado, a pessoa não vê checklists no app.
 11. Marque "Entra na escala de folgas" se ela pede folga pelo app: escolha o grupo, o vínculo, a função, os "Dias fixos", o "2º turno (opcional)" e "Faz parte da gerência".
-12. Clique em "Salvar". ("Família e uniforme" é opcional.)
+12. Clique em "Salvar". ("Família e uniforme" é opcional: clique no título para abrir.) O painel da pessoa abre em seguida, para já mandar o app.
 
-**Editar**: clique em "Editar" na linha, mude e "Salvar".
+**Editar**: clique na linha da pessoa e em "Editar". Mude e clique em "Salvar". Se fechar com mudanças sem salvar, o sistema pergunta antes.
 
-**Ficha completa**: clique no nome da pessoa.
+**Ficha completa**: clique na linha da pessoa e em "Abrir a ficha".
 
 **Desligar alguém** (pediu demissão, foi dispensado, parou de vir)
-1. Na linha da pessoa, clique em "Desligar".
+1. Clique na linha da pessoa e, no fim do painel, em "Desligar".
 2. Informe o "Último dia trabalhado" (depois dele o ponto não conta falta) e o "Motivo" (ou escreva na "Observação").
 3. Clique em "Desligar".
 
-**Reativar**: clique em "ver N desligados" no topo, ache a pessoa e clique em "Reativar". Depois gere o link do app de novo ("Gerar link"); a pessoa cria um PIN novo.
+**Reativar**: clique no filtro "Desligados", clique na pessoa e em "Reativar". Depois gere o link do app de novo ("Gerar link"); a pessoa cria um PIN novo.
 
 **Garçom avulso** (garçom de uma noite, sem cadastro)
 1. Clique em "Garçom avulso" e depois em "Gerar o link de hoje".
@@ -58,7 +64,7 @@ Botões: "Buscar…", "Garçom avulso", "Enviar app" e "+ Adicionar"; atalhos pa
 ## Ficha do funcionário (/colaboradores/[pessoa])
 
 ### Para que serve
-Abre ao clicar no nome em Colaboradores. Guarda os dados completos em abas: "Informações gerais", "Dados pessoais", "Horário", "Cargos", "Demissão" e "Documentos". Quem bate ponto tem também o botão "Espelho de ponto".
+Abre em Colaboradores: clique na linha da pessoa e em "Abrir a ficha". Guarda os dados completos em abas: "Informações gerais", "Dados pessoais", "Horário", "Cargos", "Demissão" e "Documentos". Quem bate ponto tem também o botão "Espelho de ponto".
 
 ### Como fazer
 - **Informações gerais**: matrícula, CPF, PIS, admissão, folha, CTPS, departamento, superior e "Observações para o cartão de ponto" (sai no espelho). "Salvar".
@@ -412,17 +418,18 @@ Enquanto não decidir, a data fica "Ainda não decidido" e as telas mostram "a d
 ## App da equipe (o que o escritório faz por cada pessoa)
 
 ### Como a pessoa entra
-- Cada pessoa tem um **link pessoal**, único. Sem link, aparece "Gerar link" em Colaboradores.
+- Cada pessoa tem um **link pessoal**, único. Sem link, a pessoa aparece como "Sem link" em Colaboradores, e o painel dela tem "Gerar link".
 - Ela instala o app da equipe (Android ou iPhone) e entra com o **código de 6 números** ou lendo o **QR** ("Ler QR code"). O código vale **uma vez e por 7 dias**. Sem instalar, usa o link no navegador.
 - Na primeira entrada ela cria um **PIN de 4 números** só dela e repete o mesmo PIN embaixo. Depois, entra com ele. O PIN fica escondido (o botão "Mostrar" deixa ver) e entra sozinho no quarto número, sem apertar botão.
 - "PIN incorreto. Digite de novo.": o número não confere. Depois de 5 erros seguidos o app trava por 15 minutos.
 - "Não deu para conferir agora. Confira a internet e tente de novo.": é a internet, não o PIN. O que ela digitou continua lá: toque em "Tentar de novo".
 
 ### O que o escritório faz (em Colaboradores)
-- **"Enviar app"**: mostra um cartão por pessoa com "Copiar link", "WhatsApp" e o código/QR.
+Clique na linha da pessoa: a parte "App da equipe" do painel tem tudo.
+- **"Enviar app"** (no topo da tela): a lista de todos os ativos, com quem ainda não entrou primeiro. Cada um tem "Copiar link" e, se tiver número no cadastro, "WhatsApp".
 - **"Enviar no WhatsApp"**: abre a conversa com a mensagem pronta (links das lojas e código). Se avisar "A mensagem foi sem o código.", confira a internet e clique em "Gerar código".
 - **"Gerar código"** (quando não há código válido) e **"QR"** (mostra o QR do link).
-- **"zerar PIN"**: quando a pessoa esqueceu o PIN. Ela sai de todos os celulares e cria um PIN novo na próxima vez. A linha mostra "PIN definido" ou "sem PIN".
+- **"Zerar PIN"**: quando a pessoa esqueceu o PIN. Ela sai de todos os celulares e cria um PIN novo na próxima vez. A lista mostra "Pronto" (já criou o PIN), "Sem PIN" (tem link, ainda não entrou) ou "Sem link".
 - Desligar a pessoa corta o acesso ao app na hora.
 
 ### Como é a tela inicial do app
