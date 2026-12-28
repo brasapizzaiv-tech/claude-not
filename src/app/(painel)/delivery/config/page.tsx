@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { COLUNAS_META, DIAS_SEMANA, lerMetaTv } from "@/lib/meta-tv";
 import { Enviar } from "@/components/enviar";
+import { FormSalvar } from "@/components/form-salvar";
+import { conferir } from "@/lib/supabase/todas";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import { temChaveMapa } from "@/lib/geo";
@@ -26,8 +28,9 @@ export default async function DeliveryConfigPage() {
   const { data } = await supabase
     .from("delivery_config")
     .select("origem_endereco, origem_lat, origem_lng, taxa_base, preco_km, raio_max_km, tempo_preparo_min, aberto, aviso, config")
-    
-    .maybeSingle();
+    .maybeSingle()
+    // Falhou: não mostra o formulário vazio (salvar apagaria a configuração).
+    .then(conferir);
   const c = (data ?? {}) as {
     origem_endereco?: string; origem_lat?: number; origem_lng?: number;
     taxa_base?: number; preco_km?: number; raio_max_km?: number; tempo_preparo_min?: number; aberto?: boolean; aviso?: string | null;
@@ -69,7 +72,7 @@ export default async function DeliveryConfigPage() {
       <ConectarWhatsapp conta={contaWpp} />
       <WhatsappTeste configurado={whatsappConfigurado() || !!contaWpp} />
 
-      <form action={salvarConfigDelivery} className="space-y-4">
+      <FormSalvar acao={salvarConfigDelivery} className="space-y-4">
         <div>
           <label className="text-sm font-semibold">Endereço do restaurante</label>
           <input aria-label="Rua, número, bairro, Ivoti - RS" name="origem_endereco" defaultValue={c.origem_endereco ?? ""} placeholder="Rua, número, bairro, Ivoti - RS" className="campo mt-1 w-full" />
@@ -178,7 +181,7 @@ export default async function DeliveryConfigPage() {
         </label>
 
         <Enviar className="btn-principal">Salvar</Enviar>
-      </form>
+      </FormSalvar>
 
       <TurnosNumeracao inicial={turnos} agora={turnoAgora} />
     </div>

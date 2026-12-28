@@ -210,7 +210,10 @@ export function GarcomPedido({ mesa, itens, categorias, maisPedidos, comandas, m
         const envio = { lancId: r.envio?.lancId ?? novoUuid(), cart: r.cart, obs: r.obs };
         mudarRascunho(mesa, () => ({ ...r, envio }));
         const res = await lancarPedidoGarcomLinhas(mesa, envio.cart.map((l) => ({ ...l.payload, qtd: l.qtd })), envio.obs, comandaId, envio.lancId);
-        if (res.ok) terminar("jaLancado" in res && res.jaLancado ? "Esse pedido já tinha sido lançado" : "Pedido lançado");
+        if (res.ok && "semPapel" in res && res.semPapel) {
+          terminar("Pedido lançado, sem papel na cozinha");
+          void avisar("O papel não saiu na cozinha", "O pedido está gravado: não lance de novo. Avise a cozinha, ou abra a mesa, toque na comanda e em Reimprimir.");
+        } else if (res.ok) terminar("jaLancado" in res && res.jaLancado ? "Esse pedido já tinha sido lançado" : "Pedido lançado");
         else void avisar(res.mensagem || "Não foi possível lançar.", "O pedido continua guardado neste celular.");
       } catch (e) {
         // O sistema foi publicado com o app aberto (01/10/2026, almoço): o servidor

@@ -13,6 +13,15 @@ export function precoIlegivel(v: unknown): boolean {
 
 export const recadoDoPreco = (v: unknown) => `Não entendi o preço "${String(v ?? "").trim().slice(0, 20)}". Escreva como 45,90. Nada foi salvo.`;
 
+/** O recado do primeiro campo do formulário que está preenchido mas não é número. */
+export function valorIlegivel(fd: { get(k: string): unknown }, campos: [chave: string, rotulo: string][]): string | null {
+  for (const [chave, rotulo] of campos) {
+    const v = fd.get(chave);
+    if (precoIlegivel(v)) return `Não entendi "${String(v).trim().slice(0, 20)}" em ${rotulo}. Escreva só o número, como 45,90. Nada foi salvo.`;
+  }
+  return null;
+}
+
 /** Campos "preco_<id do tamanho>": o que grava, o que apaga, ou o recado do primeiro ilegível. */
 export function precosPorTamanho(campos: Iterable<[string, unknown]>):
   | { ok: true; com: { tamanho_id: string; preco: number }[]; sem: string[] }

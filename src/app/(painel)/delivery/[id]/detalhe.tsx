@@ -526,6 +526,7 @@ function AdicionarItens({ pedidoId, aoAdicionar }: { pedidoId: string; aoAdicion
             onClick={() => start(async () => {
               const r = await adicionarItensRetirada(pedidoId, escolhidos.map((x) => ({ itemId: x.id, qtd: x.qtd })), cozinha);
               if (!r.ok) { void avisar(r.mensagem); return; }
+              if (r.aviso) void avisar(r.aviso);
               fechar();
               aoAdicionar();
             })}

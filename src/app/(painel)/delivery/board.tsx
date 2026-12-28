@@ -494,10 +494,17 @@ export function Board({ pedidos, entregadores, boys = [], origemMapa, googleKey 
     });
   }
   function trocarEntregador(p: PedidoBoard, id: string) {
-    start(async () => { await definirEntregador(p.id, id || null); router.refresh(); });
+    start(async () => {
+      const r = await definirEntregador(p.id, id || null);
+      if (!r.ok) void avisar(r.mensagem);
+      router.refresh();
+    });
   }
   function imprimir(p: PedidoBoard, qual: "cozinha" | "entrega" | "ambas") {
-    start(async () => { await reimprimirDelivery(p.id, qual); });
+    start(async () => {
+      const r = await reimprimirDelivery(p.id, qual);
+      if (!r.ok && r.mensagem) void avisar(r.mensagem);
+    });
   }
 
   const contagem = (k: string) => base.filter((FILTROS.find((x) => x.k === k) ?? FILTROS[0]).casa).length;

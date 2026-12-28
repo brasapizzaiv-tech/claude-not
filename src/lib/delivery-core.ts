@@ -13,6 +13,7 @@ import { fmtKg } from "@/lib/peso-kg";
 import { precoComEtapas, problemaDasEscolhas } from "@/lib/combo-preco";
 import { moedaBR } from "@/lib/format";
 import { lerTempos, tempoDoTipo } from "@/lib/delivery-tempos";
+import { registrarErro } from "@/lib/saude";
 
 // Aceita tanto o client do servidor (cookies/RLS) quanto o admin client.
 // Tipagem estrutural mínima pra os dois passarem.
@@ -251,16 +252,31 @@ export async function calcularTaxaEntrega(db: Db, endereco: {
   };
 }
 
+/** O pedido está gravado, mas não entrou na fila da impressora (diferente de 0:
+ *  nenhuma impressora recebe aquilo). Quem tem tela avisa; sempre vai pra Saúde. */
+export const FILA_FALHOU = -1;
+export const AVISO_SEM_PAPEL = "O pedido está salvo, mas não foi para a impressora. Abra o pedido e toque em Reimprimir.";
+
+async function filaFalhou(erro: unknown, contexto: Record<string, unknown>) {
+  await registrarErro("impressao:fila", erro, contexto);
+  return FILA_FALHOU;
+}
+
 // Enfileira a comanda de um lançamento nas impressoras de cozinha (vias por produto).
 // temPizza: o lançamento tem pizza montada (item_id nulo) → vai também pra
 // impressora marcada "recebe pizzas".
 export async function enfileirarCozinha(db: Db, lancamentoId: string, itemIds: string[], temPizza = false) {
-  const { data: cozinhas } = await db
+  const { data: cozinhas, error } = await db
     .from("impressoras").select("id, comanda_produtos, recebe_pizzas").eq("ativo", true).eq("recebe_comandas", true);
+  if (error) return filaFalhou(error, { lancamentoId });
   const jobs = ((cozinhas as { id: string; comanda_produtos: string[] | null; recebe_pizzas: boolean | null }[]) ?? [])
     .filter((im) => im.comanda_produtos === null || itemIds.some((id) => im.comanda_produtos!.includes(id)) || (temPizza && !!im.recebe_pizzas))
     .map((im) => ({ tipo: "comanda", ref_id: lancamentoId, impressora_id: im.id }));
-  if (jobs.length > 0) await db.from("impressao_fila").insert(jobs);
+  if (jobs.length > 0) {
+    // Sem repetir sozinho: se a resposta só se perdeu, sairia papel em dobro na cozinha.
+    const { error: naoFoi } = await db.from("impressao_fila").insert(jobs);
+    if (naoFoi) return filaFalhou(naoFoi, { lancamentoId });
+  }
   return jobs.length;
 }
 
@@ -282,27 +298,34 @@ export async function regraDaCozinha(db: Db): Promise<(itemId: string | null) =>
 // Reimprime (ou imprime pela 1ª vez) a comanda de um pedido já criado.
 // qual: "cozinha" (comanda), "entrega" (via do caixa) ou "ambas" (padrão).
 export async function imprimirComandaDoPedido(db: Db, pedidoId: string, qual: "cozinha" | "entrega" | "ambas" = "ambas") {
-  const { data: ped } = await db.from("delivery_pedidos").select("comanda_id").eq("id", pedidoId).single();
+  const { data: ped, error: e1 } = await db.from("delivery_pedidos").select("comanda_id").eq("id", pedidoId).single();
+  if (e1) return filaFalhou(e1, { pedidoId });
   const comandaId = (ped as { comanda_id: string | null } | null)?.comanda_id;
   if (!comandaId) return 0;
-  const { data: item } = await db
+  const { data: item, error: e2 } = await db
     .from("pdv_comanda_itens").select("lancamento_id").eq("comanda_id", comandaId).order("criado_em").limit(1).maybeSingle();
+  if (e2) return filaFalhou(e2, { pedidoId });
   const lanc = (item as { lancamento_id: string | null } | null)?.lancamento_id;
   if (!lanc) return 0;
   const n = qual === "entrega" ? 0 : await enfileirarLancamento(db, lanc);
   if (qual === "cozinha") return n;
   // Via de entrega no caixa (impressora da NFC-e): cliente, endereço, valores
   // e o QR do motoboy — a comanda da cozinha não leva mais o QR (27/11/2026).
-  const { data: caixas } = await db.from("impressoras").select("id").eq("ativo", true).eq("recebe_nfce", true).eq("recebe_comandas", false);
+  const { data: caixas, error: e3 } = await db.from("impressoras").select("id").eq("ativo", true).eq("recebe_nfce", true).eq("recebe_comandas", false);
+  if (e3) return filaFalhou(e3, { pedidoId });
   const vias = ((caixas as { id: string }[] | null) ?? []).map((im) => ({ tipo: "comanda", ref_id: lanc, impressora_id: im.id }));
-  if (vias.length) await db.from("impressao_fila").insert(vias);
-  return n + vias.length;
+  if (vias.length) {
+    const { error: e4 } = await db.from("impressao_fila").insert(vias);
+    if (e4) return filaFalhou(e4, { pedidoId });
+  }
+  return n < 0 ? n : n + vias.length;
 }
 
 // Manda (de novo) um pedido pra cozinha: cada impressora recebe só o que é
 // dela (produtos marcados, pizzas). Devolve quantas vias entraram na fila.
 export async function enfileirarLancamento(db: Db, lanc: string) {
-  const { data: itens } = await db.from("pdv_comanda_itens").select("item_id").eq("lancamento_id", lanc);
+  const { data: itens, error } = await db.from("pdv_comanda_itens").select("item_id").eq("lancamento_id", lanc);
+  if (error) return filaFalhou(error, { lancamentoId: lanc });
   const todos = (itens ?? []) as { item_id: string | null }[];
   if (todos.length === 0) return 0;
   const itemIds = todos.map((i) => i.item_id).filter(Boolean) as string[];
@@ -331,6 +354,11 @@ export async function reimprimirNaCozinha(db: Db, comandaId: string, lancamentoI
     if (!dono) return { ok: false as const, mensagem: "Esse pedido não é desta comanda." };
   }
   const vias = await enfileirarLancamento(db, lanc);
+  if (vias < 0) {
+    // Não foi: o item volta a ficar "ainda não foi para a cozinha", como estava.
+    if (!lancamentoId) await db.from("pdv_comanda_itens").update({ lancamento_id: null }).eq("lancamento_id", lanc);
+    return { ok: false as const, mensagem: "Não consegui mandar para a impressora. Confira a internet e tente de novo." };
+  }
   if (vias === 0) return { ok: false as const, mensagem: "Nenhuma impressora da cozinha recebe esses itens (confira em Impressoras)." };
   return { ok: true as const, vias };
 }
@@ -585,14 +613,16 @@ export async function criarPedidoDeliveryCore(
   // Cozinha E via do caixa (endereço/valor pro motoboy), igual ao pedido do
   // app — antes o pedido manual só mandava a cozinha (27/11/2026).
   // Convênio (Kern) continua só com a cozinha, como antes.
+  let semPapel = false;
   if (opts.status === "aceito" && !d.agendadoPara && pedidoId) {
-    await imprimirComandaDoPedido(db, pedidoId, d.origem === "convenio" ? "cozinha" : "ambas");
+    semPapel = 0 > await imprimirComandaDoPedido(db, pedidoId, d.origem === "convenio" ? "cozinha" : "ambas");
   }
 
   const subtotalLinhas = r2(linhas.reduce((s, l) => s + l.preco * l.qtd, 0));
   const taxaFinal = taxaEntrega;
   return {
     ok: true as const,
+    semPapel,
     id: (ped as { id: string } | null)?.id as string,
     // Nº do delivery é o do turno (migration 0237); o da comanda é a reserva.
     numero: ((ped as { numero_turno?: number | null } | null)?.numero_turno ?? (com as { numero?: number } | null)?.numero) as number | undefined,

@@ -24,7 +24,9 @@ export async function lancarPedidoGarcomLinhas(
 
   const idCli = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(lancamentoIdCliente || "") ? lancamentoIdCliente! : null;
   if (idCli) {
-    const { data: ja } = await supabase.from("pdv_comanda_itens").select("comanda_id").eq("lancamento_id", idCli).limit(1).maybeSingle();
+    const { data: ja, error } = await supabase.from("pdv_comanda_itens").select("comanda_id").eq("lancamento_id", idCli).limit(1).maybeSingle();
+    // Sem saber se a primeira tentativa gravou, lançar de novo podia duplicar.
+    if (error) return { ok: false as const, mensagem: "Não consegui conferir o pedido. Confira a internet e tente de novo." };
     if (ja?.comanda_id) {
       const { data: com } = await supabase.from("pdv_comandas").select("numero").eq("id", ja.comanda_id as string).single();
       return { ok: true as const, comandaId: ja.comanda_id as string, numero: com?.numero as number | undefined, jaLancado: true as const };
@@ -72,11 +74,11 @@ export async function lancarPedidoGarcomLinhas(
   if (errIns) return { ok: false as const, mensagem: "Não consegui gravar o pedido. Tente de novo." };
 
   const itemIds = linhas.map((l) => l.itemId).filter(Boolean) as string[];
-  await enfileirarCozinha(supabase, lancamentoId, itemIds, linhas.some((l) => l.itemId === null));
+  const vias = await enfileirarCozinha(supabase, lancamentoId, itemIds, linhas.some((l) => l.itemId === null));
 
   revalidatePath("/garcom");
   revalidatePath("/salao");
-  return { ok: true as const, comandaId: cid, numero };
+  return { ok: true as const, comandaId: cid, numero, semPapel: vias < 0 };
 }
 
 // A tentativa que ficou sem resposta (a internet caiu no "Lançar") chegou a ser

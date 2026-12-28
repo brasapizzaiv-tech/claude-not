@@ -45,7 +45,7 @@ Menu Operação. Precisa da permissão "Delivery".
 **Para que serve:** ver itens, endereço, linha do tempo e últimos pedidos do cliente, e receber o pagamento.
 
 **Como fazer:**
-1. "Reimprimir" manda a comanda de novo. "NFC-e" emite a nota (pergunta o CPF; vazio = sem CPF).
+1. "Reimprimir" manda a comanda de novo. Se aparecer "O pedido está salvo, mas não foi para a impressora", é aqui que se manda outra vez: não faça o pedido de novo. "NFC-e" emite a nota (pergunta o CPF; vazio = sem CPF).
 2. Receber: o botão "Receber R$ …" abre a tela "Pagamento": botão de convênio, "Funcionário" (30% em dinheiro ou Compra da equipe, 20% em cartão ou Pix, em um item), "Desconto" (R$ ou %), "5% no dinheiro" (vem desligado) e várias formas de pagamento no mesmo pedido (dinheiro com troco, cartão e Pix pelo pinpad deste computador, QR Pix, Saldo cliente, Compra da equipe, Vale-presente com código, Cortesia com motivo). No alto aparece "Cliente disse: …" (a forma que ele escolheu e o troco). Lance as formas até fechar e clique em "Finalizar".
    - O desconto dado nessa tela aparece no pedido como "Desconto no caixa", separado do desconto que já veio no pedido (cupom, cashback).
    - *O boy é quem cobra (entrega):* lance a forma (ou duas formas, com o valor de cada) e clique em "Só salvar (o boy cobra na entrega)". Nada entra no caixa; o desconto digitado fica guardado no pedido e a tela oferece "Reimprimir a via" da entrega. O valor entra no caixa no acerto do boy. "Só salvar" não aceita cartão já passado no pinpad, Saldo cliente, Compra da equipe, Vale-presente nem Cortesia, nem mais de duas formas.

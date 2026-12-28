@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Enviar } from "@/components/enviar";
+import { FormSalvar } from "@/components/form-salvar";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import { registrarAcertoEntregador } from "../../actions";
@@ -125,7 +126,7 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
                 <div className="space-y-2">
                   <span className="pilula pilula-ok">✓ Acertado: {brl(Number(feito.total))} ({feito.teles_qtd} teles + fixo {brl(Number(feito.fixo))}{r2(Number(feito.total) - Number(feito.fixo) - Number(feito.teles_valor)) > 0 ? ` + acréscimo ${brl(r2(Number(feito.total) - Number(feito.fixo) - Number(feito.teles_valor)))}` : ""}){saiuDoCaixa.has(nomeCurto(b.nome)) ? " · saiu do caixa" : ""}</span>
                   {falta && (
-                    <form action={registrarAcertoEntregador} className="flex flex-wrap items-center gap-2">
+                    <FormSalvar acao={registrarAcertoEntregador} className="flex flex-wrap items-center gap-2">
                       <input type="hidden" name="entregador_id" value={b.id} />
                       <input type="hidden" name="data" value={data} />
                       <input type="hidden" name="somar" value="1" />
@@ -146,11 +147,11 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
                         Pago com dinheiro do caixa
                       </label>
                       <Enviar className="btn-principal text-sm">Acertar o que falta</Enviar>
-                    </form>
+                    </FormSalvar>
                   )}
                 </div>
               ) : (
-                <form action={registrarAcertoEntregador} className="flex flex-wrap items-center gap-2">
+                <FormSalvar acao={registrarAcertoEntregador} className="flex flex-wrap items-center gap-2">
                   <input type="hidden" name="entregador_id" value={b.id} />
                   <input type="hidden" name="data" value={data} />
                   <input type="hidden" name="teles_qtd" value={meus.length} />
@@ -168,7 +169,7 @@ export default async function AcertoPage({ searchParams }: { searchParams: Promi
                     Pago com dinheiro do caixa
                   </label>
                   <Enviar className="btn-principal text-sm">Registrar acerto</Enviar>
-                </form>
+                </FormSalvar>
               )}
             </div>
           </div>

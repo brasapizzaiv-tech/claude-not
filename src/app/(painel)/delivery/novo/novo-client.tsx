@@ -10,6 +10,7 @@ import { criarPedidoDelivery, buscarClientePorTelefone, buscarClientePorNome, ca
 import type { EnderecoCliente } from "@/lib/cliente-enderecos";
 import { EnderecosDoCliente } from "./enderecos-cliente";
 import { BotaoAcao } from "@/components/enviar";
+import { avisar } from "@/components/dialogo";
 import { descontoDoCupom, type CupomAplicado } from "@/lib/cupom";
 import {
   PizzaModal, ComboModal, brl, novoUid,
@@ -363,7 +364,10 @@ export function NovoPedido({
           existentes: existentes.map((l) => ({ id: l.id, qtd: l.qtd })),
           novos: cart.map((l) => ({ ...l.payload, qtd: l.qtd })),
         });
-        if (r.ok) router.push(`/delivery/${editar.id}`);
+        if (r.ok) {
+          if (r.aviso) await avisar(r.aviso);
+          router.push(`/delivery/${editar.id}`);
+        }
         else setErro(r.mensagem);
       });
       return;
@@ -382,7 +386,10 @@ export function NovoPedido({
         divisao: divisaoEnvio,
         itens: cart.map((l) => ({ ...l.payload, qtd: l.qtd })),
       });
-      if (r.ok) router.push("/delivery");
+      if (r.ok) {
+        if ("aviso" in r && r.aviso) await avisar(r.aviso);
+        router.push("/delivery");
+      }
       else setErro(("mensagem" in r && r.mensagem) || "Não foi possível criar o pedido.");
     });
   }
@@ -610,7 +617,7 @@ export function NovoPedido({
               </div>
             </div>
           )}
-          {forma === "Dinheiro" && (
+          {tipoDe(forma, formas) === "dinheiro" && (
             <input aria-label="Troco para quanto? (opcional)" value={trocoPara} onChange={(e) => setTrocoPara(e.target.value)} inputMode="decimal" placeholder="Troco para quanto? (opcional)" className="campo w-full" />
           )}
           <div>
@@ -688,7 +695,7 @@ export function NovoPedido({
           {descN > 0 && <div className="mb-1 flex justify-between text-sm text-urgente-texto"><span>Desconto</span><span>− {brl(descN)}</span></div>}
           {cupom && cupomDesc > 0 && <div className="mb-1 flex justify-between text-sm text-urgente-texto"><span>Cupom {cupom.codigo}</span><span>− {brl(cupomDesc)}</span></div>}
           <div className="mb-2 flex justify-between text-lg font-bold"><span>Total</span><span>{brl(total)}</span></div>
-          {forma === "Dinheiro" && trocoN > total && <div className="mb-2 flex justify-between text-sm text-aviso-texto"><span>Troco</span><span>{brl(Math.round((trocoN - total) * 100) / 100)}</span></div>}
+          {trocoN > total && <div className="mb-2 flex justify-between text-sm text-aviso-texto"><span>Troco</span><span>{brl(Math.round((trocoN - total) * 100) / 100)}</span></div>}
           {erro && <p role="alert" className="mb-2 text-sm text-urgente-texto">{erro}</p>}
           <button onClick={finalizar} disabled={proc} className="btn-principal w-full">{proc ? (editar ? "Salvando..." : "Criando...") : <span className="inline-flex items-center justify-center gap-2"><Icone nome="certo" tamanho={17} /> {editar ? "Salvar alterações" : "Criar pedido"}</span>}</button>
         </div>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Enviar } from "@/components/enviar";
+import { FormSalvar } from "@/components/form-salvar";
 import { FormConfirmado } from "@/components/form-confirmado";
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
@@ -27,7 +28,7 @@ export default async function CuponsPage() {
       <h1 className="mb-1 mt-2 flex items-center gap-2 titulo-pagina"><Icone nome="etiqueta" tamanho={19} /> Cupons de desconto</h1>
       <p className="mb-5 text-sm text-texto-suave">O cliente digita o código no carrinho do app (/pedir) e o desconto entra no pedido. Cupom vencido volta a valer quando você escolhe uma data nova em “Válido até” e toca em Reativar; data vazia é cupom sem validade.</p>
 
-      <form action={criarCupom} className="mb-6 flex flex-wrap items-end gap-2 cartao p-4">
+      <FormSalvar acao={criarCupom} className="mb-6 flex flex-wrap items-end gap-2 cartao p-4">
         <div>
           <label className="mb-1 block text-xs text-texto-suave">Código</label>
           <input aria-label="BRASA10" name="codigo" required placeholder="BRASA10" className={`${inputCls} w-32 `} />
@@ -59,7 +60,7 @@ export default async function CuponsPage() {
           <input type="checkbox" name="uma_vez_por_cliente" value="1" className="h-5 w-5 accent-orange-600" /> Uma vez por cliente
         </label>
         <Enviar className="btn-principal text-sm">+ Criar cupom</Enviar>
-      </form>
+      </FormSalvar>
 
       <div className="overflow-hidden rounded-cartao bg-painel-cartao">
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
