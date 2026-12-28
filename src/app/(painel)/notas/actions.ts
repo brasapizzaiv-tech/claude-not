@@ -304,10 +304,11 @@ export async function salvarParcelasNota(
 ) {
   await exigirAcesso("/notas");
   const supabase = await createClient();
-  await supabase.from("nota_parcelas").delete().eq("nota_id", notaId);
+  const { error } = await supabase.from("nota_parcelas").delete().eq("nota_id", notaId);
+  if (error) return { ok: false as const, mensagem: "As parcelas não mudaram. Confira a internet e tente de novo." };
   const validas = parcelas.filter((p) => Number(p.valor) > 0);
   if (validas.length > 1) {
-    await supabase.from("nota_parcelas").insert(
+    const { error: erroNovas } = await supabase.from("nota_parcelas").insert(
       validas.map((p, i) => ({
         nota_id: notaId,
         numero: p.numero ?? String(i + 1),
@@ -315,10 +316,11 @@ export async function salvarParcelasNota(
         valor: Number(p.valor),
       })),
     );
+    if (erroNovas) return { ok: false as const, mensagem: "As parcelas não foram gravadas. Salve de novo." };
   }
   revalidatePath(`/notas/${notaId}`);
   revalidatePath("/notas");
-  return { ok: true, total: validas.length > 1 ? validas.length : 0 };
+  return { ok: true as const, total: validas.length > 1 ? validas.length : 0 };
 }
 
 // Vincula (ou corrige) o fornecedor da nota manualmente.
@@ -328,14 +330,15 @@ export async function vincularFornecedorNota(
 ) {
   await exigirAcesso("/notas");
   const supabase = await createClient();
-  await supabase
+  const { error } = await supabase
     .from("notas_fiscais")
     .update({ fornecedor_id: fornecedorId || null })
     .eq("id", notaId);
+  if (error) return { ok: false as const, mensagem: "Não deu para gravar. Confira a internet e tente de novo." };
   await aplicarPadraoFornecedor(supabase, notaId, fornecedorId || null);
   revalidatePath(`/notas/${notaId}`);
   revalidatePath("/notas");
-  return { ok: true };
+  return { ok: true as const };
 }
 
 // Lança a nota no financeiro (vira conta a pagar) — comando do usuário.
@@ -347,7 +350,7 @@ export async function lancarNota(
     competencia?: string | null;
     parcelar?: boolean;
   },
-) {
+): Promise<{ ok: true } | { ok: false; mensagem?: string }> {
   await exigirAcesso(["/notas", "/financeiro"]); // também usada pela conciliação bancária
   const supabase = await createClient();
   const { data: nota } = await supabase
@@ -355,7 +358,12 @@ export async function lancarNota(
     .select("id, numero, modelo, emit_nome, valor, data_emissao, vencimento, fornecedor_id, situacao, tipo, dre_categoria_id, boleto_grupo")
     .eq("id", notaId)
     .maybeSingle();
-  if (!nota || nota.situacao === "lancada") return { ok: false };
+  if (!nota) return { ok: false, mensagem: "Nota não encontrada. Atualize a tela." };
+  if (nota.situacao === "lancada") {
+    // Marcada como lançada e sem conta (a conta foi apagada depois): pode lançar de novo.
+    const { count, error } = await supabase.from("lancamentos").select("id", { count: "exact", head: true }).eq("nota_id", notaId);
+    if (error || (count ?? 0) > 0) return { ok: false, mensagem: error ? "Não consegui conferir a nota. Tente de novo." : "Esta nota já foi lançada. Atualize a tela." };
+  }
   // Lançar a nota de um pedido já conferido sem ligar duplicaria a conta: liga antes.
   await ligarPedidoProvavelANota(supabase as unknown as DbConf, notaId).catch(() => null);
   const ehServico = (nota as { tipo?: string }).tipo === "servico";
@@ -534,12 +542,15 @@ export async function lancarNota(
       });
     }
   }
-  if (novos.length > 0) await supabase.from("lancamentos").insert(novos);
+  // A conta não nasceu: a nota não pode ficar marcada como lançada, senão some do Contas a pagar.
+  const { error: erroConta } = novos.length > 0 ? await supabase.from("lancamentos").insert(novos) : { error: null };
+  if (erroConta) return { ok: false, mensagem: "A conta não foi lançada. Confira a internet e tente de novo." };
 
-  await supabase
+  const { error: erroNota } = await supabase
     .from("notas_fiscais")
     .update({ situacao: "lancada" })
     .eq("id", notaId);
+  if (erroNota) return { ok: false, mensagem: "A conta entrou, mas a nota não mudou de situação. Toque em Lançar de novo: a conta não duplica." };
   // Lançar é "dar entrada": a contagem soma o que chegou por esta data (não
   // pela emissão — a Deale emite numa semana e entrega na outra). Se alguém já
   // marcou a entrada antes, na tela da nota, fica a data marcada.
@@ -692,12 +703,12 @@ export async function definirValorBoleto(notaId: string, valor: number | null) {
 export async function definirTipoNota(notaId: string, tipo: string) {
   await exigirAcesso("/notas");
   const supabase = await createClient();
-  await supabase
+  const { error } = await supabase
     .from("notas_fiscais")
     .update({ tipo: tipo === "servico" ? "servico" : "mercadoria" })
     .eq("id", notaId);
   revalidatePath(`/notas/${notaId}`);
-  return { ok: true };
+  return error ? { ok: false as const, mensagem: "Não deu para gravar. Confira a internet e tente de novo." } : { ok: true as const };
 }
 
 // Padrão do fornecedor (categoria DRE / tipo de nota) → preenche a nota que
@@ -724,22 +735,24 @@ export async function definirCategoriaNota(
 ) {
   await exigirAcesso("/notas");
   const supabase = await createClient();
-  await supabase
+  const { error } = await supabase
     .from("notas_fiscais")
     .update({ dre_categoria_id: categoriaId || null })
     .eq("id", notaId);
+  if (error) return { ok: false as const, mensagem: "Não deu para gravar. Confira a internet e tente de novo." };
   if (salvarNoFornecedor && categoriaId) {
     const { data: n } = await supabase.from("notas_fiscais").select("fornecedor_id, tipo").eq("id", notaId).maybeSingle();
     if (n?.fornecedor_id) {
-      await supabase
+      const { error: erroForn } = await supabase
         .from("fornecedores")
         .update({ dre_categoria_id: categoriaId, tipo_nota: n.tipo === "servico" ? "servico" : "mercadoria" })
         .eq("id", n.fornecedor_id);
+      if (erroForn) return { ok: false as const, mensagem: "O fornecedor não guardou esta categoria. Confira a internet e tente de novo." };
       revalidatePath("/fornecedores");
     }
   }
   revalidatePath(`/notas/${notaId}`);
-  return { ok: true };
+  return { ok: true as const };
 }
 
 // Cria um fornecedor novo (com o nome/CNPJ da nota) e já vincula à nota.
@@ -757,10 +770,11 @@ export async function criarEVincularFornecedor(
     .select("id")
     .single();
   if (error || !data) return { ok: false, erro: "Não foi possível cadastrar." };
-  await supabase
+  const { error: erroNota } = await supabase
     .from("notas_fiscais")
     .update({ fornecedor_id: data.id })
     .eq("id", notaId);
+  if (erroNota) return { ok: false, erro: "O fornecedor foi cadastrado, mas a nota não ligou nele. Escolha o nome na lista." };
   revalidatePath(`/notas/${notaId}`);
   revalidatePath("/notas");
   revalidatePath("/fornecedores");
@@ -789,10 +803,11 @@ export async function vincularItemProduto(
 ) {
   await exigirAcesso("/notas");
   const supabase = await createClient();
-  await supabase
+  const { error } = await supabase
     .from("nota_itens")
     .update({ produto_id: produtoId })
     .eq("id", itemId);
+  if (error) return { ok: false as const, mensagem: "O item não ligou no produto. Confira a internet e tente de novo." };
   await recalcularDoItemNota(supabase as unknown as DbConf, itemId);
   // Fator sugerido, só se ainda estiver em 1:
   // 1) o que a casa usou da última vez pra este mesmo item deste fornecedor
@@ -837,7 +852,7 @@ export async function vincularItemProduto(
       }
     }
   }
-  return { ok: true };
+  return { ok: true as const };
 }
 
 // Unidade em que o produto entra no estoque (kg, un, L...), ajustável direto na
@@ -845,11 +860,11 @@ export async function vincularItemProduto(
 export async function definirUnidadeProduto(produtoId: string, unidade: string) {
   await exigirAcesso("/notas");
   const u = String(unidade ?? "").trim().slice(0, 12);
-  if (!u) return { ok: false };
+  if (!u) return { ok: false as const, mensagem: "Escolha a unidade." };
   const supabase = await createClient();
-  await supabase.from("produtos").update({ unidade: u }).eq("id", produtoId);
+  const { error } = await supabase.from("produtos").update({ unidade: u }).eq("id", produtoId);
   revalidatePath("/produtos");
-  return { ok: true };
+  return error ? { ok: false as const, mensagem: "A unidade não mudou. Confira a internet e tente de novo." } : { ok: true as const };
 }
 
 // Fator de conversão do item: quantas unidades do produto por unidade da nota.
@@ -864,7 +879,8 @@ export async function definirFatorItemNota(itemId: string, fator: number) {
     .select("nota_id, produto_id, valor_unit, notas_fiscais(situacao)")
     .eq("id", itemId)
     .maybeSingle();
-  await supabase.from("nota_itens").update({ fator: f }).eq("id", itemId);
+  const { error } = await supabase.from("nota_itens").update({ fator: f }).eq("id", itemId);
+  if (error) return { ok: false as const, mensagem: "A quantidade não foi gravada. Confira a internet e tente de novo." };
   const nf = it?.notas_fiscais as { situacao?: string } | { situacao?: string }[] | null;
   const situacao = Array.isArray(nf) ? nf[0]?.situacao : nf?.situacao;
   if (it?.produto_id && situacao === "lancada" && Number(it.valor_unit) > 0) {
@@ -875,7 +891,7 @@ export async function definirFatorItemNota(itemId: string, fator: number) {
   }
   await recalcularDoItemNota(supabase as unknown as DbConf, itemId);
   if (it?.nota_id) revalidatePath(`/notas/${it.nota_id}`);
-  return { ok: true, fator: f };
+  return { ok: true as const, fator: f };
 }
 
 // Tira as contas da nota e muda a situação dela. Recusa se alguma parcela já foi
@@ -928,10 +944,11 @@ export async function vincularPedido(notaId: string, pedidoId: string | null) {
   const supabase = await createClient();
   // Regra compartilhada com a tela de conferência (src/lib/conferencia-core.ts):
   // liga/desliga, tira a conta provisória do pedido e recalcula as divergências.
-  await ligarNotaAoPedido(supabase as unknown as DbConf, notaId, pedidoId);
+  const r = await ligarNotaAoPedido(supabase as unknown as DbConf, notaId, pedidoId);
   revalidatePath(`/notas/${notaId}`);
   revalidatePath("/financeiro/contas");
   revalidatePath("/conferencia");
+  return r;
 }
 
 export async function excluirNota(formData: FormData) {

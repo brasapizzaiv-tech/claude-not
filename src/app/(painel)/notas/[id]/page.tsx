@@ -1,390 +1,111 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MODELO_RASCUNHO } from "@/lib/rascunho";
-import { createClient } from "@/lib/supabase/server";
-import { dataBR } from "@/lib/format";
-import { hojeSP } from "@/lib/etiqueta-vencimentos";
-import type { NotaFiscal, NotaItem } from "@/lib/types";
-import { BotaoConciliar } from "./conciliar";
-import { ManifestarNota } from "./manifestar";
-import { ItemProduto } from "./item-produto";
-import { ItemFator } from "./item-fator";
-import { ItemDestino } from "./item-destino";
-import { ItemTamanho } from "./item-tamanho";
-import { EntradaNota } from "./entrada-nota";
-import { LancamentoNota } from "./lancamento";
-import { notasParaOMesmoBoleto } from "./irmas";
-import { ParcelasEditor } from "./parcelas-editor";
-import { ArquivoNota } from "./arquivo-nota";
+import { hojeSP, somarDias } from "@/lib/etiqueta-vencimentos";
+import { modulosDaEmpresa } from "@/lib/modulos-empresa";
 import { ehChaveDeAcesso } from "@/lib/nfe-espelho";
-import { listaDeNotas } from "@/lib/boleto-junto";
+import { faltaLigar, type ItemNota, type ProdutoNota } from "@/lib/nota-itens-tela";
+import type { Parcela } from "@/lib/nota-parcelas";
+import { diaCurto, nomeDaNota } from "@/lib/notas-tela";
+import { podeAcessar } from "@/lib/permissoes";
+import { MODELO_RASCUNHO } from "@/lib/rascunho";
+import { perfilDaSessao } from "@/lib/sessao";
+import { createClient } from "@/lib/supabase/server";
+import { buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
+import type { NotaFiscal, NotaItem } from "@/lib/types";
+import { CabecaNota } from "./cabeca-nota";
+import { notasParaOMesmoBoleto } from "./irmas";
+import { ItensDaNota } from "./itens-nota";
+import { LancamentoNota, type CategoriaDre } from "./lancamento";
+import { PedirItens } from "./manifestar";
+import { PedidoDaNotaCartao, type PedidoDaNota } from "./pedido-nota";
 
-// A "baixa completa" pode tentar buscar o XML por alguns segundos.
+export const metadata = { title: "Nota de entrada" };
+
+// Pedir os itens pode tentar buscar o XML por alguns segundos.
 export const maxDuration = 60;
 
-const moeda = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+type Nota = NotaFiscal & { situacao: string; manifestado_em: string | null };
+type Item = NotaItem & { destino: "socios" | "funcionario" | null; destino_colaborador_id: string | null };
+type Ped = { id: string; data: string; pedido_itens: { qtd: number; preco_unit: number | null }[] };
+const diaSP = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
-export default async function NotaDetalhePage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function NotaDetalhePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
+  const { data } = await supabase.from("notas_fiscais").select("*").eq("id", id).maybeSingle().then(conferir);
+  if (!data) notFound();
+  const nota = data as Nota;
+  const servico = nota.tipo === "servico", campos = "id, data, pedido_itens(qtd, preco_unit)";
 
-  const { data: notaData } = await supabase
-    .from("notas_fiscais")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
-  if (!notaData) notFound();
+  const [{ data: lancs, count: contas }, irmas, { count: qtdXml }, itensData, fornsData, { data: catData }, { data: parcData }, { data: pedsData }, { data: ligado }, perfil] = await Promise.all([
+    // A conta mais antiga diz o dia em que a nota foi lançada (as parcelas repetem a
+    // data). Marcada como lançada e sem conta nenhuma: a conta foi apagada depois.
+    supabase.from("lancamentos").select("lancamento_em", { count: "exact" }).eq("nota_id", id).order("lancamento_em", { ascending: true, nullsFirst: false }).limit(1).then(conferir),
+    notasParaOMesmoBoleto(supabase, nota),
+    // O arquivo XML está guardado? (0365) Só a existência.
+    supabase.from("nota_xml").select("nota_id", { count: "exact", head: true }).eq("nota_id", id),
+    buscarTodasOuErro<Item>((de, ate) => supabase.from("nota_itens").select("*").eq("nota_id", id).order("id").range(de, ate)),
+    // Inativos também: comprar de quem saiu das cotações ainda tem nota para lançar.
+    buscarTodasOuErro<{ id: string; nome: string; ativo: boolean }>((de, ate) => supabase.from("fornecedores").select("id, nome, ativo").order("nome").order("id").range(de, ate)),
+    supabase.from("dre_categorias").select("id, tipo, grupo, nome").eq("ativo", true).order("grupo").order("ordem").then(conferir),
+    supabase.from("nota_parcelas").select("numero, vencimento, valor").eq("nota_id", id).order("vencimento").then(conferir),
+    nota.fornecedor_id && !servico ? supabase.from("pedidos").select(campos).eq("fornecedor_id", nota.fornecedor_id).order("data", { ascending: false }).limit(20).then(conferir) : { data: [] },
+    // O pedido ligado pode estar fora dos 20 mais recentes.
+    nota.pedido_id ? supabase.from("pedidos").select(campos).eq("id", nota.pedido_id).maybeSingle().then(conferir) : { data: null },
+    perfilDaSessao(),
+  ]);
 
-  // Nota marcada como "lançada" mas SEM conta a pagar ligada: acontece quando os
-  // lançamentos foram apagados numa limpeza depois (o lancarNota marca a nota no
-  // fim e a marca fica). A tela mostrava "✓ Lançada no financeiro" e a conta não
-  // existia em lugar nenhum — foi assim que a NF 666 da Ovos da Estância ficou
-  // sem conta e o pagamento de 21/08 não tinha com o que conciliar.
-  // A mesma consulta traz o dia em que a nota foi lançada (lancamento_em da
-  // conta mais antiga; parcelas repetem a data).
-  const { data: lancs, count: qtdLanc } = await supabase
-    .from("lancamentos")
-    .select("lancamento_em", { count: "exact" })
-    .eq("nota_id", id)
-    .order("lancamento_em", { ascending: true, nullsFirst: false })
-    .limit(1);
-  const lancadaEm = (lancs as { lancamento_em: string | null }[] | null)?.[0]?.lancamento_em ?? null;
-  const semConta = ((notaData as { situacao?: string }).situacao === "lancada") && (qtdLanc ?? 0) === 0;
-  const nota = notaData as NotaFiscal;
+  // Só com itens: os produtos para ligar, a maior contagem de cada um (para avisar
+  // quando a quantidade fica fora de proporção) e quem pode receber o item.
+  const temItens = !servico && itensData.length > 0;
+  const usados = [...new Set(itensData.map((i) => i.produto_id).filter((x): x is string => !!x))];
+  type Prod = { id: string; nome: string; unidade: string; tamanhos: number[] | null; medida: string | null };
+  const [prodData, { data: foraDaLista }, { data: maioresData }, { data: colsData }, modulos] = await Promise.all([
+    temItens ? buscarTodasOuErro<Prod>((de, ate) => supabase.from("produtos").select("id, nome, unidade, tamanhos, medida").eq("ativo", true).order("nome").order("id").range(de, ate)) : [],
+    // Produto ligado que foi desativado depois: continua com nome na tela.
+    temItens && usados.length > 0 ? supabase.from("produtos").select("id, nome, unidade, tamanhos, medida").eq("ativo", false).in("id", usados).then(conferir) : { data: [] },
+    temItens && usados.length > 0 ? supabase.rpc("maior_contagem", { p_produtos: usados }) : { data: [] },
+    temItens ? supabase.from("colaboradores").select("id, nome").eq("ativo", true).order("nome").then(conferir) : { data: [] },
+    modulosDaEmpresa(perfil?.empresa_id ?? null),
+  ]);
+  const produtos: ProdutoNota[] = [...prodData, ...((foraDaLista as Prod[] | null) ?? []).map((p) => ({ ...p, nome: `${p.nome} (inativo)` }))]
+    .map((p) => ({ id: p.id, nome: p.nome, unidade: p.unidade, tamanhos: (p.tamanhos ?? []).map(Number), medida: p.medida ?? null }));
+  const itens: ItemNota[] = itensData.map((i) => ({
+    id: i.id, descricao: i.descricao ?? "", unidade: i.unidade ?? "", qtd: Number(i.qtd), fator: Number(i.fator) > 0 ? Number(i.fator) : 1,
+    valorTotal: i.valor_total === null ? null : Number(i.valor_total), produtoId: i.produto_id, destino: i.destino ?? null, colaboradorId: i.destino_colaborador_id ?? null,
+  }));
+  const maiores = Object.fromEntries(((maioresData as { produto_id: string; maior: number }[] | null) ?? []).map((m) => [m.produto_id, Number(m.maior)]));
 
-  // Outras notas do fornecedor que podem estar no mesmo boleto (0366).
-  const irmas = await notasParaOMesmoBoleto(supabase, nota);
-  const juntas = irmas.filter((n) => n.junta);
-  const boletoInteiro = juntas.reduce((s, n) => s + (n.valorBoleto ?? n.valor), Number(nota.valor_boleto ?? nota.valor));
+  const recentes = (pedsData as unknown as Ped[] | null) ?? [];
+  const pedidos: PedidoDaNota[] = (ligado && !recentes.some((p) => p.id === nota.pedido_id) ? [ligado as unknown as Ped, ...recentes] : recentes)
+    .map((p) => ({ id: p.id, data: p.data, total: (p.pedido_itens ?? []).reduce((s, i) => s + (i.preco_unit ?? 0) * i.qtd, 0) }));
+  const fornecedores = [...fornsData].sort((a, b) => Number(b.ativo) - Number(a.ativo)).map((f) => ({ id: f.id, nome: f.ativo ? f.nome : `${f.nome} (inativo)` }));
+  const categorias = ((catData as (CategoriaDre & { tipo: string })[] | null) ?? []).filter((c) => c.tipo !== "receita" && c.tipo !== "deducao").map(({ id, grupo, nome }) => ({ id, grupo, nome }));
 
-  // O arquivo XML da nota está guardado? (0365) Só a existência: o arquivo em
-  // si só é lido em "Baixar XML" e em "Ver e imprimir a nota".
-  const { count: qtdXml } = await supabase
-    .from("nota_xml")
-    .select("nota_id", { count: "exact", head: true })
-    .eq("nota_id", id);
-
-  const { data: itensData } = await supabase
-    .from("nota_itens")
-    .select("*")
-    .eq("nota_id", id);
-  const itens = (itensData as NotaItem[]) ?? [];
-
-  // Produtos para vincular os itens (CMV detalhado).
-  const { data: prodData } =
-    itens.length > 0
-      ? await supabase
-          .from("produtos")
-          .select("id, nome, unidade, tamanhos, medida")
-          .eq("ativo", true)
-          .order("nome")
-      : { data: [] };
-  const produtos = (prodData as { id: string; nome: string; unidade: string; tamanhos?: number[] | null; medida?: string | null }[]) ?? [];
-  const tamanhosDe = new Map(produtos.filter((p) => (p.tamanhos?.length ?? 0) > 0).map((p) => [p.id, { tamanhos: (p.tamanhos ?? []).map(Number), medida: p.medida ?? null }] as const));
-  const unidadeDe = new Map(produtos.map((p) => [p.id, p.unidade] as const));
-  // Pra avisar quando o fator deixa a entrada muito acima do que já foi contado.
-  const prodDaNota = [...new Set(itens.map((i) => i.produto_id).filter((x): x is string => !!x))];
-  const { data: maioresData } = prodDaNota.length > 0
-    ? await supabase.rpc("maior_contagem", { p_produtos: prodDaNota })
-    : { data: [] };
-  const maiorDe = new Map(((maioresData as { produto_id: string; maior: number }[] | null) ?? []).map((m) => [m.produto_id, Number(m.maior)] as const));
-  // Pra quem é o item (sócios / funcionário) — lista de quem pode receber.
-  const { data: colsData } = itens.length > 0
-    ? await supabase.from("colaboradores").select("id, nome").eq("ativo", true).order("nome")
-    : { data: [] };
-  const colaboradores = (colsData as { id: string; nome: string }[]) ?? [];
-
-  // Fornecedores para vincular/corrigir na revisão do lançamento.
-  // Inativos também: comprar de quem saiu das cotações ainda tem nota pra
-  // lançar (e a nota ligada a um inativo perdia o nome). Ativos primeiro.
-  const { data: fornsData } = await supabase
-    .from("fornecedores")
-    .select("id, nome, ativo")
-    .order("nome");
-  const fornecedores = ((fornsData as { id: string; nome: string; ativo: boolean }[]) ?? [])
-    .sort((a, b) => Number(b.ativo) - Number(a.ativo))
-    .map((f) => ({ id: f.id, nome: f.ativo ? f.nome : `${f.nome} (inativo)` }));
-  const fornecedorNome =
-    fornecedores.find((f) => f.id === nota.fornecedor_id)?.nome ?? null;
-
-  // Categorias de despesa (DRE) para nota de serviço — tudo menos receita/dedução.
-  const { data: catData } = await supabase
-    .from("dre_categorias")
-    .select("id, tipo, grupo, nome")
-    .eq("ativo", true)
-    .order("grupo")
-    .order("ordem");
-  const categorias = (
-    (catData as { id: string; tipo: string; grupo: string; nome: string }[]) ??
-    []
-  ).filter((c) => c.tipo !== "receita" && c.tipo !== "deducao");
-  const competenciaInicial = (nota.data_emissao ?? hojeSP()).slice(
-    0,
-    7,
-  );
-
-  // Parcelas (duplicatas) lidas do XML — para lançar parcelado.
-  const { data: parcData } = await supabase
-    .from("nota_parcelas")
-    .select("numero, vencimento, valor")
-    .eq("nota_id", id)
-    .order("vencimento");
-  const parcelas =
-    (parcData as { numero: string | null; vencimento: string | null; valor: number }[]) ?? [];
-
-  // Pedidos candidatos (mesmo fornecedor).
-  type Ped = {
-    id: string;
-    data: string;
-    status: string;
-    pedido_itens: { qtd: number; preco_unit: number | null }[];
-  };
-  let pedidos: (Ped & { total: number })[] = [];
-  if (nota.fornecedor_id) {
-    const { data: peds } = await supabase
-      .from("pedidos")
-      .select("id, data, status, pedido_itens(qtd, preco_unit)")
-      .eq("fornecedor_id", nota.fornecedor_id)
-      .order("data", { ascending: false })
-      .limit(20);
-    let lista = (peds as unknown as Ped[]) ?? [];
-    // Pedido já ligado mas fora dos 20 mais recentes: busca ele também.
-    if (nota.pedido_id && !lista.some((p) => p.id === nota.pedido_id)) {
-      const { data: lig } = await supabase.from("pedidos").select("id, data, status, pedido_itens(qtd, preco_unit)").eq("id", nota.pedido_id).maybeSingle();
-      if (lig) lista = [lig as unknown as Ped, ...lista];
-    }
-    pedidos = lista.map((p) => ({
-      ...p,
-      total: (p.pedido_itens ?? []).reduce(
-        (s, i) => s + (i.preco_unit ?? 0) * i.qtd,
-        0,
-      ),
-    }));
-  }
+  const hoje = hojeSP(), rascunho = nota.modelo === MODELO_RASCUNHO, chave = !rascunho && ehChaveDeAcesso(nota.chave) ? nota.chave : null;
+  const entrada = nota.entrada_em ? diaSP(nota.entrada_em) : null;
+  const texto = [
+    rascunho && nota.data_emissao ? `Rascunho à mão, sem nota fiscal. Semana de ${diaCurto(nota.data_emissao, hoje)} a ${diaCurto(somarDias(nota.data_emissao, 6), hoje)}.` : `${nomeDaNota({ numero: nota.numero, modelo: nota.modelo, emissao: nota.data_emissao }, hoje)}.`,
+    entrada ? `Entrou em ${diaCurto(entrada, hoje)}.` : "",
+  ].filter(Boolean).join(" ");
 
   return (
     <div className="pagina">
-      <Link href="/notas" className="btn-mini">← Voltar para notas
-      </Link>
-
-      <h1 className="mt-2 titulo-pagina">
-        {nota.emit_nome}
-      </h1>
-      <p className="mt-1 text-sm text-texto-suave">
-        {nota.modelo === MODELO_RASCUNHO ? "Rascunho à mão (sem nota fiscal)" : `NF ${nota.numero} · série ${nota.serie}`} ·{" "}
-        {nota.modelo === MODELO_RASCUNHO && nota.data_emissao
-          ? `semana de ${dataBR(nota.data_emissao)} a ${dataBR(new Date(new Date(`${nota.data_emissao}T12:00:00Z`).getTime() + 6 * 864e5).toISOString().slice(0, 10))}`
-          : nota.data_emissao ? dataBR(nota.data_emissao) : "—"} ·{" "}
-        {moeda(Number(nota.valor))}
-        {juntas.length > 0
-          ? ` · boleto ${moeda(boletoInteiro)} junto com ${listaDeNotas(juntas.map((n) => n.numero))}`
-          : nota.valor_boleto != null
-          ? ` · boleto ${moeda(Number(nota.valor_boleto))}`
-          : ""}
-        {nota.vencimento ? ` · vence ${dataBR(nota.vencimento)}` : ""}
-        {lancadaEm ? ` · lançada ${dataBR(lancadaEm)}` : ""}
-      </p>
-      {nota.modelo !== MODELO_RASCUNHO && ehChaveDeAcesso(nota.chave) && (
-        <ArquivoNota notaId={nota.id} chave={nota.chave} temXml={(qtdXml ?? 0) > 0} cupom={nota.modelo === "65"} />
-      )}
-      {(nota as { situacao?: string }).situacao !== "cancelada" && (
-        <EntradaNota
-          notaId={nota.id}
-          dia={nota.entrada_em ? new Date(nota.entrada_em).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) : null}
-        />
-      )}
-      {!nota.fornecedor_id && (
-        <p className="mt-2 rounded-controle bg-aviso-fundo px-3 py-2 text-sm text-aviso-texto">
-          Fornecedor (CNPJ {nota.emit_cnpj}) não está no seu cadastro — cadastre-o
-          com esse CNPJ para o sistema reconhecer as próximas notas.
-        </p>
-      )}
-
-      {/* Revisão + lançamento (fornecedor, vencimento, competência) */}
-      <LancamentoNota
-        notaId={nota.id}
-        situacao={(nota as { situacao?: string }).situacao ?? "pendente"}
-        fornecedorId={nota.fornecedor_id ?? null}
-        fornecedorNome={fornecedorNome}
-        emitCnpj={nota.emit_cnpj ?? null}
-        emitNome={nota.emit_nome ?? null}
-        vencimento={nota.vencimento ?? null}
-        competenciaInicial={competenciaInicial}
-        fornecedores={fornecedores}
-        tipo={nota.tipo ?? "mercadoria"}
-        dreCategoriaId={nota.dre_categoria_id ?? null}
-        categorias={categorias}
-        parcelas={parcelas}
-        valorNota={Number(nota.valor)}
-        valorBoleto={nota.valor_boleto != null ? Number(nota.valor_boleto) : null}
-        semConta={semConta}
-        numero={nota.numero ?? null}
-        irmas={irmas}
-      />
-
-      <ParcelasEditor
-        notaId={nota.id}
-        valorNota={Number(nota.valor)}
-        vencimentoBase={nota.vencimento ?? null}
-        parcelas={parcelas}
-        lancada={(nota as { situacao?: string }).situacao === "lancada"}
-      />
-
-      {/* Nota em resumo (sem itens) → oferecer manifestação */}
-      {nota.tipo !== "servico" && itens.length === 0 && (
-        <ManifestarNota notaId={nota.id} />
-      )}
-
-      {/* Itens */}
-      {nota.tipo !== "servico" && itens.length > 0 && (
-        <>
-          <h2 className="mt-6 mb-2 text-sm font-semibold text-texto-suave">
-            Itens da nota
-          </h2>
-          <p className="mb-2 text-xs text-texto-suave">
-            Vincule cada item ao seu produto para o CMV cair na categoria certa
-            no DRE. Em âmbar = ainda sem vínculo.
-          </p>
-          <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-            <table className="min-w-[560px] w-full text-sm">
-              <thead className="rotulo text-left">
-                <tr>
-                  <th className="px-4 py-2">Item da nota</th>
-                  <th className="px-4 py-2">Produto no sistema</th>
-                  <th className="px-4 py-2 text-right">Qtd</th>
-                  <th className="px-4 py-2 text-right" title="Nota em caixa/fardo? Quantas unidades por caixa">Por un.</th>
-                  <th className="px-4 py-2 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-borda">
-                {itens.map((i) => (
-                  <tr key={i.id} className="">
-                    <td className="px-4 py-2 text-texto">
-                      {i.descricao}
-                    </td>
-                    <td className="px-4 py-2" style={{ minWidth: 220 }}>
-                      <ItemProduto
-                        itemId={i.id}
-                        produtoId={i.produto_id}
-                        produtos={produtos}
-                        descricao={i.descricao ?? ""}
-                        unidade={i.unidade ?? ""}
-                      />
-                      {i.produto_id && tamanhosDe.has(i.produto_id) && (
-                        <ItemTamanho
-                          produtoId={i.produto_id}
-                          descricao={i.descricao ?? ""}
-                          unidades={Number(i.qtd) * (Number(i.fator) > 0 ? Number(i.fator) : 1)}
-                          tamanhos={tamanhosDe.get(i.produto_id)!.tamanhos}
-                          medida={tamanhosDe.get(i.produto_id)!.medida}
-                        />
-                      )}
-                      <ItemDestino
-                        itemId={i.id}
-                        destino={(i as { destino?: string | null }).destino ?? null}
-                        colaboradorId={(i as { destino_colaborador_id?: string | null }).destino_colaborador_id ?? null}
-                        colaboradores={colaboradores}
-                      />
-                    </td>
-                    <td className="px-4 py-2 text-right text-texto-suave">
-                      {i.qtd} {i.unidade}
-                    </td>
-                    <td className="px-4 py-2 text-right">
-                      <ItemFator
-                        itemId={i.id}
-                        fator={Number(i.fator ?? 1)}
-                        qtd={Number(i.qtd)}
-                        unidade={i.unidade}
-                        valorTotal={i.valor_total != null ? Number(i.valor_total) : null}
-                        temProduto={!!i.produto_id}
-                        produtoId={i.produto_id}
-                        unidadeProduto={i.produto_id ? unidadeDe.get(i.produto_id) ?? "un" : "un"}
-                        maiorContagem={i.produto_id ? maiorDe.get(i.produto_id) ?? null : null}
-                      />
-                    </td>
-                    <td className="px-4 py-2 text-right text-texto">
-                      {i.valor_total != null ? moeda(Number(i.valor_total)) : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-
-      {/* Cruzamento com pedido (não se aplica a serviço) */}
-      {nota.tipo !== "servico" && (
-      <>
-      <h2 className="mt-8 mb-2 text-sm font-semibold text-texto-suave">
-        {nota.pedido_id ? "Pedido ligado a esta nota" : "Cruzar com pedido"}
-      </h2>
-      {/* Nota já ligada (pedido da Luana, 30/11/2026): mostra só o pedido
-          ligado, com "Desligar"; a lista pra cruzar só volta depois de desligar. */}
-      {!nota.fornecedor_id && !nota.pedido_id ? (
-        <p className="text-sm text-texto-suave">
-          Reconheça o fornecedor primeiro para cruzar com os pedidos dele.
-        </p>
-      ) : pedidos.length === 0 ? (
-        <p className="text-sm text-texto-suave">
-          Nenhum pedido deste fornecedor para cruzar.
-        </p>
-      ) : (
-        <div className="overflow-hidden rounded-cartao bg-painel-cartao">
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-            <table className="w-full text-sm">
-              <tbody className="divide-y divide-borda">
-                {pedidos.filter((p) => !nota.pedido_id || p.id === nota.pedido_id).map((p) => {
-                  const vinculado = nota.pedido_id === p.id;
-                  const dif = Number(nota.valor) - p.total;
-                  return (
-                    <tr
-                      key={p.id}
-                      className={vinculado ? "bg-destaque" : "bg-painel-cartao"}
-                    >
-                      <td className="px-4 py-2">
-                        <div className="text-texto">
-                          Pedido de {dataBR(p.data)}
-                        </div>
-                        <div className="text-xs text-texto-fraco">
-                          pedido {moeda(p.total)} · nota {moeda(Number(nota.valor))}
-                          {Math.abs(dif) > 0.01 && (
-                            <span className="ml-1 text-aviso-texto">
-                              (dif {moeda(dif)})
-                            </span>
-                          )}
-                          {Math.abs(dif) <= 0.01 && (
-                            <span className="ml-1 text-ok-texto">(bate ✓)</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-2 text-right">
-                        <BotaoConciliar
-                          notaId={nota.id}
-                          pedidoId={p.id}
-                          vincular={!vinculado}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+      <CabecaNota id={nota.id} titulo={nota.emit_nome ?? "Nota sem fornecedor"} texto={texto} situacao={nota.situacao} entrada={entrada}
+        entradaTexto={entrada ? `Entrou em ${diaCurto(entrada, hoje)}` : "O Lançar marca o dia de hoje"} chave={chave} temXml={(qtdXml ?? 0) > 0} cupom={nota.modelo === "65"} />
+      <div className={`grid items-start gap-4 ${servico ? "max-w-[560px]" : "min-[1200px]:grid-cols-[minmax(0,1fr)_392px]"}`}>
+        {!servico && (temItens ? <ItensDaNota itens={itens} produtos={produtos} maiores={maiores} colaboradores={(colsData as { id: string; nome: string }[] | null) ?? []} />
+          : <PedirItens notaId={nota.id} pedidos={!!nota.manifestado_em} />)}
+        <div className="grid min-w-0 gap-4">
+          <LancamentoNota key={nota.fornecedor_id ?? "sem"} notaId={nota.id} numero={nota.numero} situacao={nota.situacao} semConta={nota.situacao === "lancada" && (contas ?? 0) === 0}
+            lancadaEm={(lancs as { lancamento_em: string | null }[] | null)?.[0]?.lancamento_em ?? null}
+            fornecedor={fornecedores.find((f) => f.id === nota.fornecedor_id) ?? null} emitNome={nota.emit_nome} emitCnpj={nota.emit_cnpj} vencimento={nota.vencimento?.slice(0, 10) ?? null}
+            mes={(nota.data_emissao ?? hoje).slice(0, 7)} fornecedores={fornecedores} tipo={nota.tipo ?? "mercadoria"} dreCategoriaId={nota.dre_categoria_id ?? null} categorias={categorias}
+            parcelas={((parcData as Parcela[] | null) ?? []).map((p) => ({ ...p, valor: Number(p.valor) }))} valorNota={Number(nota.valor)} valorBoleto={nota.valor_boleto === null ? null : Number(nota.valor_boleto)}
+            irmas={irmas} semProduto={itens.filter(faltaLigar).length} />
+          {!servico && <PedidoDaNotaCartao notaId={nota.id} valorNota={Number(nota.valor)} pedidos={pedidos} ligadoId={nota.pedido_id} temFornecedor={!!nota.fornecedor_id}
+            abreConferencia={podeAcessar("/conferencia", perfil?.papel === "dono", (perfil?.permissoes as string[] | null) ?? [], modulos)} />}
         </div>
-      )}
-      {nota.pedido_id && (
-        <p className="mt-2 text-xs text-texto-fraco">
-          Conciliada: a conta provisória do pedido foi substituída por esta nota.
-        </p>
-      )}
-      </>
-      )}
+      </div>
     </div>
   );
 }

@@ -1,518 +1,145 @@
 "use client";
 
-import { Icone } from "@/components/icone";
-
-import { useState, useTransition } from "react";
+// "Lançar a conta": fornecedor, mês da despesa, vencimento ou parcelas, e o botão.
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  lancarNota,
-  estornarNota,
-  vincularFornecedorNota,
-  definirTipoNota,
-  definirCategoriaNota,
-  criarEVincularFornecedor,
-  definirValorBoleto,
-} from "../actions";
+import { Chave } from "@/components/chave";
 import { Combobox } from "@/components/combobox";
-import { avisar, confirmar } from "@/components/dialogo";
-import { dataBR, numeroBR } from "@/lib/format";
+import { BotaoAcao } from "@/components/enviar";
+import { gravar } from "@/components/gravar";
+import { Icone } from "@/components/icone";
+import { Campo, Etiqueta } from "@/components/pecas";
 import { listaDeNotas, notasDoMesmoBoleto, type NotaIrma } from "@/lib/boleto-junto";
-import { juntarBoletoDasNotas } from "../actions";
-import { BoletoJunto, perguntarJuntar } from "./boleto-junto";
+import { dataBR, moedaBR } from "@/lib/format";
+import type { Parcela } from "@/lib/nota-parcelas";
+import { criarEVincularFornecedor, definirCategoriaNota, definirTipoNota, lancarNota, vincularFornecedorNota } from "../actions";
+import { JanelaBoleto, textoDoBoleto } from "./janela-boleto";
+import { JanelaParcelas } from "./janela-parcelas";
 
-const campo =
-  "campo";
-const moeda = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const num = numeroBR;
+export type CategoriaDre = { id: string; grupo: string; nome: string };
+const NOME = "mb-1 text-xs font-medium text-texto-suave";
 
-type Cat = { id: string; tipo: string; grupo: string; nome: string };
-type Parcela = { numero: string | null; vencimento: string | null; valor: number };
-
-export function LancamentoNota({
-  notaId,
-  situacao,
-  fornecedorId,
-  fornecedorNome,
-  emitCnpj,
-  emitNome,
-  vencimento,
-  competenciaInicial,
-  fornecedores,
-  tipo,
-  dreCategoriaId,
-  categorias,
-  parcelas,
-  valorNota,
-  valorBoleto,
-  semConta = false,
-  numero = null,
-  irmas = [],
-}: {
+export function LancamentoNota({ notaId, numero, situacao, semConta, lancadaEm, fornecedor, emitNome, emitCnpj, vencimento, mes, fornecedores, tipo, dreCategoriaId, categorias, parcelas, valorNota, valorBoleto, irmas, semProduto }: {
   notaId: string;
+  numero: string | null;
   situacao: string;
-  fornecedorId: string | null;
-  fornecedorNome: string | null;
-  emitCnpj: string | null;
+  /** Marcada como lançada, mas a conta a pagar não existe (apagada numa limpeza). */
+  semConta: boolean;
+  lancadaEm: string | null;
+  fornecedor: { id: string; nome: string } | null;
   emitNome: string | null;
+  emitCnpj: string | null;
   vencimento: string | null;
-  competenciaInicial: string;
+  mes: string;
   fornecedores: { id: string; nome: string }[];
   tipo: string;
   dreCategoriaId: string | null;
-  categorias: Cat[];
+  categorias: CategoriaDre[];
   parcelas: Parcela[];
   valorNota: number;
   valorBoleto: number | null;
-  semConta?: boolean; // marcada como lançada, mas sem conta a pagar ligada
-  numero?: string | null;
-  /** Outras notas do fornecedor que podem estar no mesmo boleto (0366). */
-  irmas?: NotaIrma[];
+  irmas: NotaIrma[];
+  semProduto: number;
 }) {
   const router = useRouter();
-  const [proc, start] = useTransition();
   const [venc, setVenc] = useState(vencimento ?? "");
-  const [comp, setComp] = useState(competenciaInicial);
-  const [fornSel, setFornSel] = useState(fornecedorId ?? "");
+  const [comp, setComp] = useState(mes);
+  const [parcelar, setParcelar] = useState(true);
   const [trocando, setTrocando] = useState(false);
-  const [modoNovo, setModoNovo] = useState(false);
-  const [novoNome, setNovoNome] = useState(emitNome ?? "");
-  const [catSel, setCatSel] = useState(dreCategoriaId ?? "");
-  const temParcelas = parcelas.length > 1;
-  const [parcelar, setParcelar] = useState(temParcelas);
-  // Boleto de várias notas: o campo mostra o boleto inteiro (a nota guarda só a parte dela).
-  const juntas = irmas.filter((n) => n.junta);
-  const somaNotas = juntas.reduce((s, n) => s + n.valor, valorNota);
-  const emCampo = (v: number | null) => (v != null ? Number(v).toFixed(2).replace(".", ",") : "");
-  const [boleto, setBoleto] = useState(
-    emCampo(juntas.length > 0 ? juntas.reduce((s, n) => s + (n.valorBoleto ?? n.valor), valorBoleto ?? valorNota) : valorBoleto),
-  );
-  const [msgBoleto, setMsgBoleto] = useState<string | null>(null);
+  const [escolhido, setEscolhido] = useState(fornecedor?.id ?? "");
+  const [novoNome, setNovoNome] = useState<string | null>(null);
+  const [cat, setCat] = useState(dreCategoriaId ?? "");
+  const [fixada, setFixada] = useState(false);
+  const [janela, setJanela] = useState<"boleto" | "parcelas" | null>(null);
 
-  // Com a marca de "lançada" mas sem conta, a tela precisa deixar lançar de novo.
   const lancada = situacao === "lancada" && !semConta;
-  const ehServico = tipo === "servico";
+  const servico = tipo === "servico", temParcelas = parcelas.length > 1, emVezes = temParcelas && parcelar;
+  const boleto = textoDoBoleto(valorNota, valorBoleto, irmas);
+  const parecem = !emVezes && valorBoleto !== null && !irmas.some((n) => n.junta) ? notasDoMesmoBoleto(valorBoleto, { valor: valorNota }, irmas) : [];
+  const falta = !fornecedor ? "Escolha o fornecedor para poder lançar." : servico && !cat ? "Escolha a despesa para poder lançar." : null;
 
-  function mudarTipo(t: string) {
-    if (t === tipo || lancada) return;
-    start(async () => {
-      await definirTipoNota(notaId, t);
-      router.refresh();
-    });
+  async function ligar() {
+    if (await gravar(() => vincularFornecedorNota(notaId, escolhido || null))) { setTrocando(false); router.refresh(); }
   }
-  const [fixadoNoForn, setFixadoNoForn] = useState(false);
-  function mudarCategoria(id: string) {
-    setCatSel(id);
-    setFixadoNoForn(false);
-    start(async () => {
-      await definirCategoriaNota(notaId, id || null);
-    });
+  async function cadastrar() {
+    if (await gravar(async () => { const r = await criarEVincularFornecedor(notaId, novoNome!.trim(), emitCnpj); return r.ok ? { ok: true as const } : { ok: false as const, mensagem: r.erro }; })) { setNovoNome(null); setTrocando(false); router.refresh(); }
   }
-  // "Usar sempre": grava a categoria (e o tipo) como padrão do fornecedor.
-  function fixarNoFornecedor() {
-    if (!catSel || !fornecedorId) return;
-    start(async () => {
-      await definirCategoriaNota(notaId, catSel, true);
-      setFixadoNoForn(true);
-    });
+  async function mudarCategoria(id: string) {
+    const antes = cat;
+    setCat(id); setFixada(false);
+    if (!(await gravar(() => definirCategoriaNota(notaId, id || null)))) setCat(antes);
   }
-  function vincularForn() {
-    start(async () => {
-      await vincularFornecedorNota(notaId, fornSel || null);
-      setTrocando(false);
-      router.refresh();
-    });
-  }
-  function cadastrarForn() {
-    if (!novoNome.trim()) return;
-    start(async () => {
-      await criarEVincularFornecedor(notaId, novoNome.trim(), emitCnpj);
-      setModoNovo(false);
-      router.refresh();
-    });
-  }
-  function salvarBoleto() {
-    setMsgBoleto(null);
-    const v = num(boleto);
-    start(async () => {
-      // O valor fecha com a soma de duas notas: é o mesmo boleto? (sem isso ele
-      // entrava inteiro em cada nota e a conta aparecia duas vezes)
-      const parecem = juntas.length === 0 ? notasDoMesmoBoleto(v, { valor: valorNota }, irmas) : [];
-      if (parecem.length > 0 && (await perguntarJuntar(numero, valorNota, v, parecem, "Se não for o mesmo boleto, cancele: o valor fica só nesta nota."))) {
-        const j = await juntarBoletoDasNotas([notaId, ...parecem.map((n) => n.id)], v, venc || null);
-        setMsgBoleto(j.ok ? `✓ Boleto de ${moeda(v)} juntando ${listaDeNotas([numero, ...parecem.map((n) => n.numero)])}.` : (j.erro ?? "Não consegui juntar as notas."));
-        router.refresh();
-        return;
-      }
-      const r = await definirValorBoleto(notaId, v > 0 ? v : null);
-      setMsgBoleto(
-        r.erro
-          ? r.erro
-          : v > 0
-            ? `✓ Boleto de ${moeda(v)} salvo${
-                Math.abs(v - somaNotas) >= 0.01
-                  ? ` — diferença de ${moeda(Math.abs(v - somaNotas))} ${
-                      v > somaNotas ? "em custas" : "de desconto"
-                    } vai para Despesas Bancárias`
-                  : ""
-              }.`
-            : juntas.length > 0 ? "✓ Voltou a valer a soma das notas." : "✓ Voltou a valer o valor da nota.",
-      );
-      router.refresh();
-    });
-  }
-  function lancar() {
-    start(async () => {
-      await lancarNota(notaId, {
-        vencimento: venc || null,
-        competencia: comp || null,
-        parcelar: temParcelas && parcelar,
-      });
-      router.refresh();
-    });
-  }
-  function estornar() {
-    start(async () => {
-      if (!(await confirmar("Estornar esta nota?", {
-        detalhe: "As contas dela saem do Contas a pagar e a nota volta pra pendente (dá pra lançar de novo).",
-        perigo: true,
-        okTexto: "Estornar",
-      })))
-        return;
-      const r = await estornarNota(notaId);
-      if (!r.ok) { void avisar(r.mensagem); return; }
-      router.refresh();
-    });
-  }
-
-  const btnTipo = (ativo: boolean) =>
-    `rounded-controle px-4 py-2 text-sm font-medium ${
-      ativo
-        ? "bg-orange-500 text-marca-sobre-primaria"
-        : "border border-borda-forte text-texto-suave hover:bg-superficie-suave   "
-    }`;
-
-  const faltaCategoria = ehServico && !catSel;
 
   return (
-    <div className="mt-4 space-y-4 cartao p-4">
-      <h2 className="text-sm font-semibold text-texto">
-        Lançar no financeiro
-      </h2>
-
-      {/* Tipo da nota */}
-      <div>
-        <label className="mb-1 block text-xs text-texto-suave">Tipo da nota</label>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => mudarTipo("mercadoria")}
-            disabled={proc || lancada}
-            className={btnTipo(!ehServico)}
-          >
-            <Icone nome="compras" tamanho={15} className="mr-1.5" /> Mercadoria
-          </button>
-          <button
-            type="button"
-            onClick={() => mudarTipo("servico")}
-            disabled={proc || lancada}
-            className={btnTipo(ehServico)}
-          >
-            <Icone nome="cupom" tamanho={15} className="mr-1.5" /> Serviço
-          </button>
-        </div>
-        {ehServico && (
-          <p className="mt-1 text-mini text-texto-fraco">
-            Nota de serviço: lança o valor total na categoria de despesa
-            escolhida (sem CMV por produto).
-          </p>
-        )}
+    <section aria-labelledby="titulo-lancar" className="cartao px-5 py-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="titulo-lancar" className="font-numero text-lg font-bold text-texto">Lançar a conta</h2>
+        {lancada && <Etiqueta tom="ok">Lançada{lancadaEm ? ` ${dataBR(lancadaEm).slice(0, 5)}` : ""}</Etiqueta>}{situacao === "cancelada" && <Etiqueta tom="neutra">Cancelada</Etiqueta>}
       </div>
+      <p className="numero-grande mt-1 text-[32px]">{moedaBR(valorNota)}</p>
+      {boleto && <p className="text-[14.5px] text-texto-suave">{boleto}</p>}
 
-      {/* Fornecedor */}
-      <div>
-        <label className="mb-1 block text-xs text-texto-suave">Fornecedor</label>
-        {fornecedorId && !trocando ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-controle bg-ok-fundo px-3 py-1.5 text-sm font-medium text-ok-texto">
-              ✓ {fornecedorNome}
-            </span>
-            <button
-              onClick={() => setTrocando(true)}
-              className="btn-mini"
-            >
-              Trocar
-            </button>
-          </div>
-        ) : modoNovo ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="w-full text-xs text-texto-suave">
-              Novo fornecedor com o CNPJ da nota ({emitCnpj || "sem CNPJ"}):
-            </p>
-            <input aria-label="Nome do fornecedor"
-              value={novoNome}
-              onChange={(e) => setNovoNome(e.target.value)}
-              placeholder="Nome do fornecedor"
-              className={`${campo} min-w-56 flex-1`}
-            />
-            <button
-              onClick={cadastrarForn}
-              disabled={proc || !novoNome.trim()}
-              className="btn-secundario"
-            >
-              Cadastrar e vincular
-            </button>
-            <button
-              onClick={() => setModoNovo(false)}
-              className="btn-mini"
-            >
-              Cancelar
-            </button>
+      <div className="mt-4 grid gap-3.5">
+        {fornecedor && !trocando ? (
+          <div><p className={NOME}>Fornecedor</p><div className="flex items-center justify-between gap-3"><span className="min-w-0 text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{fornecedor.nome}</span><button type="button" onClick={() => setTrocando(true)} className="btn-mini">Trocar</button></div></div>
+        ) : novoNome !== null ? (
+          <div>
+            <Campo rotulo="Nome do fornecedor novo" dica={emitCnpj ? `Entra com o CNPJ da nota, ${emitCnpj}.` : "A nota não tem CNPJ."}><input value={novoNome} onChange={(e) => setNovoNome(e.target.value)} maxLength={120} className="campo w-full" /></Campo>
+            <div className="mt-2 flex flex-wrap gap-2"><BotaoAcao aoClicar={cadastrar} disabled={!novoNome.trim()} className="btn-grafite">Cadastrar e usar</BotaoAcao><button type="button" onClick={() => setNovoNome(null)} className="btn-mini">Voltar</button></div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            {!fornecedorId && (
-              <p className="w-full rounded-controle bg-aviso-fundo px-3 py-2 text-xs text-aviso-texto">
-                Não reconheci o fornecedor pelo CNPJ ({emitCnpj || "?"}). Escolha
-                abaixo, ou cadastre um novo.
-              </p>
-            )}
-            <div className="min-w-56 flex-1">
-              <Combobox
-                options={fornecedores.map((f) => ({ value: f.id, label: f.nome }))}
-                value={fornSel}
-                onChange={setFornSel}
-                placeholder="Buscar fornecedor..."
-                className={`${campo} w-full`}
-              />
+          <div>
+            {!fornecedor && <p className="mb-2 text-[14.5px] text-urgente-texto">Não reconheci o fornecedor{emitCnpj ? ` pelo CNPJ ${emitCnpj}` : ""}. Escolha na lista ou cadastre: nas próximas notas ele já vem.</p>}
+            <p className={NOME}><label htmlFor="fornecedor-nota">Fornecedor</label></p>
+            <Combobox id="fornecedor-nota" options={fornecedores.map((f) => ({ value: f.id, label: f.nome }))} value={escolhido} onChange={setEscolhido} placeholder="Escolher o fornecedor" className="campo w-full" />
+            <div className="mt-2 flex flex-wrap gap-2">
+              <BotaoAcao aoClicar={ligar} disabled={!escolhido} className="btn-grafite">Usar este</BotaoAcao>
+              <button type="button" onClick={() => setNovoNome(emitNome ?? "")} className="btn-mini">Cadastrar novo</button>
+              {fornecedor && <button type="button" onClick={() => { setTrocando(false); setEscolhido(fornecedor.id); }} className="btn-mini">Voltar</button>}
             </div>
-            <button
-              onClick={vincularForn}
-              disabled={proc}
-              className="btn-secundario"
-            >
-              Vincular
-            </button>
-            <button
-              onClick={() => {
-                setNovoNome(emitNome ?? "");
-                setModoNovo(true);
-              }}
-              className="btn-mini"
-            >
-              <Icone nome="novo" tamanho={14} className="mr-1" /> Cadastrar novo
-            </button>
           </div>
         )}
-      </div>
 
-      {/* Categoria da despesa (só serviço) */}
-      {ehServico && (
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">
-            Categoria da despesa (DRE)
-          </label>
-          <Combobox
-            options={categorias.map((c) => ({
-              value: c.id,
-              label: `${c.grupo} — ${c.nome}`,
-            }))}
-            value={catSel}
-            onChange={mudarCategoria}
-            placeholder="Buscar categoria..."
-            disabled={lancada}
-            className={`${campo} w-full`}
-          />
-          {catSel && fornecedorId && (
-            <button
-              type="button"
-              onClick={fixarNoFornecedor}
-              disabled={proc || fixadoNoForn}
-              className="btn-mini mt-1"
-            >
-              {fixadoNoForn ? `Fixado: as próximas notas de ${fornecedorNome} já vêm com essa categoria` : `Usar sempre esta categoria para ${fornecedorNome}`}
-            </button>
-          )}
+        <div className="grid grid-cols-2 gap-3">
+          <Campo rotulo="Mês da despesa"><input type="month" value={comp} disabled={lancada} onChange={(e) => setComp(e.target.value)} className="campo w-full" /></Campo>
+          <Campo rotulo="Tipo">
+            <select value={tipo} disabled={lancada} onChange={async (e) => { const t = e.target.value; if (await gravar(() => definirTipoNota(notaId, t))) router.refresh(); }} className="campo w-full"><option value="mercadoria">Mercadoria</option><option value="servico">Serviço</option></select>
+          </Campo>
         </div>
-      )}
 
-      {/* Parcelamento (duplicatas do XML) */}
-      {temParcelas && (
-        <div className="rounded-cartao border border-borda bg-info-fundo p-3">
-          <label className="flex items-center gap-2 text-sm font-medium text-texto">
-            <input
-              type="checkbox"
-              checked={parcelar}
-              disabled={lancada}
-              onChange={(e) => setParcelar(e.target.checked)}
-            />
-            Lançar parcelado — {parcelas.length}x (uma conta a pagar por parcela)
-          </label>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {parcelas.map((p, i) => (
-              <span
-                key={i}
-                className="rounded-controle border border-borda bg-painel-cartao px-2.5 py-1 text-xs text-texto-suave"
-              >
-                {p.numero ?? i + 1}: {p.vencimento ? dataBR(p.vencimento) : "—"} ·{" "}
-                {moeda(Number(p.valor))}
-              </span>
-            ))}
+        {servico && (
+          <div>
+            <p className={NOME}><label htmlFor="despesa-nota">Despesa (DRE)</label></p>
+            <Combobox id="despesa-nota" options={categorias.map((c) => ({ value: c.id, label: `${c.grupo}: ${c.nome}` }))} value={cat} onChange={mudarCategoria} placeholder="Escolher a despesa" disabled={lancada} className="campo w-full" />
+            {cat && fornecedor && <BotaoAcao disabled={fixada} className="btn-mini mt-2" aoClicar={async () => { if (await gravar(() => definirCategoriaNota(notaId, cat, true))) setFixada(true); }}>{fixada ? "As próximas já vêm assim" : "Usar sempre para este fornecedor"}</BotaoAcao>}
           </div>
-          <p className="mt-1 text-mini text-texto-fraco">
-            Parcelas lidas do XML da nota. Desmarque para lançar como uma conta
-            única no vencimento abaixo.
-          </p>
-        </div>
-      )}
-
-      {/* Vencimento + Competência */}
-      <div className="flex flex-wrap gap-3">
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">
-            Vencimento do boleto
-            {parcelar && temParcelas ? " (usando as parcelas acima)" : ""}
-          </label>
-          <input
-            type="date"
-            value={venc}
-            disabled={lancada || (parcelar && temParcelas)}
-            onChange={(e) => setVenc(e.target.value)}
-            className={campo}
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Competência (mês)</label>
-          <input
-            type="month"
-            value={comp}
-            disabled={lancada}
-            onChange={(e) => setComp(e.target.value)}
-            className={campo}
-          />
-        </div>
-      </div>
-
-      {/* Valor cobrado no boleto (custas/juros do banco) */}
-      {!(parcelar && temParcelas) && (
-        <div className="rounded-cartao border border-aviso-texto/40 bg-aviso-fundo/50 p-3">
-          <label className="mb-1 block text-xs font-medium text-texto-suave">
-            Valor do boleto (com custas/juros)
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              inputMode="decimal"
-              value={boleto}
-              aria-label="Valor do boleto"
-              placeholder={emCampo(somaNotas)}
-              onChange={(e) => setBoleto(e.target.value)}
-              className={`${campo} w-32 text-right`}
-            />
-            <button
-              type="button"
-              onClick={salvarBoleto}
-              disabled={proc}
-              className="btn-secundario"
-            >
-              Salvar valor do boleto
-            </button>
-            {boleto && (
-              <button disabled={proc}
-                type="button"
-                onClick={() => {
-                  setBoleto(juntas.length > 0 ? emCampo(somaNotas) : "");
-                  start(async () => {
-                    const r = await definirValorBoleto(notaId, null);
-                    setMsgBoleto(r.erro ? r.erro : juntas.length > 0 ? "✓ Voltou a valer a soma das notas." : "✓ Voltou a valer o valor da nota.");
-                    router.refresh();
-                  });
-                }}
-                className="btn-mini"
-              >
-                {juntas.length > 0 ? "Usar a soma das notas" : "Usar o valor da nota"}
-              </button>
-            )}
-          </div>
-          <p className="mt-1 text-mini text-texto-suave">
-            {juntas.length > 0 ? `${juntas.length + 1} notas` : "Nota"}: {moeda(somaNotas)}
-            {num(boleto) > 0 && Math.abs(num(boleto) - somaNotas) >= 0.01 && (
-              <>
-                {" · "}
-                {num(boleto) > somaNotas ? "custas" : "desconto"} de{" "}
-                <b>{moeda(Math.abs(num(boleto) - somaNotas))}</b> (vai para
-                Despesas Bancárias, sem mexer no CMV)
-              </>
-            )}
-          </p>
-          {msgBoleto && (
-            <p role="status" className="mt-1 text-mini text-texto-suave">{msgBoleto}</p>
-          )}
-          <BoletoJunto
-            notaId={notaId}
-            numero={numero}
-            valorNota={valorNota}
-            irmas={irmas}
-            total={num(boleto)}
-            vencimento={venc || null}
-            aoMudar={(msg, valorCampo) => {
-              setMsgBoleto(msg);
-              // Separou: o campo volta a ser o desta nota (a parte dela, com as custas se estavam aqui).
-              setBoleto(emCampo(valorCampo ?? valorBoleto));
-            }}
-          />
-        </div>
-      )}
-
-      {/* Marcada como lançada, mas a conta não existe (apagada numa limpeza) */}
-      {semConta && (
-        <div className="rounded-cartao border border-aviso-texto/40 bg-aviso-fundo p-3 text-sm">
-          <p className="font-semibold text-aviso-texto">
-            <Icone nome="alerta" tamanho={15} className="mr-1.5" /> Esta nota está marcada como lançada, mas não tem conta a pagar.
-          </p>
-          <p className="mt-1 text-aviso-texto/90">
-            Sem a conta ela não aparece no Contas a pagar nem na conciliação do banco.
-            Confira o vencimento acima e clique em <b>Lançar no financeiro</b> — mas só
-            se o pagamento já não estiver lançado por fora, pra não duplicar.
-          </p>
-        </div>
-      )}
-
-      {/* Ação */}
-      <div className="flex items-center gap-3 border-t border-borda pt-3">
-        {lancada ? (
-          <>
-            <span className="text-sm font-medium text-ok-texto">✓ Lançada no financeiro</span>
-            <button
-              onClick={estornar}
-              disabled={proc}
-              className="btn-mini"
-            >
-              Estornar
-            </button>
-          </>
-        ) : (
-          <button
-            onClick={lancar}
-            disabled={proc || !fornecedorId || faltaCategoria}
-            className="btn-principal min-h-11 px-5 text-sm"
-            title={
-              !fornecedorId
-                ? "Vincule o fornecedor primeiro"
-                : faltaCategoria
-                  ? "Escolha a categoria da despesa"
-                  : ""
-            }
-          >
-            {proc ? "Lançando..." : "Lançar no financeiro"}
-          </button>
         )}
+
+        <div className="rounded-controle bg-superficie-suave p-3.5">
+          {temParcelas && <Chave largo ligado={parcelar} disabled={lancada} rotulo={`Em ${parcelas.length} vezes`} detalhe="Uma conta a pagar por parcela" aoMudar={(v) => setParcelar(v)} />}
+          {emVezes ? (
+            <ul className="mt-1">{parcelas.map((p, i) => <li key={i} className="flex items-baseline justify-between gap-3 py-1 text-[15px] text-texto"><span>{p.vencimento ? dataBR(p.vencimento) : "Sem vencimento"}</span><span className="font-numero font-semibold">{moedaBR(p.valor)}</span></li>)}</ul>
+          ) : <Campo rotulo="Vence em" className={temParcelas ? "mt-2" : ""}><input type="date" value={venc} disabled={lancada} onChange={(e) => setVenc(e.target.value)} className="campo w-full" /></Campo>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={() => setJanela("parcelas")} className="btn-mini">{temParcelas ? "Mudar as parcelas" : "Dividir em parcelas"}</button>
+            {!emVezes && <button type="button" onClick={() => setJanela("boleto")} className="btn-mini">Boleto com outro valor</button>}
+          </div>
+          {parecem.length > 0 && <p className="mt-3 text-[14.5px] text-texto"><Icone nome="alerta" tamanho={16} className="mr-1.5" />Este boleto parece juntar {listaDeNotas([numero, ...parecem.map((n) => n.numero)])}. Se for o mesmo, junte em “Boleto com outro valor”: senão ele aparece uma vez para cada nota.</p>}
+        </div>
       </div>
-      {!ehServico && (
-        <p className="text-mini text-texto-fraco">
-          Dica: vincule cada item ao produto certo (abaixo) para o CMV cair na
-          categoria do DRE. Sem vínculo, vai tudo para “Compras”.
-        </p>
+
+      {semConta && <p className="mt-3.5 rounded-controle bg-urgente-fundo px-3 py-2.5 text-[14.5px] text-urgente-texto">Esta nota está marcada como lançada, mas não tem conta a pagar. Confira o vencimento e lance, só se o pagamento já não estiver lançado por fora.</p>}
+      {situacao === "cancelada" && <p className="mt-3.5 text-[14.5px] text-texto-suave">Foi marcada como cancelada por engano? Lance por aqui e ela volta.</p>}
+      {!lancada && (
+        <>
+          <BotaoAcao disabled={!!falta} className="btn-principal mt-4 w-full" aoClicar={async () => {
+            if (await gravar(() => lancarNota(notaId, { vencimento: venc || null, competencia: comp || null, parcelar: emVezes }))) router.refresh();
+          }}>Lançar no financeiro</BotaoAcao>
+          {(falta || (!servico && semProduto > 0)) && <p className="mt-2 text-[13.5px] text-texto-suave">{falta ?? `${semProduto === 1 ? "Um item ainda está" : `${semProduto} itens ainda estão`} sem produto. Dá para lançar assim, mas ${semProduto === 1 ? "ele entra" : "eles entram"} em “Compras”.`}</p>}
+        </>
       )}
-    </div>
+      {janela === "boleto" && <JanelaBoleto notaId={notaId} numero={numero} valorNota={valorNota} valorBoleto={valorBoleto} irmas={irmas} vencimento={venc || null} onFechar={() => setJanela(null)} />}
+      {janela === "parcelas" && <JanelaParcelas notaId={notaId} valorNota={valorNota} vencimento={venc || null} parcelas={parcelas} lancada={lancada} onFechar={() => setJanela(null)} />}
+    </section>
   );
 }
