@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { dataBR } from "@/lib/format";
 import { UploadOfx } from "./upload";
 import { BancoTabela } from "./banco-tabela";
@@ -31,9 +31,9 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
   // elas (data do banco entre 8 meses antes e 4 depois — conferido: nenhuma sugestão dos últimos meses fica de fora). "Todos" ainda traz
   // tudo. Sempre em páginas de 1000 com ordem estável (o banco corta em 1000).
   const [{ data: datasData }, ligadosData] = await Promise.all([
-    supabase.rpc("transacoes_meses"),
+    supabase.rpc("transacoes_meses").then(conferir),
     // Lançamento já ligado a QUALQUER transação (de qualquer mês) não vira sugestão.
-    buscarTodas<{ lancamento_id: string }>((de, ate) =>
+    buscarTodasOuErro<{ lancamento_id: string }>((de, ate) =>
       supabase.from("transacoes_banco").select("lancamento_id").not("lancamento_id", "is", null).order("id").range(de, ate),
     ),
   ]);
@@ -46,14 +46,14 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
 
   const [transData, lancData, { data: catData }, histData, descontosData] =
     await Promise.all([
-      buscarTodas((a, b) => {
+      buscarTodasOuErro((a, b) => {
         let q = supabase
           .from("transacoes_banco")
           .select("id, data, valor, descricao, banco, lancamento_id, lancamentos(descricao)");
         if (de && ate) q = q.gte("data", de).lt("data", ate);
         return q.order("data", { ascending: false }).order("id").range(a, b);
       }),
-      buscarTodas((a, b) => {
+      buscarTodasOuErro((a, b) => {
         let q = supabase
           .from("lancamentos")
           .select("id, data, vencimento, pago_em, valor, descricao, nota_id, grupo_id, dre_categorias(tipo, nome), fornecedores(nome)");
@@ -72,7 +72,7 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
         .order("ordem"),
       // Como as transações de sempre foram lançadas antes (a tela aprende):
       // só lançamento criado do extrato, sem nota e sem divisão.
-      buscarTodas<{ data: string; valor: number; descricao: string | null; banco: string | null; lancamentos: { categoria_id: string | null } | null }>((a, b) =>
+      buscarTodasOuErro<{ data: string; valor: number; descricao: string | null; banco: string | null; lancamentos: { categoria_id: string | null } | null }>((a, b) =>
         supabase
           .from("transacoes_banco")
           .select("data, valor, descricao, banco, lancamentos!inner(categoria_id)")
@@ -86,7 +86,7 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
       ),
       // Semana da equipe com fiado/adiantamento descontado: a conta fica com o
       // valor cheio (é o custo), mas o Pix sai do banco com o desconto.
-      buscarTodas<{ lancamento_id: string | null; desconto: number | null }>((a, b) =>
+      buscarTodasOuErro<{ lancamento_id: string | null; desconto: number | null }>((a, b) =>
         supabase.from("semana_pagamentos").select("lancamento_id, desconto").gt("desconto", 0).not("lancamento_id", "is", null).order("id").range(a, b),
       ),
     ]);

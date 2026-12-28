@@ -26,6 +26,13 @@ export async function buscarTodas<T>(
   return todas;
 }
 
+/** Para uma consulta simples: devolve a resposta, ou falha se a leitura falhou (em
+ *  vez de seguir com a lista vazia). Uso: supabase.from(…).select(…).then(conferir) */
+export function conferir<R extends { error: unknown }>(r: R): R {
+  if (r.error) throw r.error instanceof Error ? r.error : new Error((r.error as { message?: string }).message || "A leitura do banco falhou.", { cause: r.error });
+  return r;
+}
+
 /** Igual à de cima, mas falha em vez de devolver só um pedaço. Para quando a falta
  *  de uma página vira número errado na tela, ou gravação errada no banco. */
 export async function buscarTodasOuErro<T>(
@@ -33,8 +40,7 @@ export async function buscarTodasOuErro<T>(
 ): Promise<T[]> {
   const todas: T[] = [];
   for (let de = 0; ; de += PAGINA) {
-    const { data, error } = await pagina(de, de + PAGINA - 1);
-    if (error) throw error;
+    const { data } = conferir(await pagina(de, de + PAGINA - 1));
     const lote = (data as T[] | null) ?? [];
     todas.push(...lote);
     if (lote.length < PAGINA) return todas;
@@ -53,4 +59,13 @@ export async function buscarPorLotes<T>(
   for (let i = 0; i < ids.length; i += tamanho) lotes.push(ids.slice(i, i + tamanho));
   const respostas = await Promise.all(lotes.map((l) => consulta(l)));
   return respostas.flatMap((r) => (r.data as T[] | null) ?? []);
+}
+
+/** Igual à de cima, mas falha se algum lote não veio. */
+export function buscarPorLotesOuErro<T>(
+  ids: string[],
+  consulta: (lote: string[]) => PromiseLike<{ data: unknown; error: unknown }>,
+  tamanho = 150,
+): Promise<T[]> {
+  return buscarPorLotes<T>(ids, async (lote) => conferir(await consulta(lote)), tamanho);
 }

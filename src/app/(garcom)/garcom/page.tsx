@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { sessaoGarcom, destinoSemSessaoGarcom } from "@/lib/garcom-auth";
 import { lerMesasPuladas, numerosDasMesas } from "@/lib/mesas";
-import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
+import { buscarPorLotesOuErro, buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import type { ComandaDaMesa } from "@/lib/garcom-mesas";
 import { MesasGarcom } from "./mesas";
 
@@ -17,14 +17,14 @@ export default async function GarcomPage() {
   if (!sessao) redirect(await destinoSemSessaoGarcom());
   const supabase = sessao.db;
   const [todas, { data: cfgRows }] = await Promise.all([
-    buscarTodas<Aberta>((de, ate) => supabase
+    buscarTodasOuErro<Aberta>((de, ate) => supabase
       .from("pdv_comandas")
       .select("id, numero, mesa, cartao, aberta_em, conta_pedida_em, atencao_mesa")
       .eq("status", "aberta").order("numero").order("id").range(de, ate)),
-    supabase.from("pdv_config").select("chave, valor").in("chave", ["qtd_mesas", "mesas_puladas"]),
+    supabase.from("pdv_config").select("chave, valor").in("chave", ["qtd_mesas", "mesas_puladas"]).then(conferir),
   ]);
   // Comanda do delivery não é do salão (tem o painel dela).
-  const doDelivery = new Set((await buscarPorLotes<{ comanda_id: string }>(todas.map((c) => c.id), (lote) =>
+  const doDelivery = new Set((await buscarPorLotesOuErro<{ comanda_id: string }>(todas.map((c) => c.id), (lote) =>
     supabase.from("delivery_pedidos").select("comanda_id").in("comanda_id", lote))).map((d) => d.comanda_id));
 
   const porMesa = new Map<string, ComandaDaMesa[]>();

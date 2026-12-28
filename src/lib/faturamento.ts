@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { conferir } from "./supabase/todas";
 
 // FATURAMENTO POR DIA — a fonte única das telas de Notas × Faturamento, DRE e CMV.
 //
@@ -23,9 +24,9 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export async function faturamentoPorDia(db: Db, de: string, ate: string): Promise<DiaFaturamento[]> {
   const [{ data: plan }, { data: sis }, { data: ext }] = await Promise.all([
-    db.from("faturamento_dias").select("data, almoco, noite").gte("data", de).lte("data", ate),
-    db.rpc("faturamento_sistema_dias", { p_de: de, p_ate: ate }),
-    db.from("faturamento_externo").select("dia, turno, valor").gte("dia", de).lte("dia", ate),
+    db.from("faturamento_dias").select("data, almoco, noite").gte("data", de).lte("data", ate).then(conferir),
+    db.rpc("faturamento_sistema_dias", { p_de: de, p_ate: ate }).then(conferir),
+    db.from("faturamento_externo").select("dia, turno, valor").gte("dia", de).lte("dia", ate).then(conferir),
   ]);
   const dias = new Map<string, DiaFaturamento>();
   for (const s of (sis ?? []) as { dia: string; almoco: number; noite: number; vendas: number }[]) {
@@ -66,7 +67,7 @@ export type DiaNotas = { dia: string; notas: number; valor: number; importadas: 
 
 /** Notas de venda autorizadas por dia: importadas (sistema antigo) + do sistema (Focus). */
 export async function notasPorDia(db: Db, de: string, ate: string): Promise<DiaNotas[]> {
-  const { data } = await db.rpc("notas_venda_dias", { p_de: de, p_ate: ate });
+  const { data } = await db.rpc("notas_venda_dias", { p_de: de, p_ate: ate }).then(conferir);
   const dias = new Map<string, DiaNotas>();
   for (const r of (data ?? []) as { dia: string; fonte: string; notas: number; valor: number }[]) {
     const dia = String(r.dia).slice(0, 10);

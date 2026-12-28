@@ -246,7 +246,8 @@ export async function lancarPagamentosSemana(
       const env = valorDe(it.cofre!);
       if (!envelopeAceito(emMaos, env)) return { erro: `O envelope de ${it.nome} (${moedaBR(env)}) tem que ficar entre ${moedaBR(valorDoEnvelope(emMaos))} e ${moedaBR(tetoDoEnvelope(emMaos))}. Atualize a tela e confira.` };
     }
-    const saldo = await saldoAtual(ctxCofre);
+    const saldo = await saldoAtual(ctxCofre).catch(() => null);
+    if (!saldo) return { erro: "Não consegui ler o saldo do cofre. Nada foi salvo. Confira a internet e tente de novo." };
     const total = somaEnvelopes(comCofre.map((i) => i.cofre!));
     if (Object.entries(total).some(([k, q]) => (saldo[k] ?? 0) < q)) return { erro: "O cofre não tem todas as notas desses envelopes. Ajuste os envelopes ou confira o cofre." };
   }
@@ -449,7 +450,8 @@ export async function tirarDoCofrePagos(segunda: string, itens: { colaboradorId:
     const primeiro = lancs.find((l) => l.id === ids[0]) ?? lancs[0];
     planos.push({ it, lancId: primeiro.id, valor: Number(primeiro.valor), descricao: primeiro.descricao ?? "", arred: Math.max(0, Math.round((env - emMaos) * 100) / 100) });
   }
-  const saldo = await saldoAtual(ctxCofre);
+  const saldo = await saldoAtual(ctxCofre).catch(() => null);
+  if (!saldo) return { erro: "Não consegui ler o saldo do cofre. Nada foi salvo. Confira a internet e tente de novo." };
   const total = somaEnvelopes(itens.map((i) => i.cofre));
   if (Object.entries(total).some(([k, q]) => (saldo[k] ?? 0) < q)) return { erro: "O cofre não tem todas as notas desses envelopes. Ajuste os envelopes ou confira o cofre." };
 

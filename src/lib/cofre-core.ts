@@ -2,7 +2,7 @@
 // Quem chama confere a permissão antes e diz o banco, a empresa e o nome de quem
 // está fazendo. O app usa a chave administrativa, que passa por cima das regras
 // do banco, então toda consulta aqui filtra pela empresa.
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro } from "@/lib/supabase/todas";
 import { lerDinheiro } from "@/lib/dinheiro";
 import { categoriasDeSangria } from "@/lib/sangria-financeiro";
 import { contagemDoCaixa, limpar, negar, valorDe, TIPOS, type DadosCofre, type MovimentoNovo, type PagarContaNova, type Pendente, type Quantidades } from "@/lib/cofre";
@@ -18,9 +18,11 @@ const hojeSP = () => new Date().toLocaleDateString("en-CA", { timeZone: "America
 const hora = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
+const NAO_LI_SALDO = "Não consegui ler o saldo do cofre. Nada foi salvo. Confira a internet e tente de novo.";
+
 /** Saldo atual por nota/moeda (soma das movimentações da empresa). */
 export async function saldoAtual({ db, empresaId }: Ctx): Promise<Quantidades> {
-  const movs = await buscarTodas<{ quantidades: Quantidades | null }>((de, ate) =>
+  const movs = await buscarTodasOuErro<{ quantidades: Quantidades | null }>((de, ate) =>
     db.from("cofre_movimentos").select("quantidades").eq("empresa_id", empresaId).order("id").range(de, ate),
   );
   const out: Quantidades = {};
@@ -61,13 +63,13 @@ export async function carregarDados(ctx: Ctx): Promise<DadosCofre> {
     type Aberto = { id: string; nome: string | null; aberto_em: string; saldo_inicial: number; abertura_notas: Quantidades | null };
     type Sangria = { id: string; valor: number; descricao: string | null; criado_em: string };
     const [fechados, abertos, sangrias, jaFeitos] = await Promise.all([
-      buscarTodas<Fechado>((de, ate) =>
+      buscarTodasOuErro<Fechado>((de, ate) =>
         db.from("pdv_caixas").select("id, nome, aberto_em, fechado_em, dinheiro_contado, dinheiro_esperado, resumo").eq("empresa_id", empresaId).eq("status", "fechado").gte("fechado_em", inicio).order("fechado_em").order("id").range(de, ate)),
-      buscarTodas<Aberto>((de, ate) =>
+      buscarTodasOuErro<Aberto>((de, ate) =>
         db.from("pdv_caixas").select("id, nome, aberto_em, saldo_inicial, abertura_notas").eq("empresa_id", empresaId).gte("aberto_em", inicio).gt("saldo_inicial", 0).order("aberto_em").order("id").range(de, ate)),
-      buscarTodas<Sangria>((de, ate) =>
+      buscarTodasOuErro<Sangria>((de, ate) =>
         db.from("pdv_caixa_mov").select("id, valor, descricao, criado_em").eq("empresa_id", empresaId).eq("tipo", "sangria").is("lancamento_id", null).gte("criado_em", inicio).order("criado_em").order("id").range(de, ate)),
-      buscarTodas<{ origem_tipo: string; origem_id: string }>((de, ate) =>
+      buscarTodasOuErro<{ origem_tipo: string; origem_id: string }>((de, ate) =>
         db.from("cofre_movimentos").select("origem_tipo, origem_id").eq("empresa_id", empresaId).not("origem_id", "is", null).gte("criado_em", inicio).order("id").range(de, ate)),
     ]);
     const feito = new Set(jaFeitos.map((m) => `${m.origem_tipo}:${m.origem_id}`));
@@ -112,7 +114,8 @@ export async function registrarMovimento(ctx: Ctx, d: MovimentoNovo) {
   if (Object.keys(q).length === 0) return { ok: false as const, mensagem: "Coloque a quantidade de pelo menos uma nota ou moeda." };
   const valor = valorDe(q);
   if (d.tipo === "troca" && Math.abs(valor) > 0.001) return { ok: false as const, mensagem: `Na troca, o que sai e o que entra têm que dar o mesmo valor (diferença de ${moedaBR(valor)}).` };
-  const saldo = await saldoAtual(ctx);
+  const saldo = await saldoAtual(ctx).catch(() => null);
+  if (!saldo) return { ok: false as const, mensagem: NAO_LI_SALDO };
   const falta = faltaNoCofre(saldo, q);
   if (falta.length) return { ok: false as const, mensagem: "Não tem essa quantidade no cofre. Confira as notas/moedas que saem (ou faça a conferência do cofre antes)." };
   const { data: mov, error } = await db.from("cofre_movimentos").insert({
@@ -146,7 +149,8 @@ export async function pagarConta(ctx: Ctx, d: PagarContaNova) {
   const base = d.descricao.trim().slice(0, 200);
   if (!base) return { ok: false as const, mensagem: "Escreva o que foi pago." };
   const descricao = (valorTroco > 0 ? `${base} (troco ${moedaBR(valorTroco)})` : base).slice(0, 200);
-  const saldo = await saldoAtual(ctx);
+  const saldo = await saldoAtual(ctx).catch(() => null);
+  if (!saldo) return { ok: false as const, mensagem: NAO_LI_SALDO };
   if (faltaNoCofre(saldo, saiu).length) return { ok: false as const, mensagem: "Não tem essa quantidade no cofre. Confira as notas/moedas que saíram." };
   const dia = hojeSP();
   let lancamentoId: string | null = null;
@@ -190,7 +194,8 @@ export async function sairDoCofre(
   const { db, empresaId, quem } = ctx;
   const q = negar(limpar(Object.fromEntries(Object.entries(d.quantidades).map(([k, v]) => [k, Math.abs(Number(v))]))));
   if (Object.keys(q).length === 0) return { ok: true as const };
-  const saldo = await saldoAtual(ctx);
+  const saldo = await saldoAtual(ctx).catch(() => null);
+  if (!saldo) return { ok: false as const, mensagem: NAO_LI_SALDO };
   if (faltaNoCofre(saldo, q).length) return { ok: false as const, mensagem: "Não tem essas notas no cofre. Confira o envelope (ou faça a conferência do cofre)." };
   const { error } = await db.from("cofre_movimentos").insert({
     empresa_id: empresaId,
@@ -224,7 +229,8 @@ export async function buscarContasAbertas({ db, empresaId }: Ctx, termo: string)
 export async function conferirCofre(ctx: Ctx, d: { contado: Quantidades; motivo?: string }) {
   const { db, empresaId, quem } = ctx;
   const contado = limpar(d.contado);
-  const saldo = await saldoAtual(ctx);
+  const saldo = await saldoAtual(ctx).catch(() => null);
+  if (!saldo) return { ok: false as const, mensagem: NAO_LI_SALDO };
   const dif: Quantidades = {};
   for (const k of new Set([...Object.keys(saldo), ...Object.keys(contado)])) {
     const n = (contado[k] ?? 0) - (saldo[k] ?? 0);

@@ -1,7 +1,7 @@
 import { sessaoGarcom, destinoSemSessaoGarcom } from "@/lib/garcom-auth";
 import { redirect } from "next/navigation";
 import { GarcomPedido, type ItemMenu } from "./garcom-pedido";
-import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
+import { buscarPorLotesOuErro, buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { empresaAtualId } from "@/lib/empresa";
 import { maisPedidos as rankingDoSalao } from "@/lib/mais-pedidos";
 import { lerMesasPuladas, numerosDasMesas } from "@/lib/mesas";
@@ -28,7 +28,7 @@ export default async function GarcomMesaPage({
     // Combo é só do delivery e do app (o garçom não monta etapas).
     supabase.from("pdv_itens").select("id, nome, categoria, preco, promo_preco, por_kg").eq("ativo", true).eq("canal_garcom", true).eq("disponivel", true).eq("combo", false).order("ordem", { nullsFirst: false }).order("nome"),
     supabase.from("pdv_categorias").select("nome, ordem, disponivel, canal_garcom").eq("disponivel", true).order("ordem"),
-    supabase.from("pdv_comandas").select("id, numero, valor_buffet, obs_mesa, atencao_mesa, conta_pedida_em, conta_pedida_por").eq("mesa", mesa).eq("status", "aberta").order("numero"),
+    supabase.from("pdv_comandas").select("id, numero, valor_buffet, obs_mesa, atencao_mesa, conta_pedida_em, conta_pedida_por").eq("mesa", mesa).eq("status", "aberta").order("numero").then(conferir),
     supabase.from("pdv_config").select("chave, valor").in("chave", ["qtd_mesas", "mesas_puladas"]),
     supabase.from("pdv_item_grupos").select("item_id"),
     supabase.from("pdv_pizza_tamanhos").select("id, nome, max_sabores, ordem").order("ordem"),
@@ -37,8 +37,8 @@ export default async function GarcomMesaPage({
     supabase.from("pdv_pizza_bordas").select("id, nome").eq("ativo", true).order("ordem"),
     supabase.from("pdv_pizza_borda_precos").select("borda_id, tamanho_id, preco"),
     // Em páginas: as opções dos adicionais já passam de 500 e o banco corta em 1000.
-    buscarTodas((de, ate) => supabase.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem").order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
-    buscarTodas((de, ate) => supabase.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").eq("ativo", true).order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
+    buscarTodasOuErro((de, ate) => supabase.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media, ordem").order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
+    buscarTodasOuErro((de, ate) => supabase.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").eq("ativo", true).order("ordem").order("id").range(de, ate)).then((data) => ({ data })),
     // "Mais pedidos" (30 dias): a mesma conta da tela da comanda no painel.
     empresaAtualId().then((e) => rankingDoSalao(supabase, e)),
   ]);
@@ -49,7 +49,7 @@ export default async function GarcomMesaPage({
   const itensPorComanda = new Map<string, { descricao: string; qtd: number; preco: number; lanc: string | null; hora: string; pago: string | null }[]>();
   if (comandaIds.length > 0) {
     // Em lotes: a Balança junta centenas de comandas e o banco corta em 1000 linhas.
-    const itRows = await buscarPorLotes<{ comanda_id: string; descricao: string; qtd: number; preco_unit: number; criado_em: string; lancamento_id: string | null; pago: boolean; valor_pago: number | null }>(comandaIds, (lote) => supabase
+    const itRows = await buscarPorLotesOuErro<{ comanda_id: string; descricao: string; qtd: number; preco_unit: number; criado_em: string; lancamento_id: string | null; pago: boolean; valor_pago: number | null }>(comandaIds, (lote) => supabase
       .from("pdv_comanda_itens")
       .select("comanda_id, descricao, qtd, preco_unit, criado_em, lancamento_id, pago, valor_pago")
       .in("comanda_id", lote)

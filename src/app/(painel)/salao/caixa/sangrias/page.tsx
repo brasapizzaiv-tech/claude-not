@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro } from "@/lib/supabase/todas";
 import { categoriasDeSangria, finDaSangria } from "@/lib/sangria-financeiro";
 import { SangriasClient, type LinhaSangria } from "./sangrias-client";
 
@@ -19,14 +19,14 @@ export default async function SangriasPage({ searchParams }: { searchParams: Pro
   // O financeiro vem pelo servidor: quem só tem o Salão não lê as contas (SEC-04).
   const fin = await finDaSangria();
   const [movs, categorias, parecidos] = await Promise.all([
-    buscarTodas<{ id: string; descricao: string | null; valor: number; criado_em: string; lancamento_id: string | null }>((a, b) =>
+    buscarTodasOuErro<{ id: string; descricao: string | null; valor: number; criado_em: string; lancamento_id: string | null }>((a, b) =>
       db.from("pdv_caixa_mov").select("id, descricao, valor, criado_em, lancamento_id").eq("tipo", "sangria")
         .gte("criado_em", `${de}T03:00:00Z`).order("criado_em", { ascending: false }).order("id").range(a, b),
     ),
     categoriasDeSangria(db, undefined, fin),
     // Contas lançadas à mão no período: mesmo valor perto da data = possível duplicidade.
     fin
-      ? buscarTodas<{ id: string; descricao: string | null; valor: number; data: string }>((a, b) =>
+      ? buscarTodasOuErro<{ id: string; descricao: string | null; valor: number; data: string }>((a, b) =>
           fin.admin.from("lancamentos").select("id, descricao, valor, data").eq("empresa_id", fin.empresaId).gte("data", de).neq("origem", "caixa").order("id").range(a, b),
         )
       : Promise.resolve([] as { id: string; descricao: string | null; valor: number; data: string }[]),

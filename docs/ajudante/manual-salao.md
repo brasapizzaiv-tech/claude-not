@@ -46,6 +46,7 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
 **Regras e avisos**
 - Sair da comanda com item em "Falta mandar" mostra um aviso. O item continua na conta, mas a cozinha só recebe quando alguém mandar.
 - "Nenhuma impressora da cozinha recebe esses itens": confira os produtos marcados em cada impressora, na Central de impressões.
+- "Não consegui abrir esta tela": o sistema não conseguiu ler os dados (quase sempre a internet) e tenta de novo sozinho em alguns segundos. O que já foi salvo continua salvo. Antes ele mostrava a mesa como livre.
 - "Essa comanda já foi fechada no caixa.": a comanda já foi paga.
 - Comanda com parte já paga não pode ser excluída (se virou buffet livre, use o botão de buffet livre; recebimento errado, fale com a gerência). Buffet já pago também não; o caminho é o estorno pelo caixa. Item pago aparece com "pago" e não tem ✕.
 - Tudo pago mas a comanda aberta: aparece "Tudo já foi pago no caixa. Falta só fechar a comanda." e o botão "Fechar comanda".

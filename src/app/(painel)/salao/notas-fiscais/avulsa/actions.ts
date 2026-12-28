@@ -256,7 +256,8 @@ export async function emitirNotaAvulsa(input: EmitirAvulsa) {
   const caixaForma = ambiente === "producao" ? ((input.caixaForma ?? "").trim() || null) : null;
   if (baixaSaldo > 0) {
     if (!input.dest.clienteId) return { ok: false as const, mensagem: "Pra dar baixa no saldo, escolha o cliente do cadastro." };
-    const saldo = await saldoDe(db, input.dest.clienteId);
+    const saldo = await saldoDe(db, input.dest.clienteId).catch(() => null);
+    if (saldo === null) return { ok: false as const, mensagem: "Não consegui ler o saldo do cliente. A nota não foi emitida. Confira a internet e tente de novo." };
     if (baixaSaldo > saldo + 0.005) return { ok: false as const, mensagem: `A baixa (${baixaSaldo.toFixed(2).replace(".", ",")}) é maior que o saldo em aberto do cliente (${saldo.toFixed(2).replace(".", ",")}).` };
     if (baixaSaldo > totalNota + 0.005) return { ok: false as const, mensagem: "A baixa no saldo não pode passar do total da nota." };
   }

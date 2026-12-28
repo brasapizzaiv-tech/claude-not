@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
-import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
+import { buscarPorLotesOuErro, buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { tipoDe } from "@/lib/formas-pagamento";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
 import { ReimprimirZ } from "./reimprimir";
@@ -67,7 +67,8 @@ export default async function FechamentosPage({ searchParams }: { searchParams: 
     .gte("aberto_em", `${de}T03:00:00Z`)
     .lt("aberto_em", `${somarDias(ate, 1)}T03:00:00Z`)
     .order("aberto_em", { ascending: false })
-    .limit(500);
+    .limit(500)
+    .then(conferir);
   // O caixa ainda aberto só aparece pro dono e pro Financeiro (a gaveta é contada às cegas).
   const veAberto = veTotaisDoCaixa(await perfilDaSessao());
   const caixas = ((cxRows as Caixa[]) ?? []).filter((c) => veAberto || c.fechado_em);
@@ -86,7 +87,7 @@ export default async function FechamentosPage({ searchParams }: { searchParams: 
     for (const c of (data as Contagem[]) ?? []) contagens.set(c.caixa_id, [...(contagens.get(c.caixa_id) ?? []), c]);
   }
   const [movsPorLote, formas] = await Promise.all([
-    Promise.all(lotes.map((lote) => buscarTodas<Mov>((a, b) =>
+    Promise.all(lotes.map((lote) => buscarTodasOuErro<Mov>((a, b) =>
       db.from("pdv_caixa_mov").select("caixa_id, tipo, forma_pagamento, valor, comanda_id, comanda_ids").in("caixa_id", lote).order("id").range(a, b),
     ))),
     formasParaTipo(),
@@ -101,7 +102,7 @@ export default async function FechamentosPage({ searchParams }: { searchParams: 
     comandasDoCaixa.set(m.caixa_id, s);
   }
   const todasComandas = [...new Set([...comandasDoCaixa.values()].flatMap((s) => [...s]))];
-  const coms = await buscarPorLotes<{ id: string; servico: number | null }>(todasComandas, (lote) =>
+  const coms = await buscarPorLotesOuErro<{ id: string; servico: number | null }>(todasComandas, (lote) =>
     db.from("pdv_comandas").select("id, servico").in("id", lote),
   );
   const servicoDe = new Map(coms.map((c) => [c.id, Number(c.servico) || 0]));

@@ -1,4 +1,4 @@
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { createClient } from "@/lib/supabase/server";
 import type { DreCategoria } from "@/lib/types";
 import { hojeSP, somarDias } from "@/lib/etiqueta-vencimentos";
@@ -26,9 +26,9 @@ export default async function FinanceiroPage({ searchParams }: { searchParams: P
 
   const supabase = await createClient();
   const [{ data: catData }, lancs, dias] = await Promise.all([
-    supabase.from("dre_categorias").select("*").eq("ativo", true).order("ordem"),
+    supabase.from("dre_categorias").select("*").eq("ativo", true).order("ordem").then(conferir),
     // Em páginas: o banco corta em 1000 e o mês cheio sairia com a soma errada.
-    buscarTodas<Lanc>((de, ate) => supabase
+    buscarTodasOuErro<Lanc>((de, ate) => supabase
       .from("lancamentos")
       .select("id, data, descricao, valor, forma_pagamento, banco, origem, categoria_id, vencimento, emissao, lancamento_em, pago, pago_em, dre_categorias(nome, tipo, grupo), fornecedores(nome)")
       .gte("data", ini)

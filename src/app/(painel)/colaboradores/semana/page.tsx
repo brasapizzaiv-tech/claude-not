@@ -5,7 +5,7 @@ import { SemanaClient, type Pessoa } from "./semana";
 import { descontoDezPadrao, sincronizarDezDoCaixa } from "@/lib/dez-caixa";
 import { cofreIniciado, saldoAtual } from "@/lib/cofre-core";
 import { empresaAtualId } from "@/lib/empresa";
-import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
+import { buscarPorLotesOuErro, buscarTodasOuErro } from "@/lib/supabase/todas";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +34,7 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
       .order("data"),
     supabase.from("semana_pagamentos").select("id, colaborador_id, valor, lancamento_id, desconto").eq("segunda", segunda),
     // Fiado em aberto (compras internas) — pra poder descontar no acerto.
-    buscarTodas<Record<string, unknown>>((de, ate) => supabase.from("retiradas").select("colaborador_id, valor").eq("status", "aberto").order("id").range(de, ate)).then((data) => ({ data })),
+    buscarTodasOuErro<Record<string, unknown>>((de, ate) => supabase.from("retiradas").select("colaborador_id, valor").eq("status", "aberto").order("id").range(de, ate)).then((data) => ({ data })),
     supabase.from("semana_extras").select("colaborador_id, valor, motivo, turno, desconto, desconto_motivo").eq("segunda", segunda),
     // Adiantamentos ainda não descontados — saem no próximo acerto lançado.
     supabase.from("adiantamentos").select("id, colaborador_id, nome, valor, data, motivo").eq("status", "aberto").order("data"),
@@ -50,7 +50,7 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
   const idsContas = psComConta.map((p) => p.lancamento_id as string);
   type ContaAcerto = { id: string; pago: boolean; forma_pagamento: string | null; origem: string | null; data: string };
   const contas = idsContas.length
-    ? await buscarPorLotes<ContaAcerto>(idsContas, (lote) => supabase.from("lancamentos").select("id, pago, forma_pagamento, origem, data").in("id", lote))
+    ? await buscarPorLotesOuErro<ContaAcerto>(idsContas, (lote) => supabase.from("lancamentos").select("id, pago, forma_pagamento, origem, data").in("id", lote))
     : [];
   const contaDe = new Map(contas.map((l) => [l.id, l]));
   // Acerto LIGADO a um pagamento que já tinha saído do caixa ou do cofre (dá pra soltar).
@@ -62,7 +62,7 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
   // (O que saiu do caixa não entra: o dinheiro veio da gaveta.)
   let pagosParaCofre: string[] = [];
   if (cofreSaldo && idsContas.length) {
-    const movs = await buscarPorLotes<{ lancamento_id: string }>(idsContas, (lote) => supabase.from("cofre_movimentos").select("lancamento_id").in("lancamento_id", lote));
+    const movs = await buscarPorLotesOuErro<{ lancamento_id: string }>(idsContas, (lote) => supabase.from("cofre_movimentos").select("lancamento_id").in("lancamento_id", lote));
     const noCofre = new Set(movs.map((m) => m.lancamento_id));
     const porPessoa = new Map<string, boolean>();
     for (const p of psComConta) {
@@ -89,7 +89,7 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
     .limit(400);
   const fora = (foraRows ?? []) as PagoFora[];
   const jaLigados = fora.length
-    ? new Set((await buscarPorLotes<{ lancamento_id: string }>(fora.map((l) => l.id), (lote) => supabase.from("semana_pagamentos").select("lancamento_id").in("lancamento_id", lote))).map((x) => x.lancamento_id))
+    ? new Set((await buscarPorLotesOuErro<{ lancamento_id: string }>(fora.map((l) => l.id), (lote) => supabase.from("semana_pagamentos").select("lancamento_id").in("lancamento_id", lote))).map((x) => x.lancamento_id))
     : new Set<string>();
   const pagosFora = fora
     .filter((l) => !jaLigados.has(l.id) && Number(l.valor) > 0)
@@ -143,7 +143,7 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
 
   // Relógio de ponto (migration 0221): horários de cada um na semana + batidas
   // de quem ainda não está ligado a um colaborador (CPF não cadastrado).
-  const { data: batRows } = await buscarTodas<Record<string, unknown>>((de, ate) => supabase
+  const { data: batRows } = await buscarTodasOuErro<Record<string, unknown>>((de, ate) => supabase
     .from("ponto_batidas")
     .select("colaborador_id, data, turno, data_hora, cpf, nome")
     .gte("data", segunda)

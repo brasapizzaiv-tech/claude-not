@@ -3,7 +3,7 @@
 // resumo pequeno pra IA. Só leitura, cliente da sessão (o RLS prende na empresa).
 import { NOME_ETAPA } from "@/lib/etapas-delivery";
 import { faturamentoPorDia, notasPorDia, somarFaturamento } from "@/lib/faturamento";
-import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
+import { buscarPorLotesOuErro, buscarTodasOuErro } from "@/lib/supabase/todas";
 import { tipoDe, type FormaOpcao } from "@/lib/formas-pagamento";
 import { analisarDias, somar, limiteQueda, segundaDe, DELTAS, type PratoBuffet } from "@/lib/buffet-analise-core";
 import { periodo, intervaloUtc, r2, type Db, type Ferramenta } from "./tipos";
@@ -53,7 +53,7 @@ type Mov = {
 async function movsDosCaixas(db: Db, ids: string[]): Promise<Mov[]> {
   const lotes: string[][] = [];
   for (let i = 0; i < ids.length; i += 60) lotes.push(ids.slice(i, i + 60));
-  const porLote = await Promise.all(lotes.map((lote) => buscarTodas<Mov>((a, b) =>
+  const porLote = await Promise.all(lotes.map((lote) => buscarTodasOuErro<Mov>((a, b) =>
     db.from("pdv_caixa_mov")
       .select("caixa_id, tipo, forma_pagamento, valor, comanda_id, comanda_ids, recebe_fiado")
       .in("caixa_id", lote).order("id").range(a, b),
@@ -165,7 +165,7 @@ const vendasPorForma: Ferramenta = {
       comandasDoCaixa.set(m.caixa_id, s);
     }
     const todas = [...new Set([...comandasDoCaixa.values()].flatMap((s) => [...s]))];
-    const coms = await buscarPorLotes<{ id: string; servico: number | null }>(todas, (lote) =>
+    const coms = await buscarPorLotesOuErro<{ id: string; servico: number | null }>(todas, (lote) =>
       db.from("pdv_comandas").select("id, servico").in("id", lote),
     );
     const servicoDe = new Map(coms.map((c) => [c.id, Number(c.servico) || 0]));
@@ -281,32 +281,31 @@ const produtosVendidos: Ferramenta = {
     // Igual à tela (en-US com hour12:false: meia-noite sai "24" e conta como noite).
     const horaSP = (iso: string) => Number(new Date(iso).toLocaleString("en-US", { timeZone: TZ, hour: "2-digit", hour12: false }));
 
-    const itens = await buscarTodas<ItemRow>((a, b) =>
+    const itens = await buscarTodasOuErro<ItemRow>((a, b) =>
       db.from("pdv_comanda_itens")
         .select("id, comanda_id, item_id, descricao, qtd, preco_unit, criado_em, pago, criado_por, criado_colab_id")
         .gte("criado_em", ini).lte("criado_em", fim)
         .order("criado_em").order("id").range(a, b),
-      60000,
     );
     const comIds = [...new Set(itens.map((i) => i.comanda_id))];
     const [comsItens, comsBuffet, cancel, excl, pdvItens, delivs] = await Promise.all([
-      buscarPorLotes<ComandaRow>(comIds, (lote) =>
+      buscarPorLotesOuErro<ComandaRow>(comIds, (lote) =>
         db.from("pdv_comandas").select("id, status, forma_pagamento, valor_buffet, aberta_em, livre, mesa").in("id", lote),
       ),
-      buscarTodas<ComandaRow & { buffet_pago: boolean | null }>((a, b) =>
+      buscarTodasOuErro<ComandaRow & { buffet_pago: boolean | null }>((a, b) =>
         db.from("pdv_comandas").select("id, status, forma_pagamento, valor_buffet, aberta_em, livre, mesa, buffet_pago")
           .gt("valor_buffet", 0).gte("aberta_em", ini).lte("aberta_em", fim).order("aberta_em").order("id").range(a, b),
       ),
-      buscarTodas<{ qtd: number; valor: number }>((a, b) =>
+      buscarTodasOuErro<{ qtd: number; valor: number }>((a, b) =>
         db.from("pdv_itens_cancelados").select("id, qtd, valor").gte("cancelado_em", ini).lte("cancelado_em", fim).order("id").range(a, b),
       ),
-      buscarTodas<{ valor: number }>((a, b) =>
+      buscarTodasOuErro<{ valor: number }>((a, b) =>
         db.from("pdv_comandas_excluidas").select("id, valor").gte("excluido_em", ini).lte("excluido_em", fim).order("id").range(a, b),
       ),
-      buscarTodas<{ id: string; nome: string; categoria: string | null; por_kg: boolean | null }>((a, b) =>
+      buscarTodasOuErro<{ id: string; nome: string; categoria: string | null; por_kg: boolean | null }>((a, b) =>
         db.from("pdv_itens").select("id, nome, categoria, por_kg").order("id").range(a, b),
       ),
-      buscarTodas<{ comanda_id: string | null }>((a, b) =>
+      buscarTodasOuErro<{ comanda_id: string | null }>((a, b) =>
         db.from("delivery_pedidos").select("id, comanda_id").gte("criado_em", ini).lte("criado_em", fim).order("id").range(a, b),
       ),
     ]);
@@ -321,8 +320,8 @@ const produtosVendidos: Ferramenta = {
       const uids = [...new Set(itens.map((i) => i.criado_por).filter(Boolean))] as string[];
       const cids = [...new Set(itens.map((i) => i.criado_colab_id).filter(Boolean))] as string[];
       const [profs, colabs] = await Promise.all([
-        buscarPorLotes<{ id: string; nome: string }>(uids, (l) => db.from("profiles").select("id, nome").in("id", l)),
-        buscarPorLotes<{ id: string; nome: string }>(cids, (l) => db.from("colaboradores").select("id, nome").in("id", l)),
+        buscarPorLotesOuErro<{ id: string; nome: string }>(uids, (l) => db.from("profiles").select("id, nome").in("id", l)),
+        buscarPorLotesOuErro<{ id: string; nome: string }>(cids, (l) => db.from("colaboradores").select("id, nome").in("id", l)),
       ]);
       for (const p of [...profs, ...colabs]) nomeDe.set(p.id, p.nome);
     }
@@ -507,7 +506,7 @@ const deliveryResumo: Ferramenta = {
       pago: boolean; taxa_entrega: number; desconto: number; bairro: string | null; entregador_id: string | null;
     };
     const [peds, { data: entregadores }] = await Promise.all([
-      buscarTodas<Ped>((a, b) =>
+      buscarTodasOuErro<Ped>((a, b) =>
         db.from("delivery_pedidos")
           .select("id, comanda_id, tipo, status, origem, forma_pagamento, pago, taxa_entrega, desconto, bairro, entregador_id")
           .gte("criado_em", ini).lte("criado_em", fim).order("criado_em").order("id").range(a, b),
@@ -515,7 +514,7 @@ const deliveryResumo: Ferramenta = {
       db.from("entregadores").select("id, nome"),
     ]);
     const comandaIds = [...new Set(peds.map((p) => p.comanda_id).filter(Boolean))] as string[];
-    const itens = await buscarPorLotes<{ comanda_id: string; qtd: number; preco_unit: number | null }>(comandaIds, (lote) =>
+    const itens = await buscarPorLotesOuErro<{ comanda_id: string; qtd: number; preco_unit: number | null }>(comandaIds, (lote) =>
       db.from("pdv_comanda_itens").select("comanda_id, qtd, preco_unit").in("comanda_id", lote), 100,
     );
     const somaDe = new Map<string, number>();
@@ -613,6 +612,7 @@ const caixaHoje: Ferramenta = {
           semDinheiro.set(f, (semDinheiro.get(f) || 0) + v);
         }
       }
+      const formas = await formasCadastradas(db);
       const total = [...porForma.values()].reduce((s, v) => s + v, 0);
       const saldo = Number(cxAberto.saldo_inicial) || 0;
       resumoAberto = {
@@ -624,7 +624,7 @@ const caixaHoje: Ferramenta = {
         acerto_de_fiado_incluido: r2(fiado),
         suprimentos: r2(suprimentos),
         sangrias: r2(sangrias),
-        dinheiro_no_caixa: r2(saldo + (porForma.get("Dinheiro") || 0) + suprimentos - sangrias),
+        dinheiro_no_caixa: r2(saldo + [...porForma].reduce((s, [f, v]) => s + (tipoDe(f, formas) === "dinheiro" ? v : 0), 0) + suprimentos - sangrias),
         sem_dinheiro: [...semDinheiro.entries()].map(([forma, v]) => ({ forma, valor: r2(v) })),
       };
     }
@@ -637,7 +637,7 @@ const caixaHoje: Ferramenta = {
         nome: c.nome, status: c.status, abriu: horaMin(c.aberto_em), fechou: c.fechado_em ? horaMin(c.fechado_em) : null, vendas: c.status === "fechado" || ctx.veCaixaAberto ? vendasDe(c.id) : null,
       })),
       observacao:
-        "Total recebido inclui acerto de fiado (não é venda nova). Dinheiro no caixa = saldo inicial + vendas em 'Dinheiro' + suprimentos − sangrias. " +
+        "Total recebido inclui acerto de fiado (não é venda nova). Dinheiro no caixa = saldo inicial + vendas em dinheiro + suprimentos − sangrias. " +
         "Cortesias e vales-presente fecham conta sem dinheiro (sem_dinheiro) e não entram no caixa." +
         (cxAberto ? "" : " Nenhum caixa aberto agora."),
     };

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro } from "@/lib/supabase/todas";
 import { createClient } from "@/lib/supabase/server";
 import type { DreCategoria } from "@/lib/types";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
@@ -38,7 +38,7 @@ export default async function OrcamentoPage({
     supabase.from("dre_categorias").select("*").eq("ativo", true).order("ordem"),
     supabase.from("orcamentos").select("categoria_id, valor").eq("ano_mes", mes),
     // Em páginas: o banco corta em 1000 e o realizado sairia menor.
-    buscarTodas<{ categoria_id: string | null; valor: number }>((de, ate) => supabase
+    buscarTodasOuErro<{ categoria_id: string | null; valor: number }>((de, ate) => supabase
       .from("lancamentos")
       .select("categoria_id, valor")
       .gte("data", ini)

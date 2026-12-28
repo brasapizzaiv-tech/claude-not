@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
+import { buscarPorLotesOuErro, buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { MesasGrid, type Mesa, type ComandaMini } from "./mesas";
 import { lerMesasPuladas, numerosDasMesas } from "@/lib/mesas";
 
@@ -13,14 +13,14 @@ const relogio = () => Date.now();
 export default async function SalaoPage() {
   const supabase = await createClient();
   const [todasAbertas, { data: cfgRows }] = await Promise.all([
-    buscarTodas<Aberta>((de, ate) => supabase
+    buscarTodasOuErro<Aberta>((de, ate) => supabase
       .from("pdv_comandas")
       .select("id, numero, mesa, valor_buffet, aberta_em, conta_pedida_em, conta_pedida_por, obs_mesa, atencao_mesa")
       .eq("status", "aberta")
       .order("numero", { ascending: true })
       .order("id")
       .range(de, ate)),
-    supabase.from("pdv_config").select("chave, valor"),
+    supabase.from("pdv_config").select("chave, valor").then(conferir),
   ]);
 
   const cfg: Record<string, string> = {};
@@ -30,7 +30,7 @@ export default async function SalaoPage() {
   // Comandas de delivery têm painel próprio (/delivery) — não entram no salão.
   let comandas = todasAbertas;
   if (todasAbertas.length) {
-    const dels = await buscarPorLotes<{ comanda_id: string }>(todasAbertas.map((c) => c.id), (lote) =>
+    const dels = await buscarPorLotesOuErro<{ comanda_id: string }>(todasAbertas.map((c) => c.id), (lote) =>
       supabase.from("delivery_pedidos").select("comanda_id").in("comanda_id", lote));
     const delIds = new Set(dels.map((d) => d.comanda_id));
     if (delIds.size) comandas = todasAbertas.filter((c) => !delIds.has(c.id));
@@ -41,7 +41,7 @@ export default async function SalaoPage() {
   const totItens = new Map<string, number>();
   // Lotes pequenos: em dia cheio são centenas de comandas e o banco corta a
   // resposta em 1000 linhas (os totais sairiam menores, sem aviso).
-  const itens = await buscarPorLotes<{ comanda_id: string; qtd: number; preco_unit: number }>(ids, (lote) =>
+  const itens = await buscarPorLotesOuErro<{ comanda_id: string; qtd: number; preco_unit: number }>(ids, (lote) =>
     supabase.from("pdv_comanda_itens").select("comanda_id, qtd, preco_unit").in("comanda_id", lote), 25);
   for (const it of itens) {
     const v = Number(it.qtd) * Number(it.preco_unit);

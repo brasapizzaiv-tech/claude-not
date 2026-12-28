@@ -1,6 +1,6 @@
 import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro } from "@/lib/supabase/todas";
 import { listarFormas } from "@/lib/formas-pagamento-server";
 import { FiadoClient, type ClienteFiado } from "./fiado-client";
 
@@ -9,7 +9,7 @@ export const metadata = { title: "Fiado de clientes · Caixa" };
 export default async function FiadoPage() {
   const supabase = await createClient();
   // COD-006: o banco corta em 1000 linhas; o saldo soma TUDO, então busca em páginas.
-  const rows = await buscarTodas<unknown>((de, ate) =>
+  const rows = await buscarTodasOuErro<unknown>((de, ate) =>
     supabase
       .from("cliente_fiado")
       .select("id, cliente_id, tipo, valor, descricao, forma_pagamento, criado_em, clientes(nome, telefone)")

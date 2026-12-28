@@ -5,7 +5,7 @@ import { empresaAtualId } from "@/lib/empresa";
 import { maisPedidos } from "@/lib/mais-pedidos";
 import { lerMesasPuladas, numerosDasMesas } from "@/lib/mesas";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { servicoAgora } from "../../util";
 import { TelaComanda } from "./comanda";
 import type { Menu, Produto } from "./produtos";
@@ -24,12 +24,13 @@ export default async function ComandaPage({ params }: { params: Promise<{ id: st
     .from("pdv_comandas")
     .select("id, numero, mesa, status, peso, valor_buffet, livre, servico, aberta_em, conta_pedida_em, conta_pedida_por, obs_mesa, atencao_mesa, buffet_pago, buffet_valor_pago, buffet_base_pago")
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle()
+    .then(conferir);
   if (!comanda) notFound();
   const fechada = comanda.status !== "aberta";
 
   const [linhas, { data: cfgRows }, vaiPraCozinha, menu] = await Promise.all([
-    buscarTodas<LinhaBanco>((de, ate) =>
+    buscarTodasOuErro<LinhaBanco>((de, ate) =>
       supabase
         .from("pdv_comanda_itens")
         .select("id, item_id, descricao, qtd, preco_unit, lancamento_id, criado_em, pago, valor_pago, base_pago")
@@ -115,11 +116,11 @@ async function lerMenu(supabase: Awaited<ReturnType<typeof createClient>>): Prom
     supabase.from("pdv_pizza_tamanhos").select("id, nome, max_sabores").order("ordem"),
     supabase.from("pdv_pizza_sabores").select("id, nome, descricao").eq("ativo", true).order("nome"),
     // Em páginas: são muitas linhas e o banco corta em 1000 sem avisar.
-    buscarTodas<{ sabor_id: string; tamanho_id: string; preco: number }>((de, ate) => supabase.from("pdv_pizza_sabor_precos").select("sabor_id, tamanho_id, preco").order("sabor_id").order("tamanho_id").range(de, ate)),
+    buscarTodasOuErro<{ sabor_id: string; tamanho_id: string; preco: number }>((de, ate) => supabase.from("pdv_pizza_sabor_precos").select("sabor_id, tamanho_id, preco").order("sabor_id").order("tamanho_id").range(de, ate)),
     supabase.from("pdv_pizza_bordas").select("id, nome").eq("ativo", true).order("nome"),
     supabase.from("pdv_pizza_borda_precos").select("borda_id, tamanho_id, preco"),
-    buscarTodas<Menu["grupos"][number]>((de, ate) => supabase.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media").order("ordem").order("id").range(de, ate)),
-    buscarTodas<Menu["opcoes"][number]>((de, ate) => supabase.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").eq("ativo", true).order("ordem").order("id").range(de, ate)),
+    buscarTodasOuErro<Menu["grupos"][number]>((de, ate) => supabase.from("pdv_item_grupos").select("id, item_id, nome, min, max, permite_repetir, media").order("ordem").order("id").range(de, ate)),
+    buscarTodasOuErro<Menu["opcoes"][number]>((de, ate) => supabase.from("pdv_item_opcoes").select("id, grupo_id, nome, preco").eq("ativo", true).order("ordem").order("id").range(de, ate)),
     empresaAtualId().then((e) => maisPedidos(supabase, e)),
   ]);
 

@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DreTipo } from "@/lib/types";
 import { faturamentoPorDia, somarFaturamento } from "@/lib/faturamento";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro } from "@/lib/supabase/todas";
 import { taxaDoMes } from "@/lib/maquininhas";
 import { buscarConferencia } from "@/lib/maquininhas-busca";
 
@@ -61,7 +61,7 @@ export async function calcularDre(db: Db, mes: string, opcoes: { mostrarTodas?: 
   const fim = `${proximoMes(mes)}-01`;
 
   const [data, fatDias] = await Promise.all([
-    buscarTodas<Record<string, unknown>>((de, ate) => db
+    buscarTodasOuErro<Record<string, unknown>>((de, ate) => db
       .from("lancamentos")
       .select("valor, data, origem, dre_categorias(nome, tipo, grupo, ordem)")
       .gte("data", ini)

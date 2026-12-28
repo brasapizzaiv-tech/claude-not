@@ -40,7 +40,8 @@ export async function conferirFormasEspeciais(
     const { data: cliLim } = await supabase.from("clientes").select("nome, limite_credito").eq("id", opts.clienteId).maybeSingle();
     const limite = cliLim?.limite_credito == null ? null : Number(cliLim.limite_credito);
     if (limite != null && limite >= 0) {
-      const saldo = await saldoFiado(supabase, opts.clienteId);
+      const saldo = await saldoFiado(supabase, opts.clienteId).catch(() => null);
+      if (saldo === null) return { ok: false, mensagem: "Não consegui ler o saldo do cliente. Confira a internet e tente de novo." };
       if (saldo + fiado > limite + 0.005) {
         const brlS = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
         return { ok: false, mensagem: `${cliLim?.nome ?? "O cliente"} passaria do limite de crédito (${brlS(limite)}). Receba de outra forma ou aumente o limite no cadastro do cliente.` };
@@ -122,7 +123,8 @@ async function lancarSemDesfazer(
     const { data: cliLim } = await supabase.from("clientes").select("nome, limite_credito").eq("id", clienteId).maybeSingle();
     const limite = cliLim?.limite_credito == null ? null : Number(cliLim.limite_credito);
     if (limite != null && limite >= 0) {
-      const saldo = await saldoFiado(supabase, clienteId);
+      const saldo = await saldoFiado(supabase, clienteId).catch(() => null);
+      if (saldo === null) return { ok: false, mensagem: "Não consegui ler o saldo do cliente. Confira a internet e tente de novo." };
       const novo = r2(saldo + fiado);
       if (novo > limite + 0.005) {
         const brlS = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { perfilDaSessao } from "@/lib/sessao";
 import { veTotaisDoCaixa } from "@/lib/caixa-permissao";
+import { conferir } from "@/lib/supabase/todas";
 
 // Histórico do caixa aberto: tudo que entrou e saiu. Fica fora da tela de
 // receber porque lá o operador precisa de foco, não de histórico.
@@ -46,7 +47,8 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
     .from("pdv_caixas")
     .select("id, nome, saldo_inicial, aberto_em, fechado_em")
     .order("aberto_em", { ascending: false })
-    .limit(15);
+    .limit(15)
+    .then(conferir);
   type CaixaRow = { id: string; nome: string; saldo_inicial: number; aberto_em: string; fechado_em: string | null };
   const caixas = (caixasRows as CaixaRow[]) ?? [];
   // O caixa pedido pode ser mais antigo que os 15 da lista (o "Detalhe" dos
@@ -57,7 +59,8 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
       .from("pdv_caixas")
       .select("id, nome, saldo_inicial, aberto_em, fechado_em")
       .eq("id", caixaParam)
-      .maybeSingle();
+      .maybeSingle()
+      .then(conferir);
     pedido = (um as CaixaRow | null) ?? undefined;
   }
   const caixa = pedido ?? caixas.find((c) => !c.fechado_em) ?? caixas[0];
@@ -77,9 +80,9 @@ export default async function MovimentosCaixaPage({ searchParams }: { searchPara
     .from("pdv_caixa_mov")
     .select("id, tipo, descricao, forma_pagamento, valor, criado_em, comanda_id, comanda_ids")
     .eq("caixa_id", caixa.id)
-    .order("criado_em", { ascending: false });
+    .order("criado_em", { ascending: false })
+    .then(conferir);
   const movs = (movRows as Mov[]) ?? [];
-
 
   const saldoInicial = Number(caixa.saldo_inicial);
   const abertoHora = hora(caixa.aberto_em as string);

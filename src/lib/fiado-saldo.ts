@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro } from "@/lib/supabase/todas";
 
 // Saldo do fiado (Saldo cliente) = débitos − pagamentos de `cliente_fiado`.
 // COD-006: era somado em 5 lugares, cada um com a sua busca, e o banco corta em
@@ -12,7 +12,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 export async function saldosFiado(db: SupabaseClient, clienteIds: string[]): Promise<Map<string, number>> {
   const saldo = new Map<string, number>(clienteIds.map((id) => [id, 0]));
   if (clienteIds.length === 0) return saldo;
-  const linhas = await buscarTodas<Linha>((de, ate) =>
+  const linhas = await buscarTodasOuErro<Linha>((de, ate) =>
     db.from("cliente_fiado").select("cliente_id, tipo, valor").in("cliente_id", clienteIds).order("id").range(de, ate),
   );
   for (const l of linhas) {

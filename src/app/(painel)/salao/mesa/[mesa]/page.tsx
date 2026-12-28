@@ -1,6 +1,6 @@
 import { lerMesasPuladas, numerosDasMesas } from "@/lib/mesas";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { servicoAgora } from "../../util";
 import { MesaDetalhe, type ComandaMesa } from "./mesa-detalhe";
 
@@ -18,7 +18,7 @@ export default async function MesaPage({
   const mesa = /^\d+$/.test(pedida) ? `Mesa ${Number(pedida)}` : pedida;
   const supabase = await createClient();
 
-  const { data: cfgRows } = await supabase.from("pdv_config").select("chave, valor");
+  const { data: cfgRows } = await supabase.from("pdv_config").select("chave, valor").then(conferir);
   const cfg: Record<string, string> = {};
   for (const r of cfgRows ?? []) cfg[r.chave] = r.valor;
   const fator = 1 + servicoAgora(cfg) / 100;
@@ -28,13 +28,15 @@ export default async function MesaPage({
     .select("id, numero, aberta_em, valor_buffet, buffet_pago, buffet_valor_pago, buffet_base_pago, conta_pedida_em, conta_pedida_por, obs_mesa, atencao_mesa")
     .eq("mesa", mesa)
     .eq("status", "aberta")
-    .order("numero");
+    .order("numero")
+    // Leitura que falhou não pode parecer "mesa livre".
+    .then(conferir);
 
   const comIds = (comandas ?? []).map((c) => c.id as string);
   const itensPorCom = new Map<string, ComandaMesa["itens"]>();
   if (comIds.length) {
     type LinhaBanco = { id: string; comanda_id: string; descricao: string | null; qtd: number; preco_unit: number; pago: boolean; valor_pago: number | null; base_pago: number | null };
-    const itc = await buscarTodas<LinhaBanco>((de, ate) => supabase
+    const itc = await buscarTodasOuErro<LinhaBanco>((de, ate) => supabase
       .from("pdv_comanda_itens")
       .select("id, comanda_id, descricao, qtd, preco_unit, pago, valor_pago, base_pago")
       .in("comanda_id", comIds)

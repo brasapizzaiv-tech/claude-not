@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro } from "@/lib/supabase/todas";
 import { dataBR } from "@/lib/format";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import { segundaDe, somarDias } from "@/lib/equipe";
@@ -130,7 +130,7 @@ export default async function CmvPage({
   const [ciData, { data: prodData }, fatDias] = await Promise.all([
     // Em páginas: as contagens do início + fim da semana já somam ~870 linhas
     // (o banco corta em 1000; passando disso o estoque sairia incompleto).
-    buscarTodas<{ contagem_id: string; produto_id: string; qtd_estoque: number; precisa_comprar: boolean | null }>((ini, fim) =>
+    buscarTodasOuErro<{ contagem_id: string; produto_id: string; qtd_estoque: number; precisa_comprar: boolean | null }>((ini, fim) =>
       supabase
         .from("contagem_itens")
         .select("contagem_id, produto_id, qtd_estoque, precisa_comprar")

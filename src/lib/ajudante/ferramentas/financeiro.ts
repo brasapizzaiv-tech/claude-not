@@ -2,7 +2,7 @@
 // de caixa. Usadas pelo conector do Claude (só o dono), NÃO pelo Ajudante do
 // painel — por isso ficam fora de FERRAMENTAS (index.ts). Só leitura; cada uma
 // refaz a MESMA conta da tela indicada no comentário.
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro } from "@/lib/supabase/todas";
 import { calcularDre } from "@/lib/dre-calculo";
 import { agruparContas, type LinhaConta } from "@/lib/contas-agrupar";
 import { periodo, intervaloUtc, r2, type Ferramenta } from "./tipos";
@@ -77,7 +77,7 @@ const contasAPagar: Ferramenta = {
       if (de && diasEntre(de, ate) > 400) throw new Error("Período grande demais: no máximo 400 dias por consulta.");
       // Todas as em aberto (são poucas centenas); o período é aplicado abaixo,
       // pra contar à parte as sem vencimento.
-      linhas = await buscarTodas<Lanc>((a, b) =>
+      linhas = await buscarTodasOuErro<Lanc>((a, b) =>
         db.from("lancamentos").select(SELECT_CONTAS).eq("pago", false)
           .order("vencimento", { ascending: true, nullsFirst: false }).order("id").range(a, b),
       );
@@ -86,7 +86,7 @@ const contasAPagar: Ferramenta = {
       const p = periodo({ de: deArg ?? somarDias(ateBase, -29), ate: ateBase }, ctx, 93);
       de = p.de; ate = p.ate;
       // pago_em é data+hora: o "até" vai até o fim do dia (igual à tela).
-      linhas = await buscarTodas<Lanc>((a, b) =>
+      linhas = await buscarTodasOuErro<Lanc>((a, b) =>
         db.from("lancamentos").select(SELECT_CONTAS).eq("pago", true)
           .gte("pago_em", de as string).lte("pago_em", `${ate}T23:59:59.999`)
           .order("pago_em", { ascending: true }).order("id").range(a, b),

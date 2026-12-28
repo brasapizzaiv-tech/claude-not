@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { moedaBR } from "@/lib/format";
 import { tipoDe } from "@/lib/formas-pagamento";
 import { formasParaTipo } from "@/lib/formas-pagamento-server";
@@ -142,13 +142,14 @@ export default async function DashboardPage({
     supabase
       .from("pdv_comandas")
       .select("id, numero, mesa, aberta_em, conta_pedida_em, conta_pedida_por")
-      .eq("status", "aberta"),
+      .eq("status", "aberta")
+      .then(conferir),
     veDinheiro
       ? supabase.from("pdv_caixas").select("id, saldo_inicial, aberto_em").eq("status", "aberto").maybeSingle()
       : Promise.resolve({ data: null }),
     // Movimentos dos últimos 7 dias + o dia da semana anterior. Em páginas:
     // uma semana cheia já tem ~500 e o banco corta cada consulta em 1000.
-    !veDinheiro ? Promise.resolve({ data: [] }) : buscarTodas((de, ate) =>
+    !veDinheiro ? Promise.resolve({ data: [] }) : buscarTodasOuErro((de, ate) =>
       supabase
         .from("pdv_caixa_mov")
         .select("tipo, valor, forma_pagamento, criado_em, caixa_id, recebe_fiado")

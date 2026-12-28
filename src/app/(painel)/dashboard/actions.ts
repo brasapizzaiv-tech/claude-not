@@ -21,7 +21,8 @@ export async function buscarRapido(termo: string): Promise<{ href: string } | { 
   if (/^\d{1,5}$/.test(so) && abre("/salao")) {
     const n = Number(so);
     const supabase = await createClient();
-    const { data: abertas } = await supabase.from("pdv_comandas").select("id, numero, mesa").eq("status", "aberta");
+    const { data: abertas, error } = await supabase.from("pdv_comandas").select("id, numero, mesa").eq("status", "aberta");
+    if (error) return { href: null, mensagem: "Não consegui buscar. Confira a internet e tente de novo." };
     const lista = (abertas as { id: string; numero: number; mesa: string | null }[]) ?? [];
     const daMesa = lista.find((c) => Number(String(c.mesa ?? "").replace(/\D/g, "")) === n);
     const daComanda = lista.find((c) => c.numero === n);
