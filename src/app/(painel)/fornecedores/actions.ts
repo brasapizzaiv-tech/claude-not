@@ -2,8 +2,10 @@
 import { exigirAcesso } from "@/lib/permissoes-server";
 
 import { revalidatePath } from "next/cache";
+import { empresaAtualId } from "@/lib/empresa";
+import { hojeSP, somarDias } from "@/lib/etiqueta-vencimentos";
 import { createClient } from "@/lib/supabase/server";
-import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
+import { buscarPorLotesOuErro, buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { ativosPorProduto, soDeOutro } from "@/lib/fornecedor-unico";
 
 function dados(formData: FormData) {
@@ -43,57 +45,70 @@ async function sincronizarCategoriasFornecedor(
   const add = novas.filter((c) => !antigas.includes(c));
   const rem = antigas.filter((c) => !novas.includes(c));
   if (add.length) {
-    const prods = await buscarTodas<{ id: string }>((de, ate) => supabase.from("produtos").select("id").in("categoria_id", add).eq("ativo", true).eq("exclusivo", false).order("id").range(de, ate));
+    const prods = await buscarTodasOuErro<{ id: string }>((de, ate) => supabase.from("produtos").select("id").in("categoria_id", add).eq("ativo", true).eq("exclusivo", false).order("id").range(de, ate));
     const ids = prods.map((p) => p.id);
-    const vinc = await buscarPorLotes<{ produto_id: string; fornecedor_id: string }>(ids, (lote) => supabase.from("fornecedor_produto").select("produto_id, fornecedor_id").in("produto_id", lote), 40); // lote pequeno: a resposta não pode passar de 1000 vínculos
+    const vinc = await buscarPorLotesOuErro<{ produto_id: string; fornecedor_id: string }>(ids, (lote) => supabase.from("fornecedor_produto").select("produto_id, fornecedor_id").in("produto_id", lote), 40); // lote pequeno: a resposta não pode passar de 1000 vínculos
     const fornIds = [...new Set(vinc.map((v) => v.fornecedor_id))];
-    const inativos = new Set((await buscarPorLotes<{ id: string }>(fornIds, (lote) => supabase.from("fornecedores").select("id").in("id", lote).eq("ativo", false))).map((f) => f.id));
+    const inativos = new Set((await buscarPorLotesOuErro<{ id: string }>(fornIds, (lote) => supabase.from("fornecedores").select("id").in("id", lote).eq("ativo", false))).map((f) => f.id));
     const ativos = ativosPorProduto(vinc, inativos);
     const linhas = ids.filter((pid) => !soDeOutro(ativos.get(pid), fornecedorId)).map((pid) => ({ fornecedor_id: fornecedorId, produto_id: pid }));
     for (let i = 0; i < linhas.length; i += 500) {
-      await supabase.from("fornecedor_produto").upsert(linhas.slice(i, i + 500), { onConflict: "fornecedor_id,produto_id", ignoreDuplicates: true });
+      conferir(await supabase.from("fornecedor_produto").upsert(linhas.slice(i, i + 500), { onConflict: "fornecedor_id,produto_id", ignoreDuplicates: true }));
     }
   }
   if (rem.length) {
-    const { data: prods } = await buscarTodas<Record<string, unknown>>((de, ate) => supabase.from("produtos").select("id").in("categoria_id", rem).eq("exclusivo", false).order("id").range(de, ate)).then((data) => ({ data }));
-    const ids = ((prods as { id: string }[]) ?? []).map((p) => p.id);
-    for (let i = 0; i < ids.length; i += 500) {
-      await supabase.from("fornecedor_produto").delete().eq("fornecedor_id", fornecedorId).in("produto_id", ids.slice(i, i + 500));
+    const ids = (await buscarTodasOuErro<{ id: string }>((de, ate) => supabase.from("produtos").select("id").in("categoria_id", rem).eq("exclusivo", false).order("id").range(de, ate))).map((p) => p.id);
+    for (let i = 0; i < ids.length; i += 150) {
+      conferir(await supabase.from("fornecedor_produto").delete().eq("fornecedor_id", fornecedorId).in("produto_id", ids.slice(i, i + 150)));
     }
   }
 }
 
-export async function salvarFornecedor(formData: FormData) {
+export async function salvarFornecedor(formData: FormData): Promise<{ ok: true; id: string; aviso?: string } | { ok: false; mensagem: string }> {
   await exigirAcesso("/fornecedores");
   const supabase = await createClient();
   const id = formData.get("id") as string | null;
   const payload = dados(formData);
   const categoriaIds = formData.getAll("categoria_ids").map(String).filter(Boolean);
 
-  if (!payload.nome) return;
+  if (!payload.nome) return { ok: false, mensagem: "Escreva o nome do fornecedor." };
 
-  let fornecedorId = id;
-  let antigas: string[] = [];
-  if (id) {
-    const { data: atual } = await supabase.from("fornecedores").select("categoria_ids").eq("id", id).maybeSingle();
-    antigas = ((atual?.categoria_ids as string[] | null) ?? []);
-    await supabase.from("fornecedores").update({ ...payload, categoria_ids: categoriaIds }).eq("id", id);
-  } else {
-    const { data } = await supabase.from("fornecedores").insert({ ...payload, categoria_ids: categoriaIds }).select("id").single();
-    fornecedorId = (data?.id as string | undefined) ?? null;
+  // Só os dados primeiro. As categorias marcadas entram no cadastro depois de os
+  // produtos ligarem: se parar no meio, salvar de novo refaz a ligação inteira.
+  const { data, error } = id
+    ? await supabase.from("fornecedores").update(payload).eq("id", id).select("id, categoria_ids").maybeSingle()
+    : await supabase.from("fornecedores").insert(payload).select("id, categoria_ids").single();
+  if (error || !data) return { ok: false, mensagem: "Não deu para salvar. Confira a internet e tente de novo." };
+  const fornecedorId = data.id as string;
+  let aviso: string | undefined;
+  try {
+    await sincronizarCategoriasFornecedor(supabase, fornecedorId, categoriaIds, (data.categoria_ids as string[] | null) ?? []);
+    conferir(await supabase.from("fornecedores").update({ categoria_ids: categoriaIds }).eq("id", fornecedorId));
+  } catch {
+    aviso = "O cadastro foi salvo, mas o que ele vende não. Abra em Editar, confira as categorias e salve de novo.";
   }
-  if (fornecedorId) await sincronizarCategoriasFornecedor(supabase, fornecedorId, categoriaIds, antigas);
   revalidatePath("/fornecedores");
   revalidatePath("/produtos");
+  return { ok: true, id: fornecedorId, aviso };
 }
 
-export async function excluirFornecedor(formData: FormData) {
+/** Os últimos 90 dias com o fornecedor. Vem null o que a pessoa não pode ver. */
+export async function resumoDoFornecedor(id: string): Promise<{ notas: number | null; pedidos: number | null; aMais: number | null }> {
   await exigirAcesso("/fornecedores");
   const supabase = await createClient();
-  const id = formData.get("id") as string;
-  // Exclusão "suave": marca como inativo para preservar histórico.
-  await supabase.from("fornecedores").update({ ativo: false }).eq("id", id);
-  revalidatePath("/fornecedores");
+  const empresa = await empresaAtualId();
+  const desde = somarDias(hojeSP(), -90);
+  const pode = (rota: string) => exigirAcesso(rota).then(() => true, () => false);
+  const [veNotas, vePedidos] = await Promise.all([pode("/notas"), pode("/conferencia")]);
+  const [notas, pedidos] = await Promise.all([
+    veNotas ? buscarTodasOuErro<{ valor: number }>((de, ate) => supabase.from("notas_fiscais").select("valor").eq("empresa_id", empresa).eq("fornecedor_id", id).neq("situacao", "cancelada").gte("data_emissao", desde).order("id").range(de, ate)) : null,
+    vePedidos ? buscarTodasOuErro<{ divergencias: { valor_a_mais?: number } | null }>((de, ate) => supabase.from("pedidos").select("divergencias").eq("empresa_id", empresa).eq("fornecedor_id", id).gte("data", desde).order("id").range(de, ate)) : null,
+  ]);
+  return {
+    notas: notas && notas.reduce((s, n) => s + Number(n.valor), 0),
+    pedidos: pedidos && pedidos.length,
+    aMais: pedidos && pedidos.reduce((s, p) => s + Number(p.divergencias?.valor_a_mais ?? 0), 0),
+  };
 }
 
 // Inativar (some das cotações, guarda o histórico) e reativar depois.

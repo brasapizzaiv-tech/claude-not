@@ -1,316 +1,116 @@
 "use client";
 
+// Fornecedores (dez/2026): a lista de um lado, o fornecedor escolhido do outro.
 import { useState } from "react";
-import { Enviar } from "@/components/enviar";
+import { useRouter } from "next/navigation";
+import { Filtro, Filtros } from "@/components/pecas";
+import { Icone } from "@/components/icone";
+import { linkWhatsWeb } from "@/lib/conferencia-cobranca";
+import { filtrarFornecedores, noFiltro, temWhatsApp, type FiltroFornecedores } from "@/lib/fornecedores-tela";
 import type { Fornecedor } from "@/lib/types";
-import { salvarFornecedor, alternarAtivoFornecedor, alternarPadraoFornecedor } from "./actions";
-import { BotaoAcao } from "@/components/enviar";
-import { Janela } from "@/components/janela";
+import { JanelaFornecedor, type CategoriaDre } from "./janela-fornecedor";
+import { PainelFornecedor } from "./painel-fornecedor";
 
-const inputCls =
-  "campo w-full";
+export type FornecedorLinha = Fornecedor & { produtos: number };
 
-export function FornecedoresClient({
-  fornecedores,
-  categorias,
-  categoriasProduto,
-}: {
-  fornecedores: Fornecedor[];
-  categorias: { id: string; grupo: string; nome: string }[];
+const GRADE = "grid items-center gap-x-3.5 gap-y-1.5 grid-cols-[minmax(0,1fr)_auto] @[720px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_150px]";
+const VAZIO: Record<FiltroFornecedores, string> = {
+  ativos: "Nenhum fornecedor ainda. Toque em Novo fornecedor para começar.",
+  sempre: "Nenhum fornecedor é sempre convidado. Ligue isso no cadastro de cada um.",
+  semzap: "Todos os ativos têm WhatsApp.",
+  inativos: "Nenhum fornecedor inativo.",
+};
+
+export function FornecedoresClient({ fornecedores, categorias, categoriasProduto, abreNotas, abrePedidos }: {
+  fornecedores: FornecedorLinha[];
+  categorias: CategoriaDre[];
   categoriasProduto: { id: string; nome: string }[];
+  abreNotas: boolean;
+  abrePedidos: boolean;
 }) {
-  const nomeCatProd = (id: string) => categoriasProduto.find((c) => c.id === id)?.nome ?? "";
-  const grupos = [...new Set(categorias.map((c) => c.grupo))];
-  const [editando, setEditando] = useState<Fornecedor | null>(null);
-  const [aberto, setAberto] = useState(false);
-  // Ativos / inativos (inativo não aparece nas cotações; dá pra reativar).
-  const [verInativos, setVerInativos] = useState(false);
-  const ativos = fornecedores.filter((f) => f.ativo);
-  const inativos = fornecedores.filter((f) => !f.ativo);
-  const lista = verInativos ? inativos : ativos;
-  const padroes = ativos.filter((f) => f.cotacao_padrao).length;
+  const router = useRouter();
+  const [filtro, setFiltro] = useState<FiltroFornecedores>("ativos");
+  const [busca, setBusca] = useState("");
+  const [aberto, setAberto] = useState<string | null>(null);
+  const [janela, setJanela] = useState<"novo" | "editar" | null>(null);
 
-  function abrirNovo() {
-    setEditando(null);
-    setAberto(true);
-  }
-  function abrirEdicao(f: Fornecedor) {
-    setEditando(f);
-    setAberto(true);
-  }
+  const quantos = (f: FiltroFornecedores) => fornecedores.filter((x) => noFiltro(x, f)).length;
+  const lista = filtrarFornecedores(fornecedores, filtro, busca);
+  const escolhido = fornecedores.find((f) => f.id === aberto) ?? null;
+  const vende = (f: FornecedorLinha) => (f.categoria_ids ?? []).map((id) => categoriasProduto.find((c) => c.id === id)?.nome).filter((n): n is string => !!n);
+  const FILTROS: [FiltroFornecedores, string][] = [["ativos", "Ativos"], ["sempre", "Sempre convidados"], ["semzap", "Sem WhatsApp"], ["inativos", "Inativos"]];
 
   return (
     <div className="pagina">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="titulo-pagina">
-            Fornecedores
-          </h1>
-          <p className="mt-1 text-texto-suave">
-            {ativos.length} {ativos.length === 1 ? "ativo" : "ativos"}
-            {padroes > 0 ? ` · ${padroes} sempre convidado${padroes === 1 ? "" : "s"} nas cotações` : ""}
-          </p>
-        </div>
-        <button
-          onClick={abrirNovo}
-          className="btn-principal min-h-11 px-4 text-sm"
-        >
-          + Adicionar
-        </button>
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <h1 className="titulo-pagina mr-auto">Fornecedores</h1>
+        <button type="button" onClick={() => setJanela("novo")} className="btn-principal">Novo fornecedor</button>
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {([[false, `Ativos`, ativos.length], [true, `Inativos`, inativos.length]] as [boolean, string, number][]).map(([v, rot, n]) => (
-          <button key={rot} type="button" onClick={() => setVerInativos(v)} aria-pressed={verInativos === v}
-            className={`filtro ${verInativos === v ? "filtro-ativo" : ""}`}>
-            {rot} <span className="filtro-contador">{n}</span>
-          </button>
-        ))}
+      <div className="mb-3.5 flex flex-wrap items-center gap-2">
+        <Filtros rotulo="Quem mostrar" rola className="max-w-full">
+          {FILTROS.map(([v, nome]) => <Filtro key={v} ativo={filtro === v} contador={quantos(v)} aoClicar={() => setFiltro(v)}>{nome}</Filtro>)}
+        </Filtros>
+        <input type="search" aria-label="Buscar por nome, CNPJ ou contato" placeholder="Nome, CNPJ ou contato" value={busca} onChange={(e) => setBusca(e.target.value)} className="campo min-w-0 max-sm:w-full sm:w-80" />
       </div>
 
-      {lista.length === 0 ? (
-        <div className="rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-          {verInativos ? "Nenhum fornecedor inativo." : <>Nenhum fornecedor ainda. Clique em <b>+ Adicionar</b> para cadastrar o primeiro.</>}
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-cartao bg-painel-cartao">
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-            <table className="min-w-[560px] w-full text-sm">
-              <thead className="rotulo text-left">
-                <tr>
-                  <th className="px-4 py-3">Nome</th>
-                  <th className="px-4 py-3">Contato</th>
-                  <th className="px-4 py-3">Telefone</th>
-                  <th className="px-4 py-3">WhatsApp</th>
-                  <th className="px-4 py-3"><span className="sr-only">Ações</span></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-borda">
-                {lista.map((f) => (
-                  <tr
-                    key={f.id}
-                    className="transition hover:bg-superficie-suave"
-                  >
-                    <td className="px-4 py-3 font-medium text-texto">
-                      {f.nome}
-                      {f.ativo && f.cotacao_padrao && <span className="pilula ml-2 align-middle">sempre convidado</span>}
-                      {f.cnpj && (
-                        <span className="block text-xs font-normal text-texto-fraco">
-                          {f.cnpj}
+      <div className="flex gap-4">
+        <div className="@container min-w-0 flex-1">
+          {lista.length === 0 ? (
+            <div className="cartao p-10 text-center text-texto-suave">
+              {busca.trim() ? <><p>Nenhum fornecedor com essa busca. Confira o nome ou veja em Inativos.</p><button type="button" onClick={() => setBusca("")} className="btn-mini mt-3">Limpar</button></> : <p>{VAZIO[filtro]}</p>}
+            </div>
+          ) : (
+            <div className="cartao p-2">
+              <div aria-hidden className="flex">
+                <div className={`${GRADE} rotulo hidden min-w-0 flex-1 px-3 pb-2 pt-2 @[720px]:grid`}><span>Fornecedor</span><span>O que vende</span><span>Nas cotações</span></div>
+                <span className="w-14" />
+              </div>
+              <ul>
+                {lista.map((f) => {
+                  const este = aberto === f.id, cats = vende(f);
+                  return (
+                    <li key={f.id} className={`flex items-center border-t border-borda first:border-t-0 ${este ? "rounded-controle bg-destaque shadow-[inset_0_0_0_1.5px_var(--marca-primaria)]" : ""}`}>
+                      <button type="button" aria-expanded={este} onClick={() => setAberto(este ? null : f.id)}
+                        className={`${GRADE} min-h-[60px] min-w-0 flex-1 rounded-controle px-3 py-2 text-left ${este ? "" : "hover:bg-superficie-suave"}`}>
+                        <span className="min-w-0">
+                          <span className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{f.nome}</span>
+                          <span className="block text-[13.5px] text-texto-suave [overflow-wrap:anywhere]">
+                            {!temWhatsApp(f) && <span className="font-semibold text-urgente-texto">Sem WhatsApp{f.contato ? ", " : ""}</span>}{f.contato}
+                          </span>
                         </span>
-                      )}
-                      {(f.categoria_ids ?? []).length > 0 && (
-                        <span className="mt-0.5 flex flex-wrap gap-1">
-                          {(f.categoria_ids ?? []).map((c) => (
-                            <span key={c} className="pilula">
-                              {nomeCatProd(c) || "?"}
-                            </span>
-                          ))}
+                        <span className="col-span-2 row-start-2 flex min-w-0 flex-wrap gap-1.5 @[720px]:col-span-1 @[720px]:row-start-auto">
+                          {cats.length > 0 ? cats.map((c) => <span key={c} className="pilula pilula-neutra">{c}</span>)
+                            : <span className="text-sm text-texto-suave">{f.produtos > 0 ? `${f.produtos} ${f.produtos === 1 ? "produto" : "produtos"}` : f.tipo_nota === "servico" ? "Serviço" : "Nada marcado"}</span>}
                         </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-texto-suave">
-                      {f.contato ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-texto-suave">
-                      {f.telefone ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-texto-suave">
-                      {f.whatsapp ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        onClick={() => abrirEdicao(f)}
-                        className="btn-mini mr-3"
-                      >
-                        Editar
+                        <span className="text-sm text-texto-suave @max-[720px]:text-right">
+                          {!f.ativo ? "Inativo" : f.cotacao_padrao ? <span className="pilula">Sempre convidado</span> : cats.length > 0 || f.produtos > 0 ? "Quando eu convidar" : "Não cota"}
+                        </span>
                       </button>
-                      {f.ativo && (
-                        <BotaoAcao
-                          aoClicar={() => alternarPadraoFornecedor(f.id, !f.cotacao_padrao)}
-                          title={f.cotacao_padrao ? "Deixar de convidar sempre" : "Entra sozinho em toda cotação nova que tenha item dele"}
-                          className="btn-mini mr-3"
-                        >
-                          {f.cotacao_padrao ? "Não convidar sempre" : "Sempre convidar"}
-                        </BotaoAcao>
-                      )}
-                      <BotaoAcao
-                        aoClicar={() => alternarAtivoFornecedor(f.id, !f.ativo)}
-                        className="btn-mini"
-                      >
-                        {f.ativo ? "Desativar" : "Reativar"}
-                      </BotaoAcao>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      <span className="flex w-14 shrink-0 justify-center">
+                        {temWhatsApp(f) && <a href={linkWhatsWeb(f.whatsapp, "")} target="_blank" rel="noopener noreferrer" aria-label={`Abrir o WhatsApp de ${f.nome}`} title="WhatsApp" className="btn-icone"><Icone nome="zap" tamanho={18} /></a>}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </div>
-      )}
 
-      {aberto && (
-        <Janela escuro="bg-black/40">
-          <div className="w-full max-w-lg rounded-cartao bg-painel-cartao p-6">
-            <h2 className="mb-4 text-lg font-semibold text-texto">
-              {editando ? "Editar fornecedor" : "Novo fornecedor"}
-            </h2>
-            <form
-              action={async (fd) => {
-                await salvarFornecedor(fd);
-                setAberto(false);
-              }}
-              className="space-y-3"
-            >
-              {editando && (
-                <input type="hidden" name="id" value={editando.id} />
-              )}
-              <div>
-                <label className="mb-1 block text-sm font-medium text-texto-suave">
-                  Nome *
-                </label>
-                <input
-                  name="nome"
-                  required
-                  defaultValue={editando?.nome ?? ""}
-                  className={inputCls}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-texto-suave">
-                    CNPJ
-                  </label>
-                  <input
-                    name="cnpj" inputMode="numeric" aria-label="CNPJ"
-                    defaultValue={editando?.cnpj ?? ""}
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-texto-suave">
-                    Contato
-                  </label>
-                  <input
-                    name="contato"
-                    defaultValue={editando?.contato ?? ""}
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-texto-suave">
-                    Telefone
-                  </label>
-                  <input
-                    name="telefone" type="tel" inputMode="tel" aria-label="Telefone"
-                    defaultValue={editando?.telefone ?? ""}
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-texto-suave">
-                    WhatsApp
-                  </label>
-                  <input
-                    name="whatsapp" type="tel" inputMode="tel" aria-label="WhatsApp"
-                    defaultValue={editando?.whatsapp ?? ""}
-                    className={inputCls}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-texto-suave">
-                  E-mail
-                </label>
-                <input
-                  name="email"
-                  type="email"
-                  defaultValue={editando?.email ?? ""}
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-texto-suave">
-                  Observações
-                </label>
-                <textarea
-                  name="observacoes"
-                  rows={2}
-                  defaultValue={editando?.observacoes ?? ""}
-                  className={inputCls}
-                />
-              </div>
+        {escolhido && (
+          <PainelFornecedor key={escolhido.id} f={escolhido} despesa={categorias.find((c) => c.id === escolhido.dre_categoria_id)?.nome ?? null}
+            abreNotas={abreNotas} abrePedidos={abrePedidos} aoFechar={() => setAberto(null)} aoEditar={() => setJanela("editar")} />
+        )}
+      </div>
 
-              {/* Categorias de produto que ele fornece → cotação já sugere/envia pra ele */}
-              <div className="rounded-cartao border border-primaria/50 bg-destaque p-3">
-                <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-controle bg-painel-cartao px-3 text-sm text-texto">
-                  <input type="checkbox" name="cotacao_padrao" defaultChecked={!!editando?.cotacao_padrao} className="h-5 w-5 accent-[var(--marca-primaria)]" />
-                  Sempre convidar pras cotações <span className="text-xs text-texto-suave">(entra sozinho quando a cotação tem item dele)</span>
-                </label>
-                <p className="mb-1 text-xs font-bold text-texto-fraco">O que este fornecedor vende (categorias de produto)</p>
-                <p className="mb-2 text-mini text-texto-suave">
-                  Ao salvar, ele fica vinculado a todos os produtos dessas categorias — a cotação já sugere ele e manda os itens. Produto novo na categoria entra sozinho.
-                </p>
-                {categoriasProduto.length === 0 ? (
-                  <p className="text-xs text-texto-fraco">Nenhuma categoria de produto cadastrada.</p>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {categoriasProduto.map((c) => (
-                      <label key={c.id} className="flex cursor-pointer items-center gap-1 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-sm">
-                        <input type="checkbox" name="categoria_ids" value={c.id} defaultChecked={(editando?.categoria_ids ?? []).includes(c.id)} />
-                        {c.nome}
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Padrão das notas: já vem preenchido ao vincular/importar uma nota dele */}
-              <div className="cartao p-3">
-                <p className="mb-2 text-xs font-bold text-texto-fraco">Padrão das notas deste fornecedor</p>
-                <div className="grid gap-2 sm:grid-cols-[1fr_11rem]">
-                  <div>
-                    <label className="mb-1 block text-xs text-texto-suave">Categoria da despesa (DRE)</label>
-                    <select name="dre_categoria_id" defaultValue={editando?.dre_categoria_id ?? ""} className={inputCls}>
-                      <option value="">— nenhuma (escolher em cada nota) —</option>
-                      {grupos.map((g) => (
-                        <optgroup key={g} label={g}>
-                          {categorias.filter((c) => c.grupo === g).map((c) => (
-                            <option key={c.id} value={c.id}>{c.nome}</option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs text-texto-suave">Tipo de nota</label>
-                    <select name="tipo_nota" defaultValue={editando?.tipo_nota ?? ""} className={inputCls}>
-                      <option value="">— como vier —</option>
-                      <option value="mercadoria">Mercadoria</option>
-                      <option value="servico">Serviço</option>
-                    </select>
-                  </div>
-                </div>
-                <p className="mt-1 text-mini text-texto-fraco">Ex.: conta de luz → Serviço + Energia elétrica. Na nota, dá pra trocar se precisar.</p>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setAberto(false)}
-                  className="rounded-controle px-4 py-2 text-sm text-texto-suave hover:bg-superficie-suave"
-                >
-                  Cancelar
-                </button>
-                <Enviar
-                  className="btn-principal min-h-11 text-sm"
-                >
-                  Salvar
-                </Enviar>
-              </div>
-            </form>
-          </div>
-        </Janela>
+      {(janela === "novo" || (janela === "editar" && escolhido)) && (
+        <JanelaFornecedor f={janela === "editar" ? escolhido : null} categorias={categorias} categoriasProduto={categoriasProduto} onFechar={() => setJanela(null)}
+          aoSalvar={(id) => {
+            if (janela === "novo") { setFiltro("ativos"); setBusca(""); setAberto(id); }
+            setJanela(null);
+            router.refresh();
+          }} />
       )}
     </div>
   );
