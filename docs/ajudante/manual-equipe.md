@@ -399,24 +399,23 @@ Quem tiver o link entra sem senha; mande só para quem precisa.
 ## Feriados e eventos (/feriados)
 
 ### Para que serve
-O que já está decidido para uma data; aparece sozinho na TV da cozinha e no mural. Abas "Feriados" e "Eventos marcados".
+O que já está decidido para uma data; aparece sozinho na TV da cozinha e no mural. À esquerda "Feriados e férias", à direita "Eventos marcados".
 
 ### Como fazer
-**Feriados**
-1. "Trazer os feriados do calendário" acrescenta os feriados que faltam.
-2. Para uma data nova: "Data", "(se durar vários dias)" o último dia, "O que é", "A casa", e clique em "Acrescentar".
-3. Em cada data, escolha "Abre normal", "Fechado" ou "Abre diferente" e escreva o detalhe (ex.: só o almoço, fecha às 14h).
-4. Para tirar: confirme 'Tirar "..." da lista?'.
+**Feriados e férias**
+1. "Trazer do calendário" acrescenta os feriados que faltam.
+2. Data que não está lá, ou férias: "Nova data" → "Dia", "Até (se durar vários dias)", "O que é", "A casa" → "Salvar data".
+3. Nas que faltam decidir, toque em "Abre", "Fecha" ou "Diferente" (pergunta como abre; ex.: só o almoço, fecha às 14h).
+4. O lápis muda tudo da data, inclusive a decisão, e tem "Excluir".
 
-Data marcada "Fechado" fecha também o app de pedidos (delivery e retirada, inclusive agendado) naquele dia ou período, e a atendente do WhatsApp diz que a casa está fechada. O iFood não segue esta tela: pause a loja nesse dia em Delivery → Config, aba "iFood" ("num período que eu escolho").
+Data marcada "Fechado" fecha também as reservas do site e o app de pedidos (delivery e retirada, inclusive agendado) naquele dia ou período, e a atendente do WhatsApp diz que a casa está fechada. O iFood não segue esta tela: pause a loja nesse dia em Delivery → Config, aba "iFood" ("num período que eu escolho").
 
-Enquanto não decidir, a data fica "Ainda não decidido" e as telas mostram "a definir".
+Enquanto não decidir, a data fica "para decidir" e as telas mostram "a definir".
 
 **Eventos marcados**
-1. Clique em "Marcar um evento".
-2. Preencha data, horário, "O que é", "Pessoas" (0 = a combinar), "Onde", "De quem é", "O que foi combinado de comer e beber" (a cozinha lê na TV) e "Observações".
-3. Clique em "Marcar". Depois dá para mudar a situação: Marcado, Confirmado ou Cancelado.
-4. Os antigos ficam em "Eventos que já aconteceram".
+1. "Marcar evento" → "O que é", dia, horário, "Pessoas" (vazio = a combinar), "Onde", "Situação", "De quem é", "O que foi combinado de comer e beber" (a cozinha lê na TV) e observação → "Marcar evento".
+2. Combinado de vez: "Confirmar" no próprio evento. O lápis muda o resto; em "Situação" dá para pôr "Cancelado", e "Excluir" some de vez.
+3. Os antigos ficam em "Já aconteceram".
 
 ### Regras e avisos
 - "Já existe uma data cadastrada nesse dia." · "O último dia não pode ser antes do primeiro."

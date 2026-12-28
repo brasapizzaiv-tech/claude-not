@@ -320,15 +320,20 @@ Quando não tem pedido do rodízio, a TV da cozinha mostra relógio, data e este
 
 **Para que serve:** as reservas do site caem aqui. A equipe confirma, remarca, fecha datas e lança a reserva de quem ligou.
 
-**Como fazer**
-- "← dia anterior" / "próximo dia →". "Como está o dia" mostra a lotação por turno e quantos lugares restam; "Próximos 15 dias", a dos próximos dias.
-- Em cada reserva: "Confirmar", "Chegou"/"Desmarcar chegada", "Editar" (dia, turno, pessoas, mesa, situação etc. → "Salvar alterações"), mensagens de WhatsApp ("Confirmar", "Aguardar", "Sem mesa"), "Cancelar" e "Apagar" (de vez).
-- *Quem ligou:* "Lançar reserva (quem ligou)" → "Salvar reserva".
-- *Fechar datas:* dia, turno (ou "Dia todo"), motivo opcional → "Fechar". Some do site; "liberar" reabre.
-- "Ajustes: lotação e mensagens": "Máx. reservas", "Máx. pessoas" e "Grupo grande" por turno, e os textos (use {nome}, {data}, {turno}) → "Salvar ajustes".
-- "Montar o salão" abre a planta para pôr cada reserva nas mesas (ver abaixo). "Ver no celular" abre a tela de hoje.
+**A tela**
+- Em cima, 15 dias com quantas pessoas cada um tem (em vermelho, quase cheio; "Fechado" = o site não aceita). Toque no dia; as setas andam um dia; "Hoje" volta.
+- À esquerda, as reservas do dia por turno e hora de chegada. Filtros: "Todas", "Falta chegar", "Sem mesa", "Sem resposta" e "Canceladas". "Pôr mesa" e "Chegou" ficam na própria linha.
+- À direita: "Esperando resposta" (de qualquer dia), o resumo do dia com "Montar o salão", e "Lugares neste dia".
 
-**Regras:** reserva precisa de nome, telefone e dia, e pelo menos uma pessoa. A partir do número de "Grupo grande", a reserva do site entra como "aguardando" para confirmarem as mesas antes. Situações: nova, aguardando, confirmada, cancelada.
+**Como fazer**
+- *Responder:* em "Esperando resposta", "Confirmar e avisar" confirma e abre a conversa do WhatsApp com o texto pronto; a pessoa ainda aperta enviar. "Abrir" mostra a reserva. A etiqueta diz se "Cabe" ou "Passa do limite".
+- *Abrir a reserva:* toque no nome. Ali ficam "Só confirmar" (sem mensagem), "Chegou"/"Desmarcar chegada", "Editar" (dia, turno, pessoas, mesa, situação), "Mudar a mesa", as mensagens "Reserva confirmada", "Esperando mesa" e "Não tem mesa", "Cancelar a reserva" e "Excluir" (de vez).
+- *Quem ligou:* "Nova reserva" → "Salvar reserva". Entra confirmada. A tela avisa se passa do limite, mas deixa salvar.
+- *Fechar um turno do dia:* "Lugares neste dia" → "Fechar no site"; "Liberar" reabre. *Outras datas:* "Mais" → "Datas fechadas no site".
+- *Limites e textos:* "Mais" → "Lugares e mensagens": "Reservas", "Pessoas" e "Grupo grande" por turno, e os textos por turno (use {nome}, {data}, {turno}, {pessoas}) → "Salvar".
+- "Mais" → "Tela da recepção" abre as reservas de hoje no celular.
+
+**Regras:** reserva precisa de nome, telefone e dia, e pelo menos uma pessoa. A partir do número de "Grupo grande", a reserva do site entra como "Esperando mesa" para conferirem as mesas antes. Domingo não abre e rodízio é só sexta e sábado no site. Dia "Fechado" em Feriados e eventos fecha sozinho aqui. Se o salão do dia já foi montado, escrever a mesa na reserva não muda o mapa: use "Mudar no mapa".
 
 ### Montar o salão (/reservas/salao)
 **Para que serve:** a planta do salão e do deck, em escala, para juntar as mesas conforme as reservas. Uma montagem por dia e turno. Quem tem a permissão Reservas monta; a recepção só vê.
@@ -346,7 +351,7 @@ Quando não tem pedido do rodízio, a TV da cozinha mostra relógio, data e este
 **Regras e avisos:** salva sozinho e escreve as mesas em cada reserva (aparecem em Reservas e na recepção). Cada grupo mostra "cabe", "faltam X lugares" ou "sem mesa". Vermelho = cadeira apertada, ou mesa batendo em parede, banco ou outra mesa. Se aparecer "Outra pessoa mexeu nesta montagem", toque em "Abrir a versão nova". Reserva que muda de dia ou turno perde a mesa.
 
 ### Reservas de hoje no celular (/reservas/hoje)
-Tela da recepção: reservas do dia com totais (reservas, pessoas, chegaram), "Mostrar só quem ainda não chegou", definir a mesa e "✓ Chegou". Se o salão do dia foi montado, "Ver o mapa do salão" mostra a planta: tocando no nome, só as mesas daquele grupo ficam coloridas. No app da equipe, quem tem a caixinha Recepção vê o mesmo.
+Tela da recepção: quantas reservas e pessoas faltam chegar, já chegaram e no total, e um cartão por reserva, com quem falta em cima. "Pôr mesa" escreve a mesa; "Chegou" marca a chegada, e tocar em "Chegou 19:05" desmarca. O filtro "Falta chegar" esconde quem já chegou. Se o salão do dia foi montado, "Ver o mapa do salão" mostra a planta: tocando no nome, só as mesas daquele grupo ficam coloridas. No app da equipe, quem tem a caixinha Recepção vê o mesmo.
 
 ---
 
