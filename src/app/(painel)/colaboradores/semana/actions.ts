@@ -33,6 +33,8 @@ import { aplicarRecebimentoFiado, planejarRecebimentoFiado, type PlanoFiado } fr
 import { after } from "next/server";
 import { avisarPagamentosSemana } from "@/lib/push-avisos";
 import { moedaBR } from "@/lib/format";
+import { comprasDoAcerto, fazerOuVoltar, motivoDeNaoDesfazer, obsDoAcerto } from "@/lib/semana-desfazer";
+import { adminDaEmpresa } from "@/lib/supabase/admin-empresa";
 
 export type Turno = "dia" | "noite";
 
@@ -346,7 +348,7 @@ export async function lancarPagamentosSemana(
       totalDesc += descAdiant;
     }
     if (planoFiado && planoFiado.recebido > 0) {
-      const r = await aplicarRecebimentoFiado(supabase, planoFiado, dataLanc, `Descontado no acerto da semana ${rotulo}`);
+      const r = await aplicarRecebimentoFiado(supabase, planoFiado, dataLanc, obsDoAcerto(rotulo));
       if ("erro" in r) return { erro: `Conta lançada, mas o fiado de ${it.nome} não foi baixado: ${r.erro}`, n: n + 1 };
       totalDesc += descFiado;
     }
@@ -620,6 +622,91 @@ export async function ligarPagamentoFeito(segunda: string, colaboradorId: string
   return { ok: true, valor };
 }
 
+// Lançou o acerto errado (valor, pessoa, desconto): tira a conta do Contas a pagar,
+// devolve ao cofre o que saiu dele, reabre o adiantamento e o fiado descontados e
+// a semana volta a ficar a pagar. Sem transação no banco: se um passo falha, os
+// que já andaram voltam (fazerOuVoltar). A divisão do 10% continua congelada.
+export async function desfazerAcerto(pagamentoId: string): Promise<{ ok: true } | { erro: string }> {
+  await exigirAcesso("/colaboradores");
+  const supabase = await createClient();
+  const empresaId = await empresaAtualId();
+  const naoLi = { erro: "Não consegui conferir este acerto agora. Nada mudou; tente de novo." };
+  if (!empresaId) return naoLi;
+  type Acerto = { id: string; segunda: string; colaborador_id: string; valor: number; desconto: number | null; lancamento_id: string | null };
+  const { data: linha, error: e1 } = await supabase.from("semana_pagamentos").select("*").eq("id", pagamentoId).maybeSingle();
+  if (e1) return naoLi;
+  const sp = linha as Acerto | null;
+  if (!sp) return { erro: "Esse acerto já foi desfeito. Atualize a tela." };
+  const segunda = String(sp.segunda).slice(0, 10);
+  const lancId = sp.lancamento_id;
+
+  // Extrato do banco, Pix confirmado e cofre podem não abrir para quem só tem
+  // Colaboradores: quem confere é o servidor.
+  const admin = adminDaEmpresa(empresaId);
+  const vazio = Promise.resolve({ data: [], error: null });
+  const [daPessoa, conta, extrato, pix, adiant, pagas, cofre] = await Promise.all([
+    supabase.from("semana_pagamentos").select("id, valor, desconto").eq("segunda", segunda).eq("colaborador_id", sp.colaborador_id).order("criado_em").order("id"),
+    lancId ? supabase.from("lancamentos").select("id, origem").eq("id", lancId) : vazio,
+    lancId ? admin.from("transacoes_banco").select("id").eq("lancamento_id", lancId).limit(1) : vazio,
+    admin.from("pagamento_lote_pagos").select("valor").eq("segunda", segunda).eq("colaborador_id", sp.colaborador_id),
+    supabase.from("adiantamentos").select("id, valor, descontado_em").eq("pagamento_id", sp.id).eq("status", "descontado"),
+    Number(sp.desconto) > 0
+      ? supabase.from("retiradas").select("id, valor, obs_pagamento, data_pagamento").eq("colaborador_id", sp.colaborador_id).eq("status", "pago").like("obs_pagamento", `${obsDoAcerto(rotuloSemana(segunda))}%`)
+      : vazio,
+    lancId ? admin.from("cofre_movimentos").select("*").eq("lancamento_id", lancId) : vazio,
+  ]);
+  if ([daPessoa, conta, extrato, pix, adiant, pagas, cofre].some((r) => r.error)) return naoLi;
+  // Outra pessoa desfez enquanto esta conferia.
+  const linhas = (daPessoa.data ?? []) as { id: string; valor: number; desconto: number | null }[];
+  if (!linhas.some((l) => l.id === sp.id)) return { erro: "Esse acerto já foi desfeito. Atualize a tela." };
+  const adiantamentos = (adiant.data ?? []) as { id: string; valor: number; descontado_em: string | null }[];
+  const compras = comprasDoAcerto((pagas.data ?? []) as { id: number; valor: number; obs_pagamento: string | null; data_pagamento: string | null }[], rotuloSemana(segunda), segunda);
+  const movimentos = (cofre.data ?? []) as { id: string }[];
+  const aConta = ((conta.data ?? []) as { id: string; origem: string | null }[])[0] ?? null;
+  // Tem número de conta e ela não veio: ou sumiu agora, ou esta pessoa não a enxerga.
+  if (lancId && !aConta) return naoLi;
+  const motivo = motivoDeNaoDesfazer({
+    acerto: sp, conta: aConta,
+    daPessoa: linhas,
+    noExtrato: (extrato.data ?? []).length > 0,
+    pixConfirmado: ((pix.data ?? []) as { valor: number }[]).reduce((s, x) => s + Number(x.valor), 0),
+    adiantamentos, compras,
+  });
+  if (motivo) return { erro: motivo };
+
+  // Quem apaga esta linha é dono do resto: dois toques não desfazem duas vezes.
+  const { data: tirada, error: e2 } = await supabase.from("semana_pagamentos").delete().eq("id", sp.id).select("id");
+  if (e2) return { erro: explicarErro(e2) };
+  if (!tirada?.length) return { erro: "Esse acerto já foi desfeito. Atualize a tela." };
+
+  type Resposta = { data: unknown[] | null; error: { message: string } | null };
+  const deu = (r: Resposta, quantos: number) => (r.error ? explicarErro(r.error) : (r.data?.length ?? 0) === quantos ? null : "O banco não deixou mudar tudo.");
+  const r = await fazerOuVoltar([
+    { faz: async () => null, volta: async () => !(await supabase.from("semana_pagamentos").upsert(linha as Record<string, unknown>)).error },
+    ...(adiantamentos.length ? [{
+      faz: async () => deu(await supabase.from("adiantamentos").update({ status: "aberto", descontado_em: null, pagamento_id: null }).in("id", adiantamentos.map((a) => a.id)).eq("status", "descontado").select("id"), adiantamentos.length),
+      volta: async () => !(await supabase.from("adiantamentos").update({ status: "descontado", descontado_em: adiantamentos[0].descontado_em, pagamento_id: sp.id }).in("id", adiantamentos.map((a) => a.id))).error,
+    }] : []),
+    // Uma por uma: cada compra volta com o texto dela se algo falhar.
+    ...compras.map((c) => ({
+      faz: async () => deu(await supabase.from("retiradas").update({ status: "aberto", data_pagamento: null, obs_pagamento: null }).eq("id", c.id).eq("status", "pago").select("id"), 1),
+      volta: async () => !(await supabase.from("retiradas").update({ status: "pago", data_pagamento: c.data_pagamento, obs_pagamento: c.obs_pagamento }).eq("id", c.id)).error,
+    })),
+    ...(movimentos.length ? [{
+      faz: async () => deu(await supabase.from("cofre_movimentos").delete().in("id", movimentos.map((m) => m.id)).select("id"), movimentos.length),
+      volta: async () => !(await admin.from("cofre_movimentos").upsert(movimentos)).error,
+    }] : []),
+    ...(aConta ? [{ faz: async () => deu(await supabase.from("lancamentos").delete().eq("id", aConta.id).eq("origem", "manual").select("id"), 1) }] : []),
+  ]);
+  revalidatePath("/colaboradores/semana");
+  revalidatePath("/financeiro/contas");
+  revalidatePath("/financeiro");
+  revalidatePath("/retiradas");
+  revalidatePath("/cofre");
+  if (r.ok) return { ok: true };
+  return { erro: r.voltou ? `Ficou tudo como estava. ${r.motivo}` : "Parei no meio e não consegui pôr tudo de volta. Confira esta semana, o Contas a pagar e o cofre antes de lançar de novo." };
+}
+
 // Ligou a pessoa errada (ou a semana errada): solta a ligação. A conta do
 // caixa/cofre continua como estava; só a semana volta a ficar "a pagar".
 export async function desfazerLigacaoPagamento(pagamentoId: string) {
@@ -630,7 +717,7 @@ export async function desfazerLigacaoPagamento(pagamentoId: string) {
   if (!sp || !lancId) return { erro: "Não achei essa ligação. Atualize a tela." };
   const { data: lanc } = await supabase.from("lancamentos").select("id, origem, descricao").eq("id", lancId).maybeSingle();
   const l = lanc as { id: string; origem: string | null; descricao: string | null } | null;
-  if (!l || (l.origem !== "caixa" && l.origem !== "cofre")) return { erro: "Esse acerto foi lançado por esta tela, não é uma ligação com o caixa ou o cofre." };
+  if (!l || (l.origem !== "caixa" && l.origem !== "cofre")) return { erro: "Esse acerto foi lançado por esta tela, não é uma ligação com o caixa ou o cofre. Use “Desfazer”." };
   const { data: adiant } = await supabase.from("adiantamentos").select("id").eq("pagamento_id", pagamentoId).limit(1);
   if ((adiant ?? []).length) return { erro: "Esse acerto descontou um adiantamento; não dá pra soltar por aqui." };
   const { error } = await supabase.from("semana_pagamentos").delete().eq("id", pagamentoId);

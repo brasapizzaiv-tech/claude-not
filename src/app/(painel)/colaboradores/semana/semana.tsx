@@ -12,7 +12,7 @@ import { brl, rotuloDia, rotuloSemana, somarDias, deYmd, segundaDe, vinculoDoTur
 import { EnvelopeCofre } from "./envelope-cofre";
 import { ArquivoPix, type CandidatoPix } from "./arquivo-pix";
 import { LigarPagamento, deOnde, sugestaoPara, type PagoFora, type QuemFalta } from "./ligar-pagamento";
-import { desfazerLigacaoPagamento, ligarPagamentoFeito } from "./actions";
+import { desfazerAcerto, desfazerLigacaoPagamento, ligarPagamentoFeito } from "./actions";
 import { BotaoAcao } from "@/components/enviar";
 import type { PagoConfirmado } from "./pix-lote-actions";
 import { useGuardado } from "@/lib/use-guardado";
@@ -72,12 +72,16 @@ const fmtNum = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits:
 type Pago = { id?: string; colaborador_id: string; valor: number; lancamento_id: string | null; desconto: number };
 /** Acerto ligado a um pagamento que já tinha saído do caixa ou do cofre. */
 type Ligado = { pagamentoId: string; colaborador_id: string; origem: "caixa" | "cofre"; data: string };
+/** O último lançamento da pessoa na semana, feito por esta tela. */
+type Desfazivel = { pagamentoId: string; colaborador_id: string; valor: number; temDesconto: boolean; conta: "aberta" | "paga" | "cofre" | "sumiu" };
 // Adiantamento em aberto: dinheiro dado antes do acerto, descontado na próxima semana lançada.
 type Adiantamento = { id: string; colaborador_id: string; nome: string; valor: number; data: string; motivo: string | null };
 
 export function SemanaClient({
-  segunda, dias, pessoas, presencasIniciais, dezIniciais, servicoCaixa = {}, descontoDezPadrao = 0, pagos, fiadoPor, extrasIniciais, adiantamentos, inativos10 = [], novos10 = [], batidasPonto = [], pontoSemPessoa = [], cofreSaldo = null, pagosParaCofre = [], ligados = [], pagosFora = [],
+  segunda, dias, pessoas, presencasIniciais, dezIniciais, servicoCaixa = {}, descontoDezPadrao = 0, pagos, fiadoPor, extrasIniciais, adiantamentos, inativos10 = [], novos10 = [], batidasPonto = [], pontoSemPessoa = [], cofreSaldo = null, pagosParaCofre = [], ligados = [], desfaziveis = [], pagosFora = [],
 }: {
+  /** O que dá pra desfazer: o último lançamento de cada pessoa. */
+  desfaziveis?: Desfazivel[];
   /** Acertos desta semana ligados a um pagamento do caixa ou do cofre (dá pra desfazer a ligação). */
   ligados?: Ligado[];
   /** Pagamentos já feitos pelo caixa ou pelo cofre, ainda sem ligação com acerto ("Já foi pago"). */
@@ -901,6 +905,26 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
     router.refresh();
     return null;
   }
+  const desfazivelDe = new Map(desfaziveis.map((d) => [d.colaborador_id, d]));
+  async function desfazer(d: Desfazivel, nome: string) {
+    const ok = await confirmar(`Desfazer o acerto de ${nome}, ${brl(d.valor)}?`, {
+      detalhe: [
+        d.conta === "sumiu" ? "A conta já não está no financeiro. A semana volta a ficar a pagar." : "A conta sai do Contas a pagar e a semana volta a ficar a pagar.",
+        d.temDesconto && "O adiantamento e o fiado descontados voltam a ficar em aberto.",
+        d.conta === "cofre" && "O dinheiro volta para o saldo do cofre: guarde as notas lá.",
+        d.conta === "paga" && "Ela está como paga: se o dinheiro já foi entregue, acerte com a pessoa.",
+      ].filter(Boolean).join(" "),
+      okTexto: "Desfazer",
+    });
+    if (!ok) return;
+    let r: Awaited<ReturnType<typeof desfazerAcerto>>;
+    try { r = await desfazerAcerto(d.pagamentoId); }
+    catch { void avisar("Não sei se desfiz o acerto.", "Confira a internet, atualize a tela e veja se a semana voltou a ficar a pagar."); return; }
+    router.refresh();
+    if ("erro" in r) { void avisar("Não desfiz o acerto.", r.erro); return; }
+    setErro(null);
+    setMsg(`✓ Acerto de ${nome} desfeito: ${brl(d.valor)} voltou a ficar a pagar.`);
+  }
   async function desfazerLigacao(g: Ligado, nome: string) {
     const ok = await confirmar(`Desfazer a ligação da semana de ${nome} com o pagamento feito ${deOnde(g.origem)}?`, {
       detalhe: "A conta do caixa ou do cofre continua como está. Só a semana volta a ficar a pagar.",
@@ -1478,11 +1502,16 @@ ${Math.abs(calc.totalPool - calc.totalDez) > 0.01 ? `<div class="mini" style="ma
                           type="button"
                           onClick={() => lancarDiferenca(p, Math.round((total - pagoDe.get(p.id)!.valor) * 100) / 100)}
                           disabled={pending}
-                          className="btn-mini text-aviso-texto mt-1"
+                          className="btn-mini text-aviso-texto mr-2 mt-1"
                           title="Esqueceu algo? Lança só a diferença entre o total de agora e o que já foi lançado."
                         >
                           + Lançar diferença {brl(total - pagoDe.get(p.id)!.valor)}
                         </button>
+                      )}
+                      {desfazivelDe.has(p.id) && (
+                        <BotaoAcao aoClicar={() => desfazer(desfazivelDe.get(p.id)!, p.nome)} aria-label={`Desfazer o acerto de ${p.nome}`} className="btn-mini mt-1">
+                          {pagoDe.get(p.id)!.n > 1 ? `Desfazer o último (${brl(desfazivelDe.get(p.id)!.valor)})` : "Desfazer"}
+                        </BotaoAcao>
                       )}
                       {ligadosDe(p.id).map((g) => (
                         <div key={g.pagamentoId} className="mt-1 flex flex-wrap items-center gap-2 text-mini text-texto-suave">

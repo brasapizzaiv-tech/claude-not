@@ -32,7 +32,7 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
       .select("data, valor, pagar_em, origem, desconto_pct, divisao")
       .or(`pagar_em.eq.${segunda},and(data.gte.${segunda},data.lte.${fim})`)
       .order("data"),
-    supabase.from("semana_pagamentos").select("id, colaborador_id, valor, lancamento_id, desconto").eq("segunda", segunda),
+    supabase.from("semana_pagamentos").select("id, colaborador_id, valor, lancamento_id, desconto").eq("segunda", segunda).order("criado_em").order("id"),
     // Fiado em aberto (compras internas) — pra poder descontar no acerto.
     buscarTodasOuErro<Record<string, unknown>>((de, ate) => supabase.from("retiradas").select("colaborador_id, valor").eq("status", "aberto").order("id").range(de, ate)).then((data) => ({ data })),
     supabase.from("semana_extras").select("colaborador_id, valor, motivo, turno, desconto, desconto_motivo").eq("segunda", segunda),
@@ -61,9 +61,10 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
   // Semana já paga em dinheiro sem ter saído do cofre: dá pra tirar agora.
   // (O que saiu do caixa não entra: o dinheiro veio da gaveta.)
   let pagosParaCofre: string[] = [];
+  let noCofre = new Set<string>();
   if (cofreSaldo && idsContas.length) {
     const movs = await buscarPorLotesOuErro<{ lancamento_id: string }>(idsContas, (lote) => supabase.from("cofre_movimentos").select("lancamento_id").in("lancamento_id", lote));
-    const noCofre = new Set(movs.map((m) => m.lancamento_id));
+    noCofre = new Set(movs.map((m) => m.lancamento_id));
     const porPessoa = new Map<string, boolean>();
     for (const p of psComConta) {
       const l = contaDe.get(p.lancamento_id as string);
@@ -72,6 +73,14 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
     }
     pagosParaCofre = [...porPessoa].filter(([, ok]) => ok).map(([id]) => id);
   }
+  // O último lançamento de cada pessoa dá pra desfazer, se saiu desta tela (o que
+  // é ligação com o caixa ou o cofre tem o botão dele).
+  const ultimo = new Map(((pagos ?? []) as { id: string; colaborador_id: string; valor: number; desconto: number; lancamento_id: string | null }[]).map((p) => [p.colaborador_id, p]));
+  const desfaziveis = [...ultimo.values()].flatMap((p) => {
+    const l = p.lancamento_id ? contaDe.get(p.lancamento_id) : null;
+    if (p.lancamento_id && l?.origem !== "manual") return [];
+    return [{ pagamentoId: p.id, colaborador_id: p.colaborador_id, valor: Number(p.valor), temDesconto: Number(p.desconto) > 0, conta: !l ? "sumiu" as const : noCofre.has(l.id) ? "cofre" as const : l.pago ? "paga" as const : "aberta" as const }];
+  });
 
   // Pagamentos que já saíram do caixa (sangria) ou do cofre (Pagar conta) a
   // partir desta semana e ainda não estão ligados a acerto nenhum: quem pagou
@@ -186,6 +195,7 @@ export default async function SemanaPage({ searchParams }: { searchParams: Promi
       cofreSaldo={cofreSaldo}
       pagosParaCofre={pagosParaCofre}
       ligados={ligados}
+      desfaziveis={desfaziveis}
       pagosFora={pagosFora}
       segunda={segunda}
       dias={dias}
