@@ -158,7 +158,7 @@ export async function salvarColaborador(formData: FormData) {
   revalidatePath("/colaboradores");
   revalidatePath("/folgas");
   revalidatePath("/colaboradores/semana");
-  return { ok: true };
+  return { ok: true, id: colaboradorId };
 }
 
 // (Re)gera o link pessoal e sincroniza com o perfil de folga.

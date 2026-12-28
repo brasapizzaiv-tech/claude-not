@@ -47,9 +47,9 @@ export function GarcomAvulso() {
       <button
         type="button"
         onClick={abrir}
-        className="btn-mini text-texto-marca"
+        className="btn-secundario max-sm:flex-1 max-sm:px-3"
       >
-        <span className="inline-flex items-center gap-1.5"><Icone nome="garcom" tamanho={14} /> Garçom avulso</span>
+        Garçom avulso
       </button>
       {aberto && (
         <Janela rotulo="Link do garçom avulso" onFechar={() => setAberto(false)} fundoFecha>

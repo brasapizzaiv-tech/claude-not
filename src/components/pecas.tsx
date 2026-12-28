@@ -103,7 +103,7 @@ export function Filtro({ ativo, contador, urgente, href, aoClicar, icone, title,
     <>
       {icone && <Icone nome={icone} tamanho={16} />}
       {children}
-      {contador !== undefined && <span className={`filtro-contador ${urgente ? "filtro-contador-urgente" : ""}`}>{contador}</span>}
+      {contador !== undefined && <span className={`filtro-contador ${urgente ? "filtro-contador-urgente" : ""}`}>{contador.toLocaleString("pt-BR")}</span>}
     </>
   );
   return href
