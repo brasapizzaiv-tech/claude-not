@@ -5,8 +5,9 @@
 // número do fornecedor. Usado no pedido (/conferencia/[id]) e no relatório de
 // divergências filtrado por fornecedor.
 import { useMemo, useState } from "react";
-import { Janela } from "@/components/janela";
 import { Icone } from "@/components/icone";
+import { QuadroJanela } from "@/components/janela";
+import { Campo } from "@/components/pecas";
 import {
   FECHO_PADRAO,
   ORDEM_GRUPOS,
@@ -25,7 +26,8 @@ export function CobrarFornecedor({
   whatsapp,
   pedidos,
   unidades,
-  classe = "btn-principal text-sm",
+  classe = "btn-principal",
+  rotulo = "Cobrar o fornecedor",
 }: {
   empresa: string;
   fornecedor: string;
@@ -33,6 +35,8 @@ export function CobrarFornecedor({
   pedidos: PedidoCobranca[];
   unidades: Record<string, string>; // produto_id → unidade
   classe?: string;
+  /** O nome do botão. */
+  rotulo?: string;
 }) {
   const linhas = useMemo(() => linhasDeCobranca(pedidos, (id) => (id ? unidades[id] ?? "" : "")), [pedidos, unidades]);
   const [aberto, setAberto] = useState(false);
@@ -65,81 +69,47 @@ export function CobrarFornecedor({
 
   return (
     <>
-      <button type="button" onClick={() => setAberto(true)} className={classe}>
-        <span className="inline-flex items-center gap-1.5"><Icone nome="zap" tamanho={16} /> Cobrar o fornecedor</span>
-      </button>
+      <button type="button" onClick={() => setAberto(true)} aria-label={rotulo === "Cobrar" ? `Cobrar ${fornecedor} no WhatsApp` : undefined} className={classe}><Icone nome="zap" tamanho={17} />{rotulo}</button>
       {aberto && (
-        <Janela onFechar={() => setAberto(false)} fundoFecha rotulo={`Cobrar ${fornecedor}`}>
-          <div className="cartao my-8 w-full max-w-3xl p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-numero text-lg font-bold text-texto">Cobrar {fornecedor}</h2>
-                <p className="text-sm text-texto-suave">Marque o que mandar. O texto ao lado é o que vai no WhatsApp.</p>
-              </div>
-              <button type="button" onClick={() => setAberto(false)} aria-label="Fechar" className="btn-icone shrink-0"><Icone nome="fechar" tamanho={18} /></button>
+        <QuadroJanela titulo={`Cobrar ${fornecedor}`} largura="g" onFechar={() => setAberto(false)} rodape={
+          <>
+            <button type="button" disabled={nada} onClick={() => navigator.clipboard.writeText(texto).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 2000); })} className="btn-secundario max-sm:flex-1">{copiado ? "Copiado" : "Copiar o texto"}</button>
+            {nada ? <span aria-disabled="true" className="btn-principal cursor-not-allowed opacity-50 max-sm:flex-1">Abrir no WhatsApp</span>
+              : <a href={linkWhatsWeb(whatsapp, texto)} target="_blank" rel="noopener noreferrer" className="btn-principal max-sm:flex-1">Abrir no WhatsApp</a>}
+          </>
+        }>
+          <p className="mb-4 text-[15px] text-texto-suave">Marque o que mandar. A mensagem se monta sozinha e dá para mudar antes de abrir.</p>
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid content-start gap-4">
+              {ORDEM_GRUPOS.map((g) => {
+                const doGrupo = linhas.filter((l) => l.grupo === g);
+                if (!doGrupo.length) return null;
+                return (
+                  <fieldset key={g}>
+                    <legend className="text-[15px] font-semibold text-texto">{g}</legend>
+                    <ul>
+                      {doGrupo.map((l) => (
+                        <li key={l.chave}>
+                          <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-controle px-2 py-2.5 text-[14.5px] text-texto hover:bg-superficie-suave">
+                            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-orange-600" checked={escolhidas.has(l.chave)} onChange={() => alternar(l.chave)} />
+                            <span className="min-w-0 [overflow-wrap:anywhere]">{l.texto}{variosPedidos && <span className="block text-[13.5px] text-texto-suave">Pedido de {dm(pedidos.find((p) => p.id === l.pedidoId)?.data ?? "")}</span>}</span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  </fieldset>
+                );
+              })}
+              <Campo rotulo="Fim da mensagem"><textarea value={fecho} onChange={(e) => { setEditado(null); setFecho(e.target.value); }} rows={3} className="campo w-full" /></Campo>
             </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-3">
-                {ORDEM_GRUPOS.map((g) => {
-                  const doGrupo = linhas.filter((l) => l.grupo === g);
-                  if (!doGrupo.length) return null;
-                  return (
-                    <fieldset key={g}>
-                      <legend className="rotulo mb-1">{g}</legend>
-                      <ul className="space-y-1">
-                        {doGrupo.map((l) => (
-                          <li key={l.chave}>
-                            <label className="flex min-h-11 cursor-pointer items-start gap-2 rounded-controle px-2 py-1.5 text-sm hover:bg-superficie-suave">
-                              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-orange-600" checked={escolhidas.has(l.chave)} onChange={() => alternar(l.chave)} />
-                              <span className="text-texto">
-                                {l.texto}
-                                {variosPedidos && <span className="ml-1 text-texto-fraco">· pedido {dm(pedidos.find((p) => p.id === l.pedidoId)?.data ?? "")}</span>}
-                              </span>
-                            </label>
-                          </li>
-                        ))}
-                      </ul>
-                    </fieldset>
-                  );
-                })}
-                <label className="block text-sm">
-                  <span className="rotulo">Fim da mensagem</span>
-                  <textarea value={fecho} onChange={(e) => { setEditado(null); setFecho(e.target.value); }} rows={3} className="campo mt-1 w-full" />
-                </label>
-              </div>
-
-              <div className="flex flex-col">
-                <label className="flex flex-1 flex-col text-sm">
-                  <span className="rotulo">Mensagem (dá pra mexer antes de mandar)</span>
-                  <textarea value={texto} onChange={(e) => setEditado(e.target.value)} rows={14} className="campo mt-1 w-full flex-1 font-mono text-xs" />
-                </label>
-                {editado != null && (
-                  <button type="button" onClick={() => setEditado(null)} className="btn-mini mt-1 self-start">Voltar ao texto montado</button>
-                )}
-                {total > 0 && <p className="mt-2 text-sm text-texto-suave">Total marcado: <b className="font-numero text-texto">{moeda(total)}</b></p>}
-                {!temNumero && <p className="mt-2 text-xs text-aviso-texto">Este fornecedor não tem WhatsApp no cadastro: o WhatsApp Web abre pra você escolher o contato.</p>}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={nada}
-                    onClick={() => navigator.clipboard.writeText(texto).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 2000); })}
-                    className="btn-secundario !min-h-11 flex-1 text-sm disabled:opacity-50"
-                  >
-                    {copiado ? "Copiado ✓" : "Copiar texto"}
-                  </button>
-                  {nada ? (
-                    <span className="btn-principal !min-h-11 flex-1 cursor-not-allowed whitespace-nowrap text-sm opacity-50" aria-disabled="true">Abrir no WhatsApp</span>
-                  ) : (
-                    <a href={linkWhatsWeb(whatsapp, texto)} target="_blank" rel="noopener noreferrer" className="btn-principal !min-h-11 flex-1 whitespace-nowrap text-sm">
-                      Abrir no WhatsApp
-                    </a>
-                  )}
-                </div>
-              </div>
+            <div>
+              <Campo rotulo="Mensagem"><textarea value={texto} onChange={(e) => setEditado(e.target.value)} rows={14} className="campo w-full" /></Campo>
+              {editado != null && <button type="button" onClick={() => setEditado(null)} className="btn-mini mt-2">Voltar ao texto montado</button>}
+              {total > 0 && <p className="mt-2 text-[15px] text-texto-suave">Total marcado: <b className="font-numero text-texto">{moeda(total)}</b></p>}
+              {!temNumero && <p className="mt-2 text-[13.5px] text-texto-suave">Este fornecedor está sem WhatsApp no cadastro: escolha o contato quando o WhatsApp abrir.</p>}
             </div>
           </div>
-        </Janela>
+        </QuadroJanela>
       )}
     </>
   );

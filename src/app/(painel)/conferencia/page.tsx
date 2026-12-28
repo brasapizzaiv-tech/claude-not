@@ -1,186 +1,45 @@
-import Link from "next/link";
-import { Icone } from "@/components/icone";
-import { createClient } from "@/lib/supabase/server";
-import { dataBR } from "@/lib/format";
-import { ExcluirPedido } from "./excluir";
 import type { ResumoDivergencias } from "@/lib/conferencia-core";
+import { DIAS_NA_CONFERENCIA, type PedidoLinha } from "@/lib/conferencia-tela";
+import { hojeSP, somarDias } from "@/lib/etiqueta-vencimentos";
+import { createClient } from "@/lib/supabase/server";
+import { buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
+import { ConferenciaClient } from "./client";
 
 export const metadata = { title: "Conferência" };
 
-const moedaCurta = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
-const quandoCurto = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-
-const moeda = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
-const badge: Record<string, string> = {
-  rascunho:
-    "bg-superficie-suave text-texto-suave",
-  enviado:
-    "bg-info-fundo text-info-texto",
-  recebido:
-    "bg-aviso-fundo text-aviso-texto",
-  conferido:
-    "bg-ok-fundo text-ok-texto",
+const UUID = /^[0-9a-f-]{36}$/i;
+type Ped = {
+  id: string; data: string; status: string; conf_colab_em: string | null; conf_colab_por: string | null; conferido_em: string | null;
+  nao_veio_em: string | null; aviso_encerrado_em: string | null; divergencias: Partial<ResumoDivergencias> | null; divergencias_n: number | null;
+  fornecedores: { nome?: string } | null; pedido_itens: { qtd: number; preco_unit: number | null }[] | null; notas_fiscais: { id: string; numero: string | null }[] | null;
 };
 
-export default async function ConferenciaPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+// Abre com os últimos 60 dias. Os antigos vêm com ?antigas=1; os de um
+// fornecedor só, com ?forn= (vem de Fornecedores).
+export default async function ConferenciaPage({ searchParams }: { searchParams: Promise<{ antigas?: string; forn?: string; q?: string }> }) {
+  const sp = await searchParams;
+  const forn = UUID.test(sp.forn ?? "") ? sp.forn! : null, antigas = sp.antigas === "1";
+  const hoje = hojeSP(), desde = somarDias(hoje, -DIAS_NA_CONFERENCIA);
   const supabase = await createClient();
-  // Busca pelo nome do fornecedor (sugestão da Luana, 25/11/2026): filtra no
-  // banco, não na tela (limite de 1000 linhas).
-  const q = ((await searchParams).q ?? "").trim().slice(0, 60);
-  let fornIds: string[] | null = null;
-  if (q) {
-    const termo = q.replace(/[\\%_]/g, (c) => `\\${c}`);
-    const { data: fs } = await supabase.from("fornecedores").select("id").ilike("nome", `%${termo}%`).limit(200);
-    fornIds = ((fs as { id: string }[] | null) ?? []).map((f) => f.id);
-  }
+  const [pedidos, esperados, { data: fornecedor }] = await Promise.all([
+    buscarTodasOuErro<Ped>((de, ate) => {
+      const q = supabase.from("pedidos").select("id, data, status, conf_colab_em, conf_colab_por, conferido_em, nao_veio_em, aviso_encerrado_em, divergencias, divergencias_n, fornecedores(nome), pedido_itens(qtd, preco_unit), notas_fiscais(id, numero)");
+      const parte = forn ? q.eq("fornecedor_id", forn) : antigas ? q : q.gte("data", desde);
+      return parte.order("data", { ascending: false }).order("criado_em", { ascending: false }).order("id").range(de, ate);
+    }),
+    // O dia da entrega é uma conta do banco, pedido a pedido: só para quem ainda é esperado.
+    buscarTodasOuErro<{ id: string; dia_entrega: string | null }>((de, ate) => supabase.from("pedidos").select("id, dia_entrega:pedido_dia_entrega")
+      .is("conf_colab_em", null).is("aviso_encerrado_em", null).in("status", ["rascunho", "enviado"]).gte("data", desde).order("id").range(de, ate)),
+    forn ? supabase.from("fornecedores").select("id, nome").eq("id", forn).maybeSingle().then(conferir) : { data: null },
+  ]);
+  const entregaDe = new Map(esperados.map((e) => [e.id, e.dia_entrega?.slice(0, 10) ?? null]));
 
-  let consulta = supabase
-    .from("pedidos")
-    .select(
-      "id, data, status, conf_colab_em, conf_colab_por, divergencias, divergencias_n, fornecedores(nome), cotacoes(descricao), pedido_itens(qtd, preco_unit), notas_fiscais(id)",
-    )
-    .order("criado_em", { ascending: false });
-  if (fornIds) consulta = consulta.in("fornecedor_id", fornIds.length ? fornIds : ["00000000-0000-0000-0000-000000000000"]);
-  const { data } = await consulta;
-
-  type Ped = {
-    id: string;
-    data: string;
-    status: string;
-    conf_colab_em: string | null;
-    conf_colab_por: string | null;
-    divergencias: ResumoDivergencias | Record<string, never> | null;
-    divergencias_n: number;
-    fornecedores: { nome?: string } | null;
-    cotacoes: { descricao?: string } | null;
-    pedido_itens: { qtd: number; preco_unit: number | null }[];
-    notas_fiscais: { id: string }[] | null;
-  };
-  const pedidos = (data as unknown as Ped[]) ?? [];
-
-  return (
-    <div className="pagina">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="titulo-pagina">
-            Conferência
-          </h1>
-          <p className="mt-1 text-texto-suave">
-            Confira a mercadoria que chegou contra o pedido.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/conferencia/novo"
-            className="btn-principal min-h-11 px-4 text-sm"
-          >
-            + Pedido manual
-          </Link>
-        </div>
-      </div>
-
-      <form action="/conferencia" className="mt-5 flex flex-wrap items-center gap-2">
-        <input name="q" defaultValue={q} placeholder="Buscar pelo fornecedor" aria-label="Buscar pelo nome do fornecedor" className="campo w-72" />
-        <button type="submit" className="btn-secundario px-4"><Icone nome="buscar" tamanho={16} /> Buscar</button>
-        {q && (
-          <Link href="/conferencia" className="btn-secundario px-4"><Icone nome="fechar" tamanho={16} /> Limpar</Link>
-        )}
-        {q && <span className="text-sm text-texto-suave">{pedidos.length} pedido{pedidos.length === 1 ? "" : "s"} de “{q}”</span>}
-      </form>
-
-      {pedidos.length === 0 ? (
-        <div className="mt-6 rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-          {q ? <>Nenhum pedido de fornecedor com “{q}” no nome. Confira a escrita ou <Link href="/conferencia" className="link">veja todos</Link>.</> : "Nenhum pedido ainda. Gere pedidos numa cotação para conferir aqui."}
-        </div>
-      ) : (
-        <div className="mt-6 overflow-hidden rounded-cartao bg-painel-cartao">
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-            <table className="min-w-[720px] w-full text-sm">
-              <thead className="rotulo text-left">
-                <tr>
-                  <th className="px-4 py-3">Fornecedor</th>
-                  <th className="px-4 py-3">Cotação</th>
-                  <th className="px-4 py-3">Data</th>
-                  <th className="px-4 py-3 text-right">Total</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Conferência</th>
-                  <th className="px-4 py-3"><span className="sr-only">Ações</span></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-borda">
-                {pedidos.map((p) => {
-                  const total = (p.pedido_itens ?? []).reduce(
-                    (s, i) => s + (i.preco_unit ?? 0) * i.qtd,
-                    0,
-                  );
-                  return (
-                    <tr
-                      key={p.id}
-                      className="transition hover:bg-superficie-suave"
-                    >
-                      <td className="px-4 py-3 font-medium text-texto">
-                        <Link
-                          href={`/conferencia/${p.id}`}
-                          className="hover:text-orange-600 hover:underline"
-                        >
-                          {p.fornecedores?.nome ?? "—"}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3 text-texto-suave">
-                        {p.cotacoes?.descricao ?? (
-                          <span className="rounded-full bg-info-fundo px-2 py-0.5 text-xs font-medium text-info-texto">
-                            Compra direta
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-texto-suave">
-                        {dataBR(p.data)}
-                      </td>
-                      <td className="px-4 py-3 text-right text-texto-suave">
-                        {moeda(total)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${
-                            badge[p.status] ?? badge.rascunho
-                          }`}
-                        >
-                          {p.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        {p.conf_colab_em ? (
-                          <div className="text-texto-suave">✓ {p.conf_colab_por ?? "equipe"} · {quandoCurto(p.conf_colab_em)}</div>
-                        ) : p.status === "conferido" ? (
-                          <div className="text-texto-suave">✓ painel</div>
-                        ) : (
-                          <div className="text-texto-fraco">aguardando</div>
-                        )}
-                        <div className="mt-0.5 flex flex-wrap gap-1">
-                          {(p.notas_fiscais?.length ?? 0) > 0
-                            ? <span className="rounded bg-ok-fundo px-1.5 py-0.5 text-mini font-medium text-ok-texto">nota ligada</span>
-                            : (p.conf_colab_em || p.status === "conferido") && <span className="rounded-controle bg-superficie-suave px-1.5 py-0.5 text-mini text-texto-suave">sem nota</span>}
-                          {p.divergencias_n > 0 && (
-                            <Link href={`/conferencia/${p.id}`} className={`rounded px-1.5 py-0.5 text-mini font-semibold ${(p.divergencias as ResumoDivergencias)?.gravidade === "grave" ? "bg-urgente-fundo text-urgente-texto" : "bg-aviso-fundo text-aviso-texto"}`}>
-                              <Icone nome="alerta" tamanho={12} className="mr-1" /> {p.divergencias_n} divergência{p.divergencias_n === 1 ? "" : "s"}
-                              {((p.divergencias as ResumoDivergencias)?.valor_a_mais ?? 0) > 0 ? ` · ${moedaCurta((p.divergencias as ResumoDivergencias).valor_a_mais)} a mais` : ""}
-                            </Link>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <ExcluirPedido id={p.id} nome={p.fornecedores?.nome ?? "fornecedor"} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  const linhas: PedidoLinha[] = pedidos.map((p) => ({
+    id: p.id, fornecedor: p.fornecedores?.nome ?? "Sem fornecedor", data: p.data, status: p.status,
+    total: (p.pedido_itens ?? []).reduce((s, i) => s + (i.preco_unit ?? 0) * i.qtd, 0),
+    equipeEm: p.conf_colab_em, equipePor: p.conf_colab_por, conferidoEm: p.conferido_em, naoVeio: !!p.nao_veio_em, encerrado: !!p.aviso_encerrado_em,
+    entrega: entregaDe.get(p.id) ?? null, temNota: (p.notas_fiscais?.length ?? 0) > 0, nota: p.notas_fiscais?.[0]?.numero ?? null,
+    difs: { n: p.divergencias_n ?? 0, valor_a_mais: Number(p.divergencias?.valor_a_mais ?? 0), faltou: (p.divergencias?.itens ?? []).some((d) => d.tipo === "faltou") },
+  }));
+  return <ConferenciaClient pedidos={linhas} hoje={hoje} antigas={antigas} buscaInicial={(sp.q ?? "").slice(0, 60)} fornecedor={fornecedor as { id: string; nome: string } | null} />;
 }

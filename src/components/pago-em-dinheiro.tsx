@@ -17,7 +17,7 @@ const moeda = (n: number) => n.toLocaleString("pt-BR", { style: "currency", curr
 const diaHora = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
 
 function Diferenca({ p }: { p: PagamentoSugerido }) {
-  if (p.igual) return <span className="pilula pilula-ok">mesmo valor</span>;
+  if (p.igual) return <span className="pilula pilula-ok">Mesmo valor</span>;
   return <span className="pilula pilula-neutra">{moeda(Math.abs(p.diferenca))} {p.diferenca > 0 ? "a mais" : "a menos"}</span>;
 }
 
@@ -78,13 +78,13 @@ export function PagoEmDinheiro({
     const p = sit.pagamento;
     return (
       <div>
-        <p className="rotulo">Pago em dinheiro</p>
+        <h2 className="font-numero text-lg font-bold text-texto">Pago em dinheiro</h2>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="pilula pilula-ok">já pago</span>
+          <span className="pilula pilula-ok">Já pago</span>
           {p ? (
             <span className="text-sm text-texto">
-              <strong className="font-numero">{moeda(Number(p.valor))}</strong> · saiu do {deOndeSaiu(p.origem)} em {dataBR(p.data)}
-              {p.descricao ? <span className="text-texto-suave"> · {p.descricao}</span> : null}
+              <strong className="font-numero">{moeda(Number(p.valor))}</strong>, saiu do {deOndeSaiu(p.origem)} em {dataBR(p.data)}
+              {p.descricao ? <span className="block text-texto-suave">{p.descricao}</span> : null}
             </span>
           ) : (
             <span className="text-sm text-texto-suave">O pagamento não está mais no financeiro.</span>
@@ -108,7 +108,7 @@ export function PagoEmDinheiro({
           {fechar}
         </div>
         {(sit.por || sit.quando) && (
-          <p className="mt-1 text-xs text-texto-fraco">
+          <p className="mt-1 text-[13.5px] text-texto-suave">
             Ligado{sit.por ? ` por ${sit.por}` : ""}{sit.quando ? ` em ${diaHora(sit.quando)}` : ""}. O pedido soma {moeda(sit.total)}; vale o que saiu de verdade.
           </p>
         )}
@@ -119,7 +119,7 @@ export function PagoEmDinheiro({
   const total = sit.total;
   return (
     <div>
-      <p className="rotulo">Já foi pago em dinheiro?</p>
+      <h2 className="font-numero text-lg font-bold text-texto">Já foi pago em dinheiro?</h2>
       <p className="mt-1 text-sm text-texto-suave">
         O pedido soma <strong className="font-numero text-texto">{moeda(total)}</strong>. Se ele já saiu do cofre ou do caixa, ligue aqui: a conta em aberto some e o pagamento passa a ser a despesa do pedido.
       </p>
@@ -127,7 +127,7 @@ export function PagoEmDinheiro({
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar pagamento (descrição ou valor)"
+          placeholder="Descrição ou valor"
           aria-label="Buscar pagamento pela descrição ou pelo valor"
           className="campo w-full sm:w-80"
         />
@@ -152,7 +152,7 @@ export function PagoEmDinheiro({
               <Diferenca p={p} />
               <span className="font-numero text-sm font-semibold text-texto">{moeda(Number(p.valor))}</span>
               <BotaoAcao
-                className="btn-principal ml-auto min-h-11 px-4 text-sm sm:ml-0"
+                className="btn-grafite ml-auto sm:ml-0"
                 aoClicar={async () => {
                   const ok = await confirmar("Ligar o pedido a esse pagamento?", {
                     detalhe:

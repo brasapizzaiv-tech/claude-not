@@ -1,436 +1,257 @@
 "use client";
-import { Icone } from "@/components/icone";
-import { numeroBR } from "@/lib/format";
-import { campoDinheiro, dinheiroOuZero } from "@/lib/dinheiro";
-import { confirmar } from "@/components/dialogo";
 
-import { useMemo, useState, useTransition } from "react";
+// O pedido aberto na Conferência (dez/2026): o que chegou à esquerda; ao lado, as
+// diferenças, a nota do fornecedor, a entrega e a observação.
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { dataBR } from "@/lib/format";
-import { Combobox } from "@/components/combobox";
-import {
-  salvarConferencia,
-  adicionarItemConferencia,
-  removerItemConferencia,
-  ligarNotaConferencia,
-} from "../actions";
-import { ROTULO_DIVERGENCIA, type ResumoDivergencias } from "@/lib/conferencia-core";
 import { verPagamentoDoPedido } from "@/app/(painel)/financeiro/pago-em-dinheiro-actions";
+import { avisar, confirmar } from "@/components/dialogo";
+import { BotaoAcao } from "@/components/enviar";
+import { gravar } from "@/components/gravar";
+import { Icone } from "@/components/icone";
+import { Mais, type ItemMais } from "@/components/mais";
+import { PagoEmDinheiro } from "@/components/pago-em-dinheiro";
+import { Etiqueta } from "@/components/pecas";
+import { type ResumoDivergencias } from "@/lib/conferencia-core";
+import { avisosDoItem, NOME_CURTO, numerosDaDiferenca, qtdBR } from "@/lib/conferencia-tela";
+import { campoDinheiro, dinheiroOuZero } from "@/lib/dinheiro";
+import { moedaBR, numeroBR } from "@/lib/format";
+import { diaCurto } from "@/lib/notas-tela";
+import type { SituacaoPagamento } from "@/lib/pedido-pagamento-core";
+import { adicionarItemConferencia, encerrarAvisoEntrega, excluirPedido, ligarNotaConferencia, removerItemConferencia, salvarConferencia } from "../actions";
+import { JanelaRemarcar } from "../remarcar";
+import { JanelaItemConferencia, JanelaVeioAMais } from "./janelas";
 
 export type ItemLinha = {
   id: string;
   nome: string;
   unidade: string;
   qtd: number;
-  preco_unit: number | null;
-  qtd_recebida: number | null;
-  preco_recebido: number | null;
-  qtd_conf_colab: number | null; // o que a equipe contou no app
+  cotado: number | null;
+  recebida: number | null;
+  pago: number | null;
+  /** O que a equipe contou no app. */
+  equipe: number | null;
   obs: string | null;
-  nota_qtd: number | null;   // da nota ligada (× fator), por produto
-  nota_preco: number | null; // preço por unidade do produto na nota
+  /** Da nota ligada, já na unidade do produto. */
+  notaQtd: number | null;
+  notaPreco: number | null;
 };
-export type NotaLigada = { id: string; numero: string | null; valor: number; data_emissao: string | null; itens: number; semVinculo: number };
+export type NotaLigada = { id: string; numero: string | null; valor: number; emissao: string | null; semProduto: number };
 export type NotaSugerida = { id: string; numero: string | null; valor: number; data_emissao: string | null };
-const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-const fmtQ = (n: number | null | undefined) => (n == null ? "—" : Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 3 }));
+export type Entrega = { dia: string | null; urgente: boolean; encerrado: boolean; selo: string; texto: string; aviso: string | null };
+export type Digitado = { chegou: string; preco: string; obs: string };
 
-type Estado = { qtd_recebida: string; preco_recebido: string; obs: string };
+const TITULO = "font-numero text-lg font-bold text-texto";
+const GRADE = "grid items-center gap-x-3.5 gap-y-2 grid-cols-[minmax(0,1fr)_104px_44px] @[760px]:grid-cols-[minmax(0,1.5fr)_74px_104px_116px_116px_44px]";
+// Item que chegou depois (atualização da tela) ainda não foi mexido: vale o que veio do pedido.
+const deAgora = (m: Record<string, Digitado>, i: ItemLinha): Digitado => m[i.id] ?? { chegou: campoQtd(i.recebida ?? i.equipe ?? i.qtd), preco: campoDinheiro(i.pago ?? i.cotado), obs: i.obs ?? "" };
+const campoQtd = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
 
-const moeda = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-// Item adicionado depois (chega via router.refresh) ainda não tem estado — cai
-// no valor que veio do pedido.
-const estadoDe = (estado: Record<string, Estado>, i: ItemLinha): Estado =>
-  estado[i.id] ?? {
-    qtd_recebida: String(i.qtd_recebida ?? i.qtd_conf_colab ?? i.qtd),
-    preco_recebido: campoDinheiro(i.preco_recebido ?? i.preco_unit),
-    obs: i.obs ?? "",
-  };
-const numInput =
-  "w-20 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-right text-sm text-texto focus:border-orange-500";
-
-export function ConferirClient({
-  pedidoId,
-  fornecedor,
-  cotacao,
-  data,
-  status,
-  observacoes,
-  confColab,
-  itens,
-  produtos,
-  nota,
-  sugeridas,
-  divergencias,
-  cobrar,
-}: {
+export function ConferirClient({ pedidoId, fornecedor, texto, conferido, observacoes, hoje, itens, produtos, nota, sugeridas, divergencias, entrega, pagamento, abreNota, cobrar }: {
   pedidoId: string;
   fornecedor: string;
-  cotacao: string;
-  data: string;
-  status: string;
+  texto: string;
+  conferido: boolean;
   observacoes: string;
-  confColab: { em: string; por: string | null } | null;
+  hoje: string;
   itens: ItemLinha[];
   produtos: { id: string; nome: string }[];
   nota: NotaLigada | null;
   sugeridas: NotaSugerida[];
   divergencias: ResumoDivergencias;
-  cobrar?: React.ReactNode; // botão "Cobrar o fornecedor" (montado na página)
+  entrega: Entrega | null;
+  pagamento: SituacaoPagamento | null;
+  abreNota: boolean;
+  /** O botão que abre a mensagem de cobrança (montado na página). */
+  cobrar: React.ReactNode;
 }) {
   const router = useRouter();
-  const [salvando, startSave] = useTransition();
-  const [msg, setMsg] = useState<string | null>(null);
-  const [ligando, startLigar] = useTransition();
-  async function ligarNota(notaId: string | null) {
-    if (!notaId && !await confirmar("Desligar a nota deste pedido?")) return;
-    startLigar(async () => {
-      const r = await ligarNotaConferencia(pedidoId, notaId);
-      if (!r.ok) { setMsg(("mensagem" in r && r.mensagem) || "Não consegui ligar a nota."); return; }
-      router.refresh();
-    });
-  }
-  const [obsGeral, setObsGeral] = useState(observacoes);
-  const [addProd, setAddProd] = useState("");
-  const [addQtd, setAddQtd] = useState("");
-  const [estado, setEstado] = useState<Record<string, Estado>>({});
+  const [obs, setObs] = useState(observacoes);
+  const [mudado, setMudado] = useState<Record<string, Digitado>>({});
+  const [aberto, setAberto] = useState<string | null>(null);
+  const [aMais, setAMais] = useState(false);
+  const [remarcar, setRemarcar] = useState(false);
 
   const totais = useMemo(() => {
-    let pedido = 0;
-    let recebido = 0;
+    let pedido = 0, chegou = 0;
     for (const i of itens) {
-      pedido += (i.preco_unit ?? 0) * i.qtd;
-      const e = estadoDe(estado, i);
-      recebido += dinheiroOuZero(e.preco_recebido) * numeroBR(e.qtd_recebida);
+      const d = deAgora(mudado, i);
+      pedido += (i.cotado ?? 0) * i.qtd;
+      chegou += dinheiroOuZero(d.preco) * numeroBR(d.chegou);
     }
-    return { pedido, recebido };
-  }, [estado, itens]);
+    return { pedido, chegou };
+  }, [mudado, itens]);
+  const mudar = (i: ItemLinha, parte: Partial<Digitado>) => setMudado((m) => ({ ...m, [i.id]: { ...deAgora(m, i), ...parte } }));
+  const daVez = itens.find((i) => i.id === aberto) ?? null;
 
-  const payloadAtual = () =>
-    itens.map((i) => {
-      const e = estadoDe(estado, i);
-      return {
-        id: i.id,
-        qtd_recebida: numeroBR(e.qtd_recebida),
-        preco_recebido: e.preco_recebido ? dinheiroOuZero(e.preco_recebido) : null,
-        obs: e.obs || null,
-      };
-    });
+  const guardar = (finalizar: boolean) => salvarConferencia(pedidoId, itens.map((i) => {
+    const d = deAgora(mudado, i);
+    return { id: i.id, qtd_recebida: numeroBR(d.chegou), preco_recebido: d.preco.trim() ? dinheiroOuZero(d.preco) : null, obs: d.obs.trim() || null };
+  }), obs, finalizar);
+  const salvar = (finalizar: boolean) => gravar(() => guardar(finalizar));
 
-  function persistir(finalizar: boolean) {
-    startSave(async () => {
-      await salvarConferencia(pedidoId, payloadAtual(), obsGeral, finalizar);
-      if (finalizar) {
-        // Pedido sem nota que parece já ter sido pago com dinheiro do cofre ou do
-        // caixa (0364): fica na tela, com a pergunta no alto, em vez de voltar pra lista.
-        const pago = await verPagamentoDoPedido(pedidoId).catch(() => null);
-        if (pago?.estado === "livre" && pago.sugestoes.length > 0) {
-          router.refresh();
-          window.scrollTo({ top: 0 });
-          setMsg("Conferência confirmada. Veja no alto da tela: esse pedido parece já ter sido pago em dinheiro.");
-          setTimeout(() => setMsg(null), 12000);
-        } else {
-          router.push("/conferencia");
-        }
-      } else {
-        setMsg("Conferência salva.");
-        setTimeout(() => setMsg(null), 4000);
-      }
-    });
-  }
-
-  // Adiciona um item que veio a mais (salva as edições atuais antes, pra não perder).
-  function adicionar() {
-    if (!addProd || numeroBR(addQtd) <= 0) return;
-    startSave(async () => {
-      await salvarConferencia(pedidoId, payloadAtual(), obsGeral, false);
-      await adicionarItemConferencia(pedidoId, addProd, numeroBR(addQtd));
-      setAddProd("");
-      setAddQtd("");
+  async function confirmarTudo() {
+    if (!(await salvar(true))) return;
+    // Pedido sem nota que parece já ter sido pago com dinheiro do cofre ou do
+    // caixa (0364): fica na tela, com a pergunta no alto, em vez de voltar pra lista.
+    const pago = await verPagamentoDoPedido(pedidoId).catch(() => null);
+    if (pago?.estado === "livre" && pago.sugestoes.length > 0) {
       router.refresh();
-    });
+      window.scrollTo({ top: 0 });
+      await avisar("Conferência confirmada.", "Este pedido parece já ter sido pago em dinheiro. Veja o quadro no alto da tela.");
+    } else router.push("/conferencia");
   }
-  function remover(itemId: string) {
-    startSave(async () => {
-      await salvarConferencia(pedidoId, payloadAtual(), obsGeral, false);
-      await removerItemConferencia(itemId, pedidoId);
-      router.refresh();
-    });
+  // Tirar ou pôr item grava antes o que já foi digitado, para não perder.
+  async function tirar(i: ItemLinha) {
+    if (!(await confirmar(`Tirar ${i.nome} deste pedido?`, { detalhe: "O item sai do pedido e da conferência. O que você digitou nos outros fica salvo.", okTexto: "Tirar" }))) return;
+    if (!(await salvar(false))) return;
+    if (await gravar(() => removerItemConferencia(i.id, pedidoId))) setAberto(null);
+    router.refresh();
   }
+  async function excluir() {
+    if (!(await confirmar(`Excluir o pedido de ${fornecedor}?`, { detalhe: "Some o pedido e a conta dele no financeiro. Não dá para desfazer.", perigo: true, okTexto: "Excluir o pedido" }))) return;
+    if (await gravar(() => excluirPedido(pedidoId))) router.push("/conferencia");
+  }
+  const ligar = async (id: string | null) => { if (await gravar(() => ligarNotaConferencia(pedidoId, id))) router.refresh(); };
 
-  const conferido = status === "conferido";
+  const mais: ItemMais[] = [
+    ...(conferido ? [] : [{ nome: "Salvar sem confirmar", icone: "caderno" as const, dica: "Guarda o que você digitou para terminar depois", fazer: () => void salvar(false).then((r) => { if (r) { router.refresh(); void avisar("Conferência salva.", "Falta confirmar quando terminar."); } }) }]),
+    { nome: "Excluir o pedido", icone: "lixeira", dica: nota ? "Desligue a nota antes" : "Some o pedido e a conta dele", fazer: () => void excluir() },
+  ];
+  const quadroPago = pagamento && <section aria-label="Pagamento em dinheiro" className="cartao px-5 py-4"><PagoEmDinheiro pedidoId={pedidoId} inicial={pagamento} /></section>;
+  const pagoEmCima = pagamento?.estado === "livre" && pagamento.sugestoes.length > 0;
 
   return (
-    <div className="w-full">
-      <Link
-        href="/conferencia"
-        className="btn-mini"
-      >
-        ← Voltar para conferência
-      </Link>
-
-      <div className="mt-2 mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="titulo-pagina">
-            {fornecedor}
-          </h1>
-          <p className="mt-1 text-sm text-texto-suave">
-            {cotacao ? `${cotacao} · ` : ""}
-            {dataBR(data)} · {status}
-            {confColab && <> · <span className="text-ok-texto">✓ recebido pela equipe ({confColab.por ?? "?"}, {quando(confColab.em)})</span></>}
-          </p>
+    <div className="pagina">
+      <Link href="/conferencia" className="btn-mini mb-3">← Conferência</Link>
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="mr-auto min-w-0"><h1 className="titulo-pagina [overflow-wrap:anywhere]">{fornecedor}</h1><p className="text-[15px] text-texto-suave">{texto}</p></div>
+        <div className="flex gap-2 max-sm:w-full">
+          <Mais itens={mais} className="max-sm:order-last" />
+          <BotaoAcao aoClicar={confirmarTudo} className="btn-principal max-sm:flex-1">{conferido ? "Atualizar conferência" : "Confirmar conferência"}</BotaoAcao>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => persistir(false)}
-            disabled={salvando}
-            className="btn-mini"
-          >
-            Salvar
-          </button>
-          <button
-            onClick={() => persistir(true)}
-            disabled={salvando}
-            className="btn-principal min-h-11 px-4 text-sm"
-          >
-            {conferido ? "Atualizar conferência" : "Confirmar conferência"}
-          </button>
+      </div>
+      {pagoEmCima && <div className="mb-4">{quadroPago}</div>}
+
+      <div className="grid items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_392px]">
+        <div className="grid min-w-0 gap-4">
+          <section aria-labelledby="titulo-chegou" className="@container cartao min-w-0">
+            <h2 id="titulo-chegou" className={`${TITULO} px-5 pb-3 pt-4`}>O que chegou</h2>
+            <div aria-hidden className={`${GRADE} rotulo hidden px-5 pb-2 @[760px]:grid`}><span>Produto</span><span className="text-right">Pedido</span><span className="text-right">Chegou</span><span className="text-right">Preço cotado</span><span className="text-right">{nota ? "Preço da nota" : "Preço pago"}</span><span /></div>
+            {itens.length === 0 && <p className="border-t border-borda px-5 py-6 text-center text-texto-suave">Este pedido está sem itens. Ponha o que chegou no botão aqui embaixo.</p>}
+            <ul>{itens.map((i) => <Linha key={i.id} i={i} d={deAgora(mudado, i)} comNota={!!nota} aoMudar={(p) => mudar(i, p)} aoAbrir={() => setAberto(i.id)} />)}</ul>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borda px-5 py-4">
+              <button type="button" onClick={() => setAMais(true)} className="btn-mini">Veio algo que não estava no pedido</button>
+              <p className="text-[15px] text-texto">Pedido <b className="font-numero">{moedaBR(totais.pedido)}</b>, chegou <b className="font-numero">{moedaBR(totais.chegou)}</b></p>
+            </div>
+          </section>
+          {!pagoEmCima && quadroPago}
+        </div>
+
+        <div className="grid min-w-0 gap-4">
+          {entrega && (
+            <section aria-labelledby="titulo-entrega" className="cartao px-5 py-4">
+              <div className="flex items-center justify-between gap-3"><h2 id="titulo-entrega" className={TITULO}>Entrega</h2><Etiqueta tom={entrega.encerrado ? "neutra" : entrega.urgente ? "urgente" : "marca"}>{entrega.selo}</Etiqueta></div>
+              <p className="mt-1 text-[15px] text-texto">{entrega.texto}</p>
+              {entrega.aviso && <p className="mt-1 text-[15px] text-texto-suave">{entrega.aviso}</p>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={() => setRemarcar(true)} className="btn-grafite">Remarcar</button>
+                {!entrega.encerrado && <BotaoAcao aoClicar={async () => { if (await gravar(() => encerrarAvisoEntrega(pedidoId))) router.refresh(); }} title="Não vem mais, ou já foi resolvido" className="btn-mini">Encerrar o aviso</BotaoAcao>}
+              </div>
+            </section>
+          )}
+          {divergencias.n > 0 && (
+            <section aria-labelledby="titulo-diferencas" className="cartao px-5 py-4">
+              <div className="flex items-center justify-between gap-3"><h2 id="titulo-diferencas" className={TITULO}>{divergencias.n === 1 ? "Uma diferença" : `${divergencias.n} diferenças`}</h2>{divergencias.valor_a_mais > 0 && <Etiqueta tom="urgente">{moedaBR(divergencias.valor_a_mais)} a mais</Etiqueta>}</div>
+              <ul className="mt-1">
+                {divergencias.itens.map((d, i) => (
+                  <li key={i} className="flex items-start justify-between gap-4 border-t border-borda py-2.5 first:border-t-0">
+                    <span className="min-w-0 text-[15px] text-texto [overflow-wrap:anywhere]">{d.produto}, {NOME_CURTO[d.tipo]}<span className="block text-[13.5px] text-texto-suave">{numerosDaDiferenca(d)}</span></span>
+                    {!!d.valor && <span className={`shrink-0 font-numero text-[15px] font-semibold ${d.valor > 0 ? "text-urgente-texto" : "text-ok-texto"}`}>{moedaBR(Math.abs(d.valor))}{d.valor < 0 ? " a menos" : ""}</span>}
+                  </li>
+                ))}
+              </ul>
+              {!divergencias.tem_conferencia && <p className="mt-1 text-[13.5px] text-texto-suave">Ainda sem contagem: as diferenças de quantidade aparecem quando a equipe contar no app ou você confirmar aqui.</p>}
+              {Object.keys(mudado).length > 0 && <p className="mt-1 text-[13.5px] text-texto-suave">Vale o que está salvo. Confirme para refazer a conta com o que você digitou agora.</p>}
+              {cobrar}
+            </section>
+          )}
+          <NotaDoFornecedor nota={nota} sugeridas={sugeridas} total={totais.pedido} hoje={hoje} abreNota={abreNota} aoLigar={ligar} />
+          <section className="cartao px-5 py-4">
+            <label className="block"><span className={`${TITULO} mb-3 block`}>Observação do pedido</span><textarea rows={3} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: prometeram repor na próxima" className="campo w-full" /></label>
+          </section>
         </div>
       </div>
 
-      {msg && (
-        <div role="status" className="mb-4 rounded-controle bg-ok-fundo px-3 py-2 text-sm text-ok-texto">
-          {msg}
-        </div>
+      {daVez && <JanelaItemConferencia item={daVez} digitado={deAgora(mudado, daVez)} comNota={!!nota} aoMudar={(p) => mudar(daVez, p)} aoTirar={() => tirar(daVez)} onFechar={() => setAberto(null)} />}
+      {aMais && (
+        <JanelaVeioAMais produtos={produtos} onFechar={() => setAMais(false)} aoPor={async (produto, qtd) => {
+          const antes = await guardar(false);
+          return antes.ok ? adicionarItemConferencia(pedidoId, produto, qtd) : antes;
+        }} aoSalvar={() => { setAMais(false); router.refresh(); }} />
       )}
+      {remarcar && <JanelaRemarcar id={pedidoId} fornecedor={fornecedor} hoje={hoje} dia={entrega?.dia} onFechar={() => setRemarcar(false)} />}
+    </div>
+  );
+}
 
-      {/* Nota fiscal ligada ao pedido */}
-      <div className="mb-4 cartao p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-sm font-semibold text-texto"><Icone nome="cupom" tamanho={14} className="mr-1.5" /> Nota fiscal do fornecedor</p>
-            {nota ? (
-              <p className="text-sm text-texto-suave">
-                Nota <b className="text-texto">{nota.numero ?? "s/nº"}</b>
-                {nota.data_emissao ? ` de ${dataBR(nota.data_emissao)}` : ""} · {moeda(nota.valor)} · {nota.itens} item(ns)
-                {Math.abs(nota.valor - totais.pedido) > 0.01
-                  ? <span className="ml-1 text-aviso-texto">(pedido {moeda(totais.pedido)}, dif {moeda(nota.valor - totais.pedido)})</span>
-                  : <span className="ml-1 text-ok-texto">(bate com o pedido ✓)</span>}
-                {nota.semVinculo > 0 && <span className="ml-1 text-aviso-texto">· {nota.semVinculo} item(ns) da nota sem produto vinculado</span>}
-              </p>
-            ) : (
-              <p className="text-sm text-texto-suave">Nenhuma nota ligada. {sugeridas.length > 0 ? "Notas deste fornecedor perto da data:" : "Quando a nota entrar em Notas fiscais, ela aparece aqui pra ligar."}</p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {nota ? (
-              <>
-                <Link href={`/notas/${nota.id}`} className="btn-mini">Abrir nota</Link>
-                <button onClick={() => ligarNota(null)} disabled={ligando} className="rounded-controle px-3 py-1.5 text-xs text-texto-fraco hover:text-urgente-texto disabled:opacity-50">Desligar</button>
-              </>
-            ) : (
-              sugeridas.map((n) => (
-                <button
-                  key={n.id}
-                  onClick={() => ligarNota(n.id)}
-                  disabled={ligando}
-                  className={`rounded-controle border px-3 py-1.5 text-xs font-medium disabled:opacity-50 ${Math.abs(Number(n.valor) - totais.pedido) <= 0.01 ? "border-ok-texto/40 text-ok-texto hover:bg-ok-fundo" : "border-borda-forte text-texto-suave hover:bg-superficie-suave  "}`}
-                >
-                  Ligar nota {n.numero ?? "s/nº"}{n.data_emissao ? ` · ${dataBR(n.data_emissao)}` : ""} · {moeda(Number(n.valor))}
-                </button>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
+function Linha({ i, d, comNota, aoMudar, aoAbrir }: { i: ItemLinha; d: Digitado; comNota: boolean; aoMudar: (p: Partial<Digitado>) => void; aoAbrir: () => void }) {
+  const chegou = numeroBR(d.chegou), diferente = chegou !== i.qtd;
+  const avisos = avisosDoItem({ qtd: i.qtd, chegou, cotado: i.cotado, notaQtd: i.notaQtd, notaPreco: i.notaPreco, unidade: i.unidade, equipe: i.equipe });
+  const notaAcima = i.notaPreco !== null && i.cotado !== null && i.notaPreco > i.cotado + 0.004;
+  return (
+    <li className={`${GRADE} min-h-[60px] border-t border-borda px-5 py-2.5`}>
+      <span className="min-w-0">
+        <span className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{i.nome}</span>
+        {avisos.map((a) => <span key={a.texto} className={`block text-[13.5px] ${a.ruim ? "font-semibold text-urgente-texto" : "text-texto-suave"}`}>{a.texto}</span>)}
+        {d.obs.trim() && <span className="block text-[13.5px] text-texto-suave">{d.obs}</span>}
+      </span>
+      <span className="col-start-1 text-[13.5px] text-texto-suave @[760px]:col-start-auto @[760px]:text-right"><span className="@[760px]:hidden">Pedido </span><span className="font-numero text-base font-semibold text-texto">{qtdBR(i.qtd)}</span> <span className="@[760px]:block">{i.unidade}</span></span>
+      <span className="col-start-2 row-start-1 @[760px]:col-start-auto @[760px]:row-start-auto"><input inputMode="decimal" aria-label={`Quanto chegou de ${i.nome}`} value={d.chegou} onChange={(e) => aoMudar({ chegou: e.target.value })} className={`campo w-full text-right font-numero ${diferente && i.qtd > 0 ? "!border-urgente-texto" : ""}`} /></span>
+      <span className="col-start-1 text-[13.5px] text-texto-suave @[760px]:col-start-auto @[760px]:text-right"><span className="@[760px]:hidden">Cotado </span><span className="font-numero text-base font-semibold text-texto">{i.cotado === null ? "sem preço" : moedaBR(i.cotado)}</span></span>
+      <span className="col-span-2 col-start-2 row-span-2 row-start-2 text-right text-[13.5px] text-texto-suave @[760px]:col-span-1 @[760px]:col-start-auto @[760px]:row-span-1 @[760px]:row-start-auto">
+        {comNota ? (
+          i.notaPreco === null ? "não está na nota" : <><span className="block @[760px]:hidden">Na nota</span><span className={`font-numero text-base font-semibold ${notaAcima ? "text-urgente-texto" : "text-texto"}`}>{moedaBR(i.notaPreco)}</span></>
+        ) : (
+          <label className="block"><span className="mb-1 block @[760px]:sr-only">Preço pago</span><input inputMode="decimal" aria-label={`Preço pago de ${i.nome}`} value={d.preco} onChange={(e) => aoMudar({ preco: e.target.value })} className="campo w-full text-right font-numero" /></label>
+        )}
+      </span>
+      <button type="button" aria-label={`Mais sobre ${i.nome}`} title="Observação, preço pago, tirar o item" onClick={aoAbrir} className="btn-icone col-start-3 row-start-1 @[760px]:col-start-auto @[760px]:row-start-auto"><Icone nome="mais" tamanho={18} /></button>
+    </li>
+  );
+}
 
-      {/* Divergências calculadas (pedido × equipe/painel × nota) */}
-      {divergencias.n > 0 && (
-        <div className={`mb-4 rounded-cartao border p-4 ${divergencias.gravidade === "grave" ? "border-urgente-texto/40 bg-urgente-fundo" : "border-aviso-texto/40 bg-aviso-fundo"}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-texto">
-              <Icone nome="alerta" tamanho={14} className="mr-1.5" /> {divergencias.n} divergência{divergencias.n === 1 ? "" : "s"}
-              {divergencias.valor_a_mais > 0 && <span className="ml-2 text-urgente-texto">· {moeda(divergencias.valor_a_mais)} cobrados a mais</span>}
-            </p>
-            {cobrar}
+function NotaDoFornecedor({ nota, sugeridas, total, hoje, abreNota, aoLigar }: { nota: NotaLigada | null; sugeridas: NotaSugerida[]; total: number; hoje: string; abreNota: boolean; aoLigar: (id: string | null) => Promise<void> }) {
+  const dif = nota ? Math.round((nota.valor - total) * 100) / 100 : 0;
+  return (
+    <section aria-labelledby="titulo-nota" className="cartao px-5 py-4">
+      <div className="flex items-center justify-between gap-3"><h2 id="titulo-nota" className={TITULO}>Nota do fornecedor</h2>{nota && <Etiqueta tom="ok">Ligada</Etiqueta>}</div>
+      {nota ? (
+        <>
+          <p className="mt-1 text-[15px] text-texto"><b>Nota {nota.numero ?? "sem número"}</b>{nota.emissao ? `, de ${diaCurto(nota.emissao, hoje)}` : ""}, {moedaBR(nota.valor)}.<br />{Math.abs(dif) < 0.01 ? <span className="text-ok-texto">Bate com o pedido.</span> : <span className={dif > 0 ? "text-urgente-texto" : "text-texto-suave"}>{moedaBR(Math.abs(dif))} {dif > 0 ? "acima" : "abaixo"} do pedido.</span>}</p>
+          {nota.semProduto > 0 && <p className="mt-1 text-[13.5px] text-texto-suave">{nota.semProduto === 1 ? "Um item da nota está" : `${nota.semProduto} itens da nota estão`} sem o produto escolhido: escolha na nota para comparar.</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {abreNota && <Link href={`/notas/${nota.id}`} className="btn-mini">Abrir a nota</Link>}
+            <BotaoAcao className="btn-mini" aoClicar={async () => { if (await confirmar("Desligar a nota deste pedido?", { detalhe: "As notas deste fornecedor voltam a aparecer aqui, para ligar a certa.", okTexto: "Desligar" })) await aoLigar(null); }}>Desligar</BotaoAcao>
           </div>
-          <ul className="mt-2 space-y-1 text-sm text-texto-suave">
-            {divergencias.itens.map((d, i) => (
-              <li key={i}>
-                <b>{d.produto}</b>: {ROTULO_DIVERGENCIA[d.tipo]}
-                {d.tipo === "qtd_recebida" || d.tipo === "faltou" ? ` — pedido ${fmtQ(d.pedido)}, recebido ${fmtQ(d.recebido)}` : ""}
-                {d.tipo === "veio_a_mais" ? ` — recebido ${fmtQ(d.recebido)}` : ""}
-                {d.tipo === "preco_nota_acima" || d.tipo === "preco_nota_abaixo" ? ` — cotado ${moeda(d.preco_cotado ?? 0)}, nota ${moeda(d.preco_nota ?? 0)}` : ""}
-                {d.tipo === "qtd_nota" ? ` — pedido ${fmtQ(d.pedido)}, nota ${fmtQ(d.nota)}` : ""}
-                {d.tipo === "cobrado_nao_recebido" ? ` — nota ${fmtQ(d.nota)}, recebido ${fmtQ(d.recebido)}` : ""}
-                {d.tipo === "nota_sem_pedido" ? ` — ${fmtQ(d.nota)} × ${d.preco_nota != null ? moeda(d.preco_nota) : "—"}` : ""}
-                {d.tipo === "unidade_diferente" ? ` — nota ${moeda(d.preco_nota ?? 0)} × ${fmtQ(d.nota)} vs cotado ${moeda(d.preco_cotado ?? 0)}: parece caixa de ${d.recebido}, ajuste o fator na nota` : ""}
-                {d.valor != null && d.valor !== 0 ? <span className={d.valor > 0 ? "ml-1 text-urgente-texto" : "ml-1 text-ok-texto"}>({d.valor > 0 ? "+" : ""}{moeda(d.valor)})</span> : null}
+        </>
+      ) : sugeridas.length === 0 ? (
+        <p className="mt-1 text-[15px] text-texto-suave">Nenhuma nota ligada. Quando a nota deste fornecedor entrar, ela aparece aqui.</p>
+      ) : (
+        <>
+          <p className="mt-1 text-[15px] text-texto-suave">Qual é a nota deste pedido?</p>
+          <ul className="mt-1">
+            {sugeridas.map((n) => (
+              <li key={n.id} className="flex items-center gap-3 border-t border-borda py-2.5 first:border-t-0">
+                <span className="min-w-0 flex-1 text-[14.5px] text-texto"><span className="block font-semibold">Nota {n.numero ?? "sem número"}{n.data_emissao ? `, de ${diaCurto(n.data_emissao, hoje)}` : ""}</span>{moedaBR(Number(n.valor))}{Math.abs(Number(n.valor) - total) < 0.011 && <span className="text-ok-texto">, bate com o pedido</span>}</span>
+                <BotaoAcao aria-label={`Ligar a nota ${n.numero ?? "sem número"}`} aoClicar={() => aoLigar(n.id)} className="btn-mini">Ligar</BotaoAcao>
               </li>
             ))}
           </ul>
-          {!divergencias.tem_conferencia && <p className="mt-2 text-xs text-texto-suave">Ainda sem contagem da equipe: as divergências de quantidade aparecem quando alguém confirmar o recebimento no app ou aqui.</p>}
-        </div>
+        </>
       )}
-
-      <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-        <table className="min-w-[720px] w-full text-sm">
-          <thead className="rotulo text-left">
-            <tr>
-              <th className="px-3 py-3">Produto</th>
-              <th className="px-3 py-3 text-right">Pedido</th>
-              <th className="px-3 py-3 text-right" title="O que a equipe contou no app ao receber">Equipe</th>
-              <th className="px-3 py-3 text-right">Recebido</th>
-              <th className="px-3 py-3 text-right">R$ cotado</th>
-              <th className="px-3 py-3 text-right">R$ nota</th>
-              <th className="px-3 py-3 text-right" title="Da nota fiscal ligada: quantidade (já convertida) e preço por unidade">Na nota</th>
-              <th className="px-3 py-3">Obs.</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-borda">
-            {itens.map((i) => {
-              const e = estadoDe(estado, i);
-              const divQtd = numeroBR(e.qtd_recebida) !== i.qtd;
-              const divPreco =
-                e.preco_recebido !== "" &&
-                dinheiroOuZero(e.preco_recebido) !== (i.preco_unit ?? 0);
-              const set = (campo: keyof Estado, v: string) =>
-                setEstado((s) => ({ ...s, [i.id]: { ...estadoDe(s, i), [campo]: v } }));
-              return (
-                <tr key={i.id} className="">
-                  <td className="px-3 py-2 font-medium text-texto">
-                    {i.nome}
-                    <span className="ml-1 text-xs text-texto-fraco">
-                      {i.unidade}
-                    </span>
-                    {i.qtd === 0 && (
-                      <span className="ml-1 rounded bg-info-fundo px-1 py-0.5 text-mini font-medium text-info-texto">
-                        veio a mais
-                      </span>
-                    )}
-                    <button aria-label="Fechar"
-                      onClick={() => remover(i.id)}
-                      disabled={salvando}
-                      className="btn-icone btn-perigo ml-2"
-                      title="Tirar o item da conferência"
-                    >
-                      ✕
-                    </button>
-                  </td>
-                  <td className="px-3 py-2 text-right text-texto-suave">{i.qtd}</td>
-                  <td className={`px-3 py-2 text-right ${i.qtd_conf_colab != null && i.qtd_conf_colab !== i.qtd ? "font-semibold text-aviso-texto" : "text-texto-suave"}`}>
-                    {i.qtd_conf_colab != null ? fmtQ(i.qtd_conf_colab) : <span className="text-texto-fraco">—</span>}
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    <input
-                      inputMode="decimal"
-                      value={e.qtd_recebida}
-                      onChange={(ev) => set("qtd_recebida", ev.target.value)}
-                      className={`${numInput}  ${
-                        divQtd ? "border-aviso-texto/40 text-aviso-texto" : ""
-                      }`}
-                    />
-                  </td>
-                  <td className="px-3 py-2 text-right text-texto-suave">
-                    {i.preco_unit != null ? moeda(i.preco_unit) : "—"}
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    <input
-                      inputMode="decimal"
-                      placeholder="—"
-                      value={e.preco_recebido}
-                      onChange={(ev) => set("preco_recebido", ev.target.value)}
-                      className={`${numInput}  ${
-                        divPreco ? "border-aviso-texto/40 text-aviso-texto" : ""
-                      }`}
-                    />
-                  </td>
-                  <td className="px-3 py-2 text-right text-xs">
-                    {i.nota_qtd != null ? (
-                      <>
-                        <span className={i.nota_qtd !== i.qtd ? "font-semibold text-aviso-texto" : "text-texto-suave"}>{fmtQ(i.nota_qtd)}</span>
-                        <span className="text-texto-fraco"> · </span>
-                        <span className={i.nota_preco != null && i.preco_unit != null && i.nota_preco > i.preco_unit + 0.004 ? "font-semibold text-urgente-texto" : "text-texto-suave"}>{i.nota_preco != null ? moeda(i.nota_preco) : "—"}</span>
-                      </>
-                    ) : nota ? <span className="text-texto-fraco" title="Produto não encontrado na nota (ou item da nota sem vínculo)">não está na nota</span> : <span className="text-texto-fraco">—</span>}
-                  </td>
-                  <td className="px-3 py-2">
-                    <input aria-label="ok / faltou / avariado"
-                      value={e.obs}
-                      onChange={(ev) => set("obs", ev.target.value)}
-                      placeholder="ok / faltou / avariado"
-                      className="w-full rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500"
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr className="border-t-2 border-borda bg-superficie-suave font-semibold">
-              <td className="px-3 py-3 text-texto-suave">
-                Totais
-              </td>
-              <td colSpan={3} className="px-3 py-3 text-right text-texto-suave">
-                pedido {moeda(totais.pedido)}
-              </td>
-              <td colSpan={4} className="px-3 py-3 text-right text-texto">
-                recebido {moeda(totais.recebido)}
-                {totais.recebido !== totais.pedido && (
-                  <span className="ml-2 text-aviso-texto">
-                    (dif {moeda(totais.recebido - totais.pedido)})
-                  </span>
-                )}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-
-      {/* Adicionar item que veio a mais */}
-      <div className="mt-3 flex flex-wrap items-end gap-2 rounded-cartao border border-dashed border-info-texto/40 bg-info-fundo/40 p-3">
-        <div className="min-w-56 flex-1">
-          <label className="mb-1 block text-xs text-texto-suave">
-            Adicionar item que veio a mais (não estava no pedido)
-          </label>
-          <Combobox
-            options={produtos.map((p) => ({ value: p.id, label: p.nome }))}
-            value={addProd}
-            onChange={setAddProd}
-            placeholder="Buscar produto..."
-            className="campo w-full"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Qtd recebida</label>
-          <input
-            inputMode="decimal"
-            value={addQtd}
-            onChange={(e) => setAddQtd(e.target.value)}
-            placeholder="0"
-            className={numInput}
-          />
-        </div>
-        <button
-          onClick={adicionar}
-          disabled={salvando || !addProd || numeroBR(addQtd) <= 0}
-          className="btn-secundario"
-        >
-          + Adicionar
-        </button>
-      </div>
-
-      <label className="mt-4 block text-sm text-texto-suave">
-        Observações gerais
-        <textarea
-          rows={2}
-          value={obsGeral}
-          onChange={(e) => setObsGeral(e.target.value)}
-          className="campo mt-1 w-full"
-        />
-      </label>
-    </div>
+    </section>
   );
 }
