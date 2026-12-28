@@ -84,7 +84,7 @@ Abre em Colaboradores: clique na linha da pessoa e em "Abrir a ficha". Guarda os
 
 ## Cadastros (/colaboradores/cadastros)
 
-Listas usadas na ficha: **Departamentos**, **Cargos** e **Motivos de demissão**. Digite em "Novo…" e "Adicionar"; clique no nome para renomear; "apagar" tira das listas (o histórico continua).
+Listas usadas na ficha: **Departamentos**, **Cargos** e **Motivos de demissão**. Escreva em "Novo nome" e clique em "Adicionar" (ou Enter). Cada linha mostra quantas pessoas usam o nome; o lápis renomeia e a lixeira tira da lista (o histórico continua).
 
 ---
 
@@ -173,71 +173,77 @@ A tela tem quatro números no alto (Falta pagar, Já lançado, Total da semana e
 **Prêmio assiduidade** de quem bate ponto e **Atestados**. A pessoa ganha o prêmio no mês sem falta, sem folga pedida, sem atestado e com atraso somado dentro da tolerância. O prêmio é pago a cada 3 meses, no acerto da Semana e 10%.
 
 ### Como fazer
-- **Ver o mês**: setas "←" / "→"; cada pessoa aparece como "ganhou", "perdeu" ou "até agora ok".
-- **Pagar o trimestre**: clique em "Lançar no acerto da semana" e confirme. O prêmio entra como extra de cada pessoa na Semana e 10%. Quem já recebeu não recebe de novo.
-- **Registrar atestado**: escolha a "Pessoa", "De", "Até", "Motivo (opcional)" e clique em "Registrar".
-- **Regras**: "Prêmio ligado", "R$ por mês", tolerâncias, "Mês começa no dia", "Conta desde" e o horário do turno do dia. "Salvar regras".
+- **Ver o mês**: as setas ao lado do nome do mês. Cada pessoa aparece como "Ganhou", "Perdeu" (com o motivo) ou "Até agora ok", com os três meses do trimestre e quanto tem a receber.
+- **Ver o detalhe**: clique na pessoa. Abre ao lado os atrasos dia a dia, faltas, folgas, atestados e o botão "Ver o ponto".
+- **Pagar o trimestre**: no cartão escuro, clique em "Lançar no acerto da semana" e confirme. O prêmio entra como extra de cada pessoa na Semana e 10%. Quem já recebeu não recebe de novo. O botão só acende depois que o trimestre acaba.
+- **Registrar atestado**: botão "Registrar atestado" no alto; escolha a pessoa, "De", "Até" e o motivo. A lixeira na lista de atestados exclui.
+- **Regras**: botão "Regras" no alto: "Prêmio ligado", valor por mês, tolerâncias, "O mês começa no dia", "Contar desde" e o horário do dia. Depois "Salvar regras".
 
 ### Regras e avisos
-- "O trimestre ainda não acabou." — só dá para lançar depois do fim do trimestre.
-- "Ninguém a receber (ou já foi lançado)."
+- "O trimestre ainda não acabou.": só dá para lançar depois do fim do trimestre.
+- "Ninguém a receber.": ninguém ganhou, ou já foi lançado.
 - Só aparece quem está marcado "Bate ponto no relógio" em Colaboradores.
 
 ---
 
-## Relatórios de ponto (/colaboradores/ponto)
+## Ponto (/colaboradores/ponto)
 
 ### Para que serve
 Mostra as batidas do relógio de ponto de quem bate ponto, compara com o horário previsto de cada pessoa, permite corrigir e fechar o mês. Cada pessoa confere e assina o mês fechado no app da equipe ("Meu ponto").
 
-Abas: **Espelho**, **Horas e extras**, **Atrasos e faltas** e **Ponto diário**. No topo: "Relatórios e contador", "Horários", "Justificativas e inconsistências" e "Importar".
+A aba **Resumo** é uma lista com todas as pessoas no mês da folha (21 a 20): dias, horas normais, falta e atraso, extra, quantos dias têm problema e a situação do mês. Clicar na pessoa abre os dias dela.
 
 ### Como fazer
-**Escolher o período**: preencha "Início" e "Fim" e clique em "Buscar", ou use os atalhos "ciclo da folha (21 a 20)" e "mês fechado".
+**Escolher o mês**: as setas ao lado das datas. Para um período diferente de 21 a 20: "Mais", "Escolher outras datas".
 
-**Ver e corrigir o espelho de uma pessoa**
-1. Na aba "Espelho", escolha a pessoa e clique em "ver" (ou use "←" / "→").
-2. "Mostrar apenas inconsistências" filtra os dias com problema.
-3. Em um dia, clique em "Ajustar":
-   - "justificar": escolha o "Tipo de justificativa", quanto abona (hh:mm, ex.: 01:30) ou quanto soma/tira, o motivo e, se tiver, o arquivo (foto ou PDF). Clique em "Salvar".
-   - "+ batida": informe a "Hora da batida" e o "Por quê (ex.: esqueceu de bater)" e clique em "Incluir". Saída depois da meia-noite: ponha a hora (ex.: 00:40), conta naquele dia.
-4. Clicando numa batida: "Desconsiderar marcação", "Considerar de novo" ou "Deslocar..." (coluna ou dia).
-5. "Imprimir" imprime o espelho.
+**Achar o que precisa de atenção**: filtros "Com problema", "Falta fechar" e "Falta assinar" (os dois últimos quando o mês já acabou).
+
+**Corrigir o ponto de uma pessoa**
+1. Clique na pessoa. Os dias aparecem por semana. "Só problemas" mostra só os dias que precisam de atenção. As setas ao lado do nome passam para a próxima pessoa.
+2. Batida esquecida: clique em "+ saída" (ou "+ entrada") no dia, ou no lápis. Escreva a hora e o porquê e clique em "Incluir". Saída depois da meia-noite: ponha a hora (ex.: 00:40), conta naquele dia. A batida incluída à mão aparece com *.
+3. Justificar o dia: clique no lápis e em "Justificar o dia". Escolha o tipo, quanto abona ou soma/tira (hh:mm, ex.: 01:30), as datas, o motivo e, se tiver, a foto ou PDF. Clique em "Justificar".
+4. Batida errada: clique na hora dela. Dá para "Desconsiderar esta batida" (fica riscada; "Considerar de novo" volta), "Contar como saída/entrada" ou passar para o dia anterior ou o próximo dia.
+5. "Imprimir" imprime o espelho da pessoa.
 
 **Fechar o mês**
-1. No quadro "Fechamento e assinaturas", confira o espelho de cada um.
-2. Clique em "fechar" na pessoa ou em "Fechar o mês de todos (N)".
-3. Fechado, ninguém mexe nas batidas nem nas justificativas, e o mês vai para o app da pessoa assinar.
-4. Para corrigir depois: "reabrir", corrija e feche de novo; a pessoa assina de novo.
+1. Confira as pessoas com problema.
+2. Clique em "Fechar o mês" na página da pessoa, ou em "Fechar o mês (N)" na lista para fechar todos os que faltam.
+3. Fechado, ninguém mexe nas batidas nem nas justificativas (aparece um cadeado), e o mês vai para o app da pessoa assinar.
+4. Para corrigir depois: abra a pessoa, "Reabrir o mês", corrija e feche de novo; a pessoa assina de novo.
 
-Situações: "Conferir e fechar", "Mês aberto", "Não respondeu", "Assinou", "Não concorda", "Mudou depois da resposta".
+Situações do mês: "Conferir e fechar", "Mês aberto", "Esperando assinar", "Assinou", "Não concorda", "Mudou depois da resposta".
 
-**Importar batidas**: em "Arquivo AFD do RHiD", escolha o arquivo e clique em "Importar".
+**Importar batidas**: "Mais", "Importar arquivo do relógio"; escolha o arquivo AFD (.txt) e clique em "Importar".
 
-**Batidas sem colaborador**: aparecem batidas de CPF que não está em nenhum cadastro. Escolha em "— de quem é? —" a pessoa certa; as batidas viram presença.
+**Batidas sem colaborador**: a faixa amarela "pessoa do relógio não está no cadastro" aparece quando há batidas de um CPF que não está em nenhum cadastro. Clique em "Dizer quem é", escolha a pessoa e clique em "Ligar"; as batidas viram presença.
+
+### Onde ver cada conta
+- Horas previstas, extras separadas por dia útil, sábado, domingo e feriado, noturno, minutos de atraso e faltas: nos quadros no alto da página da pessoa. De todos juntos: Relatórios, "Fechamento pro contador".
+- "Perde o DSR" na semana = teve falta sem justificativa naquela semana.
+- O saldo do período fica na última linha da página da pessoa.
 
 ### Regras e avisos
-- "Esse mês já foi fechado. Reabra o mês (Equipe → Ponto → aba Resumo, Fechamento) pra mexer."
+- "Esse mês já foi fechado. Para mexer, reabra o mês: Equipe, Ponto, clique na pessoa e em Reabrir o mês."
 - Importar: arquivo AFD (.txt) de até 5 MB, no formato da Portaria 671; se for grande, exporte um período menor.
 - "Esse número já é de [pessoa]." / "[pessoa] já tem outro CPF no cadastro." ao ligar CPF.
-- Extra = tempo além do horário previsto; dia fora da escala conta todo como extra. "perde DSR" = falta sem justificativa na semana.
+- Extra = tempo além do horário previsto; dia fora da escala conta todo como extra.
 
 ---
 
-## Ponto diário (/colaboradores/ponto/diario)
+## Ponto do dia (/colaboradores/ponto/diario)
 
-Todos que bateram ponto num dia, com horas, faltas, extras e inconsistências. "‹" / "›" troca o dia; "Todos" ou "Só inconsistências". Ajusta direto daqui, como no espelho.
+Aba **Diário** do Ponto: todos que bateram ponto num dia, com horas normais, falta, extra e a situação. As setas trocam o dia, ou escolha a data. "Só problemas" mostra quem precisa de atenção, e dá para filtrar por departamento. Corrige direto daqui, igual à página da pessoa; clicar no nome abre o mês dela.
 
 ---
 
 ## Relatórios do ponto (/colaboradores/ponto/relatorios)
 
-Acessa por "Relatórios e contador". Escolha o "Relatório", o "Início" e o "Fim" e clique em "Buscar". O período padrão é o último mês da folha (21 a 20).
+Aba **Relatórios** do Ponto. Escolha o relatório, o "De" e o "Até" e clique em "Ver". O período padrão é o último mês da folha (21 a 20).
 - **Fechamento pro contador**: dias, horas, faltas, extras, noturno, DSR perdido. Botões "Imprimir os espelhos de todos", "Baixar planilha" e "Imprimir".
 - **Alterações de ponto**: tudo mexido à mão, com quem fez e quando.
 - **Absenteísmo**, **Afastamentos** (atestados, férias, licenças) e **Admissões e desligamentos** (com turnover).
 
-**Espelhos de ponto** (/colaboradores/ponto/espelhos): todos os espelhos para imprimir; escolha "Salvar como PDF" para mandar ao contador. Ajustar é no espelho.
+**Espelhos de ponto** (/colaboradores/ponto/espelhos): todos os espelhos para imprimir; escolha "Salvar como PDF" para mandar ao contador. Corrigir é na página da pessoa, na aba Resumo.
 
 ---
 
@@ -247,14 +253,14 @@ Acessa por "Relatórios e contador". Escolha o "Relatório", o "Início" e o "Fi
 Cadastra os horários de trabalho (o previsto de cada dia) usados no ponto.
 
 ### Como fazer
-1. Clique em "+ Novo horário" (ou no nome de um existente). Filtro "Ativos" / "Todos".
+1. Clique em "Novo horário" (ou no nome de um existente). Filtro "Ativos" / "Todos".
 2. Dê o "Nome" e preencha para cada dia "Entrada 1", "Saída 1", "Entrada 2", "Saída 2". Dia sem horário = folga. Saída menor que a entrada passa da meia-noite.
 3. Por dia: "Almoço livre", "Compensado" (quem vem faz extra) ou "Neutro" (nada conta). Ajuste "Tolerâncias" e "Horário noturno".
-4. "Salvar" (há também "Copiar horário" e "Apagar").
+4. "Salvar" (há também "Copiar horário" e "Excluir").
 5. Em "Funcionários neste horário": escolha a pessoa, a data em "A partir de" e clique em "Colocar".
 
 ### Regras e avisos
-- Apagar um horário que alguém já usou só deixa ele inativo.
+- Excluir um horário que alguém já usou só deixa ele inativo.
 - Ao colocar alguém, o horário anterior vale até o dia antes; os dias anteriores não mudam.
 - Só aparece quem está marcado "Bate ponto no relógio".
 
@@ -266,7 +272,7 @@ Cadastra os horários de trabalho (o previsto de cada dia) usados no ponto.
 Marca o dia de folga da semana de cada pessoa que bate ponto (escala 5x2), quatro semanas por vez.
 
 ### Como fazer
-1. Escolha a semana: "‹" / "›" anda de quatro em quatro semanas, ou escolha a data e clique em "Ver". "Esta semana" volta para hoje.
+1. Escolha a semana: as setas andam de quatro em quatro semanas, ou escolha a data e clique em "Ver". "Esta semana" volta para hoje.
 2. Na linha da pessoa, toque no dia (ele mostra a hora de entrada): vira "Folga". Toque de novo para tirar.
 3. "falta folga" no fim da linha = a pessoa está com mais de 5 dias de trabalho naquela semana.
 
@@ -275,15 +281,15 @@ Marca o dia de folga da semana de cada pessoa que bate ponto (escala 5x2), quatr
 - É diferente da folga PEDIDA no app (tela Folgas), que tira o prêmio do mês.
 - Férias e atestado aparecem no dia e não dá para marcar folga em cima. Feriado aparece como "Feriado" e dá para marcar folga, porque a casa pode abrir.
 - Só aparece quem está marcado "Bate ponto no relógio". "sem horário" = coloque a pessoa num horário em Horários.
-- Mês fechado não muda: reabra o mês em Ponto (Fechamento).
+- Mês fechado não muda: reabra o mês no Ponto, na página da pessoa.
 - Não passa para o RHiD: lá a folga é marcada à parte.
 
 ---
 
-## Justificativas e inconsistências (/colaboradores/ponto/regras)
+## Justificativas e problemas (/colaboradores/ponto/regras)
 
-- **Tipos de justificativa**: aparecem no "justificar" do espelho. Cada tipo faz uma coisa: "Abona o dia inteiro", "Abona horas de falta" ou "Soma ou tira horas". "Tira o prêmio" = perde o prêmio assiduidade do mês. Digite em "Novo tipo (ex.: Doação de sangue)" e clique em "Adicionar".
-- **Tipos de inconsistência**: o que marca um dia como "tem problema". Marque "ativa", ajuste "A partir de (min)" e "Salvar regras".
+- **Tipos de justificativa**: aparecem em "Justificar o dia", no Ponto. Cada tipo faz uma coisa: "Abona o dia inteiro", "Abona horas de falta" ou "Soma ou tira horas". A chave "Tira o prêmio" = perde o prêmio assiduidade do mês. Para criar, escreva em "Novo tipo (ex.: Doação de sangue)" e clique em "Adicionar". "Desativar" tira da escolha.
+- **O que conta como problema**: as regras que fazem um dia aparecer em "Com problema" e "Só problemas". Ligue a chave "Ativa", ajuste "a partir de" (minutos) e clique em "Salvar regras".
 
 ---
 
@@ -292,28 +298,30 @@ Marca o dia de folga da semana de cada pessoa que bate ponto (escala 5x2), quatr
 ### Para que serve
 Decide os pedidos de folga que a equipe faz pelo app ("Minhas folgas"), mostra o calendário de quem está de folga e define quantas pessoas de cada grupo podem folgar por dia. O cadastro da equipe e a escala ficam em Colaboradores.
 
-### Como fazer
-**Responder pedidos** (aba "Pedidos")
-1. Cada pedido mostra pessoa, grupo, data, turno, motivo e quantas já estão aprovadas no grupo.
-2. Clique em "Aprovar" (ou "Aprovar mesmo assim" quando passa do limite).
-3. Para negar: "Negar", escreva o motivo (a pessoa vai ler) e "Confirmar negativa".
-4. Em "Negados recentes", "reabrir" volta o pedido.
+Tudo fica numa tela só: à esquerda "Esperando resposta", à direita o calendário "Quem está de folga". Os botões "Limites" e "Lançar folga" ficam no alto.
 
-**Lançar folga direto** (a pessoa pediu pessoalmente ou no WhatsApp)
-1. Abra "Lançar folga direto", escolha a pessoa, a data, "Dia inteiro" ou o turno, e o motivo.
+### Como fazer
+**Responder pedidos**
+1. Cada pedido mostra pessoa, data, grupo, motivo, há quantos dias foi pedido e quantas vagas do grupo já estão usadas.
+2. Clique em "Aprovar" (ou "Aprovar mesmo assim" quando passa do limite).
+3. Para negar: "Negar", escreva o motivo (a pessoa vai ler no app) e confirme em "Negar".
+4. Em "Negados recentes", "Reabrir" volta o pedido.
+
+**Lançar folga** (a pessoa pediu pessoalmente ou no WhatsApp)
+1. Clique em "Lançar folga", escolha a pessoa, o dia, "Dia inteiro" ou o turno (para quem tem dois), e o motivo.
 2. Clique em "Lançar folga aprovada". Entra já aprovada.
 
-**Calendário** (aba "Calendário")
-- Mostra os dias com cor: verde livre, amarelo com 1 vaga, vermelho cheio. Só aparecem os grupos com 1 vaga ou menos.
-- Toque no dia para ver quem está de folga, mudar o limite daquele dia ("−" / "+"), excluir uma folga ou travar a data.
-- "Travar data": escreva o motivo (ex.: evento) e clique. "Destravar" libera. Travar só impede o pedido pelo app; a gestão continua podendo lançar folga direto.
+**Calendário**
+- Cada dia mostra o nome de quem está de folga, com a cor do grupo; "?" = esperando resposta. "Salão cheio" ou "1 vaga" avisa quando está no limite. No celular aparecem bolinhas no lugar dos nomes.
+- Toque no dia para ver quem está de folga, mudar as vagas daquele dia (botões de menos e mais; "Voltar ao limite padrão" desfaz), excluir uma folga ou travar a data. A conta de vagas do dia soma também os pedidos esperando resposta.
+- "Travar a data": escreva o motivo (ex.: evento) e clique em "Travar". "Destravar" libera. Travar só impede o pedido pelo app; a gestão continua podendo lançar.
 
-**Limites padrão** (aba "Limites padrão"): quantas pessoas de cada grupo podem folgar em cada dia da semana. Clique em "Salvar limites padrão". Em branco = o grupo não trabalha nesse dia; Zero = trabalha, mas sem vaga (a pessoa vê "Sem vaga" e ainda pode pedir).
+**Limites**: quantas pessoas de cada grupo podem folgar em cada dia da semana. Clique em "Salvar limites". Em branco = o grupo não trabalha nesse dia; Zero = trabalha, mas sem vaga (a pessoa vê "Sem vaga" e ainda pode pedir).
 
 ### Regras e avisos
-- "aprovar aqui passa do limite" — o grupo já está cheio no dia.
-- "A casa fica sem nenhum gerente nesse dia" — aviso quando quem pede é da gerência.
-- "Fora do prazo de 15 dias" — o pedido foi feito com menos de 15 dias de antecedência.
+- "Passa do limite": o grupo já está cheio no dia.
+- "Sem gerente na casa": a casa ficaria sem nenhum gerente nesse dia.
+- "Fora do prazo de 15 dias": o pedido foi feito com menos de 15 dias de antecedência.
 - "Essa pessoa já tem folga nesse dia/turno."
 
 ---
