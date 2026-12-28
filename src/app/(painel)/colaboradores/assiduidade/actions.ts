@@ -37,10 +37,14 @@ export async function salvarConfigAssiduidade(fd: FormData) {
     saidas,
     atualizado_em: new Date().toISOString(),
   };
-  const { data: atual } = await supabase.from("assiduidade_config").select("empresa_id").maybeSingle();
-  if (atual) await supabase.from("assiduidade_config").update(row).eq("empresa_id", (atual as { empresa_id: string }).empresa_id);
-  else await supabase.from("assiduidade_config").insert(row);
+  const { data: atual, error: eLer } = await supabase.from("assiduidade_config").select("empresa_id").maybeSingle();
+  if (eLer) return { ok: false as const, mensagem: explicarErro(eLer) };
+  const { error } = atual
+    ? await supabase.from("assiduidade_config").update(row).eq("empresa_id", (atual as { empresa_id: string }).empresa_id)
+    : await supabase.from("assiduidade_config").insert(row);
+  if (error) return { ok: false as const, mensagem: explicarErro(error) };
   revalidatePath("/colaboradores/assiduidade");
+  return { ok: true as const };
 }
 
 export async function salvarAtestado(fd: FormData) {
@@ -59,8 +63,10 @@ export async function salvarAtestado(fd: FormData) {
 export async function apagarAtestado(id: string) {
   await exigirAcesso("/colaboradores");
   const supabase = await createClient();
-  await supabase.from("atestados").delete().eq("id", id);
+  const { error } = await supabase.from("atestados").delete().eq("id", id);
+  if (error) return { ok: false as const, erro: explicarErro(error) };
   revalidatePath("/colaboradores/assiduidade");
+  return { ok: true as const };
 }
 
 // Fecha o trimestre: soma os meses ganhos de cada um e põe como extra no
