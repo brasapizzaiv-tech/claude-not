@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { avisar, confirmar } from "@/components/dialogo";
 import { gravar } from "@/components/gravar";
-import { diferencaDoPedido, resumoDaDiferenca, type EscolhaPedido } from "@/lib/comparar-tela";
+import { diferencaDoPedido, nomeDaMarca, ofertaInicial, resumoDaDiferenca, type EscolhaPedido } from "@/lib/comparar-tela";
 import { adiantarPedidoFornecedor, gerarPedidos, salvarComparacao, type EstadoComparacao } from "../../actions";
 
 export type FornecedorCol = {
@@ -133,14 +133,18 @@ export function useComparacao({ cotacaoId, produtos, fornecedores, exclusivos, u
   });
   // Oferta escolhida por produto: "main" (marca principal) ou id da oferta extra.
   const ofertaKey = `cmp_of_${cotacaoId}`;
+  // Item em que ninguém tocou: a mais barata do fornecedor que veio escolhido.
   const [oferta, setOferta] = useState<Record<string, string>>(() => {
-    if (estadoSalvo) return estadoSalvo.of ?? {};
-    if (typeof window === "undefined") return {};
-    try {
-      return JSON.parse(localStorage.getItem(ofertaKey) || "{}");
-    } catch {
-      return {};
+    let salvo: Record<string, string> = estadoSalvo?.of ?? {};
+    if (!estadoSalvo && typeof window !== "undefined") {
+      try {
+        salvo = JSON.parse(localStorage.getItem(ofertaKey) || "{}");
+      } catch {}
     }
+    return Object.fromEntries(produtos.filter((p) => escolha[p.produto_id]).map((p) => {
+      const pid = p.produto_id, fid = escolha[pid];
+      return [pid, ofertaInicial(p.precos[fid], salvo[pid], pedidoAtual[fid]?.itens[pid], travada)];
+    }));
   });
   function escolherOferta(produtoId: string, fornId: string, ofId: string) {
     const jaEsse =
@@ -227,7 +231,8 @@ export function useComparacao({ cotacaoId, produtos, fornecedores, exclusivos, u
     } catch {}
     if (!jaDiv) {
       const fid = escolha[pid];
-      if (fid) setDivQty(pid, fid, qtds[pid] ?? 0);
+      // Dividindo vale a marca principal: quem só mandou preço de outra marca não entra.
+      if (fid && produtos.find((p) => p.produto_id === pid)?.precos[fid]?.preco != null) setDivQty(pid, fid, qtds[pid] ?? 0);
     }
   }
 
@@ -289,7 +294,7 @@ export function useComparacao({ cotacaoId, produtos, fornecedores, exclusivos, u
         const ofId = oferta[p.produto_id];
         if (ofId && ofId !== "main") {
           const ex = cel.extras.find((e) => e.id === ofId);
-          if (ex) return { preco: ex.preco, marca: ex.marca };
+          if (ex) return { preco: ex.preco, marca: nomeDaMarca(ex.marca) };
         }
       }
       return { preco: cel.preco, marca: null };
@@ -336,7 +341,7 @@ export function useComparacao({ cotacaoId, produtos, fornecedores, exclusivos, u
     const donos = new Set([...fornecedores.map((f) => f.id), ...exclusivos.map((e) => e.fornecedorId)]);
     const r = await gravar(async () => {
       const x = await gerarPedidos(cotacaoId, [...donos].flatMap(escolhasDoForn));
-      return x.ok ? { ok: true as const } : { ok: false as const, mensagem: "Os pedidos desta cotação já foram gerados em outro aparelho. Atualize a página." };
+      return x.ok ? x : { ok: false as const, mensagem: "erro" in x ? x.erro : "Os pedidos desta cotação já foram gerados em outro aparelho. Atualize a página." };
     });
     if (r) router.push(`/cotacoes/${cotacaoId}/pedidos`);
   }
@@ -353,7 +358,7 @@ export function useComparacao({ cotacaoId, produtos, fornecedores, exclusivos, u
       const x = await adiantarPedidoFornecedor(cotacaoId, fid, itens);
       if (x.ok) return { ok: true as const, apagado: x.apagado };
       if ("jaGerado" in x) return { ok: true as const, apagado: false };
-      return { ok: false as const, mensagem: "chegou" in x ? `O pedido de ${nome} já chegou ou foi conferido. Não muda mais por aqui.` : "travada" in x ? "Os pedidos desta cotação já foram gerados. Atualize a página." : "Nenhum item escolhido deste fornecedor." };
+      return { ok: false as const, mensagem: "erro" in x ? x.erro : "chegou" in x ? `O pedido de ${nome} já chegou ou foi conferido. Não muda mais por aqui.` : "travada" in x ? "Os pedidos desta cotação já foram gerados. Atualize a página." : "Nenhum item escolhido deste fornecedor." };
     });
     if (!r) return;
     setGerados((s) => { const n = new Set(s); if (r.apagado) n.delete(fid); else n.add(fid); return n; });

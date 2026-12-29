@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { buscarPorLotes, buscarTodas } from "@/lib/supabase/todas";
+import { buscarPorLotesOuErro, buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { ativosPorProduto, fornecedorUnico } from "@/lib/fornecedor-unico";
 import type { Cotacao } from "@/lib/types";
 import type { EstadoComparacao } from "../../actions";
@@ -25,12 +25,13 @@ export default async function CompararPage({
     .from("cotacoes")
     .select("*")
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle()
+    .then(conferir);
   if (!cotData) notFound();
   const cotacao = cotData as Cotacao;
   const travada = !!(cotData as { pedidos_gerados_em?: string | null }).pedidos_gerados_em;
   // O que já foi escolhido nesta tela (em qualquer PC), salvo no sistema.
-  const { data: cmp } = await supabase.from("cotacao_comparacao").select("estado").eq("cotacao_id", id).maybeSingle();
+  const { data: cmp } = await supabase.from("cotacao_comparacao").select("estado").eq("cotacao_id", id).maybeSingle().then(conferir);
   const estadoSalvo = ((cmp as { estado?: EstadoComparacao } | null)?.estado ?? null) as EstadoComparacao | null;
 
   // Fornecedores que já tiveram pedido adiantado nesta cotação, com o que está
@@ -38,7 +39,8 @@ export default async function CompararPage({
   const { data: pedidosExist } = await supabase
     .from("pedidos")
     .select("fornecedor_id, status, conferido_em, conf_colab_em, pedido_itens(produto_id, qtd, preco_unit, marca, produtos(nome))")
-    .eq("cotacao_id", id);
+    .eq("cotacao_id", id)
+    .then(conferir);
   const fornecedoresComPedido = [
     ...new Set((pedidosExist ?? []).map((p) => p.fornecedor_id as string)),
   ];
@@ -67,17 +69,20 @@ export default async function CompararPage({
         .from("cotacao_itens")
         .select("produto_id, qtd, produtos(nome, unidade, tem_st, tamanhos, categorias(nome))")
         .eq("cotacao_id", id)
-        .gt("qtd", 0),
+        .gt("qtd", 0)
+        .then(conferir),
       supabase
         .from("cotacao_fornecedores")
         .select(
           "fornecedor_id, status, respondido_em, prazo_entrega, pedido_minimo, condicao_pagamento, observacao, promocao_texto, promocao_foto, fornecedores(nome, whatsapp)",
         )
-        .eq("cotacao_id", id),
+        .eq("cotacao_id", id)
+        .then(conferir),
       supabase
         .from("cotacao_precos")
         .select("fornecedor_id, produto_id, preco_unit, disponivel, foto_url, embalagem, tamanho_embalagem, observacao, st_inclusa, st_pct")
-        .eq("cotacao_id", id),
+        .eq("cotacao_id", id)
+        .then(conferir),
     ]);
 
   // Quais produtos têm ST (para calcular o custo real com a ST).
@@ -120,7 +125,8 @@ export default async function CompararPage({
   const { data: extrasData } = await supabase
     .from("cotacao_ofertas_extra")
     .select("id, fornecedor_id, produto_id, marca, preco_unit, tamanho_embalagem, observacao, st_inclusa, st_pct")
-    .eq("cotacao_id", id);
+    .eq("cotacao_id", id)
+    .then(conferir);
   const extrasMap = new Map<string, Cel["extras"]>();
   for (const e of (extrasData ?? []) as Record<string, unknown>[]) {
     const key = `${e.fornecedor_id}_${e.produto_id}`;
@@ -226,7 +232,7 @@ export default async function CompararPage({
   const nomeForn = new Map<string, string>(fornecedores.map((f) => [f.id, f.nome]));
   if (produtoIds.length) {
     // Em páginas: cotação grande passa de 1000 vínculos (o banco corta em 1000).
-    const vinc = await buscarTodas<{ fornecedor_id: string; produto_id: string }>((de, ate) =>
+    const vinc = await buscarTodasOuErro<{ fornecedor_id: string; produto_id: string }>((de, ate) =>
       supabase
         .from("fornecedor_produto")
         .select("fornecedor_id, produto_id")
@@ -254,7 +260,7 @@ export default async function CompararPage({
     const todosForn = [...new Set(vinc.map((v) => v.fornecedor_id))];
     const inativos = new Set(
       todosForn.length
-        ? (await buscarPorLotes<{ id: string }>(todosForn, (lote) => supabase.from("fornecedores").select("id").in("id", lote).eq("ativo", false))).map((f) => f.id)
+        ? (await buscarPorLotesOuErro<{ id: string }>(todosForn, (lote) => supabase.from("fornecedores").select("id").in("id", lote).eq("ativo", false))).map((f) => f.id)
         : [],
     );
     supsPorProduto = ativosPorProduto(vinc, inativos);

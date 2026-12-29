@@ -21,6 +21,22 @@ const embUtil = (e: string | null) => (e && !/^(unidade|un|und|unid)\.?$/i.test(
 export const detalheDoPreco = (c: Pick<Cel, "temSt" | "preco" | "precoBruto" | "tam" | "obs"> & { emb?: string | null }) =>
   [c.temSt ? (c.precoBruto != null && c.preco != null && Math.abs(c.preco - c.precoBruto) > 0.001 ? `com ST, sem ela ${moedaBR(c.precoBruto)}` : "ST inclusa") : null, embUtil(c.emb ?? null), c.tam, c.obs].filter(Boolean).join(", ");
 
+/** Como a oferta de outra marca aparece na tela e no pedido, mesmo sem o nome da marca. */
+export const nomeDaMarca = (m: string | null) => m?.trim() || "outra marca";
+
+/** Qual preço do fornecedor vale num item: "main" (a marca principal) ou o id da oferta de outra
+ *  marca. Vale a que a pessoa tocou; sem isso, a que já está no pedido feito; sem pedido, a mais
+ *  barata dele, porque foi por ela que ele veio escolhido. */
+export function ofertaInicial(cel: Pick<Cel, "preco" | "extras"> | undefined, tocada: string | undefined, noPedido: { marca: string | null } | undefined, travada: boolean): string {
+  if (!cel || tocada === "main") return "main";
+  if (tocada && cel.extras.some((e) => e.id === tocada)) return tocada;
+  if (noPedido) return (noPedido.marca && cel.extras.find((e) => nomeDaMarca(e.marca) === noPedido.marca)?.id) || "main";
+  if (travada) return "main";
+  let of = "main", menor = cel.preco ?? Infinity;
+  for (const e of cel.extras) if (e.preco != null && e.preco < menor) { menor = e.preco; of = e.id; }
+  return of;
+}
+
 export type Oferta = {
   forn: string;
   nome: string;
@@ -45,7 +61,7 @@ export function ofertasDoItem(p: ProdutoLinha, fornecedores: { id: string; nome:
     const c = p.precos[f.id];
     if (!c || !c.disp) continue;
     if (c.preco != null) lista.push({ forn: f.id, nome: f.nome, of: "main", marca: null, preco: c.preco, porKg: kg(c.preco, c.tam), detalhe: detalheDoPreco(c), foto: c.foto });
-    for (const e of c.extras) if (e.preco != null) lista.push({ forn: f.id, nome: f.nome, of: e.id, marca: e.marca || "outra marca", preco: e.preco, porKg: kg(e.preco, e.tam), detalhe: detalheDoPreco(e), foto: null });
+    for (const e of c.extras) if (e.preco != null) lista.push({ forn: f.id, nome: f.nome, of: e.id, marca: nomeDaMarca(e.marca), preco: e.preco, porKg: kg(e.preco, e.tam), detalhe: detalheDoPreco(e), foto: null });
   }
   lista.sort((a, b) => a.preco - b.preco);
   const menor = lista[0]?.preco ?? 0;
@@ -79,7 +95,7 @@ export const resumoDaDiferenca = (d: Diferenca) => [
 ].filter(Boolean).join("; ");
 
 /** Texto do pedido pro WhatsApp: o mesmo aqui e no passo Pedidos. */
-export function textoDoPedido(empresa: string, fornecedor: string, itens: { nome: string; unidade: string; qtd: number; preco: number | null }[]): string {
+export function textoDoPedido(empresa: string, fornecedor: string, itens: { nome: string; unidade: string; marca?: string | null; qtd: number; preco: number | null }[]): string {
   const total = itens.reduce((s, i) => s + (i.preco ?? 0) * i.qtd, 0);
-  return `*Pedido - ${empresa}*\n${fornecedor}\n\n${itens.map((i) => `- ${i.nome}: ${i.qtd.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${i.unidade}${i.preco != null ? ` (${moedaBR(i.preco)})` : ""}`).join("\n")}\n\nTotal: ${moedaBR(total)}`;
+  return `*Pedido - ${empresa}*\n${fornecedor}\n\n${itens.map((i) => `- ${i.nome}${i.marca ? `, ${i.marca}` : ""}: ${i.qtd.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${i.unidade}${i.preco != null ? ` (${moedaBR(i.preco)})` : ""}`).join("\n")}\n\nTotal: ${moedaBR(total)}`;
 }

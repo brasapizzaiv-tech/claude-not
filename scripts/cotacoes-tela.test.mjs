@@ -49,6 +49,29 @@ test("cotação: prazos por extenso", () => {
   assert.equal(C.fraseDoPrazo({ fechada: true, ate: em(HOJE, "18:00") }, AGORA), "Fechada para respostas");
 });
 
+test("comparar: o item em que ninguém tocou fica com o preço mais barato do fornecedor escolhido", () => {
+  const c = (preco, ...extras) => ({ preco, extras: extras.map(([id, p, marca = "Dois"]) => ({ id, preco: p, marca })) }), f = P.ofertaInicial;
+  assert.equal(f(c(38.5, ["x", 36.4]), undefined, undefined, false), "x", "outra marca mais barata");
+  assert.equal(f(c(null, ["x", 40]), undefined, undefined, false), "x", "só mandou preço de outra marca");
+  assert.equal(f(c(30, ["x", 36.4]), undefined, undefined, false), "main");
+  assert.equal(f(c(30, ["x", 30]), undefined, undefined, false), "main", "empate fica com a principal");
+  assert.equal(f(c(38.5, ["x", null]), undefined, undefined, false), "main");
+  assert.equal(f(c(38.5, ["x", 36.4]), "main", undefined, false), "main", "a pessoa escolheu a principal");
+  assert.equal(f(c(38.5, ["x", 36.4], ["y", 37]), "y", undefined, false), "y");
+  assert.equal(f(c(38.5, ["x", 36.4]), "sumiu", undefined, false), "x", "a oferta tocada não existe mais");
+  assert.equal(f(c(38.5, ["x", 36.4]), undefined, { marca: null }, false), "main", "o pedido já foi com a principal");
+  assert.equal(f(c(38.5, ["x", 36.4], ["y", 37, "Três"]), undefined, { marca: "Três" }, true), "y");
+  assert.equal(f(c(38.5, ["x", 36.4, null]), undefined, { marca: "outra marca" }, true), "x");
+  assert.equal(f(c(38.5, ["x", 36.4]), undefined, undefined, true), "main", "cotação encerrada não muda de cara");
+  assert.equal(f(undefined, undefined, undefined, false), "main");
+});
+
+test("pedido: a outra marca vai escrita no texto do WhatsApp", () => {
+  const t = lim(P.textoDoPedido("Brasa", "Fornecedor", [{ nome: "Queijo", unidade: "kg", marca: "Dois", qtd: 25, preco: 36.4 }, { nome: "Presunto", unidade: "kg", marca: null, qtd: 2, preco: null }]));
+  assert.match(t, /- Queijo, Dois: 25 kg \(R\$ 36,40\)/);
+  assert.match(t, /- Presunto: 2 kg/);
+});
+
 test("cotação: opções de prazo só no futuro", () => {
   const o = C.opcoesDePrazo(null, AGORA);
   assert.deepEqual(o.map((x) => x.nome), ["Sem prazo", "Hoje, 18h", "Amanhã, 12h", "Amanhã, 18h", "30/12, 12h", "Outro dia e hora"]);

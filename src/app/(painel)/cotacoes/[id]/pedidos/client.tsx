@@ -20,7 +20,7 @@ import { gravar } from "@/components/gravar";
 import { Cabecalho, type CotacaoTopo } from "../cabecalho";
 import { excluirPedido, PedidoAberto } from "./pedido-aberto";
 
-export type ItemPedido = { id: string; nome: string; unidade: string; qtd: number; preco: number | null; /** Colocado à mão, fora da cotação. */ avulso: boolean };
+export type ItemPedido = { id: string; nome: string; unidade: string; /** Só quando a escolhida foi a de outra marca. */ marca: string | null; qtd: number; preco: number | null; /** Colocado à mão, fora da cotação. */ avulso: boolean };
 export type PedidoTela = {
   id: string; fornecedor: string; whatsapp: string | null; entrega: string | null; enviadoEm: string | null; enviadoPor: string | null;
   /** Já chegou ou foi conferido: não muda mais por aqui. */

@@ -49,7 +49,7 @@ export function CompararClient({ cotacao, etapas, ...dados }: DadosComparacao & 
   const compras = [...nomeForn].map(([id, nome]) => ({ id, nome, f: fornecedores.find((x) => x.id === id) ?? null, itens: c.escolhasDoForn(id), total: c.totalPorForn[id] ?? 0 }))
     .filter((x) => x.itens.length || c.gerados.has(x.id)).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, "pt-BR"));
   const nomeProduto = new Map([...produtos, ...exclusivos].map((p) => [p.produto_id, p]));
-  const texto = (x: (typeof compras)[number]) => textoDoPedido(empresa, x.nome, x.itens.map((i) => ({ nome: nomeProduto.get(i.produto_id)?.nome ?? "", unidade: nomeProduto.get(i.produto_id)?.unidade ?? "", qtd: i.qtd, preco: i.preco_unit })));
+  const texto = (x: (typeof compras)[number]) => textoDoPedido(empresa, x.nome, x.itens.map((i) => ({ nome: nomeProduto.get(i.produto_id)?.nome ?? "", unidade: nomeProduto.get(i.produto_id)?.unidade ?? "", marca: i.marca, qtd: i.qtd, preco: i.preco_unit })));
   const { diferenca, pct, comHist } = c.resumo;
   const compara = !comHist ? "Sem compra anterior destes itens para comparar." : Math.abs(diferenca) < 0.005 ? "Igual à última compra." : `${moedaBR(Math.abs(diferenca))} a ${diferenca > 0 ? "mais" : "menos"} que na última compra${pct != null ? ` (${pctBR(Math.abs(pct)).replace("+", "")})` : ""}.`;
 
@@ -58,7 +58,7 @@ export function CompararClient({ cotacao, etapas, ...dados }: DadosComparacao & 
       <Cabecalho cotacao={cotacao} etapas={etapas} passo={2} faltaEscolher={falta.length}>
         {travada ? (
           <>
-            <BotaoAcao aoClicar={() => gravar(async () => { const r = await novaCotacaoDosFaltantes(dados.cotacaoId); return { ok: false as const, mensagem: r.erro === "nada" ? "Todos os itens desta cotação já foram pedidos." : "Não deu para abrir a cotação nova. Tente de novo." }; })} className="btn-secundario max-sm:w-full">Nova cotação com os itens que faltam</BotaoAcao>
+            <BotaoAcao aoClicar={() => gravar(() => novaCotacaoDosFaltantes(dados.cotacaoId))} className="btn-secundario max-sm:w-full">Nova cotação com os itens que faltam</BotaoAcao>
             <Link href={`/cotacoes/${cotacao.id}/pedidos`} className="btn-principal max-sm:order-first max-sm:w-full">Ver os pedidos</Link>
           </>
         ) : <BotaoAcao aoClicar={c.gerar} disabled={compras.every((x) => !x.itens.length)} className="btn-principal max-sm:w-full">Gerar pedidos</BotaoAcao>}

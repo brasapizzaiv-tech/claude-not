@@ -69,7 +69,7 @@ function Item({ i, fixo }: { i: ItemPedido; fixo: boolean }) {
     <li className="flex min-h-[60px] items-center gap-2.5 border-t border-borda px-5 py-2">
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-semibold text-texto [overflow-wrap:anywhere]">{i.nome}</span>
-        <span className="block text-[13.5px] text-texto-suave">{i.preco != null ? `${moedaBR(i.preco)} / ${i.unidade}` : "sem preço"}{i.avulso ? ", colocado à mão" : ""}</span>
+        <span className="block text-[13.5px] text-texto-suave [overflow-wrap:anywhere]">{i.marca ? `${i.marca}, ` : ""}{i.preco != null ? `${moedaBR(i.preco)} / ${i.unidade}` : "sem preço"}{i.avulso ? ", colocado à mão" : ""}</span>
       </span>
       {fixo ? <span className="font-numero font-semibold text-texto">{qtdBR(i.qtd)} {i.unidade}</span> : (
         <>

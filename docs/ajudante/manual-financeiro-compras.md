@@ -139,7 +139,7 @@ A cotação tem quatro passos, sempre no alto da tela: **Itens → Fornecedores 
 6. "Mais" → "Fechar a cotação" encerra; "Reabrir" volta a abrir.
 
 ### Comparar preços
-- Cada produto mostra os preços do mais barato para o mais caro. Clique num preço para escolher de quem comprar. Laranja = escolhido, contorno verde = mais barato, "+%" = quanto está acima do mais barato. Do lado aparece quanto vai custar e se subiu ou baixou desde a última compra.
+- Cada produto mostra os preços do mais barato para o mais caro. O mais barato já vem escolhido, mesmo quando é de outra marca (a marca aparece ao lado do fornecedor e vai escrita no pedido). Clique num preço para escolher de quem comprar. Laranja = escolhido, contorno verde = mais barato, "+%" = quanto está acima do mais barato. Do lado aparece quanto vai custar e se subiu ou baixou desde a última compra.
 - Clique na quantidade do produto para mudar a quantidade, ver todos os preços com o que o fornecedor explicou, "Dividir entre fornecedores" ou marcar "Conferido". "Tabela inteira" mostra todos os fornecedores lado a lado. Filtros: "Todos", "Falta escolher", "Subiu de preço".
 - O total do fornecedor (cartão "Por fornecedor") fica marcado quando está abaixo do pedido mínimo dele. As escolhas ficam salvas e abrem em qualquer computador.
 - **"Gerar pedidos"** cria um pedido por fornecedor, incluindo os exclusivos ("Pedido direto — fornecedor exclusivo", sem preço; o preço se confirma na entrega/nota).
