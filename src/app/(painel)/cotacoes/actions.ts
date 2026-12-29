@@ -11,13 +11,7 @@ import { explicarErro } from "@/lib/erro-amigavel";
 import { perfilDaSessao } from "@/lib/sessao";
 import { planoDeSincronia, type ItemAtual } from "@/lib/pedido-sincronia";
 
-export async function criarCotacao(formData: FormData) {
-  const r = await criarCotacaoId(formData.get("descricao") as string | null, formData.get("contagem_id") as string | null);
-  if (!r.ok) return;
-  redirect(`/cotacoes/${r.id}`);
-}
-
-/** Cria a cotação e devolve o id, sem ir pra página. A tela usa criarCotacao; o Ajudante usa esta. */
+/** Cria a cotação e devolve o id. A janela Nova cotação passa por abrirCotacao; o Ajudante usa esta. */
 export async function criarCotacaoId(
   descricaoDigitada: string | null,
   contagemId: string | null,

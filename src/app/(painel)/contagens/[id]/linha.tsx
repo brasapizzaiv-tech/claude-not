@@ -38,15 +38,15 @@ export const LinhaContar = memo(function LinhaContar({ p, texto, precisa, contad
       <Coluna valor={r && !p.simNao ? n3(r.ultima_qtd) : null} detalhe={r?.comprado ? `${p.unidade}, chegou ${n3(r.comprado)}` : p.unidade} />
       <Coluna valor={p.simNao ? null : semana} detalhe={p.unidade} />
       <span className="flex items-center justify-end gap-2">
-        {p.simNao ? ([[false, "Tem"], [true, "Precisa"]] as const).map(([v, nome]) => (
-          <button key={nome} type="button" disabled={fixo} aria-pressed={precisa === v} aria-label={`${p.nome}: ${nome}`} onClick={() => mexer(p.id, { precisa: v }, 300)} className={precisa === v ? "btn-grafite" : "btn-mini"}>{nome}</button>
+        {p.simNao && fixo ? <b className={`text-[15.5px] font-semibold ${precisa ? "text-urgente-texto" : "text-texto"}`}>{precisa ? "Precisa comprar" : "Tem"}</b> : p.simNao ? ([[false, "Tem"], [true, "Precisa"]] as const).map(([v, nome]) => (
+          <button key={nome} type="button" aria-pressed={precisa === v} aria-label={`${p.nome}: ${nome}`} onClick={() => mexer(p.id, { precisa: v }, 300)} className={precisa === v ? "btn-grafite" : "btn-mini"}>{nome}</button>
         )) : fixo ? <b className="font-numero text-[15.5px] font-semibold text-texto">{texto || "0"} <span className="font-normal text-texto-suave">{p.unidade}</span></b> : (
           <>
             {!texto && <button type="button" onClick={() => mexer(p.id, { texto: "0" }, 300)} aria-label={`${p.nome}: acabou, contei zero`} title="Contei e deu zero" className="btn-icone font-numero">0</button>}
             <input data-contar value={texto} inputMode="decimal" aria-label={`Quanto tem de ${p.nome}, em ${p.unidade}`} aria-invalid={naoEntendi || alerta || undefined}
               onChange={(e) => mexer(p.id, { texto: e.target.value })} onFocus={(e) => e.target.select()} onKeyDown={proximo}
               onBlur={() => { if (ehConta(texto) && valor !== null) mexer(p.id, { texto: String(valor).replace(".", ",") }, 300); }}
-              className={`campo w-[130px] text-right font-numero font-semibold max-@[760px]:w-[104px] ${contado ? "" : "bg-destaque"} ${alerta || naoEntendi ? "!border-urgente-texto" : ""}`} />
+              className={`campo w-[130px] text-right font-numero font-semibold @max-[760px]:w-[104px] ${contado ? "" : "bg-destaque"} ${alerta || naoEntendi ? "!border-urgente-texto" : ""}`} />
             <span className="w-7 shrink-0 text-[13.5px] text-texto-suave @[760px]:hidden">{p.unidade}</span>
           </>
         )}
@@ -56,5 +56,5 @@ export const LinhaContar = memo(function LinhaContar({ p, texto, precisa, contad
 });
 
 function Coluna({ valor, detalhe }: { valor: string | null; detalhe: string }) {
-  return <span className="text-right max-@[760px]:hidden">{valor != null && <><b className="block font-numero text-[15.5px] font-semibold text-texto">{valor}</b><span className="block text-[13.5px] text-texto-suave">{detalhe}</span></>}</span>;
+  return <span className="text-right @max-[760px]:hidden">{valor != null && <><b className="block font-numero text-[15.5px] font-semibold text-texto">{valor}</b><span className="block text-[13.5px] text-texto-suave">{detalhe}</span></>}</span>;
 }

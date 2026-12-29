@@ -184,8 +184,8 @@ function Linha({ c, dados, p, aoAbrir }: { c: Comparacao; dados: DadosComparacao
           <span className="text-[13.5px] text-texto-suave @[720px]:hidden">{ult?.preco != null ? `última ${moedaBR(ult.preco)}` : ""}</span>
         </span>
       </span>
-      <span className="text-right font-numero font-semibold text-texto max-@[720px]:hidden" title={ult ? `${ult.forn}, ${ult.data}` : undefined}>{ult?.preco != null ? moedaBR(ult.preco) : "–"}</span>
-      <span className="flex min-w-0 flex-wrap gap-[7px] max-@[720px]:col-span-2 max-@[720px]:row-start-2">
+      <span className="text-right font-numero font-semibold text-texto @max-[720px]:hidden" title={ult ? `${ult.forn}, ${ult.data}` : undefined}>{ult?.preco != null ? moedaBR(ult.preco) : "–"}</span>
+      <span className="flex min-w-0 flex-wrap gap-[7px] @max-[720px]:col-span-2 @max-[720px]:row-start-2">
         {dividido
           ? Object.entries(c.alocacaoDe(pid)).map(([fid, n]) => <button key={fid} type="button" onClick={aoAbrir} className={PRECO + " border-transparent bg-primaria text-marca-sobre-primaria"}><b className="block font-numero text-[15px]">{qtdTexto(n)} {p.unidade}, {moedaBR(c.precoDe(p, fid).preco ?? 0)}</b><span className="block text-[13px] [overflow-wrap:anywhere]">{fornecedores.find((f) => f.id === fid)?.nome}</span></button>)
           : mostra.map((o) => {
@@ -201,7 +201,7 @@ function Linha({ c, dados, p, aoAbrir }: { c: Comparacao; dados: DadosComparacao
         {(resto > 0 || (dividido && !l.qtd)) && <button type="button" onClick={aoAbrir} aria-label={`Ver todos os preços de ${p.nome}`} className="btn-mini self-center">{dividido ? "Dizer quanto de cada um" : `mais ${resto}`}</button>}
         {!ofertas.length && <span className="self-center text-[14px] text-texto-suave">Ninguém mandou preço.</span>}
       </span>
-      <span className="text-right max-@[720px]:col-start-2 max-@[720px]:row-start-1">
+      <span className="text-right @max-[720px]:col-start-2 @max-[720px]:row-start-1">
         {l.medio == null ? <b className="text-[14.5px] font-semibold text-urgente-texto">Falta escolher</b> : <><b className="block font-numero text-base font-semibold text-texto">{moedaBR(l.total)}</b>{dif && <span className={`block text-[13.5px] ${dif.tom === "ok" ? "text-ok-texto" : dif.tom === "urgente" ? "text-urgente-texto" : "text-texto-suave"}`}>{dif.texto}</span>}</>}
       </span>
     </li>

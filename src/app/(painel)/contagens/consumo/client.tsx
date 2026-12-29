@@ -49,9 +49,9 @@ export function ConsumoClient({ linhas, semanas }: { linhas: LinhaConsumo[]; sem
                         {l.aConferir.length > 0 && <span className="mt-1 flex flex-wrap items-center gap-2"><Etiqueta tom="urgente">Uma nota parece errada</Etiqueta>{nota && <Link href={`/notas/${nota}`} aria-label={`Abrir a nota de ${l.nome}`} className="btn-mini relative">Abrir a nota</Link>}</span>}
                       </span>
                       <span className="text-right"><b className="font-numero text-[15.5px] font-semibold text-texto">{l.media == null ? "–" : `${numConsumo(l.media)} ${l.unidade}`}</b><span className="block text-[13.5px] text-texto-suave @[800px]:hidden">{l.media == null ? "sem média ainda" : "por semana"}</span></span>
-                      <span className="text-right max-@[800px]:col-start-1 max-@[800px]:text-left"><span className="font-numero text-[15.5px] text-texto max-@[800px]:font-sans max-@[800px]:text-[14px]"><span className="@[800px]:hidden">Tinha </span>{numConsumo(l.estoque)} {l.unidade}</span><span className="block text-[13.5px] text-texto-suave max-@[800px]:ml-1 max-@[800px]:inline">em {dm(l.contadoEm)}</span></span>
-                      <span className={`text-right text-[15px] ${dura?.curto ? "font-bold text-urgente-texto" : "text-texto"}`}>{dura ? <><span className="sr-only">Dá para </span>{dura.texto}</> : <span className="max-@[800px]:hidden">–</span>}</span>
-                      <span className="max-@[800px]:hidden"><Tirinha valores={l.semanas.slice(-8)} /></span>
+                      <span className="text-right @max-[800px]:col-start-1 @max-[800px]:text-left"><span className="font-numero text-[15.5px] text-texto @max-[800px]:font-sans @max-[800px]:text-[14px]"><span className="@[800px]:hidden">Tinha </span>{numConsumo(l.estoque)} {l.unidade}</span><span className="block text-[13.5px] text-texto-suave @max-[800px]:ml-1 @max-[800px]:inline">em {dm(l.contadoEm)}</span></span>
+                      <span className={`text-right text-[15px] ${dura?.curto ? "font-bold text-urgente-texto" : "text-texto"}`}>{dura ? <><span className="sr-only">Dá para </span>{dura.texto}</> : <span className="@max-[800px]:hidden">–</span>}</span>
+                      <span className="@max-[800px]:hidden"><Tirinha valores={l.semanas.slice(-8)} /></span>
                     </div>
                     {este && (
                       <div className="px-3 pb-4">

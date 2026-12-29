@@ -148,7 +148,7 @@ export function FornecedoresClient({ cotacao, etapas, linhas: doSistema, msgSalv
       </div>
 
       <div className="grid items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_392px]">
-        <div className="@container cartao min-w-0 p-2 max-[1199px]:order-last">
+        <div className="@container cartao min-w-0 p-2 max-[1199px]:order-2">
           {lista.length === 0 ? <p className="p-8 text-center text-texto-suave">{busca.trim() ? `Nenhum fornecedor com “${busca.trim()}”${filtro === "todos" ? " vende estes itens" : " neste filtro"}.` : VAZIO[filtro]}</p> : (
             <>
               <div aria-hidden className={`${GRADE} rotulo hidden px-2 pb-2 pt-2 @[760px]:grid`}><span /><span>Fornecedor</span><span className="text-right">Vende</span><span>Situação</span><span /></div>
@@ -171,9 +171,9 @@ export function FornecedoresClient({ cotacao, etapas, linhas: doSistema, msgSalv
                         <span className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{l.nome}</span>
                         <span className="block text-[13.5px] text-texto-suave [overflow-wrap:anywhere]">{!temZap && <b className="mr-1.5 font-semibold text-urgente-texto">Sem WhatsApp no cadastro</b>}{detalhe}</span>
                       </span>
-                      <span className="text-right text-[15px] text-texto max-@[760px]:text-[13.5px]"><span className="sr-only">Vende </span>{l.cobertura} de {etapas.itens}</span>
-                      <span className="max-@[760px]:col-start-2 max-@[760px]:row-start-2">{selo && <Etiqueta tom={selo.tom}>{selo.texto}</Etiqueta>}</span>
-                      <span className="flex justify-end gap-2 max-@[760px]:col-span-2 max-@[760px]:col-start-2">
+                      <span className="text-right text-[15px] text-texto @max-[760px]:text-[13.5px]"><span className="sr-only">Vende </span>{l.cobertura} de {etapas.itens}</span>
+                      <span className="@max-[760px]:col-start-2 @max-[760px]:row-start-2">{selo && <Etiqueta tom={selo.tom}>{selo.texto}</Etiqueta>}</span>
+                      <span className="flex justify-end gap-2 @max-[760px]:col-span-2 @max-[760px]:col-start-2">
                         {s === "fora" ? <BotaoAcao aoClicar={() => feito(() => convidarFornecedor(cotacaoId, l.id))} aria-label={`Convidar ${l.nome}`} className="btn-mini flex-1">Convidar</BotaoAcao>
                           : s === "respondeu" ? <button type="button" onClick={() => setJanela({ resposta: l })} aria-label={`Ver a resposta de ${l.nome}`} className="btn-mini flex-1">Ver a resposta</button>
                           : !temZap || cotacao.fechada ? <button type="button" onClick={() => void copiar(linkDe(l), l.nome)} aria-label={`Copiar o link de ${l.nome}`} className="btn-mini flex-1">Copiar o link</button>
@@ -188,8 +188,8 @@ export function FornecedoresClient({ cotacao, etapas, linhas: doSistema, msgSalv
           )}
         </div>
 
-        <div className="grid min-w-0 gap-4">
-          <section aria-label="Quem respondeu" className="cartao-foco p-5">
+        <div className="grid min-w-0 gap-4 max-[1199px]:contents">
+          <section aria-label="Quem respondeu" className="cartao-foco p-5 max-[1199px]:order-1">
             <p className="text-[15px] font-semibold text-painel-foco-rotulo">Responderam</p>
             <p className="numero-grande mt-1 text-[32px]">{resumo.valor}</p>
             <p className="text-[15px] opacity-80">{resumo.frase}</p>
@@ -199,7 +199,7 @@ export function FornecedoresClient({ cotacao, etapas, linhas: doSistema, msgSalv
               : devendo.length > 0 && filtro !== "semresposta" ? <button type="button" onClick={() => { setFiltro("semresposta"); setBusca(""); }} className="btn-foco mt-4 w-full">Ver quem falta responder</button> : null}
             {proximo && !cotacao.fechada && <p className="mt-2 text-sm opacity-80">Agora: {proximo.nome}. O WhatsApp abre com a mensagem pronta: aperte enviar e volte aqui.</p>}
           </section>
-          <section aria-labelledby="titulo-prazo" className="cartao px-5 pb-5 pt-4">
+          <section aria-labelledby="titulo-prazo" className="cartao px-5 pb-5 pt-4 max-[1199px]:order-3">
             <h2 id="titulo-prazo" className="font-numero text-lg font-bold text-texto">Prazo</h2>
             <p className="mt-1.5 text-[15px] text-texto">{fraseDoPrazo(cotacao)}.{!cotacao.fechada && (cotacao.ate ? " Depois disso o link fecha sozinho." : padraoHoras ? ` O prazo de sempre (${textoHoras(padraoHoras)}) começa quando o primeiro link for mandado.` : "")}</p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -207,7 +207,7 @@ export function FornecedoresClient({ cotacao, etapas, linhas: doSistema, msgSalv
               <button type="button" onClick={() => setJanela("prazo")} className="btn-mini">{cotacao.fechada ? "Reabrir" : cotacao.ate ? "Outro dia" : "Escolher o prazo"}</button>
             </div>
           </section>
-          <section aria-labelledby="titulo-msg" className="cartao px-5 pb-5 pt-4">
+          <section aria-labelledby="titulo-msg" className="cartao px-5 pb-5 pt-4 max-[1199px]:order-3">
             <h2 id="titulo-msg" className="font-numero text-lg font-bold text-texto">Mensagem</h2>
             <p className="mt-2.5 whitespace-pre-line rounded-controle bg-superficie-suave px-3.5 py-3 text-[14.5px] text-texto [overflow-wrap:anywhere]">{textoDoConvite(modelo, { ...dados(proximo ?? convidados[0] ?? linhas[0] ?? VAZIA), link: "(link)" })}</p>
             <div className="mt-3 flex flex-wrap gap-2">

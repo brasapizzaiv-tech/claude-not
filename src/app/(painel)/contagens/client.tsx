@@ -66,15 +66,15 @@ export function ContagensClient({ contagens, contando, agendamentos, categorias,
                         <Link href={caminho} className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-controle after:content-['']">{c.nome}</Link>
                         <span className="block text-[13.5px] text-texto-suave">{detalheDaLinha(c)}</span>
                       </span>
-                      <span className="max-@[720px]:col-start-1 max-@[720px]:row-start-2">
+                      <span className="@max-[720px]:col-start-1 @max-[720px]:row-start-2">
                         {c.finalizada ? <span className="text-[14.5px] text-texto-suave">Tudo contado</span> : (
                           <span className="block max-w-[220px]"><b className="font-numero text-[15px] font-semibold text-texto">{pct}%</b>
                             <span role="progressbar" aria-label={`Contado de ${c.nome}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="mt-1 block h-[7px] overflow-hidden rounded-full bg-superficie-suave"><span className="block h-full rounded-full bg-ok-texto" style={{ width: `${pct}%` }} /></span>
                           </span>
                         )}
                       </span>
-                      <span className="max-@[720px]:justify-self-end"><Etiqueta tom={selo.tom}>{selo.texto}</Etiqueta></span>
-                      <span className="relative flex justify-end gap-2 max-@[720px]:col-start-2 max-@[720px]:row-start-1">
+                      <span className="@max-[720px]:justify-self-end"><Etiqueta tom={selo.tom}>{selo.texto}</Etiqueta></span>
+                      <span className="relative flex justify-end gap-2 @max-[720px]:col-start-2 @max-[720px]:row-start-1">
                         {!c.finalizada ? <Link href={fase === "finalizar" ? `${caminho}?finalizar=1` : caminho} aria-label={`${fase === "finalizar" ? "Finalizar" : "Continuar"} ${c.nome}`} className="btn-grafite flex-1">{fase === "finalizar" ? "Finalizar" : fase === "nova" ? "Começar" : "Continuar"}</Link>
                           : abreCotacoes ? <Link href={`/cotacoes?nova=${c.id}`} aria-label={`Fazer cotação com ${c.nome}`} className="btn-mini flex-1">Fazer cotação</Link>
                           : <Link href={caminho} aria-label={`Abrir ${c.nome}`} className="btn-mini flex-1">Abrir</Link>}

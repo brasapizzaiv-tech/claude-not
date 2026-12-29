@@ -26,13 +26,15 @@ type Qual = "faltam" | "conferir" | "todos";
 
 const escrito = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
 
-export function ContarClient({ contagem, produtos, itens, referencia, abreCotacoes, pedirFinalizar }: { contagem: { id: string; nome: string; finalizada: boolean }; produtos: ProdutoContado[]; itens: ItemSalvo[]; referencia: Referencia[]; abreCotacoes: boolean; pedirFinalizar: boolean }) {
+export function ContarClient({ contagem, produtos: todos, itens, referencia, abreCotacoes, pedirFinalizar }: { contagem: { id: string; nome: string; finalizada: boolean }; produtos: ProdutoContado[]; itens: ItemSalvo[]; referencia: Referencia[]; abreCotacoes: boolean; pedirFinalizar: boolean }) {
   const router = useRouter(), { finalizada } = contagem;
   const refs = useMemo(() => mapaReferencia(referencia), [referencia]);
   // O que está gravado, como o servidor mandou por último.
   const gravado = useMemo(() => new Map<string, LinhaSalva>(itens.map((i) => [i.produto_id, { qtd: Number(i.qtd_estoque) || 0, parcelas: lerParcelas(i.parcelas), precisa: i.precisa_comprar }])), [itens]);
   // O que foi mexido AQUI. O resto da tela segue o que está gravado.
   const [minhas, setMinhas] = useState<Record<string, Resposta>>({});
+  // Finalizada mostra o que foi contado: produto criado depois não aparece como zero.
+  const produtos = useMemo(() => (finalizada ? todos.filter((p) => gravado.has(p.id)) : todos), [finalizada, todos, gravado]);
   const [certos, setCertos] = useState<Set<string>>(new Set());
   const respostaDe = useCallback((id: string): Resposta | undefined => {
     if (minhas[id]) return minhas[id];
@@ -135,11 +137,11 @@ export function ContarClient({ contagem, produtos, itens, referencia, abreCotaco
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-          <Mais itens={mais} />
+          <Mais itens={mais} className="max-sm:order-last" />
           {finalizada ? abreCotacoes && <Link href={`/cotacoes?nova=${contagem.id}`} className="btn-principal max-sm:flex-1">Fazer cotação</Link> : (
             <>
               <BotaoAcao aoClicar={dividir} className="btn-secundario max-sm:flex-1">Dividir entre a equipe</BotaoAcao>
-              <button type="button" onClick={() => { void mandar(false); setFinalizando(true); }} className="btn-principal max-sm:w-full">Finalizar</button>
+              <button type="button" onClick={() => { void mandar(false); setFinalizando(true); }} className="btn-principal max-sm:order-first max-sm:w-full">Finalizar</button>
             </>
           )}
         </div>
@@ -157,7 +159,7 @@ export function ContarClient({ contagem, produtos, itens, referencia, abreCotaco
         {grupos.length > 1 && <select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria" className="campo max-sm:w-full"><option value="">Todas as categorias</option>{grupos.map(([c]) => <option key={c} value={c}>{c}</option>)}</select>}
       </div>
       <div className="@container cartao overflow-hidden py-2">
-        <div aria-hidden className={`${GRADE_CONTAR} rotulo hidden px-5 pb-2 pt-2 @[760px]:grid`}><span>Produto</span><span className="text-right">Última contagem</span><span className="text-right">Gasta por semana</span><span className="text-right">Tem agora</span></div>
+        <div aria-hidden className={`${GRADE_CONTAR} rotulo hidden px-5 pb-2 pt-2 @[760px]:grid`}><span>Produto</span><span className="text-right">Última contagem</span><span className="text-right">Gasta por semana</span><span className="text-right">{finalizada ? "Contado" : "Tem agora"}</span></div>
         {visiveis.length === 0 && <p className="p-8 text-center text-texto-suave">{!produtos.length ? "Nenhum produto nesta contagem. Veja quem conta o quê em Dividir entre a equipe." : filtro.qual === "faltam" && !busca && !categoria ? "Tudo contado. Toque em Finalizar." : filtro.qual === "conferir" && !busca && !categoria ? "Nada para conferir." : "Nenhum produto com essa busca."}</p>}
         {visiveis.map((g) => (
           <section key={g.categoria} aria-label={g.categoria}>

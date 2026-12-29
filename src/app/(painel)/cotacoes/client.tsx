@@ -96,9 +96,9 @@ function Linha({ c, hoje }: { c: CotacaoLinha; hoje: string }) {
         <span className="block text-[13.5px] text-texto-suave [overflow-wrap:anywhere]">{c.contagem ? `Pela ${c.contagem[0].toLowerCase()}${c.contagem.slice(1)}` : "Sem contagem"}</span>
       </span>
       <span className="text-right"><b className="font-numero text-base font-semibold text-texto">{c.itens}</b><span className="ml-1 text-[13.5px] text-texto-suave @[760px]:hidden">{c.itens === 1 ? "item" : "itens"}</span></span>
-      <span className="max-@[760px]:col-start-1"><Etiqueta tom={selo.tom}>{selo.texto}</Etiqueta></span>
-      <span className="text-[13.5px] text-texto-suave max-@[760px]:col-span-2 max-@[760px]:row-start-3">{r.conta && <b className="mr-1.5 font-numero text-[15px] text-texto @[760px]:mr-0 @[760px]:block">{r.conta}</b>}{r.detalhe}</span>
-      <span className="relative flex justify-end gap-2 max-@[760px]:row-start-2">
+      <span className="@max-[760px]:col-start-1 @max-[760px]:row-start-2"><Etiqueta tom={selo.tom}>{selo.texto}</Etiqueta></span>
+      <span className="text-[13.5px] text-texto-suave @max-[760px]:col-span-2 @max-[760px]:row-start-3">{r.conta && <b className="mr-1.5 font-numero text-[15px] text-texto @[760px]:mr-0 @[760px]:block">{r.conta}</b>}{r.detalhe}</span>
+      <span className="relative flex justify-end gap-2 @max-[760px]:col-start-2 @max-[760px]:row-start-2">
         <Link href={caminho} aria-label={`Abrir a ${c.nome}`} className={`${andando ? "btn-grafite" : "btn-mini"} flex-1`}>Abrir</Link>
         <Mais sobre={c.nome} itens={[{ nome: "Excluir", icone: "lixeira", dica: "Some de vez, com as respostas.", perigo: true, fazer: () => void excluir() }]} />
       </span>

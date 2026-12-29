@@ -18,9 +18,11 @@ function Trilho({ on, grande }: { on: boolean; grande?: boolean }) {
   );
 }
 
-export function Chave({ ligado, rotulo, detalhe, titulo, disabled, largo = false, pergunta = false, aoMudar }: {
+export function Chave({ ligado, rotulo, sobre, detalhe, titulo, disabled, largo = false, pergunta = false, aoMudar }: {
   ligado: boolean;
   rotulo: string;
+  /** De quem é a chave, para o leitor de tela, quando o rótulo é só "Ligada". */
+  sobre?: string;
   /** Segunda linha, explicando (só na larga). */
   detalhe?: string;
   /** Dica ao passar o mouse. */
@@ -58,6 +60,7 @@ export function Chave({ ligado, rotulo, detalhe, titulo, disabled, largo = false
       type="button"
       role="switch"
       aria-checked={on}
+      aria-label={sobre ? `${sobre}: ${rotulo}` : undefined}
       title={titulo}
       disabled={pend || disabled}
       onClick={clicou}

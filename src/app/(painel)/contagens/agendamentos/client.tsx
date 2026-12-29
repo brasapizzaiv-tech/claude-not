@@ -10,7 +10,7 @@ import { dataBR } from "@/lib/format";
 import { alternarAgendamento } from "./actions";
 import { JanelaAgendamento, perguntarExcluir } from "./janela";
 
-const GRADE = "grid items-center gap-x-3.5 gap-y-1.5 grid-cols-[minmax(0,1fr)_auto] @[720px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_110px_110px_auto]";
+const GRADE = "grid items-center gap-x-3.5 gap-y-1.5 grid-cols-[minmax(0,1fr)_auto] @[720px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_110px_116px_124px]";
 
 export function AgendamentosClient({ agendamentos, categorias, pessoas }: { agendamentos: Agendamento[]; categorias: { id: string; nome: string }[]; pessoas: { id: string; nome: string }[] }) {
   const router = useRouter(), [aberto, setAberto] = useState<Agendamento | "nova" | null>(null);
@@ -23,15 +23,15 @@ export function AgendamentosClient({ agendamentos, categorias, pessoas }: { agen
       <div className="@container cartao p-2">
         {agendamentos.length === 0 ? <p className="p-8 text-center text-texto-suave">Nenhuma contagem marcada. Toque em Marcar contagem para criar a primeira.</p> : (
           <>
-            <div aria-hidden className={`${GRADE} rotulo hidden px-3 pb-2 pt-2 @[720px]:grid`}><span>Contagem</span><span>Quando</span><span>Última vez</span><span>Ligada</span><span className="w-[132px]" /></div>
+            <div aria-hidden className={`${GRADE} rotulo hidden px-3 pb-2 pt-2 @[720px]:grid`}><span>Contagem</span><span>Quando</span><span>Última vez</span><span className="pl-1.5">Nasce sozinha</span><span /></div>
             <ul>
               {agendamentos.map((a) => (
                 <li key={a.id} className={`${GRADE} min-h-[60px] border-t border-borda px-3 py-2.5 first:border-t-0`}>
                   <span className="min-w-0"><span className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{a.nome}</span><span className="block text-[13.5px] text-texto-suave">{quemAgenda(a)}</span></span>
-                  <span className="text-[15px] text-texto max-@[720px]:col-start-1 max-@[720px]:row-start-2">{quandoAgenda(a)}</span>
-                  <span className="text-[15px] text-texto-suave max-@[720px]:hidden">{a.ultima_exec ? dataBR(a.ultima_exec) : "ainda não"}</span>
-                  <span className="max-@[720px]:justify-self-end"><Chave ligado={a.ativo} rotulo={`${a.nome} ligada`} aoMudar={async (novo) => { if (await gravar(() => alternarAgendamento(a.id, novo))) router.refresh(); }} /></span>
-                  <span className="flex justify-end gap-2 max-@[720px]:col-start-2 max-@[720px]:row-start-2"><button type="button" onClick={() => setAberto(a)} aria-label={`Editar ${a.nome}`} className="btn-mini">Editar</button><Mais sobre={a.nome} itens={[{ nome: "Excluir", icone: "lixeira", dica: "Não nasce mais sozinha.", perigo: true, fazer: () => void perguntarExcluir(a).then((sim) => sim && router.refresh()) }]} /></span>
+                  <span className="text-[15px] text-texto @max-[720px]:col-start-1 @max-[720px]:row-start-2">{quandoAgenda(a)}</span>
+                  <span className="text-[15px] text-texto-suave @max-[720px]:hidden">{a.ultima_exec ? dataBR(a.ultima_exec) : "ainda não"}</span>
+                  <span className="@max-[720px]:justify-self-end"><Chave ligado={a.ativo} sobre={a.nome} rotulo={a.ativo ? "Ligada" : "Pausada"} aoMudar={async (novo) => { if (await gravar(() => alternarAgendamento(a.id, novo))) router.refresh(); }} /></span>
+                  <span className="flex justify-end gap-2 @max-[720px]:col-start-2 @max-[720px]:row-start-2"><button type="button" onClick={() => setAberto(a)} aria-label={`Editar ${a.nome}`} className="btn-mini">Editar</button><Mais sobre={a.nome} itens={[{ nome: "Excluir", icone: "lixeira", dica: "Não nasce mais sozinha.", perigo: true, fazer: () => void perguntarExcluir(a).then((sim) => sim && router.refresh()) }]} /></span>
                 </li>
               ))}
             </ul>

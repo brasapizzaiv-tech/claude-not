@@ -265,7 +265,7 @@ function Linha({ l, temContagem, fechada, ideal, sugestao, sugerido, qtd, ruim, 
   const resumo = [contado && (emNumero ? `Tem ${contado} ${l.unidade}` : contado === "tem" ? "Tem" : "Precisa"), gasta && `gasta ${numConsumo(gasta)} por semana`, sugestao > 0 && `sugestão ${num(sugestao)}`].filter(Boolean).join(", ");
   return (
     <li className={`${GRADE} min-h-[60px] border-t border-borda px-5 py-2 max-sm:px-3.5`}>
-      <span className="min-w-0 max-@[820px]:col-span-3">
+      <span className="min-w-0 @max-[820px]:col-span-3">
         <span className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{l.nome}</span>
         {sugerido != null && (
           <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">

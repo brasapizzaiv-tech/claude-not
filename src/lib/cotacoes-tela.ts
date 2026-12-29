@@ -37,11 +37,11 @@ export const DIAS_PARADA = 30;
 
 /** Pedido adiantado não encerra a cotação: só conta como feita quando gerou todos,
  *  quando foi fechada, quando tudo que ela tinha já foi pedido, ou depois de uma semana. */
-export function faseDaCotacao(c: CotacaoLinha, hoje: string): FaseCotacao {
+export function faseDaCotacao(c: CotacaoLinha, hoje: string, agora = Date.now()): FaseCotacao {
   if (c.pedidos > 0 && (c.gerada || c.fechada || c.itensPedidos >= c.itens || c.data < somarDias(hoje, -7))) return "feitos";
   if (c.data < somarDias(hoje, -DIAS_PARADA)) return "parada";
   if (c.itens === 0 || c.convidados === 0) return "itens";
-  return c.fechada || c.responderam >= c.convidados || venceu(c.ate) ? "escolher" : "esperando";
+  return c.fechada || c.responderam >= c.convidados || venceu(c.ate, agora) ? "escolher" : "esperando";
 }
 
 export const SELO_FASE: Record<FaseCotacao, { texto: string; tom: TomEtiqueta }> = {
@@ -58,11 +58,11 @@ export function caminhoDaFase(id: string, fase: FaseCotacao): string {
   return `/cotacoes/${id}${passo}`;
 }
 
-export function filtrarCotacoes(lista: CotacaoLinha[], filtro: FiltroCotacoes, busca: string, hoje: string): CotacaoLinha[] {
+export function filtrarCotacoes(lista: CotacaoLinha[], filtro: FiltroCotacoes, busca: string, hoje: string, agora = Date.now()): CotacaoLinha[] {
   const q = semAcento(busca);
   return lista.filter((c) => {
     if (q && !semAcento(c.nome).includes(q)) return false;
-    const f = faseDaCotacao(c, hoje);
+    const f = faseDaCotacao(c, hoje, agora);
     return filtro === "todas" || (filtro === "feitas" ? f === "feitos" : f !== "feitos" && f !== "parada");
   });
 }
@@ -83,7 +83,7 @@ export function fraseDoPrazo(c: { fechada: boolean; ate: string | null }, agora 
 
 /** Coluna Respostas da lista: a conta em cima e o detalhe embaixo. */
 export function respostasDaLista(c: CotacaoLinha, hoje: string, agora = Date.now()): { conta: string | null; detalhe: string } {
-  const fase = faseDaCotacao(c, hoje), conta = c.convidados ? `${c.responderam} de ${c.convidados}` : null;
+  const fase = faseDaCotacao(c, hoje, agora), conta = c.convidados ? `${c.responderam} de ${c.convidados}` : null;
   const pedidos = c.pedidos ? `${plural(c.pedidos, "pedido", "pedidos")}, ${moedaBR(c.total)}` : "";
   if (fase === "feitos") return { conta, detalhe: pedidos };
   if (!conta) return { conta, detalhe: pedidos || "Ninguém convidado" };
@@ -95,9 +95,9 @@ export type Destaque = { rotulo: string; valor: string; frase: string; botao: st
 
 /** O cartão escuro da lista: a cotação em andamento mais nova. */
 export function destaqueDaLista(lista: CotacaoLinha[], hoje: string, agora = Date.now()): Destaque | null {
-  const c = filtrarCotacoes(lista, "andamento", "", hoje)[0];
+  const c = filtrarCotacoes(lista, "andamento", "", hoje, agora)[0];
   if (!c) return null;
-  const fase = faseDaCotacao(c, hoje), href = caminhoDaFase(c.id, fase), faltam = c.convidados - c.responderam;
+  const fase = faseDaCotacao(c, hoje, agora), href = caminhoDaFase(c.id, fase), faltam = c.convidados - c.responderam;
   if (fase === "itens") return { rotulo: "Escolhendo itens", valor: plural(c.itens, "item", "itens"), frase: `${c.nome}. Falta convidar os fornecedores.`, botao: "Continuar", href };
   if (fase === "escolher") return { rotulo: "Preços para escolher", valor: `${c.responderam} de ${c.convidados}`, frase: `${c.nome}. ${c.responderam === c.convidados ? "Todos responderam." : "O prazo para responder acabou."}`, botao: "Comparar preços", href };
   const naoMandados = c.convidados - c.mandados;

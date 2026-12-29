@@ -30,7 +30,7 @@ export type PedidoTela = {
 export const totalDe = (p: PedidoTela) => p.itens.reduce((s, i) => s + (i.preco ?? 0) * i.qtd, 0);
 
 type FiltroPedidos = "todos" | "enviar" | "enviados";
-const GRADE = "grid items-center gap-x-3.5 gap-y-1.5 grid-cols-[minmax(0,1fr)_auto] @[640px]:grid-cols-[minmax(0,1.4fr)_64px_120px_164px_184px]";
+const GRADE = "grid items-center gap-x-3.5 gap-y-1.5 grid-cols-[minmax(0,1fr)_auto] @[820px]:grid-cols-[minmax(0,1.4fr)_56px_112px_164px_212px]";
 
 export function PedidosClient({ cotacao, etapas, pedidos }: { cotacao: CotacaoTopo; etapas: Etapas; pedidos: PedidoTela[] }) {
   const router = useRouter(), { nome: empresa } = useNomeEmpresa();
@@ -68,7 +68,7 @@ export function PedidosClient({ cotacao, etapas, pedidos }: { cotacao: CotacaoTo
           <div className="flex gap-4">
             <div className="@container cartao min-w-0 flex-1 self-start p-2">
               {lista.length === 0 && <p className="p-8 text-center text-texto-suave">{filtro === "enviar" ? "Todos os pedidos já foram enviados." : "Nenhum pedido enviado ainda."}</p>}
-              {lista.length > 0 && <div aria-hidden className={`${GRADE} rotulo hidden px-3 pb-2 pt-2 @[640px]:grid`}><span>Fornecedor</span><span className="text-right">Itens</span><span className="text-right">Total</span><span>Situação</span><span /></div>}
+              {lista.length > 0 && <div aria-hidden className={`${GRADE} rotulo hidden px-3 pb-2 pt-2 @[820px]:grid`}><span>Fornecedor</span><span className="text-right">Itens</span><span className="text-right">Total</span><span>Situação</span><span /></div>}
               <ul>
                 {lista.map((p) => {
                   const este = p.id === aberto, total = totalDe(p);
@@ -78,12 +78,12 @@ export function PedidosClient({ cotacao, etapas, pedidos }: { cotacao: CotacaoTo
                         <button type="button" aria-expanded={este} onClick={() => setAberto(este ? null : p.id)} className="block w-full text-left text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-controle after:content-['']">{p.fornecedor}</button>
                         <span className="block text-[13.5px] text-texto-suave">{[p.entrega && `Entrega ${p.entrega}`, !temWhatsApp(p) && "sem WhatsApp no cadastro"].filter(Boolean).join(", ")}</span>
                       </span>
-                      <span className="text-right text-[15px] text-texto max-@[640px]:hidden">{p.itens.length}</span>
-                      <span className="text-right"><b className="font-numero text-base font-semibold text-texto">{total > 0 ? moedaBR(total) : "Sem preço"}</b><span className="block text-[13.5px] text-texto-suave @[640px]:hidden">{p.itens.length === 1 ? "1 item" : `${p.itens.length} itens`}</span></span>
-                      <span className="max-@[640px]:col-start-1"><Etiqueta tom={p.enviadoEm ? "ok" : "urgente"}>{p.enviadoEm ? `Enviado ${prazoCurto(p.enviadoEm)}` : "Falta enviar"}</Etiqueta></span>
-                      <span className="relative flex justify-end gap-2 max-@[640px]:row-start-2 max-@[640px]:col-start-2">
+                      <span className="text-right text-[15px] text-texto @max-[820px]:hidden">{p.itens.length}</span>
+                      <span className="text-right"><b className="font-numero text-base font-semibold text-texto">{total > 0 ? moedaBR(total) : "Sem preço"}</b><span className="block text-[13.5px] text-texto-suave @[820px]:hidden">{p.itens.length === 1 ? "1 item" : `${p.itens.length} itens`}</span></span>
+                      <span className="@max-[820px]:col-start-1"><Etiqueta tom={p.enviadoEm ? "ok" : "urgente"}>{p.enviadoEm ? `Enviado ${prazoCurto(p.enviadoEm)}` : "Falta enviar"}</Etiqueta></span>
+                      <span className="relative flex justify-end gap-2 @max-[820px]:row-start-2 @max-[820px]:col-start-2">
                         {p.enviadoEm ? <button type="button" onClick={() => setAberto(este ? null : p.id)} aria-label={`Abrir o pedido de ${p.fornecedor}`} className="btn-mini flex-1">Abrir</button>
-                          : <a href={zap(p)} target="_blank" rel="noopener noreferrer" onClick={() => void marcar(p)} aria-label={`Enviar o pedido de ${p.fornecedor}`} className="btn-grafite flex-1"><Icone nome="zap" tamanho={16} /> <span className="max-@[640px]:hidden">Enviar pedido</span><span className="@[640px]:hidden">Enviar</span></a>}
+                          : <a href={zap(p)} target="_blank" rel="noopener noreferrer" onClick={() => void marcar(p)} aria-label={`Enviar o pedido de ${p.fornecedor}`} className="btn-grafite flex-1"><Icone nome="zap" tamanho={16} /> <span className="whitespace-nowrap @max-[820px]:hidden">Enviar pedido</span><span className="@[820px]:hidden">Enviar</span></a>}
                         <Mais sobre={p.fornecedor} itens={maisDe(p)} />
                       </span>
                     </li>

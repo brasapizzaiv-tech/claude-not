@@ -55,7 +55,7 @@ export function AtribuirClient({ contagem, secoes, pessoas, links }: { contagem:
                   <li key={s.id} className="flex min-h-[60px] items-center gap-3 border-t border-borda px-5 py-2">
                     <span className="min-w-0 flex-1"><span className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{s.nome}</span><span className="block text-[13.5px] text-texto-suave">{s.produtos === 1 ? "1 produto" : `${s.produtos} produtos`}</span></span>
                     {vai && <Icone nome="esperando" tamanho={16} className="animate-spin text-texto-suave" titulo="Salvando" />}
-                    <select value={vai ? indo.pessoa : s.pessoa ?? ""} disabled={vai} onChange={(e) => void dar(s.id, e.target.value)} aria-label={`Quem conta ${s.nome}`} className="campo w-[190px] max-sm:w-[148px]">
+                    <select value={vai ? indo.pessoa : s.pessoa ?? ""} disabled={vai} onChange={(e) => void dar(s.id, e.target.value)} aria-label={`Quem conta ${s.nome}`} className="campo w-[260px] max-sm:w-[164px]">
                       <option value="">Ninguém</option>
                       {s.pessoa && !pessoas.some((p) => p.id === s.pessoa) && <option value={s.pessoa}>Pessoa desativada</option>}
                       {pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
