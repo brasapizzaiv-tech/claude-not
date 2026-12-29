@@ -259,10 +259,11 @@ As setas trocam o mês. "Tudo", "Entradas" e "Saídas" filtram a lista, e a busc
 
 Fica na aba "Categorias do DRE", ao lado de Movimentações. Cada conta lançada entra numa destas categorias, e é assim que o DRE se monta.
 
-- Para criar: preencha "Nova categoria", "Onde entra no DRE" (Receita, Deduções, CMV, CMO variável, Tarifas, Despesa fixa, Financeiras, Impostos, Não operacional) e "Grupo", e clique em "Criar".
-- Na lista: "renomear", "desativar"/"reativar" e "apagar".
-- **Categoria com conta lançada não pode ser apagada**: desative. Ela some das listas novas e o histórico continua certo. Mensagem: "Esta categoria está em uso… Desative em vez de apagar".
-- Categorias marcadas "usada pelo sistema" (Dinheiro, PIX/Transferência, Cartão, Vendas do Fiado, Saldo, Compras (Pedidos), CMO Eventual / Diaristas) são procuradas pelo nome pelo fechamento de caixa, pela conferência e pelos diaristas. Renomear quebra essa ligação, e o sistema avisa antes.
+- A lista vem junta por lugar no DRE e grupo, com quantas contas cada categoria tem. Filtros "Ativas", "Sem uso" e "Desativadas", e busca por nome ou grupo.
+- Para criar: "Nova categoria"; preencha "Nome", "Onde entra no DRE" (Receita, Deduções, CMV, CMO variável, Tarifas, Despesa fixa, Financeiras, Impostos, Não operacional) e "Grupo", e clique em "Criar categoria". Onde entra no DRE não muda depois.
+- Para mudar: toque na categoria. No painel dá para trocar o nome e o grupo ("Salvar"), "Desativar"/"Reativar" e "Excluir".
+- **Categoria em uso não se exclui**, por isso o botão "Excluir" nem aparece: desative. Ela some das listas novas e o histórico continua certo.
+- Categorias com a etiqueta "Do sistema" (Dinheiro, PIX/Transferência, Cartão, Vendas do Fiado, Saldo, Compras (Pedidos), CMO Eventual / Diaristas) são procuradas pelo nome pelo fechamento de caixa, pela conferência e pelos diaristas. Trocar o nome quebra essa ligação, e o sistema pergunta antes.
 
 ---
 
@@ -278,21 +279,22 @@ Fechamentos **digitados do sistema antigo**. Os caixas do sistema novo ficam em 
 Mostra o CMV real da semana: quanto de mercadoria foi consumido, em reais e em % do faturamento.
 
 ### Como funciona
-- **Conta**: Consumo da semana = **Estoque inicial + Compras − Estoque final**. O estoque é valorizado pelo preço de referência de cada produto.
+- **Conta** (no alto da tela): Estoque inicial + Compras − Estoque final = Consumo da semana. O estoque é valorizado pelo preço de referência de cada produto.
 - **Semana = segunda a domingo.** A contagem de segunda de manhã é o estoque inicial; a contagem da segunda seguinte (ou a do sábado, no caso das bebidas) é o estoque final. Contagens feitas com até 2 dias de diferença contam como uma só "virada" (ex.: estoque, bebidas e limpeza da mesma semana).
 - **Compras**: pela data de emissão da nota quando existe nota; senão, pelo pedido conferido. Itens da nota destinados a sócios ou funcionário não contam.
-- **Faturamento**: vem sozinho da planilha importada ou do caixa do sistema (o valor em cinza dentro do campo). Hoje o caixa do sistema só tem o almoço, então **a noite precisa ser digitada**. Digitar corrige um turno; apagar volta ao automático.
-- **CMV %** = CMV ÷ faturamento, comparado com a "Meta CMV (%)" (padrão 29%).
+- **Faturamento**: vem sozinho da planilha importada ou do caixa do sistema, almoço e noite (o número claro dentro do campo). Digite por cima só para corrigir um turno; apagar volta ao automático.
+- **CMV %** = consumo ÷ faturamento, comparado com a meta (padrão 29%). "Mudar a meta" troca a meta na tela.
 
 ### Como fazer
-- Navegue com "← semana anterior", "próxima →" e "Semana atual", ou escolha uma data em "Semana de" e clique em "Ver".
-- Dá para corrigir direto na tabela as quantidades de estoque inicial e final e o valor de "Compras" (campo laranja = corrigido à mão; apagar volta ao automático).
-- A caixinha "CMV?" tira um produto ou categoria do cálculo (vai para "Inativos" e pode voltar).
-- "Decisão" mostra "COMPRAR" quando o estoque final está abaixo do ideal. "Maiores aumentos de preço na semana" compara com a semana anterior.
+- Troque a semana nas setas, volte com "Semana atual" ou escolha um dia no calendário.
+- Dá para corrigir direto na lista o "Inicial", o "Final" e as "Compras". Grava ao sair do campo. "Não entendi" embaixo do campo quer dizer que o valor não foi lido e nada mudou; "Não gravou" é falha na hora de salvar: tente de novo.
+- Compras corrigida à mão fica com o campo laranja; "Voltar compras para R$ …" desfaz.
+- A caixinha ao lado do produto (no celular, "Tirar do CMV") tira ele da conta. A caixinha da categoria tira ou põe a categoria inteira, e pergunta antes. O que saiu fica no filtro "Fora do CMV", com "Pôr no CMV".
+- O filtro "Comprar" mostra o que está abaixo do estoque ideal (ou do mínimo, se o produto não tem ideal). "Subiram de preço" compara com a semana anterior.
 
 ### Regras e avisos
 - Precisa de pelo menos duas contagens finalizadas.
-- **Semana em andamento**: sem a contagem final, o CMV ainda não fecha; a tela mostra "Compras até agora", "Faturamento até agora" e "Compras / Faturamento" (uma prévia, não o CMV). A correção manual de Compras só vale depois que a semana fecha.
+- **Semana em andamento**: sem a contagem final, o CMV ainda não fecha; a tela mostra as compras e o faturamento até agora e "Compras sobre o faturamento" (uma prévia, não o CMV). A correção manual de Compras só vale depois que a semana fecha.
 - Itens de "precisa comprar?" (sem quantidade) não entram no valor do estoque.
 
 ---
@@ -324,7 +326,12 @@ Ver e dar baixa nos boletos e contas, e baixar o relatório para a contabilidade
 
 ## Orçamento (/financeiro/orcamento)
 
-Defina a meta de cada categoria no mês e compare com o realizado (colunas Orçado, Realizado e Diferença). Troque o mês nas setas e clique em "Salvar orçamento".
+O que se espera do mês contra o que o DRE já tem. Troque o mês nas setas, preencha "Previsto (R$)" em cada categoria e clique em "Salvar orçamento".
+
+- O realizado é o mesmo do DRE: as vendas do caixa, as contas lançadas e as taxas de cartão. As vendas chegam por turno (almoço e noite), sem categoria: ponha o previsto da receita em qualquer linha da receita e compare pelo total do grupo.
+- Filtros "Passou do previsto" e "Gastou sem previsto".
+- Se um valor não der para ler, o sistema diz qual é e não salva nada.
+- O grupo "Não operacional" aparece na lista, mas não entra no resultado, como no DRE.
 
 ---
 
@@ -334,13 +341,15 @@ Defina a meta de cada categoria no mês e compare com o realizado (colunas Orça
 Casar cada movimento do extrato com um lançamento do financeiro.
 
 ### Como fazer
-1. Clique em "+ Importar extrato (OFX)", escolha o banco e o arquivo (repetidas são ignoradas).
-2. Escolha o mês; abas "A conciliar" e "Conciliadas".
-3. Com sugestão, clique em "Conciliar" (ou "Conciliar selecionadas" / "Conciliar todas"). Sugestão longe da data mostra "confira a data" e "Conciliar assim mesmo". "Lançar nota e conciliar" lança uma nota pendente já paga.
-4. A tela lembra como a mesma transação foi lançada antes: Tarifa Pix, cesta, juros do cheque especial, parcela do empréstimo, FGTS e consórcio mostram "sempre lançado em …" e o botão "Lançar em …" (entram também no "Conciliar selecionadas"). Boleto de fornecedor só deixa a categoria já escolhida no "Lançar ▾", porque pode ter nota a caminho.
-5. Sem sugestão, "Lançar ▾": "Criar lançamento novo" (categoria + "Gerar … e conciliar"), "＋ dividir em várias categorias" (a soma tem que bater) ou "Vincular a um lançamento existente".
+1. Escolha o banco ao lado de "Importar extrato", clique nele e escolha o arquivo OFX (repetidas são ignoradas).
+2. Escolha o mês (o número diz quantos faltam) e, se quiser, o banco. Filtros "Falta conciliar", "Conciliados" e "Tudo".
+3. Cada linha mostra o que passou "No banco" e o que foi achado "No sistema". Achou o par: "Conciliar". Par longe da data avisa que pode ser de outro mês e mostra "Conciliar assim mesmo". "Lançar a nota" lança uma nota pendente já paga.
+4. Várias de uma vez: "Marcar as N certas" e, no cartão escuro, "Conciliar as N marcadas". Só entram as que têm par perto da data ou categoria de sempre.
+5. A tela lembra como a mesma transação foi lançada antes: Tarifa Pix, cesta, juros do cheque especial, parcela do empréstimo, FGTS e consórcio mostram a categoria e "Lançado assim N vezes", com o botão "Lançar assim". Boleto de fornecedor só deixa a categoria já escolhida no painel, porque pode ter nota a caminho.
+6. Sem par, "Lançar" (ou toque na linha) abre o painel: "Lançar novo" (categoria e "Lançar R$ …"), "Dividir em mais categorias" (a soma tem que bater; a tela diz quanto falta) ou "Já está lançado" (busque o lançamento e "Conciliar").
    Boleto com várias partes (custas, categorias ou mais de uma nota) é conciliado inteiro: todas as partes ficam pagas.
-6. "Desfazer" tira a conciliação; se o lançamento nasceu do extrato, a tela pergunta se apaga junto.
+7. "Desfazer" tira a conciliação; se o lançamento nasceu do extrato, ele é excluído junto, e a tela pergunta antes.
+8. "Excluir do extrato", dentro do painel, apaga o movimento. A tela pergunta antes; importando o mesmo arquivo de novo, ele volta.
 
 ### Regras e avisos
 - "Essa transação já está conciliada. Atualize a tela." aparece quando outra aba já conciliou.
@@ -350,14 +359,14 @@ Casar cada movimento do extrato com um lançamento do financeiro.
 ## Maquininhas (/financeiro/maquininhas)
 
 ### Para que serve
-Conferir as máquinas de cartão sem a Sifra: o que passou na máquina contra o que caiu na conta, e a taxa que cada uma cobrou. Fica em Financeiro → Conferir o dinheiro → Maquininhas.
+Conferir as máquinas de cartão sem a Sifra: o que passou na máquina contra o que caiu na conta, e a taxa que cada uma cobrou. Fica em Financeiro → Conferir o dinheiro → Maquininhas. São três partes: "Conferência", "Relatório do mês" e "Taxas combinadas".
 
 ### Como fazer
-1. Suba os extratos OFX dos bancos (Sicredi, Sicoob, Banrisul) em Conciliação bancária. Sem extrato, os dias aparecem como "Falta o extrato".
-2. Escolha o mês. O quadro "Por máquina" mostra, pra cada máquina (Sicredi débito e crédito, Vero, Banricard, Lecard, Alelo, VR, Pluxee, Ticket), quanto passou, a taxa combinada, quanto caiu e a taxa cobrada.
-3. Abra "Dia a dia" do débito ou do crédito: cada depósito com os dias de venda que ele paga. "Certo" bateu; "Caiu a menos" e "Não caiu" pedem atenção; "Caiu a mais" é depósito sem venda no sistema.
-4. Embaixo, o "Relatório" no formato do da Sifra (vendas por bandeira, despesas adicionais, taxa média por produto e dos vales).
-5. Negociou taxa nova? Abra "Taxas combinadas e aluguel das máquinas", troque e clique em "Salvar taxas".
+1. Suba os extratos OFX dos bancos (Sicredi, Sicoob, Banrisul) em Conciliação bancária. Sem extrato, a tela avisa "Falta extrato" e mostra "Importar extrato".
+2. Em "Conferência", escolha o mês nas setas. "Por máquina" mostra, para cada uma (Sicredi débito e crédito, Vero, Banricard, Lecard, Alelo, VR, Pluxee, Ticket), quanto passou, a taxa combinada, quanto caiu e a taxa cobrada.
+3. Toque na máquina para ver o dia a dia dela embaixo: cada depósito com os dias de venda que ele paga. "Certo" bateu; "Caiu a menos" e "Não caiu" pedem atenção; "Caiu a mais" é depósito sem venda no sistema. O filtro "Com diferença" mostra só esses.
+4. "Relatório do mês" segue o formato do da Sifra (vendas por bandeira, despesas adicionais, taxa média por tipo e dos vales).
+5. Negociou taxa nova? Em "Taxas combinadas", troque e clique em "Salvar taxas". Ali também ficam o aluguel e a conectividade: "Mais uma despesa" acrescenta, "✕" tira.
 
 ### Regras e avisos
 - O débito cai no dia útil seguinte; o crédito do Sicredi é antecipado e cai na segunda-feira. Os vales pagam cada um no seu ciclo (só o total do mês).
@@ -373,9 +382,10 @@ Conferir as máquinas de cartão sem a Sifra: o que passou na máquina contra o 
 Lançar cada compra da fatura do cartão na sua categoria, em vez de uma linha só de "cartão de crédito".
 
 ### Como fazer
-1. Baixe a fatura no aplicativo do banco (PDF ou CSV; foto escaneada não serve) e clique em "Ler fatura".
-2. Escolha a categoria de cada compra (amarelo = sem categoria). "iguais" repete a categoria no mesmo estabelecimento; "✕" tira da lista.
-3. Confira Competência, Vencimento, Banco e, se quiser, "Conciliar com o débito da fatura", e lance.
+1. Baixe a fatura no aplicativo do banco (PDF ou CSV; foto escaneada não serve) e clique em "Escolher o arquivo da fatura".
+2. Escolha a categoria de cada compra (campo com contorno vermelho = sem categoria; o filtro "Sem categoria" mostra só essas). "Usar nas outras N iguais" repete a categoria no mesmo estabelecimento; "✕" tira da lista.
+3. Confira o total no cartão escuro e, em "Pagamento", "Mês no DRE", "Vencimento", "Banco", "Já foi paga" e, se quiser, o "Débito no extrato", que já fica conciliado. A tela avisa quando o valor do débito é diferente do total.
+4. Clique em "Lançar as N compras". Enquanto faltar categoria, o botão diz quantas faltam.
 
 Da próxima vez os estabelecimentos já vêm classificados. Se lançar duas vezes: "Essa fatura já foi lançada… Confira em Contas a pagar."
 
@@ -383,11 +393,11 @@ Da próxima vez os estabelecimentos já vêm classificados. Se lançar duas veze
 
 ## Vendas (/financeiro/vendas)
 
-Compara, dia a dia, as notas de venda (NFC-e) emitidas com o faturamento. Escolha "De" e "Até" e clique em "Filtrar". "Importar faturamento (planilha)" carrega a planilha de custo (.xlsx), que passa a valer no lugar do caixa naqueles dias.
+"Notas e faturamento": compara, dia a dia, as notas de venda (NFC-e) emitidas com o faturamento, e mostra quanto ficou sem nota. Escolha "Este mês", "Mês passado" ou as datas. "Importar planilha" carrega a planilha de custo (.xlsx), que passa a valer no lugar do caixa naqueles dias. "Importar notas" carrega notas emitidas fora do sistema.
 
 ## Produtos vendidos (/financeiro/vendidos)
 
-Tudo que saiu no salão, balcão, balança e delivery, pelas comandas. Escolha o período ("Hoje", "Ontem", "Este mês" ou "De"/"Até"), o Turno (a noite começa às 17h) e "Agrupar por" (Produto, Categoria, Turno, Forma de pagamento, Garçom, Origem). "só pagos" filtra o que já foi pago. Mostra também o buffet e os cancelados. "Exportar (planilha)" baixa a lista.
+Tudo que saiu no salão, balcão, balança e delivery, pelas comandas. Escolha o período ("Hoje", "Ontem", "7 dias", "Este mês" ou as datas), "Dia e noite", "Dia" ou "Noite" (a noite começa às 17h) e "Ver por" (Produto, Categoria, Turno, Forma de pagamento, Garçom, Origem). "Só o que foi pago" filtra o que já foi pago. Do lado ficam a comida do buffet e os cancelados. "Baixar planilha" baixa a lista.
 
 ## Buffet: livre × quilo (/financeiro/buffet)
 
@@ -395,7 +405,7 @@ Almoço, pelas pesagens da balança: quanto o livre rende, quanto as mesmas pess
 
 ## DRE (/financeiro/dre)
 
-O resultado do mês, da Receita Bruta até o resultado, cada linha com o % da receita. Troque o mês nas setas; "Mostrar todas" inclui as categorias sem valor. A receita vem da planilha nos dias importados e do caixa do sistema nos outros (hoje só o almoço). As despesas entram pelo mês da competência. As tarifas de cartão vêm do que foi lançado nas categorias "Cartão de Crédito e Débito" e "Tickets" (de jan a out/2026, o relatório da Sifra); sem lançamento, o DRE calcula pela tela Maquininhas e avisa.
+O resultado do mês, da receita bruta até o resultado, cada linha com o % da receita. Troque o mês nas setas; toque num grupo para abrir as contas dele. "Contas sem valor" inclui as categorias zeradas. A receita vem da planilha nos dias importados e do caixa do sistema nos outros. As despesas entram pelo mês da competência. O que é fora da operação aparece ao lado, com o "Depois de tudo". As tarifas de cartão vêm do que foi lançado nas categorias "Cartão de Crédito e Débito" e "Tickets" (de jan a out/2026, o relatório da Sifra); sem lançamento, o DRE calcula pela tela Maquininhas e avisa.
 
 ---
 
