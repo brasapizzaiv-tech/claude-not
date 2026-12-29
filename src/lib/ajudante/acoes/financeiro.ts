@@ -109,7 +109,7 @@ const criarCategoria: Acao = {
   },
   async executar(d) {
     const r = await criarCategoriaDre(formData({ nome: String(d.nome), grupo: String(d.grupo), tipo: String(d.tipo) }));
-    if (!r.ok) throw new Error(r.erro);
+    if (!r.ok) throw new Error(r.mensagem);
     return `Categoria "${String(d.nome)}" criada no grupo ${String(d.grupo)}.`;
   },
 };
@@ -361,7 +361,7 @@ const mudarCategoria: Acao = {
       d.mudanca === "renomear" ? await renomearCategoriaDre(id, String(d.nome), String(d.grupo))
         : d.mudanca === "excluir" ? await excluirCategoriaDre(id)
           : await alternarCategoriaDre(id, d.mudanca === "reativar");
-    if (!r.ok) throw new Error(r.erro);
+    if (!r.ok) throw new Error(r.mensagem);
     if (d.mudanca === "renomear") return `Categoria "${antes}" agora é "${String(d.nome)}", no grupo ${String(d.grupo)}.`;
     return `Categoria "${antes}" ${d.mudanca === "excluir" ? "excluída" : d.mudanca === "reativar" ? "reativada" : "desativada"}.`;
   },

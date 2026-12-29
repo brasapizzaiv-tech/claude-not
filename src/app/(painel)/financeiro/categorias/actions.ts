@@ -40,11 +40,11 @@ export async function criarCategoriaDre(formData: FormData) {
   const nome = limpo(formData.get("nome"));
   const tipo = limpo(formData.get("tipo"), 30);
   const grupo = limpo(formData.get("grupo"), 40);
-  if (!nome) return { ok: false as const, erro: "Escreva o nome da categoria." };
+  if (!nome) return { ok: false as const, mensagem: "Escreva o nome da categoria." };
   if (!(TIPOS as readonly string[]).includes(tipo)) {
-    return { ok: false as const, erro: "Escolha onde ela entra no DRE." };
+    return { ok: false as const, mensagem: "Escolha onde ela entra no DRE." };
   }
-  if (!grupo) return { ok: false as const, erro: "Escolha ou escreva o grupo." };
+  if (!grupo) return { ok: false as const, mensagem: "Escolha ou escreva o grupo." };
 
   const empresaId = await empresaAtualId();
   // Já existe uma com esse nome e tipo? O banco recusaria (a chave é
@@ -58,7 +58,7 @@ export async function criarCategoriaDre(formData: FormData) {
   if (igual) {
     return {
       ok: false as const,
-      erro: igual.ativo
+      mensagem: igual.ativo
         ? `Já existe uma categoria "${nome}" nesse lugar do DRE.`
         : `Já existe uma categoria "${nome}" nesse lugar do DRE, desativada. Reative em vez de criar outra.`,
     };
@@ -67,7 +67,7 @@ export async function criarCategoriaDre(formData: FormData) {
   const { error } = await supabase
     .from("dre_categorias")
     .insert({ empresa_id: empresaId, nome, tipo, grupo, ativo: true, ordem: 999 });
-  if (error) return { ok: false as const, erro: "Não consegui criar." };
+  if (error) return { ok: false as const, mensagem: "Não consegui criar." };
   revalidatePath("/financeiro/categorias");
   return { ok: true as const };
 }
@@ -77,12 +77,12 @@ export async function renomearCategoriaDre(id: string, nome: string, grupo: stri
   const supabase = await createClient();
   const n = nome.trim().slice(0, 60);
   const g = grupo.trim().slice(0, 40);
-  if (!n || !g) return { ok: false as const, erro: "Nome e grupo não podem ficar vazios." };
+  if (!n || !g) return { ok: false as const, mensagem: "Nome e grupo não podem ficar vazios." };
   const { error } = await supabase
     .from("dre_categorias")
     .update({ nome: n, grupo: g })
     .eq("id", id);
-  if (error) return { ok: false as const, erro: "Não consegui salvar." };
+  if (error) return { ok: false as const, mensagem: "Não consegui salvar." };
   revalidatePath("/financeiro/categorias");
   return { ok: true as const };
 }
@@ -91,7 +91,7 @@ export async function alternarCategoriaDre(id: string, ativo: boolean) {
   await exigirAcesso("/financeiro");
   const supabase = await createClient();
   const { error } = await supabase.from("dre_categorias").update({ ativo }).eq("id", id);
-  if (error) return { ok: false as const, erro: "Não consegui salvar. Tente de novo." };
+  if (error) return { ok: false as const, mensagem: "Não consegui salvar. Tente de novo." };
   revalidatePath("/financeiro/categorias");
   return { ok: true as const };
 }
@@ -125,19 +125,19 @@ export async function excluirCategoriaDre(id: string) {
       .select("id", { count: "exact", head: true })
       .eq(u.coluna, id);
     // Sem a contagem não dá pra saber se está livre: não apaga.
-    if (error || count == null) return { ok: false as const, erro: "Não consegui conferir se a categoria está em uso. Nada foi apagado; tente de novo." };
+    if (error || count == null) return { ok: false as const, mensagem: "Não consegui conferir se a categoria está em uso. Nada foi apagado; tente de novo." };
     if (count > 0) presos.push(`${count} ${u.rotulo}`);
   }
 
   if (presos.length > 0) {
     return {
       ok: false as const,
-      erro: `Esta categoria está em uso: ${presos.join(", ")}. Desative em vez de apagar — apagar estragaria o DRE dos meses já fechados.`,
+      mensagem: `Esta categoria está em uso: ${presos.join(", ")}. Desative em vez de apagar — apagar estragaria o DRE dos meses já fechados.`,
     };
   }
 
   const { error } = await supabase.from("dre_categorias").delete().eq("id", id);
-  if (error) return { ok: false as const, erro: "Não consegui apagar." };
+  if (error) return { ok: false as const, mensagem: "Não consegui apagar." };
   revalidatePath("/financeiro/categorias");
   return { ok: true as const };
 }

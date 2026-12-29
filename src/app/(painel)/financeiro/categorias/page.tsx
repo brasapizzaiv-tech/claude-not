@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodas, conferir } from "@/lib/supabase/todas";
 import { CategoriasDreClient, type CategoriaDre } from "./client";
 
 export const metadata = { title: "Categorias do DRE" };
@@ -54,7 +54,8 @@ export default async function CategoriasDrePage() {
       .select("id, tipo, grupo, nome, ativo")
       .order("tipo")
       .order("grupo")
-      .order("nome"),
+      .order("nome")
+      .then(conferir),
     ...ligacoes.map((l) =>
       buscarTodas<Record<string, string | null>>(async (de, ate) => {
         const r = await supabase.from(l.tabela).select(l.coluna).not(l.coluna, "is", null).order("id").range(de, ate);
@@ -87,19 +88,5 @@ export default async function CategoriasDrePage() {
     doSistema: NOMES_DO_SISTEMA.has(c.nome),
   }));
 
-  return (
-    <div className="pagina">
-      <h1 className="titulo-pagina">
-        Categorias do DRE
-      </h1>
-      <p className="mt-0.5 mb-5 max-w-[70ch] text-sm text-texto-suave">
-        Cada conta lançada entra numa destas categorias, e é assim que o
-        relatório se monta. Categoria que já tem conta lançada não pode ser
-        apagada — desative, que ela some das listas novas e o histórico
-        continua certo.
-      </p>
-
-      <CategoriasDreClient linhas={linhas} />
-    </div>
-  );
+  return <CategoriasDreClient linhas={linhas} />;
 }
