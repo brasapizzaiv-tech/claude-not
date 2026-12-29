@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodas, conferir } from "@/lib/supabase/todas";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import type { Cotacao, Produto } from "@/lib/types";
 import { CotacaoClient, type LinhaProduto } from "./cotacao-client";
@@ -23,7 +23,8 @@ export default async function CotacaoDetalhePage({
     .from("cotacoes")
     .select("*")
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle()
+    .then(conferir);
   if (!cotData) notFound();
   const cotacao = cotData as Cotacao;
 
@@ -35,8 +36,10 @@ export default async function CotacaoDetalhePage({
       .from("produtos")
       .select("id, nome, unidade, estoque_ideal, fardo, categoria_id, categorias(nome)")
       .eq("ativo", true)
-      .order("nome"),
-    supabase.from("cotacao_itens").select("produto_id, qtd").eq("cotacao_id", id),
+      .order("nome")
+      .then(conferir),
+    // Falhou aqui não pode virar "ainda sem itens": a tela preencheria a sugestão e gravaria por cima.
+    supabase.from("cotacao_itens").select("produto_id, qtd").eq("cotacao_id", id).then(conferir),
     buscarTodas<{ produto_id: string; fim: string; consumo: number; dias: number; fator_suspeito: number | null }>((de, ate) =>
       supabase.rpc("consumo_periodos", { p_desde: desde8 }).order("produto_id").order("fim").range(de, ate),
     ).catch(() => []),
@@ -67,8 +70,8 @@ export default async function CotacaoDetalhePage({
   const daLista = new Set<string>();
   if (cotacao.contagem_id) {
     const [{ data: cont }, { data: atrib }] = await Promise.all([
-      supabase.from("contagem_itens").select("produto_id, qtd_estoque, precisa_comprar").eq("contagem_id", cotacao.contagem_id),
-      supabase.from("contagem_atribuicoes").select("categoria_id").eq("contagem_id", cotacao.contagem_id),
+      supabase.from("contagem_itens").select("produto_id, qtd_estoque, precisa_comprar").eq("contagem_id", cotacao.contagem_id).then(conferir),
+      supabase.from("contagem_atribuicoes").select("categoria_id").eq("contagem_id", cotacao.contagem_id).then(conferir),
     ]);
     for (const c of cont ?? []) {
       contado.set(c.produto_id, Number(c.qtd_estoque) || 0);

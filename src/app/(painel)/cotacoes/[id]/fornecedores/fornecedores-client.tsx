@@ -74,7 +74,7 @@ export function FornecedoresClient({ cotacao, etapas, linhas: doSistema, msgSalv
   useEffect(() => {
     try {
       const soAqui = (JSON.parse(localStorage.getItem(chave) || "[]") as string[]).filter((id) => doSistema.some((l) => l.id === id && l.convidado && !l.enviadoEm));
-      if (soAqui.length) void marcarEnviadoCotacao(cotacaoId, soAqui).then(() => { localStorage.removeItem(chave); router.refresh(); });
+      if (soAqui.length) void marcarEnviadoCotacao(cotacaoId, soAqui).then((r) => { if (!r.ok) return; localStorage.removeItem(chave); router.refresh(); }, () => {});
       const texto = localStorage.getItem("cot_msg_template");
       if (!msgSalva && texto && texto !== MSG_PADRAO_ANTIGA && texto !== MSG_PADRAO) { setModelo(texto); void salvarMsgCotacao(texto); } // eslint-disable-line react-hooks/set-state-in-effect
     } catch {}
@@ -106,7 +106,7 @@ export function FornecedoresClient({ cotacao, etapas, linhas: doSistema, msgSalv
   const proximo = convidados.find((l) => situacaoDoConvite(l) === "mandar" && temWhatsApp(l)) ?? null;
   const devendo = convidados.filter((l) => situacaoDoConvite(l) === "semresposta" && temWhatsApp(l));
 
-  const feito = async (chamar: () => Promise<unknown>) => { if (await gravar(async () => { await chamar(); return { ok: true as const }; })) router.refresh(); };
+  const feito = async (chamar: () => Promise<{ ok: boolean }>) => { if (await gravar(chamar)) router.refresh(); };
   const copiar = (texto: string, nome: string) => navigator.clipboard.writeText(texto).then(() => avisar("Link copiado.", `Agora é só colar na conversa com ${nome}.`), () => avisar("Não deu para copiar.", texto));
   async function tirar(l: Linha) {
     if (l.respondido && !(await confirmar(`Tirar ${l.nome} da cotação?`, { detalhe: "Os preços que já mandou somem de vez.", okTexto: "Tirar", perigo: true }))) return;

@@ -89,7 +89,8 @@ export function CotacaoClient({ cotacao, etapas, temContagem, primeiraVez, padra
     fila.current = fila.current.then(async () => {
       setEstado("salvando");
       try {
-        await salvarCotacaoItens(cotacao.id, itens, copiaFeita.current && !novaCopia);
+        const r = await salvarCotacaoItens(cotacao.id, itens, copiaFeita.current && !novaCopia);
+        if (!r.ok) throw new Error(r.erro);
         copiaFeita.current = true;
         setEstado("salvo");
         return true;
@@ -151,6 +152,7 @@ export function CotacaoClient({ cotacao, etapas, temContagem, primeiraVez, padra
     const r = await gerarPedidosExclusivos(cotacao.id).catch(() => null);
     if (!r) return avisar("Não deu para gerar os pedidos.", "Confira a internet e tente de novo.");
     // "travada": os pedidos desta cotação já foram gerados uma vez.
+    if (!r.ok && "erro" in r) return avisar("Não deu para gerar os pedidos.", r.erro);
     if (!r.ok) return avisar("Os pedidos desta cotação já foram gerados.", "Para refazer, exclua os pedidos no passo Pedidos e reabra a cotação.");
     const falta = r.semFornecedor.length ? ` Sem fornecedor ativo (ligue um em Produtos): ${r.semFornecedor.join(", ")}.` : "";
     router.refresh();
@@ -163,14 +165,15 @@ export function CotacaoClient({ cotacao, etapas, temContagem, primeiraVez, padra
     await salvarJa();
     const r = await reverterCotacao(cotacao.id).catch(() => null);
     if (r?.ok) window.location.reload();
-    else await avisar(r ? "Não tem nada para desfazer." : "Não deu para desfazer.", r ? undefined : "Confira a internet e tente de novo.");
+    else if (r && "vazio" in r) await avisar("Não tem nada para desfazer.");
+    else await avisar("Não deu para desfazer.", r?.erro ?? "Confira a internet e tente de novo.");
   }
   async function fechar() {
     if (!(await confirmar("Fechar a cotação?", { detalhe: "O link dos fornecedores para de aceitar preço. Dá para reabrir depois.", okTexto: "Fechar a cotação" }))) return;
     await salvarJa();
     const fd = new FormData();
     fd.set("id", cotacao.id);
-    if (await gravar(async () => { await fecharCotacao(fd); return { ok: true as const }; })) router.refresh();
+    if (await gravar(() => fecharCotacao(fd))) router.refresh();
   }
 
   const mais: ItemMais[] = [

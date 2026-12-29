@@ -87,7 +87,7 @@ function Linha({ c, hoje }: { c: CotacaoLinha; hoje: string }) {
     if (!(await confirmar(`Excluir a ${c.nome}?`, { detalhe: "Ela some de vez, junto com as respostas dos fornecedores.", okTexto: "Excluir a cotação", perigo: true }))) return;
     const fd = new FormData();
     fd.set("id", c.id);
-    if (await gravar(async () => { await excluirCotacao(fd); return { ok: true as const }; })) router.refresh();
+    if (await gravar(() => excluirCotacao(fd))) router.refresh();
   }
   return (
     <li className={`${GRADE} relative min-h-[60px] border-t border-borda px-3 py-2.5 first:border-t-0 hover:bg-superficie-suave`}>

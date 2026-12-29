@@ -2,7 +2,7 @@ import Link from "next/link";
 import { randomUUID } from "crypto";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import type { Cotacao } from "@/lib/types";
 import type { FiltroConvite } from "@/lib/cotacoes-tela";
 import { Cabecalho } from "../cabecalho";
@@ -31,7 +31,8 @@ export default async function CotacaoFornecedoresPage({
     .from("cotacoes")
     .select("*")
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle()
+    .then(conferir);
   if (!cotData) notFound();
   const cotacao = cotData as Cotacao;
 
@@ -40,7 +41,8 @@ export default async function CotacaoFornecedoresPage({
     .from("cotacao_itens")
     .select("produto_id, qtd")
     .eq("cotacao_id", id)
-    .gt("qtd", 0);
+    .gt("qtd", 0)
+    .then(conferir);
   const produtoIds = (itens ?? []).map((i) => i.produto_id);
 
   let linhas: FornecedorLinha[] = [];
@@ -54,7 +56,7 @@ export default async function CotacaoFornecedoresPage({
   if (produtoIds.length > 0) {
     // Quais fornecedores fornecem esses produtos (e quantos deles).
     // Em páginas: cotação grande passa de 1000 vínculos (o banco corta em 1000).
-    const vinculos = await buscarTodas<{ fornecedor_id: string; produto_id: string }>((de, ate) =>
+    const vinculos = await buscarTodasOuErro<{ fornecedor_id: string; produto_id: string }>((de, ate) =>
       supabase
         .from("fornecedor_produto")
         .select("fornecedor_id, produto_id")
@@ -76,13 +78,15 @@ export default async function CotacaoFornecedoresPage({
             .select("id, nome, whatsapp, contato, cotacao_padrao")
             .in("id", fornIds)
             .eq("ativo", true)
+            .then(conferir)
         : Promise.resolve({
             data: [] as { id: string; nome: string; whatsapp: string | null; contato: string | null; cotacao_padrao: boolean }[],
           }),
       supabase
         .from("cotacao_fornecedores")
         .select("fornecedor_id, status, token, enviado_em, respondido_em")
-        .eq("cotacao_id", id),
+        .eq("cotacao_id", id)
+        .then(conferir),
     ]);
 
     // "Sempre convidar" (migration 0242): na primeira vez que a cotação tem

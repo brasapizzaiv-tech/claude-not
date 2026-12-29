@@ -5,11 +5,23 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas, buscarPorLotes } from "@/lib/supabase/todas";
+import { buscarPorLotesOuErro, buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { prazoPadraoDesde } from "@/lib/cotacao-prazo";
 import { explicarErro } from "@/lib/erro-amigavel";
 import { perfilDaSessao } from "@/lib/sessao";
 import { planoDeSincronia, type ItemAtual } from "@/lib/pedido-sincronia";
+
+type Falhou = { ok: false; erro: string };
+/** Roda os passos no banco. Qualquer leitura ou gravação que falhar (conferir) para
+ *  tudo ali e vira uma frase para a pessoa, em vez de seguir como se tivesse dado certo. */
+async function tentar<T>(padrao: string, fazer: () => Promise<T>): Promise<T | Falhou> {
+  try {
+    return await fazer();
+  } catch (e) {
+    if (String((e as { digest?: unknown } | null)?.digest ?? "").startsWith("NEXT_")) throw e;
+    return { ok: false, erro: explicarErro(((e as { cause?: unknown } | null)?.cause ?? e) as { code?: string; message?: string }, padrao) };
+  }
+}
 
 /** Cria a cotação e devolve o id. A janela Nova cotação passa por abrirCotacao; o Ajudante usa esta. */
 export async function criarCotacaoId(
@@ -54,19 +66,24 @@ type ItemCotacao = { produto_id: string; qtd: number };
 // pedido depois, pelo "Gerar pedidos" (que completa em vez de pular).
 export async function gerarPedidosExclusivos(cotacaoId: string) {
   await exigirAcesso("/cotacoes");
+  return tentar("Não deu para gerar os pedidos. Tente de novo: o que já ficou pronto não se repete.", () => fazerPedidosExclusivos(cotacaoId));
+}
+async function fazerPedidosExclusivos(cotacaoId: string) {
   const supabase = await createClient();
   const { data: cot } = await supabase
     .from("cotacoes")
     .select("pedidos_gerados_em")
     .eq("id", cotacaoId)
-    .maybeSingle();
+    .maybeSingle()
+    .then(conferir);
   if (cot?.pedidos_gerados_em) return { ok: false as const, travada: true as const };
 
   const { data: itens } = await supabase
     .from("cotacao_itens")
     .select("produto_id, qtd")
     .eq("cotacao_id", cotacaoId)
-    .gt("qtd", 0);
+    .gt("qtd", 0)
+    .then(conferir);
   if (!itens || itens.length === 0) return { ok: true as const, gerados: 0, semFornecedor: [] as string[] };
 
   const produtoIds = itens.map((i) => i.produto_id as string);
@@ -74,7 +91,7 @@ export async function gerarPedidosExclusivos(cotacaoId: string) {
 
   // Em páginas: uma cotação grande já passa de 1000 vínculos e o banco corta
   // em 1000 — um produto com 2 fornecedores podia parecer exclusivo.
-  const vinc = await buscarTodas<{ produto_id: string; fornecedor_id: string }>((de, ate) =>
+  const vinc = await buscarTodasOuErro<{ produto_id: string; fornecedor_id: string }>((de, ate) =>
     supabase
       .from("fornecedor_produto")
       .select("produto_id, fornecedor_id")
@@ -88,7 +105,7 @@ export async function gerarPedidosExclusivos(cotacaoId: string) {
   const ativos = new Set(
     fornIds.length
       ? (
-          await buscarPorLotes<{ id: string }>(fornIds, (lote) => supabase.from("fornecedores").select("id").in("id", lote).eq("ativo", true))
+          await buscarPorLotesOuErro<{ id: string }>(fornIds, (lote) => supabase.from("fornecedores").select("id").in("id", lote).eq("ativo", true))
         ).map((f) => f.id)
       : [],
   );
@@ -116,35 +133,27 @@ export async function gerarPedidosExclusivos(cotacaoId: string) {
     const validos = exItens.filter((i) => i.qtd > 0);
     if (validos.length === 0) continue;
 
-    let pedidoId: string | undefined;
     const { data: ped } = await supabase
       .from("pedidos")
-      .select("id")
+      .select("id, status, conferido_em, conf_colab_em")
       .eq("cotacao_id", cotacaoId)
       .eq("fornecedor_id", forn)
-      .maybeSingle();
-    if (ped) pedidoId = ped.id as string;
-    else {
-      const { data: novo } = await supabase
-        .from("pedidos")
-        .insert({ cotacao_id: cotacaoId, fornecedor_id: forn })
-        .select("id")
-        .single();
-      pedidoId = novo?.id as string | undefined;
-    }
-    if (!pedidoId) continue;
+      .maybeSingle()
+      .then(conferir);
+    const pedidoId = (ped?.id as string | undefined) ?? (await criarPedido(supabase, cotacaoId, forn));
 
     // Sincroniza SÓ os itens exclusivos com as quantidades atuais (o que o
     // fornecedor ganhou na comparação, se já foi adiantado, fica como está).
-    await supabase.from("pedido_itens").delete().eq("pedido_id", pedidoId).in("produto_id", validos.map((i) => i.produto_id));
-    await supabase.from("pedido_itens").insert(
-      validos.map((i) => ({
-        pedido_id: pedidoId,
-        produto_id: i.produto_id,
-        qtd: i.qtd,
-        preco_unit: null,
-      })),
+    // Grava por cima, sem apagar antes: se falhar, o pedido continua inteiro.
+    // Pedido que já chegou só ganha o que ainda não tinha.
+    const { error } = await supabase.from("pedido_itens").upsert(
+      validos.map((i) => ({ pedido_id: pedidoId, produto_id: i.produto_id, qtd: i.qtd, preco_unit: null, marca: null, avulso: false })),
+      { onConflict: "pedido_id,produto_id", ignoreDuplicates: !!ped && !pedidoMexivel(ped) },
     );
+    if (error) {
+      if (!ped) await supabase.from("pedidos").delete().eq("id", pedidoId); // não deixa pedido vazio na lista
+      conferir({ error });
+    }
     gerados++;
   }
 
@@ -152,7 +161,7 @@ export async function gerarPedidosExclusivos(cotacaoId: string) {
   const soDesativado = produtoIds.filter((pid) => comVinculo.has(pid) && !sups.has(pid));
   let semFornecedor: string[] = [];
   if (soDesativado.length) {
-    const { data: ps } = await supabase.from("produtos").select("nome").in("id", soDesativado);
+    const { data: ps } = await supabase.from("produtos").select("nome").in("id", soDesativado).then(conferir);
     semFornecedor = ((ps as { nome: string }[] | null) ?? []).map((p) => p.nome).sort((a, b) => a.localeCompare(b));
   }
 
@@ -169,6 +178,9 @@ export async function salvarCotacaoItens(
   semBackup = false,
 ) {
   await exigirAcesso("/cotacoes");
+  return tentar("Não deu para salvar as quantidades. Tente de novo.", () => gravarItens(cotacaoId, itens, semBackup));
+}
+async function gravarItens(cotacaoId: string, itens: ItemCotacao[], semBackup: boolean) {
   const supabase = await createClient();
 
   // Backup do estado ATUAL antes de sobrescrever (para "Desfazer").
@@ -177,12 +189,14 @@ export async function salvarCotacaoItens(
     : await supabase
         .from("cotacao_itens")
         .select("produto_id, qtd")
-        .eq("cotacao_id", cotacaoId);
+        .eq("cotacao_id", cotacaoId)
+        .then(conferir);
   if (atuais && atuais.length > 0) {
     await supabase
       .from("cotacao_itens_backup")
-      .insert({ cotacao_id: cotacaoId, itens: atuais });
-    // Mantém só os 15 backups mais recentes por cotação.
+      .insert({ cotacao_id: cotacaoId, itens: atuais })
+      .then(conferir);
+    // Mantém só os 15 backups mais recentes por cotação (se a limpeza falhar, fica para a próxima).
     const { data: velhos } = await supabase
       .from("cotacao_itens_backup")
       .select("id")
@@ -204,7 +218,8 @@ export async function salvarCotacaoItens(
   if (paraGravar.length > 0) {
     await supabase
       .from("cotacao_itens")
-      .upsert(paraGravar, { onConflict: "cotacao_id,produto_id" });
+      .upsert(paraGravar, { onConflict: "cotacao_id,produto_id" })
+      .then(conferir);
   }
 
   const comValor = new Set(paraGravar.map((i) => i.produto_id));
@@ -216,16 +231,20 @@ export async function salvarCotacaoItens(
       .from("cotacao_itens")
       .delete()
       .eq("cotacao_id", cotacaoId)
-      .in("produto_id", zerados);
+      .in("produto_id", zerados)
+      .then(conferir);
   }
 
   revalidatePath(`/cotacoes/${cotacaoId}`);
-  return { ok: true, gravados: paraGravar.length };
+  return { ok: true as const, gravados: paraGravar.length };
 }
 
 // Desfaz o último salvamento: restaura as quantidades do backup mais recente.
 export async function reverterCotacao(cotacaoId: string) {
   await exigirAcesso("/cotacoes");
+  return tentar("Não deu para desfazer. Tente de novo.", () => voltarItens(cotacaoId));
+}
+async function voltarItens(cotacaoId: string) {
   const supabase = await createClient();
   const { data: bkp } = await supabase
     .from("cotacao_itens_backup")
@@ -233,20 +252,27 @@ export async function reverterCotacao(cotacaoId: string) {
     .eq("cotacao_id", cotacaoId)
     .order("criado_em", { ascending: false })
     .limit(1)
-    .maybeSingle();
+    .maybeSingle()
+    .then(conferir);
   if (!bkp) return { ok: false as const, vazio: true as const };
 
   const itens = ((bkp.itens as { produto_id: string; qtd: number }[]) ?? []).filter(
     (i) => Number(i.qtd) > 0,
   );
-  await supabase.from("cotacao_itens").delete().eq("cotacao_id", cotacaoId);
+  // Primeiro grava as quantidades de antes, depois tira o que sobrou: se falhar no
+  // meio, a cotação não fica vazia.
   if (itens.length > 0) {
-    await supabase.from("cotacao_itens").insert(
-      itens.map((i) => ({ cotacao_id: cotacaoId, produto_id: i.produto_id, qtd: i.qtd })),
-    );
+    await supabase
+      .from("cotacao_itens")
+      .upsert(itens.map((i) => ({ cotacao_id: cotacaoId, produto_id: i.produto_id, qtd: i.qtd })), { onConflict: "cotacao_id,produto_id" })
+      .then(conferir);
   }
+  const ficam = new Set(itens.map((i) => i.produto_id));
+  const { data: agora } = await supabase.from("cotacao_itens").select("produto_id").eq("cotacao_id", cotacaoId).then(conferir);
+  const saem = (agora ?? []).map((i) => i.produto_id as string).filter((id) => !ficam.has(id));
+  if (saem.length > 0) await supabase.from("cotacao_itens").delete().eq("cotacao_id", cotacaoId).in("produto_id", saem).then(conferir);
   // Consome o backup usado (para o próximo "desfazer" ir mais para trás).
-  await supabase.from("cotacao_itens_backup").delete().eq("id", bkp.id as string);
+  await supabase.from("cotacao_itens_backup").delete().eq("id", bkp.id as string).then(conferir);
 
   revalidatePath(`/cotacoes/${cotacaoId}`);
   return { ok: true as const, restaurados: itens.length };
@@ -260,47 +286,31 @@ export async function convidarFornecedor(
   await exigirAcesso("/cotacoes");
   const supabase = await createClient();
 
-  const { data: existente } = await supabase
-    .from("cotacao_fornecedores")
-    .select("id")
-    .eq("cotacao_id", cotacaoId)
-    .eq("fornecedor_id", fornecedorId)
-    .maybeSingle();
-
-  if (!existente) {
-    await supabase.from("cotacao_fornecedores").insert({
-      cotacao_id: cotacaoId,
-      fornecedor_id: fornecedorId,
-      token: randomUUID().replace(/-/g, ""),
-    });
-  }
+  const { error } = await supabase.from("cotacao_fornecedores").insert({
+    cotacao_id: cotacaoId,
+    fornecedor_id: fornecedorId,
+    token: randomUUID().replace(/-/g, ""),
+  });
+  // 23505 = já estava convidado (outro aparelho convidou antes): fica o link que já existe.
+  if (error && error.code !== "23505") return { ok: false as const, erro: explicarErro(error, "Não deu para convidar. Tente de novo.") };
   revalidatePath(`/cotacoes/${cotacaoId}/fornecedores`);
+  return { ok: true as const };
 }
 
 // Convida vários fornecedores de uma vez (cria o link de quem ainda não tem).
 export async function convidarVarios(cotacaoId: string, fornecedorIds: string[]) {
   await exigirAcesso("/cotacoes");
   const supabase = await createClient();
-  if (fornecedorIds.length === 0) return;
+  if (fornecedorIds.length === 0) return { ok: true as const };
 
-  const { data: jaTem } = await supabase
-    .from("cotacao_fornecedores")
-    .select("fornecedor_id")
-    .eq("cotacao_id", cotacaoId)
-    .in("fornecedor_id", fornecedorIds);
-  const existentes = new Set((jaTem ?? []).map((x) => x.fornecedor_id));
-
-  const novos = fornecedorIds
-    .filter((id) => !existentes.has(id))
-    .map((fornecedor_id) => ({
-      cotacao_id: cotacaoId,
-      fornecedor_id,
-      token: randomUUID().replace(/-/g, ""),
-    }));
-  if (novos.length > 0) {
-    await supabase.from("cotacao_fornecedores").insert(novos);
-  }
+  // Quem já estava convidado fica com o link que tem (ignoreDuplicates).
+  const { error } = await supabase.from("cotacao_fornecedores").upsert(
+    fornecedorIds.map((fornecedor_id) => ({ cotacao_id: cotacaoId, fornecedor_id, token: randomUUID().replace(/-/g, "") })),
+    { onConflict: "cotacao_id,fornecedor_id", ignoreDuplicates: true },
+  );
+  if (error) return { ok: false as const, erro: explicarErro(error, "Não deu para convidar. Tente de novo.") };
   revalidatePath(`/cotacoes/${cotacaoId}/fornecedores`);
+  return { ok: true as const };
 }
 
 export type RespostaFornecedor = {
@@ -340,17 +350,22 @@ export async function removerFornecedor(
 ) {
   await exigirAcesso("/cotacoes");
   const supabase = await createClient();
-  await supabase
-    .from("cotacao_precos")
-    .delete()
-    .eq("cotacao_id", cotacaoId)
-    .eq("fornecedor_id", fornecedorId);
-  await supabase
-    .from("cotacao_fornecedores")
-    .delete()
-    .eq("cotacao_id", cotacaoId)
-    .eq("fornecedor_id", fornecedorId);
-  revalidatePath(`/cotacoes/${cotacaoId}/fornecedores`);
+  return tentar("Não deu para tirar da cotação. Tente de novo.", async () => {
+    await supabase
+      .from("cotacao_precos")
+      .delete()
+      .eq("cotacao_id", cotacaoId)
+      .eq("fornecedor_id", fornecedorId)
+      .then(conferir);
+    await supabase
+      .from("cotacao_fornecedores")
+      .delete()
+      .eq("cotacao_id", cotacaoId)
+      .eq("fornecedor_id", fornecedorId)
+      .then(conferir);
+    revalidatePath(`/cotacoes/${cotacaoId}/fornecedores`);
+    return { ok: true as const };
+  });
 }
 
 type Escolha = {
@@ -367,6 +382,11 @@ type Supa = Awaited<ReturnType<typeof createClient>>;
 const pedidoMexivel = (p: { status?: string | null; conferido_em?: string | null; conf_colab_em?: string | null }) =>
   (p.status ?? "rascunho") === "rascunho" && !p.conferido_em && !p.conf_colab_em;
 
+async function criarPedido(supabase: Supa, cotacaoId: string, fornecedorId: string): Promise<string> {
+  const { data } = await supabase.from("pedidos").insert({ cotacao_id: cotacaoId, fornecedor_id: fornecedorId }).select("id").single().then(conferir);
+  return (data as { id: string }).id;
+}
+
 // Deixa o pedido igual ao que está escolhido pra esse fornecedor na comparação:
 // entra o que falta, sai o que foi pra outro (ou desmarcado), e quantidade,
 // preço e marca seguem a escolha. Ex.: a Costela Janela foi pro pedido do MC
@@ -376,25 +396,29 @@ async function sincronizarPedido(supabase: Supa, pedidoId: string, itens: Escolh
   const { data: atuais } = await supabase
     .from("pedido_itens")
     .select("id, produto_id, qtd, preco_unit, marca, avulso")
-    .eq("pedido_id", pedidoId);
+    .eq("pedido_id", pedidoId)
+    .then(conferir);
   const linhas: ItemAtual[] = ((atuais as { id: string; produto_id: string; qtd: number; preco_unit: number | null; marca: string | null; avulso: boolean | null }[] | null) ?? [])
     .map((a) => ({ id: a.id, produto_id: a.produto_id, qtd: Number(a.qtd), preco_unit: a.preco_unit != null ? Number(a.preco_unit) : null, marca: a.marca ?? null, avulso: a.avulso === true }));
   const plano = planoDeSincronia(linhas, itens);
   for (const m of plano.mudar) {
-    await supabase.from("pedido_itens").update({ qtd: m.qtd, preco_unit: m.preco_unit, marca: m.marca }).eq("id", m.id);
+    await supabase.from("pedido_itens").update({ qtd: m.qtd, preco_unit: m.preco_unit, marca: m.marca }).eq("id", m.id).then(conferir);
   }
-  if (plano.sair.length > 0) await supabase.from("pedido_itens").delete().in("id", plano.sair);
   if (plano.novos.length > 0) {
     await supabase.from("pedido_itens").insert(
       plano.novos.map((i) => ({ pedido_id: pedidoId, produto_id: i.produto_id, qtd: i.qtd, preco_unit: i.preco_unit, marca: i.marca ?? null })),
-    );
+    ).then(conferir);
   }
+  if (plano.sair.length > 0) await supabase.from("pedido_itens").delete().in("id", plano.sair).then(conferir);
   return { entraram: plano.novos.length, sairam: plano.sair.length, mudaram: plano.mudar.length, restam: plano.restam, aMao: plano.aMao };
 }
 
 // Gera os pedidos de compra a partir das escolhas (agrupadas por fornecedor).
 export async function gerarPedidos(cotacaoId: string, escolhas: Escolha[]) {
   await exigirAcesso("/cotacoes");
+  return tentar("Não deu para gerar todos os pedidos. Toque em Gerar pedidos de novo: o que já ficou pronto não se repete.", () => fazerPedidos(cotacaoId, escolhas));
+}
+async function fazerPedidos(cotacaoId: string, escolhas: Escolha[]) {
   const supabase = await createClient();
 
   // TRAVA: se esta cotação já gerou pedidos, NÃO regenera (senão apagaria os
@@ -403,9 +427,10 @@ export async function gerarPedidos(cotacaoId: string, escolhas: Escolha[]) {
     .from("cotacoes")
     .select("pedidos_gerados_em")
     .eq("id", cotacaoId)
-    .maybeSingle();
+    .maybeSingle()
+    .then(conferir);
   if (cot?.pedidos_gerados_em) {
-    return { ok: false, travada: true };
+    return { ok: false as const, travada: true as const };
   }
 
   const porForn = new Map<string, Escolha[]>();
@@ -422,14 +447,15 @@ export async function gerarPedidos(cotacaoId: string, escolhas: Escolha[]) {
   const { data: jaTem } = await supabase
     .from("pedidos")
     .select("id, fornecedor_id, status, conferido_em, conf_colab_em, pedido_itens(produto_id)")
-    .eq("cotacao_id", cotacaoId);
+    .eq("cotacao_id", cotacaoId)
+    .then(conferir);
   const pedidoDe = new Map<string, { id: string; produtos: Set<string> }>();
   type PedExist = { id: string; fornecedor_id: string; status: string | null; conferido_em: string | null; conf_colab_em: string | null; pedido_itens: { produto_id: string }[] | null };
   for (const p of (jaTem as unknown as PedExist[]) ?? []) {
     if (pedidoMexivel(p)) {
       const r = await sincronizarPedido(supabase, p.id, porForn.get(p.fornecedor_id) ?? []);
       porForn.delete(p.fornecedor_id);
-      if (r.restam === 0) await supabase.from("pedidos").delete().eq("id", p.id);
+      if (r.restam === 0) await supabase.from("pedidos").delete().eq("id", p.id).then(conferir);
       continue;
     }
     pedidoDe.set(p.fornecedor_id, { id: p.id, produtos: new Set((p.pedido_itens ?? []).map((x) => x.produto_id)) });
@@ -437,18 +463,9 @@ export async function gerarPedidos(cotacaoId: string, escolhas: Escolha[]) {
 
   for (const [fornId, itens] of porForn) {
     const existente = pedidoDe.get(fornId);
-    let pedidoId = existente?.id;
-    if (!pedidoId) {
-      const { data: ped } = await supabase
-        .from("pedidos")
-        .insert({ cotacao_id: cotacaoId, fornecedor_id: fornId })
-        .select("id")
-        .single();
-      pedidoId = (ped as { id: string } | null)?.id;
-    }
-    if (!pedidoId) continue;
     const novos = itens.filter((i) => !existente?.produtos.has(i.produto_id));
     if (novos.length === 0) continue;
+    const pedidoId = existente?.id ?? (await criarPedido(supabase, cotacaoId, fornId));
     await supabase.from("pedido_itens").insert(
       novos.map((i) => ({
         pedido_id: pedidoId,
@@ -457,18 +474,19 @@ export async function gerarPedidos(cotacaoId: string, escolhas: Escolha[]) {
         preco_unit: i.preco_unit,
         marca: i.marca ?? null,
       })),
-    );
+    ).then(conferir);
   }
 
   // Trava a cotação: pedidos gerados, não pode regenerar por cima.
   await supabase
     .from("cotacoes")
     .update({ pedidos_gerados_em: new Date().toISOString(), status: "fechada" })
-    .eq("id", cotacaoId);
+    .eq("id", cotacaoId)
+    .then(conferir);
 
   revalidatePath(`/cotacoes/${cotacaoId}/pedidos`);
   revalidatePath(`/cotacoes/${cotacaoId}/comparar`);
-  return { ok: true };
+  return { ok: true as const };
 }
 
 // Adianta o pedido de UM fornecedor (sem travar a cotação nem esperar os outros).
@@ -478,12 +496,16 @@ export async function adiantarPedidoFornecedor(
   escolhas: Escolha[],
 ) {
   await exigirAcesso("/cotacoes");
+  return tentar("Não deu para fazer o pedido. Tente de novo.", () => fazerPedidoDe(cotacaoId, fornecedorId, escolhas));
+}
+async function fazerPedidoDe(cotacaoId: string, fornecedorId: string, escolhas: Escolha[]) {
   const supabase = await createClient();
   const { data: cot } = await supabase
     .from("cotacoes")
     .select("pedidos_gerados_em")
     .eq("id", cotacaoId)
-    .maybeSingle();
+    .maybeSingle()
+    .then(conferir);
   if (cot?.pedidos_gerados_em) return { ok: false as const, travada: true as const };
 
   const itens = escolhas.filter((e) => e.fornecedor_id === fornecedorId && e.qtd > 0);
@@ -495,7 +517,8 @@ export async function adiantarPedidoFornecedor(
     .select("id, status, conferido_em, conf_colab_em")
     .eq("cotacao_id", cotacaoId)
     .eq("fornecedor_id", fornecedorId)
-    .maybeSingle();
+    .maybeSingle()
+    .then(conferir);
   const fim = () => {
     revalidatePath(`/cotacoes/${cotacaoId}/pedidos`);
     revalidatePath(`/cotacoes/${cotacaoId}/comparar`);
@@ -504,7 +527,7 @@ export async function adiantarPedidoFornecedor(
     if (!pedidoMexivel(existe)) return { ok: false as const, chegou: true as const };
     const r = await sincronizarPedido(supabase, existe.id as string, itens);
     if (r.restam === 0) {
-      await supabase.from("pedidos").delete().eq("id", existe.id as string);
+      await supabase.from("pedidos").delete().eq("id", existe.id as string).then(conferir);
       fim();
       return { ok: true as const, apagado: true as const, ...r };
     }
@@ -514,13 +537,13 @@ export async function adiantarPedidoFornecedor(
   }
 
   if (itens.length === 0) return { ok: false as const, semItens: true as const };
-  const { data: ped } = await supabase
-    .from("pedidos")
-    .insert({ cotacao_id: cotacaoId, fornecedor_id: fornecedorId })
-    .select("id")
-    .single();
-  const pedidoId = (ped as { id: string } | null)?.id;
-  if (pedidoId) await sincronizarPedido(supabase, pedidoId, itens);
+  const pedidoId = await criarPedido(supabase, cotacaoId, fornecedorId);
+  try {
+    await sincronizarPedido(supabase, pedidoId, itens);
+  } catch (e) {
+    await supabase.from("pedidos").delete().eq("id", pedidoId); // não deixa pedido vazio na lista
+    throw e;
+  }
 
   fim();
   return { ok: true as const, apagado: false as const, entraram: itens.length, sairam: 0, mudaram: 0, restam: itens.length };
@@ -529,11 +552,16 @@ export async function adiantarPedidoFornecedor(
 // Cria uma NOVA cotação só com os itens que ainda não foram pedidos na atual.
 export async function novaCotacaoDosFaltantes(cotacaoId: string) {
   await exigirAcesso("/cotacoes");
+  const r = await tentar("Não deu para abrir a cotação nova. Tente de novo.", () => copiarFaltantes(cotacaoId));
+  if (r.ok) redirect(`/cotacoes/${r.id}`);
+  return r;
+}
+async function copiarFaltantes(cotacaoId: string) {
   const supabase = await createClient();
 
   const [{ data: itens }, { data: peds }] = await Promise.all([
-    supabase.from("cotacao_itens").select("produto_id, qtd").eq("cotacao_id", cotacaoId),
-    supabase.from("pedidos").select("id").eq("cotacao_id", cotacaoId),
+    supabase.from("cotacao_itens").select("produto_id, qtd").eq("cotacao_id", cotacaoId).then(conferir),
+    supabase.from("pedidos").select("id").eq("cotacao_id", cotacaoId).then(conferir),
   ]);
   const pedIds = (peds ?? []).map((p) => p.id);
   const jaPedido = new Set<string>();
@@ -541,17 +569,19 @@ export async function novaCotacaoDosFaltantes(cotacaoId: string) {
     const { data: pit } = await supabase
       .from("pedido_itens")
       .select("produto_id")
-      .in("pedido_id", pedIds);
+      .in("pedido_id", pedIds)
+      .then(conferir);
     for (const x of pit ?? []) jaPedido.add(x.produto_id);
   }
   const faltantes = (itens ?? []).filter((i) => !jaPedido.has(i.produto_id));
-  if (faltantes.length === 0) return { ok: false, erro: "nada" };
+  if (faltantes.length === 0) return { ok: false as const, erro: "Todos os itens desta cotação já foram pedidos." };
 
   const { data: orig } = await supabase
     .from("cotacoes")
     .select("descricao, contagem_id")
     .eq("id", cotacaoId)
-    .maybeSingle();
+    .maybeSingle()
+    .then(conferir);
   const { data: nova } = await supabase
     .from("cotacoes")
     .insert({
@@ -559,28 +589,31 @@ export async function novaCotacaoDosFaltantes(cotacaoId: string) {
       contagem_id: orig?.contagem_id ?? null,
     })
     .select("id")
-    .single();
-  if (!nova) return { ok: false };
-  await supabase
+    .single()
+    .then(conferir);
+  const id = (nova as { id: string }).id;
+  const { error } = await supabase
     .from("cotacao_itens")
-    .insert(faltantes.map((f) => ({ cotacao_id: nova.id, produto_id: f.produto_id, qtd: f.qtd })));
-  redirect(`/cotacoes/${nova.id}`);
+    .insert(faltantes.map((f) => ({ cotacao_id: id, produto_id: f.produto_id, qtd: f.qtd })));
+  if (error) {
+    await supabase.from("cotacoes").delete().eq("id", id); // não deixa uma cotação vazia na lista
+    conferir({ error });
+  }
+  return { ok: true as const, id };
 }
 
 export async function fecharCotacao(formData: FormData) {
   await exigirAcesso("/cotacoes");
   const supabase = await createClient();
   const id = formData.get("id") as string;
-  await supabase.from("cotacoes").update({ status: "fechada" }).eq("id", id);
+  const { error } = await supabase.from("cotacoes").update({ status: "fechada" }).eq("id", id);
+  if (error) return { ok: false as const, erro: explicarErro(error, "Não deu para fechar a cotação. Tente de novo.") };
   revalidatePath(`/cotacoes/${id}`);
   revalidatePath("/cotacoes");
+  return { ok: true as const };
 }
 
-export async function reabrirCotacao(formData: FormData) {
-  await exigirAcesso("/cotacoes");
-  const supabase = await createClient();
-  const id = formData.get("id") as string;
-
+async function reabrirCotacao(supabase: Supa, id: string) {
   // Reabrir também solta a trava de "já gerei os pedidos".
   //
   // O carimbo `pedidos_gerados_em` existe pra ninguém gerar duas vezes e
@@ -593,16 +626,16 @@ export async function reabrirCotacao(formData: FormData) {
   const { count } = await supabase
     .from("pedidos")
     .select("id", { count: "exact", head: true })
-    .eq("cotacao_id", id);
+    .eq("cotacao_id", id)
+    .then(conferir);
 
   await supabase
     .from("cotacoes")
-    .update({ status: "aberta", ...((count ?? 0) === 0 ? { pedidos_gerados_em: null } : {}) })
-    .eq("id", id);
+    .update({ status: "aberta", ...(count === 0 ? { pedidos_gerados_em: null } : {}) })
+    .eq("id", id)
+    .then(conferir);
   // Prazo vencido fecharia de novo na hora: reabrir sem dizer até quando = sem prazo.
-  await supabase.from("cotacoes").update({ respostas_ate: null }).eq("id", id).lte("respostas_ate", new Date().toISOString());
-  revalidatePath(`/cotacoes/${id}`);
-  revalidatePath("/cotacoes");
+  await supabase.from("cotacoes").update({ respostas_ate: null }).eq("id", id).lte("respostas_ate", new Date().toISOString()).then(conferir);
 }
 
 // Prazo pra responder (migration 0247). `ate` null = sem prazo. Prazo no
@@ -612,14 +645,14 @@ export async function definirPrazoCotacao(id: string, ate: string | null) {
   const supabase = await createClient();
   const quando = ate ? new Date(ate) : null;
   if (quando && !(quando.getTime() > Date.now())) return { ok: false as const, mensagem: "Escolha um horário que ainda não passou." };
-  const { data: c } = await supabase.from("cotacoes").select("status").eq("id", id).maybeSingle();
+  const { data: c, error: naoLeu } = await supabase.from("cotacoes").select("status").eq("id", id).maybeSingle();
+  if (naoLeu) return { ok: false as const, mensagem: explicarErro(naoLeu) };
   if (!c) return { ok: false as const, mensagem: "Cotação não encontrada." };
   const { error } = await supabase.from("cotacoes").update({ respostas_ate: quando ? quando.toISOString() : null }).eq("id", id);
   if (error) return { ok: false as const, mensagem: explicarErro(error) };
   if (c.status === "fechada") {
-    const fd = new FormData();
-    fd.set("id", id);
-    await reabrirCotacao(fd);
+    const r = await tentar("Tente de novo.", async () => { await reabrirCotacao(supabase, id); return { ok: true as const }; });
+    if (!r.ok) return { ok: false as const, mensagem: `O prazo novo ficou gravado, mas a cotação continua fechada. ${r.erro}` };
   }
   revalidatePath(`/cotacoes/${id}`);
   revalidatePath(`/cotacoes/${id}/fornecedores`);
@@ -640,8 +673,10 @@ export async function excluirCotacao(formData: FormData) {
   await exigirAcesso("/cotacoes");
   const supabase = await createClient();
   const id = formData.get("id") as string;
-  await supabase.from("cotacoes").delete().eq("id", id);
+  const { error } = await supabase.from("cotacoes").delete().eq("id", id);
+  if (error) return { ok: false as const, erro: explicarErro(error, "Não deu para excluir a cotação. Tente de novo.") };
   revalidatePath("/cotacoes");
+  return { ok: true as const };
 }
 
 // Tela Comparar: o que foi escolhido (fornecedor por item, oferta, quantidade,
@@ -727,7 +762,7 @@ export async function limparEnviadosCotacao(cotacaoId: string) {
   await exigirAcesso("/cotacoes");
   const supabase = await createClient();
   const { error } = await supabase.from("cotacao_fornecedores").update({ enviado_em: null }).eq("cotacao_id", cotacaoId);
-  return error ? { ok: false as const } : { ok: true as const };
+  return error ? { ok: false as const, erro: explicarErro(error, "Não deu para marcar como não mandados. Tente de novo.") } : { ok: true as const };
 }
 
 // Texto da mensagem do WhatsApp da cotação (vale pra todas, em qualquer PC).
@@ -770,11 +805,15 @@ export async function alterarQtdItemPedido(itemId: string, qtd: number) {
   if (!x) return { ok: false as const, erro: "Item não encontrado. Atualize a tela." };
   if (!pedidoMexivel(x.pedido)) return { ok: false as const, erro: JA_CHEGOU };
   const q = Math.round(qtd * 1000) / 1000;
+  // A cotação muda antes do pedido: se uma das duas falhar, a tela avisa e tentar de
+  // novo acerta as duas. Item colocado à mão não veio da cotação, mora só no pedido.
+  if (x.pedido.cotacao_id && !x.avulso) {
+    const { error } = await supabase.from("cotacao_itens").update({ qtd: q }).eq("cotacao_id", x.pedido.cotacao_id).eq("produto_id", x.produtoId);
+    if (error) return { ok: false as const, erro: explicarErro(error) };
+  }
   const { error } = await supabase.from("pedido_itens").update({ qtd: q }).eq("id", itemId);
   if (error) return { ok: false as const, erro: explicarErro(error) };
   if (x.pedido.cotacao_id) {
-    // Item colocado à mão não veio da cotação: a quantidade dele mora só no pedido.
-    if (!x.avulso) await supabase.from("cotacao_itens").update({ qtd: q }).eq("cotacao_id", x.pedido.cotacao_id).eq("produto_id", x.produtoId);
     revalidatePath(`/cotacoes/${x.pedido.cotacao_id}`);
     revalidatePath(`/cotacoes/${x.pedido.cotacao_id}/pedidos`);
   }
@@ -787,18 +826,26 @@ export async function tirarItemPedido(itemId: string) {
   const x = await pedidoDoItem(supabase, itemId);
   if (!x) return { ok: false as const, erro: "Item não encontrado. Atualize a tela." };
   if (!pedidoMexivel(x.pedido)) return { ok: false as const, erro: JA_CHEGOU };
+  // Item colocado à mão sai só do pedido (o mesmo produto pode estar na cotação com outro fornecedor).
+  if (x.pedido.cotacao_id && !x.avulso) {
+    const { error } = await supabase.from("cotacao_itens").delete().eq("cotacao_id", x.pedido.cotacao_id).eq("produto_id", x.produtoId);
+    if (error) return { ok: false as const, erro: explicarErro(error) };
+  }
   const { error } = await supabase.from("pedido_itens").delete().eq("id", itemId);
   if (error) return { ok: false as const, erro: explicarErro(error) };
-  // Pedido que ficou sem nenhum item some.
-  const { count } = await supabase.from("pedido_itens").select("id", { count: "exact", head: true }).eq("pedido_id", x.pedido.id);
-  if ((count ?? 0) === 0) await supabase.from("pedidos").delete().eq("id", x.pedido.id);
+  // Pedido que ficou sem nenhum item some. Só com a certeza do zero: contagem que
+  // falhou não é zero, e apagar aqui levaria o pedido inteiro.
+  const { count, error: naoContou } = await supabase.from("pedido_itens").select("id", { count: "exact", head: true }).eq("pedido_id", x.pedido.id);
+  const vazio = !naoContou && count === 0;
+  if (vazio) {
+    const { error: naoSumiu } = await supabase.from("pedidos").delete().eq("id", x.pedido.id);
+    if (naoSumiu) return { ok: false as const, erro: "O item saiu, mas o pedido ficou vazio na lista. Use Excluir o pedido." };
+  }
   if (x.pedido.cotacao_id) {
-    // Item colocado à mão sai só do pedido (o mesmo produto pode estar na cotação com outro fornecedor).
-    if (!x.avulso) await supabase.from("cotacao_itens").delete().eq("cotacao_id", x.pedido.cotacao_id).eq("produto_id", x.produtoId);
     revalidatePath(`/cotacoes/${x.pedido.cotacao_id}`);
     revalidatePath(`/cotacoes/${x.pedido.cotacao_id}/pedidos`);
   }
-  return { ok: true as const, pedidoSumiu: (count ?? 0) === 0 };
+  return { ok: true as const, pedidoSumiu: vazio };
 }
 
 // ── Colocar mais um produto no pedido (pedido do Rafael, 14/12/2026) ────────
@@ -820,14 +867,14 @@ export async function buscarProdutosParaPedido(pedidoId: string, q: string): Pro
   const supabase = await createClient();
   const ped = await pedidoPorId(supabase, pedidoId);
   if (!ped) return [];
-  const { data } = await supabase.from("produtos").select("id, nome, unidade").eq("ativo", true).is("mesclado_em", null).ilike("nome", `%${t}%`).order("nome").limit(20);
+  const { data } = await supabase.from("produtos").select("id, nome, unidade").eq("ativo", true).is("mesclado_em", null).ilike("nome", `%${t}%`).order("nome").limit(20).then(conferir);
   const achados = (data as { id: string; nome: string; unidade: string | null }[] | null) ?? [];
   if (achados.length === 0) return [];
   const ids = achados.map((p) => p.id);
   const [{ data: noPed }, { data: naCot }] = await Promise.all([
-    supabase.from("pedido_itens").select("produto_id").eq("pedido_id", pedidoId).in("produto_id", ids),
+    supabase.from("pedido_itens").select("produto_id").eq("pedido_id", pedidoId).in("produto_id", ids).then(conferir),
     ped.cotacao_id
-      ? supabase.from("cotacao_itens").select("produto_id").eq("cotacao_id", ped.cotacao_id).gt("qtd", 0).in("produto_id", ids)
+      ? supabase.from("cotacao_itens").select("produto_id").eq("cotacao_id", ped.cotacao_id).gt("qtd", 0).in("produto_id", ids).then(conferir)
       : Promise.resolve({ data: [] as { produto_id: string }[] }),
   ]);
   const noPedido = new Set(((noPed as { produto_id: string }[] | null) ?? []).map((x) => x.produto_id));
@@ -866,7 +913,8 @@ export async function excluirPedidoDaCotacao(pedidoId: string) {
   const p = data as { id: string; cotacao_id: string | null; status: string | null; conferido_em: string | null; conf_colab_em: string | null } | null;
   if (!p) return { ok: false as const, erro: "Pedido não encontrado. Atualize a tela." };
   if (!pedidoMexivel(p)) return { ok: false as const, erro: JA_CHEGOU };
-  const { data: nota } = await supabase.from("notas_fiscais").select("id").eq("pedido_id", pedidoId).limit(1).maybeSingle();
+  const { data: nota, error: naoLeu } = await supabase.from("notas_fiscais").select("id").eq("pedido_id", pedidoId).limit(1).maybeSingle();
+  if (naoLeu) return { ok: false as const, erro: explicarErro(naoLeu, "Não consegui conferir se o pedido tem nota. Tente de novo.") };
   if (nota) return { ok: false as const, erro: "Esse pedido está ligado a uma nota. Tire a nota do pedido antes de excluir." };
   const { error } = await supabase.from("pedidos").delete().eq("id", pedidoId);
   if (error) return { ok: false as const, erro: explicarErro(error, "Não consegui excluir o pedido. Tente de novo.") };
