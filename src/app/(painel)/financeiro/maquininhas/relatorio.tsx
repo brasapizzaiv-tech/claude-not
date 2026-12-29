@@ -1,245 +1,48 @@
-// Etapa 5 das maquininhas: o relatório do mês no formato do da Sifra e o
-// editor das taxas combinadas e dos custos fixos das máquinas.
-import { Enviar } from "@/components/enviar";
-import { TAXAS_PADRAO, rotuloTaxa, type Fixo, type Relatorio, type Taxas } from "@/lib/maquininhas";
-import { salvarTaxasMaquininhas } from "./actions";
+// O relatório do mês, no formato do da Sifra: vendas por máquina e bandeira com o que
+// cada uma desconta, as despesas adicionais e a taxa média.
+import { Cartao, Dado, Numeros } from "@/components/painel-pecas";
+import { porcento } from "@/lib/financeiro-tela";
+import { moedaBR } from "@/lib/format";
+import type { Relatorio } from "@/lib/maquininhas";
 
-const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const brlNum = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const pct = (n: number) => `${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
-const pct1 = (n: number) => `${n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
-const TABELA = "w-full text-sm [&_td]:py-1.5 [&_td]:pl-3 [&_th]:whitespace-nowrap [&_th]:pl-3 [&_tr>*:first-child]:pl-0";
+const pct = (n: number) => porcento(n / 100, 2), pct1 = (n: number) => porcento(n / 100);
+const GRADE = "grid items-center gap-x-4 gap-y-0.5 grid-cols-[minmax(0,1fr)_auto] @[680px]:grid-cols-[minmax(0,1fr)_120px_80px_110px_120px]";
+const V = "text-right font-numero text-[15px] text-texto";
 
-function Bloco({ rotulo, valor, linha, destaque }: { rotulo: string; valor: string; linha: string; destaque?: boolean }) {
-  return (
-    <div className={`rounded-cartao p-4 ${destaque ? "bg-destaque" : "bg-superficie-suave"}`}>
-      <p className="rotulo">{rotulo}</p>
-      <p className="numero-grande mt-1 text-[24px] text-texto">{valor}</p>
-      <p className="mt-0.5 text-xs text-texto-suave">{linha}</p>
-    </div>
-  );
-}
-
-export function RelatorioMes({ r, mes }: { r: Relatorio; mes: string }) {
-  if (!r.bruto) return null;
+export function RelatorioMes({ r }: { r: Relatorio }) {
+  if (!r.bruto) return <p className="cartao p-10 text-center text-texto-suave">Nenhuma venda no cartão neste mês.</p>;
   const descontos = r.vendas.reduce((s, v) => s + v.desconto, 0);
   return (
-    <section className="mb-4" aria-labelledby="relatorio-titulo">
-      <h2 id="relatorio-titulo" className="mb-1 mt-6 font-numero text-xl font-bold text-texto">
-        Relatório de {mes}
-      </h2>
-      <p className="mb-3 max-w-3xl text-sm text-texto-suave">
-        No formato do relatório da Sifra: as vendas de cada máquina e bandeira, o que cada uma desconta, as despesas
-        adicionais e a taxa média. É a taxa combinada sobre o que passou no sistema; a que de fato cobraram está no quadro
-        “Por máquina”, acima.
-      </p>
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Bloco destaque rotulo="Valor total de despesas" valor={brl(r.despesas)} linha="taxas, antecipação, aluguel e conectividade" />
-        <Bloco rotulo="Taxa média da operação" valor={pct(r.taxaMedia)} linha={`sobre ${brl(r.bruto)} no cartão`} />
-        <Bloco rotulo="Valor líquido da operação" valor={brl(r.liquido)} linha="o que sobra depois das despesas" />
-      </div>
-      <div className="grid gap-4 xl:grid-cols-[1fr_400px]">
-        <div className="cartao overflow-x-auto p-4">
-          <p className="rotulo mb-2">Vendas por máquina e bandeira</p>
-          <table className={`${TABELA} min-w-[640px]`}>
-            <thead className="rotulo text-left">
-              <tr>
-                <th className="py-1.5">Máquina</th>
-                <th>Bandeira</th>
-                <th>Produto</th>
-                <th className="text-right">Valor bruto</th>
-                <th className="text-right">Taxa</th>
-                <th className="text-right">Desconto</th>
-                <th className="text-right">Valor líquido</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-borda">
-              {r.vendas.map((v) => (
-                <tr key={`${v.maquina}|${v.produto}|${v.bandeira}`}>
-                  <td className="font-semibold text-texto">{v.maquina}</td>
-                  <td>{v.bandeira}</td>
-                  <td className="text-texto-suave">{v.produto}</td>
-                  <td className="text-right font-numero">{brlNum(v.bruto)}</td>
-                  <td className="text-right font-numero">{pct(v.taxa)}</td>
-                  <td className="text-right font-numero">{brlNum(v.desconto)}</td>
-                  <td className="text-right font-numero">{brlNum(v.liquido)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot className="border-t-2 border-borda font-semibold">
-              <tr>
-                <td colSpan={3} className="pt-2">
-                  Total
-                </td>
-                <td className="text-right font-numero">{brlNum(r.bruto)}</td>
-                <td />
-                <td className="text-right font-numero">{brlNum(descontos)}</td>
-                <td className="text-right font-numero">{brlNum(r.bruto - descontos)}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+    <>
+      <Numeros itens={[
+        { nome: "Despesas com cartão", valor: moedaBR(r.despesas), sobre: "taxas, antecipação e aluguel", destaque: true },
+        { nome: "Taxa média", valor: pct(r.taxaMedia), sobre: `sobre ${moedaBR(r.bruto)}` },
+        { nome: "Sobrou", valor: moedaBR(r.liquido), sobre: "depois das despesas" },
+      ]} />
+      <div className="grid items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_380px]">
+        <section aria-label="Vendas por máquina e bandeira" className="cartao @container overflow-hidden">
+          <h2 className="px-5 pb-2 pt-4 font-numero text-lg font-bold text-texto">Vendas por máquina e bandeira</h2>
+          <div aria-hidden className={`${GRADE} rotulo hidden px-5 pb-2.5 @[680px]:grid`}><span>Máquina e bandeira</span><span className="text-right">Vendido</span><span className="text-right">Taxa</span><span className="text-right">Desconto</span><span className="text-right">Líquido</span></div>
+          <ul>
+            {r.vendas.map((v) => (
+              <li key={`${v.maquina}|${v.produto}|${v.bandeira}`} className={`${GRADE} min-h-[54px] border-t border-borda px-5 py-2`}>
+                <span className="min-w-0"><b className="block text-[15px] font-semibold text-texto">{v.maquina === v.bandeira ? v.maquina : `${v.maquina}, ${v.bandeira}`}</b><span className="block text-[13.5px] text-texto-suave">{v.produto}<span className="@[680px]:hidden">, {pct(v.taxa)}: − {moedaBR(v.desconto)}</span></span></span>
+                <span className={V}>{moedaBR(v.bruto)}</span><span className={`${V} @max-[680px]:hidden`}>{pct(v.taxa)}</span><span className={`${V} @max-[680px]:hidden`}>{moedaBR(v.desconto)}</span><b className={`${V} font-semibold @max-[680px]:hidden`}>{moedaBR(v.liquido)}</b>
+              </li>
+            ))}
+            <li className={`${GRADE} min-h-[52px] border-t border-borda bg-superficie-suave px-5 py-2 font-bold`}><span>Total<span className="block text-[13.5px] font-normal text-texto-suave @[680px]:hidden">Desconto de {moedaBR(descontos)}</span></span><span className={V}>{moedaBR(r.bruto)}</span><span className="@max-[680px]:hidden" /><span className={`${V} @max-[680px]:hidden`}>{moedaBR(descontos)}</span><span className={`${V} @max-[680px]:hidden`}>{moedaBR(r.bruto - descontos)}</span></li>
+          </ul>
+          <p className="border-t border-borda px-5 py-3 text-[13.5px] text-texto-suave">É a taxa combinada sobre o que passou no sistema. A que de fato cobraram está em Conferência.</p>
+        </section>
         <div className="flex flex-col gap-4">
-          <div className="cartao p-4">
-            <p className="rotulo mb-2">Despesas adicionais</p>
-            <table className={TABELA}>
-              <tbody className="divide-y divide-borda">
-                {r.adicionais.map((a) => (
-                  <tr key={a.nome}>
-                    <td>{a.nome}</td>
-                    <td className="text-right font-numero">{brl(a.valor)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="cartao p-4">
-            <p className="rotulo mb-2">Taxa média por produto</p>
-            <table className={TABELA}>
-              <thead className="rotulo text-left">
-                <tr>
-                  <th className="py-1.5">Produto</th>
-                  <th className="text-right">Faturamento</th>
-                  <th className="text-right">Despesas</th>
-                  <th className="text-right">Taxa</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-borda">
-                {r.porProduto.map((p) => (
-                  <tr key={p.produto}>
-                    <td>
-                      {p.produto}
-                      <span className="block text-xs text-texto-suave">
-                        {pct1(p.parteBruto)} das vendas · {pct1(p.parteDespesas)} das despesas
-                      </span>
-                    </td>
-                    <td className="text-right font-numero">{brl(p.bruto)}</td>
-                    <td className="text-right font-numero">{brl(p.despesas)}</td>
-                    <td className="text-right font-numero">{p.bruto ? pct((p.despesas / p.bruto) * 100) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="mt-2 text-xs text-texto-suave">Como no da Sifra, a antecipação e o aluguel das máquinas entram no crédito.</p>
-          </div>
-          {r.vales.length > 0 && (
-            <div className="cartao p-4">
-              <p className="rotulo mb-2">Taxa média dos vales</p>
-              <table className={TABELA}>
-                <thead className="rotulo text-left">
-                  <tr>
-                    <th className="py-1.5">Empresa</th>
-                    <th className="text-right">Valor bruto</th>
-                    <th className="text-right">Desconto</th>
-                    <th className="text-right">Taxa</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-borda">
-                  {r.vales.map((v) => (
-                    <tr key={v.maquina}>
-                      <td>{v.maquina}</td>
-                      <td className="text-right font-numero">{brl(v.bruto)}</td>
-                      <td className="text-right font-numero">{brl(v.despesas)}</td>
-                      <td className="text-right font-numero">{pct(v.taxa)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <Cartao titulo="Despesas adicionais"><div className="border-t border-borda px-5 py-3">{r.adicionais.length ? r.adicionais.map((a) => <Dado key={a.nome} nome={a.nome}><span className="whitespace-nowrap">{moedaBR(a.valor)}</span></Dado>) : <p className="text-[15px] text-texto-suave">Nenhuma neste mês.</p>}</div></Cartao>
+          <Cartao titulo="Taxa média por tipo">
+            <ul>{r.porProduto.map((p) => <li key={p.produto} className="border-t border-borda px-5 py-2.5"><span className="flex items-baseline justify-between gap-3"><b className="text-[15px] font-semibold text-texto">{p.produto}</b><b className={`${V} font-semibold`}>{p.bruto ? pct((p.despesas / p.bruto) * 100) : "—"}</b></span><span className="block text-[13.5px] text-texto-suave">{moedaBR(p.despesas)} sobre {moedaBR(p.bruto)}</span><span className="block text-[13.5px] text-texto-suave">{pct1(p.parteBruto)} das vendas, {pct1(p.parteDespesas)} das despesas</span></li>)}</ul>
+            <p className="border-t border-borda px-5 py-3 text-[13.5px] text-texto-suave">Como no relatório da Sifra, a antecipação e o aluguel das máquinas entram no crédito.</p>
+          </Cartao>
+          {r.vales.length > 0 && <Cartao titulo="Taxa média dos vales"><ul>{r.vales.map((v) => <li key={v.maquina} className="flex items-center justify-between gap-3 border-t border-borda px-5 py-2.5"><b className="text-[15px] font-semibold text-texto">{v.maquina}</b><span className={V}><b className="font-semibold">{pct(v.taxa)}</b><span className="block text-[13.5px] text-texto-suave">{moedaBR(v.despesas)} de {moedaBR(v.bruto)}</span></span></li>)}</ul></Cartao>}
         </div>
       </div>
-    </section>
-  );
-}
-
-const ERROS: Record<string, string> = {
-  taxa: "Alguma taxa ficou fora do normal (use entre 0 e 20%). Confira e salve de novo.",
-  fixo: "Toda despesa fixa precisa de nome e valor. Pra tirar uma, apague os dois.",
-  gravar: "Não deu pra salvar. Confira a internet e tente de novo.",
-};
-const virgula = (n: number) => String(n).replace(".", ",");
-
-export function EditorTaxas({ taxas, fixos, mes, salvo, erro }: { taxas: Taxas; fixos: Fixo[]; mes: string; salvo: boolean; erro?: string }) {
-  const linhasFixos = [...fixos, { nome: "", valor: 0, vale: false }, { nome: "", valor: 0, vale: false }];
-  return (
-    <details id="taxas" className="cartao mt-6 p-4" open={salvo || !!erro}>
-      <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-3">
-        <span className="font-semibold text-texto">Taxas combinadas e aluguel das máquinas</span>
-        {salvo && <span className="pilula pilula-ok">Salvo</span>}
-        {erro && <span className="pilula pilula-urgente">Não salvou</span>}
-      </summary>
-      <form action={salvarTaxasMaquininhas} className="mt-3">
-        <input type="hidden" name="mes" value={mes} />
-        {erro && <p className="mb-3 text-sm font-semibold text-urgente-texto">{ERROS[erro] ?? ERROS.gravar}</p>}
-        <p className="mb-3 max-w-3xl text-sm text-texto-suave">
-          Quando negociar uma taxa nova com a máquina ou com o vale, troque aqui. Vale pra conferência e pro DRE dos meses que
-          não têm a taxa real lançada. “Geral” é a taxa das bandeiras que não têm linha própria.
-        </p>
-        <p className="rotulo mb-2">Taxa por venda (%)</p>
-        <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Object.keys(TAXAS_PADRAO).map((k) => (
-            <label key={k} className="block text-sm">
-              <span className="mb-1 block text-texto-suave">
-                {rotuloTaxa(k)}
-                {k.endsWith("|*") ? " · geral" : ""}
-              </span>
-              <input name={`taxa:${k}`} defaultValue={virgula(taxas.pct[k])} inputMode="decimal" className="campo w-full" />
-            </label>
-          ))}
-          <label className="block text-sm">
-            <span className="mb-1 block text-texto-suave">Antecipação do crédito Sicredi</span>
-            <input name="taxa:Sicredi|antecipacao" defaultValue={virgula(taxas.antecipacao)} inputMode="decimal" className="campo w-full" />
-          </label>
-        </div>
-        <p className="rotulo mb-2">Despesas fixas por mês (R$)</p>
-        <div className="mb-2 overflow-x-auto">
-          <table className={`${TABELA} min-w-[520px]`}>
-            <thead className="rotulo text-left">
-              <tr>
-                <th className="py-1.5">Despesa</th>
-                <th>Valor</th>
-                <th>Tipo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {linhasFixos.map((f, i) => (
-                <tr key={i}>
-                  <td>
-                    <input
-                      name={`fixo_nome_${i}`}
-                      defaultValue={f.nome}
-                      placeholder={f.nome ? undefined : "Nova despesa"}
-                      aria-label="Nome da despesa"
-                      className="campo w-full"
-                    />
-                  </td>
-                  <td>
-                    <input
-                      name={`fixo_valor_${i}`}
-                      defaultValue={f.valor ? virgula(f.valor) : ""}
-                      inputMode="decimal"
-                      aria-label="Valor por mês"
-                      className="campo w-32"
-                    />
-                  </td>
-                  <td>
-                    <label className="inline-flex min-h-11 items-center gap-2 text-sm">
-                      <input type="checkbox" name={`fixo_vale_${i}`} defaultChecked={f.vale} className="size-5" />
-                      é de vale
-                    </label>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mb-4 text-xs text-texto-suave">
-          São as que a máquina desconta direto do depósito (aluguel, conectividade, mensalidade). Pra tirar uma, apague o nome
-          e o valor.
-        </p>
-        <Enviar className="btn-principal px-6">Salvar taxas</Enviar>
-      </form>
-    </details>
+    </>
   );
 }
