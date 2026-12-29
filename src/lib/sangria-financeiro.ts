@@ -49,10 +49,12 @@ export async function categoriasDeSangria(db: Db, empresaId?: string, fin?: FinS
 /** Lança (ou troca a categoria de) a despesa de uma sangria. Idempotente. */
 export async function lancarSangriaNoFinanceiro(db: Db, fin: FinSangria, movId: string, categoriaId: string) {
   // O movimento vem pela sessão: se não for da empresa de quem pede, nem aparece.
-  const { data: mov } = await db.from("pdv_caixa_mov").select("id, tipo, descricao, valor, criado_em, lancamento_id").eq("id", movId).maybeSingle();
+  const { data: mov, error: naoLeu } = await db.from("pdv_caixa_mov").select("id, tipo, descricao, valor, criado_em, lancamento_id").eq("id", movId).maybeSingle();
+  if (naoLeu) return { ok: false as const, mensagem: explicarErro(naoLeu) };
   const m = mov as { id: string; tipo: string; descricao: string | null; valor: number; criado_em: string; lancamento_id: string | null } | null;
   if (!m || m.tipo !== "sangria") return { ok: false as const, mensagem: "Sangria não encontrada." };
-  const { data: cat } = await db.from("dre_categorias").select("id").eq("id", categoriaId).eq("empresa_id", fin.empresaId).maybeSingle();
+  const { data: cat, error: semCat } = await db.from("dre_categorias").select("id").eq("id", categoriaId).eq("empresa_id", fin.empresaId).maybeSingle();
+  if (semCat) return { ok: false as const, mensagem: explicarErro(semCat) };
   if (!cat) return { ok: false as const, mensagem: "Categoria não encontrada." };
   const lanc = fin.admin.from("lancamentos");
   if (m.lancamento_id) {
@@ -74,18 +76,28 @@ export async function lancarSangriaNoFinanceiro(db: Db, fin: FinSangria, movId: 
     origem: "caixa",
   }).select("id").single();
   if (error || !l) return { ok: false as const, mensagem: explicarErro(error, "Não lançou.") };
-  await db.from("pdv_caixa_mov").update({ lancamento_id: l.id }).eq("id", m.id);
+  // Sem a ligação, a sangria continuaria "sem categoria" e lançar de novo duplicaria a despesa.
+  const { data: ligou, error: naoLigou } = await db.from("pdv_caixa_mov").update({ lancamento_id: l.id }).eq("id", m.id).is("lancamento_id", null).select("id");
+  if (naoLigou || !ligou?.length) {
+    const { error: ficou } = await fin.admin.from("lancamentos").delete().eq("id", l.id).eq("empresa_id", fin.empresaId);
+    return { ok: false as const, mensagem: ficou ? "A despesa foi criada, mas não ficou ligada à sangria. Exclua em Contas a pagar antes de lançar de novo." : naoLigou ? explicarErro(naoLigou) : "Essa sangria já tinha sido lançada. Atualize a tela." };
+  }
   return { ok: true as const, lancamentoId: l.id as string };
 }
 
 /** Tira a sangria do financeiro (apaga a despesa criada por ela). */
 export async function desfazerSangriaNoFinanceiro(db: Db, fin: FinSangria, movId: string) {
-  const { data: mov } = await db.from("pdv_caixa_mov").select("lancamento_id").eq("id", movId).maybeSingle();
+  const { data: mov, error: naoLeu } = await db.from("pdv_caixa_mov").select("lancamento_id").eq("id", movId).maybeSingle();
+  if (naoLeu) return { ok: false as const, mensagem: explicarErro(naoLeu) };
   const lid = (mov as { lancamento_id: string | null } | null)?.lancamento_id;
   if (!lid) return { ok: true as const };
   // Pagamento que estava ligado a um pedido conferido (0364): a conta do pedido volta a ficar em aberto.
   await devolverContaDoPedido(fin.admin, fin.empresaId, lid);
+  // A despesa sai primeiro: o banco solta a sangria sozinho (on delete set null). Se
+  // falhar, a sangria continua ligada e dá para tentar de novo, sem despesa perdida.
+  const { data: apagou, error } = await fin.admin.from("lancamentos").delete().eq("id", lid).eq("origem", "caixa").eq("empresa_id", fin.empresaId).select("id");
+  if (error) return { ok: false as const, mensagem: "Não consegui tirar do financeiro. A despesa continua lá; confira a internet e tente de novo." };
+  if (!apagou?.length) return { ok: false as const, mensagem: "Não achei a despesa desta sangria. Atualize a tela e confira em Contas a pagar." };
   await db.from("pdv_caixa_mov").update({ lancamento_id: null }).eq("id", movId);
-  await fin.admin.from("lancamentos").delete().eq("id", lid).eq("origem", "caixa").eq("empresa_id", fin.empresaId);
   return { ok: true as const };
 }

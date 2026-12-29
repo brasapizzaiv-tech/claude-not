@@ -13,15 +13,18 @@ export async function lancarSangrias(movIds: string[], categoriaId: string) {
   const db = await createClient();
   const fin = await finDaSangria();
   if (!fin) return { ok: false as const, mensagem: "Não consegui saber a empresa deste acesso. Entre de novo." };
-  let feitas = 0;
+  let feitas = 0, motivo = "";
+  // As que não entraram voltam para a tela, que deixa marcadas. Até 300 de uma vez.
+  const faltaram = movIds.slice(300);
   for (const id of movIds.slice(0, 300)) {
     const r = await lancarSangriaNoFinanceiro(db, fin, id, categoriaId);
     if (r.ok) feitas++;
+    else { faltaram.push(id); motivo ||= r.mensagem; }
   }
   revalidatePath("/salao/caixa/sangrias");
   revalidatePath("/financeiro");
   revalidatePath("/cofre");
-  return { ok: true as const, feitas };
+  return { ok: true as const, feitas, faltaram, motivo: motivo || (faltaram.length ? "São no máximo 300 por vez." : "") };
 }
 
 export async function desfazerSangria(movId: string) {
@@ -31,6 +34,7 @@ export async function desfazerSangria(movId: string) {
   if (!fin) return { ok: false as const, mensagem: "Não consegui saber a empresa deste acesso. Entre de novo." };
   const r = await desfazerSangriaNoFinanceiro(db, fin, movId);
   revalidatePath("/salao/caixa/sangrias");
+  revalidatePath("/financeiro");
   revalidatePath("/cofre");
   return r;
 }

@@ -49,7 +49,9 @@ export async function lerFatura(formData: FormData) {
 
   // Categorias aprendidas das faturas anteriores.
   const supabase = await createClient();
-  const { data: regras } = await supabase.from("fatura_regras").select("padrao, categoria_id");
+  const { data: regras, error: semRegras } = await supabase.from("fatura_regras").select("padrao, categoria_id");
+  // Sem elas as compras apareceriam sem categoria, como se o sistema não conhecesse nenhuma.
+  if (semRegras) return { ok: false as const, erro: "Li a fatura, mas não consegui buscar as categorias já aprendidas. Confira a internet e escolha o arquivo de novo." };
   const mapa = new Map(
     ((regras as { padrao: string; categoria_id: string | null }[]) ?? []).map((r) => [r.padrao, r.categoria_id]),
   );

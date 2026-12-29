@@ -95,10 +95,11 @@ export async function importarNotasEmitidas(html: string) {
   let existentes = 0;
   for (let i = 0; i < notas.length; i += 500) {
     const chaves = notas.slice(i, i + 500).map((n) => n.chave);
-    const { count } = await supabase
+    const { count, error } = await supabase
       .from("notas_emitidas")
       .select("chave", { count: "exact", head: true })
       .in("chave", chaves);
+    if (error) return { ok: false as const, erro: "Não consegui conferir as notas que já existem. Nada foi importado; confira a internet e tente de novo." };
     existentes += count ?? 0;
   }
 

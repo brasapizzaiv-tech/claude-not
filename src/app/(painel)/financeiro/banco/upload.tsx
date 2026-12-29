@@ -28,7 +28,12 @@ export function UploadOfx() {
   async function enviar(f: File) {
     const texto = await lerArquivoOfx(f);
     const r = await gravar(() => importarOfx(texto, banco));
-    if (r) await avisar(`${banco}: ${r.novas} ${r.novas === 1 ? "movimento novo" : "movimentos novos"} de ${r.total}.`, r.repetidas ? `${r.repetidas} já ${r.repetidas === 1 ? "estava importado" : "estavam importados"}.` : undefined);
+    if (!r) return;
+    const sobre = [
+      r.falhas ? `${r.falhas === 1 ? "1 não entrou" : `${r.falhas} não entraram`}. Importe o mesmo arquivo de novo: os que já entraram não repetem.` : "",
+      r.repetidas ? `${r.repetidas} já ${r.repetidas === 1 ? "estava importado" : "estavam importados"}.` : "",
+    ].filter(Boolean).join(" ");
+    await avisar(`${banco}: ${r.novas} ${r.novas === 1 ? "movimento novo" : "movimentos novos"} de ${r.total}.`, sobre || undefined);
   }
   return (
     <>

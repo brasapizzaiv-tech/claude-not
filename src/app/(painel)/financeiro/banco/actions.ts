@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { formaDoExtrato } from "@/lib/forma-do-extrato";
 import { createClient } from "@/lib/supabase/server";
+import { conferir } from "@/lib/supabase/todas";
 import { lerOfx } from "@/lib/ofx";
 import { lancarNota } from "@/app/(painel)/notas/actions";
 import { exigirAcesso } from "@/lib/permissoes-server";
@@ -11,30 +12,34 @@ import { moedaBR } from "@/lib/format";
 
 /** Grava no lançamento de onde veio o dinheiro e como ele andou, LENDO do
  *  extrato. Só preenche o que está vazio: se alguém já escreveu a forma de
- *  pagamento na mão, o extrato confirma, não corrige por cima. */
+ *  pagamento na mão, o extrato confirma, não corrige por cima. Devolve se gravou. */
 async function carimbarOrigem(
   supabase: Awaited<ReturnType<typeof createClient>>,
   lancamentoIds: string[],
   transacao: { banco?: string | null; descricao?: string | null },
 ) {
-  if (lancamentoIds.length === 0) return;
+  if (lancamentoIds.length === 0) return true;
+  let gravou = true;
   const forma = formaDoExtrato(transacao.descricao);
   const banco = (transacao.banco ?? "").trim();
 
   if (banco) {
-    await supabase
+    const { error } = await supabase
       .from("lancamentos")
       .update({ banco })
       .in("id", lancamentoIds)
       .or("banco.is.null,banco.eq.");
+    if (error) gravou = false;
   }
   if (forma) {
-    await supabase
+    const { error } = await supabase
       .from("lancamentos")
       .update({ forma_pagamento: forma })
       .in("id", lancamentoIds)
       .or("forma_pagamento.is.null,forma_pagamento.eq.");
+    if (error) gravou = false;
   }
+  return gravou;
 }
 
 export async function importarOfx(texto: string, banco: string) {
@@ -53,16 +58,19 @@ export async function importarOfx(texto: string, banco: string) {
   const jaTem = new Set<string>();
   for (let i = 0; i < fitids.length; i += 200) {
     const lote = fitids.slice(i, i + 200);
-    const { data: existentes } = await supabase
+    const { data: existentes, error } = await supabase
       .from("transacoes_banco")
       .select("fitid")
       .in("fitid", lote)
       .or(`banco.eq.${bancoNome},banco.is.null`);
+    // Sem saber o que já entrou, importar podia duplicar o extrato: para antes de gravar.
+    if (error) return { ok: false as const, erro: "Não consegui conferir o que já estava importado. Nada foi importado; confira a internet e tente de novo." };
     for (const e of (existentes as { fitid: string }[]) ?? []) jaTem.add(e.fitid);
   }
 
   let novas = 0;
   let repetidas = 0;
+  let falhas = 0;
   for (const t of trans) {
     if (t.fitid && jaTem.has(t.fitid)) {
       repetidas++;
@@ -87,10 +95,12 @@ export async function importarOfx(texto: string, banco: string) {
       banco: bancoNome,
     });
     if (!error) { novas++; if (t.fitid) jaTem.add(t.fitid); }
-    else repetidas++;
+    // 23505 = o banco já tinha esta (outra aba importou junto). O resto não entrou.
+    else if (error.code === "23505") repetidas++;
+    else falhas++;
   }
   revalidatePath("/financeiro/banco");
-  return { ok: true as const, total: trans.length, novas, repetidas };
+  return { ok: true as const, total: trans.length, novas, repetidas, falhas };
 }
 
 // Cria um lançamento a partir da transação do banco e já concilia.
@@ -117,17 +127,18 @@ export async function gerarLancamentoDaTransacao(
   if (t.lancamento_id) return { ok: false, erro: "Essa transação já está conciliada. Atualize a tela." };
 
   // Liga a transação ao lançamento só se ela ainda estiver livre; se outra
-  // chamada ligou primeiro, apaga o que esta acabou de criar.
-  async function ligarOuDesfazer(principalId: string, criados: string[]) {
-    const { data: ligou } = await supabase
+  // chamada ligou primeiro, apaga o que esta acabou de criar. Devolve o que deu errado.
+  async function ligarOuDesfazer(principalId: string, criados: string[]): Promise<string | null> {
+    const { data: ligou, error } = await supabase
       .from("transacoes_banco")
       .update({ lancamento_id: principalId })
       .eq("id", transacaoId)
       .is("lancamento_id", null)
       .select("id");
-    if (ligou?.length) return true;
-    await supabase.from("lancamentos").delete().in("id", criados);
-    return false;
+    if (ligou?.length) return null;
+    const { error: ficou } = await supabase.from("lancamentos").delete().in("id", criados);
+    if (ficou) return "O lançamento foi criado, mas não ficou ligado ao extrato. Atualize a tela e concilie com ele em Já está lançado.";
+    return error ? "Não consegui conciliar. Nada foi criado; confira a internet e tente de novo." : "Essa transação já tinha sido conciliada (outra aba?). Nada foi criado.";
   }
 
   // De onde veio e como andou — direto do extrato, sem ninguém digitar.
@@ -165,7 +176,8 @@ export async function gerarLancamentoDaTransacao(
     if (criadas.length === 0) return { ok: false, erro: "Não foi possível criar os lançamentos." };
     // A transação aponta pra maior parte; as outras ficam amarradas pelo grupo.
     const principal = criadas.reduce((x, y) => (Number(y.valor) > Number(x.valor) ? y : x));
-    if (!(await ligarOuDesfazer(principal.id, criadas.map((c) => c.id)))) return { ok: false, erro: "Essa transação já tinha sido conciliada (outra aba?). Nada foi criado." };
+    const falhou = await ligarOuDesfazer(principal.id, criadas.map((c) => c.id));
+    if (falhou) return { ok: false, erro: falhou };
     revalidatePath("/financeiro/banco");
     revalidatePath("/financeiro");
     return { ok: true, partes: criadas.length };
@@ -188,7 +200,8 @@ export async function gerarLancamentoDaTransacao(
     .single();
   if (!l) return { ok: false, erro: "Não foi possível criar o lançamento." };
 
-  if (!(await ligarOuDesfazer(l.id as string, [l.id as string]))) return { ok: false, erro: "Essa transação já tinha sido conciliada (outra aba?). Nada foi criado." };
+  const falhou = await ligarOuDesfazer(l.id as string, [l.id as string]);
+  if (falhou) return { ok: false, erro: falhou };
   revalidatePath("/financeiro/banco");
   revalidatePath("/financeiro");
   return { ok: true };
@@ -216,7 +229,7 @@ async function lancamentosDoBoleto(
   lancamentoId: string,
   valorDoBanco: number | null | undefined,
 ): Promise<string[]> {
-  const { data: l } = await supabase.from("lancamentos").select("nota_id, vencimento, grupo_id").eq("id", lancamentoId).maybeSingle();
+  const { data: l } = await supabase.from("lancamentos").select("nota_id, vencimento, grupo_id").eq("id", lancamentoId).maybeSingle().then(conferir);
   if (!l || (!l.grupo_id && !l.nota_id)) return [lancamentoId];
   let q = supabase.from("lancamentos").select("id, valor");
   if (l.grupo_id) q = q.eq("grupo_id", l.grupo_id as string);
@@ -224,44 +237,70 @@ async function lancamentosDoBoleto(
     q = q.eq("nota_id", l.nota_id as string);
     q = l.vencimento ? q.eq("vencimento", l.vencimento as string) : q.is("vencimento", null);
   }
-  const { data } = await q;
+  const { data } = conferir(await q);
   const partes = (data as { id: string; valor: number }[]) ?? [];
   const soma = partes.reduce((s, p) => s + Number(p.valor), 0);
   return partes.length > 1 && Math.abs(soma - Math.abs(Number(valorDoBanco ?? 0))) < 0.01 ? partes.map((p) => p.id) : [lancamentoId];
 }
 
+type Transacao = { data: string | null; valor: number; descricao: string | null; banco: string | null; lancamento_id: string | null };
+const TENTE = "Confira a internet e tente de novo.";
+
+/** O movimento do extrato que vai ser conciliado, se ainda estiver livre. */
+async function transacaoLivre(supabase: Awaited<ReturnType<typeof createClient>>, id: string): Promise<{ t: Transacao } | { erro: string }> {
+  const { data, error } = await supabase.from("transacoes_banco").select("data, valor, descricao, banco, lancamento_id").eq("id", id).maybeSingle();
+  if (error) return { erro: `Não consegui conciliar. Nada mudou. ${TENTE}` };
+  if (!data) return { erro: "Não achei esse movimento no extrato. Atualize a tela." };
+  if (data.lancamento_id) return { erro: "Esse movimento já estava conciliado. Atualize a tela." };
+  return { t: data as Transacao };
+}
+
+/** Liga o movimento à conta e marca a conta como paga (conciliou = o dinheiro saiu ou
+ *  entrou no banco). As duas coisas ou nenhuma: conta paga sem estar ligada ao extrato
+ *  some das contas a pagar e o movimento continua na lista de falta conciliar. */
+async function ligarEPagar(supabase: Awaited<ReturnType<typeof createClient>>, transacaoId: string, t: Transacao, principalId: string, contas: string[]): Promise<{ erro: string } | { aviso: string | null }> {
+  const { data: ligou, error } = await supabase.from("transacoes_banco").update({ lancamento_id: principalId }).eq("id", transacaoId).is("lancamento_id", null).select("id");
+  if (error) return { erro: `Não consegui conciliar. Nada mudou. ${TENTE}` };
+  if (!ligou?.length) return { erro: "Esse movimento já estava conciliado. Atualize a tela." };
+  const { data: pagas, error: naoPagou } = await supabase.from("lancamentos").update({ pago: true, pago_em: t.data }).in("id", contas).select("id");
+  if (naoPagou || !pagas?.length) {
+    const { error: preso } = await supabase.from("transacoes_banco").update({ lancamento_id: null }).eq("id", transacaoId).eq("lancamento_id", principalId);
+    return { erro: preso ? "O movimento ficou ligado à conta, mas ela não foi marcada como paga. Marque em Contas a pagar." : `Não consegui marcar a conta como paga, então não conciliei. ${TENTE}` };
+  }
+  return { aviso: (await carimbarOrigem(supabase, contas, t)) ? null : "Conciliado, mas não gravei na conta de qual banco saiu." };
+}
+
+async function conciliarUma(supabase: Awaited<ReturnType<typeof createClient>>, transacaoId: string, lancamentoId: string): Promise<{ erro: string } | { aviso: string | null }> {
+  const achada = await transacaoLivre(supabase, transacaoId);
+  if ("erro" in achada) return achada;
+  let contas: string[];
+  try {
+    contas = await lancamentosDoBoleto(supabase, lancamentoId, achada.t.valor);
+  } catch {
+    return { erro: `Não consegui ler a conta. Nada mudou. ${TENTE}` };
+  }
+  return ligarEPagar(supabase, transacaoId, achada.t, lancamentoId, contas);
+}
+
 export async function conciliar(transacaoId: string, lancamentoId: string) {
   await exigirAcesso("/financeiro");
   const supabase = await createClient();
-  const { data: t } = await supabase
-    .from("transacoes_banco")
-    .select("data, valor, descricao, banco")
-    .eq("id", transacaoId)
-    .maybeSingle();
-  await supabase
-    .from("transacoes_banco")
-    .update({ lancamento_id: lancamentoId })
-    .eq("id", transacaoId);
-  // Conciliou = o dinheiro saiu/entrou no banco → marca a conta como paga.
-  const doBoleto = await lancamentosDoBoleto(supabase, lancamentoId, t?.valor as number | undefined);
-  await supabase
-    .from("lancamentos")
-    .update({ pago: true, pago_em: (t?.data as string) ?? null })
-    .in("id", doBoleto);
-  await carimbarOrigem(supabase, doBoleto, t ?? {});
+  const r = await conciliarUma(supabase, transacaoId, lancamentoId);
   revalidatePath("/financeiro/banco");
   revalidatePath("/financeiro/contas");
-  const aviso = await avisoDaSoma(supabase, lancamentoId);
+  if ("erro" in r) return { ok: false, erro: r.erro };
+  const aviso = [r.aviso, await avisoDaSoma(supabase, lancamentoId)].filter(Boolean).join(" ");
   return aviso ? { ok: true, erro: aviso } : { ok: true };
 }
 
 // FIN-08: vários movimentos do banco na MESMA conta (pagamento em partes) —
 // se a soma não bate com o valor da conta, avisa (não desfaz: pode ser certo).
 async function avisoDaSoma(supabase: Awaited<ReturnType<typeof createClient>>, lancamentoId: string): Promise<string | null> {
-  const [{ data: movs }, { data: lanc }] = await Promise.all([
+  const [{ data: movs, error: e1 }, { data: lanc, error: e2 }] = await Promise.all([
     supabase.from("transacoes_banco").select("valor").eq("lancamento_id", lancamentoId),
     supabase.from("lancamentos").select("valor").eq("id", lancamentoId).maybeSingle(),
   ]);
+  if (e1 || e2) return "Conciliado, mas não consegui conferir se o valor da conta bate com o do banco.";
   const lista = (movs as { valor: number }[] | null) ?? [];
   if (lista.length < 2 || !lanc) return null;
   const soma = Math.round(lista.reduce((s, m) => s + Math.abs(Number(m.valor)), 0) * 100) / 100;
@@ -274,33 +313,21 @@ async function avisoDaSoma(supabase: Awaited<ReturnType<typeof createClient>>, l
 export async function lancarNotaEConciliar(transacaoId: string, notaId: string) {
   await exigirAcesso("/financeiro");
   const supabase = await createClient();
-  const { data: t } = await supabase
-    .from("transacoes_banco")
-    .select("data, descricao, banco")
-    .eq("id", transacaoId)
-    .maybeSingle();
-  await lancarNota(notaId, {});
-  const { data: lancs } = await supabase
+  const achada = await transacaoLivre(supabase, transacaoId);
+  if ("erro" in achada) return { ok: false, erro: achada.erro };
+  const nota = await lancarNota(notaId, {});
+  const atualizar = () => { revalidatePath("/financeiro/banco"); revalidatePath("/notas"); revalidatePath("/financeiro/contas"); };
+  if (!nota.ok) { atualizar(); return { ok: false, erro: nota.mensagem ?? "Não consegui lançar a nota. Abra em Notas e confira." }; }
+  const { data: lancs, error } = await supabase
     .from("lancamentos")
     .select("id")
     .eq("nota_id", notaId);
   const ids = ((lancs as { id: string }[]) ?? []).map((l) => l.id);
-  if (ids.length > 0) {
-    await supabase
-      .from("lancamentos")
-      .update({ pago: true, pago_em: (t?.data as string) ?? null })
-      .in("id", ids);
-    await supabase
-      .from("transacoes_banco")
-      .update({ lancamento_id: ids[0] })
-      .eq("id", transacaoId);
-    // A nota vira vários lançamentos (um por categoria): todos carimbados.
-    await carimbarOrigem(supabase, ids, t ?? {});
-  }
-  revalidatePath("/financeiro/banco");
-  revalidatePath("/notas");
-  revalidatePath("/financeiro/contas");
-  return { ok: ids.length > 0 };
+  // A nota vira vários lançamentos (um por categoria): todos pagos e carimbados.
+  const r = error || !ids.length ? { erro: "Não achei a conta dela." } : await ligarEPagar(supabase, transacaoId, achada.t, ids[0], ids);
+  atualizar();
+  if ("erro" in r) return { ok: false, erro: `A nota foi lançada, mas não conciliei com o extrato. ${r.erro} Atualize a tela e use Conciliar.` };
+  return r.aviso ? { ok: true, erro: r.aviso } : { ok: true };
 }
 
 // Concilia várias transações de uma vez (cada uma com seu lançamento sugerido).
@@ -309,27 +336,17 @@ export async function conciliarVarias(
 ) {
   await exigirAcesso("/financeiro");
   const supabase = await createClient();
+  const feitos = new Set<string>(), erros: string[] = [], recados = new Set<string>();
   for (const p of pares) {
     if (!p.lancamentoId) continue;
-    const { data: t } = await supabase
-      .from("transacoes_banco")
-      .select("data, valor, descricao, banco")
-      .eq("id", p.transacaoId)
-      .maybeSingle();
-    await supabase
-      .from("transacoes_banco")
-      .update({ lancamento_id: p.lancamentoId })
-      .eq("id", p.transacaoId);
-    const doBoleto = await lancamentosDoBoleto(supabase, p.lancamentoId, t?.valor as number | undefined);
-    await supabase
-      .from("lancamentos")
-      .update({ pago: true, pago_em: (t?.data as string) ?? null })
-      .in("id", doBoleto);
-    await carimbarOrigem(supabase, doBoleto, t ?? {});
+    const r = await conciliarUma(supabase, p.transacaoId, p.lancamentoId);
+    if ("erro" in r) erros.push(r.erro);
+    else { feitos.add(p.lancamentoId); if (r.aviso) recados.add(r.aviso); }
   }
   revalidatePath("/financeiro/banco");
   revalidatePath("/financeiro/contas");
-  const avisos = (await Promise.all([...new Set(pares.map((p) => p.lancamentoId).filter(Boolean))].map((id) => avisoDaSoma(supabase, id)))).filter(Boolean);
+  const somas = (await Promise.all([...feitos].map((id) => avisoDaSoma(supabase, id)))).filter(Boolean) as string[];
+  const avisos = [erros.length ? `${erros.length === 1 ? "1 movimento não foi conciliado" : `${erros.length} movimentos não foram conciliados`} e ${erros.length === 1 ? "continua" : "continuam"} na lista. ${erros[0]}` : "", ...recados, ...new Set(somas)].filter(Boolean);
   return avisos.length ? { ok: true, erro: avisos.join(" ") } : { ok: true };
 }
 
@@ -340,15 +357,15 @@ export async function conciliarVarias(
 export async function lancamentoGeradoDoExtrato(transacaoId: string) {
   await exigirAcesso("/financeiro");
   const supabase = await createClient();
-  const { data: t } = await supabase.from("transacoes_banco").select("data, valor, lancamento_id").eq("id", transacaoId).maybeSingle();
+  const { data: t } = await supabase.from("transacoes_banco").select("data, valor, lancamento_id").eq("id", transacaoId).maybeSingle().then(conferir);
   if (!t?.lancamento_id) return { gerado: false as const };
-  const { data: l } = await supabase.from("lancamentos").select("id, origem, pago_em, valor, grupo_id, descricao").eq("id", t.lancamento_id as string).maybeSingle();
+  const { data: l } = await supabase.from("lancamentos").select("id, origem, pago_em, valor, grupo_id, descricao").eq("id", t.lancamento_id as string).maybeSingle().then(conferir);
   if (!l || l.origem !== "manual" || l.pago_em !== t.data) return { gerado: false as const };
   const total = Math.round(Math.abs(Number(t.valor)) * 100) / 100;
   let ids = [l.id as string];
   let soma = Number(l.valor);
   if (l.grupo_id) {
-    const { data: g } = await supabase.from("lancamentos").select("id, valor").eq("grupo_id", l.grupo_id as string);
+    const { data: g } = await supabase.from("lancamentos").select("id, valor").eq("grupo_id", l.grupo_id as string).then(conferir);
     ids = ((g as { id: string; valor: number }[]) ?? []).map((x) => x.id);
     soma = ((g as { id: string; valor: number }[]) ?? []).reduce((a, x) => a + Number(x.valor), 0);
   }
