@@ -1,75 +1,26 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { importarNotasEmitidas, importarFaturamentoPlanilha } from "./actions";
+import { avisar } from "@/components/dialogo";
+import { BotaoArquivo } from "@/components/financeiro-pecas";
+import { gravar } from "@/components/gravar";
+import { moedaBR } from "@/lib/format";
+import { importarFaturamentoPlanilha, importarNotasEmitidas } from "./actions";
 
-// Botão de importar o FATURAMENTO da planilha de custo (almoço + noite).
+/** Faturamento da planilha de custo (almoço e noite). */
 export function UploadFaturamento() {
-  const router = useRouter();
-  const [processando, start] = useTransition();
-  const [msg, setMsg] = useState<string | null>(null);
-
-  function escolher(file: File | null) {
-    if (!file) return;
-    start(async () => {
-      const fd = new FormData();
-      fd.set("arquivo", file);
-      const r = await importarFaturamentoPlanilha(fd);
-      if (r?.ok)
-        setMsg(`✓ ${r.dias} dia(s) importado(s), total ${r.total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}.`);
-      else setMsg(r?.erro ?? "erro");
-      router.refresh();
-    });
-  }
-
-  return (
-    <div>
-      <label className="btn-principal min-h-11 cursor-pointer gap-2 px-4 text-sm">
-        {processando ? "Importando..." : "Importar faturamento (planilha)"}
-        <input
-          type="file"
-          accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          className="hidden"
-          disabled={processando}
-          onChange={(e) => escolher(e.target.files?.[0] ?? null)}
-        />
-      </label>
-      {msg && <p role="status" className="mt-2 text-xs text-texto-suave">{msg}</p>}
-    </div>
-  );
+  return <BotaoArquivo rotulo="Importar planilha" aceita=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" enviar={async (f) => {
+    const fd = new FormData();
+    fd.set("arquivo", f);
+    const r = await gravar(() => importarFaturamentoPlanilha(fd));
+    if (r) await avisar(`${r.dias} ${r.dias === 1 ? "dia importado" : "dias importados"}, ${moedaBR(r.total)}.`, "Nesses dias a planilha vale no lugar do caixa.");
+  }} />;
 }
 
+/** Relatório de notas do sistema antigo. */
 export function UploadVendas() {
-  const router = useRouter();
-  const [processando, start] = useTransition();
-  const [msg, setMsg] = useState<string | null>(null);
-
-  function escolher(file: File | null) {
-    if (!file) return;
-    start(async () => {
-      const texto = await file.text();
-      const r = await importarNotasEmitidas(texto);
-      if (r?.ok)
-        setMsg(`✓ ${r.novas} nova(s) e ${r.atualizadas ?? 0} atualizada(s), de ${r.total} no arquivo.`);
-      else setMsg(r?.erro ?? "erro");
-      router.refresh();
-    });
-  }
-
-  return (
-    <div>
-      <label className="inline-flex cursor-pointer items-center gap-2 rounded-controle border border-orange-500 px-4 py-2 text-sm font-medium text-orange-600 hover:bg-destaque">
-        {processando ? "Importando..." : "Atualizar (importar relatório)"}
-        <input
-          type="file"
-          accept=".xls,.html,.htm,text/html"
-          className="hidden"
-          disabled={processando}
-          onChange={(e) => escolher(e.target.files?.[0] ?? null)}
-        />
-      </label>
-      {msg && <p role="status" className="mt-2 text-xs text-texto-suave">{msg}</p>}
-    </div>
-  );
+  return <BotaoArquivo rotulo="Importar notas" aceita=".xls,.html,.htm,text/html" enviar={async (f) => {
+    const texto = await f.text();
+    const r = await gravar(() => importarNotasEmitidas(texto));
+    if (r) await avisar(`${r.novas} ${r.novas === 1 ? "nota nova" : "notas novas"} e ${r.atualizadas} ${r.atualizadas === 1 ? "atualizada" : "atualizadas"}.`, `O arquivo tinha ${r.total}.`);
+  }} />;
 }

@@ -1,13 +1,14 @@
-import Link from "next/link";
+import { Botao } from "@/components/pecas";
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodasOuErro } from "@/lib/supabase/todas";
+import { buscarPorLotesOuErro, buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { dataBR } from "@/lib/format";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import { segundaDe, somarDias } from "@/lib/equipe";
 import { faturamentoPorDia } from "@/lib/faturamento";
-import { CmvTabela, type CmvRow } from "./cmv-tabela";
+import { fracaoDaMeta } from "@/lib/financeiro-tela";
+import { CmvTela, type CmvRow } from "./cmv-tela";
 
-export const metadata = { title: "CMV Real / Consumo" };
+export const metadata = { title: "CMV" };
 
 type Contagem = { id: string; data: string; descricao: string | null };
 type Prod = {
@@ -35,53 +36,26 @@ export default async function CmvPage({
     .select("id, data, descricao")
     .eq("status", "finalizada")
     .order("data", { ascending: false })
-    .limit(60);
+    .limit(60)
+    .then(conferir);
   const contagens = (contData as Contagem[]) ?? [];
 
-  const cabecalho = (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="titulo-pagina">
-          CMV / Consumo
-        </h1>
-        <p className="mt-1 text-texto-suave">
-          Consumo da semana = Estoque inicial + Compras − Estoque final.
-        </p>
-      </div>
-      <Link
-        href="/financeiro"
-        className="btn-mini text-texto-marca"
-      >
-        Financeiro
-      </Link>
-    </div>
-  );
-
-  if (contagens.length < 2) {
+  if (contagens.length < 2)
     return (
-      <div className="w-full p-6 sm:p-8">
-        {cabecalho}
-        <div className="rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-          É preciso ter pelo menos <b>duas contagens finalizadas</b> (uma vira o
-          estoque inicial, a outra o final). Finalize as contagens em Compras →
-          Contagem de estoque.
+      <div className="pagina">
+        <h1 className="titulo-pagina mb-4">CMV</h1>
+        <div className="cartao p-10 text-center text-texto-suave">
+          <p>Para saber o consumo da semana são precisas <b className="text-texto">duas contagens finalizadas</b>: uma é o estoque inicial, a outra o final.</p>
+          <Botao tipo="principal" href="/contagens" className="mt-4">Ir para as contagens</Botao>
         </div>
       </div>
     );
-  }
 
-  // Agrupa as contagens em "viradas": as feitas em dias próximos (<=2 dias) —
-  // Estoque, Bebidas, Limpeza da mesma semana — contam como uma só virada.
+  // As contagens feitas em dias próximos (até 2 dias) contam como uma virada só:
+  // Estoque, Bebidas e Limpeza da mesma semana.
   const TOL = 2;
   const diffDias = (a: string, b: string) =>
     Math.round(Math.abs(new Date(a).getTime() - new Date(b).getTime()) / 864e5);
-  const datasDesc = [...new Set(contagens.map((c) => c.data))].sort().reverse();
-  const clusters: string[][] = [];
-  for (const d of datasDesc) {
-    const ult = clusters[clusters.length - 1];
-    if (ult && diffDias(ult[ult.length - 1], d) <= TOL) ult.push(d);
-    else clusters.push([d]);
-  }
 
   // Semana = data de início e data de fim. Default: a SEMANA EM ANDAMENTO
   // (da última virada até hoje) — a contagem de segunda é o estoque inicial da
@@ -91,28 +65,9 @@ export default async function CmvPage({
   // bebidas) é o estoque final. Qualquer data informada é levada pra segunda.
   const validaData = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "");
   const hoje = hojeSP();
-  const meta = sp.meta ? Number(sp.meta) / 100 : 0.29;
+  const meta = fracaoDaMeta(sp.meta) ?? 0.29;
   const di = segundaDe(validaData(sp.di) || validaData(sp.df) || hoje);
   const df = somarDias(di, 6);
-  // Atalhos de navegação entre semanas.
-  const linkSemana = (seg: string) => `/financeiro/cmv?di=${seg}&meta=${Math.round(meta * 100)}`;
-  const segundaAtual = segundaDe(hoje);
-  const atalhoAtual = di !== segundaAtual ? linkSemana(segundaAtual) : null;
-  const atalhoAnterior = linkSemana(somarDias(di, -7));
-  const atalhoProxima = di < segundaAtual ? linkSemana(somarDias(di, 7)) : null;
-
-  if (!di || !df) {
-    return (
-      <div className="mx-auto max-w-7xl p-6 sm:p-8">
-        {cabecalho}
-        <div className="rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-          É preciso ter pelo menos <b>duas viradas de contagem</b> (uma vira o
-          estoque inicial, a outra o final).
-        </div>
-      </div>
-    );
-  }
-
   const dEI = di;
   const dEF = df;
   // Todas as contagens de cada virada (janela ±TOL dias).
@@ -142,7 +97,8 @@ export default async function CmvPage({
       .from("produtos")
       .select("id, nome, unidade, preco_referencia, entra_cmv, categoria_id, estoque_minimo, estoque_ideal, categorias(nome)")
       .eq("ativo", true)
-      .order("nome"),
+      .order("nome")
+      .then(conferir),
     // Faturamento da semana: planilha nos dias importados, caixa do sistema
     // nos outros (src/lib/faturamento.ts). Antes lia fechamentos_caixa, que
     // só tinha um dia (18/08) — o CMV ficava sem faturamento.
@@ -162,11 +118,11 @@ export default async function CmvPage({
     // Item "precisa comprar?" não tem quantidade contada: não entra no estoque.
     if (typeof r.precisa_comprar === "boolean") continue;
     const d = dataDe.get(r.contagem_id) ?? "";
-    if (eiIds.has(r.contagem_id) && (!qDataEI.has(r.produto_id) || d >= qDataEI.get(r.produto_id)!)) {
+    if (eiIds.has(r.contagem_id) && (r.contagem_id === eiRepId || !qDataEI.has(r.produto_id) || d > qDataEI.get(r.produto_id)!)) {
       qtdEI.set(r.produto_id, Number(r.qtd_estoque));
       qDataEI.set(r.produto_id, d);
     }
-    if (efIds.has(r.contagem_id) && (!qDataEF.has(r.produto_id) || d >= qDataEF.get(r.produto_id)!)) {
+    if (efIds.has(r.contagem_id) && (r.contagem_id === efRepId || !qDataEF.has(r.produto_id) || d > qDataEF.get(r.produto_id)!)) {
       qtdEF.set(r.produto_id, Number(r.qtd_estoque));
       qDataEF.set(r.produto_id, d);
     }
@@ -189,17 +145,16 @@ export default async function CmvPage({
       .select("id, pedido_id")
       .gte("data_emissao", dIni)
       .lte("data_emissao", dFim)
-      .neq("situacao", "cancelada");
+      .neq("situacao", "cancelada")
+      .then(conferir);
     const ns = (nn as { id: string; pedido_id: string | null }[]) ?? [];
     const comNota = new Set(ns.map((n) => n.pedido_id).filter(Boolean) as string[]);
     if (ns.length > 0) {
-      const { data: ni } = await supabase
-        .from("nota_itens")
-        .select("produto_id, qtd, valor_total, fator, destino")
-        .in("nota_id", ns.map((n) => n.id));
+      const ni = await buscarPorLotesOuErro<{ produto_id: string | null; qtd: number; valor_total: number | null; fator: number | null; destino: string | null }>(ns.map((n) => n.id), (lote) =>
+        supabase.from("nota_itens").select("produto_id, qtd, valor_total, fator, destino").in("nota_id", lote), 25);
       // fator = unidades por caixa (nota em CX, produto em UN) → quantidade real.
       // Item pra sócios/funcionário (destino) não é compra do restaurante.
-      for (const i of (ni as { produto_id: string | null; qtd: number; valor_total: number | null; fator: number | null; destino: string | null }[]) ?? [])
+      for (const i of ni)
         if (i.produto_id && !i.destino) add(i.produto_id, Number(i.valor_total ?? 0), Number(i.qtd ?? 0) * (Number(i.fator) > 0 ? Number(i.fator) : 1));
     }
     const { data: pp } = await supabase
@@ -207,34 +162,29 @@ export default async function CmvPage({
       .select("id")
       .eq("status", "conferido")
       .gte("data", dIni)
-      .lte("data", dFim);
+      .lte("data", dFim)
+      .then(conferir);
     const pids = ((pp as { id: string }[]) ?? [])
       .map((p) => p.id)
       .filter((id) => !comNota.has(id));
     if (pids.length > 0) {
-      const { data: pi } = await supabase
-        .from("pedido_itens")
-        .select("produto_id, qtd, preco_unit")
-        .in("pedido_id", pids);
-      for (const i of (pi as { produto_id: string; qtd: number; preco_unit: number | null }[]) ?? [])
+      const pi = await buscarPorLotesOuErro<{ produto_id: string; qtd: number; preco_unit: number | null }>(pids, (lote) =>
+        supabase.from("pedido_itens").select("produto_id, qtd, preco_unit").in("pedido_id", lote), 25);
+      for (const i of pi)
         add(i.produto_id, Number(i.qtd ?? 0) * Number(i.preco_unit ?? 0), Number(i.qtd ?? 0));
     }
-    return map;
+    return { map, notas: ns.length, pedidos: pids.length };
   }
 
-  const comprasAtual = await comprasNoPeriodo(dEI, dEF);
-
-  // Correções manuais de Compras desta semana (chaveadas pela virada final).
-  const { data: manData } = await supabase
-    .from("cmv_compras_manual")
-    .select("produto_id, valor")
-    .eq("contagem_id", efRepId);
-  const comprasManualMap = new Map<string, number>();
-  for (const m of (manData as { produto_id: string; valor: number }[]) ?? [])
-    comprasManualMap.set(m.produto_id, Number(m.valor));
-
-  // Semana anterior (para a variação de preço) = segunda a domingo anteriores.
-  const comprasAnt = await comprasNoPeriodo(somarDias(dEI, -7), somarDias(dEI, -1));
+  // Junto: as compras da semana, as da anterior (para a variação de preço), as corrigidas
+  // à mão (chaveadas pela contagem final) e o faturamento digitado por turno.
+  const [atual, anterior, { data: manData }, { data: fatData }] = await Promise.all([
+    comprasNoPeriodo(dEI, dEF),
+    comprasNoPeriodo(somarDias(dEI, -7), somarDias(dEI, -1)),
+    efRepId ? supabase.from("cmv_compras_manual").select("produto_id, valor").eq("contagem_id", efRepId).then(conferir) : Promise.resolve({ data: [] }),
+    supabase.from("faturamento_dia").select("data, turno, valor").gte("data", dEI).lte("data", dEF).then(conferir),
+  ]);
+  const comprasManualMap = new Map(((manData as { produto_id: string; valor: number }[]) ?? []).map((m) => [m.produto_id, Number(m.valor)]));
 
   // Automático por dia e turno ("dia" = almoço); o digitado à mão vence na tela.
   const fatAuto: Record<string, number> = {};
@@ -245,8 +195,8 @@ export default async function CmvPage({
 
   const produtos = (prodData as unknown as Prod[]) ?? [];
   const rows: CmvRow[] = produtos.map((p) => {
-    const ca = comprasAtual.get(p.id);
-    const cp = comprasAnt.get(p.id);
+    const ca = atual.map.get(p.id);
+    const cp = anterior.map.get(p.id);
     const precoAtual = ca && ca.qtd > 0 ? ca.valor / ca.qtd : 0;
     const precoAnt = cp && cp.qtd > 0 ? cp.valor / cp.qtd : 0;
     const variacao = precoAtual > 0 && precoAnt > 0 ? precoAtual / precoAnt - 1 : null;
@@ -265,101 +215,32 @@ export default async function CmvPage({
       efQtd: qtdEF.get(p.id) ?? 0,
       compras: man != null ? man : auto,
       comprasAuto: auto,
-      comprasManual: man != null,
       precoCompra: precoAtual,
       precoAnterior: precoAnt,
       variacao,
     };
   });
 
-  // Faturamento manual do período (por dia/turno) + dias do período.
-  const { data: fatData } = await supabase
-    .from("faturamento_dia")
-    .select("data, turno, valor")
-    .gte("data", dEI)
-    .lte("data", dEF);
   const fatManual: Record<string, number> = {};
   for (const f of (fatData as { data: string; turno: string; valor: number }[]) ?? []) {
     fatManual[`${f.data}|${f.turno}`] = Number(f.valor);
   }
-  const dias: { data: string; dow: number }[] = [];
-  {
-    const cur = new Date(dEI + "T00:00:00Z"); // segunda
-    const fim = new Date(dEF + "T00:00:00Z"); // domingo
-    while (cur <= fim) {
-      dias.push({ data: cur.toISOString().slice(0, 10), dow: cur.getUTCDay() });
-      cur.setUTCDate(cur.getUTCDate() + 1);
-    }
-  }
+  const deQuando = (l: Contagem[]) => l.map((c) => c.descricao || `Contagem de ${dataBR(c.data).slice(0, 5)}`).join(" e ");
+  const compras = [atual.notas && `${atual.notas} ${atual.notas === 1 ? "nota" : "notas"}`, atual.pedidos && `${atual.pedidos} ${atual.pedidos === 1 ? "pedido conferido" : "pedidos conferidos"} sem nota`].filter(Boolean).join(" e ");
 
   return (
-    <div className="pagina">
-      {cabecalho}
-
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        <Link href={atalhoAnterior} className="btn-mini">← semana anterior</Link>
-        <span className={`rounded-controle px-3 py-1.5 font-semibold text-marca-sobre-primaria ${emAndamento ? "bg-aviso-texto" : "bg-orange-500"}`}>
-          seg {dataBR(dEI)} → dom {dataBR(dEF)}{emAndamento ? " · em andamento" : " · fechada"}
-        </span>
-        {atalhoProxima ? (
-          <Link href={atalhoProxima} className="btn-mini">próxima →</Link>
-        ) : (
-          <span className="rounded-controle border border-borda px-3 py-1.5 text-texto-fraco">próxima →</span>
-        )}
-        {atalhoAtual && (
-          <Link href={atalhoAtual} className="btn-mini text-aviso-texto">Semana atual</Link>
-        )}
-      </div>
-
-      <form className="mb-2 flex flex-wrap items-end gap-2">
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Semana de (qualquer dia — vai pra segunda)</label>
-          <input
-            type="date"
-            name="di"
-            defaultValue={di}
-            className="campo"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Meta CMV (%)</label>
-          <input
-            name="meta"
-            defaultValue={String(meta * 100)}
-            inputMode="decimal"
-            className="campo w-20"
-          />
-        </div>
-        <button className="btn-principal min-h-11 px-4 text-sm">
-          Ver
-        </button>
-      </form>
-      <div className="mb-5 space-y-0.5 text-xs text-texto-suave">
-        <p>
-          Período: <b>{dataBR(dEI)} → {dataBR(dEF)}</b>
-        </p>
-        <p>
-          Estoque inicial:{" "}
-          {eiContagens.map((c) => c.descricao || dataBR(c.data)).join(" + ") || "—"}
-        </p>
-        <p>
-          Estoque final:{" "}
-          {emAndamento
-            ? "ainda não contado — a semana fecha quando a próxima contagem for finalizada"
-            : efContagens.map((c) => c.descricao || dataBR(c.data)).join(" + ") || "—"}
-        </p>
-      </div>
-
-      <CmvTabela
-        rows={rows}
-        eiId={eiRepId}
-        efId={efRepId}
-        emAndamento={emAndamento}
-        fatAuto={fatAuto}
-        fatManual={fatManual}
-        dias={dias}
-        meta={meta}
-      />
-    </div>
+    <CmvTela
+      key={`${dEI}|${efRepId}`}
+      rows={rows}
+      semana={{ de: dEI, ate: dEF, atual: segundaDe(hoje) }}
+      eiId={eiRepId}
+      efId={efRepId}
+      origem={{ inicial: deQuando(eiContagens), final: emAndamento ? "" : deQuando(efContagens), compras }}
+      emAndamento={emAndamento}
+      fatAuto={fatAuto}
+      fatManual={fatManual}
+      dias={Array.from({ length: 7 }, (_, i) => somarDias(dEI, i))}
+      meta={meta}
+    />
   );
 }

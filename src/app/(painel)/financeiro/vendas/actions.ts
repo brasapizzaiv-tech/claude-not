@@ -6,6 +6,7 @@ import { empresaAtualId } from "@/lib/empresa";
 import * as XLSX from "xlsx";
 import { createClient } from "@/lib/supabase/server";
 import { lerRelatorioNotas } from "@/lib/notas-emitidas";
+import { explicarErro } from "@/lib/erro-amigavel";
 
 // Importa o FATURAMENTO da planilha de custo (abas por mês, blocos ALMOÇO e
 // NOITE). Só interessa a coluna REALIZADO de cada bloco (3 colunas depois de
@@ -75,7 +76,7 @@ export async function importarFaturamentoPlanilha(fd: FormData) {
     const { error } = await supabase
       .from("faturamento_dias")
       .upsert(linhas.slice(i, i + 500), { onConflict: "empresa_id,data" });
-    if (error) return { ok: false as const, erro: `Falha ao gravar: ${error.message}` };
+    if (error) return { ok: false as const, erro: explicarErro(error) };
   }
 
   const total = Math.round(comValor.reduce((s, d) => s + (d.almoco ?? 0) + (d.noite ?? 0), 0) * 100) / 100;
@@ -88,7 +89,7 @@ export async function importarNotasEmitidas(html: string) {
   const supabase = await createClient();
   const notas = lerRelatorioNotas(html);
   if (notas.length === 0)
-    return { ok: false, erro: "Nenhuma nota encontrada no arquivo." };
+    return { ok: false as const, erro: "Nenhuma nota encontrada no arquivo." };
 
   // Conta quantas já existiam (pra reportar novas × atualizadas).
   let existentes = 0;
@@ -117,9 +118,9 @@ export async function importarNotasEmitidas(html: string) {
     const { error } = await supabase
       .from("notas_emitidas")
       .upsert(lote, { onConflict: "chave" });
-    if (error) return { ok: false, erro: `Falha ao gravar: ${error.message}` };
+    if (error) return { ok: false as const, erro: explicarErro(error) };
   }
 
   revalidatePath("/financeiro/vendas");
-  return { ok: true, total: notas.length, novas: notas.length - existentes, atualizadas: existentes };
+  return { ok: true as const, total: notas.length, novas: notas.length - existentes, atualizadas: existentes };
 }

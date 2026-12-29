@@ -1,11 +1,15 @@
 import Link from "next/link";
-import { Icone } from "@/components/icone";
+import { ChaveLink, Periodo, Topo } from "@/components/financeiro-pecas";
+import { Cartao, Dado, Numeros } from "@/components/painel-pecas";
+import { Filtro, Filtros } from "@/components/pecas";
 import { createClient } from "@/lib/supabase/server";
 import { buscarPorLotesOuErro, buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
 import { hojeSP, somarDias } from "@/lib/etiqueta-vencimentos";
-import { VendidosClient, type Linha, type Agrupar } from "./vendidos-client";
+import { moedaBR } from "@/lib/format";
+import { ListaCurta, VendidosClient, type Linha } from "./vendidos-client";
+import { AGRUPAR, ROTULO, type Agrupar } from "./rotulos";
 
-export const metadata = { title: "Produtos vendidos · Financeiro" };
+export const metadata = { title: "Produtos vendidos" };
 
 // Hora de virada do turno (antes = dia, depois = noite), em São Paulo.
 const VIRADA_NOITE = 17;
@@ -27,7 +31,7 @@ export default async function VendidosPage({ searchParams }: { searchParams: Pro
   const de = /^\d{4}-\d{2}-\d{2}$/.test(sp.de ?? "") ? (sp.de as string) : hoje;
   const ate = /^\d{4}-\d{2}-\d{2}$/.test(sp.ate ?? "") ? (sp.ate as string) : de;
   const turno = sp.turno === "dia" || sp.turno === "noite" ? sp.turno : "todos";
-  const agrupar: Agrupar = (["produto", "categoria", "turno", "forma", "garcom", "origem"] as const).includes(sp.agrupar as Agrupar) ? (sp.agrupar as Agrupar) : "produto";
+  const agrupar: Agrupar = AGRUPAR.includes(sp.agrupar as Agrupar) ? (sp.agrupar as Agrupar) : "produto";
   const soPagos = sp.pagos === "1";
 
   // Janela em UTC a partir do dia em São Paulo (UTC-3).
@@ -61,7 +65,7 @@ export default async function VendidosPage({ searchParams }: { searchParams: Pro
     supabase.from("pdv_itens_cancelados").select("descricao, qtd, valor, motivo, cancelado_em").gte("cancelado_em", iniIso).lte("cancelado_em", fimIso).then(conferir),
     supabase.from("pdv_itens").select("id, nome, categoria, por_kg").then(conferir),
     supabase.from("delivery_pedidos").select("comanda_id").gte("criado_em", iniIso).lte("criado_em", fimIso).then(conferir),
-    supabase.from("pdv_comandas_excluidas").select("comanda_numero, mesa, valor, motivo, excluido_em").gte("excluido_em", iniIso).lte("excluido_em", fimIso).order("excluido_em", { ascending: false }),
+    supabase.from("pdv_comandas_excluidas").select("comanda_numero, mesa, valor, motivo, excluido_em").gte("excluido_em", iniIso).lte("excluido_em", fimIso).order("excluido_em", { ascending: false }).then(conferir),
   ]);
   const comMap = new Map(((comsItens as ComandaRow[]) ?? []).map((c) => [c.id, c]));
   const catDe = new Map(((pdvItens as { id: string; nome: string; categoria: string | null }[]) ?? []).map((p) => [p.id, p.categoria || "Outros"]));
@@ -179,9 +183,8 @@ export default async function VendidosPage({ searchParams }: { searchParams: Pro
   const excluidas = ((excl as { comanda_numero: number | null; mesa: string | null; valor: number; motivo: string | null; excluido_em: string }[]) ?? []);
   const cancelValor = Math.round((cancelados.reduce((s, c) => s + Number(c.valor), 0) + excluidas.reduce((s, c) => s + Number(c.valor), 0)) * 100) / 100;
   const cancelQtd = cancelados.reduce((s, c) => s + Number(c.qtd), 0);
-  const horaBR = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(":", "h");
 
-  const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   const link = (patch: Record<string, string | undefined>) => {
     const q = new URLSearchParams();
     const all = { de, ate, turno, agrupar, pagos: soPagos ? "1" : undefined, ...patch };
@@ -194,105 +197,56 @@ export default async function VendidosPage({ searchParams }: { searchParams: Pro
     { r: "7 dias", de: somarDias(hoje, -6), ate: hoje },
     { r: "Este mês", de: `${hoje.slice(0, 7)}-01`, ate: hoje },
   ];
+  const n = (q: number, um: string, varios: string) => `${q.toLocaleString("pt-BR")} ${q === 1 ? um : varios}`;
+  const pratos = kgPratos + livrePesou + livreDireto;
+  const saiuDaConta = [
+    ...excluidas.map((e) => ({ nome: `Comanda ${e.comanda_numero ?? "sem número"}`, sobre: [e.mesa, e.motivo, quando(e.excluido_em)], valor: Number(e.valor), em: e.excluido_em })),
+    ...cancelados.map((c) => ({ nome: `${Number(c.qtd) === 1 ? "" : `${Number(c.qtd).toLocaleString("pt-BR")} `}${(c.descricao ?? "Item").split("\n")[0]}`, sobre: [c.motivo, quando(c.cancelado_em)], valor: Number(c.valor), em: c.cancelado_em })),
+  ].sort((x, y) => y.em.localeCompare(x.em));
 
   return (
     <div className="pagina">
-      <Link href="/financeiro" className="btn-mini">← Financeiro</Link>
-      <h1 className="mt-2 flex items-center gap-2 titulo-pagina"><Icone nome="compras" tamanho={20} /> Produtos vendidos</h1>
-      <p className="mb-4 mt-1 text-sm text-texto-suave">Tudo que saiu no salão, balcão, balança e delivery, pelo que foi lançado nas comandas. Noite começa às {VIRADA_NOITE}h.</p>
-
-      {/* Período e filtros (links: sem JS) */}
-      <form className="mb-3 flex flex-wrap items-end gap-2" method="get">
-        <input type="hidden" name="agrupar" value={agrupar} />
-        {soPagos && <input type="hidden" name="pagos" value="1" />}
-        <input type="hidden" name="turno" value={turno} />
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">De</label>
-          <input type="date" name="de" defaultValue={de} className="campo" />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-texto-suave">Até</label>
-          <input type="date" name="ate" defaultValue={ate} className="campo" />
-        </div>
-        <button className="btn-principal min-h-11 px-3 text-sm">Aplicar</button>
-        <div className="ml-1 flex flex-wrap gap-1">
-          {atalhos.map((a) => (
-            <Link key={a.r} href={link({ de: a.de, ate: a.ate })} aria-current={de === a.de && ate === a.ate ? "page" : undefined} className="filtro">{a.r}</Link>
-          ))}
-        </div>
-      </form>
-      <div className="mb-4 flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="text-texto-suave">Turno:</span>
-        {[["todos", "Todos"], ["dia", "Dia"], ["noite", "Noite"]].map(([v, r]) => (
-          <Link key={v} href={link({ turno: v })} aria-current={turno === v ? "page" : undefined} className="filtro">{r}</Link>
-        ))}
-        <span className="ml-3 text-texto-suave">Agrupar por:</span>
-        {([["produto", "Produto"], ["categoria", "Categoria"], ["turno", "Turno"], ["forma", "Forma de pagamento"], ["garcom", "Garçom"], ["origem", "Origem"]] as [Agrupar, string][]).map(([v, r]) => (
-          <Link key={v} href={link({ agrupar: v })} aria-current={agrupar === v ? "page" : undefined} className="filtro">{r}</Link>
-        ))}
-        <Link href={link({ pagos: soPagos ? undefined : "1" })} aria-current={soPagos ? "page" : undefined} className="filtro ml-3">
-          {soPagos ? "✓ só pagos" : "só pagos"}
-        </Link>
+      <Topo titulo="Produtos vendidos" sobre={`Salão, balcão, balança e delivery, pelo que foi lançado nas comandas. A noite começa às ${VIRADA_NOITE}h.`}>
+        <Periodo key={de + ate} de={de} ate={ate} para={link({ de: undefined, ate: undefined }) + "&de={de}&ate={ate}"} />
+      </Topo>
+      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2.5">
+        <Filtros rotulo="Período">{atalhos.map((a) => <Filtro key={a.r} ativo={de === a.de && ate === a.ate} href={link({ de: a.de, ate: a.ate })}>{a.r}</Filtro>)}</Filtros>
+        <Filtros rotulo="Turno">{[["todos", "Dia e noite"], ["dia", "Dia"], ["noite", "Noite"]].map(([v, r]) => <Filtro key={v} ativo={turno === v} href={link({ turno: v })}>{r}</Filtro>)}</Filtros>
+        <ChaveLink ligado={soPagos} rotulo="Só o que foi pago" href={link({ pagos: soPagos ? undefined : "1" })} />
       </div>
+      <nav aria-label="Ver por" className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-[14.5px] text-texto-suave">Ver por</span>
+        {(Object.entries(ROTULO) as [Agrupar, string][]).map(([v, r]) => <Link key={v} href={link({ agrupar: v })} aria-current={agrupar === v ? "page" : undefined} className={agrupar === v ? "btn-grafite border border-transparent !px-3" : "btn-mini"}>{r}</Link>)}
+      </nav>
+      <Numeros itens={[
+        { nome: "Vendido", valor: moedaBR(totalValor), destaque: true },
+        { nome: "Itens", valor: totalQtd.toLocaleString("pt-BR") },
+        { nome: "Buffet", valor: moedaBR(buffetValor), sobre: `${n(buffetPratos, "prato", "pratos")}${totalKgEstimado ? `, perto de ${kgTxt(totalKgEstimado)} kg` : ""}` },
+        { nome: "Cancelado", valor: moedaBR(cancelValor), sobre: `${n(cancelQtd, "item", "itens")} e ${n(excluidas.length, "comanda", "comandas")}` },
+      ]} />
 
-      {/* Cards */}
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="cartao p-4"><p className="text-xs text-texto-suave">Valor total</p><p className="text-2xl font-bold text-texto">{brl(totalValor)}</p></div>
-        <div className="cartao p-4"><p className="text-xs text-texto-suave">Itens vendidos</p><p className="text-2xl font-bold text-texto">{totalQtd.toLocaleString("pt-BR")}</p></div>
-        <div className="cartao p-4"><p className="text-xs text-texto-suave">Buffet</p><p className="text-2xl font-bold text-texto">{brl(buffetValor)}</p><p className="text-xs text-texto-suave">{buffetPratos} pratos · ~{kgTxt(totalKgEstimado)} kg de comida</p></div>
-        <div className="cartao p-4"><p className="text-xs text-texto-suave">Cancelados</p><p className="text-2xl font-bold text-urgente-texto">{brl(cancelValor)}</p><p className="text-xs text-texto-suave">{cancelQtd} itens · {excluidas.length} comandas excluídas</p></div>
+      <div className="grid items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_350px]">
+        <VendidosClient linhas={linhas} total={totalValor} agrupar={agrupar} periodo={`${de} a ${ate}`} />
+        <div className="flex flex-col gap-4">
+          {pratos > 0 && (
+            <Cartao titulo="Comida do buffet">
+              <div className="border-t border-borda px-5 py-3.5">
+                <Dado nome={`A quilo, ${n(kgPratos, "prato", "pratos")}${kgPratos ? `, ${gTxt(kgPeso / kgPratos)} cada` : ""}`}>{kgTxt(kgPeso)} kg</Dado>
+                <Dado nome={`Livre pesado, ${n(livrePesou, "prato", "pratos")}${livrePesou ? `, ${gTxt(mediaLivre)} cada` : ""}`}>{kgTxt(livrePeso)} kg</Dado>
+                <Dado nome={`Livre sem pesar, ${n(livreDireto, "prato", "pratos")}`}>{livreDireto ? "perto de " : ""}{kgTxt(livreEstimado)} kg</Dado>
+                <div className="mt-2 border-t border-borda pt-2"><Dado nome="Total" grande>{kgTxt(totalKgEstimado)} kg</Dado></div>
+                {livreDireto > 0 && <p className="mb-3 text-[13.5px] text-texto-suave">Quem não pesa entra pela média do livre pesado no mesmo dia.</p>}
+                <Link href="/financeiro/buffet" className="btn-mini mt-1">Livre ou quilo, semana a semana</Link>
+              </div>
+            </Cartao>
+          )}
+          {saiuDaConta.length > 0 && (
+            <Cartao titulo="Cancelados" direita={<b className="font-numero text-[17px] font-bold text-texto">{moedaBR(cancelValor)}</b>}>
+              <ListaCurta itens={saiuDaConta.map((c) => ({ nome: c.nome, sobre: c.sobre.filter(Boolean).join(", "), valor: moedaBR(c.valor) }))} />
+            </Cartao>
+          )}
+        </div>
       </div>
-
-      {(kgPratos > 0 || livrePesou > 0 || livreDireto > 0) && (
-        <section className="cartao mb-4 overflow-x-auto p-4">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="rotulo">Comida do buffet no período</p><Link href="/financeiro/buffet" className="link">Livre × quilo, semana a semana</Link></div>
-          <table className="w-full min-w-[520px] text-sm">
-            <thead className="rotulo text-left"><tr><th className="py-1.5">Tipo</th><th className="text-right">Pratos</th><th className="text-right">Kg</th><th className="text-right">Média por prato</th></tr></thead>
-            <tbody className="divide-y divide-borda">
-              <tr><td className="py-1.5 font-semibold text-texto">Buffet a kg</td><td className="text-right font-numero">{kgPratos}</td><td className="text-right font-numero">{kgTxt(kgPeso)}</td><td className="text-right font-numero">{kgPratos ? gTxt(kgPeso / kgPratos) : "—"}</td></tr>
-              <tr><td className="py-1.5 font-semibold text-texto">Livre que pesou o prato</td><td className="text-right font-numero">{livrePesou}</td><td className="text-right font-numero">{kgTxt(livrePeso)}</td><td className="text-right font-numero">{livrePesou ? gTxt(mediaLivre) : "—"}</td></tr>
-              <tr><td className="py-1.5 font-semibold text-texto">Livre direto (sem pesar)<span className="block text-xs font-normal text-texto-suave">peso estimado pela média do livre que pesou no mesmo dia</span></td><td className="text-right font-numero">{livreDireto}</td><td className="text-right font-numero">~{kgTxt(livreEstimado)}</td><td className="text-right font-numero">{livreDireto && livreEstimado ? `~${gTxt(livreEstimado / livreDireto)}` : "—"}</td></tr>
-            </tbody>
-            <tfoot><tr className="border-t-2 border-borda-forte font-semibold"><td className="py-1.5">Total</td><td className="text-right font-numero">{kgPratos + livrePesou + livreDireto}</td><td className="text-right font-numero">~{kgTxt(totalKgEstimado)}</td><td></td></tr></tfoot>
-          </table>
-        </section>
-      )}
-
-      <VendidosClient linhas={linhas} total={totalValor} agrupar={agrupar} periodo={`${de} a ${ate}`} />
-
-      {(cancelados.length > 0 || excluidas.length > 0) && (
-        <details className="mt-6 rounded-cartao border border-urgente-texto/40">
-          <summary className="min-h-11 cursor-pointer content-center px-4 py-3 text-sm font-semibold text-urgente-texto">
-            ✗ Cancelados no período: {brl(cancelValor)} ({cancelados.length} {cancelados.length === 1 ? "item" : "itens"}, {excluidas.length} {excluidas.length === 1 ? "comanda excluída" : "comandas excluídas"}) — clique pra ver
-          </summary>
-          <div className="space-y-3 px-4 pb-4">
-            {excluidas.length > 0 && (
-              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-                <table className="min-w-[560px] w-full text-sm">
-                  <thead className="rotulo text-left"><tr><th className="py-1">Comanda excluída</th><th className="py-1">Mesa</th><th className="py-1">Motivo</th><th className="py-1 text-right">Valor</th><th className="py-1 text-right">Quando</th></tr></thead>
-                  <tbody className="divide-y divide-borda">
-                    {excluidas.map((e, i) => (
-                      <tr key={i}><td className="py-1">nº {e.comanda_numero ?? "—"}</td><td className="py-1 text-texto-suave">{e.mesa ?? "—"}</td><td className="py-1 text-texto-suave">{e.motivo ?? "—"}</td><td className="py-1 text-right text-urgente-texto">{brl(Number(e.valor))}</td><td className="py-1 text-right text-texto-suave">{horaBR(e.excluido_em)}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {cancelados.length > 0 && (
-              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-                <table className="min-w-[560px] w-full text-sm">
-                  <thead className="rotulo text-left"><tr><th className="py-1">Item cancelado</th><th className="py-1 text-right">Qtd</th><th className="py-1">Motivo</th><th className="py-1 text-right">Valor</th><th className="py-1 text-right">Quando</th></tr></thead>
-                  <tbody className="divide-y divide-borda">
-                    {cancelados.map((c, i) => (
-                      <tr key={i}><td className="py-1">{(c.descricao ?? "Item").split("\n")[0]}</td><td className="py-1 text-right">{Number(c.qtd)}</td><td className="py-1 text-texto-suave">{c.motivo ?? "—"}</td><td className="py-1 text-right text-urgente-texto">{brl(Number(c.valor))}</td><td className="py-1 text-right text-texto-suave">{horaBR(c.cancelado_em)}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </details>
-      )}
     </div>
   );
 }
