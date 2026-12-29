@@ -6,14 +6,10 @@ import { ativosPorProduto, fornecedorUnico } from "@/lib/fornecedor-unico";
 import type { Cotacao } from "@/lib/types";
 import type { EstadoComparacao } from "../../actions";
 import { custoComSt } from "@/lib/st";
-import {
-  CompararClient,
-  type ProdutoLinha,
-  type FornecedorCol,
-  type ExclusivoLinha,
-  type Cel,
-  type PedidoAtual,
-} from "./comparar-client";
+import { Cabecalho } from "../cabecalho";
+import { lerEtapas } from "../ler-etapas";
+import { CompararClient } from "./comparar-client";
+import type { Cel, ExclusivoLinha, FornecedorCol, PedidoAtual, ProdutoLinha } from "./usar-comparacao";
 
 export const metadata = { title: "Comparar preços" };
 
@@ -337,46 +333,29 @@ export default async function CompararPage({
     }
   }
 
-  return (
-    <div className="pagina">
-      <Link
-        href={`/cotacoes/${cotacao.id}`}
-        className="btn-mini"
-      >
-        ← Voltar para a cotação
-      </Link>
-      <h1 className="mt-2 titulo-pagina">
-        Comparar preços
-      </h1>
-      <p className="mt-1 text-texto-suave">
-        Veja o preço de cada fornecedor, escolha de quem comprar e gere os
-        pedidos. O <b>mais barato</b> de cada item vem marcado em verde.
-      </p>
+  const etapas = await lerEtapas(supabase, id, travada);
+  const topo = { id: cotacao.id, nome: cotacao.descricao ?? "Cotação", fechada: cotacao.status === "fechada", ate: cotacao.respostas_ate ?? null };
 
-      {comparados.length === 0 && exclusivos.length === 0 ? (
-        <div className="mt-6 rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-          Ainda não há itens para comparar.{" "}
-          <Link
-            href={`/cotacoes/${cotacao.id}/fornecedores`}
-            className="link"
-          >
-            Convide fornecedores
-          </Link>{" "}
-          e aguarde as respostas.
-        </div>
-      ) : (
-        <CompararClient
-          cotacaoId={cotacao.id}
-          produtos={comparados}
-          fornecedores={fornecedores}
-          exclusivos={exclusivos}
-          ultimaCompra={ultimaCompra}
-          travada={travada}
-          fornecedoresComPedido={fornecedoresComPedido}
-          pedidoAtual={pedidoAtual}
-          estadoSalvo={estadoSalvo}
-        />
-      )}
-    </div>
+  if (comparados.length === 0 && exclusivos.length === 0)
+    return (
+      <div className="pagina">
+        <Cabecalho cotacao={topo} etapas={etapas} passo={2}><Link href={`/cotacoes/${cotacao.id}`} className="btn-principal max-sm:w-full">Escolher os itens</Link></Cabecalho>
+        <p className="cartao p-10 text-center text-texto-suave">Nenhum item para comparar ainda. Primeiro diga as quantidades no passo Itens.</p>
+      </div>
+    );
+  return (
+    <CompararClient
+      cotacao={topo}
+      etapas={etapas}
+      cotacaoId={cotacao.id}
+      produtos={comparados}
+      fornecedores={fornecedores}
+      exclusivos={exclusivos}
+      ultimaCompra={ultimaCompra}
+      travada={travada}
+      fornecedoresComPedido={fornecedoresComPedido}
+      pedidoAtual={pedidoAtual}
+      estadoSalvo={estadoSalvo}
+    />
   );
 }

@@ -1,141 +1,37 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { diaPerto } from "@/lib/conferencia-tela";
+import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import { createClient } from "@/lib/supabase/server";
+import { conferir } from "@/lib/supabase/todas";
 import type { Cotacao } from "@/lib/types";
-import { PedidoAcoes } from "./pedido-acoes";
-import { AdicionarItem, ExcluirPedido, ItensPedido } from "./pedido-editar";
-import { lerMarca } from "@/lib/marca";
+import { lerEtapas } from "../ler-etapas";
+import { PedidosClient, type PedidoTela } from "./client";
 
-export const metadata = { title: "Pedidos" };
+export const metadata = { title: "Pedidos da cotação" };
 
-const moeda = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+type Ped = {
+  id: string; status: string | null; conferido_em: string | null; conf_colab_em: string | null; enviado_em: string | null; enviado_por: string | null; dia_entrega: string | null;
+  fornecedores: { nome?: string; whatsapp?: string | null } | null;
+  pedido_itens: { id: string; qtd: number; preco_unit: number | null; avulso: boolean | null; produtos: { nome?: string; unidade?: string } | null }[] | null;
+};
 
-export default async function PedidosPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function PedidosPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
-  const { nome: nomeEmpresa } = await lerMarca();
-
-  const { data: cotData } = await supabase
-    .from("cotacoes")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
+  const { data: cotData } = await supabase.from("cotacoes").select("*").eq("id", id).maybeSingle();
   if (!cotData) notFound();
   const cotacao = cotData as Cotacao;
+  const [etapas, { data }] = await Promise.all([
+    lerEtapas(supabase, id, !!(cotData as { pedidos_gerados_em?: string | null }).pedidos_gerados_em),
+    supabase.from("pedidos").select("id, status, conferido_em, conf_colab_em, enviado_em, enviado_por, dia_entrega:pedido_dia_entrega, fornecedores(nome, whatsapp), pedido_itens(id, qtd, preco_unit, avulso, produtos(nome, unidade))").eq("cotacao_id", id).then(conferir),
+  ]);
+  const hoje = hojeSP();
+  const pedidos: PedidoTela[] = ((data ?? []) as unknown as Ped[]).map((p) => ({
+    id: p.id, fornecedor: p.fornecedores?.nome ?? "Fornecedor", whatsapp: p.fornecedores?.whatsapp ?? null,
+    entrega: p.dia_entrega ? diaPerto(p.dia_entrega, hoje) : null, enviadoEm: p.enviado_em, enviadoPor: p.enviado_por,
+    chegou: !!p.conferido_em || !!p.conf_colab_em || (p.status ?? "rascunho") !== "rascunho",
+    itens: (p.pedido_itens ?? []).map((i) => ({ id: i.id, nome: i.produtos?.nome ?? "", unidade: i.produtos?.unidade ?? "", qtd: Number(i.qtd), preco: i.preco_unit == null ? null : Number(i.preco_unit), avulso: i.avulso === true })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+  })).sort((a, b) => Number(!!a.enviadoEm) - Number(!!b.enviadoEm) || a.fornecedor.localeCompare(b.fornecedor, "pt-BR"));
 
-  const { data: pedidosData } = await supabase
-    .from("pedidos")
-    .select(
-      "id, fornecedor_id, status, conferido_em, conf_colab_em, enviado_em, enviado_por, fornecedores(nome, whatsapp), pedido_itens(id, qtd, preco_unit, avulso, produtos(nome, unidade))",
-    )
-    .eq("cotacao_id", id);
-
-  type PedItem = {
-    id: string;
-    qtd: number;
-    preco_unit: number | null;
-    avulso: boolean | null;
-    produtos: { nome?: string; unidade?: string } | null;
-  };
-  type Ped = {
-    id: string;
-    status: string | null;
-    conferido_em: string | null;
-    conf_colab_em: string | null;
-    enviado_em: string | null;
-    enviado_por: string | null;
-    fornecedores: { nome?: string; whatsapp?: string | null } | null;
-    pedido_itens: PedItem[];
-  };
-  const pedidos = (pedidosData as unknown as Ped[]) ?? [];
-
-  return (
-    <div className="pagina">
-      <Link
-        href={`/cotacoes/${cotacao.id}/comparar`}
-        className="btn-mini"
-      >
-        ← Voltar para a comparação
-      </Link>
-      <h1 className="mt-2 titulo-pagina">
-        Pedidos
-      </h1>
-      <p className="mt-1 text-texto-suave">
-        Um pedido por fornecedor. Revise e envie pelo WhatsApp. Enquanto o pedido não chegou, dá pra corrigir a
-        quantidade, adicionar um produto que faltou, tirar um item ou excluir o pedido.
-      </p>
-
-      {pedidos.length === 0 ? (
-        <div className="mt-6 rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-          Nenhum pedido gerado ainda.{" "}
-          <Link
-            href={`/cotacoes/${cotacao.id}/comparar`}
-            className="link"
-          >
-            Volte à comparação
-          </Link>{" "}
-          e clique em “Gerar pedidos”.
-        </div>
-      ) : (
-        <div className="mt-6 space-y-5">
-          {pedidos.map((ped) => {
-            const nome = ped.fornecedores?.nome ?? "Fornecedor";
-            const itens = [...(ped.pedido_itens ?? [])].sort((a, b) => (a.produtos?.nome ?? "").localeCompare(b.produtos?.nome ?? "", "pt-BR"));
-            // Ainda não chegou nem foi conferido: dá pra mexer.
-            const mexivel = (ped.status ?? "rascunho") === "rascunho" && !ped.conferido_em && !ped.conf_colab_em;
-            const total = itens.reduce(
-              (s, i) => s + (i.preco_unit ?? 0) * i.qtd,
-              0,
-            );
-            const linhas = itens.map(
-              (i) =>
-                `- ${i.produtos?.nome ?? ""}: ${i.qtd} ${i.produtos?.unidade ?? ""}` +
-                (i.preco_unit != null ? ` (${moeda(i.preco_unit)})` : ""),
-            );
-            const texto =
-              `*Pedido - ${nomeEmpresa}*\n${nome}\n\n` +
-              linhas.join("\n") +
-              `\n\nTotal: ${moeda(total)}`;
-
-            return (
-              <div
-                key={ped.id}
-                className="cartao p-5"
-              >
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="font-semibold text-texto">
-                    {nome}
-                  </h2>
-                  <span className="text-sm font-semibold text-texto">
-                    {moeda(total)}
-                  </span>
-                </div>
-                <ItensPedido
-                  mexivel={mexivel}
-                  itens={itens.map((i) => ({
-                    id: i.id,
-                    nome: i.produtos?.nome ?? "",
-                    unidade: i.produtos?.unidade ?? "",
-                    qtd: Number(i.qtd),
-                    preco_unit: i.preco_unit != null ? Number(i.preco_unit) : null,
-                    avulso: i.avulso === true,
-                  }))}
-                />
-                {mexivel && <AdicionarItem pedidoId={ped.id} fornecedor={nome} />}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                  <PedidoAcoes pedidoId={ped.id} texto={texto} whatsapp={ped.fornecedores?.whatsapp ?? null} enviadoEm={ped.enviado_em} enviadoPor={ped.enviado_por} />
-                  {mexivel && <ExcluirPedido pedidoId={ped.id} fornecedor={nome} />}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+  return <PedidosClient cotacao={{ id: cotacao.id, nome: cotacao.descricao ?? "Cotação", fechada: cotacao.status === "fechada", ate: cotacao.respostas_ate ?? null }} etapas={etapas} pedidos={pedidos} />;
 }
