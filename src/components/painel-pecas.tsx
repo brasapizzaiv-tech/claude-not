@@ -72,7 +72,7 @@ export function Numeros({ itens, className = "mb-4" }: { itens: NumeroDoTopo[]; 
 
 /** Botão de escolha: grafite quando está escolhido. */
 export function Escolha({ ligado, aoTocar, title, "aria-label": rotulo, children }: { ligado: boolean; aoTocar: () => void; title?: string; "aria-label"?: string; children: React.ReactNode }) {
-  return <button type="button" aria-pressed={ligado} aria-label={rotulo} title={title} onClick={aoTocar} className={ligado ? "btn-grafite border border-transparent !px-3" : "btn-mini"}>{children}</button>;
+  return <button type="button" aria-pressed={ligado} aria-label={rotulo} title={title} onClick={aoTocar} className={ligado ? "btn-grafite min-w-11 border border-transparent !px-3" : "btn-mini min-w-11"}>{children}</button>;
 }
 
 /** O botão de escolha dentro de um formulário: escolhido, manda `nome=valor`. */

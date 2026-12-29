@@ -17,7 +17,7 @@ import { GATILHOS, type GatilhoDef } from "@/lib/whatsapp-catalogo";
 import { retorno } from "@/lib/wpp-retorno";
 import { ligarGatilho, salvarGatilho } from "../campanhas/actions";
 import { Balao } from "../campanhas/balao";
-import { ListaEnvios, type LinhaDeEnvio } from "../campanhas/envios";
+import { UltimosEnvios, type LinhaDeEnvio } from "../campanhas/envios";
 import { EscolherModelo, EXEMPLO_CUPOM, modeloEscolhido, Previa, TestarNoCelular, type EscolhaModelo } from "../campanhas/mensagem";
 
 export type GatilhoSalvo = { ativo: boolean; modelo: string | null; idioma: string; variaveis: string[]; dias: number | null; cupom: string | null; imagem_url: string | null };
@@ -35,7 +35,7 @@ const quandoSai = (g: GatilhoDef, s?: GatilhoSalvo) => QUANDO[g.chave]?.(s?.dias
 export function Gatilhos({ modelos, salvos, cupons, hoje, numeros, preco, envios }: {
   modelos: ModeloWpp[]; salvos: Record<string, GatilhoSalvo>; cupons: Cupom[]; hoje: string; numeros: Record<string, NumerosGatilho>; preco: number | null; envios: LinhaDeEnvio[];
 }) {
-  const { aberto, abrir, setSujo } = usePainelAberto("Gatilhos"), [todos, setTodos] = useState(false);
+  const { aberto, abrir, setSujo } = usePainelAberto("Gatilhos");
   const escolhido = GATILHOS.find((g) => g.chave === aberto);
   const grupo = (titulo: string, sobre: string, lista: GatilhoDef[]) => (
     <Cartao titulo={titulo} direita={<span className="text-[13.5px] text-texto-suave">{sobre}</span>}>
@@ -67,9 +67,7 @@ export function Gatilhos({ modelos, salvos, cupons, hoje, numeros, preco, envios
       <div className="@container grid min-w-0 flex-1 content-start gap-4">
         {grupo("Vender de novo", "Mensagem de marketing", GATILHOS.filter((g) => g.marketing))}
         {grupo("Avisar e agradecer", "Mensagem de utilidade", GATILHOS.filter((g) => !g.marketing))}
-        <Cartao titulo="Últimos envios" direita={envios.length > 8 && <button type="button" onClick={() => setTodos(!todos)} className="btn-mini">{todos ? "Ver menos" : `Ver os ${envios.length}`}</button>}>
-          <ListaEnvios itens={todos ? envios : envios.slice(0, 8)} vazio="Nenhuma mensagem automática saiu ainda." />
-        </Cartao>
+        <UltimosEnvios itens={envios} vazio="Nenhuma mensagem automática saiu ainda." />
       </div>
       {escolhido && <PainelGatilho key={escolhido.chave} def={escolhido} salvo={salvos[escolhido.chave]} n={numeros[escolhido.chave]} modelos={modelos} cupons={cupons} hoje={hoje} preco={preco} aoFechar={() => abrir(null)} aoMexer={setSujo} />}
     </div>

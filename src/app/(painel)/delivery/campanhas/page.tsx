@@ -10,7 +10,7 @@ import { JANELA_H, SAIU_OK, retorno, vendasDepois, type EnvioRetorno } from "@/l
 
 export const metadata = { title: "Campanhas · Delivery" };
 
-const GRADE = "grid items-center gap-x-3.5 gap-y-1 grid-cols-[minmax(0,1fr)_auto] @[860px]:grid-cols-[minmax(0,1.5fr)_104px_104px_104px_92px_minmax(0,1.1fr)_20px]";
+const GRADE = "grid items-center gap-x-3.5 gap-y-1 grid-cols-[minmax(0,1fr)_auto] @[860px]:grid-cols-[minmax(0,1fr)_104px_128px_104px_96px_180px_20px]";
 const diaSP = (iso: string) => dataBR(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso)));
 
 function inicioPeriodo(p: string) {

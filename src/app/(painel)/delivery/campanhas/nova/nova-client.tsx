@@ -2,7 +2,7 @@
 
 // Nova campanha em quatro passos (dez/2026). À direita, sempre à vista: para quantos
 // clientes vai, quanto custa e como a mensagem chega no celular.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BotaoAcao } from "@/components/enviar";
@@ -28,7 +28,7 @@ const soNumero = (v: string) => v.replace(/\D/g, "").slice(0, 6);
 export function NovaCampanha({ modelos, cupons, hoje, limiteDia, precoMarketing, precoUtilidade, avisoModelos, avisoCupons }: {
   modelos: ModeloWpp[]; cupons: Cupom[]; hoje: string; limiteDia: number; precoMarketing: number | null; precoUtilidade: number | null; avisoModelos: React.ReactNode; avisoCupons: React.ReactNode;
 }) {
-  const router = useRouter();
+  const router = useRouter(), passos = useRef<HTMLElement>(null);
   const [passo, setPasso] = useState(0), [visto, setVisto] = useState(0), [recado, setRecado] = useState<string | null>(null), [salva, setSalva] = useState(false);
   const [nome, setNome] = useState(""), [tipo, setTipo] = useState<TipoPublico>("todos"), [diasPub, setDiasPub] = useState("30"), [minPub, setMinPub] = useState("3"), [teto, setTeto] = useState("");
   const [semana, setSemana] = useState<number[]>([1, 2, 3, 4, 5, 6]), [horaIni, setHoraIni] = useState("10:00"), [horaFim, setHoraFim] = useState("19:00");
@@ -40,6 +40,9 @@ export function NovaCampanha({ modelos, cupons, hoje, limiteDia, precoMarketing,
   const publico = { tipo, dias: tipo === "recentes" || tipo === "inativos" ? Number(diasPub) : null, min: tipo === "frequentes" ? Number(minPub) : null };
   const rascunho = { nome, tipo, dias: diasPub, min: minPub, modelo: modelo?.nome ?? "", pedeImagem: modelo?.cabecalho === "IMAGE", imagemUrl: msg.imagemUrl, cupomFaltando: usaCupomSemCupom(resposta, cupom) || usaCupomSemCupom(lembrete, cupom), horasLembrete: lembrete ? conversa.horas : null, diasSemana: semana, horaIni, horaFim, teto };
   const falta = (p: number) => faltaNoPasso(p, rascunho);
+
+  // O passo novo começa do alto: o botão Continuar fica no pé de um passo comprido.
+  useEffect(() => { if ((passos.current?.getBoundingClientRect().top ?? 0) < 0) passos.current?.scrollIntoView(); }, [passo]);
 
   // Conta os clientes sozinho, meio segundo depois da última mudança.
   const chave = faltaNoPasso(0, { ...rascunho, nome: "ok" }) ? null : JSON.stringify(publico), [conta, setConta] = useState<{ chave: string; n: number | null } | null>(null), [vez, setVez] = useState(0);
@@ -84,7 +87,7 @@ export function NovaCampanha({ modelos, cupons, hoje, limiteDia, precoMarketing,
         <BotaoAcao aoClicar={() => salvar(false)} className="btn-secundario max-sm:w-full">Guardar rascunho</BotaoAcao>
       </div>
       {avisoModelos}
-      <nav aria-label="Passos" className="mb-4 grid grid-cols-2 gap-2 min-[900px]:grid-cols-4">
+      <nav ref={passos} aria-label="Passos" className="mb-4 scroll-mt-20 grid grid-cols-2 gap-2 min-[900px]:grid-cols-4">
         {PASSOS.map((p, i) => {
           const aqui = i === passo, feito = !aqui && i < visto && !falta(i);
           return (

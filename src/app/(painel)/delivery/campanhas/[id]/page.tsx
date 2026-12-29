@@ -12,7 +12,7 @@ import { listarModelosCompletos } from "@/lib/whatsapp";
 import { GUARDADA_TETO, VARIAVEIS, explicarFalhaWpp, type FalhaWpp, type Variavel } from "@/lib/whatsapp-catalogo";
 import { JANELA_H, SAIU_OK, retorno, vendasERecompra, type EnvioRetorno } from "@/lib/wpp-retorno";
 import { Balao } from "../balao";
-import { ListaEnvios } from "../envios";
+import { UltimosEnvios } from "../envios";
 import { AcoesCampanha } from "./acoes";
 import { ConversaCampanha } from "./conversa";
 import { Recompra } from "./recompra";
@@ -110,7 +110,7 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
                 ))}
               </dl>
               <p className="mt-3 text-[14.5px] text-texto-suave">
-                {camp.total_clientes == null ? "A lista é montada quando a campanha começar. " : `${plural(n.fila, "mensagem", "mensagens")} na fila e ${n.falha.toLocaleString("pt-BR")} que ${n.falha === 1 ? "não chegou" : "não chegaram"}. `}
+                {camp.total_clientes == null ? "A lista é montada quando a campanha começar. " : `${n.fila ? plural(n.fila, "mensagem", "mensagens") : "Nenhuma mensagem"} na fila e ${n.falha ? n.falha.toLocaleString("pt-BR") : "nenhuma"} que não ${n.falha > 1 ? "chegaram" : "chegou"}. `}
                 {pedRows.length > 0 && `Os pedidos pelo link somam ${moedaBR(peloLink)}.`}
               </p>
             </Bloco>
@@ -140,12 +140,10 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
             </Cartao>
           )}
 
-          <Cartao titulo="Últimos envios">
-            <ListaEnvios vazio="Nada enviado ainda. A campanha começa no próximo horário marcado." itens={((recentes ?? []) as { id: string; nome: string | null; telefone: string; status: string; enviado_em: string | null; erro: string | null }[]).map((e) => ({
-              id: e.id, quem: e.nome ?? e.telefone, sobre: [e.nome && e.telefone, quando(e.enviado_em)].filter(Boolean).join(", "),
-              situacao: situacaoDoEnvio(e, vendas.get(e.id)?.valor ?? null), detalhe: e.status === "falha" ? explicarFalhaWpp(e.erro).titulo : undefined,
-            }))} />
-          </Cartao>
+          <UltimosEnvios vazio="Nada enviado ainda. A campanha começa no próximo horário marcado." itens={((recentes ?? []) as { id: string; nome: string | null; telefone: string; status: string; enviado_em: string | null; erro: string | null }[]).map((e) => ({
+            id: e.id, quem: e.nome ?? e.telefone, sobre: [e.nome && e.telefone, quando(e.enviado_em)].filter(Boolean).join(", "),
+            situacao: situacaoDoEnvio(e, vendas.get(e.id)?.valor ?? null), detalhe: e.status === "falha" ? explicarFalhaWpp(e.erro).titulo : undefined,
+          }))} />
         </div>
 
         <div className="grid min-w-0 gap-4 max-[1099px]:order-first">

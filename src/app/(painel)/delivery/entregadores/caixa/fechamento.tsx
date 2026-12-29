@@ -60,7 +60,7 @@ export function FechamentoMotoboy({ boy, formas, pedidos, children }: { boy: { i
     if (!contado.trim()) { setMsg("Conte o dinheiro que ele devolveu e preencha."); return; }
     if (naMaquina > 0 && !maquina.trim()) { setMsg("Some os comprovantes da maquininha e preencha."); return; }
     const avisos = [difD ? `dinheiro ${difD > 0 ? "sobrando" : "faltando"} ${brl(Math.abs(difD))}` : "", difM ? `máquina ${difM > 0 ? "sobrando" : "faltando"} ${brl(Math.abs(difM))}` : ""].filter(Boolean);
-    if (avisos.length && !(await confirmar(`O caixa do ${boy.nome} não bateu: ${avisos.join(" e ")}. Fechar mesmo assim?`, { detalhe: "A diferença fica registrada.", okTexto: "Fechar mesmo assim" }))) return;
+    if (avisos.length && !(await confirmar(`O caixa de ${boy.nome} não bateu: ${avisos.join(" e ")}. Fechar mesmo assim?`, { detalhe: "A diferença fica registrada.", okTexto: "Fechar mesmo assim" }))) return;
     const ruim = pedidos.find((p) => p.total > 0 && forma[p.id] === FORMA_DIVIDIDA && !(lerValor(div[p.id]?.dinheiro ?? "") > 0 && lerValor(div[p.id]?.dinheiro ?? "") < p.total));
     if (ruim) { setMsg(`Pedido ${ruim.numero ?? "sem número"}: preencha quanto foi em dinheiro (menos que o total).`); return; }
     const divisoes = Object.fromEntries(pedidos.filter((p) => p.total > 0 && forma[p.id] === FORMA_DIVIDIDA).map((p) => [p.id, { dinheiro: lerValor(div[p.id].dinheiro), outra: div[p.id].outra }]));
@@ -121,7 +121,7 @@ export function FechamentoMotoboy({ boy, formas, pedidos, children }: { boy: { i
         <Bloco>
           <Campo rotulo="Observação"><input value={obs} onChange={(e) => setObs(e.target.value)} placeholder={difD || difM ? "O que aconteceu com a diferença" : "Se precisar"} autoComplete="off" className="campo w-full" /></Campo>
           {msg && <p className="mt-3 text-[15px] font-semibold text-urgente-texto" role="alert">{msg}</p>}
-          <BotaoAcao aoClicar={fechar} className="btn-principal mt-3.5 w-full">Fechar caixa do {boy.nome}</BotaoAcao>
+          <BotaoAcao aoClicar={fechar} className="btn-principal mt-3.5 w-full">Fechar o caixa de {boy.nome}</BotaoAcao>
         </Bloco>
       </section>
       {children && <div className="min-w-0">{children}</div>}
