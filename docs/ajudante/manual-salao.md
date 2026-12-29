@@ -63,7 +63,7 @@ Quem vê cada tela depende das permissões do usuário (tela "Usuários e permis
 2. Preencha "Nome / turno".
 3. Em "Troco inicial / saldo anterior", escolha "Nota por nota" (digita a quantidade de cada nota e moeda; a saída já vai contada para o Cofre) ou "Só o total" (o Cofre pede a contagem das notas depois).
 4. Clique em "Abrir caixa".
-- Mesmo com o caixa fechado dá para consultar: Movimentações, Fechamentos, Cartões (TEF), Pix recebidos, Fiado de clientes e Vales-presente.
+- Mesmo com o caixa fechado dá para consultar: Movimentações, Fechamentos, Sangrias, Fiado, Pix, Cartões, Vales-presente e Cortesias.
 
 ### Receber uma comanda
 A tela tem três colunas: comandas abertas, consumo e pagamento. No celular é uma de cada vez. A lista das comandas não mostra valor, porque o cliente vê a tela, e se atualiza sozinha.
@@ -125,41 +125,44 @@ A tela tem três colunas: comandas abertas, consumo e pagamento. No celular é u
 Lista tudo o que entrou e saiu do caixa aberto (ou do último caixa, se nenhum estiver aberto), com totais de vendas, suprimentos e sangrias. Com o caixa aberto, os totais e o valor de cada venda aparecem só para o dono e o Financeiro; para os outros, aparecem depois que o caixa fechar, e a lista "Caixas anteriores". Em cada venda, "ver pagamento" abre o "Recebimento": como foi pago (com dados do cartão quando passou no pinpad) e o que tinha em cada comanda, com o link "abrir a comanda →".
 
 ### Fechamentos (/salao/caixa/fechamentos)
-Caixas fechados por período, cada dia em duas linhas (almoço e noite, pelo horário em que o caixa abriu): vendas, dinheiro, cartões, Pix, outros, comandas e ticket, sangrias e "Esperado × contado". Escolha as datas e clique em "Ver". Tem os cartões "Almoço no período", "Noite no período" e "Quebra de caixa (dinheiro)". Se a gaveta foi contada mais de uma vez, aparece "contado 2 vezes" com cada contagem. O caixa ainda aberto só aparece para o dono e o Financeiro. Em cada linha: "detalhe" (movimentações daquele caixa) e "reimprimir Z".
+Os caixas de cada dia, separados em almoço e noite (pelo horário em que o caixa abriu), com vendas, comandas, ticket e a gaveta: "Bateu", "Faltou R$ X" ou "Sobrou R$ X". Escolha "14 dias", "Este mês" ou as datas. "Com diferença" mostra só os que não bateram.
+- Toque num caixa para ver como pagaram, 10% do garçom, sangrias, quanto tinha que ter na gaveta, quanto foi contado e quem fechou. Se a gaveta foi contada mais de uma vez, aparece cada contagem.
+- No painel do caixa: "Ver movimentos" e "Reimprimir fechamento".
+- O caixa ainda aberto só aparece para o dono e o Financeiro.
 
-### Cartões (TEF) (/salao/caixa/tef)
-Tudo o que passou no pinpad por período, inclusive recusas (com a mensagem para a assistência). Busca por NSU, autorização, final do cartão, bandeira ou valor; resumo por bandeira e por rede.
-- "Reimprimir": via do cliente na impressora.
-- "Cancelar": o pinpad pede o cartão de novo. Se a janela do gerenciador pedir a data, é a da venda; se pedir o "Número do Documento", é o NSU. **Se pedir SENHA DE SUPERVISOR, não feche a janela nem aperte Esc** (fechar sem a senha desativa o terminal). Precisa do programa do pinpad rodando no PC e, se a venda entrou no caixa, de um caixa aberto.
-- "Entrou no extrato" / "Não entrou": para pagamentos "a conferir", depois de olhar o extrato.
-- "Menu administrativo (Elgin)": a opção "Manutenção" desativa o terminal.
-- "Pix pelo pinpad (teste)": cobrança de teste, não entra no caixa.
+### Cartões (/salao/caixa/tef)
+Tudo o que passou no pinpad no período, inclusive as recusas, com a mensagem. Filtros por situação (Aprovados, Recusados, Cancelados, Desfeitos, A conferir, Sem confirmar, Erro no pinpad) e busca por NSU, autorização, final do cartão, bandeira ou valor. Ao lado, o total aprovado e a soma por bandeira ou por máquina. Toque num cartão para abrir:
+- "Reimprimir a via": via do cliente na impressora.
+- "Cancelar a venda": o pinpad pede o cartão de novo. Se a janela do gerenciador pedir a data, é a da venda; se pedir o "Número do Documento", é o NSU. **Se pedir SENHA DE SUPERVISOR, não feche a janela nem aperte Esc** (fechar sem a senha desativa o terminal). Só funciona no computador do pinpad e, se a venda entrou no caixa, precisa de um caixa aberto.
+- "Entrou no extrato" / "Não entrou": para pagamentos "A conferir", depois de olhar o extrato da maquininha.
+- No botão "Mais" (só aparece no computador do pinpad): "Menu administrativo da Elgin" (a opção "Manutenção" desativa o terminal) e "Pix pelo pinpad" (cobrança de teste, não entra no caixa).
 
 ### Pix recebidos (/salao/caixa/pix)
-Cobranças Pix (caixa, PDV e app de pedidos) com situação: pago, aguardando ou cancelado. "Estornar" → valor, motivo (mín. 3 letras) → "Devolver" devolve o dinheiro direto para a conta de quem pagou (todo ou parte, até 90 dias). Não dá para desfazer. O estorno não reabre a comanda nem mexe no caixa.
+Cobranças Pix do caixa, do balcão e do app, com a situação: "Pago", "Esperando", "Não pagou" ou "Devolvido". Filtros "Hoje", "7 dias" e "30 dias", e "Devolvidos" e "Não pagos". Para devolver: toque no Pix, em "Devolver ao cliente" escreva o valor e o motivo (mín. 3 letras) e clique em "Devolver R$ X". O dinheiro volta direto para a conta de quem pagou (todo ou parte, até 90 dias). Não dá para desfazer. A devolução não reabre a comanda nem mexe no caixa.
 
-### Fiado de clientes (/salao/caixa/fiado)
-Quem deve e quanto. Em cada cliente:
-- "Receber": digite o valor, escolha a forma e "Confirmar". Precisa do caixa aberto. Entra no caixa como acerto de fiado (não é venda nova).
-- "Dar baixa sem entrar no caixa": para troca de serviço ou cortesia; escolha o motivo ("Troca de serviço", "Cortesia (família e amigos)" ou "Outro") e clique em "Dar baixa". Não entra nada no caixa nem no faturamento.
-- "histórico": vendas fiadas e pagamentos.
+### Fiado (/salao/caixa/fiado)
+Quem deve e quanto, com busca por nome ou telefone. "Em aberto" mostra só quem deve; "Todos" mostra também quem já pagou ou tem crédito. Toque no cliente para abrir:
+- "Receber": confira o valor, escolha a forma e clique em "Receber R$ X". Precisa do caixa aberto. Entra no caixa como acerto de fiado (não é venda nova).
+- "Dar baixa sem caixa": para troca de serviço ou cortesia; escolha o motivo ("Troca de serviço", "Cortesia (família e amigos)" ou "Outro") e clique em "Dar baixa de R$ X". Não entra nada no caixa nem no faturamento.
+- "Histórico": vendas fiadas e pagamentos.
 
 ### Vales-presente (/salao/caixa/vales)
-- *Vender:* "Vender vale-presente" → valor, para quem, de quem, mensagem, validade e "Como o cliente pagou" → "Recebi R$ X — gerar o vale". Entra no caixa de hoje como venda (precisa do caixa aberto); quando usado, não conta de novo.
-- *Dar um vale de cortesia (a casa dá, ninguém paga):* "Vender vale-presente" → valor e nomes → em "Como o cliente pagou" toque em "Cortesia (a casa dá)" → escreva o "Motivo da cortesia" (ex.: sorteio, brinde) → "Dar o vale de R$ X como cortesia". Não entra dinheiro no caixa nem no faturamento; fica registrado em Cortesias e vales-presente e no fechamento do caixa, com o motivo. Precisa do caixa aberto. Na lista o vale aparece com a etiqueta "cortesia".
-- *Vale de um item, sem mostrar valor (ex.: "1 rodízio de pizza para 2 pessoas"):* em "Vender vale-presente", no topo, em "O presente é", toque em "Um item (sem mostrar valor)" → escreva "O que a pessoa ganha" → "Quanto o cliente paga por ele" (esse valor entra no caixa mas não aparece no vale) → forma de pagamento → "Recebi R$ X — gerar o vale". No cartão, na imagem e no cupom sai o item no lugar do valor. Se for cortesia de item ("Cortesia (a casa dá)"), não precisa de valor nenhum: só o item e o motivo → "Dar o vale deste item como cortesia". O vale de item vale uma vez: na hora de usar, o caixa digita quanto o item custa na conta. Na lista ele aparece com a etiqueta "vale o item".
-- *Entregar:* "Cartão, imagem e cupom": imagem, "Abrir WhatsApp", "Imprimir na térmica do caixa", cartão A6 ou folha A4.
-- *Vale pago no Saldo cliente (o cliente ou a empresa acerta depois):* em "Como o cliente pagou" toque em "Saldo cliente" → em "De quem é a conta" digite o nome ou CPF e escolha o cliente → "Lançar R$ X no saldo de Fulano — gerar o vale". O valor vai pra conta do cliente (Fiado de clientes) e não entra dinheiro no caixa agora. Se passar do limite de crédito do cliente, a tela avisa: aumente o limite no cadastro ou receba de outra forma.
-- *Vários vales iguais de uma vez (ex.: uma empresa que leva 20 pra dar aos clientes dela):* em "Vender vale-presente" preencha o valor (ou o item) e ponha a quantidade em "Quantos vales iguais" (até 60). A tela mostra o total (quantidade × valor); cada vale sai com o seu código. Escolha a forma (em geral "Saldo cliente", na conta da empresa) → "Lançar R$ X no saldo de Fulano — gerar os N vales" (ou "Recebi R$ X — gerar os N vales"). Entra UM lançamento só no caixa ou na conta, com o total. Depois abre a janela do lote com os códigos e os botões "Imprimir os cartões, 4 por folha A4", "Imprimir os cartões, um por folha (A6)", "Imprimir os cupons na térmica" e "Copiar os códigos". Pra imprimir o lote de novo: abra qualquer vale dele na lista → "Imprimir o lote inteiro".
-- *Vale sem nome, pra escrever à mão depois:* deixe "Para quem" vazio e marque "Deixar um espaço em branco no vale pra escrever o nome à mão" (no lote já vem marcado). O cartão sai com uma etiqueta clara escrita "Para" e uma linha, e o cupom da térmica com "Para: ____". Na lista o vale aparece como "Nome à mão". Em "De quem" dá pra pôr o nome da empresa que está dando o presente.
-- *Usar:* no caixa ou PDV, forma Vale-presente + código. O saldo pode ser usado aos poucos. Vale de item: digite o valor do item na conta; depois disso o vale fica "Usado".
-- "Prorrogar validade", "Cancelar vale" (pede motivo) e "devolver" (desfaz uma baixa feita por engano; no vale de item, ele volta a valer). Vale vencido é recusado no caixa: prorrogue aqui.
+Filtros "Valendo", "Usados", "Vencidos" e "Cancelados", e busca por código, nome ou item. Toque num vale para ver o saldo, os usos e os botões.
+- *Vender:* "Vender vale" → valor, para quem, de quem, recado, validade e "Como o cliente pagou" → "Recebi R$ X, gerar o vale". Entra no caixa de hoje como venda (precisa do caixa aberto); quando usado, não conta de novo.
+- *Dar um vale de cortesia (a casa dá, ninguém paga):* "Vender vale" → valor e nomes → em "Como o cliente pagou" toque em "Cortesia, a casa dá" → escreva o "Motivo da cortesia" (ex.: sorteio, brinde) → "Dar o vale de R$ X de cortesia". Não entra dinheiro no caixa nem no faturamento; fica registrado em Cortesias e no fechamento do caixa, com o motivo. Precisa do caixa aberto. Na lista o vale aparece com a etiqueta "Cortesia".
+- *Vale de um item, sem mostrar valor (ex.: "1 rodízio de pizza para 2 pessoas"):* em "Vender vale", em "O presente é", toque em "Um item, sem mostrar valor" → escreva "O que a pessoa ganha" → "Quanto o cliente paga por ele" (esse valor entra no caixa mas não aparece no vale) → forma de pagamento → "Recebi R$ X, gerar o vale". No cartão, na imagem e no cupom sai o item no lugar do valor. Se for cortesia de item, não precisa de valor nenhum: só o item e o motivo → "Dar o vale deste item de cortesia". O vale de item vale uma vez: na hora de usar, o caixa digita quanto o item custa na conta. Na lista ele aparece como "Vale o item".
+- *Entregar:* no vale, "Entregar o cartão": compartilhar ou baixar a imagem, WhatsApp, cupom na térmica, cartão em papel A6 ou em folha A4.
+- *Vale pago no Saldo cliente (o cliente ou a empresa acerta depois):* em "Como o cliente pagou" toque em "Saldo cliente" → em "De quem é a conta" digite o nome ou CPF e escolha o cliente → "Pôr R$ X no saldo de Fulano e gerar o vale". O valor vai para a conta do cliente (Fiado) e não entra dinheiro no caixa agora. Se passar do limite de crédito, a tela avisa: aumente o limite no cadastro ou receba de outra forma.
+- *Vários vales iguais de uma vez (ex.: uma empresa que leva 20 para dar aos clientes dela):* em "Vender vale" preencha o valor (ou o item) e ponha a quantidade em "Quantos vales iguais" (até 60). A tela mostra o total (quantidade × valor); cada vale sai com o seu código. Escolha a forma (em geral "Saldo cliente", na conta da empresa) e gere. Entra UM lançamento só no caixa ou na conta, com o total. Depois abre a janela do lote com os códigos e os botões "Cartões, 4 por folha A4", "Cartões, um por folha A6", "Cupons na térmica" e "Copiar os códigos". Para imprimir o lote de novo: abra qualquer vale dele na lista → "Imprimir o lote inteiro".
+- *Vale sem nome, para escrever à mão depois:* deixe "Para quem" vazio e marque "Deixar um espaço em branco para escrever o nome à mão" (no lote já vem marcado). O cartão sai com uma etiqueta clara escrita "Para" e uma linha, e o cupom da térmica com "Para: ____". Na lista o vale aparece como "Nome à mão". Em "De quem" dá para pôr o nome da empresa que está dando o presente.
+- *Usar:* no caixa ou no balcão, forma Vale-presente + código. O saldo pode ser usado aos poucos. Vale de item: digite o valor do item na conta; depois disso o vale fica em "Usados".
+- No vale: "Mudar a validade", "Cancelar o vale" (pede motivo) e "Devolver ao saldo" (desfaz uma baixa feita por engano; no vale de item é "Desfazer o uso", e ele volta a valer). Vale vencido é recusado no caixa: mude a validade aqui.
 
-### Cortesias e vales-presente (/salao/caixa/cortesias)
-Contas fechadas sem entrar dinheiro (cortesias e vales usados), com o motivo que o caixa escreveu. Não contam no caixa nem no faturamento. Acesso pelo "Resumo do caixa" ou pelas Movimentações.
+### Cortesias (/salao/caixa/cortesias)
+Contas fechadas sem entrar dinheiro (cortesias e contas pagas com vale), com o motivo que o caixa escreveu, por período. Filtros "Todas", "Cortesias" e "Pagas com vale". Não contam no caixa nem no faturamento.
 
 ### Sangrias (/salao/caixa/sangrias)
-Lista as sangrias e se viraram despesa no financeiro. Para classificar as antigas: marque as linhas, escolha a categoria e clique em "Lançar marcadas". O sistema avisa quando já parece existir conta lançada com o mesmo valor perto da data. "desfazer" tira a sangria do financeiro (apaga a despesa criada por ela). "Sem categoria" = fora do DRE. Acesso pelo link "Classificar sangrias antigas" no Movimentar caixa.
+Lista as sangrias e se viraram despesa no financeiro. Filtros "Todas", "Sem categoria" e "No financeiro". Para lançar: marque as linhas, escolha a categoria ("Mais usadas" ou "Ou escolha outra") e clique em "Lançar N como X". No celular, marque e toque em "Escolher a categoria". Se alguma não entrar, a tela diz quantas e elas continuam marcadas. O sistema avisa "Já tem conta igual" quando parece existir conta com o mesmo valor perto da data. "Desfazer" tira a sangria do financeiro (apaga a despesa criada por ela). "Sem categoria" = fora do DRE.
 
 ---
 

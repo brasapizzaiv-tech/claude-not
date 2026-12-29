@@ -37,7 +37,7 @@ Menu Operação. Precisa da permissão "Delivery".
 - Pedido do app imprime na cozinha ao ser aceito; agendado só imprime ao ir para "em preparo".
 - "Atrasado" = mais de 45 minutos sem entregar. A numeração recomeça em 1 a cada turno.
 - Faixa "pedidos entregues em outros dias ainda não foram recebidos": abra o pedido e use "Receber", ou cancele com o motivo.
-- Cancelar pedido já pago pede "Cancelar mesmo assim" e NÃO devolve o dinheiro nem tira a venda do caixa ou do fiado. Pix pelo app se devolve em Caixa → Pix → Estornar. Cancelar devolve o uso do cupom.
+- Cancelar pedido já pago pede "Cancelar mesmo assim" e NÃO devolve o dinheiro nem tira a venda do caixa ou do fiado. Pix pelo app se devolve em Caixa → Pix: toque no Pix e use "Devolver ao cliente". Cancelar devolve o uso do cupom.
 - Pedido em "Saldo cliente" (convênio/fiado) entra sozinho no caixa e na conta do cliente ao ser entregue. Se falhar: "Entregue, mas não lançou no caixa…"; use "Receber" depois.
 
 ## Pedido aberto (/delivery/[pedido])
