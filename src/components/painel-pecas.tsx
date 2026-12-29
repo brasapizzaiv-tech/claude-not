@@ -102,5 +102,7 @@ export function usePainelAberto(nome: string) {
     setSujo(false);
     setAberto(id);
   }
-  return { aberto, abrir, sujo, setSujo };
+  /** Fecha sem perguntar: o que estava no painel já foi gravado. */
+  const fechar = () => { setSujo(false); setAberto(null); };
+  return { aberto, abrir, fechar, sujo, setSujo };
 }

@@ -73,7 +73,8 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
         .select("id, nome, tipo, grupo")
         .eq("ativo", true)
         .order("grupo")
-        .order("ordem"),
+        .order("ordem")
+        .then(conferir),
       // Como as transações de sempre foram lançadas antes (a tela aprende):
       // só lançamento criado do extrato, sem nota e sem divisão.
       buscarTodasOuErro<{ data: string; valor: number; descricao: string | null; banco: string | null; lancamentos: { categoria_id: string | null } | null }>((a, b) =>

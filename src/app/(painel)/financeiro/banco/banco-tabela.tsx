@@ -42,7 +42,7 @@ const forte = (t: TransRow) => !!t.sugestaoId && (t.sugestaoDias ?? 999) <= DIAS
 /** Dá para conciliar sem olhar: par próximo ou categoria de sempre. */
 const certa = (t: TransRow) => !t.lancamento_id && (forte(t) || !!t.aprendida?.direto);
 const semAcento = (t: string) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const GRADE = "grid items-center gap-x-4 gap-y-2 grid-cols-[minmax(0,1fr)_auto] @[860px]:grid-cols-[28px_minmax(0,1.1fr)_126px_minmax(0,1fr)_auto]";
+const GRADE = "grid items-center gap-x-4 gap-y-2 grid-cols-[minmax(0,1fr)_auto] @[860px]:grid-cols-[28px_minmax(0,1.1fr)_126px_minmax(0,1fr)_152px]";
 
 export function BancoTabela({ transacoes, categorias, lancamentos, meses, faltam, mes, hoje }: {
   transacoes: TransRow[]; categorias: Cat[]; lancamentos: LancOpt[];
@@ -56,7 +56,7 @@ export function BancoTabela({ transacoes, categorias, lancamentos, meses, faltam
   const [sel, setSel] = useState<Set<string>>(new Set());
   // Linhas que estão sendo gravadas agora: só elas esperam, o resto segue livre.
   const [gravando, setGravando] = useState<Set<string>>(new Set());
-  const { aberto, abrir, setSujo } = usePainelAberto("o lançamento");
+  const { aberto, abrir, fechar, setSujo } = usePainelAberto("o lançamento");
   const marcar = (ids: string[], sim: boolean) => setGravando((g) => { const n = new Set(g); ids.forEach((id) => (sim ? n.add(id) : n.delete(id))); return n; });
   const irPara = (m: string) => router.push(`/financeiro/banco?mes=${m}`);
 
@@ -96,7 +96,7 @@ export function BancoTabela({ transacoes, categorias, lancamentos, meses, faltam
   /** Grava UMA linha em segundo plano e fecha o painel dela na hora. */
   const rodar: Rodar = (id, fn) => {
     if (gravando.has(id)) return;
-    if (aberto === id) { setSujo(false); void abrir(null); }
+    if (aberto === id) fechar();
     marcar([id], true);
     void (async () => {
       let erro: string | undefined;
@@ -129,8 +129,8 @@ export function BancoTabela({ transacoes, categorias, lancamentos, meses, faltam
         <Filtro ativo={ver === "tudo"} aoClicar={() => setVer("tudo")}>Tudo</Filtro>
       </Filtros>
 
-      <div className="grid items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_372px]">
-        <section aria-label="Movimentos do banco" className="cartao @container overflow-hidden">
+      <div className="flex gap-4 max-[1199px]:flex-col">
+        <section aria-label="Movimentos do banco" className="cartao @container min-w-0 flex-1 self-start overflow-hidden max-[1199px]:w-full">
           <div className="flex flex-wrap items-center gap-3 p-4 pb-3">
             <input type="search" aria-label="Buscar descrição ou valor" placeholder="Descrição ou valor" value={busca} onChange={(e) => setBusca(e.target.value)} className="campo min-w-0 flex-1 basis-48" />
             {certas.length > 0 && <button type="button" onClick={() => setSel(todas ? new Set() : new Set(certas.map((t) => t.id)))} className="btn-mini">{todas ? "Desmarcar todas" : certas.length === 1 ? "Marcar a certa" : `Marcar as ${certas.length} certas`}</button>}
@@ -141,12 +141,13 @@ export function BancoTabela({ transacoes, categorias, lancamentos, meses, faltam
             {lista.map((t) => <Linha key={t.id} t={t} aberta={aberto === t.id} ocupada={gravando.has(t.id)} marcada={sel.has(t.id)} aoMarcar={() => setSel((s) => { const n = new Set(s); if (!n.delete(t.id)) n.add(t.id); return n; })} aoAbrir={() => abrir(aberto === t.id ? null : t.id)} rodar={rodar} />)}
           </ul>
         </section>
-        <div className="flex flex-col gap-4 max-[1199px]:order-first min-[1200px]:sticky min-[1200px]:top-4">
+        {/* No computador o painel toma o lugar do resumo: sobra altura para o botão de gravar ficar à vista. */}
+        <div className={`max-[1199px]:order-first min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:w-[392px] min-[1200px]:shrink-0 min-[1200px]:self-start ${linha ? "min-[1200px]:hidden" : ""}`}>
           <Foco nome={mes === "todos" ? "Falta conciliar" : `Falta conciliar em ${mesCurto(mes, hoje)}`} valor={falta || "Nada"} sobre={`De ${doBanco.length} ${doBanco.length === 1 ? "movimento" : "movimentos"}.${certasNoMes ? ` O sistema já achou o par certo de ${certasNoMes}.` : ""}`}>
             {marcadas.length > 0 && <button type="button" onClick={conciliarMarcadas} className="btn-foco">{marcadas.length === 1 ? "Conciliar a marcada" : `Conciliar as ${marcadas.length} marcadas`}</button>}
           </Foco>
-          {linha && <Painel key={linha.id} t={linha} categorias={categorias} lancamentos={lancamentos} ocupada={gravando.has(linha.id)} aoMudar={() => setSujo(true)} aoFechar={() => abrir(null)} rodar={rodar} />}
         </div>
+        {linha && <Painel key={linha.id} t={linha} categorias={categorias} lancamentos={lancamentos} ocupada={gravando.has(linha.id)} aoMudar={() => setSujo(true)} aoFechar={() => abrir(null)} rodar={rodar} />}
       </div>
     </>
   );
@@ -179,9 +180,9 @@ function Linha({ t, aberta, ocupada, marcada, aoMarcar, aoAbrir, rodar }: { t: T
   const botao = ocupada ? null
     : t.lancamento_id ? <button type="button" aria-label={`Desfazer${a}`} onClick={() => desfazer(t, rodar)} className="btn-mini">Desfazer</button>
     : forte(t) ? <button type="button" aria-label={`Conciliar${a}`} onClick={() => rodar(t.id, () => conciliar(t.id, t.sugestaoId!))} className="btn-grafite">Conciliar</button>
-    : t.sugestaoId ? <button type="button" aria-label={`Conciliar assim mesmo${a}`} onClick={async () => { if (await confirmar(`Essa conta está a ${t.sugestaoDias} dias da data do extrato. Conciliar mesmo assim?`, { okTexto: "Conciliar" })) rodar(t.id, () => conciliar(t.id, t.sugestaoId!)); }} className="btn-mini">Conciliar assim mesmo</button>
+    : t.sugestaoId ? <button type="button" aria-label={`Conciliar assim mesmo${a}`} onClick={async () => { if (await confirmar(`Essa conta está a ${t.sugestaoDias} dias da data do extrato. Conciliar mesmo assim?`, { okTexto: "Conciliar" })) rodar(t.id, () => conciliar(t.id, t.sugestaoId!)); }} className="btn-mini text-left leading-tight">Conciliar assim mesmo</button>
     : t.notaSugeridaId ? <button type="button" aria-label={`Lançar a nota e conciliar${a}`} onClick={() => rodar(t.id, () => lancarNotaEConciliar(t.id, t.notaSugeridaId!))} className="btn-grafite">Lançar a nota</button>
-    : t.aprendida?.direto ? <button type="button" aria-label={`Lançar em ${t.aprendida.nome}${a}`} onClick={() => rodar(t.id, () => gerarLancamentoDaTransacao(t.id, t.aprendida!.categoriaId))} className="btn-grafite">Lançar em {t.aprendida.nome.split(" / ")[0]}</button>
+    : t.aprendida?.direto ? <button type="button" aria-label={`Lançar em ${t.aprendida.nome}${a}`} onClick={() => rodar(t.id, () => gerarLancamentoDaTransacao(t.id, t.aprendida!.categoriaId))} className="btn-grafite">Lançar assim</button>
     : <button type="button" aria-label={`Lançar${a}`} onClick={aoAbrir} className="btn-mini">Lançar</button>;
   return (
     <li aria-busy={ocupada || undefined} className={`relative ${GRADE} min-h-[62px] px-4 py-2.5 ${linhaDaLista(aberta)} ${ocupada ? "opacity-60" : ""}`}>
@@ -218,7 +219,7 @@ function Painel({ t, categorias, lancamentos, ocupada, aoMudar, aoFechar, rodar 
   const apagar = <button type="button" onClick={excluir} disabled={ocupada} className="btn-mini btn-perigo">Excluir do extrato</button>;
 
   return (
-    <PainelAoLado rotuladoPor={id} aoFechar={aoFechar} solto>
+    <PainelAoLado rotuladoPor={id} aoFechar={aoFechar}>
       <CabecaPainel id={id} titulo={t.descricao || "Sem descrição"} sobre={<>{dataBR(t.data)}{t.banco ? `, ${t.banco}` : ""} <b className={`block font-numero text-[22px] ${entrada ? "text-ok-texto" : "text-texto"}`}>{comSinal(t.valor, true)}</b></>} aoFechar={aoFechar} />
       {t.lancamento_id ? (
         <>
@@ -227,7 +228,7 @@ function Painel({ t, categorias, lancamentos, ocupada, aoMudar, aoFechar, rodar 
         </>
       ) : (
         <>
-          <Bloco className="space-y-3 max-[1199px]:min-h-0 max-[1199px]:flex-1 max-[1199px]:overflow-y-auto">
+          <Bloco className="min-h-0 flex-1 space-y-3 overflow-y-auto">
             <div role="group" aria-label="O que fazer" className="flex flex-wrap gap-2"><Escolha ligado={modo === "novo"} aoTocar={() => setModo("novo")}>Lançar novo</Escolha><Escolha ligado={modo === "existe"} aoTocar={() => setModo("existe")}>Já está lançado</Escolha></div>
             {modo === "existe" ? (
               <div><label htmlFor="mov-lanc" className="mb-1 block text-[14px] text-texto-suave">Lançamento, por nome ou valor</label><Combobox id="mov-lanc" options={lancs} value={lanc} onChange={mudou(setLanc)} placeholder="Buscar lançamento" className="campo w-full" /></div>
