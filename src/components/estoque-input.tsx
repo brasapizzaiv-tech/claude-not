@@ -4,11 +4,12 @@ import { Icone } from "@/components/icone";
 import { useState } from "react";
 import { ONDES, ONDE_ROTULO, type Onde } from "@/lib/contagem-parcelas";
 import { textoTamanho, totalReal } from "@/lib/embalagens";
+import { semPontoDeMilhar } from "@/lib/numero-contado";
 
 // Calcula uma expressão simples (+ - * /), aceitando vírgula decimal.
 // Só permite números e operadores — nada de código.
-export function calcular(raw: string): number {
-  const s = (raw || "").replace(/,/g, ".").replace(/[^0-9.+\-*/() ]/g, "").trim();
+export function calcular(raw: string, unidade?: string | null): number {
+  const s = semPontoDeMilhar(raw || "", unidade).replace(/,/g, ".").replace(/[^0-9.+\-*/() ]/g, "").trim();
   if (!s) return 0;
   try {
     const v = Function(`"use strict";return (${s})`)() as unknown;
@@ -51,6 +52,7 @@ export function EstoqueInput({
   comLocal,
   tamanhos,
   medida,
+  unidade,
 }: {
   name: string;
   defaultValue?: string;
@@ -61,6 +63,8 @@ export function EstoqueInput({
   /** Produto em vários tamanhos (migration 0245): cada caixa diz o tamanho. */
   tamanhos?: number[] | null;
   medida?: string | null;
+  /** "un", "kg"…: decide se "1.200" é mil e duzentos ou 1,2. */
+  unidade?: string | null;
 }) {
   const [caixasInterno, setCaixasInterno] = useState<Caixa[]>([{ v: defaultValue ?? "", onde: null }]);
   const controlado = caixasProp !== undefined;
@@ -72,9 +76,9 @@ export function EstoqueInput({
   const [calc, setCalc] = useState(false);
   const [ativo, setAtivo] = useState(0);
 
-  const total = Math.round(caixas.reduce((s, b) => s + calcular(b.v), 0) * 1000) / 1000;
+  const total = Math.round(caixas.reduce((s, b) => s + calcular(b.v, unidade), 0) * 1000) / 1000;
   const comTamanhos = (tamanhos?.length ?? 0) > 0;
-  const real = comTamanhos ? totalReal(caixas.map((c) => ({ qtd: calcular(c.v), tam: c.tam }))) : null;
+  const real = comTamanhos ? totalReal(caixas.map((c) => ({ qtd: calcular(c.v, unidade), tam: c.tam }))) : null;
 
   const setCaixa = (i: number, patch: Partial<Caixa>) =>
     setCaixas((cs) => cs.map((c, idx) => (idx === i ? { ...c, ...patch } : c)));
@@ -86,7 +90,7 @@ export function EstoqueInput({
     // "=": a conta vira o resultado (48+12+1 → 61), que é o que fica no campo.
     if (t === "=") {
       const atual = caixas[ativo]?.v ?? "";
-      return setCaixa(ativo, { v: atual.trim() ? formatar(calcular(atual)) : "" });
+      return setCaixa(ativo, { v: atual.trim() ? formatar(calcular(atual, unidade)) : "" });
     }
     if (t === "⌫") return setCaixas((cs) => cs.map((c, idx) => (idx === ativo ? { ...c, v: c.v.slice(0, -1) } : c)));
     setCaixas((cs) => cs.map((c, idx) => (idx === ativo ? { ...c, v: c.v + (MAPA[t] ?? t) } : c)));
@@ -121,6 +125,8 @@ export function EstoqueInput({
               inputMode={calc ? "none" : "decimal"}
               readOnly={calc}
               onClick={() => setAtivo(i)}
+              // Ao sair, mostra como foi lido: "1.200" vira 1200 (ou 1,2 em kg).
+              onBlur={() => { if (!calc && c.v.includes(".") && !temConta(c.v)) setCaixa(i, { v: formatar(calcular(c.v, unidade)) }); }}
               disabled={disabled}
               placeholder={caixas.length > 1 ? `lugar ${i + 1}` : "0"}
               className={boxCls}
@@ -204,7 +210,7 @@ export function EstoqueInput({
 
       {calc && caixas.some((c) => temConta(c.v)) && (
         <p className="mt-1 text-right text-sm text-texto-fraco">
-          = <b className="text-texto">{formatar(calcular(caixas[ativo]?.v ?? ""))}</b>
+          = <b className="text-texto">{formatar(calcular(caixas[ativo]?.v ?? "", unidade))}</b>
           <span className="ml-1 text-xs">(toque em = pra ficar só o resultado)</span>
         </p>
       )}

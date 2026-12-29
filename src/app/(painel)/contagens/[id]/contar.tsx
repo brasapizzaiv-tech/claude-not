@@ -41,8 +41,8 @@ export function ContarClient({ contagem, produtos: todos, itens, referencia, abr
     const g = gravado.get(id);
     return g && { texto: escrito(g.qtd), precisa: g.precisa };
   }, [minhas, gravado]);
-  const contado = useCallback((p: ProdutoContado) => { const r = respostaDe(p.id); return !!r && (p.simNao ? typeof r.precisa === "boolean" || (!minhas[p.id] && gravado.has(p.id)) : lerContado(r.texto) !== null); }, [respostaDe, minhas, gravado]);
-  const duvidoso = useCallback((p: ProdutoContado) => !p.simNao && suspeito(lerContado(respostaDe(p.id)?.texto ?? "") ?? 0, refs.get(p.id)), [respostaDe, refs]);
+  const contado = useCallback((p: ProdutoContado) => { const r = respostaDe(p.id); return !!r && (p.simNao ? typeof r.precisa === "boolean" || (!minhas[p.id] && gravado.has(p.id)) : lerContado(r.texto, p.unidade) !== null); }, [respostaDe, minhas, gravado]);
+  const duvidoso = useCallback((p: ProdutoContado) => !p.simNao && suspeito(lerContado(respostaDe(p.id)?.texto ?? "", p.unidade) ?? 0, refs.get(p.id)), [respostaDe, refs]);
 
   const faltam = produtos.filter((p) => !contado(p)), conferir = finalizada ? [] : produtos.filter((p) => duvidoso(p) && !certos.has(p.id));
   // O filtro guarda quem estava nele na hora do toque: a linha não some ao digitar.
@@ -73,7 +73,7 @@ export function ContarClient({ contagem, produtos: todos, itens, referencia, abr
       const mexidos = produtos.filter((p) => agora.current[p.id]), m = mudancasDaContagem(mexidos, agora.current, base.current);
       if (zerarFaltantes) m.zerarSeFaltar = produtos.filter((p) => {
         const r = agora.current[p.id];
-        return r ? (p.simNao ? typeof r.precisa !== "boolean" : lerContado(r.texto) === null) : !ultimo.current.has(p.id);
+        return r ? (p.simNao ? typeof r.precisa !== "boolean" : lerContado(r.texto, p.unidade) === null) : !ultimo.current.has(p.id);
       }).map((p) => p.id);
       if (!temMudanca(m)) return true;
       setEstado("salvando");
@@ -166,7 +166,7 @@ export function ContarClient({ contagem, produtos: todos, itens, referencia, abr
             <h2 className="border-t border-borda bg-superficie-suave px-5 py-2.5 text-[14.5px] font-bold text-texto">{g.categoria} {!finalizada && <span className="ml-1 text-[13.5px] font-normal text-texto-suave">{g.faltam ? `${g.faltam === 1 ? "falta 1" : `faltam ${g.faltam}`} de ${g.total}` : "tudo contado"}</span>}</h2>
             <ul>
               {g.mostra.map((p) => {
-                const r = respostaDe(p.id), g2 = gravado.get(p.id), v = lerContado(r?.texto ?? "");
+                const r = respostaDe(p.id), g2 = gravado.get(p.id), v = lerContado(r?.texto ?? "", p.unidade);
                 const onde = g2?.parcelas.length && v !== null && Math.abs(somaParcelas(g2.parcelas) - v) < 0.0005 ? ondeEsta(g2.parcelas) : "";
                 return <LinhaContar key={p.id} p={p} texto={r?.texto ?? ""} precisa={r?.precisa ?? null} contado={contado(p)} duvidoso={!finalizada && duvidoso(p)} certo={certos.has(p.id)} onde={onde} referencia={refs.get(p.id)} fixo={finalizada} mexer={mexer} certoSim={confirmarCerto} />;
               })}

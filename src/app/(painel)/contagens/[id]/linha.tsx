@@ -22,7 +22,7 @@ export const LinhaContar = memo(function LinhaContar({ p, texto, precisa, contad
   p: ProdutoContado; texto: string; precisa: boolean | null; contado: boolean; duvidoso: boolean; certo: boolean; onde: string; referencia: Referencia | undefined; fixo: boolean;
   mexer: (id: string, r: Partial<Resposta>, espera?: number) => void; certoSim: (id: string) => void;
 }) {
-  const valor = lerContado(texto), naoEntendi = !!texto.trim() && valor === null, alerta = duvidoso && !certo;
+  const valor = lerContado(texto, p.unidade), naoEntendi = !!texto.trim() && valor === null, alerta = duvidoso && !certo;
   const semana = r?.consumo_semana != null && Number(r.consumo_semana) >= 0.05 ? numConsumo(Number(r.consumo_semana)) : null;
   const curto = r && !p.simNao ? [`última ${n3(r.ultima_qtd)}`, semana && `gasta ${semana} por semana`].filter(Boolean).join(", ") : "";
   return (
@@ -45,7 +45,8 @@ export const LinhaContar = memo(function LinhaContar({ p, texto, precisa, contad
             {!texto && <button type="button" onClick={() => mexer(p.id, { texto: "0" }, 300)} aria-label={`${p.nome}: acabou, contei zero`} title="Contei e deu zero" className="btn-icone font-numero">0</button>}
             <input data-contar value={texto} inputMode="decimal" aria-label={`Quanto tem de ${p.nome}, em ${p.unidade}`} aria-invalid={naoEntendi || alerta || undefined}
               onChange={(e) => mexer(p.id, { texto: e.target.value })} onFocus={(e) => e.target.select()} onKeyDown={proximo}
-              onBlur={() => { if (ehConta(texto) && valor !== null) mexer(p.id, { texto: String(valor).replace(".", ",") }, 300); }}
+              // Ao sair, mostra como foi lido: a conta vira o resultado, e o ponto some ("1.200" vira 1200, ou 1,2 em kg).
+              onBlur={() => { if ((ehConta(texto) || texto.includes(".")) && valor !== null) mexer(p.id, { texto: String(valor).replace(".", ",") }, 300); }}
               className={`campo w-[130px] text-right font-numero font-semibold @max-[760px]:w-[104px] ${contado ? "" : "bg-destaque"} ${alerta || naoEntendi ? "!border-urgente-texto" : ""}`} />
             <span className="w-7 shrink-0 text-[13.5px] text-texto-suave @[760px]:hidden">{p.unidade}</span>
           </>

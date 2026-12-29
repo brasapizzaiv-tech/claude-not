@@ -3,6 +3,7 @@
 import type { TomEtiqueta } from "@/components/pecas";
 import { semAcento } from "./ajudante/acoes/financeiro-core";
 import { ONDE_ROTULO, somaParcelas, type Parcela } from "./contagem-parcelas";
+import { semPontoDeMilhar } from "./numero-contado";
 import type { Referencia } from "./contagem-referencia";
 
 const n3 = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
@@ -37,8 +38,8 @@ export function detalheDaLinha(c: ContagemLinha): string {
 
 /** Lê o que foi digitado na contagem: número ou conta (12+8, 3*12). null = vazio
  *  ou conta pela metade ("12+"): não é zero, então não se grava. */
-export function lerContado(texto: string): number | null {
-  const s = texto.replace(/,/g, ".").replace(/[×x]/gi, "*").replace(/÷/g, "/").replace(/\s/g, "");
+export function lerContado(texto: string, unidade?: string): number | null {
+  const s = semPontoDeMilhar(texto, unidade).replace(/,/g, ".").replace(/[×x]/gi, "*").replace(/÷/g, "/").replace(/\s/g, "");
   if (!s || !/^[0-9.+\-*/()]+$/.test(s)) return null;
   try {
     // Só números e sinais passam daqui. Zero à esquerda (012) o JavaScript recusa: sai antes.
@@ -76,9 +77,9 @@ export type Mudancas = {
 /** Só o que mudou NESTA tela em relação ao que ela já sabia estar gravado (EST-01):
  *  o que outra pessoa contou pelo link nesse meio tempo não é tocado.
  *  `zerarFaltantes`: ao finalizar, item em branco vira 0 se ninguém o contou. */
-export function mudancasDaContagem(produtos: { id: string; simNao: boolean }[], respostas: Record<string, Resposta | undefined>, base: ReadonlyMap<string, LinhaSalva>, zerarFaltantes = false): Mudancas {
+export function mudancasDaContagem(produtos: { id: string; simNao: boolean; unidade?: string }[], respostas: Record<string, Resposta | undefined>, base: ReadonlyMap<string, LinhaSalva>, zerarFaltantes = false): Mudancas {
   const m: Mudancas = { gravar: [], apagar: [], zerarSeFaltar: [] };
-  for (const { id, simNao } of produtos) {
+  for (const { id, simNao, unidade } of produtos) {
     const r = respostas[id], ini = base.get(id);
     if (simNao) {
       if (typeof r?.precisa === "boolean") { if (!ini || ini.precisa !== r.precisa) m.gravar.push({ produto_id: id, qtd_estoque: 0, qtd_pedir: 0, parcelas: null, precisa_comprar: r.precisa }); }
@@ -91,7 +92,7 @@ export function mudancasDaContagem(produtos: { id: string; simNao: boolean }[], 
       else if (zerarFaltantes) m.zerarSeFaltar.push(id);
       continue;
     }
-    const qtd = lerContado(texto);
+    const qtd = lerContado(texto, unidade);
     if (qtd === null || (ini && Math.abs(ini.qtd - qtd) < 0.0005)) continue;
     // O detalhe por local e etiqueta só vale enquanto o total for o mesmo.
     const manter = !!ini?.parcelas.length && Math.abs(somaParcelas(ini.parcelas) - qtd) < 0.0005;

@@ -24,9 +24,9 @@ type ItemInicial = {
 // o total numa caixa só, como era antes.
 function caixasDoItem(i: ItemInicial): Caixa[] {
   const ps = lerParcelas(i.parcelas);
-  if (ps.length === 0) return [{ v: String(i.qtd_estoque ?? 0), onde: null }];
+  if (ps.length === 0) return [{ v: String(i.qtd_estoque ?? 0).replace(".", ","), onde: null }];
   return ps.map((p) => ({
-    v: String(p.qtd),
+    v: String(p.qtd).replace(".", ","),
     onde: p.onde,
     etiqueta: p.etiqueta_id && p.etiqueta_numero != null ? { id: p.etiqueta_id, numero: p.etiqueta_numero } : null,
     tam: p.tam ?? null,
@@ -186,8 +186,9 @@ export function PreencherClient({
     });
   }
 
+  const unidadeDe = (produtoId: string) => (produtos.find((p) => p.id === produtoId) ?? extras.find((x) => x.id === produtoId))?.unidade;
   const totalDe = (produtoId: string) =>
-    Math.round((valores[produtoId] ?? []).reduce((s, b) => s + calcular(b.v), 0) * 1000) / 1000;
+    Math.round((valores[produtoId] ?? []).reduce((s, b) => s + calcular(b.v, unidadeDe(produtoId)), 0) * 1000) / 1000;
 
   const ehSimNao = (produtoId: string) =>
     !!produtos.find((p) => p.id === produtoId)?.contagem_sim_nao || !!extras.find((x) => x.id === produtoId)?.sim_nao;
@@ -224,7 +225,7 @@ export function PreencherClient({
     setValores((v) => {
       // Caixa vazia ou "0" digitado some quando entra a primeira etiqueta.
       const atuais = (v[pid] ?? []).filter((c) => c.etiqueta || (c.v.trim() !== "" && calcular(c.v) !== 0));
-      const novo = { ...v, [pid]: [...atuais, { v: String(qtd), onde, etiqueta: { id: r.id, numero: r.numero } }] };
+      const novo = { ...v, [pid]: [...atuais, { v: String(qtd).replace(".", ","), onde, etiqueta: { id: r.id, numero: r.numero } }] };
       gravarRascunho(novo, extrasNovo);
       return novo;
     });
@@ -417,7 +418,7 @@ export function PreencherClient({
           parcelas: (valores[p.id] ?? [])
             .filter((c) => c.v.trim() !== "")
             .map((c): Parcela => ({
-              qtd: calcular(c.v),
+              qtd: calcular(c.v, unidadeDe(p.id)),
               onde: c.onde,
               etiqueta_id: c.etiqueta?.id ?? null,
               etiqueta_numero: c.etiqueta?.numero ?? null,
@@ -613,6 +614,7 @@ export function PreencherClient({
                                       comLocal
                                       tamanhos={p.tamanhos}
                                       medida={p.medida}
+                                      unidade={p.unidade}
                                     />
                                   </div>
                                 </label>
@@ -656,6 +658,7 @@ export function PreencherClient({
                                     caixas={valores[p.id] ?? [{ v: "", onde: null }]}
                                     onCaixasChange={(cs) => setCaixas(p.id, cs)}
                                     comLocal
+                                    unidade={p.unidade}
                                   />
                                 </div>
                               </label>

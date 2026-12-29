@@ -83,7 +83,7 @@ Cadastro de quem vende para o restaurante, usado nas cotações, pedidos, notas 
 Contar o estoque. A contagem finalizada é a base da cotação e do CMV.
 
 ### Como fazer
-- **Contagem no painel**: "Nova contagem" já abre para contar. Digite quanto tem de cada produto (aceita conta: 12+8, 3*12) e aperte Enter para ir ao próximo. O botão "0" marca o que acabou. Salva sozinho, sem botão de salvar.
+- **Contagem no painel**: "Nova contagem" já abre para contar. Digite quanto tem de cada produto (aceita conta: 12+8, 3*12) e aperte Enter para ir ao próximo. O botão "0" marca o que acabou. Salva sozinho, sem botão de salvar. Ponto no número: em unidade, caixa, pacote ou fardo, "1.200" é mil e duzentos; em kg e litro, "1.200" é 1,2. Ao sair do campo a tela mostra como leu. Vale também no link do celular.
 - **Filtros**: "Faltam" (o que ainda não foi contado), "Conferir" (número que parece errado) e "Todos".
 - **Terminar**: "Finalizar". A janela mostra o que ficou em branco e o que falta conferir. Depois, "Fazer cotação" já abre a cotação com essa contagem. Para corrigir uma contagem finalizada: três pontos (ou "Mais") → "Reabrir".
 - **Dividir entre a equipe**: na contagem, "Dividir entre a equipe". Escolha quem conta cada seção (ou "Dar tudo" para uma pessoa). Em "Links para mandar" há "Copiar" e "Mandar" (WhatsApp) de cada pessoa. Seção sem ninguém não entra na contagem, a não ser que nenhuma tenha dono.

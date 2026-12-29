@@ -29,7 +29,27 @@ test("contagem: número digitado e conta de cabeça", () => {
   assert.equal(l("012"), 12);
   assert.equal(l("1,05"), 1.05);
   assert.equal(l("0,05+0,10"), 0.15);
-  for (const ruim of ["", "  ", "12+", "abc", "1.234,5", "3-5", "1/0", "(2"]) assert.equal(l(ruim), null, `"${ruim}" não é número contado`);
+  for (const ruim of ["", "  ", "12+", "abc", "3-5", "1/0", "(2"]) assert.equal(l(ruim), null, `"${ruim}" não é número contado`);
+});
+
+test("ponto de milhar: vale no que se conta por unidade, não no que é pesado", () => {
+  const l = T.lerContado;
+  for (const u of ["un", "cx", "pct", "fardo", "bandeja", " UN "]) assert.equal(l("1.200", u), 1200, u);
+  for (const u of ["kg", "KG", "L", "litro", "", undefined]) assert.equal(l("1.200", u), 1.2, String(u));
+  assert.equal(l("12.500", "un"), 12500);
+  assert.equal(l("1.200.000", "un"), 1200000);
+  assert.equal(l("1.200+300", "un"), 1500);
+  assert.equal(l("1.200+1.300", "un"), 2500);
+  assert.equal(l("3x1.000", "un"), 3000);
+  assert.equal(l("1.234,5"), 1234.5, "com ponto e vírgula só pode ser milhar, até em kg");
+  assert.equal(l("1.200,5", "un"), 1200.5);
+  assert.equal(l("2.5", "un"), 2.5, "meia unidade continua valendo");
+  assert.equal(l("2.50", "un"), 2.5);
+  assert.equal(l("0.500", "un"), 0.5);
+  assert.equal(l("1,200", "un"), 1.2, "vírgula é sempre decimal");
+  assert.equal(l("1200", "un"), 1200);
+  const m = T.mudancasDaContagem([{ id: "a", simNao: false, unidade: "un" }, { id: "b", simNao: false, unidade: "kg" }], { a: R("1.200"), b: R("1.200") }, new Map());
+  assert.deepEqual(m.gravar.map((g) => g.qtd_estoque), [1200, 1.2]);
 });
 
 const S = (qtd, o = {}) => ({ qtd, parcelas: [], precisa: null, ...o }), R = (texto, precisa = null) => ({ texto, precisa });
