@@ -3,274 +3,134 @@
 // Fatura do cartão: sobe o arquivo, confere as compras uma a uma e lança.
 // Cada compra vira um lançamento próprio, na sua categoria — a fatura inteira
 // fica amarrada como um pagamento só pra conciliação do banco.
-import { useMemo, useState, useTransition } from "react";
-import { Enviar } from "@/components/enviar";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ChaveForm } from "@/components/chave";
 import { Combobox } from "@/components/combobox";
-import { lerFatura, lancarFatura, type CompraRevisada } from "./actions";
-
-const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const dataBR = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "");
+import { avisar, confirmar } from "@/components/dialogo";
+import { BotaoAcao } from "@/components/enviar";
+import { BotaoArquivo, Foco, Topo } from "@/components/financeiro-pecas";
+import { gravar } from "@/components/gravar";
+import { Icone } from "@/components/icone";
+import { Cartao } from "@/components/painel-pecas";
+import { Campo, Filtro, Filtros } from "@/components/pecas";
+import { useSairSemSalvar } from "@/components/usar-sair-sem-salvar";
+import { comSinal } from "@/lib/financeiro-tela";
+import { dataBR, moedaBR } from "@/lib/format";
+import { lancarFatura, lerFatura, type CompraRevisada } from "./actions";
 
 type Cat = { id: string; nome: string; grupo: string };
-type TransacaoFatura = { id: string; data: string; valor: number; descricao: string | null };
+type Debito = { id: string; data: string; valor: number; descricao: string | null };
+type Pagamento = { vencimento: string; competencia: string; banco: string; pago: boolean; transacaoId: string };
+const GRADE = "grid items-center gap-x-4 gap-y-2 grid-cols-[minmax(0,1fr)_auto] @[760px]:grid-cols-[88px_minmax(0,1.1fr)_minmax(0,1fr)_116px_44px]";
+/** O mesmo estabelecimento: "MERCADO X 01" e "MERCADO X 02". */
+const loja = (c: CompraRevisada) => c.descricao.slice(0, 12).toUpperCase();
 
-export function FaturaClient({
-  categorias,
-  bancos,
-  transacoes,
-}: {
-  categorias: Cat[];
-  bancos: string[];
-  transacoes: TransacaoFatura[];
-}) {
+export function FaturaClient({ categorias, bancos, transacoes }: { categorias: Cat[]; bancos: string[]; transacoes: Debito[] }) {
   const router = useRouter();
-  const [proc, start] = useTransition();
-  const [erro, setErro] = useState<string | null>(null);
-  const [feito, setFeito] = useState<string | null>(null);
   const [compras, setCompras] = useState<CompraRevisada[] | null>(null);
-  const [vencimento, setVencimento] = useState("");
-  const [competencia, setCompetencia] = useState("");
-  const [banco, setBanco] = useState(bancos[0] ?? "");
-  const [pago, setPago] = useState(true);
-  const [transacaoId, setTransacaoId] = useState("");
-  const [totalImpresso, setTotalImpresso] = useState<number | null>(null);
-  const [ignoradas, setIgnoradas] = useState(0);
+  const [lida, setLida] = useState<{ total: number | null; ignoradas: number }>({ total: null, ignoradas: 0 });
+  const [pg, setPg] = useState<Pagamento>({ vencimento: "", competencia: "", banco: bancos[0] ?? "", pago: true, transacaoId: "" });
+  const [soSem, setSoSem] = useState(false);
+  const muda = (p: Partial<Pagamento>) => setPg((x) => ({ ...x, ...p }));
+  useSairSemSalvar(!!compras, "a fatura");
 
-  const input =
-    "campo";
-
-  function enviar(formData: FormData) {
-    setErro(null);
-    setFeito(null);
-    start(async () => {
-      const r = await lerFatura(formData);
-      if (!r.ok) { setErro(r.erro); return; }
-      setCompras(r.compras);
-      setTotalImpresso(r.totalFatura);
-      setIgnoradas(r.ignoradas);
-      if (r.vencimento) {
-        setVencimento(r.vencimento);
-        setCompetencia(r.vencimento.slice(0, 7));
-        // A fatura que vence neste mês costuma ser o débito do extrato.
-        const perto = transacoes.find((t) => t.data.slice(0, 7) === r.vencimento!.slice(0, 7));
-        if (perto) setTransacaoId(perto.id);
-      }
-    });
+  async function ler(f: File) {
+    const fd = new FormData();
+    fd.set("arquivo", f);
+    const r = await gravar(() => lerFatura(fd));
+    if (!r) return;
+    setCompras(r.compras); setSoSem(false);
+    setLida({ total: r.totalFatura, ignoradas: r.ignoradas });
+    if (r.vencimento) {
+      // A fatura que vence neste mês costuma ser o débito do extrato.
+      const mes = r.vencimento.slice(0, 7), perto = transacoes.find((t) => t.data.slice(0, 7) === mes);
+      muda({ vencimento: r.vencimento, competencia: mes, transacaoId: perto?.id ?? "" });
+    }
   }
+  if (!compras)
+    return (
+      <div className="pagina">
+        <Topo titulo="Fatura do cartão" sobre="Cada compra entra na sua categoria, em vez de uma linha só de cartão no DRE" />
+        <div className="cartao p-10 text-center">
+          <p className="mx-auto max-w-xl text-[15.5px] text-texto-suave">Baixe a fatura no aplicativo do banco, em PDF ou CSV. O sistema lista as compras, você confere a categoria de cada uma e lança tudo de uma vez.</p>
+          <BotaoArquivo rotulo="Escolher o arquivo da fatura" aceita=".pdf,.csv,.txt,application/pdf,text/csv,text/plain" enviar={ler} className="btn-principal mt-5" />
+          <p className="mt-4 text-[14px] text-texto-suave">Foto da fatura não dá para ler: tem que ser o arquivo do banco.</p>
+        </div>
+      </div>
+    );
 
-  const total = useMemo(
-    () => Math.round((compras ?? []).reduce((s, c) => s + c.valor, 0) * 100) / 100,
-    [compras],
-  );
-  const semCategoria = (compras ?? []).filter((c) => !c.categoriaId).length;
+  const total = Math.round(compras.reduce((s, c) => s + c.valor, 0) * 100) / 100, sem = compras.filter((c) => !c.categoriaId).length;
+  const dif = lida.total == null ? null : Math.round((lida.total - total) * 100) / 100;
+  const vistas = soSem ? compras.filter((c) => !c.categoriaId) : compras;
+  const opcoes = categorias.map((x) => ({ value: x.id, label: `${x.nome} (${x.grupo})` }));
+  const escolher = (vale: (c: CompraRevisada) => boolean, categoriaId: string) => setCompras((l) => (l ?? []).map((c) => (vale(c) ? { ...c, categoriaId, sugerida: false } : c)));
+  const iguais = (c: CompraRevisada) => (c.categoriaId ? compras.filter((x) => x.uid !== c.uid && loja(x) === loja(c) && x.categoriaId !== c.categoriaId).length : 0);
 
-  function mudarCategoria(uid: string, categoriaId: string) {
-    setCompras((l) => (l ?? []).map((c) => (c.uid === uid ? { ...c, categoriaId, sugerida: false } : c)));
+  async function trocar() {
+    if (await confirmar("Trocar o arquivo?", { detalhe: "As categorias que você escolheu nesta fatura se perdem.", okTexto: "Trocar o arquivo" })) setCompras(null);
   }
-  // Mesma categoria pra todas as compras do mesmo estabelecimento.
-  function aplicarIguais(uid: string) {
-    setCompras((l) => {
-      const lista = l ?? [];
-      const base = lista.find((c) => c.uid === uid);
-      if (!base?.categoriaId) return lista;
-      const chave = base.descricao.slice(0, 12).toUpperCase();
-      return lista.map((c) =>
-        c.descricao.slice(0, 12).toUpperCase() === chave ? { ...c, categoriaId: base.categoriaId, sugerida: false } : c,
-      );
-    });
-  }
-  function remover(uid: string) {
-    setCompras((l) => (l ?? []).filter((c) => c.uid !== uid));
-  }
-
-  function lancar() {
+  async function lancar() {
     if (!compras) return;
-    setErro(null);
-    start(async () => {
-      const r = await lancarFatura({
-        compras: compras
-          .filter((c) => c.categoriaId)
-          .map((c) => ({ descricao: c.descricao, valor: c.valor, categoriaId: c.categoriaId!, data: c.data, parcela: c.parcela })),
-        competencia,
-        vencimento,
-        banco: banco || null,
-        pago,
-        transacaoId: transacaoId || null,
-      });
-      if (!r.ok) { setErro(r.erro); return; }
-      setFeito(`✓ ${r.total} compras lançadas. Da próxima fatura, esses estabelecimentos já vêm classificados.`);
-      setCompras(null);
-      router.refresh();
-    });
+    const r = await gravar(() => lancarFatura({
+      compras: compras.map((c) => ({ descricao: c.descricao, valor: c.valor, categoriaId: c.categoriaId!, data: c.data, parcela: c.parcela })),
+      competencia: pg.competencia, vencimento: pg.vencimento, banco: pg.banco || null, pago: pg.pago, transacaoId: pg.transacaoId || null,
+    }));
+    if (!r) return;
+    setCompras(null);
+    router.refresh();
+    await avisar(`${r.total} ${r.total === 1 ? "compra lançada" : "compras lançadas"}.`, "Na próxima fatura, esses estabelecimentos já vêm com a categoria.");
   }
+  const debito = transacoes.find((t) => t.id === pg.transacaoId);
+  const trava = !compras.length ? "Nenhuma compra na lista" : sem ? `${sem === 1 ? "Falta 1 categoria" : `Faltam ${sem} categorias`}` : !pg.competencia ? "Falta o mês no DRE" : "";
 
   return (
-    <div className="space-y-4">
-      {/* ---------- upload ---------- */}
-      {!compras && (
-        <form action={enviar} className="cartao p-4">
-          <p className="mb-1 font-semibold text-texto">Fatura do cartão de crédito</p>
-          <p className="mb-3 text-sm text-texto-suave">
-            Baixe a fatura no aplicativo do banco (PDF ou CSV) e solte aqui. O sistema lista cada compra
-            pra você conferir a categoria — depois lança tudo de uma vez.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="file"
-              name="arquivo"
-              accept=".pdf,.csv,.txt,application/pdf,text/csv,text/plain"
-              required
-              className="campo"
-            />
-            <Enviar
-              disabled={proc}
-              className="btn-principal"
-            >
-              {proc ? "Lendo..." : "Ler fatura"}
-            </Enviar>
-          </div>
-          <p className="mt-2 text-xs text-texto-fraco">
-            Fatura escaneada (foto) não dá pra ler — precisa ser o arquivo do banco.
-          </p>
-        </form>
-      )}
-
-      {erro && (
-        <p role="alert" className="rounded-cartao border border-urgente-texto/40 bg-urgente-fundo p-3 text-sm text-urgente-texto">
-          {erro}
-        </p>
-      )}
-      {feito && (
-        <p role="status" className="rounded-cartao border border-ok-texto/40 bg-ok-fundo p-3 text-sm text-ok-texto">
-          {feito}
-        </p>
-      )}
-
-      {/* ---------- conferência ---------- */}
-      {compras && (
-        <>
-          <div className="flex flex-wrap items-start gap-3 cartao p-4">
-            <div>
-              <label className="mb-1 block text-xs text-texto-suave">Competência</label>
-              <input type="month" value={competencia} onChange={(e) => setCompetencia(e.target.value)} className={input} />
-              <p className="mt-0.5 max-w-[9rem] text-mini leading-tight text-texto-fraco">mês da fatura (vai pro DRE)</p>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-texto-suave">Vencimento</label>
-              <input type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} className={input} />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-texto-suave">Banco</label>
-              <select value={banco} onChange={(e) => setBanco(e.target.value)} className={input}>
-                <option value="">—</option>
-                {bancos.map((b) => (
-                  <option key={b} value={b}>{b}</option>
-                ))}
-              </select>
-            </div>
-            <label className="mt-5 flex min-h-11 items-center gap-1.5 text-sm text-texto-suave">
-              <input type="checkbox" checked={pago} onChange={(e) => setPago(e.target.checked)} /> já paguei
-            </label>
-            {transacoes.length > 0 && (
-              <div className="min-w-64 flex-1">
-                <label className="mb-1 block text-xs text-texto-suave">Conciliar com o débito da fatura</label>
-                <select value={transacaoId} onChange={(e) => setTransacaoId(e.target.value)} className={`${input} w-full`}>
-                  <option value="">— não conciliar agora</option>
-                  {transacoes.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {dataBR(t.data)} · {brl(Math.abs(t.valor))} · {(t.descricao ?? "").slice(0, 40)}
-                    </option>
-                  ))}
-                </select>
+    <div className="pagina">
+      <Topo titulo="Fatura do cartão" sobre="Confira a categoria de cada compra e lance tudo de uma vez"><button type="button" onClick={trocar} className="btn-secundario">Trocar o arquivo</button></Topo>
+      <div className="grid items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_360px]">
+        <section aria-label="Compras" className="cartao @container">
+          <Filtros rotulo="Mostrar" className="p-4 pb-3">
+            <Filtro ativo={!soSem} contador={compras.length} aoClicar={() => setSoSem(false)}>Todas</Filtro>
+            <Filtro ativo={soSem} contador={sem} urgente={sem > 0} aoClicar={() => setSoSem(true)}>Sem categoria</Filtro>
+          </Filtros>
+          <div aria-hidden className={`${GRADE} rotulo hidden px-4 pb-2.5 @[760px]:grid`}><span>Dia</span><span>Compra</span><span>Categoria</span><span className="text-right">Valor</span><span /></div>
+          {vistas.length === 0 && <p className="border-t border-borda px-5 py-10 text-center text-texto-suave">{soSem ? "Todas as compras têm categoria." : "Nenhuma compra na lista."}</p>}
+          <ul>
+            {vistas.map((c) => {
+              const outras = iguais(c), dia = c.data ? dataBR(c.data).slice(0, 5) : c.dataTexto;
+              const sobre = [c.parcela && `Parcela ${c.parcela}`, c.sugerida && "Já veio classificada"].filter(Boolean).join(", ");
+              return (
+                <li key={c.uid} className={`${GRADE} border-t border-borda px-4 py-2.5`}>
+                  <span className="font-numero text-[15px] text-texto-suave @max-[760px]:hidden">{dia}</span>
+                  <span className="min-w-0"><b className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{c.descricao}</b><span className="block text-[13.5px] text-texto-suave"><span className="@[760px]:hidden">{dia}{sobre ? ", " : ""}</span>{sobre}</span></span>
+                  <span className="min-w-0 @max-[760px]:order-last">
+                    <Combobox options={opcoes} value={c.categoriaId ?? ""} onChange={(v) => escolher((x) => x.uid === c.uid, v)} placeholder={`Categoria de ${c.descricao}`} className={`campo w-full ${c.categoriaId ? "" : "!border-urgente-texto"}`} />
+                    {outras > 0 && <button type="button" onClick={() => escolher((x) => loja(x) === loja(c), c.categoriaId!)} className="btn-mini mt-1.5">{outras === 1 ? "Usar na outra compra igual" : `Usar nas outras ${outras} iguais`}</button>}
+                  </span>
+                  <b className={`text-right font-numero text-[15.5px] font-semibold ${c.valor < 0 ? "text-ok-texto" : "text-texto"}`}>{comSinal(c.valor)}</b>
+                  <button type="button" aria-label={`Tirar ${c.descricao} da lista`} title="Tirar da lista" onClick={() => setCompras((l) => (l ?? []).filter((x) => x.uid !== c.uid))} className="btn-icone justify-self-end @max-[760px]:order-last"><Icone nome="fechar" tamanho={18} /></button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        <div className="flex flex-col gap-4 max-[1199px]:order-first">
+          <Foco nome="Total da fatura" valor={comSinal(total)} sobre={<>{compras.length} {compras.length === 1 ? "compra" : "compras"}. {dif == null ? "O arquivo não traz o total para comparar." : Math.abs(dif) < 0.01 ? "Bate com o total impresso." : `A fatura diz ${moedaBR(lida.total!)}: diferença de ${moedaBR(Math.abs(dif))}.`}{lida.ignoradas > 0 && ` ${lida.ignoradas === 1 ? "1 linha não foi entendida" : `${lida.ignoradas} linhas não foram entendidas`}.`}</>}>
+            {trava ? <button type="button" disabled className="btn-foco opacity-60">{trava}</button> : <BotaoAcao aoClicar={lancar} className="btn-foco">{compras.length === 1 ? "Lançar a compra" : `Lançar as ${compras.length} compras`}</BotaoAcao>}
+          </Foco>
+          <Cartao titulo="Pagamento">
+            <div className="space-y-3 border-t border-borda px-5 py-4">
+              <div className="grid gap-3 sm:max-[1199px]:grid-cols-2">
+                <Campo rotulo="Mês no DRE"><input type="month" value={pg.competencia} onChange={(e) => muda({ competencia: e.target.value })} className="campo w-full" /></Campo>
+                <Campo rotulo="Vencimento"><input type="date" value={pg.vencimento} onChange={(e) => muda({ vencimento: e.target.value })} className="campo w-full" /></Campo>
               </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4 rounded-cartao bg-superficie-suave px-4 py-2.5 text-sm">
-            <span className="font-semibold text-texto">{compras.length} compras</span>
-            <span className="text-texto-suave">soma <b className="text-texto">{brl(total)}</b></span>
-            {totalImpresso != null && (
-              <span className={Math.abs(totalImpresso - total) < 0.01 ? "text-ok-texto" : "text-aviso-texto"}>
-                {Math.abs(totalImpresso - total) < 0.01
-                  ? "✓ bate com o total da fatura"
-                  : `a fatura diz ${brl(totalImpresso)} — diferença de ${brl(Math.abs(totalImpresso - total))}`}
-              </span>
-            )}
-            {ignoradas > 0 && <span className="text-aviso-texto">{ignoradas} linha(s) não entendidas</span>}
-            {semCategoria > 0 && <span className="text-aviso-texto">{semCategoria} sem categoria</span>}
-          </div>
-
-          <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-            <table className="min-w-[560px] w-full text-sm">
-              <thead className="rotulo text-left">
-                <tr>
-                  <th className="px-3 py-2">Data</th>
-                  <th className="px-3 py-2">Compra</th>
-                  <th className="px-3 py-2">Categoria</th>
-                  <th className="px-3 py-2 text-right">Valor</th>
-                  <th className="px-3 py-2"><span className="sr-only">Ações</span></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-borda">
-                {compras.map((c) => (
-                  <tr key={c.uid} className={c.categoriaId ? "" : "bg-aviso-fundo/50"}>
-                    <td className="whitespace-nowrap px-3 py-2 text-texto-suave">{c.data ? dataBR(c.data) : c.dataTexto}</td>
-                    <td className="px-3 py-2 text-texto">
-                      {c.descricao}
-                      {c.parcela && <span className="ml-1 rounded bg-superficie-suave px-1 text-mini text-texto-suave">{c.parcela}</span>}
-                      {c.sugerida && <span className="ml-1 text-mini text-ok-texto">já classificada antes</span>}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-1">
-                        <div className="min-w-[190px]">
-                          <Combobox
-                            options={categorias.map((x) => ({ value: x.id, label: `${x.grupo} — ${x.nome}` }))}
-                            value={c.categoriaId ?? ""}
-                            onChange={(v) => mudarCategoria(c.uid, v)}
-                            placeholder="Escolher..."
-                            className="w-full rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-xs focus:border-orange-500"
-                          />
-                        </div>
-                        {c.categoriaId && (
-                          <button
-                            type="button"
-                            onClick={() => aplicarIguais(c.uid)}
-                            title="Usar esta categoria em todas as compras deste estabelecimento"
-                            className="btn-mini"
-                          >
-                            Iguais
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                    <td className={`whitespace-nowrap px-3 py-2 text-right font-medium ${c.valor < 0 ? "text-ok-texto" : "text-texto"}`}>
-                      {brl(c.valor)}
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      <button aria-label="Tirar da lista" onClick={() => remover(c.uid)} title="Tirar da lista" className="btn-icone btn-perigo">✕</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              onClick={lancar}
-              disabled={proc || semCategoria > 0 || !competencia}
-              title={semCategoria > 0 ? "Escolha a categoria das compras em amarelo" : ""}
-              className="btn-principal min-h-11 px-5 text-sm"
-            >
-              {proc ? "Lançando..." : `Lançar ${compras.length} compras (${brl(total)})`}
-            </button>
-            <button onClick={() => { setCompras(null); setErro(null); }} className="btn-mini">
-              Cancelar
-            </button>
-          </div>
-        </>
-      )}
+              <Campo rotulo="Banco"><select value={pg.banco} onChange={(e) => muda({ banco: e.target.value })} className="campo w-full"><option value="">Sem banco</option>{bancos.map((b) => <option key={b}>{b}</option>)}</select></Campo>
+              <ChaveForm rotulo="Já foi paga" ligado={pg.pago} aoMudar={(pago) => muda({ pago })} />
+              {transacoes.length > 0 && <Campo rotulo="Débito no extrato" dica={debito && Math.abs(Math.abs(debito.valor) - total) >= 0.01 && Math.abs(Math.abs(debito.valor) - (lida.total ?? total)) >= 0.01 ? "O valor deste débito é diferente do total da fatura. Confira se é ele." : undefined}><select value={pg.transacaoId} onChange={(e) => muda({ transacaoId: e.target.value })} className="campo w-full"><option value="">Não conciliar agora</option>{transacoes.map((t) => <option key={t.id} value={t.id}>{dataBR(t.data)}, {moedaBR(Math.abs(t.valor))}, {(t.descricao ?? "").slice(0, 40)}</option>)}</select></Campo>}
+            </div>
+          </Cartao>
+        </div>
+      </div>
     </div>
   );
 }
