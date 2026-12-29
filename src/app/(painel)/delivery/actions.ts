@@ -637,7 +637,7 @@ export async function definirStatusDelivery(id: string, status: string, extra?: 
       ok: false as const,
       precisaConfirmar: true as const,
       mensagem: pixApp
-        ? "Este pedido foi pago com Pix pelo app. Cancelar não devolve o dinheiro: devolva em Caixa → Pix → Estornar."
+        ? "Este pedido foi pago com Pix pelo app. Cancelar não devolve o dinheiro: devolva em Caixa → Pix: toque no Pix e use Devolver ao cliente."
         : `Este pedido já foi recebido${ped.forma_pagamento ? ` (${ped.forma_pagamento})` : ""}. Cancelar não devolve o dinheiro ao cliente nem tira a venda do caixa ou do fiado.`,
     };
   }

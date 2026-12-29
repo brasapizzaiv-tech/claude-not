@@ -34,7 +34,7 @@ export default async function CortesiasPage({ searchParams }: { searchParams: Pr
   return (
     <div className="pagina">
       <Topo titulo="Cortesias" sobre="Contas fechadas sem entrar dinheiro. Não contam no faturamento"><Periodo key={de + ate} de={de} ate={ate} para={endereco(ver, "{de}", "{ate}")} /></Topo>
-      <Filtros rotulo="Mostrar" className="mb-4">
+      <Filtros rotulo="Mostrar" rola className="mb-4 max-w-full">
         {[["", "Todas"], ["cortesia", "Cortesias"], ["vale_presente", "Pagas com vale"]].map(([v, nome]) => <Filtro key={v} ativo={ver === v} contador={doTipo(v).length} href={endereco(v)}>{nome}</Filtro>)}
       </Filtros>
       <Numeros itens={[

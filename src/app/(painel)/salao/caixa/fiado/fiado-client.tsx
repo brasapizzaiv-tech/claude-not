@@ -39,7 +39,7 @@ export function FiadoClient({ clientes, formas }: { clientes: ClienteFiado[]; fo
     <div className="pagina">
       <Topo titulo="Fiado" />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Filtros rotulo="Mostrar">
+        <Filtros rotulo="Mostrar" rola className="max-w-full">
           <Filtro ativo={soAberto} contador={devendo.length} aoClicar={() => setSoAberto(true)}>Em aberto</Filtro>
           <Filtro ativo={!soAberto} contador={achados.length} aoClicar={() => setSoAberto(false)}>Todos</Filtro>
         </Filtros>

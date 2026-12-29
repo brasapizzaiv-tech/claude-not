@@ -196,11 +196,11 @@ export function TefLista({ linhas, de, ate, hoje, buscaInicial }: { linhas: TefL
         ]} />}
       </Topo>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <Filtros rotulo="Período">{atalhos.map((a) => <Filtro key={a.rotulo} ativo={a.de === de && a.ate === ate} href={endereco(a)}>{a.rotulo}</Filtro>)}</Filtros>
+        <Filtros rotulo="Período" rola className="max-w-full">{atalhos.map((a) => <Filtro key={a.rotulo} ativo={a.de === de && a.ate === ate} href={endereco(a)}>{a.rotulo}</Filtro>)}</Filtros>
         <Periodo key={de + ate} de={de} ate={ate} para={endereco({ de: "{de}", ate: "{ate}" })} />
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Filtros rotulo="Situação">
+        <Filtros rotulo="Situação" rola className="max-w-full">
           <Filtro ativo={ver === "todos"} contador={achadas.length} aoClicar={() => setVer("todos")}>Todos</Filtro>
           {(Object.keys(SITUACOES) as SituacaoTef[]).filter((s) => s === "aprovado" || s === ver || linhas.some((l) => situacaoDoTef(l) === s)).map((s) => <Filtro key={s} ativo={ver === s} contador={conta(s)} urgente={s === "aConferir" && conta(s) > 0} aoClicar={() => setVer(s)}>{SITUACOES[s].filtro}</Filtro>)}
         </Filtros>

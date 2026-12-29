@@ -22,6 +22,8 @@ export type PixLinha = {
 };
 type Ver = "todos" | "devolvidos" | "naoPagos";
 const GRADE = "grid min-h-[54px] items-center gap-x-3 px-5 py-2 grid-cols-[minmax(0,1fr)_auto] @[640px]:grid-cols-[104px_76px_minmax(0,1fr)_104px_172px]";
+/** O que o banco respondeu, quando ainda não terminou (ou não deu certo). */
+const SITUACAO_DEV: Record<string, string> = { EM_PROCESSAMENTO: " (o banco está processando)", NAO_REALIZADO: " (o banco não fez)" };
 const resta = (l: PixLinha) => Math.round((l.valor - l.devolvido) * 100) / 100;
 const quantos = (n: number) => `${n.toLocaleString("pt-BR")} Pix`;
 
@@ -41,8 +43,8 @@ export function PixLista({ linhas, dias, banco, teste }: { linhas: PixLinha[]; d
     <div className="pagina">
       <Topo titulo="Pix recebidos" sobre={`QR do caixa, do balcão e do app, pelo ${banco}`}>{teste && <Etiqueta tom="aviso">Banco em modo de teste</Etiqueta>}</Topo>
       <div className="mb-4 flex flex-wrap gap-x-6 gap-y-2">
-        <Filtros rotulo="Período">{[1, 7, 30].map((d) => <Filtro key={d} ativo={dias === d} href={`/salao/caixa/pix?dias=${d}`}>{d === 1 ? "Hoje" : `${d} dias`}</Filtro>)}</Filtros>
-        <Filtros rotulo="Mostrar">
+        <Filtros rotulo="Período" rola className="max-w-full">{[1, 7, 30].map((d) => <Filtro key={d} ativo={dias === d} href={`/salao/caixa/pix?dias=${d}`}>{d === 1 ? "Hoje" : `${d} dias`}</Filtro>)}</Filtros>
+        <Filtros rotulo="Mostrar" rola className="max-w-full">
           <Filtro ativo={ver === "todos"} contador={linhas.length} aoClicar={() => setVer("todos")}>Todos</Filtro>
           <Filtro ativo={ver === "devolvidos"} contador={quantas("devolvidos")} aoClicar={() => setVer("devolvidos")}>Devolvidos</Filtro>
           <Filtro ativo={ver === "naoPagos"} contador={quantas("naoPagos")} aoClicar={() => setVer("naoPagos")}>Não pagos</Filtro>
@@ -89,7 +91,7 @@ function Painel({ l, aoMudar, aoFechar, aoGravar }: { l: PixLinha; aoMudar: () =
       if (!r.ok) { await avisar(r.erro); return; }
       aoGravar();
       router.refresh();
-      void avisar(`Devolução de ${moedaBR(v)} enviada.`, `O dinheiro volta para a conta de quem pagou. O banco respondeu: ${r.status}.`);
+      void avisar(`Devolução de ${moedaBR(v)} enviada.`, `O dinheiro volta para a conta de quem pagou.${r.status === "NAO_REALIZADO" ? " O banco respondeu que não fez: confira no extrato." : r.status === "EM_PROCESSAMENTO" ? " O banco está processando." : ""}`);
     } catch (e) {
       if (String((e as { digest?: unknown } | null)?.digest ?? "").startsWith("NEXT_")) throw e;
       await avisar("Sem conexão.", "Atualize a página e veja se a devolução saiu antes de tentar de novo.");
@@ -100,7 +102,7 @@ function Painel({ l, aoMudar, aoFechar, aoGravar }: { l: PixLinha; aoMudar: () =
       <CabecaPainel id="titulo-pix" titulo={l.nome} sobre={`${l.status === "pago" ? "Pago em" : l.status === "cancelado" ? "Não foi pago. QR de" : "Esperando o pagamento. QR de"} ${l.quando}, ${onde}`} aoFechar={aoFechar} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <Bloco><p className="numero-grande text-[30px] leading-tight text-texto">{moedaBR(l.valor)}</p>{l.devolvido > 0 && <p className="mt-1 text-[14.5px] text-texto-suave">{resta(l) > 0.005 ? `Já voltou ${moedaBR(l.devolvido)}. Ficou ${moedaBR(resta(l))}.` : "Voltou inteiro para o cliente."}</p>}</Bloco>
-        {l.devolucoes.length > 0 && <Bloco titulo="Já devolvido"><ul className="space-y-2">{l.devolucoes.map((d) => <li key={d.id} className="flex justify-between gap-4 text-[14.5px]"><span className="min-w-0 text-texto-suave [overflow-wrap:anywhere]">{d.em}, {d.motivo} ({d.status})</span><span className="whitespace-nowrap font-numero font-semibold text-texto">{moedaBR(d.valor)}</span></li>)}</ul></Bloco>}
+        {l.devolucoes.length > 0 && <Bloco titulo="Já devolvido"><ul className="space-y-2">{l.devolucoes.map((d) => <li key={d.id} className="flex justify-between gap-4 text-[14.5px]"><span className="min-w-0 text-texto-suave [overflow-wrap:anywhere]">{d.em}, {d.motivo}{SITUACAO_DEV[d.status] ?? ""}</span><span className="whitespace-nowrap font-numero font-semibold text-texto">{moedaBR(d.valor)}</span></li>)}</ul></Bloco>}
         {l.status === "pago" && resta(l) > 0.005 && (
           <Bloco titulo="Devolver ao cliente">
             <div className="space-y-3" onChange={aoMudar}>

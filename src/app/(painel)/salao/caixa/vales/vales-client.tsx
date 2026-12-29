@@ -68,7 +68,7 @@ export function ValesClient({ vales: todos, formas, caixaAberto, buscaInicial, h
         { nome: "Usados este mês", valor: moedaBR(usado) },
       ]} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Filtros rotulo="Mostrar">{(Object.keys(NOMES) as SituacaoVale[]).map((s) => <Filtro key={s} ativo={ver === s} contador={quantos(s)} aoClicar={() => setVer(s)}>{NOMES[s]}</Filtro>)}</Filtros>
+        <Filtros rotulo="Mostrar" rola className="max-w-full">{(Object.keys(NOMES) as SituacaoVale[]).map((s) => <Filtro key={s} ativo={ver === s} contador={quantos(s)} aoClicar={() => setVer(s)}>{NOMES[s]}</Filtro>)}</Filtros>
         <input type="search" aria-label="Buscar por código, nome, telefone ou item" placeholder="Código, nome ou item" value={busca} onChange={(e) => setBusca(e.target.value)} className="campo min-w-0 flex-1 basis-56" />
       </div>
       <div className="flex gap-4">

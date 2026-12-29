@@ -184,7 +184,7 @@ export async function consultarVale(codigo: string): Promise<{ ok: true; vale: V
     validade: v.validade, status: v.status, vencido: v.validade < hojeSP(), item: v.item, usado: !!v.usado_em,
   };
   if (vale.status !== "ativo") return { ok: false, mensagem: `O vale ${formatarCodigo(cod)} foi cancelado.` };
-  if (vale.vencido) return { ok: false, mensagem: `O vale ${formatarCodigo(cod)} venceu em ${dataBR(vale.validade)}. Pra aceitar, prorrogue em Caixa → Vales-presente.` };
+  if (vale.vencido) return { ok: false, mensagem: `O vale ${formatarCodigo(cod)} venceu em ${dataBR(vale.validade)}. Para aceitar, mude a validade em Caixa → Vales-presente.` };
   // Vale de item vale uma vez (não tem saldo); o de valor acaba quando o saldo zera.
   if (vale.item) {
     if (vale.usado) return { ok: false, mensagem: `O vale ${formatarCodigo(cod)} (${vale.item}) já foi usado em ${dataBR(new Date(v.usado_em!).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }))}.` };

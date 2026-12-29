@@ -75,7 +75,7 @@ export function SangriasClient({ linhas, categorias, de }: { linhas: LinhaSangri
         </form>
       </Topo>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Filtros rotulo="Mostrar">
+        <Filtros rotulo="Mostrar" rola className="max-w-full">
           <Filtro ativo={ver === "todas"} contador={achadas.length} aoClicar={() => setVer("todas")}>Todas</Filtro>
           <Filtro ativo={ver === "sem"} contador={sem.length} aoClicar={() => setVer("sem")}>Sem categoria</Filtro>
           <Filtro ativo={ver === "com"} contador={com.length} aoClicar={() => setVer("com")}>No financeiro</Filtro>
@@ -122,7 +122,7 @@ export function SangriasClient({ linhas, categorias, de }: { linhas: LinhaSangri
                   <span className="text-[14.5px] text-texto-suave @max-[640px]:hidden">{diaCurto(l.dia)}</span>
                   <div className="min-w-0 text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{l.descricao}<p className="text-[13.5px] font-normal text-texto-suave @[640px]:hidden">{diaCurto(l.dia)}</p></div>
                   <span className="text-right font-numero text-[15.5px] font-semibold text-texto">{moedaBR(l.valor)}</span>
-                  <div className="flex flex-wrap items-center gap-2 @max-[640px]:col-span-2 @max-[640px]:col-start-2 @max-[640px]:mt-1"><Etiqueta tom="ok">{l.categoria}</Etiqueta><BotaoAcao aoClicar={() => desfazer(l)} className="btn-mini">Desfazer</BotaoAcao></div>
+                  <div className="flex flex-wrap items-center gap-2 @max-[640px]:col-span-2 @max-[640px]:col-start-2 @max-[640px]:mt-1"><Etiqueta tom="ok" className="max-w-full !whitespace-normal">{l.categoria}</Etiqueta><BotaoAcao aoClicar={() => desfazer(l)} className="btn-mini">Desfazer</BotaoAcao></div>
                 </li>
               ))}
             </ul>

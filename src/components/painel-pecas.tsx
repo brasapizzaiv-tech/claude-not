@@ -38,7 +38,7 @@ export function Dado({ nome, grande, children }: { nome: React.ReactNode; grande
   return (
     <div className="flex items-baseline justify-between gap-4 py-1 text-[15px]">
       <span className={grande ? "font-semibold text-texto" : "text-texto-suave"}>{nome}</span>
-      <span className={`min-w-0 text-right font-semibold text-texto [overflow-wrap:anywhere] ${grande ? "numero-grande text-[26px]" : "font-numero"}`}>{children}</span>
+      <span className={`min-w-0 text-right font-semibold text-texto [overflow-wrap:anywhere] ${grande ? "numero-grande whitespace-nowrap text-[26px]" : "font-numero"}`}>{children}</span>
     </div>
   );
 }
