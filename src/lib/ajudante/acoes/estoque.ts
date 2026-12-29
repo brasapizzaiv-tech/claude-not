@@ -8,7 +8,7 @@ import { texto, type Acao } from "./tipos";
 
 // Ações do Ajudante: ESTOQUE E COMPRAS. `preparar` só lê (cliente da sessão,
 // busca por nome sempre no banco com ilike); `executar` chama a mesma função da
-// tela. "+ Nova contagem" (criarContagem) ficou de fora porque termina em
+// tela. "Nova contagem" (criarContagem) ficou de fora porque termina em
 // redirect(); a cotação usa criarCotacaoId (a mesma conta, sem ir pra página).
 
 type Obj = Record<string, unknown>;
@@ -95,10 +95,10 @@ async function acharUm(
 const criarContagem: Acao = {
   nome: "acao_criar_contagem",
   descricao:
-    "Cria uma CONTAGEM AVULSA de estoque (igual ao botão 'Contagem avulsa' em /contagens): só as categorias de produto escolhidas, " +
+    "Cria uma CONTAGEM AVULSA de estoque (igual ao botão 'Contagem de uma seção' em /contagens): só as categorias de produto escolhidas, " +
     "atribuídas a UM colaborador, e já gera o link /contar/... pra ele contar pelo celular. Precisa do nome de pelo menos uma categoria " +
     "(ex.: 'Embalagens', 'Bebidas') e do nome do colaborador que vai contar. Não manda WhatsApp: devolve o link pra pessoa enviar. " +
-    "A contagem COMPLETA (botão '+ Nova contagem') não dá pra criar por aqui: diga pra clicar no botão em /contagens.",
+    "A contagem COMPLETA (botão 'Nova contagem') não dá pra criar por aqui: diga pra clicar no botão em /contagens.",
   telas: ["/contagens"],
   parametros: {
     type: "object",
@@ -252,7 +252,7 @@ const ajustarProduto: Acao = {
 const gerarCotacao: Acao = {
   nome: "acao_gerar_cotacao",
   descricao:
-    "Cria uma COTAÇÃO a partir de uma contagem FINALIZADA (igual ao '+ Nova cotação' de /cotacoes escolhendo a contagem). " +
+    "Cria uma COTAÇÃO a partir de uma contagem FINALIZADA (igual ao 'Nova cotação' de /cotacoes escolhendo a contagem). " +
     "Sem nome de contagem, usa a última finalizada; com nome (ex.: 'Bebidas', 'Estoque', 'Embalagens'), usa a mais recente finalizada com esse nome. " +
     "Só CRIA a cotação: as quantidades, os convites e o WhatsApp a pessoa faz na tela da cotação.",
   telas: ["/cotacoes"],

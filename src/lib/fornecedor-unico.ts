@@ -1,6 +1,6 @@
 // Produto de UM fornecedor só — a regra é uma só, em todo lugar (Rafael,
 // 07/12/2026): com exatamente um fornecedor ATIVO ligado, o produto é dele. Sai
-// no pedido direto ("Gerar pedidos exclusivos" e bloco "Pedido direto" da
+// no pedido direto ("Pedidos de um fornecedor só" e bloco "Pedido direto" da
 // comparação), não aparece pros outros no link da cotação e ninguém é ligado a
 // ele sozinho (banco: _produto_so_de_outro, migration 0345). Quem abre o
 // produto pra mais fornecedores é a gente, no cadastro do produto.

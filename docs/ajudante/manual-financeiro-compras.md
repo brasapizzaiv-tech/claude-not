@@ -4,7 +4,7 @@
 
 1. **Contagem** (menu Compras → Contagem de estoque): a equipe conta o que tem. Ao finalizar, a contagem vira a base da compra e também do CMV.
 2. **Cotação** (Cotações): o sistema sugere quanto comprar (estoque ideal − o que foi contado, arredondado pra fechar fardos). Você ajusta as quantidades, convida os fornecedores e manda o link pelo WhatsApp. Cada fornecedor responde os preços pelo link.
-3. **Comparar preços e gerar pedidos**: na comparação você escolhe de quem comprar cada item e clica em "Gerar pedidos →". Sai um pedido por fornecedor, que você envia pelo WhatsApp em "Ver pedidos →". Produto com um fornecedor só (exclusivo) nem passa pela comparação: vai direto pro pedido dele, não aparece pros outros fornecedores no link da cotação e ninguém entra nele sozinho. O fornecedor desse produto só muda quando alguém muda no cadastro do produto (coluna "Fornecedores" em Produtos); comprar uma vez de outro, dar entrada na nota de outro ou editar o produto não mexe nisso. Fornecedor desativado não conta.
+3. **Comparar preços e gerar pedidos**: na comparação você escolhe de quem comprar cada item e clica em "Gerar pedidos". Sai um pedido por fornecedor, que você envia pelo WhatsApp no passo "Pedidos". Produto com um fornecedor só (exclusivo) nem passa pela comparação: vai direto pro pedido dele, não aparece pros outros fornecedores no link da cotação e ninguém entra nele sozinho. O fornecedor desse produto só muda quando alguém muda no cadastro do produto (coluna "Fornecedores" em Produtos); comprar uma vez de outro, dar entrada na nota de outro ou editar o produto não mexe nisso. Fornecedor desativado não conta.
 4. **Chegada da mercadoria**: o app da equipe mostra em "Para fazer agora" o cartão "Entregas para conferir" (o que chega hoje ou atrasou) e, em "Trabalho", o quadro "Entregas" quando só tem pedido a caminho. Os dois abrem a mesma lista. Quando o fornecedor chega, a pessoa toca nele ("Chegou — conferir") e conta o que recebeu, ou marca "Não veio". Depois das 15 h, se algo previsto para o dia ficou sem resposta, a lista abre sozinha uma vez, com o botão "Os outros ainda não chegaram" (pergunta de novo no dia seguinte). O que foi marcado "Não veio" continua na lista com "Chegou agora — conferir", para quando aparecer depois. O dia previsto de cada fornecedor sai da data remarcada, do prazo da cotação ou, sem eles, do histórico (quantos dias esse fornecedor costuma levar). No painel, a tela Conferência mostra o pedido para o escritório revisar e clicar em "Confirmar conferência".
 5. **Nota fiscal**: a nota do fornecedor entra em Notas de entrada e é ligada ao pedido. Assim o sistema compara pedido × recebido × nota e aponta as divergências.
 6. **Contas a pagar**: ao lançar a nota no financeiro ("Lançar no financeiro", na tela da nota) ela vira conta a pagar. Se o pedido foi conferido sem nota ligada, a própria conferência lança a compra no financeiro. Com nota ligada, a conta a pagar é a da nota (não lança duas vezes).
@@ -83,17 +83,20 @@ Cadastro de quem vende para o restaurante, usado nas cotações, pedidos, notas 
 Contar o estoque. A contagem finalizada é a base da cotação e do CMV.
 
 ### Como fazer
-- **Contagem no painel**: "+ Nova contagem" e depois "Abrir". Digite cada quantidade em "Em estoque" (aceita conta: 12+8, 3*12). O botão "0" marca item que zerou. "Salvar" guarda; "Finalizar" fecha; "Reabrir" volta a abrir.
-- **Dividir entre a equipe**: na contagem, "Dividir por categoria". Escolha o responsável de cada categoria (ou "Atribuir tudo"). Em "Links para enviar" há "Copiar" e "WhatsApp" de cada pessoa.
-- **"Contagem avulsa"**: marque as categorias, escolha o colaborador e clique em "Criar e gerar link".
+- **Contagem no painel**: "Nova contagem" já abre para contar. Digite quanto tem de cada produto (aceita conta: 12+8, 3*12) e aperte Enter para ir ao próximo. O botão "0" marca o que acabou. Salva sozinho, sem botão de salvar.
+- **Filtros**: "Faltam" (o que ainda não foi contado), "Conferir" (número que parece errado) e "Todos".
+- **Terminar**: "Finalizar". A janela mostra o que ficou em branco e o que falta conferir. Depois, "Fazer cotação" já abre a cotação com essa contagem. Para corrigir uma contagem finalizada: três pontos (ou "Mais") → "Reabrir".
+- **Dividir entre a equipe**: na contagem, "Dividir entre a equipe". Escolha quem conta cada seção (ou "Dar tudo" para uma pessoa). Em "Links para mandar" há "Copiar" e "Mandar" (WhatsApp) de cada pessoa. Seção sem ninguém não entra na contagem, a não ser que nenhuma tenha dono.
+- **"Contagem de uma seção"** (era "Contagem avulsa"): marque as seções, escolha a pessoa e clique em "Criar a contagem". O link aparece para mandar.
+- **"Quem está contando agora"**: na lista de contagens, mostra quanto cada pessoa já contou, com "Mandar os links" e "Mudar quem conta".
 
 ### Regras e avisos
-- **"Faltam N itens sem contar"**: ao salvar, dá para "Salvar assim mesmo". Ao finalizar, os itens em branco são gravados como 0 ("Finalizar (em branco = 0)") e entram na cotação. Se algum não era pra contar, volte e tire da lista.
-- **"Itens com número maior do que podia ter"**: o número é maior que a última contagem mais o que chegou depois. Pode ser erro de digitação ou mercadoria que chegou sem nota lançada. Conte de novo e clique em "contei de novo, está certo" ou "Já contei de novo, está certo".
-- Abaixo de cada item aparece "última: X · chegou: Y" e o consumo médio, para ajudar a conferir.
-- "Remover" só aparece em contagem em rascunho. Contagem finalizada não pode ser removida porque já entrou no CMV ("reabra antes"). Contagem ligada a uma cotação ou pedido também não pode ser removida.
+- **Em branco**: ao finalizar, o que ficou em branco é gravado como 0 e entra na cotação. A janela diz quais são: "Voltar" para contar, ou "Finalizar" assim mesmo. O que alguém contou pelo link nesse meio tempo continua valendo.
+- **Número maior do que podia ter** (filtro "Conferir"): o número é maior que a última contagem mais o que chegou depois. Pode ser erro de digitação ou mercadoria que chegou sem nota lançada. Conte de novo e clique em "Está certo".
+- Em cada produto aparecem a última contagem, o que chegou depois e quanto se gasta por semana, para ajudar a conferir.
+- "Excluir" só aparece em contagem ainda não finalizada. A finalizada já entrou no CMV: reabra antes. Contagem ligada a uma cotação ou pedido também não pode ser excluída.
 - "Essa contagem já foi finalizada. Reabra antes de mudar." aparece se alguém tenta salvar uma contagem já fechada.
-- **Link antigo não aceita contagem**: o link de cada pessoa vale para aquela contagem. Quando já existe uma contagem mais nova com as mesmas categorias, o link velho mostra "Este link é de uma contagem antiga" e não grava nada. Se a pessoa também está na contagem nova (e ela não foi finalizada), o link velho já abre a nova sozinho; se a aba estava aberta no celular, aparece o botão "Abrir a contagem nova", que leva junto o que já foi digitado. Se a pessoa não está na contagem nova, mande o link novo (Contagens → abrir a contagem → "Dividir por categoria" → "Links para enviar"). Uma avulsa de só uma parte das categorias não derruba o link de quem ainda está contando as outras. No app da equipe, "Você tem contagem para fazer" mostra só a contagem atual: a antiga que ficou em rascunho não aparece mais.
+- **Link antigo não aceita contagem**: o link de cada pessoa vale para aquela contagem. Quando já existe uma contagem mais nova com as mesmas categorias, o link velho mostra "Este link é de uma contagem antiga" e não grava nada. Se a pessoa também está na contagem nova (e ela não foi finalizada), o link velho já abre a nova sozinho; se a aba estava aberta no celular, aparece o botão "Abrir a contagem nova", que leva junto o que já foi digitado. Se a pessoa não está na contagem nova, mande o link novo (Contagens → abrir a contagem → "Dividir entre a equipe" → "Links para mandar"). Uma avulsa de só uma parte das categorias não derruba o link de quem ainda está contando as outras. No app da equipe, "Você tem contagem para fazer" mostra só a contagem atual: a antiga que ficou em rascunho não aparece mais.
 - **Contagem que "não registrou"**: confira se a pessoa não contou por um link antigo. Antes de 07/12/2026 o link velho aceitava e gravava dentro da contagem antiga (em rascunho); olhe a lista de Contagens pelas datas anteriores.
 
 ## Agendamentos de contagem (/contagens/agendamentos)
@@ -102,16 +105,18 @@ Contar o estoque. A contagem finalizada é a base da cotação e do CMV.
 No dia e horário marcados, o sistema cria a contagem sozinho e ela aparece no app de cada colaborador.
 
 ### Como fazer
-1. Clique em "+ Novo agendamento".
-2. Dê um Nome (ex.: "Contagem da salada"), escolha a Frequência (Diária, Semanal, Quinzenal), o Dia da semana e o Horário (de 15 em 15 minutos, até 23:45).
-3. Em Divisão escolha: "Repetir última divisão" (usa quem contou o quê na contagem anterior), "Dividir entre todos (rodízio)" ou "Personalizado (escolher)".
-4. Clique em "Salvar". Na lista há "Editar", "Pausar"/"Ativar" e "Excluir".
+1. Clique em "Marcar contagem".
+2. Dê um nome (ex.: "Contagem da salada"), escolha de quanto em quanto tempo (Todo dia, Toda semana, A cada 15 dias), o dia e a hora (de 15 em 15 minutos, até 23:45).
+3. Em "Quem conta" escolha: "Igual à última vez" (usa a divisão da contagem anterior), "Entre todos, em rodízio" ou "Eu escolho" (diz quem conta cada seção).
+4. Clique em "Salvar". Na lista há "Editar", a chave "Ligada"/"Pausada" (para parar só por um tempo) e, nos três pontos, "Excluir".
 
-Dica: faça uma contagem dividida manualmente uma vez; depois o "Repetir última" repete sozinho.
+Dica: divida uma contagem à mão uma vez; depois o "Igual à última vez" repete sozinho.
 
 ## Consumo do estoque (/contagens/consumo)
 
 Mostra quanto sai de cada produto por semana: **tinha + chegou − tem agora**, entre duas contagens seguidas. A compra conta no dia em que chegou (o "Chegou" da equipe ou a conferência). A média é das últimas 8 semanas e o gráfico mostra as últimas 12. Contagem que deu consumo negativo (estoque subiu sem nota nem pedido) e entrada fora de proporção (nota em peças, contagem em caixa) ficam fora da conta.
+
+Cada linha diz quanto se gasta por semana e para quanto tempo dá o que tinha na última contagem. Toque no produto para ver as 12 semanas. Filtros: "Todos", "Acaba nesta semana" e "A conferir" (uma nota ou contagem parece errada). "Como é feita a conta" explica o cálculo.
 
 ---
 
@@ -121,30 +126,32 @@ Mostra quanto sai de cada produto por semana: **tinha + chegou − tem agora**, 
 Escolher o que comprar e pedir preço aos fornecedores.
 
 ### Como fazer
-1. **Criar**: escolha a contagem base ("Base: …") ou "Sem contagem (usar só o ideal)" e clique em "+ Nova cotação". Depois clique em "Abrir".
-2. **Quantidades**: a tabela mostra Contado, Ideal, Sugestão e "A cotar". Na primeira vez a sugestão já vem preenchida. "Preencher com a sugestão" preenche de novo. A tela salva sozinha ao parar de digitar ("Salvo sozinho"), e também tem "Salvar" e "Desfazer salvamento".
+A cotação tem quatro passos, sempre no alto da tela: **Itens → Fornecedores → Comparar → Pedidos**. Na lista, "Abrir" leva direto ao passo em que ela está. Filtros da lista: "Em andamento", "Pedidos feitos" e "Todas" (as antigas sem pedido só aparecem em "Todas").
+
+1. **Criar**: "Nova cotação", escolha a contagem (ou sem contagem, usando só o ideal) e até quando aceitar preço, e clique em "Criar cotação".
+2. **Itens**: cada produto mostra o contado, o ideal, quanto gasta, a sugestão e "A cotar". Na primeira vez a sugestão já vem preenchida. "Preencher com a sugestão" preenche de novo. A tela salva sozinha ao parar de digitar; em "Mais" há "Desfazer".
    - **Estoque ideal na própria cotação**: o número da coluna "Ideal" é um campo. Mudou e saiu do campo (ou Enter), grava no cadastro do produto (vale para as próximas cotações) e refaz a sugestão; se o "A cotar" ainda era a sugestão, ele troca sozinho, e se foi digitado à mão fica como está.
-   - **Sugestão de aumentar o ideal**: no alto, "O estoque ideal deve durar" 1, 1,5 ou 2 semanas (a tela lembra a escolha). Produto que gasta por semana mais do que o ideal aguenta nesse tempo mostra "dura ~X sem." e o botão "Subir pra N" (N = gasto por semana × semanas, pra cima, fechando fardo). "Aumentar os N ideais baixos" faz todos de uma vez, com confirmação. Só sugere aumentar, nunca baixar, e só com o consumo medido nas últimas 8 semanas (coluna "Gasta por semana").
-3. **"Gerar pedidos exclusivos"**: gera já o pedido dos produtos que só têm um fornecedor, para enviar sem esperar a comparação.
-4. **"Fornecedores →"**: use "Convidar" ou "Convidar todos". Depois "Abrir WhatsApp do próximo" abre o WhatsApp Web com a mensagem e o link; é só apertar Enviar e voltar para o próximo. Cada linha tem "Envio manual", "Copiar link" e "Retirar". Com a extensão de envio do WhatsApp no Chrome, dá para mandar para todos os pendentes de uma vez. "Copiar link único" serve para um vendedor que atende várias empresas. "Editar a mensagem enviada" muda o texto (aceita {link}, {itens}, {nome}, {empresa}, {prazo}).
+   - **Sugestão de aumentar o ideal**: em "Mais" → "Quanto o ideal deve durar" escolha 1, 1,5 ou 2 semanas (a tela lembra a escolha). Produto que gasta por semana mais do que o ideal aguenta nesse tempo aparece no filtro "Ideal baixo", com o botão "Subir para N" (N = gasto por semana × semanas, pra cima, fechando fardo). "Aumentar os N ideais baixos" faz todos de uma vez, com confirmação. Só sugere aumentar, nunca baixar, e só com o consumo medido nas últimas 8 semanas.
+3. **"Pedidos de um fornecedor só"** (em "Mais"): faz já o pedido dos produtos que só têm um fornecedor, para enviar sem esperar a comparação.
+4. **Fornecedores**: "Convidar" (ou "Convidar todos", em "Mais"). "Mandar" abre o WhatsApp Web com a mensagem e o link; é só apertar Enviar e voltar: "Mandar o próximo" segue a fila. Quem já recebeu e não respondeu tem o botão "Lembrar"; quem respondeu, "Ver a resposta". Nos três pontos de cada um: "Copiar o link", "Mandar o link de novo", "Já mandei" e "Tirar da cotação". Com a extensão de envio do WhatsApp no Chrome, dá para mandar para todos os pendentes de uma vez. "Um link para várias empresas" serve para um vendedor que atende mais de uma. "Mudar o texto" troca a mensagem (aceita {link}, {itens}, {nome}, {empresa}, {prazo}).
    - **O link já lembra a última vez**: cada item mostra o que aquele fornecedor mandou na última cotação (últimos 90 dias), com o botão "Mesmo preço", e no topo "Repetir os preços da última vez" preenche tudo de uma vez; ele troca só o que mudou. Ao digitar, aparece "Mesmo preço da última vez", "Subiu X%" ou "Baixou X%" (acima de 30% fica vermelho, pra pegar erro de digitação). Embalagem, tamanho (quanto vem na caixa), ST, observação, foto, outras marcas, pedido mínimo e condição de pagamento já vêm preenchidos da última vez; o preço só entra se ele tocar ou digitar. **O link também mostra por quanto a gente comprou de outro**: no item que na última compra (últimos 90 dias) foi de outro fornecedor aparece "Compramos de outro fornecedor (data): R$ X por embalagem", sem o nome de quem vendeu, pra ele ver se consegue fazer menos; ao digitar aparece "X% acima do que pagamos" (vermelho), "X% abaixo do que pagamos" (verde) ou "Embalagem diferente da que compramos". Não aparece no item que compramos dele mesmo, em produto exclusivo/pedido direto (sem preço), nem pra quem na última vez já tinha preço igual ou menor que o pago (aí só ensinaria que dava pra cobrar mais). O valor é o do pedido gerado na cotação anterior.
-5. **Prazo**: em "Respostas até" use "Pôr prazo" / "Mudar prazo". Quando vence, o link trava e a cotação fecha sozinha; "Reabrir por mais tempo" reabre.
-6. "Fechar" encerra a cotação; "Reabrir" volta a abrir.
+5. **Prazo**: no passo Fornecedores, "Mais 2 horas", "Mais 1 dia" ou "Outro dia" (ou "Mudar o prazo"). Quando vence, o link trava e a cotação fecha sozinha; escolher um prazo novo reabre com o mesmo link. Em "Mudar o prazo" fica também o prazo das próximas cotações.
+6. "Mais" → "Fechar a cotação" encerra; "Reabrir" volta a abrir.
 
 ### Comparar preços
-- Clique num preço para escolher de quem comprar. Contorno verde = mais barato, laranja = escolhido, "+%" = quanto está acima do mais barato. A coluna "Escolhido" mostra se subiu ou baixou desde a última compra.
-- "dividir" pede o mesmo item de mais de um fornecedor. Filtros: "Todos", "Sem escolha", "Mais caro que a última".
-- O total do fornecedor fica marcado quando está abaixo do pedido mínimo dele. As escolhas ficam salvas e abrem em qualquer computador.
-- **"Gerar pedidos →"** cria um pedido por fornecedor, incluindo os exclusivos ("Pedido direto — fornecedor exclusivo", sem preço; o preço se confirma na entrega/nota).
-- **Adiantar um fornecedor**: no topo da coluna dele dá para gerar só o pedido dele agora, sem esperar os outros. Se a escolha mudou depois, aparece "Atualizar pedido".
+- Cada produto mostra os preços do mais barato para o mais caro. Clique num preço para escolher de quem comprar. Laranja = escolhido, contorno verde = mais barato, "+%" = quanto está acima do mais barato. Do lado aparece quanto vai custar e se subiu ou baixou desde a última compra.
+- Clique na quantidade do produto para mudar a quantidade, ver todos os preços com o que o fornecedor explicou, "Dividir entre fornecedores" ou marcar "Conferido". "Tabela inteira" mostra todos os fornecedores lado a lado. Filtros: "Todos", "Falta escolher", "Subiu de preço".
+- O total do fornecedor (cartão "Por fornecedor") fica marcado quando está abaixo do pedido mínimo dele. As escolhas ficam salvas e abrem em qualquer computador.
+- **"Gerar pedidos"** cria um pedido por fornecedor, incluindo os exclusivos ("Pedido direto — fornecedor exclusivo", sem preço; o preço se confirma na entrega/nota).
+- **Adiantar um fornecedor**: em "Por fornecedor", três pontos → "Fazer já o pedido": sai só o pedido dele, sem esperar os outros. Se a escolha mudou depois, aparece "Pedido desatualizado" e "Atualizar o pedido".
 - **"Nova cotação com os itens que faltam"**: cria outra cotação só com o que ainda não foi pedido.
 
 ### Ver pedidos
-Um pedido por fornecedor com itens, quantidades e total. Use "Copiar" ou "Enviar no WhatsApp".
+Um pedido por fornecedor com itens e total. "Enviar pedido" abre o WhatsApp com o texto pronto e marca como enviado. Nos três pontos: "Copiar o texto", "Já enviei", "Enviar de novo", "Não enviei" e "Excluir o pedido". Clique no nome do fornecedor para ver e mudar os itens.
 
 Enquanto o pedido não chegou nem foi conferido, dá para mexer nele ali mesmo:
-- **Mudar a quantidade**: digite na linha e toque em "Salvar".
-- **Adicionar produto** (lembrou de mais uma coisa para comprar daquele fornecedor): botão "Adicionar produto" embaixo dos itens → busque o produto pelo nome → toque nele → digite a quantidade → "Adicionar ao pedido". Ele entra sem preço (compra direta; o preço se confirma na entrega ou na nota) e fica com a etiqueta "colocado à mão". Gerar os pedidos de novo pela comparação não tira esse item. Produto que já está no pedido aparece apagado na busca: mude a quantidade na linha dele. Se o pedido já tinha sido enviado, use "Enviar de novo no WhatsApp" para o fornecedor receber a lista completa. Produto que ainda não existe se cadastra antes em Produtos.
+- **Mudar a quantidade**: digite na linha; salva ao sair do campo ou no Enter.
+- **Colocar outro produto** (lembrou de mais uma coisa para comprar daquele fornecedor): botão "Colocar outro produto" embaixo dos itens → busque o produto pelo nome → toque nele → digite a quantidade → "Colocar no pedido". Ele entra sem preço (compra direta; o preço se confirma na entrega ou na nota) e fica com a etiqueta "colocado à mão". Gerar os pedidos de novo pela comparação não tira esse item. Produto que já está no pedido aparece apagado na busca: mude a quantidade na linha dele. Se o pedido já tinha sido enviado, use "Enviar de novo" para o fornecedor receber a lista completa. Produto que ainda não existe se cadastra antes em Produtos.
 - **Tirar um item**: "✕" da linha. Item que veio da cotação sai do pedido e da cotação; item colocado à mão sai só do pedido.
 - **Excluir pedido**: some de vez; os itens continuam na cotação.
 
@@ -154,7 +161,7 @@ Enquanto o pedido não chegou nem foi conferido, dá para mexer nele ali mesmo:
 - "Os pedidos desta cotação já foram gerados. Para refazer, apague os pedidos e reabra a cotação." Os pedidos se apagam na Conferência: abra o pedido, "Mais" e "Excluir o pedido".
 - Pedido que já chegou ou foi conferido não muda mais pela comparação ("já chegou ou foi conferido").
 - "A cotação já foi fechada — não dá mais para adiantar."
-- "Remover" uma cotação apaga também as respostas dos fornecedores.
+- "Excluir" uma cotação apaga também as respostas dos fornecedores.
 
 ---
 
