@@ -6,8 +6,10 @@
 // "Extra" — por isso o aviso quando sobra buraco.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { avisar } from "@/components/dialogo";
 import { BotaoAcao } from "@/components/enviar";
 import { Icone } from "@/components/icone";
+import { Bloco, Cartao } from "@/components/painel-pecas";
 import { salvarTurnosDelivery } from "./turnos-actions";
 
 export type TurnoLinha = { nome: string; inicio: string; fim: string };
@@ -26,53 +28,45 @@ function cobertura(lista: TurnoLinha[]) {
   return { sobra: dono.some((n) => n === 0), sobrepoe: dono.some((n) => n > 1) };
 }
 
-export function TurnosNumeracao({ inicial, agora }: { inicial: TurnoLinha[]; agora: string | null }) {
+export function TurnosNumeracao({ inicial, agora, aoMexer, aoSalvar }: { inicial: TurnoLinha[]; agora: string | null; aoMexer: () => void; aoSalvar: () => void }) {
   const router = useRouter();
   const [lista, setLista] = useState<TurnoLinha[]>(inicial.length ? inicial : [{ nome: "Almoço", inicio: "06:00", fim: "16:00" }]);
   const [msg, setMsg] = useState<string | null>(null);
   const mudou = JSON.stringify(lista) !== JSON.stringify(inicial);
   const { sobra, sobrepoe } = cobertura(lista);
-  const set = (i: number, k: keyof TurnoLinha, v: string) => setLista((l) => l.map((t, j) => (j === i ? { ...t, [k]: v } : t)));
-  const campo = "campo";
+  const muda = (l: TurnoLinha[]) => { setMsg(null); setLista(l); aoMexer(); };
+  const set = (i: number, k: keyof TurnoLinha, v: string) => muda(lista.map((t, j) => (j === i ? { ...t, [k]: v } : t)));
 
   async function salvar() {
-    setMsg(null);
     const r = await salvarTurnosDelivery(lista);
-    if (!r.ok) { setMsg(r.mensagem); return; }
-    setMsg("Turnos salvos. Os próximos pedidos já seguem esses horários.");
+    if (!r.ok) { void avisar(r.mensagem); return; }
+    aoSalvar();
+    setMsg("Salvo. Vale para os próximos pedidos.");
     router.refresh();
   }
 
   return (
-    <section className="cartao mt-6 p-5">
-      <h2 className="font-numero text-lg font-bold text-texto">Turnos e numeração</h2>
-      <p className="mt-1 text-sm text-texto-suave">
-        O número dos pedidos do delivery recomeça em 1 a cada turno. Turno que passa da meia-noite conta como o dia em que começou.
-        {agora ? <> Agora é <b className="text-texto">{agora}</b>.</> : null}
-      </p>
-      <div className="mt-4 flex flex-col gap-2">
-        <div className="rotulo grid grid-cols-[minmax(0,1fr)_110px_110px_44px] gap-2"><span>Nome</span><span>Começa</span><span>Acaba</span><span /></div>
-        {lista.map((t, i) => (
-          <div key={i} className="grid grid-cols-[minmax(0,1fr)_110px_110px_44px] items-center gap-2">
-            <input value={t.nome} onChange={(e) => set(i, "nome", e.target.value.slice(0, 30))} aria-label="Nome do turno" className={campo} />
-            <input type="time" value={t.inicio} onChange={(e) => set(i, "inicio", e.target.value)} aria-label="Começa" className={campo} />
-            <input type="time" value={t.fim} onChange={(e) => set(i, "fim", e.target.value)} aria-label="Acaba" className={campo} />
-            <button type="button" onClick={() => setLista((l) => l.filter((_, j) => j !== i))} disabled={lista.length === 1} aria-label={`Tirar ${t.nome}`} className="flex h-11 w-11 items-center justify-center rounded-controle text-texto-fraco hover:bg-urgente-fundo hover:text-urgente-texto disabled:opacity-30">
-              <Icone nome="lixeira" tamanho={16} />
-            </button>
-          </div>
-        ))}
-      </div>
-      <button type="button" onClick={() => setLista((l) => [...l, { nome: "", inicio: "", fim: "" }])} className="btn-mini mt-2">+ Turno</button>
-
-      {sobrepoe && <p className="mt-3 rounded-controle bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">Tem horário em dois turnos ao mesmo tempo. Ajuste pra um acabar onde o outro começa.</p>}
-      {!sobrepoe && sobra && <p className="mt-3 rounded-controle bg-destaque px-3 py-2 text-sm text-texto-marca-pilula">Tem horário fora de todos os turnos: pedido nesse horário entra num turno &quot;Extra&quot;.</p>}
-
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <BotaoAcao aoClicar={salvar} disabled={!mudou || sobrepoe} className="btn-principal text-sm">Salvar turnos</BotaoAcao>
-        {msg && <span role="status" className="text-sm text-texto-suave">{msg}</span>}
-      </div>
-      <p className="mt-2 text-xs text-texto-fraco">Mudar os horários vale pros pedidos novos. Pedido que já entrou fica com o número que recebeu.</p>
-    </section>
+    <Cartao titulo="Numeração dos pedidos" direita={agora ? <span className="text-[13.5px] text-texto-suave">Agora é {agora}</span> : undefined} pe={<>
+      <span className="mr-auto max-w-[52ch] text-[13.5px] text-texto-suave">O pedido que já entrou fica com o número que recebeu.</span>
+      {msg && <span role="status" className="text-sm font-semibold text-ok-texto">{msg}</span>}
+      <BotaoAcao aoClicar={salvar} disabled={!mudou || sobrepoe} className="btn-principal max-sm:w-full">Salvar turnos</BotaoAcao>
+    </>}>
+      <Bloco>
+        <p className="mb-3 text-[15px] text-texto-suave">O número recomeça em 1 a cada turno. O turno que passa da meia-noite conta como o dia em que começou.</p>
+        <ul className="grid gap-3 @[560px]:gap-2">
+          {lista.map((t, i) => (
+            <li key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_44px] items-end gap-2 @[560px]:grid-cols-[minmax(0,1fr)_130px_130px_44px]">
+              <label className="col-span-3 block @[560px]:col-span-1"><span className="mb-1 block text-xs font-medium text-texto-suave">Nome do turno</span><input value={t.nome} onChange={(e) => set(i, "nome", e.target.value.slice(0, 30))} autoComplete="off" className="campo w-full" /></label>
+              <label className="block min-w-0"><span className="mb-1 block text-xs font-medium text-texto-suave">Começa</span><input type="time" value={t.inicio} onChange={(e) => set(i, "inicio", e.target.value)} className="campo w-full font-numero" /></label>
+              <label className="block min-w-0"><span className="mb-1 block text-xs font-medium text-texto-suave">Acaba</span><input type="time" value={t.fim} onChange={(e) => set(i, "fim", e.target.value)} className="campo w-full font-numero" /></label>
+              <button type="button" onClick={() => muda(lista.filter((_, j) => j !== i))} disabled={lista.length === 1} aria-label={`Tirar o turno ${t.nome || i + 1}`} className="btn-icone disabled:opacity-40"><Icone nome="fechar" tamanho={16} /></button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={() => muda([...lista, { nome: "", inicio: "", fim: "" }])} className="btn-mini mt-3">Colocar turno</button>
+        {sobrepoe ? <p role="status" className="mt-3 rounded-controle bg-urgente-fundo px-3.5 py-3 text-[14.5px] text-urgente-texto">Tem horário em dois turnos ao mesmo tempo. Faça um acabar onde o outro começa.</p>
+          : sobra && <p role="status" className="mt-3 rounded-controle bg-destaque px-3.5 py-3 text-[14.5px] text-texto-marca-pilula">Tem horário fora de todos os turnos: o pedido dessa hora entra num turno “Extra”.</p>}
+      </Bloco>
+    </Cartao>
   );
 }

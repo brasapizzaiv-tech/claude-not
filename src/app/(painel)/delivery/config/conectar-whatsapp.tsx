@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Icone } from "@/components/icone";
+import { Bloco, Cartao } from "@/components/painel-pecas";
 import { conectarWhatsappMeta } from "../actions";
 
 // Botão "Conectar WhatsApp": cadastro incorporado da Meta no modo coexistência
@@ -51,7 +51,7 @@ export function ConectarWhatsapp({ conta }: { conta: ContaWpp }) {
       if (!r.ok) { setMsg({ ok: false, texto: r.mensagem }); return; }
       setMsg({
         ok: true,
-        texto: `Conectado: ${r.nome ?? "WhatsApp"} ${r.telefone ?? ""}. Faça um teste de envio abaixo.${r.avisoWebhook ? ` (Aviso: webhooks não ligaram — ${r.avisoWebhook})` : ""} ${r.historico.ok ? "As conversas antigas do celular foram pedidas à Meta; acompanhe em Delivery → Atendente (IA)." : `O histórico antigo não foi pedido: ${r.historico.mensagem}`}`,
+        texto: `Conectado: ${r.nome ?? "WhatsApp"} ${r.telefone ?? ""}. Mande um teste, logo abaixo.${r.avisoWebhook ? ` (Aviso: webhooks não ligaram — ${r.avisoWebhook})` : ""} ${r.historico.ok ? "As conversas antigas do celular foram pedidas à Meta; acompanhe em Delivery → Atendente (IA)." : `O histórico antigo não foi pedido: ${r.historico.mensagem}`}`,
       });
     });
   }
@@ -94,27 +94,22 @@ export function ConectarWhatsapp({ conta }: { conta: ContaWpp }) {
 
   const quando = conta ? new Date(conta.conectadoEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : null;
   return (
-    <div className="cartao mb-4 space-y-3 p-4 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="flex items-center gap-1.5 font-semibold text-texto"><Icone nome="zap" tamanho={15} /> WhatsApp do celular</span>
-        {conta ? <span className="pilula pilula-ok">conectado em {quando}</span> : <span className="pilula pilula-neutra">não conectado</span>}
-      </div>
-      {conta && <p className="text-texto-suave">{conta.nome ?? "WhatsApp"} · <span className="font-numero">{conta.telefone}</span></p>}
-      <p className="text-texto-suave">
-        Liga o número do WhatsApp Business do celular ao sistema, sem tirar ele do celular. Abre a janela da Meta: entre com o Facebook da empresa,
-        escolha a conta e, quando aparecer o QR, abra o WhatsApp Business no celular e leia o código.
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={conectar} disabled={!pronto || proc} className="btn-principal text-sm disabled:opacity-50">
-          {proc ? "Gravando..." : conta ? "Conectar de novo" : "Conectar WhatsApp"}
-        </button>
-        {!pronto && <span className="text-xs text-texto-fraco">carregando a Meta...</span>}
-      </div>
-      {msg && <p role="status" className={`rounded-controle px-3 py-2 ${msg.ok ? "pilula-ok" : "pilula-urgente"}`}>{msg.texto}</p>}
-      <p className="text-xs text-texto-fraco">
-        Depois de conectado: o WhatsApp Web e os computadores ligados ao celular desconectam uma vez (é só ler o QR de novo), o WhatsApp de Windows deixa de funcionar
-        e as listas de transmissão do celular ficam só leitura.
-      </p>
-    </div>
+    <Cartao titulo="WhatsApp" direita={<span className={`pilula ${conta ? "pilula-ok" : "pilula-neutra"}`}>{conta ? "Conectado" : "Não conectado"}</span>}>
+      <Bloco>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0 text-[15px] text-texto">
+            <b className="block font-semibold">{conta ? conta.nome ?? "WhatsApp do restaurante" : "WhatsApp do restaurante"}</b>
+            {conta && <span className="block font-numero text-texto-suave">{conta.telefone}</span>}
+            <span className="text-texto-suave">{conta ? `Conectado desde ${quando}. Continua no celular também.` : "Liga o WhatsApp Business do celular ao sistema, sem tirar ele do celular."}</span>
+          </p>
+          <button type="button" onClick={conectar} disabled={!pronto || proc} className={conta ? "btn-mini disabled:opacity-50" : "btn-principal"}>{proc ? "Gravando..." : !pronto ? "Carregando a Meta..." : conta ? "Conectar de novo" : "Conectar WhatsApp"}</button>
+        </div>
+        {msg && <p role="status" className={`mt-3 rounded-controle px-3.5 py-3 text-[14.5px] ${msg.ok ? "bg-ok-fundo text-ok-texto" : "bg-urgente-fundo text-urgente-texto"}`}>{msg.texto}</p>}
+        <div className="mt-3 space-y-1.5 rounded-controle bg-superficie-suave px-3.5 py-3 text-[14.5px] text-texto">
+          <p>{conta ? "Para conectar de novo" : "Como conectar"}: na janela da Meta, entre com o Facebook da empresa, escolha a conta e, quando aparecer o QR, leia com o WhatsApp Business do celular.</p>
+          <p>Depois disso, o WhatsApp Web e os computadores ligados ao celular saem uma vez (é só ler o QR de novo), o WhatsApp de Windows para de funcionar e as listas de transmissão do celular ficam só para leitura.</p>
+        </div>
+      </Bloco>
+    </Cartao>
   );
 }
