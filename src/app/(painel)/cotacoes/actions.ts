@@ -41,6 +41,15 @@ export async function criarCotacaoId(
   return { ok: true, id: data.id as string };
 }
 
+/** A janela Nova cotação: cria e já deixa o prazo escolhido (null = sem prazo). */
+export async function abrirCotacao(contagemId: string | null, ate: string | null): Promise<{ ok: true; id: string } | { ok: false; erro: string }> {
+  if (ate && !(new Date(ate).getTime() > Date.now())) return { ok: false, erro: "Escolha um prazo que ainda não passou." };
+  const r = await criarCotacaoId(null, contagemId);
+  if (!r.ok || !ate) return r;
+  const p = await definirPrazoCotacao(r.id, ate);
+  return p.ok ? r : { ok: false, erro: `A cotação foi criada, mas sem o prazo: ${p.mensagem} Ela já está na lista.` };
+}
+
 type ItemCotacao = { produto_id: string; qtd: number };
 
 // Gera (e mantém em sincronia) os pedidos dos itens EXCLUSIVOS da cotação —
@@ -298,6 +307,37 @@ export async function convidarVarios(cotacaoId: string, fornecedorIds: string[])
     await supabase.from("cotacao_fornecedores").insert(novos);
   }
   revalidatePath(`/cotacoes/${cotacaoId}/fornecedores`);
+}
+
+export type RespostaFornecedor = {
+  itens: { nome: string; unidade: string; qtd: number; preco: number | null; temNao: boolean; detalhe: string; outras: { marca: string; preco: number | null }[] }[];
+  entrega: string | null; minimo: number | null; condicao: string | null; observacao: string | null; oferta: string | null;
+};
+/** "Ver a resposta": o que este fornecedor preencheu no link, só para ler. */
+export async function respostaDoFornecedor(cotacaoId: string, fornecedorId: string): Promise<{ ok: true; resposta: RespostaFornecedor } | { ok: false; erro: string }> {
+  await exigirAcesso("/cotacoes");
+  const supabase = await createClient();
+  const [f, precos, outras, itens] = await Promise.all([
+    supabase.from("cotacao_fornecedores").select("prazo_entrega, pedido_minimo, condicao_pagamento, observacao, promocao_texto").eq("cotacao_id", cotacaoId).eq("fornecedor_id", fornecedorId).maybeSingle(),
+    supabase.from("cotacao_precos").select("produto_id, preco_unit, disponivel, embalagem, tamanho_embalagem, observacao, produtos(nome, unidade)").eq("cotacao_id", cotacaoId).eq("fornecedor_id", fornecedorId),
+    supabase.from("cotacao_ofertas_extra").select("produto_id, marca, preco_unit").eq("cotacao_id", cotacaoId).eq("fornecedor_id", fornecedorId),
+    supabase.from("cotacao_itens").select("produto_id, qtd").eq("cotacao_id", cotacaoId),
+  ]);
+  const erro = f.error ?? precos.error ?? outras.error ?? itens.error;
+  if (erro || !f.data) return { ok: false, erro: explicarErro(erro, "Não deu para abrir a resposta. Tente de novo.") };
+  const qtd = new Map((itens.data ?? []).map((i) => [i.produto_id as string, Number(i.qtd)]));
+  type Preco = { produto_id: string; preco_unit: number | null; disponivel: boolean; embalagem: string | null; tamanho_embalagem: string | null; observacao: string | null; produtos: { nome: string; unidade: string } | null };
+  return {
+    ok: true,
+    resposta: {
+      itens: ((precos.data ?? []) as unknown as Preco[]).map((p) => ({
+        nome: p.produtos?.nome ?? "Produto", unidade: p.produtos?.unidade ?? "", qtd: qtd.get(p.produto_id) ?? 0, preco: p.preco_unit == null ? null : Number(p.preco_unit), temNao: p.disponivel === false,
+        detalhe: [p.embalagem, p.tamanho_embalagem, p.observacao].filter(Boolean).join(", "),
+        outras: (outras.data ?? []).filter((o) => o.produto_id === p.produto_id).map((o) => ({ marca: (o.marca as string) || "Outra marca", preco: o.preco_unit == null ? null : Number(o.preco_unit) })),
+      })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+      entrega: f.data.prazo_entrega ?? null, minimo: f.data.pedido_minimo == null ? null : Number(f.data.pedido_minimo), condicao: f.data.condicao_pagamento ?? null, observacao: f.data.observacao ?? null, oferta: f.data.promocao_texto ?? null,
+    },
+  };
 }
 
 export async function removerFornecedor(

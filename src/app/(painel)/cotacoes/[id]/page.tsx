@@ -4,7 +4,10 @@ import { buscarTodas } from "@/lib/supabase/todas";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import type { Cotacao, Produto } from "@/lib/types";
 import { CotacaoClient, type LinhaProduto } from "./cotacao-client";
+import { lerEtapas } from "./ler-etapas";
 import { sugestaoCompra } from "@/lib/cotacao-sugestao";
+
+export const metadata = { title: "Itens da cotação" };
 
 export default async function CotacaoDetalhePage({
   params,
@@ -27,7 +30,7 @@ export default async function CotacaoDetalhePage({
   // Consumo médio por semana (últimas 8 semanas): mesma conta da tela
   // /contagens/consumo e da contagem (consumo_periodos, migrations 0244/0270).
   const desde8 = new Date(new Date(`${hojeSP()}T12:00:00Z`).getTime() - 56 * 86400000).toISOString().slice(0, 10);
-  const [{ data: prodData }, { data: itensData }, periodos] = await Promise.all([
+  const [{ data: prodData }, { data: itensData }, periodos, etapas, { data: cfg }] = await Promise.all([
     supabase
       .from("produtos")
       .select("id, nome, unidade, estoque_ideal, fardo, categoria_id, categorias(nome)")
@@ -37,6 +40,8 @@ export default async function CotacaoDetalhePage({
     buscarTodas<{ produto_id: string; fim: string; consumo: number; dias: number; fator_suspeito: number | null }>((de, ate) =>
       supabase.rpc("consumo_periodos", { p_desde: desde8 }).order("produto_id").order("fim").range(de, ate),
     ).catch(() => []),
+    lerEtapas(supabase, id, !!(cotData as { pedidos_gerados_em?: string | null }).pedidos_gerados_em),
+    supabase.from("wpp_config").select("cotacao_prazo_horas").maybeSingle(),
   ]);
   const consumoDe = new Map<string, number>();
   {
@@ -121,8 +126,13 @@ export default async function CotacaoDetalhePage({
 
   return (
     <CotacaoClient
-      cotacao={cotacao}
+      // Um "Desfazer" ou uma cotação nova recomeça a tela do que está gravado.
+      key={cotacao.id}
+      cotacao={{ id: cotacao.id, nome: cotacao.descricao ?? "Cotação", fechada: cotacao.status === "fechada", ate: cotacao.respostas_ate ?? null }}
+      etapas={etapas}
       temContagem={!!cotacao.contagem_id}
+      primeiraVez={primeiraVez}
+      padraoHoras={Number((cfg as { cotacao_prazo_horas?: number | null } | null)?.cotacao_prazo_horas ?? 0) || null}
       linhas={linhas}
     />
   );

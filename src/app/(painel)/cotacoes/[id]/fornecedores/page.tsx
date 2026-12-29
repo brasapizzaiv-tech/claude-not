@@ -4,20 +4,25 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { buscarTodas } from "@/lib/supabase/todas";
 import type { Cotacao } from "@/lib/types";
-import { PrazoCotacao } from "../../prazo-cotacao";
+import type { FiltroConvite } from "@/lib/cotacoes-tela";
+import { Cabecalho } from "../cabecalho";
+import { lerEtapas } from "../ler-etapas";
 import {
   FornecedoresClient,
   type FornecedorLinha,
 } from "./fornecedores-client";
 
-export const metadata = { title: "Escolher fornecedores" };
+export const metadata = { title: "Fornecedores da cotação" };
 
+// ?ver=mandar ou ?ver=semresposta: já abre no filtro (vem do cartão da lista de cotações).
 export default async function CotacaoFornecedoresPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ ver?: string }>;
 }) {
-  const { id } = await params;
+  const [{ id }, { ver }] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
 
   // Prazo vencido (migration 0247): fecha antes de mostrar.
@@ -76,7 +81,7 @@ export default async function CotacaoFornecedoresPage({
           }),
       supabase
         .from("cotacao_fornecedores")
-        .select("fornecedor_id, status, token, enviado_em")
+        .select("fornecedor_id, status, token, enviado_em, respondido_em")
         .eq("cotacao_id", id),
     ]);
 
@@ -90,7 +95,7 @@ export default async function CotacaoFornecedoresPage({
       const { data: novos } = await supabase
         .from("cotacao_fornecedores")
         .insert(sempre.map((f) => ({ cotacao_id: id, fornecedor_id: f.id, token: randomUUID().replace(/-/g, "") })))
-        .select("fornecedor_id, status, token, enviado_em");
+        .select("fornecedor_id, status, token, enviado_em, respondido_em");
       if (novos) {
         (convidados ?? []).push(...novos);
         autoConvidados.push(...sempre.map((f) => f.nome));
@@ -114,69 +119,33 @@ export default async function CotacaoFornecedoresPage({
           convidado: !!conv,
           token: conv?.token ?? null,
           respondido: conv?.status === "respondido",
-          enviado: !!(conv as { enviado_em?: string | null } | undefined)?.enviado_em,
+          enviadoEm: conv?.enviado_em ?? null,
+          respondidoEm: conv?.respondido_em ?? null,
           sempre: !!(f as { cotacao_padrao?: boolean }).cotacao_padrao,
         };
       })
-      .sort((a, b) => b.cobertura - a.cobertura || a.nome.localeCompare(b.nome));
+      .sort((a, b) => Number(b.convidado) - Number(a.convidado) || b.cobertura - a.cobertura || a.nome.localeCompare(b.nome));
   }
 
+  const etapas = await lerEtapas(supabase, id, !!(cotData as { pedidos_gerados_em?: string | null }).pedidos_gerados_em);
+  const topo = { id: cotacao.id, nome: cotacao.descricao ?? "Cotação", fechada: cotacao.status === "fechada", ate: cotacao.respostas_ate ?? null };
+
+  if (produtoIds.length === 0)
+    return (
+      <div className="pagina">
+        <Cabecalho cotacao={topo} etapas={etapas} passo={1}><Link href={`/cotacoes/${id}`} className="btn-principal max-sm:w-full">Escolher os itens</Link></Cabecalho>
+        <p className="cartao p-10 text-center text-texto-suave">Nenhum item para cotar ainda. Primeiro diga as quantidades no passo Itens.</p>
+      </div>
+    );
   return (
-    <div className="pagina">
-      <Link
-        href={`/cotacoes/${cotacao.id}`}
-        className="btn-mini"
-      >
-        ← Voltar para a cotação
-      </Link>
-
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="titulo-pagina">
-          Escolher fornecedores
-        </h1>
-        <Link
-          href={`/cotacoes/${cotacao.id}/comparar`}
-          className="btn-mini text-texto-marca"
-        >
-          Comparar preços →
-        </Link>
-      </div>
-      <p className="mt-1 text-texto-suave">
-        Convide os fornecedores e envie o link para cada um preencher os preços.
-      </p>
-
-      <div className="mt-4">
-        <PrazoCotacao
-          cotacaoId={cotacao.id}
-          respostasAte={cotacao.respostas_ate ?? null}
-          fechada={cotacao.status === "fechada"}
-          padraoHoras={prazoPadraoHoras}
-          comPadrao
-        />
-      </div>
-
-      {produtoIds.length === 0 ? (
-        <div className="mt-6 rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-          Nenhum item para cotar ainda.{" "}
-          <Link
-            href={`/cotacoes/${cotacao.id}`}
-            className="link"
-          >
-            Volte e defina as quantidades
-          </Link>{" "}
-          primeiro.
-        </div>
-      ) : (
-        <FornecedoresClient
-          cotacaoId={cotacao.id}
-          totalItens={produtoIds.length}
-          linhas={linhas}
-          msgSalva={msgSalva}
-          autoConvidados={autoConvidados}
-          respostasAte={cotacao.status === "fechada" ? null : cotacao.respostas_ate ?? null}
-          prazoPadraoHoras={cotacao.status === "fechada" ? null : prazoPadraoHoras}
-        />
-      )}
-    </div>
+    <FornecedoresClient
+      cotacao={topo}
+      etapas={etapas}
+      linhas={linhas}
+      msgSalva={msgSalva}
+      autoConvidados={autoConvidados}
+      padraoHoras={prazoPadraoHoras}
+      verInicial={(["mandar", "semresposta"] as FiltroConvite[]).find((f) => f === ver) ?? "todos"}
+    />
   );
 }

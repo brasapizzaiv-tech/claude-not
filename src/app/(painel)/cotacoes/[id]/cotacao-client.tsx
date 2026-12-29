@@ -1,21 +1,21 @@
 "use client";
-import { Icone } from "@/components/icone";
-import { PrazoCotacao } from "../prazo-cotacao";
-import { confirmar } from "@/components/dialogo";
 
-import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
-import type { Cotacao } from "@/lib/types";
-import { dataBR } from "@/lib/format";
-import {
-  salvarCotacaoItens,
-  fecharCotacao,
-  reabrirCotacao,
-  gerarPedidosExclusivos,
-  reverterCotacao,
-  salvarIdeaisNaCotacao,
-} from "../actions";
+// Passo 1 da cotação: o que comprar e quanto. Já vem com a sugestão (o que falta
+// para o estoque ideal) e salva sozinho enquanto a pessoa digita.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { avisar, confirmar } from "@/components/dialogo";
+import { BotaoAcao } from "@/components/enviar";
+import { gravar } from "@/components/gravar";
+import { Mais, type ItemMais } from "@/components/mais";
+import { Filtro, Filtros } from "@/components/pecas";
+import { semAcento } from "@/lib/ajudante/acoes/financeiro-core";
 import { idealSugerido, sugestaoCompra } from "@/lib/cotacao-sugestao";
+import { numConsumo, type Etapas } from "@/lib/cotacoes-tela";
+import { campoDinheiro, lerDinheiro } from "@/lib/dinheiro";
+import { fecharCotacao, gerarPedidosExclusivos, reverterCotacao, salvarCotacaoItens, salvarIdeaisNaCotacao } from "../actions";
+import { JanelaPrazo } from "../janela-prazo";
+import { Cabecalho, type CotacaoTopo } from "./cabecalho";
 
 export type LinhaProduto = {
   id: string;
@@ -33,480 +33,278 @@ export type LinhaProduto = {
   qtd: number;
 };
 
-// "12" / "1,5": arredonda conforme o tamanho.
-function numConsumo(v: number) {
-  const f = v >= 10 ? Math.round(v) : Math.round(v * 10) / 10;
-  return f.toLocaleString("pt-BR");
-}
+type FiltroItens = "todos" | "cotar" | "baixo";
+const GRADE = "grid items-center gap-x-3.5 gap-y-1.5 grid-cols-[minmax(0,1fr)_92px_92px] @[820px]:grid-cols-[minmax(0,1.5fr)_92px_116px_104px_108px_112px]";
+const SEMANAS = [1, 1.5, 2] as const, CHAVE_SEMANAS = "cotacao-ideal-semanas";
+const num = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+const texto = (n: number) => (n ? campoDinheiro(Math.round(n * 1000) / 1000) : "");
+const sem = (n: number) => `${num(n)} semana${n > 1 ? "s" : ""}`;
+/** O que está escrito no campo: vazio = 0; o que não é número = null (não grava). */
+const ler = (t: string) => { if (!t.trim()) return 0; const n = lerDinheiro(t); return n !== null && n >= 0 ? n : null; };
 
-const campo =
-  "campo";
-const fmt = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3, useGrouping: false });
-const SEMANAS = [1, 1.5, 2] as const;
-const CHAVE_SEMANAS = "cotacao-ideal-semanas";
-
-// Estoque ideal editável na linha: salva ao sair do campo ou no Enter.
-function CampoIdeal({ valor, aoSalvar, rotulo }: { valor: number; aoSalvar: (n: number) => Promise<boolean>; rotulo: string }) {
-  const [txt, setTxt] = useState(valor > 0 ? fmt(valor) : "");
-  const [estado, setEstado] = useState<"" | "salvando" | "ok" | "erro">("");
-  async function salvar() {
-    const t = txt.trim();
-    const n = t === "" ? 0 : Number(t.replace(",", "."));
-    if (!Number.isFinite(n) || n < 0) { setEstado("erro"); return; }
-    if (n === valor) { setTxt(n > 0 ? fmt(n) : ""); setEstado(""); return; }
-    setEstado("salvando");
-    const ok = await aoSalvar(n);
-    setEstado(ok ? "ok" : "erro");
-    if (ok) setTimeout(() => setEstado(""), 1500);
-  }
-  return (
-    <span className="relative inline-block">
-      <input
-        value={txt}
-        onChange={(e) => setTxt(e.target.value)}
-        onInput={(e) => e.stopPropagation()}
-        onBlur={salvar}
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
-        onFocus={(e) => e.target.select()}
-        inputMode="decimal"
-        placeholder="—"
-        aria-label={rotulo}
-        title="Estoque ideal do produto: muda o cadastro e refaz a sugestão"
-        className={`w-20 rounded-controle border bg-transparent px-2 py-1.5 text-right text-sm focus:border-orange-500 ${estado === "erro" ? "border-urgente-texto/40" : estado === "ok" ? "border-ok-texto/40" : "border-borda-forte"}`}
-      />
-      {estado === "ok" && <span className="absolute -right-4 top-2 text-xs text-ok-texto">✓</span>}
-      {estado === "salvando" && <span className="absolute -right-4 top-2 text-xs text-texto-fraco">…</span>}
-      {estado === "erro" && <span role="alert" className="block text-mini text-urgente-texto">não salvou</span>}
-    </span>
-  );
-}
-const numInput =
-  "w-24 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-right text-sm text-texto focus:border-orange-500";
-
-export function CotacaoClient({
-  cotacao,
-  temContagem,
-  linhas,
-}: {
-  cotacao: Cotacao;
+export function CotacaoClient({ cotacao, etapas, temContagem, primeiraVez, padraoHoras, linhas }: {
+  cotacao: CotacaoTopo;
+  etapas: Etapas;
   temContagem: boolean;
+  /** Ainda não tem nada gravado: as quantidades na tela são só a sugestão. */
+  primeiraVez: boolean;
+  padraoHoras: number | null;
   linhas: LinhaProduto[];
 }) {
-  const [busca, setBusca] = useState("");
-  const [categoria, setCategoria] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
-  const [salvando, startSave] = useTransition();
-  const formRef = useRef<HTMLFormElement>(null);
-  const fechada = cotacao.status === "fechada";
-  // Estoque ideal de cada produto (editável aqui) e quantas semanas ele deve durar.
+  const router = useRouter(), { fechada } = cotacao;
+  const [qtds, setQtds] = useState<Record<string, string>>(() => Object.fromEntries(linhas.map((l) => [l.id, texto(l.qtd)])));
   const [ideais, setIdeais] = useState<Record<string, number>>(() => Object.fromEntries(linhas.map((l) => [l.id, l.ideal])));
   const [semanas, setSemanas] = useState<number>(1.5);
   useEffect(() => {
     const v = Number(localStorage.getItem(CHAVE_SEMANAS));
     if ((SEMANAS as readonly number[]).includes(v)) setSemanas(v); // eslint-disable-line react-hooks/set-state-in-effect
   }, []);
+  const [busca, setBusca] = useState("");
+  const [categoria, setCategoria] = useState("");
+  // O filtro guarda quem estava nele na hora do toque: a linha não some enquanto se digita nela.
+  const [filtro, setFiltro] = useState<{ qual: FiltroItens; ids: Set<string> | null }>({ qual: "todos", ids: null });
+  const [prazo, setPrazo] = useState(false);
+
   const idealDe = (l: LinhaProduto) => ideais[l.id] ?? l.ideal;
-  const sugestaoDe = (l: LinhaProduto, ideal = idealDe(l)) =>
-    sugestaoCompra({ ideal, contado: l.contado, fardo: l.fardo, precisaComprar: l.precisaComprar });
+  const sugestaoDe = (l: LinhaProduto, ideal = idealDe(l)) => sugestaoCompra({ ideal, contado: l.contado, fardo: l.fardo, precisaComprar: l.precisaComprar });
   const sugeridoDe = (l: LinhaProduto) => idealSugerido({ ideal: idealDe(l), consumoSemana: l.consumoSemana, semanas, fardo: l.fardo });
-  const baixos = linhas.filter((l) => sugeridoDe(l) != null);
+  const qtdDe = (l: LinhaProduto) => ler(qtds[l.id] ?? "");
+  const cotados = linhas.filter((l) => (qtdDe(l) ?? 0) > 0), baixos = linhas.filter((l) => sugeridoDe(l) != null);
+  const categorias = useMemo(() => [...new Set(linhas.map((l) => l.categoria))].sort((a, b) => a.localeCompare(b, "pt-BR")), [linhas]);
+  const escolher = (qual: FiltroItens) => setFiltro({ qual, ids: qual === "todos" ? null : new Set((qual === "cotar" ? cotados : baixos).map((l) => l.id)) });
+  const q = semAcento(busca), visiveis = linhas.filter((l) => (!categoria || l.categoria === categoria) && (!q || semAcento(l.nome).includes(q)) && (!filtro.ids || filtro.ids.has(l.id)));
 
-  const categorias = useMemo(
-    () => [...new Set(linhas.map((l) => l.categoria))].sort(),
-    [linhas],
-  );
-
-  const porCategoria = useMemo(() => {
-    const m = new Map<string, LinhaProduto[]>();
-    for (const l of linhas) {
-      const arr = m.get(l.categoria) ?? [];
-      arr.push(l);
-      m.set(l.categoria, arr);
-    }
-    return m;
-  }, [linhas]);
-
-  const visivel = (l: LinhaProduto) =>
-    (!categoria || l.categoria === categoria) &&
-    (!busca || l.nome.toLowerCase().includes(busca.toLowerCase()));
-
-  const ler = (name: string) => {
-    const el = formRef.current?.elements.namedItem(name) as
-      | HTMLInputElement
-      | undefined;
-    const v = Number((el?.value ?? "").replace(",", "."));
-    return isNaN(v) ? 0 : v;
-  };
-
-  function montarItens() {
-    return linhas.map((l) => ({ produto_id: l.id, qtd: ler(`qtd_${l.id}`) }));
-  }
-
-  function usarSugestao() {
-    const form = formRef.current;
-    if (!form) return;
-    for (const l of linhas) {
-      const el = form.elements.namedItem(`qtd_${l.id}`) as
-        | HTMLInputElement
-        | null;
-      const sug = sugestaoDe(l);
-      if (el) el.value = sug ? String(sug) : "";
-    }
-    setMsg("Quantidades preenchidas com a sugestão. Revise e salve.");
-    setTimeout(() => setMsg(null), 4000);
-  }
-
-  // Salva sozinho 1,5 s depois de parar de digitar: dá pra começar num PC e
-  // terminar em outro sem ter apertado "Salvar" (Rafael, 19/10/2026). O
-  // primeiro salvamento da visita guarda o backup do "Desfazer".
-  const [autoMsg, setAutoMsg] = useState<string | null>(null);
-  const autoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const backupFeito = useRef(false);
-  function aoDigitar() {
-    if (fechada) return;
-    if (autoTimer.current) clearTimeout(autoTimer.current);
-    autoTimer.current = setTimeout(async () => {
-      setAutoMsg("Salvando…");
+  // ---------- Salvar sozinho ----------
+  // Uma gravação de cada vez, na ordem. O primeiro salvamento da visita guarda a
+  // cópia do "Desfazer". `pendente` começa ligado quando a tela só tem a sugestão.
+  const [estado, setEstado] = useState<"" | "salvando" | "salvo" | "erro">("");
+  const pendente = useRef(primeiraVez && !fechada && linhas.some((l) => l.qtd > 0));
+  const digitou = useRef(false), copiaFeita = useRef(false), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fila = useRef<Promise<boolean>>(Promise.resolve(true)), agora = useRef(qtds);
+  const salvarJa = useCallback((novaCopia = false): Promise<boolean> => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (!pendente.current) return fila.current;
+    pendente.current = false;
+    const itens = Object.entries(agora.current).map(([produto_id, t]) => ({ produto_id, qtd: ler(t) })).filter((i): i is { produto_id: string; qtd: number } => i.qtd !== null);
+    fila.current = fila.current.then(async () => {
+      setEstado("salvando");
       try {
-        await salvarCotacaoItens(cotacao.id, montarItens(), backupFeito.current);
-        backupFeito.current = true;
-        setAutoMsg("Salvo sozinho");
+        await salvarCotacaoItens(cotacao.id, itens, copiaFeita.current && !novaCopia);
+        copiaFeita.current = true;
+        setEstado("salvo");
+        return true;
       } catch {
-        setAutoMsg("Não salvou — confira a internet e aperte Salvar");
+        pendente.current = true;
+        setEstado("erro");
+        return false;
       }
-    }, 1500);
-  }
-  useEffect(() => () => { if (autoTimer.current) clearTimeout(autoTimer.current); }, []);
+    });
+    return fila.current;
+  }, [cotacao.id]);
+  const trocar = useCallback((novas: Record<string, string>, espera = 1500) => {
+    agora.current = { ...agora.current, ...novas };
+    setQtds(agora.current);
+    pendente.current = true;
+    digitou.current = true;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void salvarJa(), espera);
+  }, [salvarJa]);
+  // Saiu da tela antes do segundo e meio: grava o que faltava.
+  useEffect(() => () => { if (timer.current) void salvarJa(); }, [salvarJa]);
 
-  // Ideal mudado: grava no produto e, se o "A cotar" ainda era a sugestão
-  // antiga (não foi mexido à mão), troca pela sugestão nova e salva.
+  async function irPara(href: string) {
+    if (!fechada && !(await salvarJa())) return avisar("Não deu para salvar as quantidades.", "Confira a internet e tente de novo.");
+    router.push(href);
+  }
+
+  async function usarSugestao() {
+    const novas = Object.fromEntries(linhas.map((l) => [l.id, texto(sugestaoDe(l))]));
+    const mudam = linhas.filter((l) => (qtdDe(l) ?? -1) > 0 && qtdDe(l) !== sugestaoDe(l)).length;
+    if (mudam && !(await confirmar("Preencher com a sugestão?", { detalhe: `${mudam === 1 ? "Uma quantidade digitada vai mudar" : `${mudam} quantidades digitadas vão mudar`} para a sugestão. Em Mais, Desfazer volta como estava.`, okTexto: "Preencher" }))) return;
+    await salvarJa();
+    agora.current = novas;
+    setQtds(novas);
+    pendente.current = true;
+    digitou.current = true;
+    await salvarJa(true);
+  }
+
+  // Ideal mudado: grava no produto e, se o "A cotar" ainda era a sugestão antiga
+  // (não foi mexido à mão), troca pela sugestão nova.
   async function mudarIdeais(mudancas: { l: LinhaProduto; ideal: number }[]) {
-    const r = await salvarIdeaisNaCotacao(mudancas.map((m) => ({ produtoId: m.l.id, ideal: m.ideal }))).catch(() => null);
-    if (!r?.ok) {
-      setMsg(r?.mensagem ?? "Não salvou o estoque ideal. Confira a internet e tente de novo.");
-      setTimeout(() => setMsg(null), 6000);
-      return false;
-    }
-    let trocou = false;
-    if (!fechada) {
-      for (const { l, ideal } of mudancas) {
-        const el = formRef.current?.elements.namedItem(`qtd_${l.id}`) as HTMLInputElement | null;
-        if (!el) continue;
-        const atual = el.value.trim() === "" ? 0 : Number(el.value.replace(",", "."));
-        if (atual === sugestaoDe(l)) {
-          const nova = sugestaoDe(l, ideal);
-          if (nova !== atual) { el.value = nova ? String(nova) : ""; trocou = true; }
-        }
-      }
-    }
+    const ok = await gravar(async () => { const r = await salvarIdeaisNaCotacao(mudancas.map((m) => ({ produtoId: m.l.id, ideal: m.ideal }))); return r.ok ? r : { ok: false as const, mensagem: r.mensagem ?? "Não deu para gravar o estoque ideal." }; });
+    if (!ok) return false;
+    const novas: Record<string, string> = {};
+    if (!fechada) for (const { l, ideal } of mudancas) if (qtdDe(l) === sugestaoDe(l) && sugestaoDe(l, ideal) !== sugestaoDe(l)) novas[l.id] = texto(sugestaoDe(l, ideal));
     setIdeais((m) => ({ ...m, ...Object.fromEntries(mudancas.map(({ l, ideal }) => [l.id, ideal])) }));
-    setAutoMsg(mudancas.length === 1 ? `Estoque ideal de ${mudancas[0].l.nome} salvo: ${fmt(mudancas[0].ideal)}` : `Estoque ideal salvo em ${mudancas.length} produtos`);
-    if (trocou) aoDigitar();
+    if (Object.keys(novas).length) trocar(novas);
     return true;
   }
-
   async function aumentarBaixos() {
-    const lista = baixos.map((l) => ({ l, ideal: sugeridoDe(l)! }));
-    if (!lista.length) return;
-    const ok = await confirmar(`Aumentar o estoque ideal de ${lista.length} produto${lista.length === 1 ? "" : "s"} pro que se gasta em ${fmt(semanas)} semana${semanas === 1 ? "" : "s"}? Muda o cadastro dos produtos; o "A cotar" que ainda era a sugestão é refeito.`);
-    if (!ok) return;
-    if (await mudarIdeais(lista)) {
-      setMsg(`Estoque ideal aumentado em ${lista.length} produto${lista.length === 1 ? "" : "s"}.`);
-      setTimeout(() => setMsg(null), 5000);
-    }
+    const lista = baixos.map((l) => ({ l, ideal: sugeridoDe(l)! })), n = lista.length;
+    if (!n || !(await confirmar(`Aumentar o estoque ideal de ${n} produto${n === 1 ? "" : "s"}?`, { detalhe: `Vai para o que se gasta em ${sem(semanas)}. Muda o cadastro ${n === 1 ? "do produto" : "dos produtos"} e refaz a quantidade a cotar que ainda era a sugestão.`, okTexto: "Aumentar" }))) return;
+    await mudarIdeais(lista);
   }
 
-  function salvar() {
-    startSave(async () => {
-      const r = await salvarCotacaoItens(cotacao.id, montarItens(), backupFeito.current);
-      backupFeito.current = true;
-      setMsg(`Salvo! (${r?.gravados ?? 0} itens para cotar)`);
-      setTimeout(() => setMsg(null), 4000);
-    });
-  }
-
-  function gerarExclusivos() {
-    startSave(async () => {
-      // Salva as quantidades atuais antes de gerar os pedidos.
-      await salvarCotacaoItens(cotacao.id, montarItens(), backupFeito.current);
-      backupFeito.current = true;
-      const ex = await gerarPedidosExclusivos(cotacao.id);
-      const aviso = ex.ok && ex.semFornecedor.length
-        ? ` Sem fornecedor ativo (ligue um em Produtos → Fornecedores): ${ex.semFornecedor.join(", ")}.`
-        : "";
-      if (ex.ok && ex.gerados > 0)
-        setMsg(`✓ ${ex.gerados} fornecedor(es) exclusivo(s) com pedido pronto — envie em “Ver pedidos”.${aviso}`);
-      else if (ex.ok)
-        setMsg(`Nenhum item exclusivo pronto (confira se o produto tem 1 fornecedor só e quantidade > 0).${aviso}`);
-      // A ação devolve `travada` quando os pedidos já foram gerados uma vez.
-      // A mensagem antiga chutava "a cotação já pode estar fechada" — e quem
-      // batia nela normalmente estava com a cotação ABERTA, procurando o erro
-      // no lugar errado.
-      else if ("travada" in ex && ex.travada)
-        setMsg("Os pedidos desta cotação já foram gerados. Para refazer, apague os pedidos em “Ver pedidos” e reabra a cotação.");
-      else setMsg("Não consegui gerar os pedidos. Tente de novo em instantes.");
-      setTimeout(() => setMsg(null), 7000);
-    });
+  async function pedidosDeUmSo() {
+    if (!(await salvarJa())) return avisar("Não deu para salvar as quantidades.", "Confira a internet e tente de novo.");
+    const r = await gerarPedidosExclusivos(cotacao.id).catch(() => null);
+    if (!r) return avisar("Não deu para gerar os pedidos.", "Confira a internet e tente de novo.");
+    // "travada": os pedidos desta cotação já foram gerados uma vez.
+    if (!r.ok) return avisar("Os pedidos desta cotação já foram gerados.", "Para refazer, exclua os pedidos no passo Pedidos e reabra a cotação.");
+    const falta = r.semFornecedor.length ? ` Sem fornecedor ativo (ligue um em Produtos): ${r.semFornecedor.join(", ")}.` : "";
+    router.refresh();
+    if (!r.gerados) return avisar("Nenhum item de um fornecedor só.", `Aqui entram os produtos com quantidade a cotar que só um fornecedor vende.${falta}`);
+    if (await confirmar(r.gerados === 1 ? "Um pedido pronto para mandar." : `${r.gerados} pedidos prontos para mandar.`, { detalhe: `São os itens que só um fornecedor vende.${falta}`, okTexto: "Ver os pedidos" })) router.push(`/cotacoes/${cotacao.id}/pedidos`);
   }
 
   async function desfazer() {
-    if (!await confirmar("Desfazer o último salvamento e voltar as quantidades como estavam antes dele?")) return;
-    startSave(async () => {
-      const r = await reverterCotacao(cotacao.id);
-      if (r.ok) window.location.reload();
-      else {
-        setMsg("Nada para desfazer (não há salvamento anterior guardado).");
-        setTimeout(() => setMsg(null), 5000);
-      }
-    });
+    if (!(await confirmar("Desfazer as últimas mudanças?", { detalhe: digitou.current ? "As quantidades voltam como estavam quando você abriu esta tela." : "As quantidades voltam como estavam antes do último salvamento.", okTexto: "Desfazer" }))) return;
+    await salvarJa();
+    const r = await reverterCotacao(cotacao.id).catch(() => null);
+    if (r?.ok) window.location.reload();
+    else await avisar(r ? "Não tem nada para desfazer." : "Não deu para desfazer.", r ? undefined : "Confira a internet e tente de novo.");
+  }
+  async function fechar() {
+    if (!(await confirmar("Fechar a cotação?", { detalhe: "O link dos fornecedores para de aceitar preço. Dá para reabrir depois.", okTexto: "Fechar a cotação" }))) return;
+    await salvarJa();
+    const fd = new FormData();
+    fd.set("id", cotacao.id);
+    if (await gravar(async () => { await fecharCotacao(fd); return { ok: true as const }; })) router.refresh();
   }
 
-  function alternarStatus() {
-    startSave(async () => {
-      const fd = new FormData();
-      fd.set("id", cotacao.id);
-      if (fechada) await reabrirCotacao(fd);
-      else await fecharCotacao(fd);
-    });
-  }
+  const mais: ItemMais[] = [
+    ...(fechada ? [] : [
+      { nome: "Desfazer", icone: "desfazer" as const, dica: "Volta as quantidades como estavam.", fazer: () => void desfazer() },
+      { nome: "Pedidos de um fornecedor só", icone: "rapido" as const, dica: "Faz já o pedido do que só um vende.", fazer: () => void pedidosDeUmSo() },
+    ]),
+    { nome: "Quanto o ideal deve durar", icone: "ampulheta", dica: `Agora: ${sem(semanas)}.`, fazer: () => escolher("baixo") },
+    { nome: fechada ? "Reabrir a cotação" : "Mudar o prazo", icone: "relogio", dica: fechada ? "Os fornecedores voltam a poder responder." : "Até quando os fornecedores respondem.", fazer: () => setPrazo(true) },
+    ...(fechada ? [] : [{ nome: "Fechar a cotação", icone: "cadeado" as const, dica: "O link para de aceitar preço.", fazer: () => void fechar() }]),
+  ];
+  const grupos = categorias.map((c) => [c, visiveis.filter((l) => l.categoria === c)] as const).filter(([, l]) => l.length);
 
   return (
     <div className="pagina">
-      <Link
-        href="/cotacoes"
-        className="btn-mini"
-      >
-        ← Voltar para cotações
-      </Link>
-
-      <div className="mt-2 mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="titulo-pagina">
-            {cotacao.descricao}
-          </h1>
-          <p className="mt-1 text-sm text-texto-suave">
-            {dataBR(cotacao.data)} ·{" "}
-            {fechada ? "Fechada" : "Aberta"} ·{" "}
-            {temContagem
-              ? "cotando só os itens da contagem (sugestão = ideal − contado)"
-              : "sem contagem (sugestão = ideal)"}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {!fechada && (
-            <>
-              <button
-                onClick={usarSugestao}
-                disabled={salvando}
-                className="btn-mini"
-              >
-                Preencher com a sugestão
-              </button>
-              <button
-                onClick={salvar}
-                disabled={salvando}
-                className="btn-principal"
-              >
-                {salvando ? "Salvando..." : "Salvar"}
-              </button>
-              <button
-                onClick={desfazer}
-                disabled={salvando}
-                title="Volta as quantidades como estavam antes do último salvamento"
-                className="btn-mini"
-              >
-                <Icone nome="desfazer" tamanho={14} className="mr-1.5" /> Desfazer salvamento
-              </button>
-              <button
-                onClick={gerarExclusivos}
-                disabled={salvando}
-                title="Gera o pedido dos itens exclusivos (1 fornecedor) para você já enviar"
-                className="btn-mini text-ok-texto"
-              >
-                <Icone nome="rapido" tamanho={14} className="mr-1.5" /> Gerar pedidos exclusivos
-              </button>
-            </>
-          )}
-          <Link
-            href={`/cotacoes/${cotacao.id}/fornecedores`}
-            className="btn-principal min-h-11 px-4 text-sm"
-          >
-            Fornecedores →
-          </Link>
-          <Link
-            href={`/cotacoes/${cotacao.id}/comparar`}
-            className="btn-mini text-texto-marca"
-          >
-            Comparar preços →
-          </Link>
-          <Link
-            href={`/cotacoes/${cotacao.id}/pedidos`}
-            className="btn-mini text-ok-texto"
-          >
-            Ver pedidos →
-          </Link>
-          <button
-            onClick={alternarStatus}
-            disabled={salvando}
-            className="btn-mini"
-          >
-            {fechada ? "Reabrir" : "Fechar"}
-          </button>
-        </div>
+      {/* Os passos são links: antes de sair, grava o que ainda não foi. */}
+      <div onClickCapture={(e) => {
+        const href = (e.target as HTMLElement).closest("a")?.getAttribute("href");
+        if (!href || !pendente.current || fechada || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        void irPara(href);
+      }}>
+        <Cabecalho cotacao={cotacao} passo={0} etapas={{ ...etapas, itens: cotados.length }}>
+          <Mais itens={mais} className="max-sm:order-last" />
+          {!fechada && <BotaoAcao aoClicar={usarSugestao} className="btn-secundario max-sm:flex-1">Preencher com a sugestão</BotaoAcao>}
+          <BotaoAcao aoClicar={() => irPara(`/cotacoes/${cotacao.id}/fornecedores`)} className="btn-principal max-sm:order-first max-sm:w-full">Escolher fornecedores</BotaoAcao>
+        </Cabecalho>
       </div>
+      {fechada && (
+        <p className="mb-3.5 flex flex-wrap items-center gap-3 rounded-controle bg-superficie-suave px-4 py-3 text-[15px] text-texto"><span className="mr-auto">Esta cotação está fechada: as quantidades não mudam mais.</span><button type="button" onClick={() => setPrazo(true)} className="btn-mini">Reabrir</button></p>
+      )}
 
-      <div className="mb-4">
-        <PrazoCotacao cotacaoId={cotacao.id} respostasAte={cotacao.respostas_ate ?? null} fechada={fechada} />
+      <div className="mb-3.5 flex flex-wrap items-center gap-2">
+        <Filtros rotulo="Quais produtos" rola className="max-w-full">
+          <Filtro ativo={filtro.qual === "todos"} contador={linhas.length} aoClicar={() => escolher("todos")}>Todos</Filtro>
+          <Filtro ativo={filtro.qual === "cotar"} contador={cotados.length} aoClicar={() => escolher("cotar")}>A cotar</Filtro>
+          <Filtro ativo={filtro.qual === "baixo"} contador={baixos.length} aoClicar={() => escolher("baixo")}>Ideal baixo</Filtro>
+        </Filtros>
+        <input type="search" aria-label="Buscar produto" placeholder="Buscar produto" value={busca} onChange={(e) => setBusca(e.target.value)} className="campo min-w-0 max-sm:w-full sm:w-64" />
+        <select aria-label="Categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)} className="campo min-w-0 max-sm:w-full">
+          <option value="">Todas as categorias</option>
+          {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
       </div>
-
-      {msg && (
-        <div role="status" className="mb-4 rounded-controle bg-ok-fundo px-3 py-2 text-sm text-ok-texto">
-          {msg}
+      {filtro.qual === "baixo" && (
+        <div className="cartao mb-3.5 flex flex-wrap items-center gap-2 px-4 py-3 text-[15px] text-texto">
+          <span>O estoque ideal deve durar</span>
+          {SEMANAS.map((n) => <Filtro key={n} ativo={semanas === n} aoClicar={() => { setSemanas(n); localStorage.setItem(CHAVE_SEMANAS, String(n)); setFiltro({ qual: "baixo", ids: new Set(linhas.filter((l) => idealSugerido({ ideal: idealDe(l), consumoSemana: l.consumoSemana, semanas: n, fardo: l.fardo }) != null).map((l) => l.id)) }); }}>{sem(n)}</Filtro>)}
+          {baixos.length > 0 && <BotaoAcao aoClicar={aumentarBaixos} className="btn-secundario ml-auto">{baixos.length === 1 ? "Aumentar o ideal baixo" : `Aumentar os ${baixos.length} ideais baixos`}</BotaoAcao>}
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-cartao bg-painel-cartao p-3 text-sm">
-        <span className="text-texto-suave">O estoque ideal deve durar</span>
-        {SEMANAS.map((n) => (
-          <button key={n} type="button" onClick={() => { setSemanas(n); localStorage.setItem(CHAVE_SEMANAS, String(n)); }}
-            className={`filtro ${semanas === n ? "filtro-ativo" : ""}`} aria-pressed={semanas === n}>
-            {fmt(n)} semana{n === 1 ? "" : "s"}
-          </button>
-        ))}
-        <span className="text-texto-suave">
-          {baixos.length
-            ? `· ${baixos.length} produto${baixos.length === 1 ? "" : "s"} gasta${baixos.length === 1 ? "" : "m"} mais do que o ideal aguenta`
-            : "· nenhum ideal abaixo do que se gasta"}
-        </span>
-        {baixos.length > 0 && (
-          <button type="button" onClick={aumentarBaixos} className="btn-secundario ml-auto">Aumentar os {baixos.length} ideais baixos</button>
+      <div className="@container cartao overflow-hidden">
+        {grupos.length === 0 ? (
+          <p className="p-8 text-center text-texto-suave">{linhas.length === 0 ? "Nenhum produto ativo no cadastro. Cadastre em Produtos." : filtro.qual === "baixo" && !q && !categoria ? `Todo estoque ideal dá para ${sem(semanas)}.` : filtro.qual === "cotar" && !q && !categoria ? "Nada a cotar ainda. Digite as quantidades ou use Preencher com a sugestão." : "Nenhum produto com esse filtro."}</p>
+        ) : (
+          <>
+            <div aria-hidden className={`${GRADE} rotulo hidden px-5 pb-2.5 pt-4 @[820px]:grid`}><span>Produto</span><span className="text-right">Contado</span><span className="text-right">Gasta por semana</span><span className="text-right">Ideal</span><span className="text-right">Sugestão</span><span className="text-right">A cotar</span></div>
+            {grupos.map(([cat, itens]) => (
+              <section key={cat} aria-label={cat}>
+                <h2 className="bg-superficie-suave px-5 py-2.5 text-[14.5px] font-semibold text-texto">{cat} <span className="ml-1.5 font-normal text-texto-suave">{itens.length === 1 ? "1 produto" : `${itens.length} produtos`}</span></h2>
+                <ul>
+                  {itens.map((l) => (
+                    <Linha key={l.id} l={l} temContagem={temContagem} fechada={fechada} ideal={idealDe(l)} sugestao={sugestaoDe(l)} sugerido={sugeridoDe(l)} qtd={qtds[l.id] ?? ""} ruim={qtdDe(l) === null}
+                      aoDigitar={(t) => trocar({ [l.id]: t })} aoMudarIdeal={(n) => mudarIdeais([{ l, ideal: n }])} />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </>
         )}
       </div>
-
-      <div className="mb-4 flex flex-wrap gap-3">
-        <input aria-label="Buscar produto"
-          placeholder="Buscar produto..."
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          className={`${campo} max-w-xs`}
-        />
-        <select
-          value={categoria}
-          onChange={(e) => setCategoria(e.target.value)}
-          className={`${campo} max-w-xs`}
-        >
-          <option value="">Todas as categorias</option>
-          {categorias.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {autoMsg && <p className="mb-1 text-right text-xs text-texto-suave" aria-live="polite">{autoMsg}</p>}
-      <form ref={formRef} onInput={aoDigitar}>
-        <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-          <table className="min-w-[820px] w-full text-sm">
-            <thead className="rotulo text-left">
-              <tr>
-                <th className="px-4 py-3">Produto</th>
-                <th className="px-4 py-3">Un.</th>
-                <th className="px-4 py-3 text-right">Contado</th>
-                <th className="px-4 py-3 text-right" title="Média das últimas 8 semanas, pelas contagens e entradas">Gasta por semana</th>
-                <th className="px-4 py-3 text-right" title="Estoque ideal do produto. Dá pra mudar aqui: muda o cadastro e refaz a sugestão">Ideal</th>
-                <th className="px-4 py-3 text-right">Sugestão</th>
-                <th className="px-4 py-3 text-right">A cotar</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-borda">
-              {[...porCategoria.entries()].map(([cat, itensCat]) => {
-                const algumVisivel = itensCat.some(visivel);
-                return (
-                  <Fragment key={cat}>
-                    <tr className={algumVisivel ? "" : "hidden"}>
-                      <td
-                        colSpan={7}
-                        className="bg-superficie-suave px-4 py-2 text-xs font-semibold text-texto-suave"
-                      >
-                        {cat} ({itensCat.length})
-                      </td>
-                    </tr>
-                    {itensCat.map((l) => (
-                      <tr
-                        key={l.id}
-                        className={`bg-painel-cartao ${
-                          visivel(l) ? "" : "hidden"
-                        }`}
-                      >
-                        <td className="px-4 py-2 font-medium text-texto">
-                          {l.nome}
-                        </td>
-                        <td className="px-4 py-2 text-texto-suave">{l.unidade}</td>
-                        <td className="px-4 py-2 text-right text-texto-fraco">
-                          {!temContagem ? "—" : l.precisaComprar === true ? <span className="font-semibold text-orange-600">precisa</span> : l.precisaComprar === false ? <span className="text-ok-texto">tem</span> : l.contado}
-                        </td>
-                        <td className="px-4 py-2 text-right font-numero text-texto">
-                          {l.consumoSemana != null && l.consumoSemana >= 0.05 ? (
-                            <>
-                              ~{numConsumo(l.consumoSemana)}
-                              {temContagem && l.precisaComprar === undefined && (
-                                <span className="block text-mini font-normal text-texto-fraco">
-                                  {l.contado > 0 ? `contado dá ~${numConsumo(l.contado / l.consumoSemana)} sem.` : "acabou"}
-                                </span>
-                              )}
-                            </>
-                          ) : (
-                            <span className="text-texto-fraco">—</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-2 text-right align-top">
-                          <CampoIdeal key={`${l.id}-${idealDe(l)}`} valor={idealDe(l)} rotulo={`Estoque ideal de ${l.nome}`} aoSalvar={(n) => mudarIdeais([{ l, ideal: n }])} />
-                          {(() => {
-                            const sug = sugeridoDe(l);
-                            if (sug == null || l.consumoSemana == null) return null;
-                            const ideal = idealDe(l);
-                            return (
-                              <span className="mt-1 block text-mini text-texto-suave">
-                                {ideal > 0 ? `dura ~${numConsumo(ideal / l.consumoSemana)} sem.` : "sem ideal"}
-                                <button type="button" onClick={() => void mudarIdeais([{ l, ideal: sug }])} className="btn-mini mt-1 w-full" title={`Ideal pro que se gasta em ${fmt(semanas)} semana${semanas === 1 ? "" : "s"}`}>
-                                  Subir pra {fmt(sug)}
-                                </button>
-                              </span>
-                            );
-                          })()}
-                        </td>
-                        <td className="px-4 py-2 text-right font-medium text-texto-suave">
-                          {(() => {
-                            const sug = sugestaoDe(l);
-                            return <>
-                              {sug > 0 ? fmt(sug) : "—"}
-                              {l.fardo > 1 && sug > 0 && (
-                                <span className="ml-1 block text-mini font-normal text-texto-fraco">
-                                  {sug / l.fardo} fardo{sug / l.fardo === 1 ? "" : "s"} de {l.fardo}
-                                </span>
-                              )}
-                            </>;
-                          })()}
-                        </td>
-                        <td className="px-4 py-2 text-right">
-                          <input
-                            name={`qtd_${l.id}`}
-                            inputMode="decimal"
-                            disabled={fechada}
-                            defaultValue={l.qtd ? l.qtd : ""}
-                            className={`${numInput} font-semibold text-orange-600`}
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </form>
+      {!fechada && (
+        <p role="status" className={`mt-3 px-1 text-sm ${estado === "erro" ? "font-semibold text-urgente-texto" : "text-texto-suave"}`}>
+          {estado === "erro" ? <>Não salvou. Confira a internet. <button type="button" onClick={() => void salvarJa()} className="btn-mini ml-2">Tentar de novo</button></> : estado === "salvando" ? "Salvando…" : estado === "salvo" ? "Salvo." : "Salva sozinho enquanto você digita."}
+        </p>
+      )}
+      {prazo && <JanelaPrazo cotacao={cotacao} padraoHoras={padraoHoras} onFechar={() => setPrazo(false)} />}
     </div>
+  );
+}
+
+function Linha({ l, temContagem, fechada, ideal, sugestao, sugerido, qtd, ruim, aoDigitar, aoMudarIdeal }: {
+  l: LinhaProduto; temContagem: boolean; fechada: boolean; ideal: number; sugestao: number; sugerido: number | null; qtd: string; ruim: boolean;
+  aoDigitar: (t: string) => void; aoMudarIdeal: (n: number) => Promise<boolean>;
+}) {
+  const gasta = l.consumoSemana != null && l.consumoSemana >= 0.05 ? l.consumoSemana : null;
+  const contado = !temContagem ? null : l.precisaComprar === true ? "precisa" : l.precisaComprar === false ? "tem" : num(l.contado);
+  const emNumero = contado !== null && l.precisaComprar === undefined;
+  const dura = gasta && emNumero ? (l.contado > 0 ? `dá ${numConsumo(l.contado / gasta)} sem.` : "acabou") : null;
+  const fardos = l.fardo > 1 && sugestao > 0 ? `${num(sugestao / l.fardo)} fardo${sugestao / l.fardo === 1 ? "" : "s"} de ${l.fardo}` : null;
+  const resumo = [contado && (emNumero ? `Tem ${contado} ${l.unidade}` : contado === "tem" ? "Tem" : "Precisa"), gasta && `gasta ${numConsumo(gasta)} por semana`, sugestao > 0 && `sugestão ${num(sugestao)}`].filter(Boolean).join(", ");
+  return (
+    <li className={`${GRADE} min-h-[60px] border-t border-borda px-5 py-2 max-sm:px-3.5`}>
+      <span className="min-w-0 max-@[820px]:col-span-3">
+        <span className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{l.nome}</span>
+        {sugerido != null && (
+          <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="text-[13.5px] font-semibold text-urgente-texto">{ideal > 0 && gasta ? `O ideal só dura ${numConsumo(ideal / gasta)} semana${ideal / gasta >= 1.95 ? "s" : ""}` : "Sem estoque ideal"}</span>
+            <BotaoAcao aoClicar={async () => { await aoMudarIdeal(sugerido); }} className="btn-mini">{ideal > 0 ? "Subir" : "Pôr"} para {num(sugerido)}</BotaoAcao>
+          </span>
+        )}
+      </span>
+      <span className="text-[13.5px] text-texto-suave @[820px]:hidden">{resumo || l.unidade}{dura && dura === "acabou" && <b className="block text-urgente-texto">Acabou</b>}</span>
+      <Valor v={contado ?? "–"} s={emNumero ? l.unidade : ""} cor={contado === "precisa" ? "text-urgente-texto" : contado === "tem" ? "text-ok-texto" : ""} />
+      <Valor v={gasta ? numConsumo(gasta) : "–"} s={gasta ? dura ?? l.unidade : ""} corS={dura === "acabou" ? "font-semibold text-urgente-texto" : ""} />
+      <CampoIdeal key={ideal} valor={ideal} rotulo={`Estoque ideal de ${l.nome}`} aoSalvar={aoMudarIdeal} />
+      <Valor v={sugestao > 0 ? num(sugestao) : "–"} s={fardos ?? (sugestao > 0 ? l.unidade : "")} />
+      <label className="block"><span className="mb-0.5 block text-right text-[12.5px] text-texto-suave @[820px]:hidden">A cotar</span>
+        <input value={qtd} onChange={(e) => aoDigitar(e.target.value)} onFocus={(e) => e.target.select()} inputMode="decimal" disabled={fechada} aria-label={`Quantidade a cotar de ${l.nome}`} aria-invalid={ruim || undefined}
+          className={`campo w-full text-right font-numero font-semibold disabled:opacity-60 ${ruim ? "!border-urgente-texto" : ""} ${qtd.trim() ? "!bg-destaque" : ""}`} />
+      </label>
+      {ruim && <span role="alert" className="col-span-full text-right text-[13.5px] font-semibold text-urgente-texto">Digite só o número. Assim não salva.</span>}
+    </li>
+  );
+}
+
+const Valor = ({ v, s, cor = "", corS = "" }: { v: string; s: string; cor?: string; corS?: string }) => (
+  <span className="hidden text-right @[820px]:block"><b className={`block font-numero text-base font-semibold ${cor || "text-texto"}`}>{v}</b>{s && <span className={`block text-[13.5px] ${corS || "text-texto-suave"}`}>{s}</span>}</span>
+);
+
+/** Estoque ideal do produto: grava no cadastro ao sair do campo ou no Enter. */
+function CampoIdeal({ valor, rotulo, aoSalvar }: { valor: number; rotulo: string; aoSalvar: (n: number) => Promise<boolean> }) {
+  const [t, setT] = useState(texto(valor)), [espera, setEspera] = useState(false);
+  async function sair() {
+    const n = ler(t);
+    if (n === null || n === valor) return setT(texto(valor));
+    setEspera(true);
+    if (!(await aoSalvar(n))) setT(texto(valor));
+    setEspera(false);
+  }
+  return (
+    <label className="block"><span className="mb-0.5 block text-right text-[12.5px] text-texto-suave @[820px]:hidden">Ideal</span>
+      <input value={t} readOnly={espera} onChange={(e) => setT(e.target.value)} onBlur={() => void sair()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} onFocus={(e) => e.target.select()} inputMode="decimal" placeholder="–" aria-label={rotulo} title="Muda o cadastro do produto" className="campo w-full text-right font-numero font-semibold" />
+    </label>
   );
 }
