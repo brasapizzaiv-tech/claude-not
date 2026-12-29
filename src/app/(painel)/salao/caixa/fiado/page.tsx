@@ -1,51 +1,33 @@
-import { Icone } from "@/components/icone";
 import { createClient } from "@/lib/supabase/server";
 import { buscarTodasOuErro } from "@/lib/supabase/todas";
 import { listarFormas } from "@/lib/formas-pagamento-server";
+import { diaCurto, diaSP, telefoneBR } from "@/lib/caixa-historico";
 import { FiadoClient, type ClienteFiado } from "./fiado-client";
 
 export const metadata = { title: "Fiado de clientes · Caixa" };
 
+type Pessoa = { nome: string; telefone: string | null };
+type Linha = { id: string; cliente_id: string; tipo: "debito" | "pagamento"; valor: number; descricao: string | null; forma_pagamento: string | null; criado_em: string; clientes: Pessoa | Pessoa[] | null };
+
+// Contas recebidas como "Saldo cliente" no caixa. O saldo soma TUDO, então busca em
+// páginas (o banco corta em 1000 linhas).
 export default async function FiadoPage() {
-  const supabase = await createClient();
-  // COD-006: o banco corta em 1000 linhas; o saldo soma TUDO, então busca em páginas.
-  const rows = await buscarTodasOuErro<unknown>((de, ate) =>
-    supabase
-      .from("cliente_fiado")
-      .select("id, cliente_id, tipo, valor, descricao, forma_pagamento, criado_em, clientes(nome, telefone)")
-      .order("criado_em", { ascending: false })
-      .order("id")
-      .range(de, ate),
-  );
-
-  type Row = { id: string; cliente_id: string; tipo: string; valor: number; descricao: string | null; forma_pagamento: string | null; criado_em: string; clientes: { nome: string; telefone: string | null } | { nome: string; telefone: string | null }[] | null };
+  const db = await createClient();
+  const [linhas, formas] = await Promise.all([
+    buscarTodasOuErro<Linha>((a, b) => db.from("cliente_fiado").select("id, cliente_id, tipo, valor, descricao, forma_pagamento, criado_em, clientes(nome, telefone)").order("criado_em", { ascending: false }).order("id").range(a, b)),
+    listarFormas("fiado"),
+  ]);
   const porCliente = new Map<string, ClienteFiado>();
-  for (const r of ((rows as unknown as Row[]) ?? [])) {
-    const cli = Array.isArray(r.clientes) ? r.clientes[0] : r.clientes;
-    const c = porCliente.get(r.cliente_id) ?? { id: r.cliente_id, nome: cli?.nome ?? "Cliente", telefone: cli?.telefone ?? null, saldo: 0, lancamentos: [] };
-    const v = Number(r.valor);
-    c.saldo = Math.round((c.saldo + (r.tipo === "debito" ? v : -v)) * 100) / 100;
-    c.lancamentos.push({
-      id: r.id,
-      tipo: r.tipo as "debito" | "pagamento",
-      valor: v,
-      descricao: r.descricao,
-      forma: r.forma_pagamento,
-      quando: new Date(r.criado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
-    });
-    porCliente.set(r.cliente_id, c);
+  for (const l of linhas) {
+    const p = Array.isArray(l.clientes) ? l.clientes[0] : l.clientes;
+    const c = porCliente.get(l.cliente_id) ?? { id: l.cliente_id, nome: p?.nome ?? "Cliente", telefone: telefoneBR(p?.telefone), saldo: 0, ultima: null, historico: [] };
+    const valor = Number(l.valor), dia = diaSP(l.criado_em), debito = l.tipo === "debito";
+    c.saldo = Math.round((c.saldo + (debito ? valor : -valor)) * 100) / 100;
+    // Vem da mais nova para a mais velha: a primeira compra que aparece é a última feita.
+    if (debito) c.ultima ??= diaCurto(dia);
+    c.historico.push({ id: l.id, debito, valor, texto: `${diaCurto(dia)}, ${l.descricao ?? (debito ? "Venda fiada" : "Pagamento")}${l.forma_pagamento ? ` (${l.forma_pagamento})` : ""}` });
+    porCliente.set(l.cliente_id, c);
   }
-  const clientes = [...porCliente.values()].sort((a, b) => b.saldo - a.saldo || a.nome.localeCompare(b.nome));
-  const totalAberto = clientes.reduce((s, c) => s + Math.max(0, c.saldo), 0);
-
-  return (
-    <div className="pagina">
-      <h1 className="titulo-pagina"><Icone nome="equipe" tamanho={20} className="mr-2" /> Fiado de clientes</h1>
-      <p className="mb-4 mt-1 text-sm text-texto-suave">
-        Contas recebidas como &quot;Saldo cliente&quot; no caixa. Quando o cliente pagar, clique em Receber: entra no caixa do dia com a forma usada.
-        Em aberto: <b className="text-texto">{totalAberto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</b>
-      </p>
-      <FiadoClient clientes={clientes} formas={(await listarFormas("fiado")).map((f) => f.nome)} />
-    </div>
-  );
+  const clientes = [...porCliente.values()].sort((a, b) => b.saldo - a.saldo || a.nome.localeCompare(b.nome, "pt-BR"));
+  return <FiadoClient clientes={clientes} formas={formas.map((f) => f.nome)} />;
 }
