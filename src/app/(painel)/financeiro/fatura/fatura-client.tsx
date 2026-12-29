@@ -114,8 +114,8 @@ export function FaturaClient({ categorias, bancos, transacoes }: { categorias: C
             })}
           </ul>
         </section>
-        <div className="flex flex-col gap-4 max-[1199px]:order-first">
-          <Foco nome="Total da fatura" valor={comSinal(total)} sobre={<>{compras.length} {compras.length === 1 ? "compra" : "compras"}. {dif == null ? "O arquivo não traz o total para comparar." : Math.abs(dif) < 0.01 ? "Bate com o total impresso." : `A fatura diz ${moedaBR(lida.total!)}: diferença de ${moedaBR(Math.abs(dif))}.`}{lida.ignoradas > 0 && ` ${lida.ignoradas === 1 ? "1 linha não foi entendida" : `${lida.ignoradas} linhas não foram entendidas`}.`}</>}>
+        <div className="flex flex-col gap-4 max-[1199px]:contents">
+          <Foco className="max-[1199px]:order-first" nome="Total da fatura" valor={comSinal(total)} sobre={<>{compras.length} {compras.length === 1 ? "compra" : "compras"}. {dif == null ? "O arquivo não traz o total para comparar." : Math.abs(dif) < 0.01 ? "Bate com o total impresso." : `A fatura diz ${moedaBR(lida.total!)}: diferença de ${moedaBR(Math.abs(dif))}.`}{lida.ignoradas > 0 && ` ${lida.ignoradas === 1 ? "1 linha não foi entendida" : `${lida.ignoradas} linhas não foram entendidas`}.`}</>}>
             {trava ? <button type="button" disabled className="btn-foco opacity-60">{trava}</button> : <BotaoAcao aoClicar={lancar} className="btn-foco">{compras.length === 1 ? "Lançar a compra" : `Lançar as ${compras.length} compras`}</BotaoAcao>}
           </Foco>
           <Cartao titulo="Pagamento">
