@@ -1,637 +1,266 @@
 "use client";
-import { Icone } from "@/components/icone";
-import { dinheiroOuZero } from "@/lib/dinheiro";
-import { avisar, confirmar } from "@/components/dialogo";
 
-import { Fragment, useState, useTransition } from "react";
+// Conciliação (dez/2026): o que passou no banco de um lado, o que está lançado do
+// outro, na mesma linha. Tocar na linha abre o painel com as outras saídas.
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { dataBR } from "@/lib/format";
 import { Combobox } from "@/components/combobox";
+import { avisar, confirmar } from "@/components/dialogo";
+import { Foco } from "@/components/financeiro-pecas";
+import { Icone } from "@/components/icone";
+import { PainelAoLado } from "@/components/painel-ao-lado";
+import { Bloco, CabecaPainel, Escolha, linhaDaLista, NOME_DA_LINHA, usePainelAberto } from "@/components/painel-pecas";
+import { Campo, Filtro, Filtros } from "@/components/pecas";
+import { dinheiroOuZero, lerDinheiro } from "@/lib/dinheiro";
+import { comSinal, mesCurto } from "@/lib/financeiro-tela";
+import { dataBR, moedaBR } from "@/lib/format";
 import {
-  conciliar,
-  conciliarVarias,
-  desconciliar,
-  lancamentoGeradoDoExtrato,
-  gerarLancamentoDaTransacao,
-  gerarVariasDaCategoria,
-  lancarNotaEConciliar,
-  excluirTransacao,
+  conciliar, conciliarVarias, desconciliar, excluirTransacao, gerarLancamentoDaTransacao,
+  gerarVariasDaCategoria, lancamentoGeradoDoExtrato, lancarNotaEConciliar,
 } from "./actions";
 
-const moeda = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
-// "2026-08-14..." → "2026-08" (o mês da transação, sem passar por fuso).
-const mesDe = (iso: string) => String(iso).slice(0, 7);
-const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-const nomeMes = (m: string) => {
-  const [ano, mes] = m.split("-");
-  return `${MESES[Number(mes) - 1] ?? mes}/${String(ano).slice(2)}`;
-};
-// Até 10 dias de diferença a sugestão é confiável; acima disso é chute por
-// valor (fornecedor com boleto fixo todo mês) e precisa de conferência.
-const DIAS_CONFIAVEL = 10;
-const sugestaoForte = (t: { sugestaoId: string | null; sugestaoDias: number | null }) =>
-  !!t.sugestaoId && (t.sugestaoDias ?? 999) <= DIAS_CONFIAVEL;
-
-const semAcento = (t: string) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-
 type TransRow = {
-  id: string;
-  data: string;
-  valor: number;
-  descricao: string | null;
-  banco: string | null;
-  lancamento_id: string | null;
-  lancamentoLabel: string | null;
-  sugestaoId: string | null;
-  sugestaoLabel: string | null;
-  sugestaoDias: number | null; // distância em dias entre a conta e o extrato
-  notaSugeridaId: string | null;
-  notaSugeridaLabel: string | null;
+  id: string; data: string; valor: number; descricao: string | null; banco: string | null;
+  lancamento_id: string | null; lancamento: string | null;
+  sugestaoId: string | null; sugestao: { nome: string; sobre: string } | null;
+  /** Distância em dias entre a conta e o extrato. */
+  sugestaoDias: number | null;
+  notaSugeridaId: string | null; notaSugerida: string | null;
   /** Como a mesma transação foi lançada das outras vezes (Tarifa Pix → Tarifas). */
   aprendida: { categoriaId: string; nome: string; vezes: number; direto: boolean } | null;
 };
 type Cat = { id: string; nome: string; tipo: string; grupo: string };
 type LancOpt = { id: string; label: string; tipo: string };
+type Parte = { uid: number; categoriaId: string; valor: string; descricao: string };
+type Rodar = (id: string, fn: () => Promise<unknown>) => void;
+type Ver = "falta" | "feitos" | "tudo";
 
-export function BancoTabela({
-  transacoes,
-  categorias,
-  lancamentos,
-  meses,
-  mes,
-}: {
-  transacoes: TransRow[];
-  categorias: Cat[];
-  lancamentos: LancOpt[];
-  /** Meses que têm extrato (AAAA-MM, do mais novo pro mais velho). */
-  meses: string[];
+// Até 10 dias de diferença a sugestão é confiável; acima disso é chute por
+// valor (fornecedor com boleto fixo todo mês) e precisa de conferência.
+const DIAS_CONFIAVEL = 10;
+const forte = (t: TransRow) => !!t.sugestaoId && (t.sugestaoDias ?? 999) <= DIAS_CONFIAVEL;
+/** Dá para conciliar sem olhar: par próximo ou categoria de sempre. */
+const certa = (t: TransRow) => !t.lancamento_id && (forte(t) || !!t.aprendida?.direto);
+const semAcento = (t: string) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const GRADE = "grid items-center gap-x-4 gap-y-2 grid-cols-[minmax(0,1fr)_auto] @[860px]:grid-cols-[28px_minmax(0,1.1fr)_126px_minmax(0,1fr)_auto]";
+
+export function BancoTabela({ transacoes, categorias, lancamentos, meses, faltam, mes, hoje }: {
+  transacoes: TransRow[]; categorias: Cat[]; lancamentos: LancOpt[];
+  /** Meses que têm extrato (AAAA-MM, do mais novo pro mais velho) e quantos faltam em cada um. */
+  meses: string[]; faltam: Record<string, number>;
   /** Mês na tela (vem do endereço ?mes=; o servidor só manda as dele). */
-  mes: string;
+  mes: string; hoje: string;
 }) {
   const router = useRouter();
-  const [proc, start] = useTransition();
-  const [filtro, setFiltro] = useState("Todos");
-  // Extrato inteiro numa tela só não dá pra trabalhar: abre no mês mais recente
-  // e mostra só o que ainda falta conciliar (é o que o dia a dia pede).
-  // O mês mora no endereço: trocar busca só as transações dele no servidor.
-  const setMes = (m: string) => router.push(`/financeiro/banco?mes=${m}`);
-  const [soFalta, setSoFalta] = useState(true);
-  const [busca, setBusca] = useState("");
-  const [painel, setPainel] = useState<string | null>(null);
-  const [catSel, setCatSel] = useState("");
-  const [obs, setObs] = useState("");
-  const [lancSel, setLancSel] = useState("");
-  // Rateio: um pagamento só (fatura do cartão, compra no atacado) dividido em
-  // várias categorias. Vazio = lançamento único, como antes.
-  const [partes, setPartes] = useState<{ uid: string; categoriaId: string; valor: string; descricao: string }[]>([]);
-  const novaParte = () =>
-    setPartes((l) => [...l, { uid: Math.random().toString(36).slice(2, 9), categoriaId: "", valor: "", descricao: "" }]);
-  const mudarParte = (uid: string, campo: "categoriaId" | "valor" | "descricao", v: string) =>
-    setPartes((l) => l.map((x) => (x.uid === uid ? { ...x, [campo]: v } : x)));
-  const tirarParte = (uid: string) => setPartes((l) => l.filter((x) => x.uid !== uid));
+  const [banco, setBanco] = useState("Todos"), [ver, setVer] = useState<Ver>("falta"), [busca, setBusca] = useState("");
   const [sel, setSel] = useState<Set<string>>(new Set());
-  // Linhas que estão sendo gravadas agora (03/12/2026): a tela não trava mais
-  // inteira esperando — só a linha mostra "Gravando..." e o resto segue livre.
+  // Linhas que estão sendo gravadas agora: só elas esperam, o resto segue livre.
   const [gravando, setGravando] = useState<Set<string>>(new Set());
-  const marcar = (ids: string[], sim: boolean) =>
-    setGravando((g) => {
-      const n = new Set(g);
-      ids.forEach((id) => (sim ? n.add(id) : n.delete(id)));
-      return n;
-    });
+  const { aberto, abrir, setSujo } = usePainelAberto("o lançamento");
+  const marcar = (ids: string[], sim: boolean) => setGravando((g) => { const n = new Set(g); ids.forEach((id) => (sim ? n.add(id) : n.delete(id))); return n; });
+  const irPara = (m: string) => router.push(`/financeiro/banco?mes=${m}`);
 
-  const bancos = [...new Set(transacoes.map((t) => t.banco || "Sem banco"))].sort();
+  const bancos = useMemo(() => [...new Set(transacoes.map((t) => t.banco || "Sem banco"))].sort(), [transacoes]);
+  const doBanco = transacoes.filter((t) => banco === "Todos" || (t.banco || "Sem banco") === banco);
+  const falta = doBanco.filter((t) => !t.lancamento_id).length;
   const q = semAcento(busca.trim());
-  // Do mês (e do banco) escolhido: é sobre isso que os contadores falam.
-  const doMes = transacoes.filter(
-    (t) => (filtro === "Todos" || (t.banco || "Sem banco") === filtro) && (mes === "todos" || mesDe(t.data) === mes),
-  );
-  const aConciliar = doMes.filter((t) => !t.lancamento_id).length;
-  const conciliadas = doMes.length - aConciliar;
-  // O que aparece na tabela (ainda passa por "só falta" e pela busca).
-  const lista = doMes.filter((t) => {
-    if (soFalta && t.lancamento_id) return false;
+  const lista = doBanco.filter((t) => {
+    if (ver !== "tudo" && !!t.lancamento_id === (ver === "falta")) return false;
     if (!q) return true;
-    const alvo = semAcento(`${t.descricao ?? ""} ${t.lancamentoLabel ?? ""} ${t.sugestaoLabel ?? ""}`);
-    return alvo.includes(q) || String(Math.abs(t.valor).toFixed(2)).includes(q.replace(",", "."));
+    return semAcento(`${t.descricao ?? ""} ${t.lancamento ?? ""} ${t.sugestao?.nome ?? ""} ${t.sugestao?.sobre ?? ""} ${t.notaSugerida ?? ""}`).includes(q) || Math.abs(t.valor).toFixed(2).includes(q.replace(",", "."));
   });
+  // "Marcar as certas" só pega as confiáveis da lista na tela; as da busca ou do banco que saíram não vão junto.
+  const certas = lista.filter((t) => certa(t) && !gravando.has(t.id));
+  const marcadas = certas.filter((t) => sel.has(t.id)), todas = certas.length > 0 && marcadas.length === certas.length;
+  const certasNoMes = doBanco.filter(certa).length;
+  const linha = transacoes.find((t) => t.id === aberto) ?? null;
 
-  // Seleção múltipla: só transações não conciliadas que têm sugestão.
-  // "Conciliar todas" só pega as sugestões confiáveis — e as que a tela
-  // aprendeu (sempre lançadas na mesma categoria).
-  const aprendidaDireta = (t: TransRow) => !t.lancamento_id && !!t.aprendida?.direto;
-  const selecionaveis = lista.filter((t) => !t.lancamento_id && (sugestaoForte(t) || aprendidaDireta(t)));
-  const todosSel =
-    selecionaveis.length > 0 && selecionaveis.every((t) => sel.has(t.id));
-  function toggleSel(id: string) {
-    setSel((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  }
-  function toggleTodos() {
-    setSel((s) => {
-      const n = new Set(s);
-      if (todosSel) selecionaveis.forEach((t) => n.delete(t.id));
-      else selecionaveis.forEach((t) => n.add(t.id));
-      return n;
-    });
-  }
-  function conciliarSelecionadas() {
-    const marcadas = selecionaveis.filter((t) => sel.has(t.id));
-    const pares = marcadas
-      .filter((t) => sugestaoForte(t))
-      .map((t) => ({ transacaoId: t.id, lancamentoId: t.sugestaoId! }));
-    const novas = marcadas
-      .filter((t) => !sugestaoForte(t) && aprendidaDireta(t))
-      .map((t) => ({ transacaoId: t.id, categoriaId: t.aprendida!.categoriaId }));
-    if (pares.length === 0 && novas.length === 0) return;
+  function conciliarMarcadas() {
+    const pares = marcadas.filter(forte).map((t) => ({ transacaoId: t.id, lancamentoId: t.sugestaoId! }));
+    const novas = marcadas.filter((t) => !forte(t)).map((t) => ({ transacaoId: t.id, categoriaId: t.aprendida!.categoriaId }));
+    if (!pares.length && !novas.length) return;
     const ids = marcadas.map((t) => t.id);
     setSel(new Set());
     marcar(ids, true);
-    // Em segundo plano: dá pra seguir trabalhando nas outras linhas. A ação já
-    // devolve a tela atualizada (revalidatePath) — sem router.refresh, que
-    // recarregava tudo uma segunda vez.
-    start(async () => {
+    // Em segundo plano: dá pra seguir nas outras linhas. A ação já devolve a tela atualizada.
+    void (async () => {
       const erros: string[] = [];
       try {
         if (pares.length) { const r = await conciliarVarias(pares); if (r.erro) erros.push(r.erro); }
         if (novas.length) { const r = await gerarVariasDaCategoria(novas); if (r.erro) erros.push(r.erro); }
-      } catch {
-        erros.push("Não consegui gravar. Confira a internet e tente de novo.");
-      }
+      } catch { erros.push("Não consegui gravar. Confira a internet e tente de novo."); router.refresh(); }
       marcar(ids, false);
       if (erros.length) void avisar(erros.join(" "));
-    });
+    })();
   }
-
-  function abrir(t: TransRow) {
-    setPartes([]);
-    setPainel(painel === t.id ? null : t.id);
-    // Já vem com a categoria de sempre escolhida (dá pra trocar).
-    setCatSel(t.aprendida?.categoriaId ?? "");
-    setObs("");
-    setLancSel("");
-  }
-  // Grava UMA linha em segundo plano. Fecha o painel dela na hora (antes
-  // fechava no fim — e fechava o painel que a pessoa já tinha aberto em outra
-  // linha enquanto esperava). A ação devolve a tela atualizada sozinha.
-  function run(id: string, fn: () => Promise<unknown>) {
+  /** Grava UMA linha em segundo plano e fecha o painel dela na hora. */
+  const rodar: Rodar = (id, fn) => {
     if (gravando.has(id)) return;
-    setPainel((p) => (p === id ? null : p));
+    if (aberto === id) { setSujo(false); void abrir(null); }
     marcar([id], true);
     void (async () => {
       let erro: string | undefined;
       try {
         const r = await fn();
-        // O servidor recusou (já conciliada, erro do banco): mostra o porquê.
-        erro = r && typeof r === "object" && "erro" in r ? (r as { erro?: string }).erro : undefined;
-      } catch {
-        erro = "Não consegui gravar. Confira a internet e tente de novo.";
-        router.refresh();
-      }
+        if (r && typeof r === "object") { const x = r as { ok?: boolean; erro?: string }; erro = x.erro ?? (x.ok === false ? "Não consegui gravar. Atualize a tela e confira." : undefined); }
+      } catch { erro = "Não consegui gravar. Confira a internet e tente de novo."; router.refresh(); }
       marcar([id], false);
       if (erro) void avisar(erro);
     })();
-  }
+  };
+
+  const mesesNaFaixa = meses.slice(0, 4);
+  if (mes !== "todos" && !mesesNaFaixa.includes(mes)) mesesNaFaixa.push(mes);
+  const antigos = meses.filter((m) => !mesesNaFaixa.includes(m));
 
   return (
-    <div>
-      {/* Mês do extrato (o padrão é o mais recente — a tela não abre com tudo) */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-texto-fraco">Mês</span>
-        {meses.map((m) => (
-          <button
-            key={m}
-            onClick={() => { setMes(m); setSel(new Set()); }}
-            className={`rounded-controle px-3 py-1.5 text-sm font-medium capitalize transition ${
-              mes === m
-                ? "bg-orange-500 text-marca-sobre-primaria"
-                : "border border-borda-forte text-texto-suave hover:bg-superficie-suave   "
-            }`}
-          >
-            {nomeMes(m)}
-          </button>
-        ))}
-        <button
-          onClick={() => { setMes("todos"); setSel(new Set()); }}
-          className={`rounded-controle px-3 py-1.5 text-sm font-medium transition ${
-            mes === "todos"
-              ? "bg-orange-500 text-marca-sobre-primaria"
-              : "border border-borda-forte text-texto-suave hover:bg-superficie-suave   "
-          }`}
-        >
-          Todos
-        </button>
+    <>
+      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2.5">
+        <Filtros rotulo="Mês">
+          {mesesNaFaixa.map((m) => <Filtro key={m} ativo={mes === m} contador={faltam[m]} href={`/financeiro/banco?mes=${m}`}><span className="first-letter:uppercase">{mesCurto(m, hoje)}</span></Filtro>)}
+          <Filtro ativo={mes === "todos"} href="/financeiro/banco?mes=todos">Todos</Filtro>
+        </Filtros>
+        {antigos.length > 0 && <select aria-label="Outros meses" value="" onChange={(e) => irPara(e.target.value)} className="campo"><option value="">Outros meses</option>{antigos.map((m) => <option key={m} value={m}>{mesCurto(m, hoje)}{faltam[m] ? `, faltam ${faltam[m]}` : ""}</option>)}</select>}
+        {bancos.length > 1 && <div role="group" aria-label="Banco" className="flex flex-wrap gap-2">{["Todos", ...bancos].map((b) => <Escolha key={b} ligado={banco === b} aoTocar={() => setBanco(b)}>{b === "Todos" ? "Todos os bancos" : b}</Escolha>)}</div>}
       </div>
+      <Filtros rotulo="Situação" className="mb-4">
+        <Filtro ativo={ver === "falta"} contador={falta} aoClicar={() => setVer("falta")}>Falta conciliar</Filtro>
+        <Filtro ativo={ver === "feitos"} contador={doBanco.length - falta} aoClicar={() => setVer("feitos")}>Conciliados</Filtro>
+        <Filtro ativo={ver === "tudo"} aoClicar={() => setVer("tudo")}>Tudo</Filtro>
+      </Filtros>
 
-      {/* Busca + "só o que falta" */}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input aria-label="Buscar descrição ou valor"
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          placeholder="Buscar descrição ou valor…"
-          className="w-64 rounded-controle border border-borda-forte bg-painel-cartao px-3 py-1.5 text-sm text-texto focus:border-orange-500"
-        />
-        <label className="flex items-center gap-1.5 text-sm text-texto-suave">
-          <input type="checkbox" checked={soFalta} onChange={(e) => { setSoFalta(e.target.checked); setSel(new Set()); }} />
-          só o que falta conciliar
-        </label>
-        <span className="text-xs text-texto-fraco">{lista.length} na tela</span>
-      </div>
-
-      {/* Filtro por banco */}
-      {bancos.length > 1 && (
-        <div className="mb-4 flex flex-wrap gap-2">
-          {["Todos", ...bancos].map((b) => (
-            <button
-              key={b}
-              onClick={() => setFiltro(b)}
-              aria-pressed={filtro === b} className="filtro"
-            >
-              {b}
-            </button>
-          ))}
+      <div className="grid items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_372px]">
+        <section aria-label="Movimentos do banco" className="cartao @container overflow-hidden">
+          <div className="flex flex-wrap items-center gap-3 p-4 pb-3">
+            <input type="search" aria-label="Buscar descrição ou valor" placeholder="Descrição ou valor" value={busca} onChange={(e) => setBusca(e.target.value)} className="campo min-w-0 flex-1 basis-48" />
+            {certas.length > 0 && <button type="button" onClick={() => setSel(todas ? new Set() : new Set(certas.map((t) => t.id)))} className="btn-mini">{todas ? "Desmarcar todas" : certas.length === 1 ? "Marcar a certa" : `Marcar as ${certas.length} certas`}</button>}
+          </div>
+          <div aria-hidden className={`${GRADE} rotulo hidden px-4 pb-2.5 @[860px]:grid`}><span /><span>No banco</span><span className="text-right">Valor</span><span>No sistema</span><span /></div>
+          {lista.length === 0 && <p className="border-t border-borda px-5 py-10 text-center text-texto-suave">{q ? "Nada com esse texto ou valor." : ver === "falta" ? "Tudo conciliado aqui." : "Nenhum movimento."}</p>}
+          <ul>
+            {lista.map((t) => <Linha key={t.id} t={t} aberta={aberto === t.id} ocupada={gravando.has(t.id)} marcada={sel.has(t.id)} aoMarcar={() => setSel((s) => { const n = new Set(s); if (!n.delete(t.id)) n.add(t.id); return n; })} aoAbrir={() => abrir(aberto === t.id ? null : t.id)} rodar={rodar} />)}
+          </ul>
+        </section>
+        <div className="flex flex-col gap-4 max-[1199px]:order-first min-[1200px]:sticky min-[1200px]:top-4">
+          <Foco nome={mes === "todos" ? "Falta conciliar" : `Falta conciliar em ${mesCurto(mes, hoje)}`} valor={falta || "Nada"} sobre={`De ${doBanco.length} ${doBanco.length === 1 ? "movimento" : "movimentos"}.${certasNoMes ? ` O sistema já achou o par certo de ${certasNoMes}.` : ""}`}>
+            {marcadas.length > 0 && <button type="button" onClick={conciliarMarcadas} className="btn-foco">{marcadas.length === 1 ? "Conciliar a marcada" : `Conciliar as ${marcadas.length} marcadas`}</button>}
+          </Foco>
+          {linha && <Painel key={linha.id} t={linha} categorias={categorias} lancamentos={lancamentos} ocupada={gravando.has(linha.id)} aoMudar={() => setSujo(true)} aoFechar={() => abrir(null)} rodar={rodar} />}
         </div>
+      </div>
+    </>
+  );
+}
+
+async function desfazer(t: TransRow, rodar: Rodar) {
+  // Lançamento criado a partir deste extrato: pergunta se apaga junto (senão
+  // fica órfão e gerar de novo duplica, FIN-03).
+  let g: Awaited<ReturnType<typeof lancamentoGeradoDoExtrato>>;
+  try { g = await lancamentoGeradoDoExtrato(t.id); } catch { void avisar("Não consegui conferir o lançamento.", "Confira a internet e tente de novo."); return; }
+  if (g.gerado) {
+    if (await confirmar("Desfazer a conciliação e excluir o lançamento?", {
+      detalhe: `"${g.descricao.slice(0, 80)}" foi criado a partir deste extrato. Se ele ficasse no financeiro, lançar de novo duplicaria. Voltar mantém tudo como está.`, perigo: true, okTexto: "Desfazer e excluir",
+    })) rodar(t.id, () => desconciliar(t.id, true));
+    return;
+  }
+  if (await confirmar("Desfazer a conciliação?", { detalhe: "O lançamento continua no financeiro.", okTexto: "Desfazer" })) rodar(t.id, () => desconciliar(t.id));
+}
+
+function Linha({ t, aberta, ocupada, marcada, aoMarcar, aoAbrir, rodar }: { t: TransRow; aberta: boolean; ocupada: boolean; marcada: boolean; aoMarcar: () => void; aoAbrir: () => void; rodar: Rodar }) {
+  const nome = t.descricao || "Sem descrição";
+  // O que o sistema achou, do mais certo para o menos certo.
+  const [titulo, sobre, atencao] = ocupada ? ["Gravando…", ""]
+    : t.lancamento_id ? [t.lancamento ?? "Lançamento", "Conciliado"]
+    : t.sugestao ? forte(t) ? [t.sugestao.nome, t.sugestao.sobre] : [t.sugestao.nome, `${t.sugestao.sobre}. ${t.sugestaoDias} dias de diferença: pode ser de outro mês`, true]
+    : t.notaSugerida ? [t.notaSugerida, "Nota esperando lançamento"]
+    : t.aprendida ? [t.aprendida.nome, `Lançado assim ${t.aprendida.vezes} vezes${t.aprendida.direto ? "" : ". É boleto: veja se não tem nota"}`]
+    : ["", ""];
+  const a = `, ${nome}, ${moedaBR(Math.abs(t.valor))}`;
+  const botao = ocupada ? null
+    : t.lancamento_id ? <button type="button" aria-label={`Desfazer${a}`} onClick={() => desfazer(t, rodar)} className="btn-mini">Desfazer</button>
+    : forte(t) ? <button type="button" aria-label={`Conciliar${a}`} onClick={() => rodar(t.id, () => conciliar(t.id, t.sugestaoId!))} className="btn-grafite">Conciliar</button>
+    : t.sugestaoId ? <button type="button" aria-label={`Conciliar assim mesmo${a}`} onClick={async () => { if (await confirmar(`Essa conta está a ${t.sugestaoDias} dias da data do extrato. Conciliar mesmo assim?`, { okTexto: "Conciliar" })) rodar(t.id, () => conciliar(t.id, t.sugestaoId!)); }} className="btn-mini">Conciliar assim mesmo</button>
+    : t.notaSugeridaId ? <button type="button" aria-label={`Lançar a nota e conciliar${a}`} onClick={() => rodar(t.id, () => lancarNotaEConciliar(t.id, t.notaSugeridaId!))} className="btn-grafite">Lançar a nota</button>
+    : t.aprendida?.direto ? <button type="button" aria-label={`Lançar em ${t.aprendida.nome}${a}`} onClick={() => rodar(t.id, () => gerarLancamentoDaTransacao(t.id, t.aprendida!.categoriaId))} className="btn-grafite">Lançar em {t.aprendida.nome.split(" / ")[0]}</button>
+    : <button type="button" aria-label={`Lançar${a}`} onClick={aoAbrir} className="btn-mini">Lançar</button>;
+  return (
+    <li aria-busy={ocupada || undefined} className={`relative ${GRADE} min-h-[62px] px-4 py-2.5 ${linhaDaLista(aberta)} ${ocupada ? "opacity-60" : ""}`}>
+      <span className="relative @max-[860px]:hidden">{certa(t) && !ocupada && <label className="-m-2 flex size-11 cursor-pointer items-center justify-center"><input type="checkbox" aria-label={`Marcar${a}`} checked={marcada} onChange={aoMarcar} className="size-5 accent-primaria" /></label>}</span>
+      <span className="min-w-0"><button type="button" aria-expanded={aberta} disabled={ocupada} onClick={aoAbrir} className={NOME_DA_LINHA}>{nome}</button><span className="block text-[13.5px] text-texto-suave">{dataBR(t.data)}{t.banco ? `, ${t.banco}` : ""}</span></span>
+      <b className={`whitespace-nowrap text-right font-numero text-[15.5px] font-semibold ${t.valor > 0 ? "text-ok-texto" : "text-texto"}`}>{comSinal(t.valor, true)}</b>
+      <span className="min-w-0 @max-[860px]:col-span-2">{titulo ? <><b className="block text-[15px] font-semibold text-texto [overflow-wrap:anywhere]">{titulo}</b><span className={`block text-[13.5px] [overflow-wrap:anywhere] ${atencao ? "font-semibold text-aviso-texto" : "text-texto-suave"}`}>{sobre}</span></> : <span className="text-[14.5px] text-texto-suave">Nada parecido lançado</span>}</span>
+      <span className="relative flex items-center gap-2 @[860px]:justify-end @max-[860px]:col-span-2">
+        {botao}
+        {certa(t) && !ocupada && <label className="ml-auto flex min-h-11 cursor-pointer items-center gap-2 text-[14.5px] text-texto-suave @[860px]:hidden"><input type="checkbox" aria-label={`Marcar${a}`} checked={marcada} onChange={aoMarcar} className="size-5 accent-primaria" />Marcar</label>}
+      </span>
+    </li>
+  );
+}
+
+function Painel({ t, categorias, lancamentos, ocupada, aoMudar, aoFechar, rodar }: { t: TransRow; categorias: Cat[]; lancamentos: LancOpt[]; ocupada: boolean; aoMudar: () => void; aoFechar: () => void; rodar: Rodar }) {
+  const entrada = t.valor > 0, total = Math.round(Math.abs(t.valor) * 100) / 100;
+  const [modo, setModo] = useState<"novo" | "existe">("novo");
+  const [cat, setCat] = useState(t.aprendida?.categoriaId ?? ""), [obs, setObs] = useState(""), [lanc, setLanc] = useState("");
+  // Um pagamento só (fatura do cartão, compra no atacado) dividido em várias categorias.
+  const [partes, setPartes] = useState<Parte[]>([]);
+  const mudou = <T,>(set: (v: T) => void) => (v: T) => { set(v); aoMudar(); };
+  const muda = (uid: number, p: Partial<Parte>) => { setPartes((l) => l.map((x) => (x.uid === uid ? { ...x, ...p } : x))); aoMudar(); };
+  const nova = (categoriaId = ""): Parte => ({ uid: Date.now() + Math.random(), categoriaId, valor: "", descricao: "" });
+  const cats = categorias.filter((c) => (c.tipo === "receita") === entrada).map((c) => ({ value: c.id, label: `${c.nome} (${c.grupo})` }));
+  const lancs = lancamentos.filter((l) => (l.tipo === "receita") === entrada).map((l) => ({ value: l.id, label: l.label }));
+  const falta = Math.round((total - partes.reduce((s, x) => s + dinheiroOuZero(x.valor), 0)) * 100) / 100;
+  const pronto = partes.length ? partes.every((x) => x.categoriaId && (lerDinheiro(x.valor) ?? 0) > 0) && Math.abs(falta) < 0.005 : !!cat;
+  const id = "titulo-movimento";
+
+  async function excluir() {
+    if (await confirmar("Excluir este movimento do extrato?", { detalhe: `${t.descricao || "Sem descrição"}, ${comSinal(t.valor)}, de ${dataBR(t.data)}. ${t.lancamento_id ? "O lançamento ligado a ele continua no financeiro. " : ""}Se importar o mesmo arquivo de novo, ele volta.`, perigo: true, okTexto: "Excluir" })) rodar(t.id, () => excluirTransacao(t.id));
+  }
+  const apagar = <button type="button" onClick={excluir} disabled={ocupada} className="btn-mini btn-perigo">Excluir do extrato</button>;
+
+  return (
+    <PainelAoLado rotuladoPor={id} aoFechar={aoFechar} solto>
+      <CabecaPainel id={id} titulo={t.descricao || "Sem descrição"} sobre={<>{dataBR(t.data)}{t.banco ? `, ${t.banco}` : ""} <b className={`block font-numero text-[22px] ${entrada ? "text-ok-texto" : "text-texto"}`}>{comSinal(t.valor, true)}</b></>} aoFechar={aoFechar} />
+      {t.lancamento_id ? (
+        <>
+          <Bloco titulo="Ligado a"><p className="text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{t.lancamento ?? "Lançamento"}</p></Bloco>
+          <Bloco className="flex flex-wrap items-center justify-between gap-3">{apagar}<button type="button" onClick={() => desfazer(t, rodar)} disabled={ocupada} className="btn-mini">Desfazer</button></Bloco>
+        </>
+      ) : (
+        <>
+          <Bloco className="space-y-3 max-[1199px]:min-h-0 max-[1199px]:flex-1 max-[1199px]:overflow-y-auto">
+            <div role="group" aria-label="O que fazer" className="flex flex-wrap gap-2"><Escolha ligado={modo === "novo"} aoTocar={() => setModo("novo")}>Lançar novo</Escolha><Escolha ligado={modo === "existe"} aoTocar={() => setModo("existe")}>Já está lançado</Escolha></div>
+            {modo === "existe" ? (
+              <div><label htmlFor="mov-lanc" className="mb-1 block text-[14px] text-texto-suave">Lançamento, por nome ou valor</label><Combobox id="mov-lanc" options={lancs} value={lanc} onChange={mudou(setLanc)} placeholder="Buscar lançamento" className="campo w-full" /></div>
+            ) : (
+              <>
+                {!partes.length && <div><label htmlFor="mov-cat" className="mb-1 block text-[14px] text-texto-suave">Categoria {entrada ? "da receita" : "da despesa"}</label><Combobox id="mov-cat" options={cats} value={cat} onChange={mudou(setCat)} placeholder="Buscar categoria" className="campo w-full" /></div>}
+                <Campo rotulo="Observação"><input value={obs} onChange={(e) => mudou(setObs)(e.target.value)} placeholder={t.descricao ?? "Se precisar"} className="campo w-full" /></Campo>
+                {partes.map((x, i) => (
+                  <fieldset key={x.uid} className="space-y-2 rounded-controle bg-superficie-suave p-3">
+                    <legend className="sr-only">Parte {i + 1}</legend>
+                    <Combobox options={cats} value={x.categoriaId} onChange={(v) => muda(x.uid, { categoriaId: v })} placeholder={`Categoria da parte ${i + 1}`} className="campo w-full" />
+                    <div className="flex items-center gap-2">
+                      <input aria-label={`O que é a parte ${i + 1}`} value={x.descricao} onChange={(e) => muda(x.uid, { descricao: e.target.value })} placeholder="O que é (opcional)" className="campo min-w-0 flex-1" />
+                      <input inputMode="decimal" aria-label={`Valor da parte ${i + 1}`} value={x.valor} onChange={(e) => muda(x.uid, { valor: e.target.value })} placeholder="0,00" className="campo w-24 text-right font-numero" />
+                      <button type="button" aria-label={`Tirar a parte ${i + 1}`} onClick={() => setPartes((l) => l.filter((y) => y.uid !== x.uid))} className="btn-icone"><Icone nome="fechar" tamanho={18} /></button>
+                    </div>
+                  </fieldset>
+                ))}
+                {partes.length > 0 && <p role="status" className={`text-[14.5px] font-semibold ${Math.abs(falta) < 0.005 ? "text-ok-texto" : "text-aviso-texto"}`}>{Math.abs(falta) < 0.005 ? "Fechou o valor" : falta > 0 ? `Falta ${moedaBR(falta)}` : `Passou ${moedaBR(-falta)}`}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => { aoMudar(); setPartes((l) => (l.length ? [...l, nova()] : [nova(cat), nova()])); }} className="btn-mini"><Icone nome="novo" tamanho={16} />{partes.length ? "Mais uma categoria" : "Dividir em mais categorias"}</button>
+                  {partes.length > 0 && <button type="button" onClick={() => setPartes([])} className="btn-mini">Não dividir</button>}
+                </div>
+              </>
+            )}
+          </Bloco>
+          <Bloco className="flex flex-wrap items-center justify-between gap-3">
+            {apagar}
+            {modo === "existe" ? <button type="button" disabled={ocupada || !lanc} onClick={() => rodar(t.id, () => conciliar(t.id, lanc))} className="btn-principal">Conciliar</button>
+              : <button type="button" disabled={ocupada || !pronto} onClick={() => rodar(t.id, () => gerarLancamentoDaTransacao(t.id, cat, obs, partes.length ? partes.map((x) => ({ categoriaId: x.categoriaId, valor: dinheiroOuZero(x.valor), descricao: x.descricao })) : undefined))} className="btn-principal">Lançar {moedaBR(total)}</button>}
+          </Bloco>
+        </>
       )}
-
-      {sel.size > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-cartao border border-ok-texto/40 bg-ok-fundo px-4 py-2.5">
-          <span className="text-sm font-medium text-texto-suave">
-            {sel.size} selecionada(s)
-          </span>
-          <button
-            onClick={conciliarSelecionadas}
-            disabled={proc}
-            className="btn-principal"
-          >
-            {proc ? "Conciliando..." : "Conciliar selecionadas"}
-          </button>
-          <button
-            onClick={() => setSel(new Set())}
-            className="btn-mini"
-          >
-            Limpar
-          </button>
-        </div>
-      )}
-
-      <div className="mb-6 grid grid-cols-2 gap-4">
-        <div className="cartao p-4">
-          <p className="text-xs text-texto-suave">Conciliadas</p>
-          <p className="mt-1 text-xl font-bold text-ok-texto">{conciliadas}</p>
-        </div>
-        <div className="cartao p-4">
-          <p className="text-xs text-texto-suave">A conciliar</p>
-          <p className="mt-1 text-xl font-bold text-aviso-texto">{aConciliar}</p>
-        </div>
-      </div>
-
-      <div className="rounded-cartao bg-painel-cartao">
-        <div className="overflow-x-auto xl:overflow-x-visible" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-          <table className="min-w-[560px] w-full text-sm">
-            {/* Fica no topo enquanto a lista rola: com 225 linhas, sem isso
-                não dá pra saber qual coluna é qual no meio da tela. */}
-            <thead className="rotulo sticky top-0 z-10 bg-painel-cartao text-left shadow-[0_1px_0_var(--borda)]">
-              <tr>
-                <th className="w-8 px-3 py-3">
-                  {selecionaveis.length > 0 && (
-                    <input
-                      type="checkbox"
-                      checked={todosSel}
-                      onChange={toggleTodos}
-                      title="Selecionar todas com sugestão"
-                    />
-                  )}
-                </th>
-                <th className="whitespace-nowrap px-4 py-3">Data</th>
-                <th className="px-4 py-3">Descrição (banco)</th>
-                <th className="px-4 py-3 text-right">Valor</th>
-                <th className="px-4 py-3">Lançamento</th>
-                <th className="px-4 py-3 text-right"><span className="sr-only">Ações</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-borda">
-              {lista.map((t) => {
-                const conciliado = !!t.lancamento_id;
-                const entrada = Number(t.valor) > 0;
-                const aberto = painel === t.id;
-                const ocupada = gravando.has(t.id);
-                const cats = categorias.filter((c) =>
-                  entrada ? c.tipo === "receita" : c.tipo !== "receita",
-                );
-                const lancs = lancamentos.filter((l) =>
-                  entrada ? l.tipo === "receita" : l.tipo !== "receita",
-                );
-                return (
-                  <Fragment key={t.id}>
-                    <tr className={ocupada ? "opacity-60" : ""} aria-busy={ocupada || undefined}>
-                      <td className="px-3 py-2">
-                        {!conciliado && !ocupada && (sugestaoForte(t) || aprendidaDireta(t)) && (
-                          <input
-                            type="checkbox"
-                            checked={sel.has(t.id)}
-                            onChange={() => toggleSel(t.id)}
-                          />
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-2 text-texto-suave">{dataBR(t.data)}</td>
-                      <td className="w-full min-w-[14ch] px-4 py-2 text-texto">
-                        {t.banco && (
-                          <span className="mr-2 rounded bg-superficie-suave px-1.5 py-0.5 text-mini font-medium text-texto-suave">
-                            {t.banco}
-                          </span>
-                        )}
-                        {t.descricao}
-                      </td>
-                      <td
-                        className={`whitespace-nowrap px-4 py-2 text-right font-medium ${
-                          entrada ? "text-ok-texto" : "text-urgente-texto"
-                        }`}
-                      >
-                        {moeda(Number(t.valor))}
-                      </td>
-                      <td className="max-w-[22ch] px-4 py-2 text-xs xl:max-w-[38ch]">
-                        {ocupada ? (
-                          <span role="status" className="font-semibold text-texto-suave">Gravando...</span>
-                        ) : conciliado ? (
-                          <span className="text-ok-texto">
-                            ✓ {t.lancamentoLabel ?? "conciliado"}
-                          </span>
-                        ) : t.sugestaoLabel ? (
-                          sugestaoForte(t) ? (
-                            <span className="text-texto-suave">sugestão: {t.sugestaoLabel}</span>
-                          ) : (
-                            <span className="text-aviso-texto">
-                              <Icone nome="alerta" tamanho={12} className="mr-1" /> confira a data: {t.sugestaoLabel}
-                              <span className="block text-mini text-aviso-texto/80">
-                                {t.sugestaoDias} dias de diferença do extrato — pode ser outro mês do mesmo fornecedor
-                              </span>
-                            </span>
-                          )
-                        ) : t.aprendida ? (
-                          <span className="text-texto-suave">
-                            sempre lançado em <b className="text-texto">{t.aprendida.nome}</b>
-                            <span className="block text-mini text-texto-fraco">
-                              {t.aprendida.vezes} vezes antes{t.aprendida.direto ? "" : " · boleto: confira se não tem nota antes de lançar"}
-                            </span>
-                          </span>
-                        ) : t.notaSugeridaLabel ? (
-                          <span className="text-orange-600">
-                            nota pendente: {t.notaSugeridaLabel}
-                          </span>
-                        ) : (
-                          <span className="text-texto-fraco">—</span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-2 text-right">
-                        {conciliado ? (
-                          <button
-                            disabled={ocupada}
-                            onClick={async () => {
-                              // Lançamento criado a partir deste extrato: pergunta se apaga junto
-                              // (senão fica órfão e gerar de novo duplica — FIN-03).
-                              const g = await lancamentoGeradoDoExtrato(t.id);
-                              if (g.gerado) {
-                                const apagar = await confirmar("Desfazer a conciliação e excluir o lançamento?", {
-                                  detalhe: `"${g.descricao.slice(0, 80)}" foi criado a partir deste extrato. Se não apagar, ele fica no financeiro sem extrato, e gerar de novo duplica. Voltar mantém tudo como está.`,
-                                  perigo: true,
-                                  okTexto: "Desfazer e apagar",
-                                });
-                                if (!apagar) return;
-                                run(t.id, () => desconciliar(t.id, true));
-                                return;
-                              }
-                              if (!(await confirmar("Desfazer a conciliação?", { okTexto: "Desfazer" }))) return;
-                              run(t.id, () => desconciliar(t.id));
-                            }}
-                            className="btn-mini"
-                          >
-                            Desfazer
-                          </button>
-                        ) : (
-                          <div className="inline-flex items-center gap-2">
-                            {t.sugestaoId && !sugestaoForte(t) && (
-                              <button
-                                onClick={async () => {
-                                  if (!await confirmar(
-                                    "Essa conta está a " + t.sugestaoDias + " dias da data do extrato. Conciliar mesmo assim?",
-                                  )) return;
-                                  run(t.id, () => conciliar(t.id, t.sugestaoId!));
-                                }}
-                                disabled={ocupada}
-                                className="btn-mini"
-                              >
-                                Conciliar assim mesmo
-                              </button>
-                            )}
-                            {t.sugestaoId && sugestaoForte(t) && (
-                              <button
-                                disabled={ocupada}
-                                onClick={() => run(t.id, () => conciliar(t.id, t.sugestaoId!))}
-                                className="btn-grafite"
-                              >
-                                Conciliar
-                              </button>
-                            )}
-                            {!t.sugestaoId && !t.notaSugeridaId && t.aprendida?.direto && (
-                              <button
-                                disabled={ocupada}
-                                onClick={() => run(t.id, () => gerarLancamentoDaTransacao(t.id, t.aprendida!.categoriaId))}
-                                title={`Gera o lançamento em ${t.aprendida.nome} e concilia`}
-                                className="btn-grafite"
-                              >
-                                Lançar em {t.aprendida.nome.split(" / ")[0]}
-                              </button>
-                            )}
-                            {!t.sugestaoId && t.notaSugeridaId && (
-                              <button
-                                disabled={ocupada}
-                                onClick={() =>
-                                  run(t.id, () => lancarNotaEConciliar(t.id, t.notaSugeridaId!))
-                                }
-                                title={t.notaSugeridaLabel ?? ""}
-                                className="btn-principal px-3 text-xs"
-                              >
-                                Lançar nota e conciliar
-                              </button>
-                            )}
-                            <button
-                              onClick={() => abrir(t)}
-                              className={`rounded-controle border px-2.5 py-1.5 text-xs font-medium transition ${
-                                aberto
-                                  ? "border-orange-500 text-orange-600"
-                                  : "border-borda-forte text-texto-suave hover:bg-superficie-suave  "
-                              }`}
-                            >
-                              Lançar ▾
-                            </button>
-                          </div>
-                        )}
-                        <button aria-label="Fechar"
-                          disabled={ocupada}
-                          onClick={() => run(t.id, () => {
-                            const fd = new FormData();
-                            fd.set("id", t.id);
-                            return excluirTransacao(fd);
-                          })}
-                          className="btn-icone btn-perigo ml-2"
-                        >
-                          ×
-                        </button>
-                      </td>
-                    </tr>
-                    {aberto && !conciliado && (
-                      <tr className="bg-destaque">
-                        <td colSpan={6} className="px-4 py-3">
-                          <div className="grid gap-4 sm:grid-cols-2">
-                            {/* Gerar novo */}
-                            <div className="cartao p-3">
-                              <p className="mb-2 text-xs font-semibold text-texto-suave">
-                                Criar lançamento novo ({entrada ? "receita" : "despesa"})
-                              </p>
-                              <Combobox
-                                options={cats.map((c) => ({
-                                  value: c.id,
-                                  label: `${c.grupo} — ${c.nome}`,
-                                }))}
-                                value={catSel}
-                                onChange={setCatSel}
-                                placeholder="Buscar categoria..."
-                                className="campo w-full"
-                              />
-                              <input
-                                value={obs}
-                                onChange={(e) => setObs(e.target.value)}
-                                placeholder={`Observação (opcional) — padrão: ${t.descricao ?? "descrição do banco"}`}
-                                className="campo mt-2 w-full"
-                              />
-                              {/* Rateio: fatura do cartão tem gasto de várias categorias */}
-                              {partes.length === 0 ? (
-                                <button
-                                  type="button"
-                                  onClick={novaParte}
-                                  className="btn-mini mt-2 flex"
-                                >
-                                  ＋ dividir em várias categorias (fatura do cartão, compra grande)
-                                </button>
-                              ) : (
-                                <div className="mt-3 space-y-2 rounded-controle border border-primaria/50 p-2">
-                                  <p className="text-mini font-semibold text-texto-suave">
-                                    Dividir {moeda(Math.abs(Number(t.valor)))} entre categorias
-                                  </p>
-                                  {partes.map((x) => (
-                                    <div key={x.uid} className="flex flex-wrap items-center gap-1.5">
-                                      <div className="min-w-[180px] flex-1">
-                                        <Combobox
-                                          options={cats.map((c) => ({ value: c.id, label: `${c.grupo} — ${c.nome}` }))}
-                                          value={x.categoriaId}
-                                          onChange={(v) => mudarParte(x.uid, "categoriaId", v)}
-                                          placeholder="Categoria..."
-                                          className="w-full rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-xs focus:border-orange-500"
-                                        />
-                                      </div>
-                                      <input aria-label="o que é (opcional)"
-                                        value={x.descricao}
-                                        onChange={(e) => mudarParte(x.uid, "descricao", e.target.value)}
-                                        placeholder="o que é (opcional)"
-                                        className="w-32 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-xs focus:border-orange-500"
-                                      />
-                                      <input
-                                        inputMode="decimal"
-                                        value={x.valor}
-                                        onChange={(e) => mudarParte(x.uid, "valor", e.target.value)}
-                                        placeholder="0,00"
-                                        className="w-24 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-right text-xs focus:border-orange-500"
-                                      />
-                                      <button aria-label="Fechar" type="button" onClick={() => tirarParte(x.uid)} className="btn-icone btn-perigo">✕</button>
-                                    </div>
-                                  ))}
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <button type="button" onClick={novaParte} className="btn-mini">
-                                      ＋ outra categoria
-                                    </button>
-                                    {(() => {
-                                      const soma = partes.reduce((a, x) => a + dinheiroOuZero(x.valor), 0);
-                                      const falta = Math.round((Math.abs(Number(t.valor)) - soma) * 100) / 100;
-                                      return (
-                                        <span className={`text-xs font-semibold ${Math.abs(falta) < 0.005 ? "text-ok-texto" : "text-aviso-texto"}`}>
-                                          {Math.abs(falta) < 0.005
-                                            ? "✓ fecha o valor"
-                                            : falta > 0
-                                              ? `falta ${moeda(falta)}`
-                                              : `passou ${moeda(-falta)}`}
-                                        </span>
-                                      );
-                                    })()}
-                                  </div>
-                                  <button type="button" onClick={() => setPartes([])} className="btn-mini">
-                                    Cancelar a divisão
-                                  </button>
-                                </div>
-                              )}
-                              <button
-                                disabled={
-                                  ocupada ||
-                                  (partes.length === 0
-                                    ? !catSel
-                                    : partes.some((x) => !x.categoriaId || dinheiroOuZero(x.valor) <= 0) ||
-                                      Math.abs(partes.reduce((a, x) => a + dinheiroOuZero(x.valor), 0) - Math.abs(Number(t.valor))) > 0.005)
-                                }
-                                onClick={() =>
-                                  run(t.id, () =>
-                                    gerarLancamentoDaTransacao(
-                                      t.id,
-                                      catSel,
-                                      obs,
-                                      partes.length > 0
-                                        ? partes.map((x) => ({ categoriaId: x.categoriaId, valor: dinheiroOuZero(x.valor), descricao: x.descricao }))
-                                        : undefined,
-                                    ),
-                                  )
-                                }
-                                className="mt-2 btn-principal px-3 text-xs"
-                              >
-                                {partes.length > 0
-                                  ? `Gerar ${partes.length} lançamentos e conciliar`
-                                  : `Gerar ${moeda(Math.abs(Number(t.valor)))} e conciliar`}
-                              </button>
-                            </div>
-                            {/* Procurar existente */}
-                            <div className="cartao p-3">
-                              <p className="mb-2 text-xs font-semibold text-texto-suave">
-                                Vincular a um lançamento existente
-                              </p>
-                              <Combobox
-                                options={lancs.map((l) => ({ value: l.id, label: l.label }))}
-                                value={lancSel}
-                                onChange={setLancSel}
-                                placeholder="Buscar lançamento..."
-                                className="campo w-full"
-                              />
-                              <button
-                                disabled={ocupada || !lancSel}
-                                onClick={() => run(t.id, () => conciliar(t.id, lancSel))}
-                                className="btn-grafite mt-2"
-                              >
-                                Vincular
-                              </button>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+    </PainelAoLado>
   );
 }

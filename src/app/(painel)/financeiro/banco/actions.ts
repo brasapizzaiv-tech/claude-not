@@ -40,9 +40,9 @@ async function carimbarOrigem(
 export async function importarOfx(texto: string, banco: string) {
   await exigirAcesso("/financeiro");
   const supabase = await createClient();
-  if (!banco?.trim()) return { ok: false, erro: "Escolha o banco do extrato." };
+  if (!banco?.trim()) return { ok: false as const, erro: "Escolha o banco do extrato." };
   const trans = lerOfx(texto);
-  if (trans.length === 0) return { ok: false, erro: "Nenhuma transação encontrada no arquivo." };
+  if (trans.length === 0) return { ok: false as const, erro: "Nenhuma transação encontrada no arquivo." };
 
   // Repetida = mesmo código de transação (fitid) já importado deste banco OU
   // importado antigamente sem banco. Em 11/09 o extrato de agosto entrou duas
@@ -90,7 +90,7 @@ export async function importarOfx(texto: string, banco: string) {
     else repetidas++;
   }
   revalidatePath("/financeiro/banco");
-  return { ok: true, total: trans.length, novas, repetidas };
+  return { ok: true as const, total: trans.length, novas, repetidas };
 }
 
 // Cria um lançamento a partir da transação do banco e já concilia.
@@ -375,10 +375,12 @@ export async function desconciliar(transacaoId: string, apagarLancamento = false
   return { ok: true };
 }
 
-export async function excluirTransacao(formData: FormData) {
+// Tira o movimento do extrato de vez. O lançamento ligado a ele, se tiver, fica.
+export async function excluirTransacao(id: string) {
   await exigirAcesso("/financeiro");
   const supabase = await createClient();
-  const id = formData.get("id") as string;
-  await supabase.from("transacoes_banco").delete().eq("id", id);
+  const { error } = await supabase.from("transacoes_banco").delete().eq("id", id);
+  if (error) return { ok: false as const, erro: "Não consegui excluir do extrato. Tente de novo." };
   revalidatePath("/financeiro/banco");
+  return { ok: true as const };
 }

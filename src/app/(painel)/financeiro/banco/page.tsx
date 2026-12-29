@@ -1,15 +1,13 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
-import { dataBR } from "@/lib/format";
+import { dataBR, moedaBR as moeda } from "@/lib/format";
+import { Topo } from "@/components/financeiro-pecas";
+import { hojeSP } from "@/lib/etiqueta-vencimentos";
 import { UploadOfx } from "./upload";
 import { BancoTabela } from "./banco-tabela";
 import { aprenderRegras, chaveTransacao, type Historico } from "@/lib/conciliacao-aprendida";
 
-export const metadata = { title: "Conciliação bancária" };
-
-const moeda = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export const metadata = { title: "Conciliação" };
 
 const somarDiasISO = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -30,13 +28,19 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
   // vêm só as transações do mês escolhido e os lançamentos que podem casar com
   // elas (data do banco entre 8 meses antes e 4 depois — conferido: nenhuma sugestão dos últimos meses fica de fora). "Todos" ainda traz
   // tudo. Sempre em páginas de 1000 com ordem estável (o banco corta em 1000).
-  const [{ data: datasData }, ligadosData] = await Promise.all([
+  const [{ data: datasData }, ligadosData, livresData, { data: ultimaData }] = await Promise.all([
     supabase.rpc("transacoes_meses").then(conferir),
     // Lançamento já ligado a QUALQUER transação (de qualquer mês) não vira sugestão.
     buscarTodasOuErro<{ lancamento_id: string }>((de, ate) =>
       supabase.from("transacoes_banco").select("lancamento_id").not("lancamento_id", "is", null).order("id").range(de, ate),
     ),
+    // Quantas faltam em cada mês (o número do filtro).
+    buscarTodasOuErro<{ data: string }>((de, ate) => supabase.from("transacoes_banco").select("data").is("lancamento_id", null).order("id").range(de, ate)),
+    supabase.from("transacoes_banco").select("data").order("data", { ascending: false }).limit(1).then(conferir),
   ]);
+  const faltam: Record<string, number> = {};
+  for (const l of livresData) { const m = String(l.data).slice(0, 7); faltam[m] = (faltam[m] ?? 0) + 1; }
+  const ultima = (ultimaData as { data: string }[] | null)?.[0]?.data;
   const meses = ((datasData as { mes: string }[] | null) ?? []).map((r) => r.mes);
   const mesSel = sp.mes === "todos" ? "todos" : sp.mes && meses.includes(sp.mes) ? sp.mes : (meses[0] ?? "todos");
   const de = mesSel === "todos" ? null : `${mesSel}-01`;
@@ -128,25 +132,19 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
   for (const d of descontosData) if (d.lancamento_id) descontoBanco.set(d.lancamento_id, (descontoBanco.get(d.lancamento_id) ?? 0) + Number(d.desconto ?? 0));
   const r2 = (n: number) => Math.round(n * 100) / 100;
   const valorNoBanco = (l: Lanc) => r2(Number(l.valor) - (descontoBanco.get(l.id) ?? 0));
-  // O rótulo diz de QUE data estamos falando: "venc." quando a conta tem
-  // vencimento e "pago" quando a baixa foi em outro dia. Antes escrevia
-  // "venc." mostrando a data do pagamento — confundia na hora de conferir.
-  const rotuloLanc = (l: Lanc) => {
-    const nome = l.descricao ?? l.fornecedores?.nome ?? l.dre_categorias?.nome ?? "lançamento";
+  // Diz de QUE data estamos falando: "vence" quando a conta tem vencimento e "pago"
+  // quando a baixa foi em outro dia.
+  const nomeDe = (l: Lanc) => l.descricao ?? l.fornecedores?.nome ?? l.dre_categorias?.nome ?? "Lançamento";
+  const sobreDe = (l: Lanc, valor = valorNoBanco(l)) => {
     let quando: string;
     if (l.vencimento) {
-      quando = "venc. " + dataBR(l.vencimento);
-      if (l.pago_em && l.pago_em !== l.vencimento) quando += " · pago " + dataBR(l.pago_em);
-    } else if (l.pago_em) {
-      quando = "pago " + dataBR(l.pago_em);
-    } else {
-      quando = dataBR(l.data);
-    }
-    // Com desconto, o valor que aparece é o que saiu do banco (a busca do
-    // "Vincular" acha pelo valor do extrato) e o cheio vai entre parênteses.
+      quando = "vence " + dataBR(l.vencimento);
+      if (l.pago_em && l.pago_em !== l.vencimento) quando += ", pago " + dataBR(l.pago_em);
+    } else quando = l.pago_em ? "pago " + dataBR(l.pago_em) : dataBR(l.data);
+    // Com desconto, o valor que aparece é o que saiu do banco (a busca do "Já está
+    // lançado" acha pelo valor do extrato) e o cheio vai entre parênteses.
     const desc = descontoBanco.get(l.id) ?? 0;
-    if (desc > 0) return nome + " · " + quando + " · " + moeda(valorNoBanco(l)) + ` (conta de ${moeda(Number(l.valor))} − ${moeda(desc)} descontado)`;
-    return nome + " · " + quando + " · " + moeda(Number(l.valor));
+    return `${quando}, ${moeda(valor)}${desc > 0 ? ` (conta de ${moeda(Number(l.valor))}, descontou ${moeda(desc)})` : ""}`;
   };
 
   // Um BOLETO pode ser mais de um lançamento: quando o banco cobra custas, a
@@ -176,7 +174,7 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
       valor: r2(g.reduce((s, l) => s + valorNoBanco(l), 0)),
       quando: dataBanco(principal),
       receita: principal.dre_categorias?.tipo === "receita",
-      partes: g.length > 1 ? ` (${g.length} lançamentos: ${[...new Set(nomes)].join(" + ")})` : "",
+      partes: g.length > 1 ? `, ${g.length} lançamentos: ${[...new Set(nomes)].join(" e ")}` : "",
     };
   });
 
@@ -188,7 +186,7 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
   const diasEntre = (a: string, b: string) =>
     Math.abs((new Date(a).getTime() - new Date(b).getTime()) / 864e5);
   const sugId = new Map<string, string>();
-  const sugLabel = new Map<string, string>();
+  const sugTexto = new Map<string, { nome: string; sobre: string }>();
   // Distância em dias entre a conta e o que saiu do banco. Fornecedor de valor
   // fixo (Ecad, Petry, aluguel) casa com qualquer mês: acima de 10 dias a
   // sugestão é FRACA — aparece em amarelo e fica fora do "conciliar todas".
@@ -210,17 +208,18 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
       // boleto (custas) saem da lista pra não virarem sugestão de outra coisa.
       sugId.set(t.id, cand.principal.id);
       cand.ids.forEach((id) => usados.add(id));
-      sugLabel.set(t.id, rotuloLanc(cand.principal).replace(moeda(valorNoBanco(cand.principal)), moeda(cand.valor)) + cand.partes);
+      sugTexto.set(t.id, { nome: nomeDe(cand.principal), sobre: sobreDe(cand.principal, cand.valor) + cand.partes });
       sugDias.set(t.id, Math.round(diasEntre(cand.quando, t.data)));
     }
   }
 
   // Casa transações de saída sem par com notas PENDENTES (por valor) → oferece lançar a nota.
-  const { data: notasPend } = await supabase
+  const notasPend = await buscarTodasOuErro((a, b) => supabase
     .from("notas_fiscais")
     .select("id, numero, emit_nome, valor")
     .eq("situacao", "pendente")
-    .limit(500);
+    .order("id")
+    .range(a, b));
   const notasP =
     (notasPend as { id: string; numero: string | null; emit_nome: string | null; valor: number }[]) ?? [];
   const notasUsadas = new Set<string>();
@@ -235,7 +234,7 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
     if (cand) {
       notasUsadas.add(cand.id);
       notaMatchId.set(t.id, cand.id);
-      notaMatchLabel.set(t.id, `NF ${cand.numero ?? "—"} — ${cand.emit_nome ?? "fornecedor"}`);
+      notaMatchLabel.set(t.id, `Nota ${cand.numero ?? "sem número"}, ${cand.emit_nome ?? "fornecedor"}`);
     }
   }
 
@@ -263,62 +262,27 @@ export default async function BancoPage({ searchParams }: { searchParams: Promis
     descricao: t.descricao,
     banco: t.banco,
     lancamento_id: t.lancamento_id,
-    lancamentoLabel: t.lancamentos?.descricao ?? null,
+    lancamento: t.lancamentos?.descricao ?? null,
     sugestaoId: sugId.get(t.id) ?? null,
-    sugestaoLabel: sugLabel.get(t.id) ?? null,
+    sugestao: sugTexto.get(t.id) ?? null,
     sugestaoDias: sugDias.get(t.id) ?? null,
     notaSugeridaId: notaMatchId.get(t.id) ?? null,
-    notaSugeridaLabel: notaMatchLabel.get(t.id) ?? null,
+    notaSugerida: notaMatchLabel.get(t.id) ?? null,
     aprendida: aprendida(t),
   }));
 
   const lancamentosOpt = lancs.map((l) => ({
     id: l.id,
-    label: rotuloLanc(l),
+    label: `${nomeDe(l)}, ${sobreDe(l)}`,
     tipo: l.dre_categorias?.tipo ?? "",
   }));
 
-  // Tela de conferir extrato: tabela densa, de leitura em coluna, e quanto
-  // mais largura melhor. Em monitor grande ela parava em 896px e sobrava meia
-  // tela vazia enquanto a descrição do banco quebrava em três linhas. Aqui não
-  // tem teto: acompanha o monitor.
   return (
     <div className="pagina">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="titulo-pagina">
-            Conciliação bancária
-          </h1>
-          <p className="mt-1 text-texto-suave">
-            Importe o extrato (OFX) de cada banco e case as transações com os
-            lançamentos.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/financeiro"
-            className="btn-mini text-texto-marca"
-          >
-            Financeiro
-          </Link>
-          <UploadOfx />
-        </div>
-      </div>
-
-      {meses.length === 0 ? (
-        <div className="rounded-cartao bg-painel-cartao p-12 text-center text-texto-suave">
-          Nenhuma transação ainda. Escolha o <b>banco</b> e clique em{" "}
-          <b>Importar extrato (OFX)</b>.
-        </div>
-      ) : (
-        <BancoTabela
-          transacoes={rows}
-          categorias={categorias}
-          lancamentos={lancamentosOpt}
-          meses={meses}
-          mes={mesSel}
-        />
-      )}
+      <Topo titulo="Conciliação" sobre={ultima ? `Extrato importado até ${dataBR(ultima)}` : "O que passou no banco contra o que está lançado"}><UploadOfx /></Topo>
+      {meses.length === 0
+        ? <div className="cartao p-10 text-center text-texto-suave">Nenhum extrato ainda. Escolha o banco e toque em <b className="text-texto">Importar extrato</b>: é o arquivo OFX, que se baixa no site do banco.</div>
+        : <BancoTabela key={mesSel} transacoes={rows} categorias={categorias} lancamentos={lancamentosOpt} meses={meses} faltam={faltam} mes={mesSel} hoje={hojeSP()} />}
     </div>
   );
 }
