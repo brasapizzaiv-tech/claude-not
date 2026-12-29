@@ -920,77 +920,88 @@ function turnosDoForm(formData: FormData) {
   return dia || noite ? { trabalha_dia: dia, trabalha_noite: noite } : { trabalha_dia: true, trabalha_noite: true };
 }
 
-export async function criarEntregador(formData: FormData) {
+const FALHOU = "Não consegui salvar. Confira a internet e tente de novo.";
+type Criou = { ok: true; id: string } | { ok: false; mensagem: string };
+const ehId = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
+const tokenNovo = () => Array.from(crypto.getRandomValues(new Uint8Array(12))).map((b) => b.toString(16).padStart(2, "0")).join("");
+
+export async function criarEntregador(formData: FormData): Promise<Criou> {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
   const nome = ((formData.get("nome") as string) || "").trim();
   const telefone = ((formData.get("telefone") as string) || "").trim();
-  if (!nome) return;
+  if (!nome) return { ok: false, mensagem: "Escreva o nome do entregador." };
   // Link pessoal do app do entregador (/entrega/{token}).
-  const token = Array.from(crypto.getRandomValues(new Uint8Array(12))).map((b) => b.toString(16).padStart(2, "0")).join("");
-  await supabase.from("entregadores").insert({ nome, telefone: telefone || null, token, ...turnosDoForm(formData) });
+  const { data, error } = await supabase.from("entregadores").insert({ nome, telefone: telefone || null, token: tokenNovo(), ...turnosDoForm(formData) }).select("id").single();
+  if (error) return { ok: false, mensagem: FALHOU };
   revalidatePath("/delivery/entregadores");
+  return { ok: true, id: (data as { id: string }).id };
 }
 
 // Puxa um boy fixo de Colaboradores (migration 0260): nome e WhatsApp vêm de
 // lá e já nasce com a regra dos fixos (almoço 70 com 10 grátis, da 11ª em
-// diante R$ 3; noite 50 + área) nos turnos marcados. Os valores ficam editáveis no cartão dele.
-export async function criarEntregadorDoColaborador(formData: FormData) {
+// diante R$ 3; noite 50 + área) nos turnos marcados. Os valores ficam editáveis no painel dele.
+export async function criarEntregadorDoColaborador(formData: FormData): Promise<Criou> {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
   const colaboradorId = String(formData.get("colaborador_id") ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(colaboradorId)) return;
+  if (!ehId(colaboradorId)) return { ok: false, mensagem: "Escolha quem é, na lista da equipe." };
   // O telefone é dado pessoal (SEC-04): pelo servidor, já com a permissão do delivery conferida.
-  const { data: c } = await createAdminClient().from("colaboradores").select("id, nome, nome_social, whatsapp, telefone").eq("id", colaboradorId).eq("empresa_id", (await empresaAtualId()) ?? "").maybeSingle();
+  const { data: c, error: erroCol } = await createAdminClient().from("colaboradores").select("id, nome, nome_social, whatsapp, telefone").eq("id", colaboradorId).eq("empresa_id", (await empresaAtualId()) ?? "").maybeSingle();
+  const { data: ja, error: erroJa } = await supabase.from("entregadores").select("id").eq("colaborador_id", colaboradorId).limit(1);
+  if (erroCol || erroJa) return { ok: false, mensagem: FALHOU };
   const col = c as { id: string; nome: string; nome_social: string | null; whatsapp: string | null; telefone: string | null } | null;
-  if (!col) return;
-  const { data: ja } = await supabase.from("entregadores").select("id").eq("colaborador_id", col.id).maybeSingle();
-  if (ja) return;
-  const token = Array.from(crypto.getRandomValues(new Uint8Array(12))).map((b) => b.toString(16).padStart(2, "0")).join("");
-  await supabase.from("entregadores").insert({
-    nome: (col.nome_social || col.nome).trim(), telefone: col.whatsapp || col.telefone || null, token, colaborador_id: col.id,
+  if (!col) return { ok: false, mensagem: "Não achei essa pessoa na equipe. Atualize a tela." };
+  if (ja?.length) return { ok: false, mensagem: "Essa pessoa já está nos entregadores. Se não aparece, veja em Desativados." };
+  const { data, error } = await supabase.from("entregadores").insert({
+    nome: (col.nome_social || col.nome).trim(), telefone: col.whatsapp || col.telefone || null, token: tokenNovo(), colaborador_id: col.id,
     valor_fixo_dia: 70, valor_fixo_noite: 50, gratis_incluidas_dia: 10, valor_gratis_extra_dia: 3, ...turnosDoForm(formData),
-  });
+  }).select("id").single();
+  if (error) return { ok: false, mensagem: FALHOU };
   revalidatePath("/delivery/entregadores");
+  return { ok: true, id: (data as { id: string }).id };
 }
 
 // SEC-19: troca o LINK pessoal (/entrega/{token}) — vazou, ou o celular foi
 // perdido/trocado. O link antigo para de abrir na hora e o app pede um código
 // novo (já sai gerado aqui, pra mandar pro entregador).
-export async function trocarLinkEntregador(formData: FormData) {
+export async function trocarLinkEntregador(id: string): Promise<Salvou> {
   await exigirAcesso("/delivery");
+  if (!ehId(id)) return { ok: false, mensagem: "Atualize a tela e tente de novo." };
   const supabase = await createClient();
-  const id = String(formData.get("id") ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
-  const token = Array.from(crypto.getRandomValues(new Uint8Array(12))).map((b) => b.toString(16).padStart(2, "0")).join("");
   const { data: codigo } = await supabase.rpc("gerar_codigo_entregador");
   // token/código não são da sessão (SEC-04): grava pelo servidor, preso à empresa.
-  await createAdminClient().from("entregadores").update({
-    token,
+  const { data, error } = await createAdminClient().from("entregadores").update({
+    token: tokenNovo(),
     ...(typeof codigo === "string" ? { codigo, codigo_ate: new Date(Date.now() + 7 * 86400000).toISOString() } : { codigo: null, codigo_ate: null }),
-  }).eq("id", id).eq("empresa_id", (await empresaAtualId()) ?? "");
+  }).eq("id", id).eq("empresa_id", (await empresaAtualId()) ?? "").select("id");
+  if (error || !data?.length) return { ok: false, mensagem: "O link não foi trocado, o de antes continua abrindo. Confira a internet e tente de novo." };
   revalidatePath("/delivery/entregadores");
+  return { ok: true };
 }
 
 // Troca o código de entrada no app (vazou, ou o entregador saiu). Quem já
 // entrou continua entrando: o app guarda o link, não o código.
-export async function novoCodigoEntregador(formData: FormData) {
+export async function novoCodigoEntregador(id: string): Promise<Salvou> {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
-  const id = formData.get("id") as string;
   const { data: codigo } = await supabase.rpc("gerar_codigo_entregador");
+  const nao = { ok: false as const, mensagem: "Não consegui gerar o código. Confira a internet e tente de novo." };
+  if (typeof codigo !== "string") return nao;
   // Vale uma vez e por 7 dias (migration 0280).
-  if (typeof codigo === "string") await supabase.from("entregadores").update({ codigo, codigo_ate: new Date(Date.now() + 7 * 86400000).toISOString() }).eq("id", id);
+  const { data, error } = await supabase.from("entregadores").update({ codigo, codigo_ate: new Date(Date.now() + 7 * 86400000).toISOString() }).eq("id", id).select("id");
+  if (error || !data?.length) return nao;
   revalidatePath("/delivery/entregadores");
+  return { ok: true };
 }
 
-export async function alternarEntregador(formData: FormData) {
+export async function ativarEntregador(id: string, ativo: boolean): Promise<Salvou> {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
-  const id = formData.get("id") as string;
-  const ativo = formData.get("ativo") === "1";
-  await supabase.from("entregadores").update({ ativo: !ativo }).eq("id", id);
+  const { data, error } = await supabase.from("entregadores").update({ ativo: !!ativo }).eq("id", id).select("id");
+  if (error || !data?.length) return { ok: false, mensagem: FALHOU };
   revalidatePath("/delivery/entregadores");
+  return { ok: true };
 }
 
 // Calcula a taxa de entrega do endereço (por área ou pela distância, conforme a Config).
@@ -1371,146 +1382,172 @@ export async function definirTemposDelivery(entrega: number, retirada: number) {
   return { ok: true as const };
 }
 
-export async function salvarConfigDelivery(formData: FormData): Promise<Salvou> {
+// "Aceitar pedidos sozinho" (Config, Funcionamento): vale na hora, sem mexer no resto.
+export async function definirAceitarAuto(ligar: boolean): Promise<Salvou> {
   await exigirAcesso("/delivery");
-  const supabase = await createClient();
-  const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-  const torto = valorIlegivel(formData, [
-    ["taxa_base", "Taxa base"], ["preco_km", "Preço por km"], ["raio_max_km", "Raio máximo"], ["tempo_preparo_min", "Tempo de entrega"],
-    ["intervalo_min", "Intervalo entre horários"], ["max_por_horario", "Pedidos por horário"], ["antecedencia_min", "Antecedência"], ["pedido_minimo", "Pedido mínimo"],
-    ...COLUNAS_META.flatMap(([k, rot]): [string, string][] => [[`meta_${k}`, `Meta padrão de ${rot}`], ...DIAS.map((dia, d): [string, string] => [`meta_${k}_${d}`, `Meta de ${rot}, ${dia}`])]),
-  ]);
-  if (torto) return { ok: false, mensagem: torto };
-  const num = (k: string) => { return dinheiroOuZero(formData.get(k)); };
-  const origemEndereco = String(formData.get("origem_endereco") ?? "").trim();
+  return gravarConfigDelivery(() => ({ config: { aceitarAuto: !!ligar } }));
+}
 
-  // Horários e agendamento → config.horarios (jsonb), por cima do que já havia no config.
+// Lê a configuração de agora e grava SÓ o que a parte mudou; o resto fica como está.
+async function gravarConfigDelivery(muda: (atual: Record<string, unknown>) => { config?: Record<string, unknown>; colunas?: Record<string, unknown> }): Promise<Salvou> {
+  const supabase = await createClient();
   const { data: atual, error: erroLer } = await supabase.from("delivery_config").select("config").maybeSingle();
   // Sem o que já estava guardado, salvar apagaria o resto da configuração.
-  if (erroLer) return { ok: false, mensagem: "Não consegui salvar. Confira a internet e tente de novo." };
+  if (erroLer) return { ok: false, mensagem: FALHOU };
   const configAtual = ((atual as { config?: Record<string, unknown> | null } | null)?.config ?? {}) as Record<string, unknown>;
-  const hhmm = (k: string, padrao: string) => { const v = String(formData.get(k) ?? "").trim(); return /^\d{2}:\d{2}$/.test(v) ? v : padrao; };
-  const turnos = [
-    { id: "almoco", nome: "Almoço", padrao: ["08:30", "11:15", "13:20"] },
-    { id: "noite", nome: "Noite", padrao: ["15:00", "18:30", "22:00"] },
-  ].map((t) => ({
-    id: t.id, nome: t.nome,
-    dias: formData.getAll(`t_${t.id}_dias`).map((v) => Number(v)).filter((d) => d >= 0 && d <= 6),
-    agendaAbre: hhmm(`t_${t.id}_agenda`, t.padrao[0]),
-    livreAbre: hhmm(`t_${t.id}_livre_abre`, t.padrao[1]),
-    livreFecha: hhmm(`t_${t.id}_livre_fecha`, t.padrao[2]),
-  }));
-  const horarios = {
-    turnos,
-    intervaloMin: Math.max(5, Math.round(num("intervalo_min")) || 15),
-    maxPorHorario: Math.max(0, Math.round(num("max_por_horario"))),
-    antecedenciaMin: Math.max(0, Math.round(num("antecedencia_min"))),
-    pedidoMinimo: Math.max(0, num("pedido_minimo")),
-  };
-
-  const patch: Record<string, unknown> = {
-    id: 1,
-    config: {
-      ...configAtual, horarios, aceitarAuto: formData.get("aceitar_auto") === "on",
-      // Como cobrar a entrega: por área OU pela distância (nunca os dois).
-      ...(["area", "distancia"].includes(String(formData.get("taxa_modo"))) ? { taxaModo: String(formData.get("taxa_modo")) } : {}),
-      // Cidades onde entrega (a 1ª é a principal); com mais de uma o app faz o cliente escolher.
-      ...(formData.has("cidades") ? { cidades: cidadesDoTexto(String(formData.get("cidades") ?? "")) } : {}),
-      // Meta do painel do delivery na TV da cozinha (marmitas no almoço, pizzas à noite).
-      // Metas do dia (TV da cozinha e mural): padrão + por dia da semana (0 = domingo).
-      metaTv: {
-        ...Object.fromEntries(COLUNAS_META.map(([k]) => [k, Math.max(0, Math.round(num(`meta_${k}`))) || null])),
-        dias: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [String(d), Object.fromEntries(COLUNAS_META.map(([k]) => [k, Math.max(0, Math.round(num(`meta_${k}_${d}`))) || null]))])),
-      },
-      // O "tempo de preparo" da Config é o de ENTREGA; a retirada segue a do topo do Delivery.
-      tempos: { ...lerTempos({ tempo_preparo_min: Math.round(num("tempo_preparo_min")) || 40, config: configAtual }), entrega: Math.round(num("tempo_preparo_min")) || 40 },
-    },
-    origem_endereco: origemEndereco || null,
-    // Os campos da distância só vêm na tela quando a cobrança é pela distância:
-    // por área eles ficam guardados como estavam (não zera).
-    ...(formData.has("taxa_base") ? { taxa_base: num("taxa_base") } : {}),
-    ...(formData.has("preco_km") ? { preco_km: num("preco_km") } : {}),
-    ...(formData.has("raio_max_km") ? { raio_max_km: num("raio_max_km") } : {}),
-    tempo_preparo_min: Math.round(num("tempo_preparo_min")) || 40,
-    aberto: formData.get("aberto") === "on",
-    aviso: String(formData.get("aviso") ?? "").trim() || null,
-    atualizado_em: new Date().toISOString(),
-  };
-  if (origemEndereco) {
-    const c = await geocodificar(origemEndereco);
-    if (c) { patch.origem_lat = c.lat; patch.origem_lng = c.lng; }
-  }
-  const { error } = await supabase.from("delivery_config").upsert(patch, { onConflict: "id" });
-  if (error) return { ok: false, mensagem: "Não consegui salvar. Confira a internet e tente de novo." };
+  const { config, colunas } = muda(configAtual);
+  const { error } = await supabase.from("delivery_config").upsert({
+    id: 1, ...colunas, ...(config ? { config: { ...configAtual, ...config } } : {}), atualizado_em: new Date().toISOString(),
+  }, { onConflict: "id" });
+  if (error) return { ok: false, mensagem: FALHOU };
+  revalidatePath("/delivery");
   revalidatePath("/delivery/config");
   revalidatePath("/delivery/areas");
   revalidatePath("/pedir");
   return { ok: true };
 }
 
+/** As partes da Config que têm formulário. Cada uma salva sozinha (dez/2026): antes
+ *  era um "Salvar" só, no fim da página, que regravava tudo de uma vez. */
+export type ParteConfig = "horarios" | "taxa" | "endereco" | "aviso" | "metas";
+
+export async function salvarParteConfig(parte: ParteConfig, formData: FormData): Promise<Salvou> {
+  await exigirAcesso("/delivery");
+  const num = (k: string) => { return dinheiroOuZero(formData.get(k)); };
+
+  if (parte === "horarios") {
+    const torto = valorIlegivel(formData, [["tempo_preparo_min", "Tempo de entrega"], ["intervalo_min", "De quanto em quanto tempo"], ["max_por_horario", "Pedidos por horário"], ["antecedencia_min", "Antecedência"], ["pedido_minimo", "Pedido mínimo"]]);
+    if (torto) return { ok: false, mensagem: torto };
+    const hhmm = (k: string, padrao: string) => { const v = String(formData.get(k) ?? "").trim(); return /^\d{2}:\d{2}$/.test(v) ? v : padrao; };
+    const turnos = [
+      { id: "almoco", nome: "Almoço", padrao: ["08:30", "11:15", "13:20"] },
+      { id: "noite", nome: "Noite", padrao: ["15:00", "18:30", "22:00"] },
+    ].map((t) => ({
+      id: t.id, nome: t.nome,
+      dias: formData.getAll(`t_${t.id}_dias`).map((v) => Number(v)).filter((d) => d >= 0 && d <= 6),
+      agendaAbre: hhmm(`t_${t.id}_agenda`, t.padrao[0]),
+      livreAbre: hhmm(`t_${t.id}_livre_abre`, t.padrao[1]),
+      livreFecha: hhmm(`t_${t.id}_livre_fecha`, t.padrao[2]),
+    }));
+    const tempo = Math.round(num("tempo_preparo_min")) || 40;
+    return gravarConfigDelivery((atual) => ({
+      colunas: { tempo_preparo_min: tempo },
+      config: {
+        horarios: {
+          turnos,
+          intervaloMin: Math.max(5, Math.round(num("intervalo_min")) || 15),
+          maxPorHorario: Math.max(0, Math.round(num("max_por_horario"))),
+          antecedenciaMin: Math.max(0, Math.round(num("antecedencia_min"))),
+          pedidoMinimo: Math.max(0, num("pedido_minimo")),
+        },
+        // O tempo daqui é o de ENTREGA; a retirada segue a do topo do Delivery.
+        tempos: { ...lerTempos({ tempo_preparo_min: tempo, config: atual }), entrega: tempo },
+      },
+    }));
+  }
+
+  if (parte === "taxa") {
+    const torto = valorIlegivel(formData, [["taxa_base", "Taxa base"], ["preco_km", "Valor por km"], ["raio_max_km", "Distância máxima"]]);
+    if (torto) return { ok: false, mensagem: torto };
+    // Por área OU pela distância (nunca os dois). Os valores por km só vêm quando a
+    // cobrança é pela distância: por área eles ficam guardados como estavam.
+    const modo = String(formData.get("taxa_modo"));
+    if (!["area", "distancia"].includes(modo)) return { ok: false, mensagem: "Escolha como cobrar a entrega." };
+    return gravarConfigDelivery(() => ({
+      config: { taxaModo: modo },
+      colunas: Object.fromEntries(["taxa_base", "preco_km", "raio_max_km"].filter((k) => formData.has(k)).map((k) => [k, num(k)])),
+    }));
+  }
+
+  if (parte === "endereco") {
+    const origem = String(formData.get("origem_endereco") ?? "").trim();
+    const c = origem ? await geocodificar(origem) : null;
+    const r = await gravarConfigDelivery(() => ({
+      // Cidades onde entrega (a 1ª é a principal); com mais de uma o app faz o cliente escolher.
+      config: { cidades: cidadesDoTexto(String(formData.get("cidades") ?? "")) },
+      colunas: { origem_endereco: origem || null, ...(c ? { origem_lat: c.lat, origem_lng: c.lng } : {}) },
+    }));
+    return r.ok && origem && !c ? { ok: true, aviso: "Salvo, mas não achei esse endereço no mapa. O ponto de partida das entregas continua onde estava." } : r;
+  }
+
+  if (parte === "aviso") return gravarConfigDelivery(() => ({ colunas: { aviso: String(formData.get("aviso") ?? "").trim() || null } }));
+
+  if (parte === "metas") {
+    const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+    const torto = valorIlegivel(formData, COLUNAS_META.flatMap(([k, rot]): [string, string][] => [[`meta_${k}`, `Meta padrão de ${rot}`], ...DIAS.map((dia, d): [string, string] => [`meta_${k}_${d}`, `Meta de ${rot}, ${dia}`])]));
+    if (torto) return { ok: false, mensagem: torto };
+    // Metas do dia (TV da cozinha e mural): padrão + por dia da semana (0 = domingo).
+    const meta = (campo: string) => Math.max(0, Math.round(num(campo))) || null;
+    return gravarConfigDelivery(() => ({ config: { metaTv: {
+      ...Object.fromEntries(COLUNAS_META.map(([k]) => [k, meta(`meta_${k}`)])),
+      dias: Object.fromEntries(DIAS.map((_, d) => [String(d), Object.fromEntries(COLUNAS_META.map(([k]) => [k, meta(`meta_${k}_${d}`)]))])),
+    } } }));
+  }
+  return { ok: false, mensagem: "Atualize a tela e tente de novo." };
+}
+
 // ---------- Cupons de desconto do app ----------
-export async function criarCupom(formData: FormData): Promise<Salvou> {
-  await exigirAcesso("/delivery");
-  const supabase = await createClient();
-  const codigo = String(formData.get("codigo") ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (!codigo) return { ok: false, mensagem: "Escreva o código do cupom, com letras e números." };
-  const torto = valorIlegivel(formData, [["valor", "Valor"], ["minimo", "Pedido mínimo"], ["max_usos", "Limite de usos"]]);
-  if (torto) return { ok: false, mensagem: torto };
-  if (!(dinheiroOuZero(formData.get("valor")) > 0)) return { ok: false, mensagem: "Escreva o valor do desconto." };
+// Os campos do cupom, iguais no novo e na edição (o código não muda depois de criado).
+function lerCupom(formData: FormData) {
+  const nao = (mensagem: string) => ({ ok: false as const, mensagem });
+  const torto = valorIlegivel(formData, [["valor", "Desconto"], ["minimo", "Pedido mínimo"], ["max_usos", "Quantas vezes no total"]]);
+  if (torto) return nao(torto);
   const num = (k: string) => { const v = dinheiroOuZero(formData.get(k)); return v > 0 ? v : null; };
-  const { error } = await supabase.from("cupons").insert({
-    codigo,
-    tipo: formData.get("tipo") === "valor" ? "valor" : "percent",
-    valor: num("valor") ?? 0,
-    minimo: num("minimo"),
-    validade: String(formData.get("validade") ?? "").trim() || null,
-    max_usos: num("max_usos") ? Math.round(num("max_usos")!) : null,
-    uma_vez_por_cliente: formData.get("uma_vez_por_cliente") === "1",
-  });
-  if (error) return { ok: false, mensagem: error.code === "23505" ? `Já existe um cupom ${codigo}. Escolha outro código, ou mude a data do que já existe.` : "Não consegui salvar. Confira a internet e tente de novo." };
-  revalidatePath("/delivery/cupons");
-  return { ok: true };
-}
-
-export async function alternarCupom(formData: FormData) {
-  await exigirAcesso("/delivery");
-  const supabase = await createClient();
-  const id = formData.get("id") as string;
-  const ativo = formData.get("ativo") === "1";
-  await supabase.from("cupons").update({ ativo }).eq("id", id);
-  revalidatePath("/delivery/cupons");
-}
-
-// DEL-11: liga/desliga "uma vez por cliente" num cupom que já existe.
-export async function alternarCupomUmaVez(formData: FormData) {
-  await exigirAcesso("/delivery");
-  const supabase = await createClient();
-  const id = String(formData.get("id") ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
-  await supabase.from("cupons").update({ uma_vez_por_cliente: formData.get("valor") === "1" }).eq("id", id);
-  revalidatePath("/delivery/cupons");
-}
-
-// Mudar a validade de um cupom que já existe (pedido do Rafael, 12/12/2026:
-// uma campanha saiu com um cupom vencido e a tela não deixava "reativar").
-// Data vazia = sem validade.
-export async function definirValidadeCupom(formData: FormData) {
-  await exigirAcesso("/delivery");
-  const supabase = await createClient();
-  const id = String(formData.get("id") ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  const tipo = formData.get("tipo") === "valor" ? "valor" : "percent", valor = num("valor");
+  if (!valor) return nao("Escreva o valor do desconto.");
+  if (tipo === "percent" && valor > 100) return nao("O desconto não pode passar de 100%.");
   const validade = String(formData.get("validade") ?? "").trim();
-  if (validade && !/^\d{4}-\d{2}-\d{2}$/.test(validade)) return;
-  await supabase.from("cupons").update({ validade: validade || null }).eq("id", id);
+  if (validade && !/^\d{4}-\d{2}-\d{2}$/.test(validade)) return nao("Confira a data em “Vale até”.");
+  const usos = num("max_usos");
+  return { ok: true as const, campos: { tipo, valor, minimo: num("minimo"), validade: validade || null, max_usos: usos ? Math.round(usos) : null, uma_vez_por_cliente: ["1", "on"].includes(String(formData.get("uma_vez_por_cliente"))) } };
+}
+function cuponsMudaram() {
   revalidatePath("/delivery/cupons");
   revalidatePath("/pedir");
 }
 
-export async function excluirCupom(formData: FormData) {
+export async function criarCupom(formData: FormData): Promise<Criou> {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
-  await supabase.from("cupons").delete().eq("id", formData.get("id") as string);
-  revalidatePath("/delivery/cupons");
+  const codigo = String(formData.get("codigo") ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!codigo) return { ok: false, mensagem: "Escreva o código do cupom, com letras e números." };
+  const l = lerCupom(formData);
+  if (!l.ok) return l;
+  const { data, error } = await supabase.from("cupons").insert({ codigo, ...l.campos }).select("id").single();
+  if (error) return { ok: false, mensagem: error.code === "23505" ? `Já existe um cupom ${codigo}. Escolha outro código, ou mude a data do que já existe.` : FALHOU };
+  cuponsMudaram();
+  return { ok: true, id: (data as { id: string }).id };
+}
+
+// Mudar as regras de um cupom que já existe. A data nova faz o cupom vencido voltar
+// a valer (pedido do Rafael, 12/12/2026); vazia = sem data para acabar.
+export async function salvarCupom(id: string, formData: FormData): Promise<Salvou> {
+  await exigirAcesso("/delivery");
+  const l = lerCupom(formData);
+  if (!l.ok) return l;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("cupons").update(l.campos).eq("id", id).select("id");
+  if (error || !data?.length) return { ok: false, mensagem: FALHOU };
+  cuponsMudaram();
+  return { ok: true };
+}
+
+export async function ativarCupom(id: string, ativo: boolean): Promise<Salvou> {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("cupons").update({ ativo: !!ativo }).eq("id", id).select("id");
+  if (error || !data?.length) return { ok: false, mensagem: FALHOU };
+  cuponsMudaram();
+  return { ok: true };
+}
+
+export async function excluirCupom(id: string): Promise<Salvou> {
+  await exigirAcesso("/delivery");
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("cupons").delete().eq("id", id).select("id");
+  if (error || !data?.length) return { ok: false, mensagem: "O cupom não foi excluído. Atualize a tela e tente de novo." };
+  cuponsMudaram();
+  return { ok: true };
 }
 
 // ---------- Cardápio do app (/delivery/cardapio) ----------
@@ -1808,19 +1845,23 @@ export async function testarPixDelivery() {
 
 // Valores do entregador: fixo por turno, por tele (a área pode ter a dela) e
 // a regra do almoço (teles grátis cobertas pelo fixo; vazio = sem regra).
-export async function salvarValoresEntregador(formData: FormData) {
+export async function salvarValoresEntregador(formData: FormData): Promise<Salvou> {
   await exigirAcesso("/delivery");
   const supabase = await createClient();
   const id = String(formData.get("id") ?? "");
+  const torto = valorIlegivel(formData, [["valor_fixo_dia", "Fixo do almoço"], ["valor_fixo_noite", "Fixo da noite"], ["valor_tele", "Por tele"], ["gratis_incluidas_dia", "Grátis dentro do fixo"], ["valor_gratis_extra_dia", "Cada grátis a mais"], ["troco_inicial", "Troco que leva"]]);
+  if (torto) return { ok: false, mensagem: torto };
   const num = (k: string) => { const v = lerDinheiro(formData.get(k)); return v === null ? null : Math.max(0, v); };
   const incl = num("gratis_incluidas_dia");
-  await supabase.from("entregadores").update({
+  const { data, error } = await supabase.from("entregadores").update({
     valor_fixo_dia: num("valor_fixo_dia"), valor_fixo_noite: num("valor_fixo_noite"), valor_tele: num("valor_tele"),
     gratis_incluidas_dia: incl == null ? null : Math.round(incl), valor_gratis_extra_dia: incl == null ? null : num("valor_gratis_extra_dia"),
     ...turnosDoForm(formData),
     ...(num("troco_inicial") != null ? { troco_inicial: num("troco_inicial") } : {}),
-  }).eq("id", id);
+  }).eq("id", id).select("id");
+  if (error || !data?.length) return { ok: false, mensagem: FALHOU };
   revalidatePath("/delivery/entregadores");
+  return { ok: true };
 }
 
 // Acerto do dia de um entregador (fixo + teles); aparece em "Meus ganhos" no app.
@@ -2507,32 +2548,51 @@ export async function receberDeliveryCaixa(id: string, dados: { pagamentos: Paga
 }
 
 // Cashback (Etapa 6): configuração da empresa. Uma linha por empresa.
-export async function salvarCashback(formData: FormData) {
+// SEC-09: só o dono (o banco também recusa, migration 0312).
+const SO_O_DONO = { ok: false as const, mensagem: "Só o dono muda o cashback." };
+
+export async function ligarCashback(ativo: boolean): Promise<Salvou> {
   await exigirAcesso("/delivery");
-  // SEC-09: só o dono (o banco também recusa, migration 0312).
-  if ((await perfilDaSessao())?.papel !== "dono") return;
+  if ((await perfilDaSessao())?.papel !== "dono") return SO_O_DONO;
   const supabase = await createClient();
-  const num = (k: string) => { return lerDinheiro(formData.get(k)) ?? NaN; };
-  const pct = num("percentual");
-  const max = String(formData.get("max_resgate") ?? "").trim() === "" ? null : num("max_resgate");
-  const dias = Math.round(num("validade_dias"));
+  const { data: atual, error: erroLer } = await supabase.from("cashback_config").select("empresa_id").maybeSingle();
+  if (erroLer) return { ok: false, mensagem: FALHOU };
+  if (!atual) return { ok: false, mensagem: "Confira as regras em “Como funciona” e salve. Depois é só ligar." };
+  const { data, error } = await supabase.from("cashback_config").update({ ativo: !!ativo, atualizado_em: new Date().toISOString() }).eq("empresa_id", (atual as { empresa_id: string }).empresa_id).select("empresa_id");
+  if (error || !data?.length) return { ok: false, mensagem: FALHOU };
+  revalidatePath("/delivery/cashback");
+  return { ok: true };
+}
+
+export async function salvarCashback(formData: FormData): Promise<Salvou> {
+  await exigirAcesso("/delivery");
+  if ((await perfilDaSessao())?.papel !== "dono") return SO_O_DONO;
+  const torto = valorIlegivel(formData, [["percentual", "O cliente ganha"], ["max_resgate", "Pode usar por pedido"], ["validade_dias", "Vale por"]]);
+  if (torto) return { ok: false, mensagem: torto };
+  const pct = lerDinheiro(formData.get("percentual")), max = lerDinheiro(formData.get("max_resgate")), dias = Math.round(lerDinheiro(formData.get("validade_dias")) ?? 0);
+  if (pct == null || pct < 0 || pct > 100) return { ok: false, mensagem: "Escreva quanto o cliente ganha, de 0 a 100%." };
+  if (!(dias > 0)) return { ok: false, mensagem: "Escreva por quantos dias o saldo vale." };
   const canais = ["app", "delivery", "pdv"].filter((c) => formData.get(`canal_${c}`) === "on");
-  const formas = formData.getAll("formas_excluidas").map((f) => String(f).trim()).filter(Boolean);
+  if (!canais.length) return { ok: false, mensagem: "Marque pelo menos um lugar onde vale. Para parar tudo, desligue o cashback no topo." };
+  const supabase = await createClient();
   const row = {
-    ativo: formData.get("ativo") === "on",
-    percentual: Number.isFinite(pct) ? Math.min(100, Math.max(0, pct)) : 2,
-    max_resgate: max != null && Number.isFinite(max) ? Math.max(0, max) : null,
-    validade_dias: Number.isFinite(dias) && dias > 0 ? dias : 30,
-    canais: canais.length ? canais : ["app"],
-    formas_excluidas: formData.get("excluir_formas") === "on" ? formas : [],
+    percentual: pct,
+    max_resgate: max != null ? Math.max(0, max) : null,
+    validade_dias: dias,
+    canais,
+    formas_excluidas: formData.getAll("formas_excluidas").map((f) => String(f).trim()).filter(Boolean),
     sem_combos: formData.get("sem_combos") === "on",
     sem_promos: formData.get("sem_promos") === "on",
     atualizado_em: new Date().toISOString(),
   };
-  const { data: atual } = await supabase.from("cashback_config").select("empresa_id").maybeSingle();
-  if (atual) await supabase.from("cashback_config").update(row).eq("empresa_id", (atual as { empresa_id: string }).empresa_id);
-  else await supabase.from("cashback_config").insert(row);
+  const { data: atual, error: erroLer } = await supabase.from("cashback_config").select("empresa_id").maybeSingle();
+  if (erroLer) return { ok: false, mensagem: FALHOU };
+  const { error } = atual
+    ? await supabase.from("cashback_config").update(row).eq("empresa_id", (atual as { empresa_id: string }).empresa_id)
+    : await supabase.from("cashback_config").insert(row);
+  if (error) return { ok: false, mensagem: FALHOU };
   revalidatePath("/delivery/cashback");
+  return { ok: true };
 }
 
 // Fecha o caixa do motoboy (migration 0262): o caixa conferiu o dinheiro que
