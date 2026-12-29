@@ -116,7 +116,7 @@ Menu Operação. Precisa da permissão "Delivery".
 **Como fazer:**
 1. Toque nos produtos ("Buscar produto..."); pizza em "Montar pizza".
 2. Digite o telefone (cliente conhecido traz nome e endereço) e o "Nome".
-3. "Entrega" ou "Retirada". Na entrega, preencha o endereço: com rua e número a taxa aparece sozinha, e se houver promoção valendo (ex.: tele grátis) a tela já mostra "Tele grátis" e tira a taxa do total. Sem número, ou pra repetir, clique em "Calcular taxa de entrega" (ou digite a taxa). A "Cidade" é escolhida na lista das cidades atendidas (Config → "Cidades onde entrega"); a primeira da lista já vem marcada, troque quando o cliente for de outra.
+3. "Entrega" ou "Retirada". Na entrega, preencha o endereço: com rua e número a taxa aparece sozinha, e se houver promoção valendo (ex.: tele grátis) a tela já mostra "Tele grátis" e tira a taxa do total. Sem número, ou pra repetir, clique em "Calcular taxa de entrega" (ou digite a taxa). A "Cidade" é escolhida na lista das cidades atendidas (Config → "Endereço e cidades"); a primeira da lista já vem marcada, troque quando o cliente for de outra.
 4. Escolha "Forma" e "Origem"; em dinheiro, "Troco para quanto?". Opcional: agendar, desconto com motivo, observação.
 5. "Criar pedido".
 
@@ -134,70 +134,79 @@ Menu Operação. Precisa da permissão "Delivery".
 2. Nome, cor, "Taxa cliente (R$)", e opcionais "Motoboy (R$)" e "Tempo (min)". "Salvar área". Na lista: "Desligar"/"Ligar" ou lixeira.
 3. Promoção: nome, "Entrega grátis" / "Desconto em %" / "Desconto em R$", áreas e dias (nenhum = todos), mínimo, validade e horário. "Criar promoção".
 
-**Regras e avisos:** as áreas só valem quando a cobrança escolhida em Config → "Como cobrar a entrega" é "Por área de entrega"; se estiver "Pela distância", a tela avisa em amarelo que as áreas não estão valendo. Erros: "Dê um nome pra área.", "Desenhe a área no mapa (pelo menos 3 pontos)."
+**Regras e avisos:** as áreas só valem quando a cobrança escolhida em Config → "Taxa de entrega" é "Por área"; se estiver "Pela distância", a tela avisa em amarelo que as áreas não estão valendo. Erros: "Dê um nome pra área.", "Desenhe a área no mapa (pelo menos 3 pontos)."
 
 ## Configurações do delivery (/delivery/config)
 
-**Para que serve:** endereço do restaurante, como cobrar a entrega (por área ou pela distância), horários, aviso no app, abrir/fechar, turnos e testes de Pix e WhatsApp.
+**Para que serve:** ligar e desligar o delivery, horários, como cobrar a entrega, endereço e cidades, aviso no app, metas da TV, numeração dos pedidos e testes de WhatsApp e Pix.
 
-**Como fazer:**
-1. "Endereço do restaurante" (ao salvar, vira o ponto de partida no mapa; confira o pino) e "Tempo de entrega (min)". Em "Como cobrar a entrega" escolha UM jeito: "Por área de entrega" (o valor vem das áreas desenhadas em Áreas de entrega) ou "Pela distância" (aí aparecem "Taxa base (R$)", "Valor por km (R$)" e "Raio máximo (km)"). O sistema nunca mistura os dois; o Novo pedido e o app do cliente calculam a taxa sozinhos pelo jeito escolhido. Em "Cidades onde entrega" escreva as cidades separadas por vírgula (ex.: "Ivoti, Lindolfo Collor"): a primeira é a que já vem marcada no pedido do painel e, com mais de uma, o cliente do app precisa escolher a cidade antes de calcular a entrega (sem isso o campo vinha escrito sozinho e o pedido de outra cidade saía com o endereço e a taxa errados).
-2. "Aviso no app do cliente": faixa no topo do app; vazio não mostra.
-3. "Horários e agendamento" (dia marcado "Fechado" em Equipe → Feriados e eventos não aceita pedido no app nem agendado, mesmo com turno nesse dia; vale também para as férias coletivas): para Almoço e Noite, dias, "Agendamento abre", "Pedidos livres de" / "até"; também intervalo, pedidos por horário, antecedência e pedido mínimo (sem a taxa, vale na retirada). O primeiro horário que o cliente consegue agendar no app fica à frente pelo MAIOR entre a antecedência e o tempo de entrega (ou de retirada) que está no topo do Delivery: com a entrega em 60 min, às 20:00 o primeiro horário é 21:00, mesmo com antecedência de 30. Assim o agendado não passa na frente de quem pediu pra agora. Pedido agendado lançado pelo painel não tem essa trava (quem atende decide).
-4. "Delivery ligado": desmarque para fechar na hora. Clique em "Salvar".
-5. "Turnos e numeração": nome, começa e acaba; "+ turno"; "Salvar turnos".
-6. "Testar Pix (cobrança de R$ 0,01)", "Conectar WhatsApp", "Testar envio" e "Ver modelos".
+**Como fazer:** a tela é dividida em nove partes, na lista da esquerda (no celular, toque na parte para abrir e em "Voltar às configurações" para sair). Cada parte tem o próprio botão de salvar e grava só o que é dela.
+1. "Funcionamento": a chave "Delivery ligado" fecha ou abre na hora (feriado, imprevisto). A chave "Aceitar os pedidos do app sozinho" faz o pedido já entrar aceito: imprime na cozinha e o cliente recebe a confirmação.
+2. "Horários" (dia marcado "Fechado" em Equipe → Feriados e eventos não aceita pedido no app nem agendado, mesmo com turno nesse dia; vale também para as férias coletivas): em Almoço e em Noite, toque nos dias em que abre e preencha "Começa a agendar" e "Pedido na hora, das" / "até". Embaixo: "Um horário a cada (min)", "Pedidos por horário", "Antecedência (min)", "Tempo de entrega (min)" e "Pedido mínimo (R$)" (sem a taxa, vale na retirada). "Salvar horários". O primeiro horário que o cliente consegue agendar no app fica à frente pelo MAIOR entre a antecedência e o tempo de entrega (ou de retirada) que está no topo do Delivery: com a entrega em 60 min, às 20:00 o primeiro horário é 21:00, mesmo com antecedência de 30. Assim o agendado não passa na frente de quem pediu pra agora. Pedido agendado lançado pelo painel não tem essa trava (quem atende decide).
+3. "Taxa de entrega": escolha UM jeito. "Por área" (o valor vem das áreas desenhadas; "Abrir as áreas no mapa") ou "Pela distância" (aí aparecem "Taxa base (R$)", "Valor por km (R$)" e "Distância máxima (km)", com um exemplo de quanto paga um endereço a 2 km). O sistema nunca mistura os dois; o Novo pedido e o app do cliente calculam sozinhos pelo jeito escolhido, e o outro fica guardado. "Salvar taxa".
+4. "Endereço e cidades": o endereço do restaurante (ao salvar, vira o ponto de partida no mapa; confira o pino) e as "Cidades que atende": escreva o nome e coloque na lista, "Colocar primeiro" muda qual já vem escolhida no pedido do painel e o ✕ tira. Com mais de uma, o cliente do app precisa escolher a cidade antes de calcular a entrega. "Salvar endereço".
+5. "Aviso no app": o texto que aparece no topo do app; em branco não mostra nada.
+6. "Metas da TV": a meta de buffet, marmitas, rodízio e pizzas. O dia em branco usa o número da coluna Padrão.
+7. "Numeração": os turnos (nome, começa e acaba), "Colocar turno", "Salvar turnos".
+8. "WhatsApp": conectar o número e mandar um teste. 9. "Pix": teste de cobrança de R$ 0,01.
 
 **Regras e avisos:**
-- Pedido "pra agora" só na janela livre; agendamento abre antes, para horário da janela livre do mesmo dia. Turno sem dia marcado fica desligado.
-- Turnos: não podem se sobrepor nem repetir nome; "Extra" é reservado para horário fora dos turnos. Turno que passa da meia-noite conta no dia em que começou. Mudança vale só para pedidos novos.
+- Se tocar em outra parte sem salvar, a tela pergunta antes.
+- Pedido "pra agora" só na janela de "Pedido na hora"; o agendamento abre antes, para horário dessa janela no mesmo dia. Turno sem dia marcado fica desligado.
+- Turnos da numeração: não podem se sobrepor nem repetir nome; "Extra" é reservado para horário fora dos turnos. Turno que passa da meia-noite conta no dia em que começou. Mudança vale só para pedidos novos.
 - Sem a chave do mapa, a distância é aproximada (linha reta).
+- "Salvo, mas não achei esse endereço no mapa": o ponto de partida continua onde estava; escreva o endereço com número, cidade e estado e salve de novo.
 
 ## Cupons (/delivery/cupons)
 
 **Para que serve:** códigos de desconto que o cliente digita no carrinho do app.
 
-**Como fazer:** preencha "Código", "Tipo" ("% do pedido" ou "R$ fixo"), "Valor", e se quiser "Pedido mínimo (R$)", "Válido até", "Limite de usos" e "Uma vez por cliente". "+ Criar cupom". Na tabela: "uma vez por cliente"/"liberar pra todo pedido", "Desativar"/"Ativar", "Excluir".
+**Como fazer:** "Novo cupom": o "Código", o desconto (toque em % ou R$ e escreva o valor) e, se quiser, "Pedido mínimo", "Vale até", "Quantas vezes no total" e a chave "Uma vez por cliente". "Criar cupom". Para mudar um cupom que já existe, toque nele na lista: o painel ao lado abre com as mesmas regras; mude e toque em "Salvar" (só o código não muda). No pé do painel ficam "Desativar"/"Ativar" e a lixeira (excluir). Em cima, os filtros "Valendo", "Vencidos", "Esgotados" e "Desativados".
 
-**Cupom vencido (reativar):** na coluna "Válido até" de cada cupom, escolha a data nova e toque em "Reativar" (ou "Salvar", se ele ainda não venceu). Data vazia = cupom sem validade. "Desativar"/"Ativar" é outra coisa: desliga o cupom sem mexer na data. Em Nova campanha, cupom vencido ou esgotado não aparece na lista (a tela diz qual ficou de fora); em Gatilhos, um aviso vermelho aparece quando um gatilho ligado está mandando cupom vencido ou esgotado.
+**Cupom vencido (reativar):** toque no cupom, escolha a data nova em "Vale até" e toque em "Salvar". Data vazia = cupom sem validade. Cupom esgotado: aumente "Quantas vezes no total" e salve. "Desativar"/"Ativar" é outra coisa: desliga o cupom sem mexer na data. Em Nova campanha, cupom vencido ou esgotado não aparece na lista (a tela diz qual ficou de fora); em Gatilhos, um aviso vermelho aparece quando um gatilho ligado está mandando cupom vencido ou esgotado.
 
 **Cupom lançado pelo painel:** no "Novo pedido" e no "Editar pedido" tem o campo "Cupom", embaixo do Desconto: digite o código e toque em "Aplicar". O desconto do cupom é calculado sobre os itens (sem a entrega), aparece numa linha própria no total ("Cupom CÓDIGO") e soma com o desconto dado à mão. Valem as mesmas regras do app: cupom ativo, dentro da validade, com usos sobrando, pedido mínimo e "uma vez por cliente" (pelo telefone); a tela diz qual regra barrou e o que fazer (cupom vencido: mudar a data em Cupons). "Tirar cupom" tira o desconto e devolve o uso. Mudou os itens de um pedido com cupom: o desconto do cupom é refeito ao salvar. Pedido já pago ou com o Pix do app esperando não aceita cupom (o total não pode mudar). Pedido do iFood não tem cupom daqui.
 
-**Regras e avisos:** o código fica em maiúsculas, só letras e números. "excluir" apaga de vez; para só parar, "desativar". A tabela marca "VENCIDO" e "ESGOTADO".
+**Regras e avisos:** o código fica em maiúsculas, só letras e números. Excluir apaga de vez; para só parar, use "Desativar". A lista marca "Venceu" e "Esgotou".
 
 ## Cashback (/delivery/cashback)
 
 **Para que serve:** devolver ao cliente uma porcentagem do pedido como saldo.
 
-**Como fazer:** "Cashback ligado", porcentagem, "Valor máximo de resgate" (vazio = sem limite), validade em dias, onde ganha ("Cardápio online", "Pedido lançado no painel", "Balcão (PDV)"), formas que não dão cashback, combos e promoções de fora. "Salvar".
+**Como fazer:** a chave no alto liga e desliga na hora, sem mexer nas regras. Em "Como funciona": "O cliente ganha (%)", "Vale por (dias)", "Pode usar por pedido, no máximo (R$)" (vazio = sem limite), "Onde o cliente ganha" ("Cardápio online", "Lançado no painel", "Balcão") e "Não ganha cashback em" (combos, promoções e formas de pagamento; o que está escuro fica de fora). "Salvar regras".
 
-**Regras e avisos:** só o dono muda ("Só o dono muda a configuração do cashback."). Mostra saldo em aberto, clientes com saldo e "Últimos movimentos".
+**Regras e avisos:** só o dono muda. À esquerda aparecem o saldo guardado pelos clientes, quantos têm saldo e as "Últimas movimentações"; tocar no nome abre o pedido.
 
 ## Campanhas (/delivery/campanhas)
 
 **Para que serve:** mensagens pelo WhatsApp oficial para grupos de clientes, em lotes, no horário marcado, com vendas e total vendido por campanha.
 
 **Como fazer:**
-1. "+ Campanha", 5 passos ("Próximo →"): nome; público (todos com WhatsApp, nunca comprou, comprou nos últimos X dias, não compra há X dias, comprou X vezes ou mais, tem saldo de cashback; "Quantos clientes?" conta; "Parar depois de ___ mensagens" é opcional, vazio = todos); dias e horário; cupom opcional ("Anexar cupom ao link da campanha"); modelo aprovado com as variáveis ("Enviar teste" manda para o seu WhatsApp; mostra o custo estimado).
-2. "Salvar rascunho" ou "Lançar". Dentro da campanha: "Lançar", "Pausar", "Retomar", "Cancelar"; mostra fila, enviadas, lidas, falhas e "Por que falhou".
+1. "Nova campanha", em quatro passos ("Continuar"):
+   - "Para quem": o nome da campanha (só você vê) e quem recebe: "Todos com WhatsApp", "Compraram há pouco", "Não compram há um tempo", "Compram sempre", "Nunca compraram" ou "Têm saldo de cashback". A tela conta os clientes sozinha e mostra ao lado, em "Vai para", quantos são, em quantos dias sai e o custo previsto.
+   - "Mensagem": o cupom (opcional), o modelo aprovado pela Meta e o que entra em cada espaço do texto. Ao lado, "Como chega no celular"; "Testar no meu WhatsApp" manda só para o seu número.
+   - "Quando e limite": os dias, o horário e "Parar depois de quantas mensagens" (em branco = todos).
+   - "Revisar": confira e toque em "Lançar campanha". "Guardar rascunho", no alto, guarda para lançar depois.
+2. Dentro da campanha: "Lançar", "Pausar", "Retomar", "Cancelar campanha"; "Do envio até a compra" mostra na lista, enviadas, entregues, leram, pelo link e compraram; "Quem não recebeu" explica o motivo.
 
 **Regras e avisos:**
 - Fica de fora quem respondeu SAIR ou não quer promoções. Fora do horário, espera o próximo dia marcado; público maior que o limite diário leva vários dias.
-- Erros: "Dê um nome pra campanha.", "Escolha o público.", "Marque pelo menos um dia da semana.", "Escolha o modelo da mensagem." Imagem só JPG ou PNG até 5 MB.
+- "Continuar" não deixa passar com algo faltando e diz o que é. Imagem só JPG ou PNG até 5 MB.
+- "Não consegui contar os clientes": toque em "Contar de novo"; a campanha não se perde.
 - Cancelar: quem está na fila não recebe.
-- Parar depois de N mensagens (teto): contam todas as que saíram, inclusive as que falharam. Ao chegar no teto a campanha fica Concluída e quem sobrou na fila fica "Guardada (teto)". Na tela da campanha, linha "Parar depois de", botão "Mudar": número maior ou vazio devolve os guardados pra fila (campanha concluída volta a enviar no próximo horário); número que já foi alcançado encerra na hora. Serve pra testar uma campanha numa parte da lista antes de mandar pra todos.
+- Parar depois de N mensagens (teto): contam todas as que saíram, inclusive as que falharam. Ao chegar no teto a campanha fica Concluída e quem sobrou na fila aparece como "Ficou fora do limite". Na tela da campanha, em "Como foi feita", na linha "Limite" (ou no botão "Aumentar o limite"): número maior ou vazio devolve os guardados pra fila (campanha concluída volta a enviar no próximo horário); número que já foi alcançado encerra na hora. Serve pra testar uma campanha numa parte da lista antes de mandar pra todos.
 - Valeu a pena? (tela da campanha, e colunas Compraram, Vendas, Custo e Retorno na lista de campanhas e no Resultado dos Gatilhos): Custo na Meta = mensagens enviadas × o preço por mensagem de marketing informado em Modelos e limites (sem o preço aparece "—" e um aviso). Compraram depois = quem recebeu e fez a 1ª compra em até 3 dias (delivery, app ou balcão com o nome na comanda; pelo link ou não; pedido ainda aberto já conta; cancelado e convênio não). Conta pela pessoa (telefone), não pelo cadastro: quem tem dois cadastros com o mesmo telefone (o importado e o criado pelo app, com ou sem o 9) entra do mesmo jeito. Retorno "R$ 1 → R$ X" = vendas dessas pessoas pra cada real gasto. Parte delas compraria mesmo sem a mensagem.
-- Voltaram a pedir? (tela da campanha, logo abaixo do Valeu a pena?): a recompra. Das pessoas que compraram depois da mensagem, quantas pediram de novo depois daquela primeira compra, em 30, 60 e 90 dias (cada prazo soma o anterior e conta do dia da primeira compra de cada pessoa), com quantos pedidos, o valor e quantos foram com cupom e sem cupom. "contando até dd/mm" = o prazo ainda não fechou pra todo mundo, o número ainda pode subir. Retorno com a recompra = primeira compra + o que pediram de novo em 90 dias, pra cada real gasto na Meta. Conta pela pessoa (telefone), como o Valeu a pena?; cancelado e convênio não entram. O bloco só aparece quando alguém comprou depois da mensagem. Pedido sem cupom é o melhor sinal de que o cliente voltou de vez.
-- Campanha com botão (resposta automática e lembrete): pela regra da Meta, pagar a mensagem da campanha NÃO abre as 24 horas de conversa; só uma mensagem do cliente abre, e tocar num botão da mensagem conta. Como usar: (1) em Modelos e limites, "Novo modelo", escolha "Campanha com botão (resposta automática)" ou preencha o campo "Botão de resposta" (até 25 letras, ex.: "Quero meu cupom") e envie pra aprovação da Meta; (2) na campanha, ao escolher um modelo com botão no passo 5, aparece "Quando o cliente tocar em ...": "Responder na hora" (texto livre, já vem sugerido com o cupom e o link) e "Lembrar quem tocou e não pediu, depois de X horas" (de 1 a 23; padrão 20). Nos textos, {nome}, {cupom} e {link} são trocados na hora; *assim* sai em negrito no WhatsApp. O lembrete é um só por pessoa, sai dentro do horário dos automáticos e não vai pra quem já pediu depois do toque, pra quem respondeu SAIR, se as 24 horas já fecharam ou se o cupom venceu. Se o cupom já venceu quando o cliente toca, ele recebe o aviso de que o cupom encerrou, com o link do cardápio. O botão "Parar promoções" continua valendo como SAIR. Na tela da campanha, o bloco "Botão da campanha" mostra Tocaram no botão, Respostas enviadas, Lembretes enviados e Tocaram e compraram, os dois textos, e "Testar no meu WhatsApp" (manda a mensagem pro seu número; tocando no botão a resposta chega; custa uma mensagem e não entra nos números). Esses textos livres não pagam o preço de marketing; a Meta dá uma cota grátis de conversas de atendimento por mês e cobra o que passar dela. Modelo sem botão continua funcionando como antes. Por enquanto só nas campanhas (os Gatilhos não respondem ao botão).
+- Voltaram a comprar (tela da campanha, logo abaixo do Valeu a pena?): a recompra. Das pessoas que compraram depois da mensagem, quantas pediram de novo depois daquela primeira compra, em 30, 60 e 90 dias (cada prazo soma o anterior e conta do dia da primeira compra de cada pessoa), com quantos pedidos, o valor e quantos foram com cupom e sem cupom. "contando até dd/mm" = o prazo ainda não fechou pra todo mundo, o número ainda pode subir. Retorno com a recompra = primeira compra + o que pediram de novo em 90 dias, pra cada real gasto na Meta. Conta pela pessoa (telefone), como o Valeu a pena?; cancelado e convênio não entram. O bloco só aparece quando alguém comprou depois da mensagem. Pedido sem cupom é o melhor sinal de que o cliente voltou de vez.
+- Campanha com botão (resposta automática e lembrete): pela regra da Meta, pagar a mensagem da campanha NÃO abre as 24 horas de conversa; só uma mensagem do cliente abre, e tocar num botão da mensagem conta. Como usar: (1) em Modelos e limites, "Novo modelo", escolha "Campanha com botão (resposta automática)" ou preencha o campo "Botão de resposta" (até 25 letras, ex.: "Quero meu cupom") e envie pra aprovação da Meta; (2) na campanha, ao escolher um modelo com botão no passo "Mensagem", aparece "Quando a pessoa tocar em ...": a chave "Responder sozinho" com a "Resposta na hora" (texto livre, já vem sugerido com o cupom e o link) e a chave "Lembrar quem tocou e não pediu", com "Depois de quantas horas" (de 1 a 23; padrão 20). Nos textos, {nome}, {cupom} e {link} são trocados na hora; *assim* sai em negrito no WhatsApp. O lembrete é um só por pessoa, sai dentro do horário dos automáticos e não vai pra quem já pediu depois do toque, pra quem respondeu SAIR, se as 24 horas já fecharam ou se o cupom venceu. Se o cupom já venceu quando o cliente toca, ele recebe o aviso de que o cupom encerrou, com o link do cardápio. O botão "Parar promoções" continua valendo como SAIR. Na tela da campanha, o bloco "Respostas do botão" mostra Tocaram no botão, Receberam a resposta, Receberam o lembrete e Tocaram e compraram, os textos em "Ver as mensagens", e "Testar no meu WhatsApp" (manda a mensagem pro seu número; tocando no botão a resposta chega; custa uma mensagem e não entra nos números). Esses textos livres não pagam o preço de marketing; a Meta dá uma cota grátis de conversas de atendimento por mês e cobra o que passar dela. Modelo sem botão continua funcionando como antes. Por enquanto só nas campanhas (os Gatilhos não respondem ao botão).
 - Limite por dia (Delivery → WhatsApp, "Máximo de mensagens por dia") acompanha o limite que a Meta dá ao número (começa em 250; em 12/12/2026 a Meta liberou 2.000). Vale para campanhas e gatilhos somados.
 
 ## Gatilhos automáticos (/delivery/gatilhos, aba em App do delivery)
 
 **Para que serve:** mensagens que saem sozinhas: Comprou, Primeira compra, Cupom, Comprou de campanha, Cashback, Expiração de cashback, Inativo, Em risco, Nunca comprou, Aniversariante, Carrinho abandonado.
 
-**Como fazer:** "Configurar mensagem", escolha o modelo e as variáveis, "Salvar" e ligue em "Ligar". Embaixo, "Histórico de disparos".
+**Como fazer:** as mensagens ficam em dois grupos, "Vender de novo" e "Avisar e agradecer". Toque no nome para abrir o painel ao lado: escolha o modelo, o que entra em cada espaço e o cupom, veja como chega e toque em "Salvar". A chave na linha liga e desliga na hora, sem mexer na mensagem. Embaixo, "Últimos envios" diz quem recebeu e se comprou. "Horário e limites" leva para Modelos e limites.
 
-**Regras e avisos:** sem modelo não liga ("Escolha o modelo antes de ligar."). O mesmo cliente recebe no máximo uma a cada X dias, na faixa de horário de Modelos e limites. O "Carrinho abandonado" só sai para quem montou o carrinho com a casa aceitando pedido e enquanto ainda dá para pedir naquele mesmo turno: com a casa fechada (à noite num dia sem noite, domingo, feriado marcado "Fechado", delivery fechado na mão) ninguém recebe a mensagem nem o cupom.
+**Regras e avisos:** a chave só liga depois de escolher a mensagem ("Falta escolher a mensagem"). Se o texto usa o código do cupom, é preciso escolher o cupom. O mesmo cliente recebe no máximo uma a cada X dias, na faixa de horário de Modelos e limites. O "Carrinho abandonado" só sai para quem montou o carrinho com a casa aceitando pedido e enquanto ainda dá para pedir naquele mesmo turno: com a casa fechada (à noite num dia sem noite, domingo, feriado marcado "Fechado", delivery fechado na mão) ninguém recebe a mensagem nem o cupom.
 
 ## Modelos e limites do WhatsApp (/delivery/whatsapp, aba "WhatsApp" em App do delivery)
 
@@ -237,19 +246,19 @@ Menu Operação. Precisa da permissão "Delivery".
 **Para que serve:** cadastrar motoboys, dar acesso ao app de entregas, definir quanto ganham e ver onde estão.
 
 **Como fazer:**
-1. Fixo: escolha em "Fixo · puxar de Colaboradores" e "Adicionar fixo" (já entra com a regra dos fixos). Eventual: nome e telefone, "Adicionar eventual". Marque Almoço/Noite.
-2. Acesso: "Gerar código" (ou "Trocar código") e "Mandar no WhatsApp"; ou "Mostrar QR code e link" e ele toca em "Ler QR code" no app.
-3. Celular perdido ou link vazado: "Trocar o link (celular perdido ou link vazou)".
-4. Valores: fixo almoço, fixo noite, por tele (vazio = da área), teles grátis no almoço, valor depois das grátis, troco que leva. "Salvar". "Desativar"/"Ativar".
-5. Atalhos: "Caixa dos motoboys" e "Acerto do dia".
+1. "Novo entregador": "Fixo, da equipe" (escolha a pessoa; já entra com a regra dos fixos) ou "Eventual" (nome e telefone). Marque Almoço/Noite e toque em "Adicionar".
+2. Toque no nome para abrir o painel ao lado. Acesso: "Gerar código" (ou "Trocar o código") e "Mandar no WhatsApp"; ou "QR code e link" e ele toca em "Ler QR code" no app.
+3. Celular perdido ou link vazado: "QR code e link" → "Trocar o link".
+4. "Quanto ganha": fixo do almoço, fixo da noite, grátis dentro do fixo, cada grátis a mais, por tele (vazio = pela área) e troco que leva. A frase embaixo explica quanto ele ganha com esses valores. "Salvar". "Desativar"/"Reativar" fica no pé do painel.
+5. "Ver no mapa" na linha mostra onde ele está. Os filtros separam ativos, fixos, eventuais e desativados.
 
-**Regras e avisos:** o código vale uma vez e por 7 dias; quem já entrou continua entrando. "online agora" = posição de até 3 minutos. Fora do turno dele, ganha só a área. Pedido do iFood que a casa entrega: no "Entreguei" o app pede o código de entrega que o cliente fala (veja "Pedidos do iFood").
+**Regras e avisos:** o código vale uma vez e por 7 dias; quem já entrou continua entrando. "No app agora" = posição de até 3 minutos. Fora do turno dele, ganha só a área. Pedido do iFood que a casa entrega: no "Entreguei" o app pede o código de entrega que o cliente fala (veja "Pedidos do iFood").
 
 ## Caixa dos motoboys (/delivery/entregadores/caixa)
 
 **Para que serve:** no fim do turno, conferir o dinheiro e as maquininhas do motoboy e lançar os pedidos dele no caixa.
 
-**Como fazer:** confira a forma de cada pedido (troque se ele marcou errado), o "Troco", o "Dinheiro que ele devolveu (contado)" e a "Soma dos comprovantes". A diferença aparece na hora. "Fechar caixa do (nome)".
+**Como fazer:** confira a forma de cada pedido (troque se ele marcou errado), o "Troco que levou", o dinheiro em "Contei" e a "Soma dos comprovantes". Pagou de dois jeitos? Toque em "Dividido" e escreva quanto foi em dinheiro. A diferença aparece na hora. "Fechar o caixa de (nome)". Embaixo ficam os fechados de hoje.
 
 **Regras e avisos:**
 - "O caixa está fechado. Abra o caixa antes de fechar o do motoboy."
@@ -261,7 +270,7 @@ Menu Operação. Precisa da permissão "Delivery".
 
 **Para que serve:** calcular o pagamento de cada entregador no dia (fixo + teles) e registrar; aparece em "Meus ganhos" no app dele.
 
-**Como fazer:** escolha o dia, "Ver", ajuste o "Fixo (R$)" se precisar e "Registrar acerto".
+**Como fazer:** escolha o dia no alto (abre em hoje), toque no nome do entregador, ajuste o "Fixo" ou ponha um "Acréscimo" se precisar e toque em "Registrar acerto de R$ …". A chave "Paguei com dinheiro do caixa" vem ligada: já lança a saída no caixa aberto e a despesa; desligue se pagou de outro jeito. "Como é feita a conta" explica o cálculo.
 
 **Regras e avisos:** antes das 15h é almoço, depois noite. No almoço, a regra dos fixos cobre as primeiras teles grátis e paga as seguintes; tele cobrada paga a área. Confira o recebido com o caixa antes.
 
