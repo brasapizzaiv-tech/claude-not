@@ -1,249 +1,89 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { confirmar } from "@/components/dialogo";
-import { BotaoAcao } from "@/components/enviar";
-import { Icone } from "@/components/icone";
+// Quem conta cada seção, e os links para mandar.
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Contagem, Colaborador } from "@/lib/types";
-import { salvarAtribuicao, atribuirTudo } from "../../actions";
+import { avisar, confirmar } from "@/components/dialogo";
+import { BotaoAcao } from "@/components/enviar";
+import { gravar } from "@/components/gravar";
+import { Icone } from "@/components/icone";
+import { linkWhatsWeb } from "@/lib/conferencia-cobranca";
+import { siteUrl } from "@/lib/site-url";
+import { atribuirTudo, salvarAtribuicao } from "../../actions";
+import type { Pessoa } from "../../client";
+import { copiarLink } from "../../janela-secao";
 
-export type CategoriaLinha = {
-  id: string;
-  nome: string;
-  qtdProdutos: number;
-  colaboradorId: string | null;
-};
+export type Secao = { id: string; nome: string; produtos: number; pessoa: string | null };
 
-export function AtribuirClient({
-  contagem,
-  categorias,
-  colaboradores,
-  links,
-}: {
-  contagem: Contagem;
-  categorias: CategoriaLinha[];
-  colaboradores: Colaborador[];
-  links: Record<string, string>;
-}) {
+export function AtribuirClient({ contagem, secoes, pessoas, links }: { contagem: { id: string; nome: string }; secoes: Secao[]; pessoas: Pessoa[]; links: Record<string, string> }) {
   const router = useRouter();
-  // Origem do link só existe no navegador (SSR não tem window).
-  const [origin, setOrigin] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setOrigin(window.location.origin), 0);
-    return () => clearTimeout(t);
-  }, []);
-
-  const [todosPara, setTodosPara] = useState("");
-  // Qual linha está indo pro servidor. Guarda a categoria, e não um sim/não,
-  // pra rodinha aparecer só na linha que a pessoa mexeu.
-  const [salvando, setSalvando] = useState<string | null>(null);
-
-  async function atribuir(categoriaId: string, colaboradorId: string) {
-    setSalvando(categoriaId);
-    try {
-      await salvarAtribuicao(contagem.id, categoriaId, colaboradorId || null);
-      router.refresh();
-    } finally {
-      setSalvando(null);
-    }
+  const [todos, setTodos] = useState("");
+  // A seção que está sendo gravada e a escolha dela, até a tela voltar do servidor.
+  const [indo, setIndo] = useState<{ id: string; pessoa: string } | null>(null);
+  async function dar(secao: string, pessoa: string) {
+    setIndo({ id: secao, pessoa });
+    if (await gravar(() => salvarAtribuicao(contagem.id, secao, pessoa || null))) router.refresh();
+    setIndo(null);
   }
-
   async function darTudo() {
-    if (!todosPara) return;
-    if (
-      !await confirmar(
-        "Isso vai atribuir a contagem INTEIRA a esse colaborador (ele conta tudo). Continuar?",
-      )
-    )
-      return;
-    await atribuirTudo(contagem.id, todosPara);
-    setTodosPara("");
-    router.refresh();
+    const p = pessoas.find((x) => x.id === todos);
+    if (!p) return avisar("Escolha a pessoa.");
+    if (!(await confirmar(`${p.nome} conta tudo?`, { detalhe: "Todas as seções passam para essa pessoa, e o link das outras deixa de valer.", okTexto: "Dar tudo" }))) return;
+    if (await gravar(() => atribuirTudo(contagem.id, todos))) { setTodos(""); router.refresh(); }
   }
-
-  // Agrupa categorias por colaborador (para montar os links).
-  const porColaborador = useMemo(() => {
-    const m = new Map<string, CategoriaLinha[]>();
-    for (const c of categorias) {
-      if (!c.colaboradorId) continue;
-      const arr = m.get(c.colaboradorId) ?? [];
-      arr.push(c);
-      m.set(c.colaboradorId, arr);
-    }
-    return m;
-  }, [categorias]);
-
-  const semAtribuir = categorias.filter((c) => !c.colaboradorId).length;
+  const semDono = secoes.filter((s) => !s.pessoa).length;
+  const comLink = [...new Set(secoes.map((s) => s.pessoa).filter((p): p is string => !!p))].map((id) => ({ id, pessoa: pessoas.find((p) => p.id === id), secoes: secoes.filter((s) => s.pessoa === id).map((s) => s.nome).join(", ") })).sort((a, b) => (a.pessoa?.nome ?? "").localeCompare(b.pessoa?.nome ?? "", "pt-BR"));
 
   return (
     <div className="pagina">
-      <Link
-        href={`/contagens/${contagem.id}`}
-        className="btn-mini"
-      >
-        ← Voltar para a contagem
-      </Link>
-
-      <h1 className="mt-2 titulo-pagina">
-        Dividir contagem por categoria
-      </h1>
-      <p className="mt-1 text-texto-suave">
-        Atribua cada categoria a um colaborador e envie o link para ele
-        preencher pelo celular.
-      </p>
-
-      {colaboradores.length === 0 && (
-        <div className="mt-4 rounded-controle bg-aviso-fundo px-4 py-3 text-sm text-aviso-texto">
-          Você ainda não tem colaboradores.{" "}
-          <Link href="/colaboradores" className="link">
-            Cadastre um colaborador
-          </Link>{" "}
-          primeiro.
-        </div>
-      )}
-
-      {/* Atalho: contagem inteira para um colaborador */}
-      {colaboradores.length > 0 && (
-        <div className="mt-6 flex flex-wrap items-center gap-2 cartao bg-superficie-suave p-4">
-          <span className="text-sm font-medium text-texto-suave">
-            Dar a contagem inteira a um colaborador:
-          </span>
-          <select
-            value={todosPara}
-            onChange={(e) => setTodosPara(e.target.value)}
-            className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1.5 text-sm text-texto focus:border-orange-500"
-          >
-            <option value="">escolha...</option>
-            {colaboradores.map((col) => (
-              <option key={col.id} value={col.id}>
-                {col.nome}
-              </option>
-            ))}
-          </select>
-          <BotaoAcao
-            aoClicar={darTudo}
-            disabled={!todosPara}
-            className="btn-principal min-h-11 px-4 text-sm"
-          >
-            Atribuir tudo
-          </BotaoAcao>
-        </div>
-      )}
-
-      {/* Atribuição por categoria */}
-      <div className="mt-6 overflow-hidden rounded-cartao bg-painel-cartao">
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-          <table className="w-full text-sm">
-            <thead className="rotulo text-left">
-              <tr>
-                <th className="px-4 py-3">Categoria</th>
-                <th className="px-4 py-3">Produtos</th>
-                <th className="px-4 py-3">Responsável</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-borda">
-              {categorias.map((c) => (
-                <tr key={c.id} className="">
-                  <td className="px-4 py-2 font-medium text-texto">
-                    {c.nome}
-                  </td>
-                  <td className="px-4 py-2 text-texto-suave">{c.qtdProdutos}</td>
-                  <td className="px-4 py-2">
-                    <span className="inline-flex items-center gap-2">
-                    <select
-                      value={c.colaboradorId ?? ""}
-                      onChange={(e) => atribuir(c.id, e.target.value)}
-                      disabled={colaboradores.length === 0 || salvando === c.id}
-                      className="rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-sm text-texto focus:border-orange-500"
-                    >
-                      <option value="">— ninguém —</option>
-                      {colaboradores.map((col) => (
-                        <option key={col.id} value={col.id}>
-                          {col.nome}
-                        </option>
-                      ))}
+      <Link href={`/contagens/${contagem.id}`} className="btn-mini mb-3"><Icone nome="voltar" tamanho={16} /> Voltar para a contagem</Link>
+      <h1 className="titulo-pagina">Quem conta o quê</h1>
+      <p className="mb-4 mt-0.5 text-[15px] text-texto-suave [overflow-wrap:anywhere]">{contagem.nome}. Seção sem ninguém não entra na contagem, a não ser que nenhuma tenha dono.</p>
+      {pessoas.length === 0 ? <p className="cartao p-8 text-center text-texto-suave">Ainda não tem ninguém na equipe. <Link href="/colaboradores" className="link">Cadastre em Colaboradores</Link> e volte aqui.</p> : (
+        <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <section aria-labelledby="titulo-secoes" className="cartao min-w-0 overflow-hidden">
+            <div className="flex flex-wrap items-center gap-2 px-5 py-4">
+              <h2 id="titulo-secoes" className="mr-auto font-numero text-lg font-bold text-texto">Seções</h2>
+              <select value={todos} onChange={(e) => setTodos(e.target.value)} aria-label="Dar a contagem inteira para" className="campo max-sm:min-w-0 max-sm:flex-1"><option value="">Dar tudo para…</option>{pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select>
+              <BotaoAcao aoClicar={darTudo} disabled={!todos} className="btn-mini">Dar tudo</BotaoAcao>
+            </div>
+            <ul>
+              {secoes.map((s) => {
+                const vai = indo?.id === s.id;
+                return (
+                  <li key={s.id} className="flex min-h-[60px] items-center gap-3 border-t border-borda px-5 py-2">
+                    <span className="min-w-0 flex-1"><span className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{s.nome}</span><span className="block text-[13.5px] text-texto-suave">{s.produtos === 1 ? "1 produto" : `${s.produtos} produtos`}</span></span>
+                    {vai && <Icone nome="esperando" tamanho={16} className="animate-spin text-texto-suave" titulo="Salvando" />}
+                    <select value={vai ? indo.pessoa : s.pessoa ?? ""} disabled={vai} onChange={(e) => void dar(s.id, e.target.value)} aria-label={`Quem conta ${s.nome}`} className="campo w-[190px] max-sm:w-[148px]">
+                      <option value="">Ninguém</option>
+                      {s.pessoa && !pessoas.some((p) => p.id === s.pessoa) && <option value={s.pessoa}>Pessoa desativada</option>}
+                      {pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
                     </select>
-                    {salvando === c.id && (
-                      <Icone nome="esperando" tamanho={14} className="animate-spin text-texto-fraco" titulo="Salvando" />
-                    )}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {semAtribuir > 0 && (
-        <p className="mt-2 text-xs text-texto-fraco">
-          {semAtribuir} categoria(s) ainda sem responsável.
-        </p>
-      )}
-
-      {/* Links por colaborador */}
-      {porColaborador.size > 0 && (
-        <div className="mt-8">
-          <h2 className="mb-3 text-lg font-semibold text-texto">
-            Links para enviar
-          </h2>
-          <div className="space-y-3">
-            {[...porColaborador.entries()].map(([colabId, cats]) => {
-              const colab = colaboradores.find((c) => c.id === colabId);
-              const token = links[colabId];
-              const url = token ? `${origin}/contar/${token}` : "";
-              const zap = (colab?.whatsapp ?? "").replace(/\D/g, "");
-              const msg = encodeURIComponent(
-                `Olá ${colab?.nome ?? ""}! Segue o link para você fazer a contagem de estoque das categorias: ${cats
-                  .map((c) => c.nome)
-                  .join(", ")}. ${url}`,
-              );
-              const waHref = zap
-                ? `https://web.whatsapp.com/send?phone=55${zap}&text=${msg}`
-                : `https://web.whatsapp.com/`;
-
-              return (
-                <div
-                  key={colabId}
-                  className="cartao p-4"
-                >
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="font-medium text-texto">
-                      {colab?.nome}
-                    </span>
-                    <span className="text-xs text-texto-fraco">
-                      {cats.length} categoria(s):{" "}
-                      {cats.map((c) => c.nome).join(", ")}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      readOnly
-                      value={url}
-                      onFocus={(e) => e.currentTarget.select()}
-                      className="campo min-w-0 flex-1"
-                    />
-                    <button
-                      onClick={() => navigator.clipboard.writeText(url)}
-                      className="btn-mini"
-                    >
-                      Copiar
-                    </button>
-                    <a
-                      href={waHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-grafite"
-                    >
-                      WhatsApp
-                    </a>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {semDono > 0 && semDono < secoes.length && <p className="border-t border-borda px-5 py-3 text-sm text-texto-suave">{semDono === 1 ? "1 seção sem ninguém." : `${semDono} seções sem ninguém.`}</p>}
+          </section>
+          <section id="links" aria-labelledby="titulo-links" className="cartao min-w-0 scroll-mt-24 overflow-hidden">
+            <h2 id="titulo-links" className="px-5 pt-4 font-numero text-lg font-bold text-texto">Links para mandar</h2>
+            <p className="px-5 pb-4 text-[15px] text-texto-suave">{comLink.length ? "Cada pessoa conta pelo celular, só as seções dela. A contagem também aparece no app da equipe." : "Escolha quem conta uma seção e o link aparece aqui."}</p>
+            <ul>
+              {comLink.map(({ id, pessoa, secoes: dela }) => {
+                const url = links[id] ? `${siteUrl()}/contar/${links[id]}` : null;
+                return (
+                  <li key={id} className="flex min-h-[60px] flex-wrap items-center gap-x-3 gap-y-2 border-t border-borda px-5 py-2.5">
+                    <span className="min-w-0 flex-1 basis-40"><span className="block text-[15.5px] font-semibold text-texto [overflow-wrap:anywhere]">{pessoa?.nome ?? "Pessoa desativada"}</span><span className="block text-[13.5px] text-texto-suave [overflow-wrap:anywhere]">{dela}</span></span>
+                    {url ? (
+                      <span className="flex gap-2"><button type="button" onClick={() => void copiarLink(url)} aria-label={`Copiar o link de ${pessoa?.nome ?? ""}`} className="btn-mini">Copiar</button>
+                        <a href={linkWhatsWeb(pessoa?.whatsapp, `Olá ${pessoa?.nome ?? ""}! Segue o link para você fazer a contagem de estoque das categorias: ${dela}. ${url}`)} target="_blank" rel="noopener noreferrer" aria-label={`Mandar o link para ${pessoa?.nome ?? ""}`} className="btn-grafite"><Icone nome="zap" tamanho={16} /> Mandar</a></span>
+                    ) : <span className="text-sm text-texto-suave">Sem link. Escolha a pessoa de novo.</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         </div>
       )}
     </div>

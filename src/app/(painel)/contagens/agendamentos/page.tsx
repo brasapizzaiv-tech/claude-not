@@ -1,52 +1,16 @@
-import Link from "next/link";
+import type { Agendamento } from "@/lib/contagens-tela";
 import { createClient } from "@/lib/supabase/server";
-import { AgendamentosClient, type Ag } from "./form";
+import { conferir } from "@/lib/supabase/todas";
+import { AgendamentosClient } from "./client";
 
 export const metadata = { title: "Agendamentos de contagem" };
 
 export default async function AgendamentosPage() {
   const supabase = await createClient();
   const [{ data }, { data: cats }, { data: colabs }] = await Promise.all([
-    supabase.from("contagem_agendamentos").select("*").order("criado_em"),
-    supabase.from("categorias").select("id, nome").order("nome"),
-    supabase.from("colaboradores").select("id, nome").eq("ativo", true).order("nome"),
+    supabase.from("contagem_agendamentos").select("*").order("criado_em").then(conferir),
+    supabase.from("categorias").select("id, nome").order("nome").then(conferir),
+    supabase.from("colaboradores").select("id, nome").eq("ativo", true).order("nome").then(conferir),
   ]);
-  const ags = (data as Ag[]) ?? [];
-  const categorias = (cats as { id: string; nome: string }[]) ?? [];
-  const colaboradores = (colabs as { id: string; nome: string }[]) ?? [];
-
-  return (
-    <div className="pagina">
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="titulo-pagina">
-            Agendamentos de contagem
-          </h1>
-          <p className="mt-1 text-texto-suave">
-            No dia e horário marcados, o sistema cria a contagem sozinho e ela
-            aparece no app de cada colaborador.
-          </p>
-        </div>
-      </div>
-
-      <AgendamentosClient
-        ags={ags}
-        categorias={categorias}
-        colaboradores={colaboradores}
-      />
-
-      <p className="mt-6 text-xs text-texto-fraco">
-        Dica: a divisão “Repetir última” usa a divisão de categorias da contagem
-        anterior (quem conta o quê). Faça uma contagem manual dividida uma vez, e
-        os agendamentos repetem sozinhos.
-      </p>
-      <p className="mt-2 text-xs text-texto-fraco">
-        Precisa mandar o app pros colaboradores?{" "}
-        <Link href="/colaboradores" className="link">
-          Colaboradores → Enviar app
-        </Link>
-        .
-      </p>
-    </div>
-  );
+  return <AgendamentosClient agendamentos={(data ?? []) as Agendamento[]} categorias={cats ?? []} pessoas={colabs ?? []} />;
 }

@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
-import { buscarTodas } from "@/lib/supabase/todas";
+import { buscarTodasOuErro } from "@/lib/supabase/todas";
 import { hojeSP } from "@/lib/etiqueta-vencimentos";
-import { ConsumoTabela, type LinhaConsumo } from "./consumo-tabela";
+import type { LinhaConsumo } from "@/lib/contagens-tela";
+import { ConsumoClient } from "./client";
 
 // Consumo dos produtos (migration 0244): entre duas contagens seguidas,
 // consumo = tinha + chegou − tem agora. Média das últimas 8 semanas e as
@@ -20,17 +21,19 @@ function segunda(dia: string) {
 
 type Periodo = { produto_id: string; ini: string; fim: string; qtd_fim: number; consumo: number; dias: number; fator_suspeito: number | null; nota_suspeita: string | null; maior_contagem: number | null };
 
+type Prod = { id: string; nome: string; unidade: string; categorias: { nome: string } | { nome: string }[] | null };
+
 export default async function ConsumoPage() {
   const supabase = await createClient();
   const hoje = hojeSP();
   const inicioSemanas = segunda(somaDias(hoje, -7 * (SEMANAS - 1)));
 
-  const [periodos, { data: prods }] = await Promise.all([
+  const [periodos, prods] = await Promise.all([
     // Pode passar de 1000 intervalos: em páginas.
-    buscarTodas<Periodo>((de, ate) =>
+    buscarTodasOuErro<Periodo>((de, ate) =>
       supabase.rpc("consumo_periodos", { p_desde: inicioSemanas }).order("produto_id").order("fim").range(de, ate),
     ),
-    supabase.from("produtos").select("id, nome, unidade, categorias(nome)").eq("ativo", true),
+    buscarTodasOuErro<Prod>((de, ate) => supabase.from("produtos").select("id, nome, unidade, categorias(nome)").eq("ativo", true).order("id").range(de, ate)),
   ]);
 
   const semanas = Array.from({ length: SEMANAS }, (_, i) => somaDias(inicioSemanas, 7 * i));
@@ -43,7 +46,7 @@ export default async function ConsumoPage() {
   }
 
   const linhas: LinhaConsumo[] = [];
-  for (const pr of (prods as unknown as { id: string; nome: string; unidade: string; categorias: { nome: string } | { nome: string }[] | null }[]) ?? []) {
+  for (const pr of prods) {
     const ps = porProduto.get(pr.id);
     if (!ps || ps.length === 0) continue;
     // Contagem errada (consumo negativo) e entrada fora de proporção (fator da
@@ -78,16 +81,5 @@ export default async function ConsumoPage() {
   }
   linhas.sort((a, b) => (b.media ?? -1) - (a.media ?? -1));
 
-  return (
-    <div className="pagina">
-      <h1 className="titulo-pagina">Consumo do estoque</h1>
-      <p className="mt-1 max-w-3xl text-sm text-texto-suave">
-        Quanto sai de cada produto por semana, pelas contagens: <b className="text-texto">tinha + chegou − tem agora</b>.
-        A compra conta no dia em que chegou (o &quot;Chegou&quot; da equipe ou a conferência). A média é das últimas 8 semanas;
-        o gráfico mostra as últimas {SEMANAS}. Contagem que deu consumo negativo (estoque subiu sem nota nem pedido) e
-        entrada fora de proporção (nota em peças, contagem em caixa) ficam fora da conta.
-      </p>
-      <ConsumoTabela linhas={linhas} semanas={semanas} />
-    </div>
-  );
+  return <ConsumoClient linhas={linhas} semanas={semanas} />;
 }

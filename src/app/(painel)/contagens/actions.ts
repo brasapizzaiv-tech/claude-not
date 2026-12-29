@@ -2,20 +2,21 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { explicarErro } from "@/lib/erro-amigavel";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAcesso } from "@/lib/permissoes-server";
 
-export async function criarContagem(formData: FormData) {
+type Resultado = { ok: true } | { ok: false; mensagem: string };
+
+/** Contagem de todos os produtos. Quem chama abre a tela dela. */
+export async function criarContagem(): Promise<{ ok: true; id: string } | { ok: false; mensagem: string }> {
   await exigirAcesso("/contagens");
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const descricao =
-    (formData.get("descricao") as string)?.trim() ||
-    `Contagem ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}`;
+  const descricao = `Contagem ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}`;
 
   const { data, error } = await supabase
     .from("contagens")
@@ -23,8 +24,9 @@ export async function criarContagem(formData: FormData) {
     .select("id")
     .single();
 
-  if (error || !data) return;
-  redirect(`/contagens/${data.id}`);
+  if (error || !data) return { ok: false, mensagem: explicarErro(error, "Não deu para criar a contagem. Tente de novo.") };
+  revalidatePath("/contagens");
+  return { ok: true, id: data.id as string };
 }
 
 type ItemContagem = {
@@ -81,25 +83,24 @@ export async function salvarContagemItens(
   return { ok: true, gravados: paraGravar.length };
 }
 
-export async function finalizarContagem(formData: FormData) {
+export async function finalizarContagem(id: string): Promise<Resultado> {
   await exigirAcesso("/contagens");
   const supabase = await createClient();
-  const id = formData.get("id") as string;
-  await supabase
-    .from("contagens")
-    .update({ status: "finalizada" })
-    .eq("id", id);
+  const { error } = await supabase.from("contagens").update({ status: "finalizada" }).eq("id", id);
+  if (error) return { ok: false, mensagem: explicarErro(error) };
   revalidatePath(`/contagens/${id}`);
   revalidatePath("/contagens");
+  return { ok: true };
 }
 
-export async function reabrirContagem(formData: FormData) {
+export async function reabrirContagem(id: string): Promise<Resultado> {
   await exigirAcesso("/contagens");
   const supabase = await createClient();
-  const id = formData.get("id") as string;
-  await supabase.from("contagens").update({ status: "rascunho" }).eq("id", id);
+  const { error } = await supabase.from("contagens").update({ status: "rascunho" }).eq("id", id);
+  if (error) return { ok: false, mensagem: explicarErro(error) };
   revalidatePath(`/contagens/${id}`);
   revalidatePath("/contagens");
+  return { ok: true };
 }
 
 // Remove uma contagem em rascunho. A finalizada já entrou no CMV: apagar mudava o
@@ -132,7 +133,7 @@ export async function criarContagemAvulsa(
   await exigirAcesso("/contagens");
   const supabase = await createClient();
   if (!colaboradorId || categoriaIds.length === 0)
-    return { ok: false as const };
+    return { ok: false as const, mensagem: "Escolha as seções e quem vai contar." };
 
   const {
     data: { user },
@@ -143,9 +144,9 @@ export async function criarContagemAvulsa(
     .select("nome")
     .in("id", categoriaIds);
   const nomes = (cats ?? []).map((c) => c.nome).join(", ");
-  const hoje = new Date().toLocaleDateString("pt-BR");
+  const hoje = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
-  const { data: cont } = await supabase
+  const { data: cont, error: errCont } = await supabase
     .from("contagens")
     .insert({
       descricao: `Avulsa: ${nomes} (${hoje})`,
@@ -153,9 +154,9 @@ export async function criarContagemAvulsa(
     })
     .select("id")
     .single();
-  if (!cont) return { ok: false as const };
+  if (!cont) return { ok: false as const, mensagem: explicarErro(errCont, "Não deu para criar a contagem. Tente de novo.") };
 
-  await supabase.from("contagem_atribuicoes").upsert(
+  const { error: errAtrib } = await supabase.from("contagem_atribuicoes").upsert(
     categoriaIds.map((cid) => ({
       contagem_id: cont.id,
       categoria_id: cid,
@@ -165,25 +166,31 @@ export async function criarContagemAvulsa(
   );
 
   const token = randomUUID().replace(/-/g, "");
-  await supabase.from("contagem_links").insert({
+  const { error: errLink } = await supabase.from("contagem_links").insert({
     contagem_id: cont.id,
     colaborador_id: colaboradorId,
     token,
   });
+  // Sem a divisão ou sem o link ela viraria uma contagem de tudo: desfaz e avisa.
+  if (errAtrib || errLink) {
+    await supabase.from("contagens").delete().eq("id", cont.id);
+    return { ok: false as const, mensagem: explicarErro(errAtrib ?? errLink) };
+  }
 
   revalidatePath("/contagens");
   return { ok: true as const, contagemId: cont.id, token };
 }
 
 // Atribui TODAS as categorias a um colaborador (contagem inteira p/ 1 pessoa).
-export async function atribuirTudo(contagemId: string, colaboradorId: string) {
+export async function atribuirTudo(contagemId: string, colaboradorId: string): Promise<Resultado> {
   await exigirAcesso("/contagens");
   const supabase = await createClient();
-  if (!colaboradorId) return;
+  if (!colaboradorId) return { ok: false, mensagem: "Escolha a pessoa." };
 
-  const { data: cats } = await supabase.from("categorias").select("id");
+  const { data: cats, error: errCats } = await supabase.from("categorias").select("id");
+  if (errCats) return { ok: false, mensagem: explicarErro(errCats) };
   if (cats?.length) {
-    await supabase.from("contagem_atribuicoes").upsert(
+    const { error } = await supabase.from("contagem_atribuicoes").upsert(
       cats.map((c) => ({
         contagem_id: contagemId,
         categoria_id: c.id,
@@ -191,6 +198,7 @@ export async function atribuirTudo(contagemId: string, colaboradorId: string) {
       })),
       { onConflict: "contagem_id,categoria_id" },
     );
+    if (error) return { ok: false, mensagem: explicarErro(error) };
   }
 
   const { data: existente } = await supabase
@@ -200,11 +208,12 @@ export async function atribuirTudo(contagemId: string, colaboradorId: string) {
     .eq("colaborador_id", colaboradorId)
     .maybeSingle();
   if (!existente) {
-    await supabase.from("contagem_links").insert({
+    const { error } = await supabase.from("contagem_links").insert({
       contagem_id: contagemId,
       colaborador_id: colaboradorId,
       token: randomUUID().replace(/-/g, ""),
     });
+    if (error) return { ok: false, mensagem: explicarErro(error) };
   }
 
   // Remove links de quem ficou sem categoria.
@@ -220,24 +229,26 @@ export async function atribuirTudo(contagemId: string, colaboradorId: string) {
   }
 
   revalidatePath(`/contagens/${contagemId}/atribuir`);
+  return { ok: true };
 }
 
 export async function salvarAtribuicao(
   contagemId: string,
   categoriaId: string,
   colaboradorId: string | null,
-) {
+): Promise<Resultado> {
   await exigirAcesso("/contagens");
   const supabase = await createClient();
 
   if (!colaboradorId) {
-    await supabase
+    const { error } = await supabase
       .from("contagem_atribuicoes")
       .delete()
       .eq("contagem_id", contagemId)
       .eq("categoria_id", categoriaId);
+    if (error) return { ok: false, mensagem: explicarErro(error) };
   } else {
-    await supabase.from("contagem_atribuicoes").upsert(
+    const { error } = await supabase.from("contagem_atribuicoes").upsert(
       {
         contagem_id: contagemId,
         categoria_id: categoriaId,
@@ -245,6 +256,7 @@ export async function salvarAtribuicao(
       },
       { onConflict: "contagem_id,categoria_id" },
     );
+    if (error) return { ok: false, mensagem: explicarErro(error) };
 
     // Garante um link (token) para este colaborador nesta contagem.
     const { data: existente } = await supabase
@@ -254,19 +266,22 @@ export async function salvarAtribuicao(
       .eq("colaborador_id", colaboradorId)
       .maybeSingle();
     if (!existente) {
-      await supabase.from("contagem_links").insert({
+      const { error: errLink } = await supabase.from("contagem_links").insert({
         contagem_id: contagemId,
         colaborador_id: colaboradorId,
         token: randomUUID().replace(/-/g, ""),
       });
+      if (errLink) return { ok: false, mensagem: explicarErro(errLink) };
     }
   }
 
   // Remove links de colaboradores que não têm mais nenhuma categoria aqui.
+  // Se esta leitura falhar, nenhum link é tirado (senão sairiam todos).
   const { data: comAtrib } = await supabase
     .from("contagem_atribuicoes")
     .select("colaborador_id")
     .eq("contagem_id", contagemId);
+  if (!comAtrib) return { ok: true };
   const ativos = new Set(
     (comAtrib ?? []).map((a) => a.colaborador_id).filter(Boolean),
   );
@@ -282,4 +297,5 @@ export async function salvarAtribuicao(
   }
 
   revalidatePath(`/contagens/${contagemId}/atribuir`);
+  return { ok: true };
 }

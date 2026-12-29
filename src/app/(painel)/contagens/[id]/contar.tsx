@@ -1,523 +1,196 @@
 "use client";
+
+// A contagem aberta (dez/2026): começa pelo que falta e salva sozinha enquanto
+// a pessoa digita. Só o que ela mexeu aqui é gravado; o que a equipe conta pelo
+// link no mesmo momento não é tocado (EST-01) e aparece na tela a cada gravação.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { confirmar } from "@/components/dialogo";
+import { BotaoAcao } from "@/components/enviar";
+import { gravar } from "@/components/gravar";
 import { Icone } from "@/components/icone";
 import { QuadroJanela } from "@/components/janela";
+import { Mais, type ItemMais } from "@/components/mais";
+import { Filtro, Filtros } from "@/components/pecas";
+import { semAcento } from "@/lib/ajudante/acoes/financeiro-core";
+import { lerParcelas, somaParcelas } from "@/lib/contagem-parcelas";
+import { mapaReferencia, suspeito, type Referencia } from "@/lib/contagem-referencia";
+import { basePosSalvar, lerContado, mudancasDaContagem, ondeEsta, temMudanca, type LinhaSalva, type Resposta } from "@/lib/contagens-tela";
+import { excluirContagem, finalizarContagem, reabrirContagem, salvarContagemItens } from "../actions";
+import { GRADE_CONTAR, LinhaContar } from "./linha";
 
-import { Fragment, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
-import type { Contagem, Produto } from "@/lib/types";
-import { dataBR } from "@/lib/format";
-import { calcular } from "@/components/estoque-input";
-import {
-  salvarContagemItens,
-  finalizarContagem,
-  reabrirContagem,
-} from "../actions";
-import { mapaReferencia, suspeito, explicacao, type Referencia, textoConsumo } from "@/lib/contagem-referencia";
-import { lerParcelas, resumoParcelas, somaParcelas } from "@/lib/contagem-parcelas";
+export type ProdutoContado = { id: string; nome: string; unidade: string; categoria: string; simNao: boolean };
+export type ItemSalvo = { produto_id: string; qtd_estoque: number; parcelas: unknown; precisa_comprar: boolean | null };
+type Qual = "faltam" | "conferir" | "todos";
 
-type ItemInicial = {
-  produto_id: string;
-  qtd_estoque: number;
-  qtd_pedir: number;
-  parcelas?: unknown;
-  precisa_comprar?: boolean | null;
-};
+const escrito = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
 
-const numInput =
-  "w-28 rounded-controle border border-borda-forte bg-painel-cartao px-2 py-1 text-sm text-right text-texto focus:border-orange-500 disabled:opacity-60";
-const campo =
-  "campo";
-
-export function ContarClient({
-  contagem,
-  produtos,
-  itens,
-  referencia,
-}: {
-  contagem: Contagem;
-  produtos: Produto[];
-  itens: ItemInicial[];
-  referencia: Referencia[];
-}) {
-  const finalizada = contagem.status === "finalizada";
-  // Conferência: última contagem + o que chegou = máximo possível por produto.
+export function ContarClient({ contagem, produtos, itens, referencia, abreCotacoes, pedirFinalizar }: { contagem: { id: string; nome: string; finalizada: boolean }; produtos: ProdutoContado[]; itens: ItemSalvo[]; referencia: Referencia[]; abreCotacoes: boolean; pedirFinalizar: boolean }) {
+  const router = useRouter(), { finalizada } = contagem;
   const refs = useMemo(() => mapaReferencia(referencia), [referencia]);
-  const [valores, setValores] = useState<Record<string, number>>(() => {
-    const v: Record<string, number> = {};
-    for (const i of itens) v[i.produto_id] = Number(i.qtd_estoque) || 0;
-    return v;
-  });
-  const [confirmados, setConfirmados] = useState<Set<string>>(new Set());
-  // Itens "precisa comprar?" (marcados em Produtos): resposta sim/não.
-  const [simNao, setSimNao] = useState<Record<string, boolean>>(() => {
-    const m: Record<string, boolean> = {};
-    for (const i of itens) if (typeof i.precisa_comprar === "boolean") m[i.produto_id] = i.precisa_comprar;
-    return m;
-  });
-  const [avisoSusp, setAvisoSusp] = useState<{ nomes: string[]; acao: "salvar" | "finalizar" } | null>(null);
-  const ehSuspeito = (id: string) => suspeito(valores[id] ?? 0, refs.get(id));
-  const precisaConferir = (id: string) => ehSuspeito(id) && !confirmados.has(id);
-  const formRef = useRef<HTMLFormElement>(null);
-  const [busca, setBusca] = useState("");
-  const [categoria, setCategoria] = useState("");
-  const [salvando, startSave] = useTransition();
-  const [msg, setMsg] = useState<string | null>(null);
-  // Itens já contados (linha existente = contado, inclusive "contei 0").
-  const [preenchidos, setPreenchidos] = useState<Set<string>>(
-    () => new Set(itens.map((i) => i.produto_id)),
-  );
-  // Aviso "faltam itens" antes de salvar/finalizar.
-  const [aviso, setAviso] = useState<{ faltam: string[]; acao: "salvar" | "finalizar" } | null>(null);
+  // O que está gravado, como o servidor mandou por último.
+  const gravado = useMemo(() => new Map<string, LinhaSalva>(itens.map((i) => [i.produto_id, { qtd: Number(i.qtd_estoque) || 0, parcelas: lerParcelas(i.parcelas), precisa: i.precisa_comprar }])), [itens]);
+  // O que foi mexido AQUI. O resto da tela segue o que está gravado.
+  const [minhas, setMinhas] = useState<Record<string, Resposta>>({});
+  const [certos, setCertos] = useState<Set<string>>(new Set());
+  const respostaDe = useCallback((id: string): Resposta | undefined => {
+    if (minhas[id]) return minhas[id];
+    const g = gravado.get(id);
+    return g && { texto: escrito(g.qtd), precisa: g.precisa };
+  }, [minhas, gravado]);
+  const contado = useCallback((p: ProdutoContado) => { const r = respostaDe(p.id); return !!r && (p.simNao ? typeof r.precisa === "boolean" || (!minhas[p.id] && gravado.has(p.id)) : lerContado(r.texto) !== null); }, [respostaDe, minhas, gravado]);
+  const duvidoso = useCallback((p: ProdutoContado) => !p.simNao && suspeito(lerContado(respostaDe(p.id)?.texto ?? "") ?? 0, refs.get(p.id)), [respostaDe, refs]);
 
-  const iniciais = useMemo(() => {
-    const m = new Map<string, ItemInicial>();
-    itens.forEach((i) => m.set(i.produto_id, i));
-    return m;
-  }, [itens]);
-
-  const categorias = useMemo(
-    () =>
-      [
-        ...new Set(produtos.map((p) => p.categorias?.nome).filter(Boolean)),
-      ].sort() as string[],
-    [produtos],
-  );
-
-  // Produtos agrupados por categoria (para exibir em seções).
+  const faltam = produtos.filter((p) => !contado(p)), conferir = finalizada ? [] : produtos.filter((p) => duvidoso(p) && !certos.has(p.id));
+  // O filtro guarda quem estava nele na hora do toque: a linha não some ao digitar.
+  const [filtro, setFiltro] = useState<{ qual: Qual; ids: Set<string> | null }>(() => { const n = produtos.filter((p) => !gravado.has(p.id)); return !finalizada && n.length ? { qual: "faltam", ids: new Set(n.map((p) => p.id)) } : { qual: "todos", ids: null }; });
+  const escolher = (qual: Qual) => setFiltro({ qual, ids: qual === "todos" ? null : new Set((qual === "faltam" ? faltam : conferir).map((p) => p.id)) });
+  const [busca, setBusca] = useState(""), [categoria, setCategoria] = useState("");
+  const q = semAcento(busca);
   const grupos = useMemo(() => {
-    const m = new Map<string, Produto[]>();
-    for (const p of produtos) {
-      const cat = p.categorias?.nome ?? "Sem categoria";
-      const arr = m.get(cat) ?? [];
-      arr.push(p);
-      m.set(cat, arr);
-    }
-    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    const m = new Map<string, ProdutoContado[]>();
+    for (const p of produtos) m.set(p.categoria, [...(m.get(p.categoria) ?? []), p]);
+    return [...m].sort((a, b) => a[0].localeCompare(b[0], "pt-BR"));
   }, [produtos]);
+  const passa = (p: ProdutoContado) => (!q || semAcento(p.nome).includes(q)) && (!filtro.ids || filtro.ids.has(p.id));
+  const visiveis = grupos.filter(([c]) => !categoria || c === categoria).map(([c, ps]) => ({ categoria: c, faltam: ps.filter((p) => !contado(p)).length, total: ps.length, mostra: ps.filter(passa) })).filter((g) => g.mostra.length);
 
-  function visivel(p: Produto) {
-    const b = busca.trim().toLowerCase();
-    const okB = !b || p.nome.toLowerCase().includes(b);
-    const okC = !categoria || p.categorias?.nome === categoria;
-    return okB && okC;
-  }
+  // ---------- Salvar sozinho ----------
+  const [estado, setEstado] = useState<"" | "salvando" | "salvo">(""), [erro, setErro] = useState<string | null>(null);
+  const agora = useRef(minhas), base = useRef(new Map<string, LinhaSalva>()), ultimo = useRef(gravado);
+  useEffect(() => { ultimo.current = gravado; }, [gravado]);
+  const pendente = useRef(false), timer = useRef<ReturnType<typeof setTimeout> | null>(null), fila = useRef<Promise<boolean>>(Promise.resolve(true));
 
-  function ler(nome: string) {
-    const el = formRef.current?.elements.namedItem(nome) as
-      | HTMLInputElement
-      | undefined;
-    return calcular(el?.value ?? "");
-  }
-
-  // Como a contagem estava quando ESTA tela abriu (e o que ela mesma salvou
-  // depois). É contra isso que se vê o que mudou aqui: o que o contador gravar
-  // pelo link enquanto a tela está aberta não é tocado (EST-01).
-  const [base] = useState(() => new Map<string, ItemInicial>(itens.map((i) => [i.produto_id, i])));
-
-  // zerarFaltantes: ao FINALIZAR, item em branco vira "contei 0" (assim entra na
-  // cotação com estoque 0 em vez de sumir da lista) — só se não tiver linha
-  // nenhuma no banco (o servidor confere).
-  function montarItens(zerarFaltantes = false) {
-    const gravar: { produto_id: string; qtd_estoque: number; qtd_pedir: number; contado: boolean; parcelas: unknown; precisa_comprar?: boolean | null }[] = [];
-    const apagar: string[] = [];
-    const zerarSeFaltar: string[] = [];
-    for (const p of produtos) {
-      const ini = base.get(p.id);
-      if (p.contagem_sim_nao) {
-        const r = simNao[p.id];
-        if (typeof r === "boolean") {
-          if (!ini || ini.precisa_comprar !== r) gravar.push({ produto_id: p.id, qtd_estoque: 0, qtd_pedir: 0, contado: true, parcelas: null, precisa_comprar: r });
-        } else if (!ini && zerarFaltantes) zerarSeFaltar.push(p.id);
-        continue;
-      }
-      const contado = preenchidos.has(p.id);
-      if (contado) {
-        const qtd = ler(`estoque_${p.id}`);
-        if (ini && Math.abs(Number(ini.qtd_estoque) - qtd) < 0.0005) continue; // não mexeu aqui
-        // O detalhe por local/etiqueta (vindo da contagem pelo link) só continua
-        // valendo se o total não foi mexido aqui; senão fica sem detalhe.
-        const ps = lerParcelas(ini?.parcelas);
-        const manter = ps.length > 0 && Math.abs(somaParcelas(ps) - qtd) < 0.0005;
-        gravar.push({ produto_id: p.id, qtd_estoque: qtd, qtd_pedir: 0, contado: true, parcelas: manter ? ps : null });
-      } else if (ini) {
-        apagar.push(p.id); // estava salvo quando a tela abriu e foi esvaziado aqui
-      } else if (zerarFaltantes) {
-        zerarSeFaltar.push(p.id);
-      }
-    }
-    return { gravar, apagar, zerarSeFaltar };
-  }
-
-  // Depois de salvar, o que esta tela gravou passa a ser a base.
-  function atualizarBase(m: ReturnType<typeof montarItens>) {
-    for (const g of m.gravar) base.set(g.produto_id, { produto_id: g.produto_id, qtd_estoque: g.qtd_estoque, qtd_pedir: 0, parcelas: g.parcelas, precisa_comprar: g.precisa_comprar ?? null });
-    for (const id of m.apagar) base.delete(id);
-    for (const id of m.zerarSeFaltar) if (!base.has(id)) base.set(id, { produto_id: id, qtd_estoque: 0, qtd_pedir: 0, parcelas: null, precisa_comprar: null });
-  }
-
-  // Produtos ainda NÃO contados (nem valor, nem "contei 0").
-  const faltantes = useMemo(
-    () => produtos.filter((p) => !preenchidos.has(p.id)),
-    [produtos, preenchidos],
-  );
-
-  // Marca o item como contado (ao digitar) ou não (campo esvaziado).
-  function marcar(id: string, cheio: boolean) {
-    setPreenchidos((s) => {
-      if (cheio === s.has(id)) return s;
-      const n = new Set(s);
-      if (cheio) n.add(id);
-      else n.delete(id);
-      return n;
+  const mandar = useCallback((zerarFaltantes: boolean): Promise<boolean> => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (!pendente.current && !zerarFaltantes) return fila.current;
+    pendente.current = false;
+    // Uma gravação de cada vez, na ordem. A conta do que mudou é feita na vez dela.
+    fila.current = fila.current.then(async () => {
+      const mexidos = produtos.filter((p) => agora.current[p.id]), m = mudancasDaContagem(mexidos, agora.current, base.current);
+      if (zerarFaltantes) m.zerarSeFaltar = produtos.filter((p) => {
+        const r = agora.current[p.id];
+        return r ? (p.simNao ? typeof r.precisa !== "boolean" : lerContado(r.texto) === null) : !ultimo.current.has(p.id);
+      }).map((p) => p.id);
+      if (!temMudanca(m)) return true;
+      setEstado("salvando");
+      const r = await salvarContagemItens(contagem.id, m).catch(() => null);
+      if (r?.ok) { base.current = basePosSalvar(base.current, m); setEstado("salvo"); setErro(null); return true; }
+      pendente.current = true;
+      setEstado("");
+      setErro(r?.mensagem ?? "Não deu para salvar. Confira a internet e tente de novo.");
+      return false;
     });
-  }
+    return fila.current;
+  }, [contagem.id, produtos]);
 
-  // Botão "0": preenche 0 e marca como contado (item que de fato zerou).
-  function contarZero(id: string) {
-    const el = formRef.current?.elements.namedItem(`estoque_${id}`) as HTMLInputElement | undefined;
-    if (el) el.value = "0";
-    marcar(id, true);
-  }
+  const mexer = useCallback((id: string, r: Partial<Resposta>, espera = 1200) => {
+    // Primeira vez que se mexe neste item: guarda como ele estava gravado.
+    if (!agora.current[id]) { const g = ultimo.current.get(id); if (g) base.current.set(id, g); else base.current.delete(id); }
+    const g = base.current.get(id);
+    agora.current = { ...agora.current, [id]: { ...(agora.current[id] ?? { texto: g ? escrito(g.qtd) : "", precisa: g?.precisa ?? null }), ...r } };
+    setMinhas(agora.current);
+    setCertos((s) => { if (!s.has(id)) return s; const n = new Set(s); n.delete(id); return n; });
+    pendente.current = true;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void mandar(false), espera);
+  }, [mandar]);
+  const confirmarCerto = useCallback((id: string) => setCertos((s) => new Set(s).add(id)), []);
 
-  function gravar(entao?: () => Promise<void>, zerarFaltantes = false) {
-    startSave(async () => {
-      const m = montarItens(zerarFaltantes);
-      const r = await salvarContagemItens(contagem.id, m);
-      if (!r.ok) { setMsg(r.mensagem ?? "Não consegui salvar."); return; }
-      atualizarBase(m);
-      if (entao) await entao();
-      else {
-        setMsg(r.gravados > 0 || m.apagar.length > 0 ? `Salvo! (${r.gravados} ${r.gravados === 1 ? "item mudou" : "itens mudaram"})` : "Nada mudou desde a última vez.");
-        setTimeout(() => setMsg(null), 4000);
-      }
-    });
-  }
+  // Saiu da tela ou guardou o celular antes da gravação: grava o que faltava.
+  useEffect(() => {
+    const guardou = () => { if (document.visibilityState === "hidden") void mandar(false); };
+    const fechando = (e: BeforeUnloadEvent) => { if (pendente.current) e.preventDefault(); };
+    document.addEventListener("visibilitychange", guardou);
+    window.addEventListener("beforeunload", fechando);
+    return () => { document.removeEventListener("visibilitychange", guardou); window.removeEventListener("beforeunload", fechando); };
+  }, [mandar]);
+  useEffect(() => () => { if (timer.current) void mandar(false); }, [mandar]);
 
-  // Itens com número acima do possível e ainda não confirmados.
-  const suspeitos = () => produtos.filter((p) => precisaConferir(p.id));
-
-  function salvar() {
-    const s = suspeitos();
-    if (s.length > 0) { setAvisoSusp({ nomes: s.map((p) => p.nome), acao: "salvar" }); return; }
-    if (faltantes.length > 0) {
-      setAviso({ faltam: faltantes.map((p) => p.nome), acao: "salvar" });
-      return;
-    }
-    gravar();
+  // ---------- Botões ----------
+  const [finalizando, setFinalizando] = useState(pedirFinalizar);
+  async function finalizar() {
+    if (!(await mandar(true))) return setFinalizando(false);
+    if (await gravar(() => finalizarContagem(contagem.id))) { setFinalizando(false); setFiltro({ qual: "todos", ids: null }); router.replace(`/contagens/${contagem.id}`); router.refresh(); }
   }
-
-  function finalizar() {
-    const s = suspeitos();
-    if (s.length > 0) { setAvisoSusp({ nomes: s.map((p) => p.nome), acao: "finalizar" }); return; }
-    if (faltantes.length > 0) {
-      setAviso({ faltam: faltantes.map((p) => p.nome), acao: "finalizar" });
-      return;
-    }
-    gravar(async () => {
-      const fd = new FormData();
-      fd.set("id", contagem.id);
-      await finalizarContagem(fd);
-    });
+  async function dividir() { if (await mandar(false)) router.push(`/contagens/${contagem.id}/atribuir`); }
+  async function reabrir() { if (await gravar(() => reabrirContagem(contagem.id))) router.refresh(); }
+  async function excluir() {
+    if (!(await confirmar(`Excluir a contagem “${contagem.nome}”?`, { detalhe: "Ela some de vez, com os itens contados e os links enviados.", perigo: true, okTexto: "Excluir a contagem" }))) return;
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    pendente.current = false;
+    if (await gravar(() => excluirContagem(contagem.id))) router.push("/contagens");
   }
-
-  // Confirmou no aviso: salva/finaliza mesmo com itens faltando.
-  // Finalizar: os itens em branco são gravados como 0 (contagem fechada não
-  // pode ter "buraco" — senão a cotação não puxa o item).
-  function confirmarAviso() {
-    const acao = aviso?.acao;
-    setAviso(null);
-    if (acao === "finalizar") {
-      gravar(async () => {
-        const fd = new FormData();
-        fd.set("id", contagem.id);
-        await finalizarContagem(fd);
-      }, true);
-    } else {
-      gravar();
-    }
-  }
-
-  function reabrir() {
-    startSave(async () => {
-      const fd = new FormData();
-      fd.set("id", contagem.id);
-      await reabrirContagem(fd);
-    });
-  }
+  const mais: ItemMais[] = finalizada ? [{ nome: "Reabrir", icone: "desfazer", dica: "Para corrigir um número.", fazer: () => void reabrir() }] : [{ nome: "Excluir a contagem", icone: "lixeira", dica: "Some de vez.", perigo: true, fazer: () => void excluir() }];
 
   return (
     <div className="pagina">
-      <Link
-        href="/contagens"
-        className="btn-mini"
-      >
-        ← Voltar para contagens
-      </Link>
-
-      <div className="mt-2 mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="titulo-pagina">
-            {contagem.descricao}
-          </h1>
-          <p className="mt-1 text-sm text-texto-suave">
-            {dataBR(contagem.data)} ·{" "}
-            {finalizada ? "Finalizada" : "Rascunho"}
+      <Link href="/contagens" className="btn-mini mb-3"><Icone nome="voltar" tamanho={16} /> Contagens</Link>
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="mr-auto min-w-0">
+          <h1 className="titulo-pagina [overflow-wrap:anywhere]">{contagem.nome}</h1>
+          <p role="status" className="mt-0.5 text-[15px] text-texto-suave">
+            {finalizada ? `Finalizada, com ${gravado.size} ${gravado.size === 1 ? "produto" : "produtos"}.` : <>{faltam.length ? `${faltam.length === 1 ? "Falta 1" : `Faltam ${faltam.length}`} de ${produtos.length} produtos.` : "Tudo contado."} {estado === "salvando" ? "Salvando…" : estado === "salvo" ? "Salvo." : "Salva sozinho enquanto você digita."}</>}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          {finalizada ? (
-            <button
-              onClick={reabrir}
-              disabled={salvando}
-              className="btn-mini"
-            >
-              Reabrir
-            </button>
-          ) : (
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          <Mais itens={mais} />
+          {finalizada ? abreCotacoes && <Link href={`/cotacoes?nova=${contagem.id}`} className="btn-principal max-sm:flex-1">Fazer cotação</Link> : (
             <>
-              <span className="text-sm text-texto-suave">
-                {faltantes.length === 0 ? (
-                  <span className="font-medium text-ok-texto">✓ Tudo contado</span>
-                ) : (
-                  <>
-                    Faltam <b className="text-aviso-texto">{faltantes.length}</b> de {produtos.length}
-                  </>
-                )}
-              </span>
-              <Link
-                href={`/contagens/${contagem.id}/atribuir`}
-                className="btn-mini"
-              >
-                Dividir por categoria
-              </Link>
-              <button
-                onClick={salvar}
-                disabled={salvando}
-                className="btn-principal"
-              >
-                {salvando ? "Salvando..." : "Salvar"}
-              </button>
-              <button
-                onClick={finalizar}
-                disabled={salvando}
-                className="btn-principal min-h-11 px-4 text-sm"
-              >
-                Finalizar
-              </button>
+              <BotaoAcao aoClicar={dividir} className="btn-secundario max-sm:flex-1">Dividir entre a equipe</BotaoAcao>
+              <button type="button" onClick={() => { void mandar(false); setFinalizando(true); }} className="btn-principal max-sm:w-full">Finalizar</button>
             </>
           )}
         </div>
       </div>
-
-      {msg && (
-        <div role="status" className="mb-4 rounded-controle bg-ok-fundo px-3 py-2 text-sm text-ok-texto">
-          {msg}
-        </div>
-      )}
-
-      <div className="mb-4 flex flex-wrap gap-3">
-        <input aria-label="Buscar produto"
-          placeholder="Buscar produto..."
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          className={`${campo} max-w-xs`}
-        />
-        <select
-          value={categoria}
-          onChange={(e) => setCategoria(e.target.value)}
-          className={`${campo} max-w-xs`}
-        >
-          <option value="">Todas as categorias</option>
-          {categorias.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+      {erro && <div role="alert" className="mb-3.5 flex flex-wrap items-center gap-3 rounded-controle bg-urgente-fundo px-4 py-2.5 text-[15px] text-urgente-texto"><span className="min-w-0 flex-1">{erro}</span><BotaoAcao aoClicar={async () => { await mandar(false); }} className="btn-mini">Tentar de novo</BotaoAcao></div>}
+      <div className="mb-3.5 flex flex-wrap items-center gap-2">
+        {!finalizada && (
+          <Filtros rotulo="Quais produtos" rola className="max-w-full">
+            <Filtro ativo={filtro.qual === "faltam"} contador={faltam.length} aoClicar={() => escolher("faltam")}>Faltam</Filtro>
+            {(conferir.length > 0 || filtro.qual === "conferir") && <Filtro ativo={filtro.qual === "conferir"} contador={conferir.length} urgente aoClicar={() => escolher("conferir")}>Conferir</Filtro>}
+            <Filtro ativo={filtro.qual === "todos"} contador={produtos.length} aoClicar={() => escolher("todos")}>Todos</Filtro>
+          </Filtros>
+        )}
+        <label className="relative min-w-[200px] max-w-[330px] flex-1 max-sm:max-w-none max-sm:basis-full"><span className="sr-only">Buscar produto</span><Icone nome="buscar" tamanho={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-texto-suave" /><input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar produto" className="campo w-full pl-10" /></label>
+        {grupos.length > 1 && <select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria" className="campo max-sm:w-full"><option value="">Todas as categorias</option>{grupos.map(([c]) => <option key={c} value={c}>{c}</option>)}</select>}
+      </div>
+      <div className="@container cartao overflow-hidden py-2">
+        <div aria-hidden className={`${GRADE_CONTAR} rotulo hidden px-5 pb-2 pt-2 @[760px]:grid`}><span>Produto</span><span className="text-right">Última contagem</span><span className="text-right">Gasta por semana</span><span className="text-right">Tem agora</span></div>
+        {visiveis.length === 0 && <p className="p-8 text-center text-texto-suave">{!produtos.length ? "Nenhum produto nesta contagem. Veja quem conta o quê em Dividir entre a equipe." : filtro.qual === "faltam" && !busca && !categoria ? "Tudo contado. Toque em Finalizar." : filtro.qual === "conferir" && !busca && !categoria ? "Nada para conferir." : "Nenhum produto com essa busca."}</p>}
+        {visiveis.map((g) => (
+          <section key={g.categoria} aria-label={g.categoria}>
+            <h2 className="border-t border-borda bg-superficie-suave px-5 py-2.5 text-[14.5px] font-bold text-texto">{g.categoria} {!finalizada && <span className="ml-1 text-[13.5px] font-normal text-texto-suave">{g.faltam ? `${g.faltam === 1 ? "falta 1" : `faltam ${g.faltam}`} de ${g.total}` : "tudo contado"}</span>}</h2>
+            <ul>
+              {g.mostra.map((p) => {
+                const r = respostaDe(p.id), g2 = gravado.get(p.id), v = lerContado(r?.texto ?? "");
+                const onde = g2?.parcelas.length && v !== null && Math.abs(somaParcelas(g2.parcelas) - v) < 0.0005 ? ondeEsta(g2.parcelas) : "";
+                return <LinhaContar key={p.id} p={p} texto={r?.texto ?? ""} precisa={r?.precisa ?? null} contado={contado(p)} duvidoso={!finalizada && duvidoso(p)} certo={certos.has(p.id)} onde={onde} referencia={refs.get(p.id)} fixo={finalizada} mexer={mexer} certoSim={confirmarCerto} />;
+              })}
+            </ul>
+          </section>
+        ))}
       </div>
 
-      <form ref={formRef}>
-        <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-          <table className="w-full text-sm">
-            <thead className="rotulo text-left">
-              <tr>
-                <th className="px-4 py-3">Produto</th>
-                <th className="px-4 py-3">Un.</th>
-                <th className="px-4 py-3 text-right">
-                  Em estoque
-                  <span className="ml-1 font-normal normal-case text-texto-fraco">
-                    (dá pra somar/calcular: 12+8, 3*12)
-                  </span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-borda">
-              {grupos.map(([cat, itensCat]) => {
-                const algumVisivel = itensCat.some(visivel);
-                return (
-                  <Fragment key={cat}>
-                    <tr className={algumVisivel ? "" : "hidden"}>
-                      <td
-                        colSpan={3}
-                        className="bg-superficie-suave px-4 py-2 text-xs font-semibold text-texto-suave"
-                      >
-                        {cat}
-                        <span className="ml-2 font-normal text-texto-fraco">
-                          ({itensCat.length})
-                        </span>
-                      </td>
-                    </tr>
-                    {itensCat.map((p) => {
-                      const ini = iniciais.get(p.id);
-                      return (
-                        <tr
-                          key={p.id}
-                          className={`bg-painel-cartao ${
-                            visivel(p) ? "" : "hidden"
-                          }`}
-                        >
-                          <td className="px-4 py-2 font-medium text-texto">
-                            {p.nome}
-                          </td>
-                          <td className="px-4 py-2 text-texto-suave">
-                            {p.unidade}
-                          </td>
-                          <td className="px-4 py-2 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {!preenchidos.has(p.id) && !finalizada && (
-                                <span className="rounded bg-aviso-fundo px-1.5 py-0.5 text-mini font-medium text-aviso-texto">
-                                  falta
-                                </span>
-                              )}
-                              {p.contagem_sim_nao ? (
-                                <span className="inline-flex gap-1">
-                                  {([[false, "tem"], [true, "precisa"]] as const).map(([v, rot]) => (
-                                    <button
-                                      key={rot}
-                                      type="button"
-                                      disabled={finalizada}
-                                      onClick={() => { setSimNao((m) => ({ ...m, [p.id]: v })); marcar(p.id, true); }}
-                                      className={`rounded-controle px-2.5 py-1 text-xs font-semibold ${simNao[p.id] === v ? (v ? "bg-orange-500 text-marca-sobre-primaria" : "bg-ok-texto text-painel-cartao") : "border border-borda-forte text-texto-suave hover:bg-superficie-suave"}`}
-                                    >
-                                      {rot}
-                                    </button>
-                                  ))}
-                                </span>
-                              ) : !finalizada && (
-                                <button
-                                  type="button"
-                                  onClick={() => contarZero(p.id)}
-                                  title="Contei e deu 0 (item zerado)"
-                                  className="btn-mini"
-                                >
-                                  0
-                                </button>
-                              )}
-                              {!p.contagem_sim_nao && <input
-                                name={`estoque_${p.id}`}
-                                inputMode="decimal"
-                                disabled={finalizada}
-                                defaultValue={ini ? String(ini.qtd_estoque) : ""}
-                                onChange={(e) => {
-                                  marcar(p.id, e.target.value.trim() !== "");
-                                  const v = calcular(e.target.value);
-                                  setValores((o) => ({ ...o, [p.id]: v }));
-                                  setConfirmados((s) => { if (!s.has(p.id)) return s; const n = new Set(s); n.delete(p.id); return n; });
-                                }}
-                                className={`${numInput}  ${precisaConferir(p.id) ? "border-aviso-texto/40 ring-2 ring-aviso-texto/40" : ""}`}
-                              />}
-                            </div>
-                            {/* Como foi contado pelo link: por local (congelado/resfriado/ambiente) e etiquetas lidas. */}
-                            {ini && lerParcelas(ini.parcelas).length > 0 && (
-                              <div className="mt-1 text-right text-mini text-texto-suave" title="Detalhe da contagem por local e etiquetas">
-                                {resumoParcelas(lerParcelas(ini.parcelas))}
-                              </div>
-                            )}
-                            {refs.get(p.id) && !finalizada && (
-                              precisaConferir(p.id) ? (
-                                <div className="mt-1 max-w-md text-right text-mini text-aviso-texto">
-                                  <Icone nome="alerta" tamanho={12} className="mr-1" /> {explicacao(refs.get(p.id)!, valores[p.id] ?? 0)}{" "}
-                                  <button type="button" onClick={() => setConfirmados((s) => new Set(s).add(p.id))} className="btn-mini ml-1">
-                                    contei de novo, está certo
-                                  </button>
-                                </div>
-                              ) : (
-                                <div className="mt-0.5 text-right text-mini text-texto-fraco">
-                                  {confirmados.has(p.id) && ehSuspeito(p.id) ? "✓ conferido · " : ""}
-                                  última: {refs.get(p.id)!.ultima_qtd}{refs.get(p.id)!.comprado > 0 ? ` · chegou: ${refs.get(p.id)!.comprado}` : ""}{textoConsumo(refs.get(p.id)!.consumo_semana) ? ` · ${textoConsumo(refs.get(p.id)!.consumo_semana)}` : ""}
-                                </div>
-                              )
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </form>
-
-      {avisoSusp && (
-        <QuadroJanela
-          titulo={`${avisoSusp.nomes.length} ${avisoSusp.nomes.length === 1 ? "item" : "itens"} com número maior do que podia ter`}
-          onFechar={() => setAvisoSusp(null)}
-          rodape={<>
-              <button
-                type="button"
-                onClick={() => {
-                  const acao = avisoSusp.acao;
-                  setConfirmados((s) => { const n = new Set(s); for (const p of produtos) if (ehSuspeito(p.id)) n.add(p.id); return n; });
-                  setAvisoSusp(null);
-                  setTimeout(() => (acao === "finalizar" ? finalizar() : salvar()), 0);
-                }}
-                className="btn-mini"
-              >
-                Já contei de novo, está certo
-              </button>
-              <button type="button" onClick={() => setAvisoSusp(null)} className="btn-principal">Voltar e conferir</button>
-          </>}
-        >
-            <p className="text-sm text-texto-suave">
-              Na última contagem tinha menos, e o que deu entrada depois não fecha com o número digitado. Pode ser erro de digitação, ou mercadoria que chegou e cuja nota ainda não foi lançada. Conte de novo antes de seguir.
-            </p>
-            <div className="mt-3 rounded-controle bg-superficie-suave p-2 text-sm">
-              {avisoSusp.nomes.map((n) => (
-                <div key={n} className="px-1 py-0.5 text-texto-suave">• {n}</div>
-              ))}
-            </div>
-        </QuadroJanela>
-      )}
-
-      {aviso && (
-        <QuadroJanela
-          titulo={`${aviso.faltam.length === 1 ? "Falta 1 item" : `Faltam ${aviso.faltam.length} itens`} sem contar`}
-          onFechar={() => setAviso(null)}
-          rodape={<>
-              <button type="button" onClick={() => setAviso(null)} className="btn-mini">Voltar e preencher</button>
-              <button type="button" onClick={confirmarAviso} disabled={salvando} className="btn-principal">
-                {aviso.acao === "finalizar" ? "Finalizar (em branco = 0)" : "Salvar assim mesmo"}
-              </button>
-          </>}
-        >
-            <p className="text-sm text-texto-suave">
-              {aviso.acao === "finalizar" ? (
-                <>Esses produtos ficaram em branco. Ao finalizar, <b>eles serão gravados como 0</b> (estoque zerado) e vão entrar na cotação. Se algum não era pra contar, volte e tire ele da lista.</>
-              ) : (
-                <>Esses produtos ficaram em branco. Se algum realmente zerou, use o botão <b>0</b> nele. Se não for contar agora, pode salvar assim mesmo.</>
-              )}
-            </p>
-            <div className="mt-3 rounded-controle bg-superficie-suave p-2 text-sm">
-              {aviso.faltam.map((n) => (
-                <div key={n} className="px-1 py-0.5 text-texto-suave">
-                  • {n}
-                </div>
-              ))}
-            </div>
+      {finalizando && !finalizada && (
+        <QuadroJanela titulo="Finalizar a contagem?" sobre={contagem.nome} onFechar={() => setFinalizando(false)}
+          rodape={<><button type="button" onClick={() => { setFinalizando(false); if (conferir.length || faltam.length) escolher(conferir.length ? "conferir" : "faltam"); }} className="btn-secundario max-sm:flex-1">{conferir.length ? "Voltar e conferir" : "Voltar"}</button><BotaoAcao aoClicar={finalizar} className="btn-principal max-sm:flex-1">{conferir.length ? "Está certo, finalizar" : "Finalizar"}</BotaoAcao></>}>
+          {conferir.length > 0 && <Lista titulo={`${conferir.length} com mais do que podia ter`} nomes={conferir.map((p) => p.nome)}>Na última contagem tinha menos, e o que chegou depois não fecha com o número digitado. Pode ser erro de digitação ou uma nota que ainda não foi lançada. Conte de novo antes de finalizar.</Lista>}
+          {faltam.length > 0 && <Lista titulo={`${faltam.length} em branco`} nomes={faltam.map((p) => p.nome)}>Vão ser gravados como 0 (estoque zerado) e entram na cotação. O que alguém contou pelo link agora há pouco continua valendo.</Lista>}
+          <p className="text-[15px] text-texto-suave">{!conferir.length && !faltam.length ? "Tudo contado. " : ""}Finalizada, ela entra no CMV e pode virar cotação. Se precisar corrigir, dá para reabrir.</p>
         </QuadroJanela>
       )}
     </div>
+  );
+}
+
+function Lista({ titulo, nomes, children }: { titulo: string; nomes: string[]; children: React.ReactNode }) {
+  return (
+    <section className="mb-4">
+      <h3 className="text-[15.5px] font-bold text-texto">{titulo}</h3>
+      <p className="mt-0.5 text-[15px] text-texto-suave">{children}</p>
+      <ul tabIndex={0} aria-label={titulo} className="mt-2 max-h-44 overflow-y-auto rounded-controle bg-superficie-suave px-3.5 py-2 text-[15px] text-texto">{nomes.map((n, i) => <li key={`${n}${i}`} className="py-0.5">{n}</li>)}</ul>
+    </section>
   );
 }

@@ -2,14 +2,17 @@
 import { exigirAcesso } from "@/lib/permissoes-server";
 
 import { revalidatePath } from "next/cache";
+import { explicarErro } from "@/lib/erro-amigavel";
 import { createClient } from "@/lib/supabase/server";
 
-export async function salvarAgendamento(formData: FormData) {
+type Resultado = { ok: true } | { ok: false; mensagem: string };
+
+export async function salvarAgendamento(formData: FormData): Promise<Resultado> {
   await exigirAcesso("/contagens");
   const supabase = await createClient();
   const id = (formData.get("id") as string) || null;
   const nome = (formData.get("nome") as string)?.trim();
-  if (!nome) return;
+  if (!nome) return { ok: false, mensagem: "Diga o nome da contagem." };
 
   const frequencia = (formData.get("frequencia") as string) || "semanal";
   const modo = (formData.get("modo") as string) || "repetir_ultima";
@@ -34,6 +37,7 @@ export async function salvarAgendamento(formData: FormData) {
     } catch {
       divisao = [];
     }
+    if (!divisao.length) return { ok: false, mensagem: "Escolha quem conta pelo menos uma seção." };
   }
 
   const dados = {
@@ -46,30 +50,31 @@ export async function salvarAgendamento(formData: FormData) {
     divisao,
   };
 
-  if (id) {
-    await supabase.from("contagem_agendamentos").update(dados).eq("id", id);
-  } else {
-    await supabase.from("contagem_agendamentos").insert({ ...dados, ativo: true });
-  }
+  const { error } = id
+    ? await supabase.from("contagem_agendamentos").update(dados).eq("id", id)
+    : await supabase.from("contagem_agendamentos").insert({ ...dados, ativo: true });
+  if (error) return { ok: false, mensagem: explicarErro(error) };
   revalidatePath("/contagens/agendamentos");
+  return { ok: true };
 }
 
-export async function alternarAgendamento(formData: FormData) {
+export async function alternarAgendamento(id: string, ativo: boolean): Promise<Resultado> {
   await exigirAcesso("/contagens");
   const supabase = await createClient();
-  const id = formData.get("id") as string;
-  const ativo = formData.get("ativo") === "true";
-  await supabase
+  const { error } = await supabase
     .from("contagem_agendamentos")
     .update({ ativo })
     .eq("id", id);
+  if (error) return { ok: false, mensagem: explicarErro(error) };
   revalidatePath("/contagens/agendamentos");
+  return { ok: true };
 }
 
-export async function excluirAgendamento(formData: FormData) {
+export async function excluirAgendamento(id: string): Promise<Resultado> {
   await exigirAcesso("/contagens");
   const supabase = await createClient();
-  const id = formData.get("id") as string;
-  await supabase.from("contagem_agendamentos").delete().eq("id", id);
+  const { error } = await supabase.from("contagem_agendamentos").delete().eq("id", id);
+  if (error) return { ok: false, mensagem: explicarErro(error) };
   revalidatePath("/contagens/agendamentos");
+  return { ok: true };
 }
