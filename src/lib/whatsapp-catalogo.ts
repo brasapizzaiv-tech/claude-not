@@ -92,15 +92,6 @@ export const GUARDADA_TETO = "Guardada: passou do teto da campanha";
 // O que conta pro teto: tudo o que saiu, inclusive o que falhou.
 export const STATUS_SAIU = ["enviada", "entregue", "lida", "falha"] as const;
 
-export const STATUS_CAMPANHA: Record<string, { rotulo: string; cor: string }> = {
-  rascunho: { rotulo: "Rascunho", cor: "text-texto-suave" },
-  agendada: { rotulo: "Aguardando horário", cor: "text-aviso-texto" },
-  enviando: { rotulo: "Enviando", cor: "text-info-texto" },
-  pausada: { rotulo: "Pausada", cor: "text-aviso-texto" },
-  concluida: { rotulo: "Concluída", cor: "text-ok-texto" },
-  cancelada: { rotulo: "Cancelada", cor: "text-texto-fraco" },
-};
-
 // Qual dado vai em cada {{n}} de um modelo, lendo o texto logo antes dele.
 // Em 12/12/2026 o modelo "brasa_volta_25" ("use o cupom {{2}}") ficou com
 // {{2}} = Link do cardápio, herdado do modelo escolhido antes: a mensagem saía

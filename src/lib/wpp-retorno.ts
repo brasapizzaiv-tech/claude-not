@@ -127,7 +127,3 @@ export function retorno(mensagens: number, vendido: number, preco: number | null
   const custo = Math.round(mensagens * preco * 100) / 100;
   return { custo, porReal: custo > 0 ? vendido / custo : null };
 }
-
-// "R$ 1 → R$ 12,40": quanto voltou em vendas pra cada real gasto.
-export const textoRetorno = (porReal: number | null) =>
-  porReal == null ? "—" : `R$ 1 → ${porReal.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: porReal >= 100 ? 0 : 2 })}`;

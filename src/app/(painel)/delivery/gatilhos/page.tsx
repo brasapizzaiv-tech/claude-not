@@ -1,168 +1,90 @@
 import Link from "next/link";
-import { Icone } from "@/components/icone";
+import { Explicacao, Numeros } from "@/components/painel-pecas";
 import { createClient } from "@/lib/supabase/server";
+import { buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
+import { faixaDeHora, porcento, quando, situacaoDoEnvio, voltou } from "@/lib/campanhas-tela";
+import { situacaoDoCupom, type Cupom } from "@/lib/cupons-tela";
+import { hojeSP } from "@/lib/etiqueta-vencimentos";
+import { moedaBR } from "@/lib/format";
 import { listarModelosCompletos } from "@/lib/whatsapp";
 import { GATILHOS, explicarFalhaWpp } from "@/lib/whatsapp-catalogo";
-import { CartoesGatilhos, type GatilhoSalvo } from "./gatilhos-client";
-import { buscarTodas } from "@/lib/supabase/todas";
-import { JANELA_H, retorno, textoRetorno, vendasDepois, type EnvioRetorno } from "@/lib/wpp-retorno";
 import { GATILHO_TESTE } from "@/lib/wpp-botao";
-import { hojeSP } from "@/lib/etiqueta-vencimentos";
-
-type EnvioBase = EnvioRetorno & { gatilho: string };
-const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+import { JANELA_H, SAIU_OK, retorno, vendasDepois, type EnvioRetorno } from "@/lib/wpp-retorno";
+import type { LinhaDeEnvio } from "../campanhas/envios";
+import { Gatilhos, type GatilhoSalvo, type NumerosGatilho } from "./gatilhos-client";
 
 export const metadata = { title: "Gatilhos automáticos · Delivery" };
 export const dynamic = "force-dynamic";
 
-const dataHora = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
-const ROTULO_ENVIO: Record<string, string> = { fila: "Na fila", enviada: "Enviada", entregue: "Entregue", lida: "Lida", falha: "Falhou", pulada: "Não enviada" };
-
-function trintaDiasAtras() {
-  return new Date(Date.now() - 30 * 86400000).toISOString();
-}
+type EnvioBase = EnvioRetorno & { gatilho: string };
+type Ultimo = EnvioBase & { nome: string | null; telefone: string; erro: string | null };
+const AVISO = "mb-4 rounded-controle bg-urgente-fundo px-3.5 py-3 text-[14.5px] text-urgente-texto";
+const trintaDiasAtras = () => new Date(Date.now() - 30 * 86400000).toISOString();
 
 export default async function GatilhosPage() {
-  const supabase = await createClient();
-  const desde = trintaDiasAtras();
-  const [mods, { data: gRows }, { data: cupRows }, { data: cfg }, contagens, { data: ultimos }] = await Promise.all([
+  const supabase = await createClient(), desde = trintaDiasAtras();
+  const [mods, { data: gRows }, { data: cupRows }, { data: cfg }, envios30, { data: ultRows }] = await Promise.all([
     listarModelosCompletos(),
-    supabase.from("wpp_gatilhos").select("chave, ativo, modelo, idioma, variaveis, dias, cupom, imagem_url"),
-    supabase.from("cupons").select("codigo, validade, max_usos, usos").eq("ativo", true).order("codigo"),
-    supabase.from("wpp_config").select("intervalo_auto_dias, auto_hora_ini, auto_hora_fim, preco_marketing").maybeSingle(),
-    // Enviadas em 30 dias: só a contagem de cada gatilho. Antes baixava as
-    // linhas (.limit(5000)), mas o banco corta em 1000 — o número travaria ali.
-    Promise.all(
-      GATILHOS.map((g) =>
-        supabase
-          .from("wpp_envios")
-          .select("id", { count: "exact", head: true })
-          .eq("gatilho", g.chave)
-          .in("status", ["enviada", "entregue", "lida"])
-          .gte("enviado_em", desde)
-          .then(({ count }) => [g.chave, count ?? 0] as const),
-      ),
-    ),
-    supabase.from("wpp_envios").select("id, gatilho, cliente_id, nome, telefone, status, enviado_em, criado_em, erro").not("gatilho", "is", null).neq("gatilho", GATILHO_TESTE).order("criado_em", { ascending: false }).limit(40),
+    supabase.from("wpp_gatilhos").select("chave, ativo, modelo, idioma, variaveis, dias, cupom, imagem_url").then(conferir),
+    supabase.from("cupons").select("id, codigo, tipo, valor, minimo, validade, max_usos, usos, ativo, uma_vez_por_cliente").eq("ativo", true).order("codigo").then(conferir),
+    supabase.from("wpp_config").select("intervalo_auto_dias, auto_hora_ini, auto_hora_fim, preco_marketing").maybeSingle().then(conferir),
+    buscarTodasOuErro<EnvioBase>((de, ate) =>
+      supabase.from("wpp_envios").select("id, gatilho, cliente_id, enviado_em, criado_em, status")
+        .not("gatilho", "is", null).neq("gatilho", GATILHO_TESTE).in("status", [...SAIU_OK]).gte("enviado_em", desde)
+        .order("enviado_em").order("id").range(de, ate)),
+    supabase.from("wpp_envios").select("id, gatilho, cliente_id, nome, telefone, status, enviado_em, criado_em, erro").not("gatilho", "is", null).neq("gatilho", GATILHO_TESTE).order("criado_em", { ascending: false }).limit(40).then(conferir),
   ]);
-  // Resultado: quem comprou depois da mensagem (30 dias + o histórico de baixo).
-  const envios30 = await buscarTodas<EnvioBase>((de, ate) =>
-    supabase.from("wpp_envios").select("id, gatilho, cliente_id, enviado_em, criado_em, status")
-      .not("gatilho", "is", null).neq("gatilho", GATILHO_TESTE).in("status", ["enviada", "entregue", "lida"]).gte("enviado_em", desde)
-      .order("enviado_em").order("id").range(de, ate),
-  );
-  const todosEnvios = [...new Map([...envios30, ...((ultimos ?? []) as EnvioBase[])].map((e) => [e.id, e])).values()];
-  const vendas = await vendasDepois(supabase, todosEnvios);
-  const resumo = new Map<string, { enviadas: number; compraram: number; valor: number }>();
+  const ultimos = (ultRows as Ultimo[] | null) ?? [];
+  // Quem comprou depois da mensagem (os 30 dias e a lista de últimos envios).
+  const vendas = await vendasDepois(supabase, [...new Map<string, EnvioRetorno>([...envios30, ...ultimos].map((e) => [e.id, e])).values()]);
+  const numeros: Record<string, NumerosGatilho> = {}, tot: NumerosGatilho = { enviadas: 0, compraram: 0, valor: 0 };
   for (const e of envios30) {
-    const r = resumo.get(e.gatilho) ?? { enviadas: 0, compraram: 0, valor: 0 };
-    r.enviadas++;
     const v = vendas.get(e.id);
-    if (v) { r.compraram++; r.valor += v.valor; }
-    resumo.set(e.gatilho, r);
+    for (const s of [(numeros[e.gatilho] ??= { enviadas: 0, compraram: 0, valor: 0 }), tot]) {
+      s.enviadas++;
+      if (v) { s.compraram++; s.valor += v.valor; }
+    }
   }
-  const agora = Date.parse(new Date().toISOString());
-  const linhasResumo = [...resumo.entries()].sort((a, b) => b[1].enviadas - a[1].enviadas);
-  const tot = linhasResumo.reduce((t, [, r]) => ({ enviadas: t.enviadas + r.enviadas, compraram: t.compraram + r.compraram, valor: t.valor + r.valor }), { enviadas: 0, compraram: 0, valor: 0 });
-  const salvos: Record<string, GatilhoSalvo> = {};
-  for (const g of (gRows ?? []) as (GatilhoSalvo & { chave: string })[]) salvos[g.chave] = g;
-  const enviados30: Record<string, number> = Object.fromEntries(contagens.filter(([, n]) => n > 0));
+  const salvos: Record<string, GatilhoSalvo> = Object.fromEntries(((gRows ?? []) as (GatilhoSalvo & { chave: string })[]).map((g) => [g.chave, g]));
   const c = cfg as { intervalo_auto_dias: number; auto_hora_ini: string; auto_hora_fim: string; preco_marketing: number | null } | null;
-  const preco = c?.preco_marketing != null ? Number(c.preco_marketing) : null;
-  const rTot = retorno(tot.enviadas, tot.valor, preco);
-  const titulo = Object.fromEntries(GATILHOS.map((g) => [g.chave, g.titulo]));
+  const preco = c?.preco_marketing != null ? Number(c.preco_marketing) : null, ret = retorno(tot.enviadas, tot.valor, preco);
+  const titulo = Object.fromEntries(GATILHOS.map((g) => [g.chave, g.titulo])), agora = Date.parse(new Date().toISOString()), hoje = hojeSP(), cupons = (cupRows as Cupom[] | null) ?? [];
   // Gatilho ligado mandando um cupom vencido ou esgotado: o cliente recebe um
   // código que o app recusa (aconteceu numa campanha em 12/12/2026).
-  const hoje = hojeSP();
-  const cuponsSemUso = new Set(((cupRows as { codigo: string; validade: string | null; max_usos: number | null; usos: number }[] | null) ?? [])
-    .filter((x) => (x.validade != null && x.validade < hoje) || (x.max_usos != null && x.usos >= x.max_usos)).map((x) => x.codigo));
-  const gatilhosComCupomRuim = Object.entries(salvos).filter(([, g]) => g.ativo && g.cupom && cuponsSemUso.has(g.cupom));
+  const ruins = Object.entries(salvos).filter(([, g]) => { const x = g.ativo && cupons.find((y) => y.codigo === g.cupom); return !!x && situacaoDoCupom(x, hoje) !== "valendo"; });
+
+  const envios: LinhaDeEnvio[] = ultimos.map((e) => {
+    const v = vendas.get(e.id), em = e.enviado_em ?? e.criado_em, saiu = (SAIU_OK as readonly string[]).includes(e.status);
+    return {
+      id: e.id, quem: e.nome ?? e.telefone, sobre: `${titulo[e.gatilho] ?? e.gatilho}, ${quando(em)}`, situacao: situacaoDoEnvio(e, v?.valor ?? null),
+      detalhe: v ? `${v.rotulo[0].toUpperCase()}${v.rotulo.slice(1)}, ${quando(v.em)}` : e.status === "falha" ? explicarFalhaWpp(e.erro).titulo : saiu ? (agora - Date.parse(em) > JANELA_H * 3600000 ? "Não comprou" : "Ainda não comprou") : undefined,
+    };
+  });
 
   return (
     <div className="pagina">
-      <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="rapido" tamanho={19} /> Gatilhos automáticos</h1>
-      <p className="mb-1 text-sm text-texto-suave">Mensagens que saem sozinhas quando algo acontece com o cliente. Cada uma usa um modelo aprovado pela Meta.</p>
-      <p className="mb-4 text-sm text-texto-suave">
-        Saem das {c?.auto_hora_ini?.slice(0, 5) ?? "10:00"} às {c?.auto_hora_fim?.slice(0, 5) ?? "20:00"}
-        {c?.intervalo_auto_dias ? `, e o mesmo cliente recebe no máximo uma a cada ${c.intervalo_auto_dias} dias` : ""}.{" "}
-        <Link href="/delivery/whatsapp" className="link">Mudar em Modelos e limites</Link>
-      </p>
-      {!mods.ok && <p className="mb-3 rounded-controle bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">Não consegui ler os modelos na Meta: {mods.erro}</p>}
-
-      {gatilhosComCupomRuim.length > 0 && (
-        <p className="mb-3 rounded-controle bg-urgente-fundo px-3 py-2 text-sm text-urgente-texto">
-          {gatilhosComCupomRuim.map(([chave, g]) => `“${titulo[chave] ?? chave}” está mandando o cupom ${g.cupom}, que está vencido ou esgotado`).join("; ")}: quem recebe não consegue usar. Mude a data em <Link href="/delivery/cupons" className="link">Cupons</Link> ou escolha outro cupom no gatilho.
-        </p>
-      )}
-      <CartoesGatilhos
-        modelos={mods.ok ? mods.modelos : []}
-        salvos={salvos}
-        cupons={((cupRows as { codigo: string }[]) ?? []).map((x) => x.codigo)}
-        enviados30={enviados30}
-      />
-
-      <h2 className="mb-1 mt-8 font-semibold">Resultado (últimos 30 dias)</h2>
-      <p className="mb-2 text-sm text-texto-suave">Conta como venda quando o cliente comprou em até {JANELA_H / 24} dias depois de receber a mensagem (delivery, app ou balcão com o nome na comanda). Pedido do convênio não conta.</p>
-      <div className="mb-2 grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <div className="rounded-cartao bg-painel-fundo p-4"><div className="rotulo">Mensagens enviadas</div><div className="numero-grande text-3xl">{tot.enviadas}</div></div>
-        <div className="rounded-cartao bg-painel-fundo p-4"><div className="rotulo">Compraram depois</div><div className="numero-grande text-3xl">{tot.compraram}{tot.enviadas ? <span className="ml-2 text-base text-texto-suave">{Math.round((tot.compraram / tot.enviadas) * 100)}%</span> : null}</div></div>
-        <div className="rounded-cartao bg-painel-fundo p-4"><div className="rotulo">Vendas</div><div className="numero-grande text-3xl">{brl(tot.valor)}</div></div>
-        <div className="rounded-cartao bg-painel-fundo p-4"><div className="rotulo">Custo na Meta</div><div className="numero-grande text-3xl">{rTot ? brl(rTot.custo) : "—"}</div></div>
-        <div className="rounded-cartao bg-destaque p-4"><div className="rotulo">Retorno</div><div className="numero-grande text-3xl">{rTot ? textoRetorno(rTot.porReal) : "—"}</div></div>
-      </div>
-      {preco == null && <p className="mb-2 text-sm text-texto-suave">Pra ver o custo e o retorno, informe o preço por mensagem em <Link href="/delivery/whatsapp" className="link">Modelos e limites</Link>.</p>}
-      {linhasResumo.length > 0 && (
-        <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Resultado por gatilho">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead className="rotulo text-left"><tr><th className="px-3 py-2">Gatilho</th><th className="px-3 py-2 text-right">Enviadas</th><th className="px-3 py-2 text-right">Compraram</th><th className="px-3 py-2 text-right">Vendas</th><th className="px-3 py-2 text-right">Custo</th><th className="px-3 py-2 text-right">Retorno</th></tr></thead>
-            <tbody className="divide-y divide-borda">
-              {linhasResumo.map(([g, r]) => (
-                <tr key={g}>
-                  <td className="px-3 py-2">{titulo[g] ?? g}</td>
-                  <td className="px-3 py-2 text-right font-numero">{r.enviadas}</td>
-                  <td className="px-3 py-2 text-right font-numero">{r.compraram}{r.enviadas ? <span className="text-texto-suave"> · {Math.round((r.compraram / r.enviadas) * 100)}%</span> : null}</td>
-                  <td className="px-3 py-2 text-right font-numero">{brl(r.valor)}</td>
-                  {(() => { const x = retorno(r.enviadas, r.valor, preco); return <>
-                    <td className="px-3 py-2 text-right font-numero">{x ? brl(x.custo) : "—"}</td>
-                    <td className="px-3 py-2 text-right font-numero">{x ? textoRetorno(x.porReal) : "—"}</td>
-                  </>; })()}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="mr-auto min-w-0">
+          <h1 className="titulo-pagina">Gatilhos automáticos</h1>
+          <p className="mt-0.5 text-[15px] text-texto-suave">Saem das {faixaDeHora(c?.auto_hora_ini ?? "10:00", c?.auto_hora_fim ?? "20:00")}{c?.intervalo_auto_dias ? `, no máximo uma a cada ${c.intervalo_auto_dias} dias por cliente` : ""}.</p>
         </div>
-      )}
-
-      <h2 className="mb-2 mt-8 font-semibold">Histórico de disparos</h2>
-      <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-        <table className="w-full min-w-[680px] text-sm">
-          <thead className="rotulo text-left"><tr><th className="px-3 py-2">Gatilho</th><th className="px-3 py-2">Cliente</th><th className="px-3 py-2">Situação</th><th className="px-3 py-2">Quando</th><th className="px-3 py-2">Comprou depois?</th></tr></thead>
-          <tbody className="divide-y divide-borda">
-            {((ultimos ?? []) as { id: string; gatilho: string; cliente_id: string | null; nome: string | null; telefone: string; status: string; enviado_em: string | null; criado_em: string; erro: string | null }[]).map((e) => (
-              <tr key={e.id}>
-                <td className="px-3 py-2">{titulo[e.gatilho] ?? e.gatilho}</td>
-                <td className="px-3 py-2">{e.nome ?? e.telefone}</td>
-                <td className={`px-3 py-2 ${e.status === "falha" ? "text-urgente-texto" : ""}`} title={e.status === "falha" ? `${explicarFalhaWpp(e.erro).titulo}: ${explicarFalhaWpp(e.erro).explicacao}` : undefined}>{ROTULO_ENVIO[e.status] ?? e.status}{e.status === "falha" && <span className="block text-xs text-texto-suave">{explicarFalhaWpp(e.erro).titulo}</span>}</td>
-                <td className="px-3 py-2 text-texto-suave">{dataHora(e.enviado_em ?? e.criado_em)}</td>
-                <td className="px-3 py-2">
-                  {(() => {
-                    const v = vendas.get(e.id);
-                    if (v) return (
-                      <>
-                        <span className="pilula pilula-ok">Comprou</span>
-                        <span className="mt-0.5 block text-xs text-texto-suave">{v.rotulo} · {dataHora(v.em)} · <span className="font-numero">{brl(v.valor)}</span></span>
-                      </>
-                    );
-                    if (!["enviada", "entregue", "lida"].includes(e.status)) return <span className="text-texto-fraco">—</span>;
-                    return <span className="text-texto-fraco">{agora - Date.parse(e.enviado_em ?? e.criado_em) > JANELA_H * 3600000 ? "Não" : "Ainda não"}</span>;
-                  })()}
-                </td>
-              </tr>
-            ))}
-            {(ultimos ?? []).length === 0 && <tr><td colSpan={5} className="px-3 py-8 text-center text-texto-fraco">Nenhum disparo ainda.</td></tr>}
-          </tbody>
-        </table>
+        <Explicacao botao="Como contamos" titulo="Como contamos as vendas" className="btn-secundario max-sm:flex-1">
+          <p>Conta como venda quando o cliente comprou em até {JANELA_H / 24} dias depois de receber a mensagem: no delivery, no app ou no balcão com o nome na comanda. Pedido de convênio não conta.</p>
+          <p>O retorno é quanto essas pessoas compraram para cada R$ 1,00 gasto na Meta.</p>
+        </Explicacao>
+        <Link href="/delivery/whatsapp" className="btn-secundario max-sm:flex-1">Horário e limites</Link>
       </div>
+      {!mods.ok && <p role="alert" className={AVISO}>Não consegui ler os modelos na Meta: {mods.erro}</p>}
+      {ruins.length > 0 && <p role="alert" className={AVISO}>{ruins.map(([chave, g]) => `“${titulo[chave] ?? chave}” está mandando o cupom ${g.cupom}, que venceu ou esgotou`).join("; ")}. Quem recebe não consegue usar. Mude o cupom no gatilho ou a data em <Link href="/delivery/cupons" className="link">Cupons</Link>.</p>}
+      <Numeros itens={[
+        { nome: "Enviadas em 30 dias", valor: tot.enviadas.toLocaleString("pt-BR") },
+        { nome: "Compraram", valor: String(tot.compraram), sobre: porcento(tot.compraram, tot.enviadas) || undefined },
+        { nome: "Vendas", valor: moedaBR(tot.valor), destaque: true },
+        { nome: "Custo na Meta", valor: ret ? moedaBR(ret.custo) : "Falta o preço" },
+        { nome: "Retorno", valor: voltou(ret?.porReal) ?? "Sem conta", sobre: "para cada R$ 1,00" },
+      ]} />
+      {preco == null && <p className="mb-4 rounded-controle bg-aviso-fundo px-3.5 py-3 text-[14.5px] text-aviso-texto">Para ver o custo e o retorno, informe o preço por mensagem em <Link href="/delivery/whatsapp" className="link">Modelos e limites</Link>.</p>}
+      <Gatilhos modelos={mods.ok ? mods.modelos : []} salvos={salvos} cupons={cupons} hoje={hoje} numeros={numeros} preco={preco} envios={envios} />
     </div>
   );
 }

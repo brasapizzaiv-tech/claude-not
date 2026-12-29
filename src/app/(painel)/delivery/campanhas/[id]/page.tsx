@@ -1,193 +1,194 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icone } from "@/components/icone";
+import { Bloco, Cartao, Dado, Explicacao } from "@/components/painel-pecas";
+import { Etiqueta } from "@/components/pecas";
 import { createClient } from "@/lib/supabase/server";
-import { GUARDADA_TETO, PUBLICOS, STATUS_CAMPANHA, VARIAVEIS, explicarFalhaWpp, type FalhaWpp, type Variavel } from "@/lib/whatsapp-catalogo";
+import { buscarPorLotesOuErro, buscarTodasOuErro, conferir } from "@/lib/supabase/todas";
+import { diasEmTexto, faixaDeHora, plural, porcento, publicoEmTexto, quando, situacaoDaCampanha, situacaoDoEnvio, voltou, type PublicoCampanha } from "@/lib/campanhas-tela";
+import { moedaBR } from "@/lib/format";
+import { listarModelosCompletos } from "@/lib/whatsapp";
+import { GUARDADA_TETO, VARIAVEIS, explicarFalhaWpp, type FalhaWpp, type Variavel } from "@/lib/whatsapp-catalogo";
+import { JANELA_H, SAIU_OK, retorno, vendasERecompra, type EnvioRetorno } from "@/lib/wpp-retorno";
+import { Balao } from "../balao";
+import { ListaEnvios } from "../envios";
 import { AcoesCampanha } from "./acoes";
-import { TetoCampanha } from "./teto";
-import { Recompra } from "./recompra";
 import { ConversaCampanha } from "./conversa";
-import { buscarTodas } from "@/lib/supabase/todas";
-import { JANELA_H, SAIU_OK, retorno, textoRetorno, vendasERecompra, type EnvioRetorno } from "@/lib/wpp-retorno";
+import { Recompra } from "./recompra";
+import { TetoCampanha } from "./teto";
 
 export const metadata = { title: "Campanha · Delivery" };
 export const dynamic = "force-dynamic";
 
-const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const dataHora = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
-const NOME_DIA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const ROTULO_ENVIO: Record<string, string> = { fila: "Na fila", enviada: "Enviada", entregue: "Entregue", lida: "Lida", falha: "Falhou", pulada: "Não enviada" };
-const rotuloEnvio = (status: string, erro: string | null) => (status === "pulada" && erro === GUARDADA_TETO ? "Guardada (teto)" : ROTULO_ENVIO[status] ?? status);
+const STATUS = ["fila", "enviada", "entregue", "lida", "falha", "pulada"] as const;
+type Camp = {
+  id: string; nome: string; status: string; publico: PublicoCampanha; dias: number[]; hora_ini: string; hora_fim: string;
+  cupom: string | null; modelo: string; idioma: string; variaveis: string[]; imagem_url: string | null; total_clientes: number | null;
+  criado_em: string; lancada_em: string | null; concluida_em: string | null; max_envios: number | null;
+  resposta_texto?: string | null; lembrete_texto?: string | null; lembrete_horas?: number | null;
+};
 
 export default async function CampanhaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
-  const { data: c } = await supabase.from("wpp_campanhas").select("*").eq("id", id).maybeSingle();
+  const { data: c } = await supabase.from("wpp_campanhas").select("*").eq("id", id).maybeSingle().then(conferir);
   if (!c) notFound();
-  const camp = c as {
-    id: string; nome: string; status: string; publico: { tipo?: string; dias?: number | null; min?: number | null };
-    dias: number[]; hora_ini: string; hora_fim: string; cupom: string | null; modelo: string; variaveis: string[];
-    imagem_url: string | null; total_clientes: number | null; criado_em: string; lancada_em: string | null; concluida_em: string | null;
-    max_envios: number | null;
-    resposta_texto?: string | null; lembrete_texto?: string | null; lembrete_horas?: number | null;
-  };
+  const camp = c as Camp;
+  const doEnvio = () => supabase.from("wpp_envios").select("id", { count: "exact", head: true }).eq("campanha_id", id);
+  const conta = (q: PromiseLike<{ count: number | null; error: unknown }>) => Promise.resolve(q).then((r) => conferir(r).count ?? 0);
 
-  // Contagem por situação: uma consulta "head" por status (a campanha pode ter milhares de linhas).
-  const STATUS = ["fila", "enviada", "entregue", "lida", "falha", "pulada"] as const;
-  const contagens = await Promise.all(STATUS.map((s) =>
-    supabase.from("wpp_envios").select("id", { count: "exact", head: true }).eq("campanha_id", id).eq("status", s).then((r) => r.count ?? 0)));
-  const n = Object.fromEntries(STATUS.map((s, i) => [s, contagens[i]])) as Record<(typeof STATUS)[number], number>;
-  const saiu = n.enviada + n.entregue + n.lida;
-  // Guardadas pelo teto ("parar depois de N"): parte das "pulada".
-  const { count: guardadas } = await supabase.from("wpp_envios").select("id", { count: "exact", head: true })
-    .eq("campanha_id", id).eq("status", "pulada").eq("erro", GUARDADA_TETO);
-
-  const [{ data: pedRows }, { data: recentes }, { data: falhas }, { data: cfg }, enviosOk] = await Promise.all([
-    supabase.from("delivery_pedidos").select("id, comanda_id, tipo, taxa_entrega, desconto, status").eq("campanha_id", id),
-    supabase.from("wpp_envios").select("id, nome, telefone, status, enviado_em, erro").eq("campanha_id", id).neq("status", "fila").order("enviado_em", { ascending: false, nullsFirst: false }).limit(30),
-    supabase.from("wpp_envios").select("erro").eq("campanha_id", id).eq("status", "falha").limit(500),
-    supabase.from("wpp_config").select("preco_marketing").maybeSingle(),
-    // Quem recebeu (pode passar de 1000: em páginas).
-    buscarTodas<EnvioRetorno>((de, ate) =>
+  // Uma contagem por situação: a campanha pode ter milhares de linhas.
+  const [contagens, guardadas, respostas, lembretes, tocaram, pedRows, { data: recentes }, falhas, { data: cfg }, enviosOk] = await Promise.all([
+    Promise.all(STATUS.map((s) => conta(doEnvio().eq("status", s)))),
+    conta(doEnvio().eq("status", "pulada").eq("erro", GUARDADA_TETO)),
+    conta(doEnvio().not("resposta_em", "is", null)),
+    conta(doEnvio().eq("lembrete_ok", true)),
+    buscarTodasOuErro<{ id: string }>((de, ate) => supabase.from("wpp_envios").select("id").eq("campanha_id", id).not("tocou_em", "is", null).order("id").range(de, ate)),
+    buscarTodasOuErro<{ id: string; comanda_id: string | null; tipo: string; taxa_entrega: number; desconto: number }>((de, ate) =>
+      supabase.from("delivery_pedidos").select("id, comanda_id, tipo, taxa_entrega, desconto").eq("campanha_id", id).eq("status", "entregue").order("id").range(de, ate)),
+    supabase.from("wpp_envios").select("id, nome, telefone, status, enviado_em, erro").eq("campanha_id", id).neq("status", "fila").order("enviado_em", { ascending: false, nullsFirst: false }).limit(30).then(conferir),
+    buscarTodasOuErro<{ erro: string | null }>((de, ate) => supabase.from("wpp_envios").select("id, erro").eq("campanha_id", id).eq("status", "falha").order("id").range(de, ate)),
+    supabase.from("wpp_config").select("preco_marketing").maybeSingle().then(conferir),
+    buscarTodasOuErro<EnvioRetorno>((de, ate) =>
       supabase.from("wpp_envios").select("id, cliente_id, enviado_em, criado_em, status").eq("campanha_id", id).in("status", [...SAIU_OK]).order("id").range(de, ate)),
   ]);
-  // Valeu a pena? Custo na Meta × o que compraram depois quem recebeu.
-  // E a recompra: de quem comprou depois da mensagem, quem pediu de novo.
-  const { vendas: vendasDepoisDe, recompra } = await vendasERecompra(supabase, enviosOk);
-  const compraram = vendasDepoisDe.size;
-  const vendidoDepois = [...vendasDepoisDe.values()].reduce((t, v) => t + v.valor, 0);
-  // Botão da campanha (0357): quem tocou, o que saiu de resposta e de lembrete.
-  const [tocaramRows, { count: respostas }, { count: lembretes }] = await Promise.all([
-    buscarTodas<{ id: string }>((de, ate) => supabase.from("wpp_envios").select("id").eq("campanha_id", id).not("tocou_em", "is", null).order("id").range(de, ate)).catch(() => []),
-    supabase.from("wpp_envios").select("id", { count: "exact", head: true }).eq("campanha_id", id).not("resposta_em", "is", null),
-    supabase.from("wpp_envios").select("id", { count: "exact", head: true }).eq("campanha_id", id).eq("lembrete_ok", true),
+  const n = Object.fromEntries(STATUS.map((s, i) => [s, contagens[i]])) as Record<(typeof STATUS)[number], number>;
+  const saiu = n.enviada + n.entregue + n.lida, entregues = n.entregue + n.lida;
+
+  const [itens, { vendas, recompra }] = await Promise.all([
+    buscarPorLotesOuErro<{ qtd: number; preco_unit: number | null }>(pedRows.map((p) => p.comanda_id).filter((x): x is string => !!x), (l) =>
+      supabase.from("pdv_comanda_itens").select("qtd, preco_unit").in("comanda_id", l).limit(1000), 50),
+    vendasERecompra(supabase, enviosOk),
   ]);
-  const temBotao = !!(camp.resposta_texto || camp.lembrete_texto || tocaramRows.length);
-  const preco = (cfg as { preco_marketing: number | null } | null)?.preco_marketing;
-  const ret = retorno(saiu, vendidoDepois, preco != null ? Number(preco) : null);
-  const pedidos = ((pedRows ?? []) as { id: string; comanda_id: string | null; tipo: string; taxa_entrega: number; desconto: number; status: string }[]).filter((p) => p.status === "entregue");
-  const comandas = pedidos.map((p) => p.comanda_id).filter(Boolean) as string[];
-  const soma = new Map<string, number>();
-  if (comandas.length) {
-    const { data: itens } = await supabase.from("pdv_comanda_itens").select("comanda_id, qtd, preco_unit").in("comanda_id", comandas);
-    for (const i of (itens ?? []) as { comanda_id: string; qtd: number; preco_unit: number | null }[]) soma.set(i.comanda_id, (soma.get(i.comanda_id) ?? 0) + Number(i.qtd) * Number(i.preco_unit || 0));
-  }
-  const vendido = pedidos.reduce((s, p) => s + (soma.get(p.comanda_id ?? "") ?? 0) + (p.tipo === "retirada" ? 0 : Number(p.taxa_entrega || 0)) - Number(p.desconto || 0), 0);
+  const peloLink = pedRows.reduce((s, p) => s + (p.tipo === "retirada" ? 0 : Number(p.taxa_entrega || 0)) - Number(p.desconto || 0), itens.reduce((s, i) => s + Number(i.qtd) * Number(i.preco_unit || 0), 0));
+  const compraram = vendas.size, vendido = [...vendas.values()].reduce((t, v) => t + v.valor, 0);
+  const precoCfg = (cfg as { preco_marketing: number | null } | null)?.preco_marketing, preco = precoCfg != null ? Number(precoCfg) : null;
+  const ret = retorno(saiu, vendido, preco), voltaram = saiu ? voltou(ret?.porReal) : null;
 
-  // Motivos de falha em português, agrupados (o mais comum primeiro).
+  // Motivos de falha em português, o mais comum primeiro.
   const motivos = new Map<string, { f: FalhaWpp; n: number }>();
-  for (const f of (falhas ?? []) as { erro: string | null }[]) {
-    const ex = explicarFalhaWpp(f.erro);
-    const k = ex.titulo === "Outro motivo" ? `${ex.titulo}|${f.erro ?? ""}` : ex.titulo;
-    const atual = motivos.get(k);
-    if (atual) atual.n++; else motivos.set(k, { f: ex, n: 1 });
+  for (const { erro } of falhas) {
+    const f = explicarFalhaWpp(erro), k = f.titulo === "Outro motivo" ? `${f.titulo}|${erro ?? ""}` : f.titulo, atual = motivos.get(k);
+    if (atual) atual.n++; else motivos.set(k, { f, n: 1 });
   }
-  const totalFalhas = [...motivos.values()].reduce((s, m) => s + m.n, 0);
-  const falhasDaMeta = [...motivos.values()].filter((m) => !m.f.nossa).reduce((s, m) => s + m.n, 0);
+  const outras = n.pulada - guardadas, faltouAlguem = motivos.size > 0 || n.pulada > 0;
 
-  const st = STATUS_CAMPANHA[camp.status] ?? { rotulo: camp.status, cor: "" };
-  const publico = (PUBLICOS[(camp.publico?.tipo ?? "todos") as keyof typeof PUBLICOS] ?? "—")
-    .replace("X dias", `${camp.publico?.dias ?? "X"} dias`).replace("X vezes", `${camp.publico?.min ?? "X"} vezes`);
-  const cartao = "rounded-cartao bg-painel-cartao p-3 text-center";
-  const num = (rot: string, v: string | number, dica?: string) => (
-    <div className={cartao} title={dica}><div className="text-xs text-texto-suave">{rot}</div><div className="font-numero text-xl font-semibold">{v}</div></div>
-  );
+  const st = situacaoDaCampanha(camp.status), podeMudar = camp.status !== "cancelada";
+  const naLista = camp.total_clientes ?? 0, maior = Math.max(naLista, saiu, 1);
+  const barras: [string, number, boolean?][] = [["Na lista", naLista], ["Enviadas", saiu], ["Entregues", entregues], ["Leram", n.lida], ["Pelo link", pedRows.length], ["Compraram", compraram, true]];
+  const limite = (botao: string) => podeMudar && <TetoCampanha id={camp.id} teto={camp.max_envios} saiu={saiu + n.falha} guardadas={guardadas} botao={botao} />;
 
   return (
     <div className="pagina">
-      <Link href="/delivery/campanhas" className="btn-mini">← Voltar pras campanhas</Link>
-      <div className="mb-4 mt-2 flex flex-wrap items-start gap-3">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 titulo-pagina"><Icone nome="megafone" tamanho={19} /> {camp.nome}</h1>
-          <p className={`text-sm font-medium ${st.cor}`}>{st.rotulo}</p>
+      <Link href="/delivery/campanhas" className="btn-mini mb-3"><Icone nome="voltar" tamanho={16} /> Campanhas</Link>
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="mr-auto min-w-0">
+          <h1 className="titulo-pagina [overflow-wrap:anywhere]">{camp.nome}</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-[15px] text-texto-suave"><Etiqueta tom={st.tom}>{st.nome}</Etiqueta>{camp.concluida_em ? `Terminou em ${quando(camp.concluida_em)}` : camp.lancada_em ? `Lançada em ${quando(camp.lancada_em)}` : "Ainda não foi lançada"}</p>
         </div>
-        <div className="ml-auto"><AcoesCampanha id={camp.id} status={camp.status} /></div>
+        <AcoesCampanha id={camp.id} status={camp.status} />
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {num("Clientes", camp.total_clientes ?? "—", "Montado na primeira rodada dentro do horário")}
-        {num("Na fila", n.fila)}
-        {num("Enviadas", saiu)}
-        {num("Entregues", n.entregue + n.lida)}
-        {num("Lidas", n.lida, "Só conta quem deixa a confirmação de leitura ligada")}
-        {num("Falharam", n.falha)}
-        {num("Pedidos", pedidos.length, "Pedidos entregues que vieram pelo link desta campanha")}
-        {num("Total vendido", brl(vendido))}
-      </div>
+      <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-4">
+          <Cartao titulo="Do envio até a compra" direita={
+            <Explicacao botao="O que cada número conta" titulo="Do envio até a compra" className="btn-mini">
+              <p><b>Na lista</b> é montada na primeira vez que a campanha roda dentro do horário.</p>
+              <p><b>Leram</b> só conta quem deixa a confirmação de leitura ligada no WhatsApp.</p>
+              <p><b>Pelo link</b> são os pedidos entregues que entraram pelo link da mensagem.</p>
+              <p><b>Compraram</b> é quem recebeu e comprou em até {JANELA_H / 24} dias, com ou sem o link: no delivery, no app ou no balcão com o nome na comanda.</p>
+            </Explicacao>}>
+            <Bloco>
+              <dl className="grid gap-2.5">
+                {barras.map(([nome, v, forte]) => (
+                  <div key={nome} className="grid grid-cols-[88px_minmax(0,1fr)_52px] items-center gap-3 text-[15px]">
+                    <dt className="text-texto">{nome}</dt>
+                    <dd aria-hidden className="h-[22px] overflow-hidden rounded-md bg-superficie-suave"><span className={`block h-full rounded-md ${forte ? "bg-primaria" : "bg-borda-forte"}`} style={{ width: `${Math.min(100, (v / maior) * 100)}%` }} /></dd>
+                    <dd className="text-right font-numero font-semibold text-texto">{nome === "Na lista" && camp.total_clientes == null ? "" : v.toLocaleString("pt-BR")}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-3 text-[14.5px] text-texto-suave">
+                {camp.total_clientes == null ? "A lista é montada quando a campanha começar. " : `${plural(n.fila, "mensagem", "mensagens")} na fila e ${n.falha.toLocaleString("pt-BR")} que ${n.falha === 1 ? "não chegou" : "não chegaram"}. `}
+                {pedRows.length > 0 && `Os pedidos pelo link somam ${moedaBR(peloLink)}.`}
+              </p>
+            </Bloco>
+          </Cartao>
 
-      <div className="mb-4 rounded-cartao bg-painel-cartao p-4 text-sm">
-        <p className="font-semibold">Valeu a pena?</p>
-        <p className="mb-3 text-texto-suave">Quanto a campanha custou na Meta × quanto compraram, em até {JANELA_H / 24} dias depois de receber, as pessoas que receberam (delivery, app ou balcão com o nome na comanda; pelo link ou não).</p>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-cartao bg-painel-fundo p-3"><div className="rotulo">Custo na Meta</div><div className="font-numero text-xl font-semibold">{ret ? brl(ret.custo) : "—"}</div>{ret && <div className="text-xs text-texto-suave">{saiu} × {brl(Number(preco))}</div>}</div>
-          <div className="rounded-cartao bg-painel-fundo p-3"><div className="rotulo">Compraram depois</div><div className="font-numero text-xl font-semibold">{compraram}{saiu ? <span className="ml-1 text-sm text-texto-suave">{Math.round((compraram / saiu) * 100)}%</span> : null}</div></div>
-          <div className="rounded-cartao bg-painel-fundo p-3"><div className="rotulo">Vendas dessas pessoas</div><div className="font-numero text-xl font-semibold">{brl(vendidoDepois)}</div>{ret && compraram > 0 && <div className="text-xs text-texto-suave">custo por venda {brl(ret.custo / compraram)}</div>}</div>
-          <div className="rounded-cartao bg-destaque p-3"><div className="rotulo">Retorno</div><div className="font-numero text-xl font-semibold">{ret ? textoRetorno(ret.porReal) : "—"}</div><div className="text-xs text-texto-suave">vendas pra cada real gasto</div></div>
-        </div>
-        {ret == null && <p className="mt-2 text-texto-suave">Pra ver o custo e o retorno, informe o preço por mensagem de marketing em <Link href="/delivery/whatsapp" className="link">Modelos e limites</Link>.</p>}
-        <p className="mt-2 text-xs text-texto-suave">Parte dessas pessoas compraria mesmo sem a mensagem; os pedidos que vieram pelo link da campanha estão nos números de cima.</p>
-      </div>
-
-      <Recompra recompra={recompra} vendido={vendidoDepois} custo={ret?.custo ?? null} />
-
-      {temBotao && (
-        <ConversaCampanha
-          id={camp.id} resposta={camp.resposta_texto ?? null} lembrete={camp.lembrete_texto ?? null} horas={camp.lembrete_horas ?? 20}
-          podeTestar={camp.status !== "cancelada"}
-          n={{ tocaram: tocaramRows.length, respostas: respostas ?? 0, lembretes: lembretes ?? 0, compraram: tocaramRows.filter((t) => vendasDepoisDe.has(t.id)).length, entregues: n.entregue + n.lida }}
-        />
-      )}
-
-      <div className="mb-4 grid gap-3 rounded-cartao bg-painel-cartao p-4 text-sm sm:grid-cols-2">
-        <div><span className="text-texto-suave">Público: </span>{publico}</div>
-        <div><span className="text-texto-suave">Envio: </span>{[...(camp.dias ?? [])].sort().map((d) => NOME_DIA[d]).join(", ")} das {camp.hora_ini?.slice(0, 5)} às {camp.hora_fim?.slice(0, 5)}</div>
-        <div><span className="text-texto-suave">Modelo: </span>{camp.modelo}</div>
-        <div><span className="text-texto-suave">Cupom: </span>{camp.cupom ?? "sem cupom"}</div>
-        <div className="sm:col-span-2"><span className="text-texto-suave">Variáveis: </span>{(camp.variaveis ?? []).map((v, i) => `{{${i + 1}}} ${VARIAVEIS[v as Variavel] ?? v}`).join(" · ") || "nenhuma"}</div>
-        <TetoCampanha id={camp.id} teto={camp.max_envios} saiu={saiu + n.falha} guardadas={guardadas ?? 0} podeMudar={camp.status !== "cancelada"} />
-        <div><span className="text-texto-suave">Lançada: </span>{dataHora(camp.lancada_em)}</div>
-        <div><span className="text-texto-suave">Concluída: </span>{dataHora(camp.concluida_em)}</div>
-      </div>
-
-      {motivos.size > 0 && (
-        <div className="mb-4 rounded-cartao bg-painel-cartao p-4 text-sm">
-          <p className="font-semibold">Por que {totalFalhas === 1 ? "1 mensagem não chegou" : `${totalFalhas} mensagens não chegaram`}</p>
-          {falhasDaMeta === totalFalhas ? (
-            <p className="mb-3 text-texto-suave">Nenhuma foi erro do sistema: foi o número do cliente ou uma regra da própria Meta.</p>
-          ) : (
-            <p className="mb-3 text-texto-suave">Os itens com etiqueta vermelha dependem de nós; os outros são do número do cliente ou regra da Meta.</p>
+          {(camp.resposta_texto || camp.lembrete_texto || tocaram.length > 0) && (
+            <ConversaCampanha id={camp.id} resposta={camp.resposta_texto ?? null} lembrete={camp.lembrete_texto ?? null} horas={camp.lembrete_horas ?? 20} podeTestar={podeMudar}
+              n={{ tocaram: tocaram.length, respostas, lembretes, compraram: tocaram.filter((t) => vendas.has(t.id)).length, entregues }} />
           )}
-          <ul className="space-y-3">
-            {[...motivos.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 8).map(([k, { f, n }]) => (
-              <li key={k}>
-                <p>
-                  <b className="font-numero">{n}×</b> <b>{f.titulo}</b>{" "}
-                  <span className={`pilula ${f.nossa ? "pilula-urgente" : "pilula-neutra"}`}>{f.nossa ? "vale conferir" : "não é erro nosso"}</span>
-                </p>
-                <p className="text-texto-suave">{f.explicacao} {f.acao}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
-      <h2 className="mb-2 font-semibold">Últimos envios</h2>
-      <div className="overflow-x-auto rounded-cartao bg-painel-cartao" tabIndex={0} role="region" aria-label="Tabela (role para os lados se precisar)">
-        <table className="w-full min-w-[520px] text-sm">
-          <thead className="rotulo text-left"><tr><th className="px-3 py-2">Cliente</th><th className="px-3 py-2">WhatsApp</th><th className="px-3 py-2">Situação</th><th className="px-3 py-2">Quando</th></tr></thead>
-          <tbody className="divide-y divide-borda">
-            {((recentes ?? []) as { id: string; nome: string | null; telefone: string; status: string; enviado_em: string | null; erro: string | null }[]).map((e) => (
-              <tr key={e.id}>
-                <td className="px-3 py-2">{e.nome ?? "—"}</td>
-                <td className="px-3 py-2 text-texto-suave">{e.telefone}</td>
-                <td className={`px-3 py-2 ${e.status === "falha" ? "text-urgente-texto" : ""}`} title={e.status === "falha" ? `${explicarFalhaWpp(e.erro).titulo}: ${explicarFalhaWpp(e.erro).explicacao}` : undefined}>{rotuloEnvio(e.status, e.erro)}{e.status === "falha" && <span className="block text-xs text-texto-suave">{explicarFalhaWpp(e.erro).titulo}</span>}</td>
-                <td className="px-3 py-2 text-texto-suave">{dataHora(e.enviado_em)}</td>
-              </tr>
-            ))}
-            {(recentes ?? []).length === 0 && <tr><td colSpan={4} className="px-3 py-8 text-center text-texto-fraco">Nada enviado ainda. A campanha começa no próximo horário marcado.</td></tr>}
-          </tbody>
-        </table>
+          {faltouAlguem && (
+            <Cartao titulo="Quem não recebeu">
+              {motivos.size > 0 && <Bloco>
+                <p className="mb-2 text-[14.5px] text-texto-suave">{[...motivos.values()].every((m) => !m.f.nossa) ? "Nenhuma foi erro do sistema: foi o número do cliente ou uma regra da Meta." : "O que está marcado com “Vale conferir” depende de nós. O resto é do número do cliente ou regra da Meta."}</p>
+                <ul className="grid gap-3">
+                  {[...motivos.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 8).map(([k, m]) => (
+                    <li key={k}><Dado nome={<b className="font-semibold text-texto">{m.f.titulo}{m.f.nossa && <span className="pilula pilula-urgente ml-2">Vale conferir</span>}</b>}>{m.n}</Dado><p className="text-[14px] text-texto-suave">{m.f.explicacao} {m.f.acao}</p></li>
+                  ))}
+                </ul>
+              </Bloco>}
+              {n.pulada > 0 && <Bloco>
+                {guardadas > 0 && <Dado nome="Ficaram fora pelo limite">{guardadas.toLocaleString("pt-BR")}</Dado>}
+                {outras > 0 && <Dado nome="Não enviadas">{outras.toLocaleString("pt-BR")}</Dado>}
+                {outras > 0 && <p className="text-[14px] text-texto-suave">A campanha foi cancelada antes, ou o cliente está marcado como sem benefícios.</p>}
+                {guardadas > 0 && <div className="mt-2">{limite("Aumentar o limite")}</div>}
+              </Bloco>}
+            </Cartao>
+          )}
+
+          <Cartao titulo="Últimos envios">
+            <ListaEnvios vazio="Nada enviado ainda. A campanha começa no próximo horário marcado." itens={((recentes ?? []) as { id: string; nome: string | null; telefone: string; status: string; enviado_em: string | null; erro: string | null }[]).map((e) => ({
+              id: e.id, quem: e.nome ?? e.telefone, sobre: [e.nome && e.telefone, quando(e.enviado_em)].filter(Boolean).join(", "),
+              situacao: situacaoDoEnvio(e, vendas.get(e.id)?.valor ?? null), detalhe: e.status === "falha" ? explicarFalhaWpp(e.erro).titulo : undefined,
+            }))} />
+          </Cartao>
+        </div>
+
+        <div className="grid min-w-0 gap-4 max-[1099px]:order-first">
+          <section aria-label="Valeu a pena?" className="cartao-foco p-5">
+            <h2 className="text-[13.5px] font-semibold text-painel-foco-rotulo">Valeu a pena?</h2>
+            <p className="numero-grande mt-1 text-[34px]">{moedaBR(vendido)}</p>
+            {saiu === 0 ? <p className="mt-1 text-[15px]">Ainda não saiu nenhuma mensagem.</p> : <>
+              <p className="mt-1 text-[15px] leading-normal">Em vendas de {plural(compraram, "cliente", "clientes")}, {porcento(compraram, saiu)} de quem recebeu.{ret && <> Custou {moedaBR(ret.custo)} na Meta{voltaram && <>: voltaram {voltaram} para cada R$ 1,00</>}.{compraram > 0 && <> Cada venda custou {moedaBR(ret.custo / compraram)}.</>}</>}</p>
+              <p className="mt-2 text-[13.5px] opacity-80">Parte dessas pessoas compraria mesmo sem a mensagem.</p>
+            </>}
+            {preco == null && <Link href="/delivery/whatsapp" className="btn-foco mt-3">Informar o preço por mensagem</Link>}
+          </section>
+          <Recompra recompra={recompra} vendido={vendido} custo={ret?.custo ?? null} />
+          <Cartao titulo="Como foi feita">
+            <Bloco>
+              <Dado nome="Para quem"><span className="font-sans">{publicoEmTexto(camp.publico)}</span></Dado>
+              <Dado nome="Quando"><span className="font-sans">{diasEmTexto(camp.dias)}, {faixaDeHora(camp.hora_ini, camp.hora_fim)}</span></Dado>
+              <Dado nome="Cupom"><span className="font-sans">{camp.cupom ?? "Sem cupom"}</span></Dado>
+              <Dado nome="Limite"><span className="font-sans">{camp.max_envios != null ? plural(camp.max_envios, "mensagem", "mensagens") : "Sem limite"}</span></Dado>
+              {camp.lancada_em && camp.concluida_em && <Dado nome="Lançada"><span className="font-sans">{quando(camp.lancada_em)}</span></Dado>}
+              {guardadas === 0 && podeMudar && <div className="mt-2">{limite("Mudar o limite")}</div>}
+            </Bloco>
+            <Bloco titulo="Mensagem"><Suspense fallback={<Mensagem camp={camp} corpo={null} />}><MensagemDaMeta camp={camp} /></Suspense></Bloco>
+          </Cartao>
+        </div>
       </div>
     </div>
+  );
+}
+
+/** O texto do modelo mora na Meta: se ela demorar ou não responder, fica só o nome. */
+async function MensagemDaMeta({ camp }: { camp: Camp }) {
+  const r = await listarModelosCompletos();
+  const m = r.ok ? r.modelos.find((x) => x.nome === camp.modelo && x.idioma === camp.idioma) ?? r.modelos.find((x) => x.nome === camp.modelo) : null;
+  return <Mensagem camp={camp} corpo={m ? { texto: m.corpo, rodape: m.rodape, botoes: m.botoes, imagem: m.cabecalho === "IMAGE" } : null} />;
+}
+
+function Mensagem({ camp, corpo }: { camp: Camp; corpo: { texto: string; rodape: string | null; botoes: string[]; imagem: boolean } | null }) {
+  const nome = (v: string | undefined) => (v ? VARIAVEIS[v as Variavel] ?? v : "vazio");
+  return (
+    <>
+      <p className="mb-2 text-[14.5px] text-texto-suave">Modelo {camp.modelo}{!corpo && camp.variaveis?.length > 0 && `. Entra no texto: ${camp.variaveis.map(nome).join(", ")}`}</p>
+      {corpo && <Balao texto={corpo.texto.replace(/\{\{(\d+)\}\}/g, (_, i) => (camp.variaveis?.[Number(i) - 1] === "cupom" && camp.cupom ? camp.cupom : `[${nome(camp.variaveis?.[Number(i) - 1])}]`))} rodape={corpo.rodape} botoes={corpo.botoes} imagem={corpo.imagem ? camp.imagem_url : null} />}
+    </>
   );
 }

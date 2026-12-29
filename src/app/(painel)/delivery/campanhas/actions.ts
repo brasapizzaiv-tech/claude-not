@@ -14,21 +14,22 @@ import { GATILHO_TESTE, horasLembrete, usaCupomSemCupom } from "@/lib/wpp-botao"
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const limpaVars = (v: unknown) => (Array.isArray(v) ? v.map(String).filter((x) => x in VARIAVEIS) : []);
 
-// Quantos clientes a campanha alcança (pra mostrar antes de lançar).
+// Quantos clientes a campanha alcança (pra mostrar antes de lançar). null = não
+// consegui contar: antes virava "0 clientes".
 export async function contarPublico(tipo: string, dias: number | null, min: number | null) {
   await exigirAcesso("/delivery");
   const empresaId = await empresaAtualId();
-  if (!empresaId || !(tipo in PUBLICOS)) return 0;
+  if (!empresaId || !(tipo in PUBLICOS)) return null;
   const supabase = await createClient();
   // Só a contagem (o banco cortaria a lista em 1000 — com 3,2 mil clientes,
   // "todos" mostrava 1000). Sem lista, os parâmetros vão no endereço: vazio
   // fica de fora (usa o padrão da função) em vez de virar o texto "null".
-  const { count } = await supabase.rpc(
+  const { count, error } = await supabase.rpc(
     "wpp_publico",
     { p_empresa: empresaId, p_tipo: tipo, p_dias: dias ?? undefined, p_min: min ?? undefined },
     { count: "exact", head: true },
   );
-  return count ?? 0;
+  return error ? null : count ?? 0;
 }
 
 // Imagem da campanha (modelo com imagem no topo): vai pro armazenamento público.
@@ -121,7 +122,8 @@ export async function mudarCampanha(id: string, acao: "lancar" | "pausar" | "ret
     acao === "cancelar" && !["concluida", "cancelada"].includes(atual.status) ? { status: "cancelada" } :
     null;
   if (!novo) return { ok: false as const, mensagem: "Essa ação não vale pra situação atual da campanha." };
-  await supabase.from("wpp_campanhas").update(novo).eq("id", id);
+  const { error } = await supabase.from("wpp_campanhas").update(novo).eq("id", id);
+  if (error) return { ok: false as const, mensagem: explicarErro(error) };
   if (acao === "cancelar") await supabase.from("wpp_envios").update({ status: "pulada" }).eq("campanha_id", id).eq("status", "fila");
   revalidatePath("/delivery/campanhas");
   revalidatePath(`/delivery/campanhas/${id}`);
@@ -187,9 +189,26 @@ export async function testarConversa(campanhaId: string, telefone: string) {
   return { ok: true as const };
 }
 
-export async function salvarGatilho(input: { chave: string; ativo: boolean; modelo: string | null; idioma: string; variaveis: string[]; dias: number | null; cupom: string | null; imagemUrl: string | null }) {
+// Liga ou desliga um gatilho sem mexer no resto do que está salvo.
+export async function ligarGatilho(chave: string, ativo: boolean) {
   await exigirAcesso("/delivery");
-  if (input.ativo && !input.modelo) return { ok: false as const, mensagem: "Escolha o modelo antes de ligar." };
+  const supabase = await createClient();
+  let q = supabase.from("wpp_gatilhos").update({ ativo: !!ativo, atualizado_em: new Date().toISOString() }).eq("chave", chave);
+  if (ativo) q = q.not("modelo", "is", null);
+  const { data, error } = await q.select("chave");
+  if (error) return { ok: false as const, mensagem: explicarErro(error) };
+  if (!data?.length) return { ok: false as const, mensagem: "Escolha o modelo da mensagem e salve antes de ligar." };
+  revalidatePath("/delivery/gatilhos");
+  return { ok: true as const };
+}
+
+/** `dias`: o texto digitado, ou null quando o gatilho não usa dias. */
+export async function salvarGatilho(input: { chave: string; ativo: boolean; modelo: string | null; idioma: string; variaveis: string[]; dias: string | null; cupom: string | null; imagemUrl: string | null }) {
+  await exigirAcesso("/delivery");
+  if (input.ativo && !input.modelo) return { ok: false as const, mensagem: "Escolha o modelo da mensagem, ou desligue o gatilho." };
+  if (input.dias != null && !/^\d{1,4}$/.test(input.dias.trim())) return { ok: false as const, mensagem: "Digite os dias em número inteiro." };
+  // No gatilho "cupom" o código é o que o cliente usou no pedido.
+  if (input.chave !== "cupom" && limpaVars(input.variaveis).includes("cupom") && !(input.cupom || "").trim()) return { ok: false as const, mensagem: "A mensagem usa o código do cupom: escolha qual cupom." };
   const supabase = await createClient();
   const empresaId = await empresaAtualId();
   const { error } = await supabase.from("wpp_gatilhos").upsert({
@@ -199,7 +218,7 @@ export async function salvarGatilho(input: { chave: string; ativo: boolean; mode
     modelo: input.modelo || null,
     idioma: input.idioma || "pt_BR",
     variaveis: limpaVars(input.variaveis),
-    dias: input.dias != null && Number.isFinite(Number(input.dias)) ? Math.max(0, Math.round(Number(input.dias))) : null,
+    dias: input.dias != null ? Number(input.dias) : null,
     cupom: (input.cupom || "").trim().toUpperCase() || null,
     imagem_url: input.imagemUrl || null,
     atualizado_em: new Date().toISOString(),

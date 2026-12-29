@@ -1,51 +1,39 @@
 "use client";
 
 import { useState } from "react";
-import { BotaoAcao } from "@/components/enviar";
+import { avisar } from "@/components/dialogo";
+import { JanelaForm } from "@/components/janela-form";
+import { Bloco, Cartao, Dado, Explicacao } from "@/components/painel-pecas";
+import { Campo } from "@/components/pecas";
+import { porcento } from "@/lib/campanhas-tela";
 import { testarConversa } from "../actions";
+import { Balao } from "../balao";
 
 export type NumerosBotao = { tocaram: number; respostas: number; lembretes: number; compraram: number; entregues: number };
 
-/**
- * "Botão da campanha" (0357): o que o sistema responde quando o cliente toca no
- * botão do modelo, quantos tocaram, e o teste no próprio WhatsApp.
- */
-export function ConversaCampanha({ id, resposta, lembrete, horas, n, podeTestar }: {
-  id: string; resposta: string | null; lembrete: string | null; horas: number; n: NumerosBotao; podeTestar: boolean;
-}) {
-  const [tel, setTel] = useState("");
-  const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
-  const bloco = "rounded-cartao bg-painel-fundo p-3";
-  const pct = (a: number, b: number) => (b > 0 ? <span className="ml-1 text-sm text-texto-suave">{Math.round((a / b) * 100)}%</span> : null);
-  async function testar() {
-    setMsg(null);
-    const r = await testarConversa(id, tel);
-    setMsg(r.ok ? { ok: true, texto: "Mensagem enviada. Abra o seu WhatsApp e toque no botão: a resposta chega em seguida." } : { ok: false, texto: r.mensagem });
-  }
+/** O botão da mensagem (0357): quantos tocaram, o que o sistema respondeu e o teste no próprio WhatsApp. */
+export function ConversaCampanha({ id, resposta, lembrete, horas, n, podeTestar }: { id: string; resposta: string | null; lembrete: string | null; horas: number; n: NumerosBotao; podeTestar: boolean }) {
+  const [testando, setTestando] = useState(false);
+  const parte = (a: number, b: number) => <>{a.toLocaleString("pt-BR")}{b > 0 && <span className="ml-1.5 font-sans text-[13.5px] font-normal text-texto-suave">{porcento(a, b)}</span>}</>;
   return (
-    <div className="mb-4 rounded-cartao bg-painel-cartao p-4 text-sm">
-      <p className="font-semibold">Botão da campanha</p>
-      <p className="mb-3 text-texto-suave">Quem toca no botão da mensagem abre 24 horas de conversa: o sistema responde na hora{lembrete ? ` e, se a pessoa não pedir, manda um lembrete ${horas} horas depois` : ""}.</p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-cartao bg-destaque p-3"><div className="rotulo">Tocaram no botão</div><div className="font-numero text-xl font-semibold">{n.tocaram}{pct(n.tocaram, n.entregues)}</div><div className="text-xs text-texto-suave">de {n.entregues} que receberam</div></div>
-        <div className={bloco}><div className="rotulo">Respostas enviadas</div><div className="font-numero text-xl font-semibold">{n.respostas}</div></div>
-        <div className={bloco}><div className="rotulo">Lembretes enviados</div><div className="font-numero text-xl font-semibold">{n.lembretes}</div></div>
-        <div className={bloco}><div className="rotulo">Tocaram e compraram</div><div className="font-numero text-xl font-semibold">{n.compraram}{pct(n.compraram, n.tocaram)}</div></div>
-      </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <div><div className="rotulo mb-1">Resposta na hora</div><p className="whitespace-pre-wrap text-texto-suave">{resposta ?? "Não responde."}</p></div>
-        <div><div className="rotulo mb-1">Lembrete</div><p className="whitespace-pre-wrap text-texto-suave">{lembrete ?? "Sem lembrete."}</p></div>
-      </div>
-      {podeTestar && (
-        <div className="mt-3 border-t border-borda pt-3">
-          <p className="mb-2 text-texto-suave">Teste antes de lançar: a mensagem vai pro seu número; toque no botão e veja a resposta chegar. Custa uma mensagem e não entra nos números da campanha.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <input aria-label="Seu WhatsApp pra teste" value={tel} onChange={(e) => setTel(e.target.value)} inputMode="tel" placeholder="Seu WhatsApp com DDD" className="campo w-52" />
-            <BotaoAcao aoClicar={testar} disabled={tel.replace(/\D/g, "").length < 10} className="btn-secundario min-h-11 px-4 text-sm">Testar no meu WhatsApp</BotaoAcao>
-          </div>
-          {msg && <p role="status" className={`mt-2 ${msg.ok ? "text-ok-texto" : "text-urgente-texto"}`}>{msg.texto}</p>}
-        </div>
+    <Cartao titulo="Respostas do botão" pe={podeTestar && <button type="button" onClick={() => setTestando(true)} className="btn-mini">Testar no meu WhatsApp</button>} direita={
+      <Explicacao botao="Ver as mensagens" titulo="O que o sistema responde" className="btn-mini">
+        <p>Quem toca no botão da mensagem abre 24 horas de conversa: o sistema responde na hora{lembrete ? ` e, se a pessoa não pedir, manda um lembrete ${horas} horas depois` : ""}.</p>
+        <div><p className="mb-1.5 text-[13.5px] font-semibold text-texto-suave">Resposta na hora</p>{resposta ? <Balao texto={resposta} /> : <p>Não responde.</p>}</div>
+        <div><p className="mb-1.5 text-[13.5px] font-semibold text-texto-suave">Lembrete</p>{lembrete ? <Balao texto={lembrete} /> : <p>Sem lembrete.</p>}</div>
+      </Explicacao>}>
+      <Bloco>
+        <Dado nome="Tocaram no botão">{parte(n.tocaram, n.entregues)}</Dado>
+        <Dado nome="Receberam a resposta">{n.respostas.toLocaleString("pt-BR")}</Dado>
+        <Dado nome="Receberam o lembrete">{n.lembretes.toLocaleString("pt-BR")}</Dado>
+        <Dado nome="Tocaram e compraram">{parte(n.compraram, n.tocaram)}</Dado>
+      </Bloco>
+      {testando && (
+        <JanelaForm titulo="Testar no meu WhatsApp" salvar="Mandar o teste" acao={(fd) => testarConversa(id, String(fd.get("telefone") ?? ""))} onFechar={() => setTestando(false)}
+          aoSalvar={() => { setTestando(false); void avisar("Teste enviado.", "Abra o seu WhatsApp e toque no botão: a resposta chega em seguida."); }}>
+          <Campo rotulo="Seu WhatsApp com DDD" dica="Custa uma mensagem e não entra nos números da campanha."><input name="telefone" required type="tel" autoComplete="off" className="campo w-full" /></Campo>
+        </JanelaForm>
       )}
-    </div>
+    </Cartao>
   );
 }
